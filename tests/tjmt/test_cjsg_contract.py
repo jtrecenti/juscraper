@@ -10,7 +10,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from tests._helpers import chamadas_para, load_sample, params_enviados, url_enviada
+from tests._helpers import chamadas_para, corpo_da_pagina, load_sample, params_enviados, url_enviada
 
 HOME_URL = "https://jurisprudencia.tjmt.jus.br/"
 CHUNK_URL = "https://jurisprudencia.tjmt.jus.br/assets/chunk-contract.js"
@@ -106,7 +106,8 @@ def test_cjsg_typical_com_paginacao(mocker):
     mocker.patch("time.sleep")
     _add_config()
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_01.json")
+    # Outra resposta real: a conferência recusa a página que repete os resultados de outra.
+    _add_page("dano moral", 2, "cjsg/single_page.json")
 
     df = jus.scraper("tjmt").cjsg("dano moral", paginas=range(1, 3))
 
@@ -227,7 +228,11 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     body["value"]["countAcordaoDocumento"] = 25
     for pagina in (2, 3):
         responses.add(
-            responses.GET, API_URL, json=body, match=[query_param_matcher(_params("dano moral", pagina))],
+            responses.GET,
+            API_URL,
+            body=corpo_da_pagina(json.dumps(body), pagina),
+            content_type="application/json",
+            match=[query_param_matcher(_params("dano moral", pagina))],
         )
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjmt"):
