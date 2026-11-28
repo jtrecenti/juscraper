@@ -297,12 +297,14 @@ def test_todo_pedido_do_cposg_tem_timeout(tmp_path, mocker):
             content_type="text/html; charset=utf-8",
             match=[query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
         )
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cposg/show.do",
-        body='<html><div class="unj-entity-header"></div>processo</html>',
-        content_type="text/html",
-    )
+    for codigo in ("L1", "I1"):
+        responses.add(
+            responses.GET,
+            f"{ESAJ}/cposg/show.do",
+            body=f'<html><div class="unj-entity-header"></div><input name="cdProcesso" value="{codigo}"></html>',
+            content_type="text/html",
+            match=[query_param_matcher({"processo.codigo": codigo})],
+        )
 
     jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download([CNJ, cnj_listagem, cnj_incidentes])
 
@@ -378,7 +380,7 @@ def test_cposg_incidente_que_falha_nao_deixa_os_outros_como_processo_completo(tm
     responses.add(
         responses.GET,
         f"{ESAJ}/cposg/show.do",
-        body=load_sample_bytes("tjsp", "cposg/show_com_incidentes.html"),
+        body='<html><div class="unj-entity-header"></div><input name="cdProcesso" value="RI009HVDD0000"></html>',
         content_type="text/html;charset=UTF-8",
         match=[query_param_matcher({"processo.codigo": "RI009HVDD0000"})],
     )
@@ -563,6 +565,32 @@ def test_cposg_show_do_com_pagina_de_erro_nao_vira_processo(tmp_path, mocker):
         responses.GET,
         f"{ESAJ}/cposg/show.do",
         body=load_sample_bytes("tjsp", "cposg/show.html"),
+        content_type="text/html; charset=utf-8",
+    )
+
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download(CNJ)
+
+    assert falhas == {CNJ: "resposta_inesperada"}
+    assert not list(tmp_path.rglob("*.html"))
+
+
+@responses.activate
+def test_cposg_show_do_de_outro_processo_nao_e_gravado_com_o_codigo_pedido(tmp_path, mocker):
+    """O ``show.do`` do incidente que devolve a página de outro incidente sai como falha, sem arquivo."""
+    mocker.patch("time.sleep")
+    _registrar_busca()
+    responses.replace(
+        responses.GET,
+        f"{ESAJ}/cposg/search.do",
+        body=load_sample_bytes("tjsp", "acordao/modal_incidentes/search.html"),
+        content_type="text/html; charset=utf-8",
+    )
+    responses.add(
+        responses.GET,
+        f"{ESAJ}/cposg/show.do",
+        # O modal lista a apelação (RI009HVDD0000) primeiro; o show.do devolve a página dos embargos.
+        body=load_sample_bytes("tjsp", "acordao/modal_incidentes/show_RI009HVDD12KW.html"),
         content_type="text/html; charset=utf-8",
     )
 

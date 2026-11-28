@@ -15,12 +15,13 @@ from tqdm import tqdm
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, avisar_falhas
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
+from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .._esaj.acordao import busca_sem_informacoes
 from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, gravar_pdf, pdf_pela_pasta
 from .._esaj.prazos import TENTATIVAS as _TENTATIVAS
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
+from .._esaj.processo import pagina_do_processo
 from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
-from ._pagina_do_processo import exigir_pagina_do_processo
 
 logger = logging.getLogger('juscraper.cpopg_download')
 
@@ -63,6 +64,16 @@ def listagem_de_processos(soup):
 # cada página até a última. O fragmento só sai com a sessão que abriu o
 # processo: sem ela, o eSAJ devolve a div mensagemErroMovimentacoes.
 _ROTA_MOVIMENTACOES = "cpopg/carregarMovimentacoesAjax.do"
+# PaginaInesperadaError herda de ValueError: o retry de
+# cpopg_download_html_single refaz a busca, como na falha de rede.
+_PAGINA_DO_PROCESSO = pagina_do_processo("TJSP", "cpopg show.do")
+_PRIMEIRA_PAGINA_DE_MOVIMENTACOES = PaginaEsperada(
+    "TJSP",
+    _ROTA_MOVIMENTACOES,
+    re.compile(r"""id=["']tabelaPrimeiraPaginaMovimentacoes["']""").search,
+    "a primeira página das movimentações",
+    "falta #tabelaPrimeiraPaginaMovimentacoes; gravada, a resposta leria como processo sem movimentações",
+)
 _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoes">\s*</div>')
 _BOTAO_EXIBIR = re.compile(r'<div id="containerExibirMovimentacoes".*?</div>', re.DOTALL)
 
@@ -365,7 +376,7 @@ def _salvar_resultados_html(
     # não é a página dele: o show.do ainda precisa ser pedido.
     if len(links) == 1 and listagem_de_processos(BeautifulSoup(resposta.text, 'html.parser')) is None:
         documentos[codigos_processo[0]] = _completar_documento(
-            exigir_pagina_do_processo(resposta.text, "cpopg", url=resposta.url),
+            exigir_pagina(resposta.text, _PAGINA_DO_PROCESSO, url=resposta.url),
             sessao, url_base, codigos_processo[0], caminho, id_limpo,
             baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
         )
@@ -382,7 +393,7 @@ def _salvar_resultados_html(
             # As movimentações de cada documento saem logo depois do show.do
             # dele, enquanto a sessão está nesse processo.
             documentos[codigos_processo[indice]] = _completar_documento(
-                exigir_pagina_do_processo(resposta_documento.text, "cpopg", url=resposta_documento.url),
+                exigir_pagina(resposta_documento.text, _PAGINA_DO_PROCESSO, url=resposta_documento.url),
                 sessao, url_base, codigos_processo[indice], caminho, id_limpo,
                 baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
             )
@@ -459,13 +470,7 @@ def _incluir_movimentacoes(html, sessao, url_base, codigo_processo, *, baixar_mo
     if not baixar_movimentacoes:
         return _BOTAO_EXIBIR.sub('', html, count=1)
     primeira = _pagina_movimentacoes(sessao, url_base, codigo_processo, cursor=None)
-    bloco = BeautifulSoup(primeira, 'html.parser')
-    if bloco.find('tbody', id='tabelaPrimeiraPaginaMovimentacoes') is None:
-        # Sem a tabela, o arquivo gravado leria como processo sem
-        # movimentações; ValueError faz o retry refazer a busca.
-        raise ValueError(
-            f"Movimentações do processo {codigo_processo}: a primeira página veio fora do formato conhecido."
-        )
+    bloco = BeautifulSoup(exigir_pagina(primeira, _PRIMEIRA_PAGINA_DE_MOVIMENTACOES), 'html.parser')
     entrada_cursor = bloco.find('input', id='cursorMovimentacoesPaginado')
     if entrada_cursor is not None:
         _anexar_paginas_seguintes(bloco, sessao, url_base, codigo_processo, entrada_cursor.get('value'))
