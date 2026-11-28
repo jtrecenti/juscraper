@@ -481,7 +481,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjac = jus.scraper("tjac")
+            >>> tjac = jus.scraper("tjac")  # ou outro tribunal com esta rota
             >>> cjsg = tjac.cjsg("dano moral", paginas=1)
             >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """

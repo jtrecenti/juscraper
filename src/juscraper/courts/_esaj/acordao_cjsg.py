@@ -87,7 +87,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjms = jus.scraper("tjms")
+            >>> tjms = jus.scraper("tjms")  # ou outro tribunal com esta rota
             >>> df = tjms.cjsg("dano moral", paginas=1)
             >>> caminho = tjms.baixar_acordao(df.cd_acordao[0], df.cd_foro[0])
         """
@@ -120,7 +120,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjms = jus.scraper("tjms")
+            >>> tjms = jus.scraper("tjms")  # ou outro tribunal com esta rota
             >>> cjsg = tjms.cjsg("dano moral", paginas=1)
             >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """

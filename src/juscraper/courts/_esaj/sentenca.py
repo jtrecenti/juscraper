@@ -91,7 +91,7 @@ class EsajSentencaScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
             >>> df = tjsp.cjpg("atraso de voo", paginas=1)
             >>> linha = df.iloc[0]
             >>> caminho = tjsp.baixar_sentenca(linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias)
@@ -145,7 +145,7 @@ class EsajSentencaScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
             >>> cjpg = tjsp.cjpg("dano moral", paginas=1)
             >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """

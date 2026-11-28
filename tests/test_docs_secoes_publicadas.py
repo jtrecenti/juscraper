@@ -118,8 +118,11 @@ def test_api_publicada_documenta_o_typeerror_dos_kwargs():
 
 
 def falta_exemplo(funcao: griffe.Function) -> bool:
-    """Método principal (nem ``*_download`` nem ``*_parse``) sem seção ``Examples:``."""
-    if funcao.name.endswith(("_download", "_parse")):
+    """Método principal (nem ``*_parse`` nem ``*_download`` com principal) sem seção ``Examples:``.
+
+    O título ``Exemplo`` é conferido em ``tests/test_docstring_examples.py``.
+    """
+    if funcao.name.endswith("_parse") or _principal(funcao) is not None:
         return False
     return not any(isinstance(secao, griffe.DocstringSectionExamples) for secao in secoes(funcao))
 

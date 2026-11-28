@@ -421,7 +421,7 @@ class TRFConsultaScraper(HTTPScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> trf1 = jus.scraper("trf1")
+            >>> trf1 = jus.scraper("trf1")  # ou "trf5"
             >>> df = trf1.cpopg("0000000-00.0000.0.00.0000")
         """
         cnjs = self._coerce_id_cnj(
