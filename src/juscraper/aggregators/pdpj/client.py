@@ -18,7 +18,6 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.exceptions import ColetaParcialError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
@@ -54,6 +53,7 @@ from .download import (
     fetch_processo_existe,
     fetch_processo_movimentos,
     fetch_processo_partes,
+    levantar_parcial_da_pesquisa,
 )
 from .params import _to_query_params
 from .parse import (
@@ -205,25 +205,6 @@ def _linha_documentos(cnj: str) -> dict[str, Any]:
     sem id é pulada lá.
     """
     return {"processo": cnj, "id_documento": None}
-
-
-def _levantar_parcial(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
-    """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
-
-    Sem linhas, volta sem levantar, e quem chamou relança ``exc``. O cursor não
-    conhece o total, e a página que falhou pode ser de passagem: a mensagem diz
-    só de onde faltam as pedidas.
-
-    Raises:
-        ColetaParcialError: Com ``rows``, que vão no ``resultado``.
-    """
-    if rows:
-        raise ColetaParcialError(
-            f"PDPJ: a página {pagina} da pesquisa falhou ({exc!r}), e a busca parou. As {len(rows)} linha(s) "
-            f"lidas antes estão no atributo .resultado do erro; faltam as pedidas da {pagina} em diante.",
-            resultado=pd.DataFrame(rows),
-            falhas=[(None, None, exc)],
-        ) from exc
 
 
 class PdpjScraper(PdpjSsoMixin, HTTPScraper):
@@ -698,7 +679,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             try:
                 lida = self._pagina_da_pesquisa(base_params, search_after)
             except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
-                _levantar_parcial(rows, pagina, exc)
+                levantar_parcial_da_pesquisa(rows, pagina, exc)
                 raise
             if lida is None:
                 return rows
