@@ -195,6 +195,27 @@ def cjsg_n_resultados(html: str) -> int | None:
     )
 
 
+# Cada documento é um ``div.panel`` com ``data-id="numero_processo"`` (a regra
+# de ``cjsg_parse``) e o id do documento em ``data-id="id"``.
+_DOCUMENTO = 'data-id="numero_processo"'
+_DOCUMENTO_ID = re.compile(r'<span data-id="id"[^>]*>\s*([^<\s]+)\s*<')
+
+
+def cjsg_n_documentos(html: str) -> int | None:
+    """Documentos de uma página do STM; ``None`` quando ela não traz o contador nem o aviso de busca vazia.
+
+    Conta no HTML bruto, sem parsear a página, que passa de 1 MB.
+    """
+    if cjsg_n_resultados(html) is None:
+        return None
+    return html.count(_DOCUMENTO)
+
+
+def cjsg_ids_dos_documentos(html: str) -> list[str]:
+    """Os ids dos documentos de uma página, na ordem."""
+    return _DOCUMENTO_ID.findall(html)
+
+
 def cjsg_n_pags(html: str) -> int:
     """Lê o total de páginas de uma página de resultados do STM.
 
@@ -224,7 +245,8 @@ def cjsg_download_manager(
             avançada (ver :func:`montar_consulta_avancada`).
         PaginaInesperadaError: Quando a primeira página pedida não traz o
             contador de documentos nem o aviso de busca vazia, ou quando uma
-            das seguintes vem sem documentos. Herda de ``ValueError``.
+            página dentro do total vem sem documento ou com os documentos de
+            outra. Herda de ``ValueError``.
 
     Returns:
         O HTML de cada página, na ordem pedida.
@@ -240,10 +262,6 @@ def cjsg_download_manager(
         resp.encoding = "utf-8"
         return resp.text
 
-    # ``n_itens`` recebe o total do contador ("1 - 100 de 351 documentos"),
-    # que só aparece em página com documentos: o aviso de busca vazia conta 0,
-    # e página sem um nem outro, ``None``. Basta para a regra de ao menos um
-    # item por página dentro do total.
     return baixar_paginas_pedidas(
         paginas,
         buscar,
@@ -251,6 +269,8 @@ def cjsg_download_manager(
         tribunal="STM",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
-        n_itens=cjsg_n_resultados,
-        itens="o contador de documentos",
+        n_itens=cjsg_n_documentos,
+        chaves=cjsg_ids_dos_documentos,
+        itens="documentos",
+        contar_resultados=cjsg_n_resultados,
     )

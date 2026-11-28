@@ -109,6 +109,11 @@ ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
         "apareceu quando o endpoint entrou no mapa de schemas. Alinhar a assinatura "
         "fica para um PR proprio, porque muda a API publica",
     ),
+    ("tse", "codigos_decisao"): (
+        Iterable[int | str],
+        "a assinatura anota os códigos válidos; o schema guarda a coleção como lista e não confere os "
+        "itens, porque o código inválido (célula vazia) vira linha entrada_invalida, sem erro",
+    ),
     ("tjrs", "secao"): (
         str | None,
         'texto livre: o schema ignora caixa, acento e espacos ("Cível" vira "civel") '

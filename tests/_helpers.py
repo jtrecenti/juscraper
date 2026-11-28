@@ -118,6 +118,41 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     return path.read_bytes()
 
 
+# Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
+# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA) e, nos HTML, o trecho antes do
+# id de cada documento (TJSC, TJPI e STM).
+_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash"})
+_ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)([0-9a-f]+)')
+
+
+def _marcar_ids(dados: Any, pagina: int) -> Any:
+    if isinstance(dados, dict):
+        return {
+            chave: f"{valor}-p{pagina}" if chave in _CAMPOS_DE_ID and isinstance(valor, str | int)
+            else _marcar_ids(valor, pagina)
+            for chave, valor in dados.items()
+        }
+    if isinstance(dados, list):
+        return [_marcar_ids(item, pagina) for item in dados]
+    return dados
+
+
+def corpo_da_pagina(corpo: str | bytes, pagina: int) -> str | bytes:
+    """O sample com o id de cada item marcado com ``pagina``, para servir a várias páginas.
+
+    A conferência de páginas (``chaves`` de ``baixar_paginas_pedidas``) recusa
+    a página com os mesmos itens de outra, e por isso o contrato que responde o
+    mesmo sample a toda página o passa por aqui. No JSON, os campos de
+    ``_CAMPOS_DE_ID`` ganham o sufixo ``-p<pagina>``; no HTML, o id do documento
+    ganha a página na frente (continua só dígitos).
+    """
+    if isinstance(corpo, bytes):
+        return cast(str, corpo_da_pagina(corpo.decode("latin-1"), pagina)).encode("latin-1")
+    if corpo.lstrip().startswith(("{", "[")):
+        return json.dumps(_marcar_ids(json.loads(corpo), pagina), ensure_ascii=False)
+    return _ID_NO_HTML.sub(lambda m: f"{m.group(1)}{pagina}0{m.group(2)}", corpo)
+
+
 def url_enviada(request: PreparedRequest) -> str:
     """URL de uma requisição já enviada (``responses.calls[i].request``).
 
