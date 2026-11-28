@@ -316,12 +316,11 @@ def test_cjsg_pagina_que_repete_outra_levanta(mocker):
     assert len(info.value.resultado) == 10
 
 
-def _resultado_com_contagem(n: int, *, sem_documentos: bool = False) -> str:
-    """``simples_resultado.html`` com "Documentos encontrados: n" e, se pedido, sem os índices dos documentos."""
+def _resultado_com_contagem(n: int) -> str:
+    """``simples_resultado.html`` com "Documentos encontrados: n"."""
     html = load_sample("tjpe", "cjsg/simples_resultado.html")
     assert html.count("<span>988</span>") == 1
-    html = html.replace("<span>988</span>", f"<span>{n}</span>")
-    return html.replace('class="resultadoIndexHid"', 'class="outro"') if sem_documentos else html
+    return html.replace("<span>988</span>", f"<span>{n}</span>")
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -340,7 +339,7 @@ def test_cjsg_busca_de_pagina_unica_sem_documentos_levanta(mocker):
     """Contagem 3 (uma página) e lista sem documentos: a página 1 deveria trazê-los."""
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta_html(_resultado_com_contagem(3, sem_documentos=True))
+    _add_post_consulta_html(_resultado_com_contagem(3).replace('class="resultadoIndexHid"', 'class="outro"'))
 
     with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1)

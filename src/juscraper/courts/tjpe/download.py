@@ -110,8 +110,6 @@ def is_results_page(html: str) -> bool:
     """Diz se a resposta traz a lista de resultados (a tabela ``<form>:resultadoDataTable``).
 
     Vale para a página de resultados e para a resposta AJAX de cada página.
-    Antes, bastava o texto "Documentos encontrados:" e "Documento 1" em
-    qualquer lugar da página.
     """
     return _TABELA_DA_LISTA.search(html) is not None
 
@@ -120,10 +118,10 @@ def is_escolha_page(html: str) -> bool:
     """Diz se a resposta é a escolha do tipo com algum tipo com documentos.
 
     É a tabela ``div.escolha-resultado-table`` com ao menos um link ``N
-    documentos encontrados``. Antes, bastava o texto "documentos encontrados"
-    sem "Documento 1" em qualquer lugar da página.
+    documentos encontrados``.
     """
-    return 'class="escolha-resultado-table"' in html and "documentos encontrados" in html.lower()
+    links = BeautifulSoup(html, "html.parser").select(f"{_TABELA_DA_ESCOLHA} a")
+    return any("documentos encontrados" in link.get_text().lower() for link in links)
 
 
 def is_sem_resultados_page(html: str) -> bool:
@@ -158,9 +156,7 @@ _BUSCA = PaginaEsperada(
 _ESCOLHA = PaginaEsperada(
     "TJPE", "passo 3: escolha do tipo", is_results_page, "a lista de resultados (resultadoDataTable)", _SESSAO_EXPIRADA
 )
-_PAGINA = PaginaEsperada(
-    "TJPE", "paginação", is_results_page, "a lista de resultados (resultadoDataTable)", _SESSAO_EXPIRADA
-)
+_PAGINA = _ESCOLHA._replace(etapa="paginação")
 
 
 def _n_documentos(html: str) -> int:
@@ -198,9 +194,9 @@ def extract_escolha_button_id(html: str, tipo: str = "Acórdãos") -> str:
         if match:
             return match.group(1)
     raise PaginaInesperadaError(
-        f"TJPE passo 3: escolha do tipo: a escolha não traz o link de documentos de {tipo!r}.",
-        tribunal="TJPE",
-        etapa="passo 3: escolha do tipo",
+        f"{_ESCOLHA.tribunal} {_ESCOLHA.etapa}: a escolha não traz o link de documentos de {tipo!r}.",
+        tribunal=_ESCOLHA.tribunal,
+        etapa=_ESCOLHA.etapa,
     )
 
 
