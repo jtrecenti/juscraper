@@ -384,7 +384,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 uma linha com ``status_consulta`` igual a
                 :data:`juscraper.core.failures.STATUS_CONSULTA_FALHA` e o motivo.
                 O processo ausente do data lake (ver a classe) sai nessa linha,
-                com o motivo ``nao_encontrado``.
+                com o motivo ``nao_encontrado``. A lista vazia de CNJs devolve
+                DataFrame vazio com as colunas da linha encontrada.
 
         Raises:
             requests.HTTPError: No 401 (token ausente, expirado ou inválido),
@@ -432,7 +433,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com ``processo`` (CNJ pesquisado),
-                ``numero_processo`` e os metadados do documento.
+                ``numero_processo`` e os metadados do documento. Sem
+                documento, sai vazio com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -461,7 +463,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por movimento, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``sequencia``, ``data_hora``,
-                ``descricao`` e o tipo do movimento.
+                ``descricao`` e o tipo do movimento. Sem movimento, sai vazio
+                com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -490,7 +493,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por parte, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``polo``, ``tipo_parte``, ``nome`` e o
-                documento principal da parte.
+                documento principal da parte. Sem parte, sai vazio com as
+                mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -574,7 +578,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             DataFrame com uma linha por processo retornado. A API responde 404
                 ("Não foram encontrados registros") a página seguinte a última com
                 dados e a busca sem resultado; o 404 encerra a coleta, e a busca
-                sem resultado devolve DataFrame vazio.
+                sem resultado devolve DataFrame vazio com as mesmas colunas.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado ou ``paginas`` tem tipo inválido.
@@ -618,7 +622,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         # parâmetro segue na querystring para não mudar a requisição de quem já
         # o passa, caso a API volte a aceitá-lo.
         base_params["maxElementsSize"] = inp.itens_por_pagina
-        return pd.DataFrame(self._paginar(base_params, inp.paginas_normalizadas), columns=list(COLUNAS_PESQUISA))
+        rows = self._paginar(base_params, inp.paginas_normalizadas)
+        return pd.DataFrame(rows) if rows else pd.DataFrame(columns=list(COLUNAS_PESQUISA))
 
     def _paginar(
         self,
@@ -972,4 +977,4 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 row = _document_to_row(document, cnj, detalhes.get("numeroProcesso"))
                 if row is not None:
                     rows.append(row)
-        return pd.DataFrame(rows, columns=list(COLUNAS_DOCUMENTO))
+        return pd.DataFrame(rows) if rows else pd.DataFrame(columns=list(COLUNAS_DOCUMENTO))

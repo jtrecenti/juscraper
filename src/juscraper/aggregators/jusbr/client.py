@@ -417,7 +417,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             Uma linha por processo encontrado (ou por CNJ, quando a consulta
                 falha ou não acha o processo), com ``processo_pesquisado`` na
                 primeira coluna, ``status_consulta``, ``motivo_falha`` e os
-                detalhes do processo. Sem nenhuma linha, um DataFrame vazio.
+                detalhes do processo. Sem nenhuma linha, um DataFrame vazio com
+                ``processo`` e ``motivo_falha``, as colunas que toda linha traz.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
