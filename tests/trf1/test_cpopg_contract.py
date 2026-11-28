@@ -46,7 +46,7 @@ def test_paginacao_das_movimentacoes_traz_o_slider() -> None:
     assert info.view_state
 
 
-def test_merge_movs_pages_appends_rows_into_movs_tbody() -> None:
+def test_mesclar_movimentacoes_acrescenta_no_tbody() -> None:
     """Splicing page-2 rows into page-1 tbody yields a single contiguous list."""
     from juscraper.courts._trf.download import MOVIMENTACOES
     from juscraper.courts._trf.parse import parse_detail

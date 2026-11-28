@@ -20,7 +20,7 @@ from tests._helpers import (
     corpo_form_parcial_matcher,
     load_sample,
     load_sample_bytes,
-    urls_enviadas,
+    url_enviada,
 )
 
 # O TRF5 serve o formulário e o detalhe em latin-1, com este cabeçalho; os
@@ -355,14 +355,14 @@ def _registrar_ate_o_detalhe(detalhe: str) -> None:
 
 
 def _pedidos() -> list[str]:
-    """``(método, etapa)`` de cada pedido enviado: ``formulario``, ``busca``, ``detalhe`` ou ``pagina``."""
+    """A etapa de cada pedido enviado, na ordem: ``formulario``, ``busca``, ``detalhe`` ou ``pagina``."""
     etapas = {
         ("GET", LIST_URL): "formulario",
         ("POST", LIST_URL): "busca",
         ("GET", DETAIL_URL): "detalhe",
         ("POST", DETAIL_URL): "pagina",
     }
-    return [etapas[(str(c.request.method), str(c.request.url).split("?")[0])] for c in responses.calls]
+    return [etapas[(str(c.request.method), url_enviada(c.request).split("?")[0])] for c in responses.calls]
 
 
 def _motivo_do_cpopg(cnj: str) -> str | None:

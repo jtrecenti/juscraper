@@ -114,8 +114,7 @@ _CA_TOKEN_RE = re.compile(r"ca=([0-9a-f]+)")
 # TRF5 em 28/11/2026 (samples ``*_sessao_expirada.html`` e
 # ``detail_acesso_negado.html``).
 _MOTIVO_PAGINA_DE_ERRO = (
-    "o PJe responde com HTTP 200 também o redirecionamento para o login (sessão expirada), "
-    'a página "Acesso negado!" (token ca vencido) e a manutenção'
+    'o PJe responde com HTTP 200 também a página "Acesso negado!" (token ca vencido) e a manutenção'
 )
 
 # O campo do número do processo, o único que a busca preenche.
@@ -180,16 +179,21 @@ def conferir(
         PaginaInesperadaError: A resposta não é ``esperada`` por outro motivo.
     """
     esperada = esperada._replace(tribunal=tribunal)
-    if isinstance(resposta, str) and _REDIRECIONA_AO_LOGIN_RE.search(resposta):
-        raise SessaoExpiradaError(
-            f"{tribunal} {esperada.etapa}: a resposta{f' de {url}' if url else ''} redireciona para o login "
-            "(sessão do PJe expirada).",
-            tribunal=tribunal,
-            etapa=esperada.etapa,
-            pagina=pagina,
-            url=url,
-        )
-    return exigir_pagina(resposta, esperada, pagina=pagina, url=url)
+    try:
+        return exigir_pagina(resposta, esperada, pagina=pagina, url=url)
+    except PaginaInesperadaError:
+        # Só a resposta reprovada é examinada; a peça chega como ``Response``
+        # e nunca é o redirecionamento Ajax.
+        if not (isinstance(resposta, str) and _REDIRECIONA_AO_LOGIN_RE.search(resposta)):
+            raise
+    raise SessaoExpiradaError(
+        f"{tribunal} {esperada.etapa}: a resposta{f' de {url}' if url else ''} redireciona para o login "
+        "(sessão do PJe expirada).",
+        tribunal=tribunal,
+        etapa=esperada.etapa,
+        pagina=pagina,
+        url=url,
+    )
 
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:
@@ -396,7 +400,7 @@ def fetch_detail(
 
 
 # ---------------------------------------------------------------------------
-# Movimentações pagination
+# Paginação das movimentações e dos documentos
 # ---------------------------------------------------------------------------
 #
 # PJe renders the movimentações table as a 15-row dataTable paged by a
@@ -405,6 +409,14 @@ def fetch_detail(
 # ``listView.seam`` with ``AJAXREQUEST=<containerId>``. The auto-generated
 # ``j_idNNN`` IDs needed for the POST are extracted from the slider's
 # ``onchange`` script in the detail HTML.
+#
+# A tabela ``processoDocumentoGridTab`` ("Documentos juntados ao processo")
+# também é paginada (15 linhas por página, mesmo widget Richfaces dos movs).
+# A diferença é só de marcador: o slider dos docs aparece APÓS o panel
+# ``processoDocumentoGridTabPanel`` e é o último grid paginado da página,
+# então a região vai do panel até o fim do HTML (``DOCUMENTOS.fim`` é
+# ``None``). ``MovsPagination`` e :func:`fetch_movs_page` servem às duas,
+# porque o shape do POST é idêntico.
 
 # Stable landmark IDs that bracket the movs panel in the detail HTML —
 # we search for the slider script *between* these to avoid picking up the
@@ -524,18 +536,8 @@ def fetch_movs_page(
     return resp.content.decode("utf-8")
 
 
-_TBODY_OPEN_RE = re.compile(
-    r'(<tbody[^>]*\bid="[^"]*:processoEvento:tb"[^>]*>)', re.IGNORECASE
-)
-# A tabela ``processoDocumentoGridTab`` ("Documentos juntados ao processo")
-# também é paginada (15 linhas por página, mesmo widget Richfaces dos movs).
-# A diferença é só de marcador: o slider dos docs aparece APÓS o panel
-# ``processoDocumentoGridTabPanel`` e é o último grid paginado da página,
-# então a região vai do panel até o fim do HTML. ``MovsPagination`` e
-# :func:`fetch_movs_page` servem às duas, porque o shape do POST é idêntico.
-_DOCS_TBODY_OPEN_RE = re.compile(
-    r'(<tbody[^>]*\bid="[^"]*:processoDocumentoGridTab:tb"[^>]*>)', re.IGNORECASE
-)
+_TBODY_OPEN_RE = re.compile(r'<tbody[^>]*\bid="[^"]*:processoEvento:tb"[^>]*>', re.IGNORECASE)
+_DOCS_TBODY_OPEN_RE = re.compile(r'<tbody[^>]*\bid="[^"]*:processoDocumentoGridTab:tb"[^>]*>', re.IGNORECASE)
 
 
 def _limites_do_corpo(html: str, tbody: re.Pattern[str]) -> tuple[int, int] | None:
@@ -646,8 +648,8 @@ class TabelaPaginada(NamedTuple):
         detalhe não tem o ``<tbody>``. Os ids das linhas se repetem entre as
         páginas de propósito: o parser lê o conteúdo das células, não os ids.
         """
-        limites = _limites_do_corpo(detail_html, self.tbody)
-        if not extras or limites is None:
+        limites = _limites_do_corpo(detail_html, self.tbody) if extras else None
+        if limites is None:
             return detail_html
         fim = limites[1]
         return detail_html[:fim] + "".join(_corpo(p, self.tbody) or "" for p in extras) + detail_html[fim:]
@@ -754,10 +756,11 @@ def com_paginas_extras(
     paginacao = paginacao_da_tabela(detail_html, tabela, tribunal)
     if paginacao is None or paginacao.paginador is None:
         return detail_html
+    esperada = tabela.pagina
     extras: list[str] = []
     for pagina in range(2, paginacao.n_pags + 1):
         html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
-        linhas = linhas_da_tabela(conferir(html, tabela.pagina, tribunal, pagina=pagina), tabela)
+        linhas = linhas_da_tabela(conferir(html, esperada, tribunal, pagina=pagina), tabela)
         paginacao.conferencia.conferir(pagina, None if linhas is None else len(linhas), chaves=linhas or ())
         extras.append(html)
         if scraper.sleep_time:

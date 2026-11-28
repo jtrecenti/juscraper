@@ -163,14 +163,24 @@ class TRFConsultaScraper(HTTPScraper):
     def _ensure_field_ids(self) -> FormFieldIds:
         """Fetch the form once per session and memoize the auto-generated IDs.
 
-        O ``GET`` do formulário é também o que abre a sessão do PJe; com
-        ``_field_ids`` em ``None``, ele é refeito (ver :meth:`_fetch_one`).
+        O ``GET`` do formulário é também o que abre a sessão do PJe; depois
+        de :meth:`_renovar_sessao`, ele é refeito.
         """
         if self._field_ids is None:
             form_html = fetch_form(self, self.BASE_URL)
             self._field_ids = extract_form_field_ids(form_html, self.CLASSE_FIELD_NAME, self.TRIBUNAL_NAME)
             logger.debug("%s field IDs: %s", self.TRIBUNAL_NAME, self._field_ids)
         return self._field_ids
+
+    def _renovar_sessao(self) -> None:
+        """Esquece o que é da sessão atual; o próximo :meth:`_ensure_field_ids` pede o formulário de novo.
+
+        Os ids do formulário são, hoje, o único estado da sessão guardado no
+        raspador; o cookie novo vem na resposta do ``GET``. Os cookies não são
+        apagados, para não perder os de fora do PJe (o ``aws-waf-token`` do
+        TJPE).
+        """
+        self._field_ids = None
 
     def _coerce_id_cnj(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> list[str]:
         """Valida via pydantic e devolve os CNJs limpos, com 20 dígitos.
@@ -206,13 +216,16 @@ class TRFConsultaScraper(HTTPScraper):
         sessão é renovada com um novo ``GET`` do formulário e o CNJ é
         tentado uma vez mais; se a sessão voltar expirada, o erro propaga e
         o CNJ sai ``resposta_inesperada``. Sem a renovação, todos os CNJs
-        seguintes do lote sairiam assim.
+        seguintes do lote sairiam assim. As peças (``download_pecas=True``)
+        ficam de fora: baixadas depois do detalhe, com os tokens ``ca``
+        dele, a peça redirecionada vai para ``pecas_falhas``, e só o CNJ
+        seguinte renova a sessão.
         """
         try:
             return self._fetch_one_na_sessao(id_cnj_clean)
         except SessaoExpiradaError as exc:
             logger.info("%s Renovando a sessão e tentando %s de novo.", exc, id_cnj_clean)
-            self._field_ids = None
+            self._renovar_sessao()
             if self.sleep_time:
                 time.sleep(self.sleep_time)
             return self._fetch_one_na_sessao(id_cnj_clean)
