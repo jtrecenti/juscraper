@@ -83,10 +83,10 @@ class TJRRScraper(HTTPScraper):
                 (``menuinicial:relatorList``) cujos values são beans Java
                 serializados; o scraper baixa o form GET inicial e resolve
                 cada nome regimental para o bean correspondente. Match
-                insensivel a caixa e diacritico — ``"cristovao suter"``,
+                insensível a caixa e diacrítico — ``"cristovao suter"``,
                 ``"Cristóvão Suter"`` e ``"CRISTÓVÃO SUTER"`` resolvem
                 para o mesmo magistrado. ``ValueError`` se algum nome não
-                bater (a mensagem lista os nomes na forma canonica:
+                bater (a mensagem lista os nomes na forma canônica:
                 UPPERCASE com acento). Refs #158.
             orgao_julgador: Códigos do órgão julgador
                 (ex.: ``["PRIMEIRA_TURMA_CIVEL"]``). Backend:
@@ -109,7 +109,7 @@ class TJRRScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando ``relator`` contem nome não encontrado no form,
+            ValueError: Quando ``relator`` contém nome não encontrado no form,
                 ou quando, com páginas além da 1, uma tabela de resultados vem
                 sem o paginador ("(1 of N)"), por exemplo depois de uma mudança
                 de markup do portal.

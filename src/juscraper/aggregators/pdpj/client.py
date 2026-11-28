@@ -211,16 +211,16 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     """Raspador para a API DATALAKE - Processos do PDPJ.
 
     A API consome JWT do SSO PJe (mesmo provedor do JusBR), então o uso
-    tipico e: obter o token via portal do PDPJ logado, chamar
+    típico é: obter o token via portal do PDPJ logado, chamar
     :meth:`auth` e usar os endpoints de consulta/download.
 
-    Os metodos por processo (:meth:`cpopg`, :meth:`documentos`,
+    Os métodos por processo (:meth:`cpopg`, :meth:`documentos`,
     :meth:`movimentos`, :meth:`partes` e :meth:`existe` com lista) e
     :meth:`download_documents` devolvem uma linha de falha quando a requisição
     de um item falha, com o motivo na coluna ``motivo_falha`` (vocabulário em
     :mod:`juscraper.core.failures`) e um ``UserWarning`` agregado ao fim.
 
-    Nos metodos por processo, o processo ausente do data lake sai com o motivo
+    Nos métodos por processo, o processo ausente do data lake sai com o motivo
     ``nao_encontrado``. A API diz isso de duas formas: 404 no endpoint do
     processo, ou 500 no endpoint com 404 na :meth:`pesquisa` por
     ``numeroProcesso``. No primeiro 500 de um processo, o raspador faz essa
@@ -228,7 +228,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     resposta, segue as tentativas do perfil. Assim o processo ausente custa
     duas requisições, e não as seis tentativas do perfil. O 401
     e a falha do SSO ao renovar o token (``ErroSsoPdpj``) interrompem a
-    coleta. Metodos sem linha por item (:meth:`existe` com
+    coleta. Métodos sem linha por item (:meth:`existe` com
     ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro (na :meth:`pesquisa`,
     depois de página pedida já lida, no ``__cause__`` de um ``ColetaParcialError``).
 
@@ -562,12 +562,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` -> primeiras
                 3 páginas), ``list``, ``range`` ou ``None`` (todas).
             **kwargs: Filtros aceitos por :class:`InputPesquisaPdpj`, todos
-                opcionais (``None`` = sem filtro). Os valores citados vem da
+                opcionais (``None`` = sem filtro). Os valores citados vêm da
                 especificação pública da API (``/processo-api/v2/api-docs``,
                 Swagger v1.7.36); o cliente não os valida.
 
                 * ``numero_processo`` (str | None): número do processo
-                * ``numero_processo_sintetico`` (str | None): número sintetico do processo
+                * ``numero_processo_sintetico`` (str | None): número sintético do processo
                 * ``id`` (str | None): id interno do processo no Data Lake
                 * ``id_fonte_dados_codex`` (str | None): ``idFonteDadosCodex`` do processo, nome da API
                 * ``numero_historico`` (str | None): número histórico da tramitação no STF, como "HC-244185"
@@ -580,8 +580,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 * ``oab_representante`` (str | None): OABs separadas por vírgula, como "GO64656,SP12345"
                 * ``href`` (str | None): caminho da pessoa no endpoint ``/pessoas``, como
                   "/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09"
-                * ``id_classe`` (str | None): códigos numericos separados por vírgula
-                * ``id_assunto_judicial`` (str | None): ids numericos separados por vírgula
+                * ``id_classe`` (str | None): códigos numéricos separados por vírgula
+                * ``id_assunto_judicial`` (str | None): ids numéricos separados por vírgula
                 * ``id_orgao_julgador`` (str | list[str] | None): lista vira texto separado por vírgula
                 * ``instancia`` (str | None): "PRIMEIRO_GRAU"/"SEGUNDO_GRAU"/etc.
                 * ``segmento_justica`` (str | None): "JUSTICA_FEDERAL"/"JUSTICA_ESTADUAL"/etc.
@@ -765,7 +765,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         with_text: bool = True,
         with_binary: bool = False,
     ) -> pd.DataFrame:
-        """Baixa textos e/ou binarios dos documentos listados.
+        """Baixa textos e/ou binários dos documentos listados.
 
         ``base_df`` pode vir de :meth:`documentos` (uma linha por
         documento, já com ``id_documento`` e ``numero_processo``) ou de

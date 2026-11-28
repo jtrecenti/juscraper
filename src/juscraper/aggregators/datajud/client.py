@@ -350,7 +350,7 @@ class DatajudScraper(HTTPScraper):
         paginação numa contagem. Veja a docstring de
         :meth:`listar_processos` para a semântica de cada filtro
         (formato dual ISO+compacto em ``dataAjuizamento``, mapping
-        amigavel de ``tipos_movimentacao``, escape-hatch ``query``).
+        amigável de ``tipos_movimentacao``, escape-hatch ``query``).
 
         Args:
             **kwargs: Filtros aceitos pelo schema
@@ -549,7 +549,7 @@ class DatajudScraper(HTTPScraper):
                   mapeados emitem ``UserWarning`` e são ignorados.
                 * ``tribunal`` (str | None): Sigla do tribunal (ex.: ``"TJSP"``,
                   ``"TRT2"``, ``"TRE-SP"``). Mutuamente exclusivo com
-                  inferencia via ``numero_processo``.
+                  inferência via ``numero_processo``.
                 * ``ano_ajuizamento`` (int | None): Filtra por ano de ajuizamento.
                   Backend recebe ``range`` dual em ``dataAjuizamento`` (ISO
                   ``YYYY-01-01`` + compacto ``YYYYMMDDhhmmss``). Mutuamente
@@ -560,7 +560,7 @@ class DatajudScraper(HTTPScraper):
                   ``dataAjuizamento`` (ISO + compacto), mesmo padrão dual-
                   format do ``ano_ajuizamento`` (refs #51). Pode informar
                   apenas início, apenas fim, ou ambos. **Não** há alias
-                  ``data_inicio``/``data_fim`` aqui (a convenção generica
+                  ``data_inicio``/``data_fim`` aqui (a convenção genérica
                   do projeto mapeia esses para ``data_julgamento_*``, e o
                   DataJud filtra por ajuizamento, não julgamento).
                 * ``classe`` (str | None): Código da classe processual CNJ.
@@ -581,7 +581,7 @@ class DatajudScraper(HTTPScraper):
                   ``transito_julgado``.
                 * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
                   CNJ diretos. Aceita int e str — int é a forma natural;
-                  str é aceita por conveniencia (ex.: vinda de planilha/
+                  str é aceita por conveniência (ex.: vinda de planilha/
                   CSV) é normalizada para int antes do payload.
                   Concatenado com a lista resolvida de
                   ``tipos_movimentacao`` (união). Backend: ``terms`` em
@@ -596,10 +596,10 @@ class DatajudScraper(HTTPScraper):
                   ``classe``, ``assunto``, ``data_ajuizamento_*``,
                   ``tipos_movimentacao``, ``movimentos_codigo``,
                   ``orgao_julgador``). Exige ``tribunal`` explícito (sem
-                  inferencia via CNJ). Em troca, oferece paridade com
+                  inferência via CNJ). Em troca, oferece paridade com
                   requisição direta a ``/<alias>/_search`` —
                   ``must_not``, ``should`` com ``minimum_should_match``,
-                  ``range`` em campos arbitrarios, ``wildcard``, ``nested``,
+                  ``range`` em campos arbitrários, ``wildcard``, ``nested``,
                   etc. ``size``/``sort``/``_source``/``search_after`` (paginação)
                   continuam sendo controlados pela biblioteca. Shape oficial
                   documentado em https://datajud-wiki.cnj.jus.br/api-publica/.
@@ -613,7 +613,7 @@ class DatajudScraper(HTTPScraper):
                   ``UserWarning``) e passa a buscar cada página em pedaços
                   desse tamanho; ``paginas`` continua contando páginas de
                   ``tamanho_pagina``. Ainda assim, valores próximos de
-                  10000 são instaveis na pratica.
+                  10000 são instáveis na pratica.
 
         Aliases deprecados:
             Sem aliases nesta API — DataJud não tem ``pesquisa`` nem

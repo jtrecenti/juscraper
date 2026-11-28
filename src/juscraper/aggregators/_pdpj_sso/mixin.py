@@ -84,7 +84,7 @@ class PdpjSsoMixin:
         captcha e segundo fator) e o método captura o token que o portal
         recebe. Com refresh token, as requisições seguintes renovam o access
         token sozinhas. Exige navegador com janela, então não roda em Colab
-        nem em CI; nesses ambientes, use ``auth(token)`` ou a variavel
+        nem em CI; nesses ambientes, use ``auth(token)`` ou a variável
         ``PDPJ_JWT``.
 
         Args:
@@ -94,7 +94,7 @@ class PdpjSsoMixin:
                 ``~/.config/...``), com permissão ``0600``, para as proximas
                 instâncias do JusBR e do PDPJ carregarem sem novo login; as
                 renovações também são gravadas. Default ``True``.
-            navegador: Executavel do Chrome, Chromium ou Edge.
+            navegador: Executável do Chrome, Chromium ou Edge.
                 ``None`` procura um instalado. Default ``None``.
             **kwargs: Nenhum parâmetro adicional é aceito.
 
@@ -104,7 +104,7 @@ class PdpjSsoMixin:
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ImportError: Quando falta o extra ``juscraper[govbr]``.
-            RuntimeError: Quando não há navegador, a janela e fechada ou o
+            RuntimeError: Quando não há navegador, a janela é fechada ou o
                 prazo acaba sem token.
             ValueError: Quando o token capturado é inválido ou já expirou.
 

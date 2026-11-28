@@ -138,7 +138,7 @@ class TJRJScraper(HTTPScraper):
                 (todos opcionais; ``None`` = sem filtro):
 
                 * ``ano_inicio`` / ``ano_fim`` (str | int | None): Ano de
-                  julgamento. **Granularidade anual e o único filtro de
+                  julgamento. **Granularidade anual é o único filtro de
                   data exposto pelo backend ASPX** — use estes em vez de
                   ``data_julgamento_*``. ``None`` usa o ano mais recente
                   que o form da origem oferece: o corrente, ou 1998 nos

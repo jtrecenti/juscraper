@@ -164,7 +164,7 @@ class TJPAScraper(HTTPScraper):
                 ou ``"relevancia"``. O índice do portal tem decisões com data
                 de julgamento impossível, como o ano 8201 ou 2106 (observado
                 em 15/11/2026), e, com o default (``"datajulgamento"`` em
-                ordem ``"desc"``), elas vem primeiro. O juscraper repassa a
+                ordem ``"desc"``), elas vêm primeiro. O juscraper repassa a
                 data como a fonte a entrega; para exclui-las, filtre
                 ``data_julgamento_fim``. Outra ordenação só as tira do topo.
             sort_order: ``"asc"`` ou ``"desc"``. Default ``"desc"``.

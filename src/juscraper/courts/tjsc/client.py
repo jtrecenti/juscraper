@@ -111,9 +111,9 @@ class TJSCScraper(HTTPScraper):
                 ou quando a página lida não traz "N documentos encontrados",
                 por exemplo depois de uma mudança de markup do portal, também
                 com ``paginas=1``.
-            RuntimeError: Quando o portal redireciona a busca (mudança de endereco).
+            RuntimeError: Quando o portal redireciona a busca (mudança de endereço).
             requests.ConnectionError: Quando o portal derruba a conexão em
-                todas as tentativas do perfil HTTP ``"cjsg"`` (ajustavel com
+                todas as tentativas do perfil HTTP ``"cjsg"`` (ajustável com
                 ``politica={"cjsg": {...}}`` no construtor).
 
         Avisos:

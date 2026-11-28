@@ -120,7 +120,7 @@ class TJPBScraper(HTTPScraper):
             id_orgao_julgador: ID do órgão julgador.
             id_relator: ID do relator.
             id_origem: Filtro de origem. ``"8,2"`` para todos (default),
-                ``"8"`` para Turmas Recursais, ``"2"`` para Tribunal Pleno/Camaras.
+                ``"8"`` para Turmas Recursais, ``"2"`` para Tribunal Pleno/Câmaras.
             decisoes: Se ``True``, inclui decisões monocráticas.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPB`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):

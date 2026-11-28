@@ -51,9 +51,10 @@ def objetos_publicados() -> tuple[griffe.Object, ...]:
     return tuple(por_caminho.values())
 
 
-def metodos_publicados() -> list[griffe.Function]:
+@cache
+def metodos_publicados() -> tuple[griffe.Function, ...]:
     """Só as funções e os métodos de :func:`objetos_publicados`."""
-    return [objeto for objeto in objetos_publicados() if isinstance(objeto, griffe.Function)]
+    return tuple(objeto for objeto in objetos_publicados() if isinstance(objeto, griffe.Function))
 
 
 def rotulo(objeto: griffe.Object) -> str:

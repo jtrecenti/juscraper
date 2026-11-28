@@ -242,7 +242,7 @@ class STFScraper(HTTPScraper):
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha e
-                ``faceta="total"``; as demais vem das agregações do portal (``base``,
+                ``faceta="total"``; as demais vêm das agregações do portal (``base``,
                 ``ministro_facet``, ``processo_classe_processual_unificada_classe_sigla``,
                 ``procedencia_geografica_uf_sigla``, ``orgao_julgador`` e indicadores).
                 Com ``classe``, a faceta de classe ignora o próprio filtro e as outras

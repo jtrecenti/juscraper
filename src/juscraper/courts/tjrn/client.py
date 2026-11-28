@@ -112,10 +112,10 @@ class TJRNScraper(HTTPScraper):
                 ``"Sentença"`` com ``grau="2"``, ``"TJ"`` ou ``"TR"`` e
                 ``"Acórdão"`` com ``grau="1"`` levantam ``ValidationError``.
                 Por padrão, ``pesquisa`` busca na ementa, e no portal só os
-                acórdãos tem ementa: com termo na ementa, ``"Sentença"`` e
+                acórdãos têm ementa: com termo na ementa, ``"Sentença"`` e
                 ``"Decisão"`` com ``jurisdicoes`` ou ``sistema="PJE"`` levantam
                 ``ValidationError``. ``"Decisão"`` sem esses filtros segue
-                aceita, mas só algumas monocráticas do SAJ, de 2008, tem
+                aceita, mas só algumas monocráticas do SAJ, de 2008, têm
                 ementa. Para buscar termo nesses tipos, ver ``buscar_em``.
             jurisdicoes: Jurisdição, com os valores do portal: ``"TJ"``
                 (órgãos do Tribunal de Justiça), ``"TR"`` (Turmas Recursais e
@@ -135,7 +135,7 @@ class TJRNScraper(HTTPScraper):
                 ``buscar_em="inteiro_teor"``.
             buscar_em: Onde procurar ``pesquisa``: ``"ementa"``
                 (default) ou ``"inteiro_teor"`` (texto integral da decisão,
-                campo "Inteiro teor" do portal). No portal só os acórdãos tem
+                campo "Inteiro teor" do portal). No portal só os acórdãos têm
                 ementa; o inteiro teor existe em acórdãos, monocráticas e
                 sentenças. Outro valor levanta ``ValidationError``. Com
                 ``"ementa"`` e termo, ``decisoes="Sentença"``, ``grau="1"`` e

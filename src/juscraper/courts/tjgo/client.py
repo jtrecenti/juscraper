@@ -147,11 +147,11 @@ class TJGOScraper(HTTPScraper):
             id_area: ``0`` todas / ``1`` cível / ``2`` criminal.
                 Com ``id_instancia=151``, só ``0``, como no formulário do site.
             id_serventia_subtipo: Código do seletor "Orgao" do
-                site (por exemplo, ``14`` Camaras Civeis, ``20`` Camaras
+                site (por exemplo, ``14`` Câmaras Cíveis, ``20`` Câmaras
                 Criminais, ``6`` Turma Recursal Cível e Criminal). ``0`` =
                 todos. Código fora da lista, ou que o formulário não oferece
-                para a instância e a area escolhidas, levanta ``ValidationError``.
-            numero_processo: Filtrar por número CNJ especifico.
+                para a instância e a área escolhidas, levanta ``ValidationError``.
+            numero_processo: Filtrar por número CNJ específico.
             tamanho_pagina: Itens por página (default 10).
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJGO`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):

@@ -279,7 +279,7 @@ class FalcaoScraper(HTTPScraper):
         """Baixa as páginas cruas (JSON) da busca para um diretório.
 
         Aceita os mesmos parâmetros e aliases deprecados de :meth:`listar_decisoes`;
-        veja lá a lista completa. Cada chamada cria um subdiretorio próprio
+        veja lá a lista completa. Cada chamada cria um subdiretório próprio
         ``falcao_{colecao}_<sufixo aleatorio>``, então buscas diferentes
         no mesmo ``diretorio`` nunca se misturam. Cada página vira um arquivo
         ``{colecao}_{pagina:04d}.json``.
@@ -294,12 +294,12 @@ class FalcaoScraper(HTTPScraper):
                 todas. Default ``None``.
             diretorio: Sobrescreve ``download_path`` para esta
                 chamada. Default ``None`` (usa o ``download_path`` do scraper,
-                que sem configuração e um diretório temporário criado no
+                que sem configuração é um diretório temporário criado no
                 primeiro uso). Cria a pasta e seus pais quando não existem.
                 Não combina com ``checkpoint_dir``.
 
         Returns:
-            Caminho do subdiretorio com os arquivos JSON baixados; com
+            Caminho do subdiretório com os arquivos JSON baixados; com
                 ``checkpoint_dir``, o próprio diretório do checkpoint.
 
         Raises:

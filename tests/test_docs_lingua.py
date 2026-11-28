@@ -12,8 +12,9 @@ formato só: o resumo diz que o endpoint não está implementado, e a seção
 ``Raises:`` lista o ``NotImplementedError``.
 
 A lista de palavras é heurística: cobre o que já apareceu sem acento no pacote
-e os sufixos que nunca se escrevem sem til (``-ao``, ``-aos``, ``-oes``, como
-em ``versao`` e ``decisoes``; a exceção é ``caos``). Palavra que existe com e
+e os sufixos que nunca se escrevem sem acento (``-ao``, ``-aos``, ``-oes``,
+``-avel``, ``-ivel``, ``-aveis``, ``-iveis``, como em ``versao`` e
+``possivel``; as exceções são ``caos`` e ``Laravel``). Palavra que existe com e
 sem acento (``e``/``é``, ``esta``/``está``, ``publica``/``pública``) só conta
 nos contextos de ``SEM_ACENTO_EM_CONTEXTO``, em que só a forma com acento cabe.
 """
@@ -26,34 +27,42 @@ import pytest
 from tests._api_publicada import e_stub, objetos_publicados, rotulo, secoes
 
 SEM_ACENTO = frozenset([
-    "acordao", "acordaos", "ajustaveis", "alcada", "alem", "amigaveis", "apelacao", "apos", "arvore", "ate",
-    "binario", "cabecalho", "canonicas", "canonico", "civel", "codigo", "codigos", "colecao", "combinacao",
-    "combinacoes", "competencia", "competencias", "comunicacao", "conexao", "configuracao", "conteudo",
-    "criterio", "decisao", "decisoes", "descricao", "digito", "digitos", "diretorio", "disponibilizacao",
-    "disponiveis", "disponivel", "dominio", "entao", "excecao", "execucao", "explicito", "expoe", "extraida",
-    "familia", "fazendaria", "formatacao", "formulario", "ha", "historico", "impossivel", "indice", "inicio",
-    "instancia", "instancias", "invalida", "invalidas", "invalido", "invalidos", "ja", "judiciario",
-    "jurisdicao", "jurisprudencia", "justica", "la", "logica", "maiusculas", "maquina", "mascara", "maximo",
-    "metodo", "minimo", "minusculas", "monocratica", "monocraticas", "movimentacao", "movimentacoes",
-    "mudanca", "nao", "normalizacao", "numerico", "numero", "numeros", "obrigatorio", "obtem", "opcao",
-    "opcoes", "orgao", "orgaos", "padrao", "pagina", "paginacao", "paginas", "parametro", "parametros",
-    "pecas", "pedacos", "permissao", "politica", "posicao", "precisao", "proprio", "proprios", "proximos",
-    "publicacao", "relevancia", "requisicao", "requisicoes", "saida", "sao", "secao", "semantica",
-    "sentencas", "servicos", "sessao", "sinonimos", "situacao", "so", "tambem", "temporario", "tramitacao",
-    "tres", "ultima", "uniao", "unica", "unico", "usuario", "util", "valido", "vao", "varias", "varios",
-    "verificacao", "virgula", "vocabulario",
+    "acordao", "acordaos", "ajustaveis", "alcada", "alem", "amigaveis", "apelacao", "apos", "arbitrarios",
+    "area", "areas", "arvore", "ate", "automatica", "automatico", "automaticos", "basica", "basico",
+    "binario", "binarios", "cabecalho", "camara", "camaras", "canonica", "canonicas", "canonico", "civeis",
+    "civel", "codigo", "codigos", "colecao", "combinacao", "combinacoes", "competencia", "competencias",
+    "comunicacao", "conexao", "configuracao", "contem", "conteudo", "conveniencia", "criterio", "decisao",
+    "decisoes", "descricao", "diacritico", "diacriticos", "digito", "digitos", "diretorio",
+    "disponibilizacao", "disponiveis", "disponivel", "dominio", "endereco", "enderecos", "entao",
+    "especifico", "especificos", "excecao", "execucao", "explicita", "explicito", "explicitos", "expoe",
+    "extraida", "familia", "fazendaria", "formatacao", "formulario", "generica", "generico", "ha",
+    "heuristica", "heuristicas", "historico", "historicos", "impossivel", "indice", "indices", "inferencia",
+    "inicio", "instancia", "instancias", "intermediaria", "intermediario", "invalida", "invalidas",
+    "invalido", "invalidos", "ja", "judiciario", "jurisdicao", "jurisprudencia", "justica", "logica",
+    "logico", "maiusculas", "maquina", "mascara", "maximo", "metodo", "metodos", "minimo", "minusculas",
+    "monocratica", "monocraticas", "movimentacao", "movimentacoes", "mudanca", "nao", "normalizacao",
+    "numericas", "numerico", "numericos", "numero", "numeros", "obrigatoria", "obrigatorias", "obrigatorio",
+    "obrigatorios", "obtem", "opcao", "opcoes", "orgao", "orgaos", "padrao", "pagina", "paginacao", "paginas",
+    "parametro", "parametros", "pecas", "pedacos", "permissao", "politica", "posicao", "precisao", "propria",
+    "proprias", "proprio", "proprios", "proximos", "publicacao", "relevancia", "requisicao", "requisicoes",
+    "saida", "sao", "secao", "semantica", "sentencas", "servicos", "sessao", "sinonimos", "sintetico",
+    "sinteticos", "situacao", "so", "subdiretorio", "tambem", "temporaria", "temporario", "temporarios",
+    "tipica", "tipico", "tramitacao", "tres", "ultima", "ultimas", "ultimo", "ultimos", "uniao", "unica",
+    "unicas", "unico", "unicos", "usuario", "util", "valido", "vao", "varias", "varios", "verificacao",
+    "virgula", "vocabulario",
 ])
 """Palavras que, sem acento, não existem em português."""
 
-_SUFIXO_SEM_TIL = re.compile(r"(?:ao|aos|oes)$")
-_COM_SUFIXO_E_SEM_ACENTO = frozenset(["caos"])
+_SUFIXO_SEM_ACENTO = re.compile(r"(?:ao|aos|oes|avel|ivel|aveis|iveis)$")
+_COM_SUFIXO_E_SEM_ACENTO = frozenset(["caos", "laravel"])
 
 # Palavras que existem com e sem acento, nos contextos em que só a forma com acento cabe.
 SEM_ACENTO_EM_CONTEXTO = re.compile(
     r"\bnão e\b|\bnão esta\b|\b(?:desconhecido|deprecado|adicional) e (?:passad|aceit)\w*"
     r"|\b(?:quando|que) e (?:um|uma|passad\w*|devolvid\w*)\b"
     r"|\besta (?:expirad|invertid|ocupad|instalad|disponível)\w*"
-    r"|\b(?:API|especificação|busca|consulta|processual) publica\b",
+    r"|\b(?:API|especificação|busca|consulta|processual) publica\b"
+    r"|\b(?:acórdãos|elas|eles|demais|citados) (?:vem|tem)\b",
     re.IGNORECASE,
 )
 
@@ -65,11 +74,15 @@ INGLES = frozenset([
 
 # Código, papel Sphinx, URL, valor entre aspas e ``Literal[...]``: são nomes e valores, não texto.
 _EM_CODIGO = re.compile(r"``.*?``|:\w+:`[^`]*`|`[^`]*`|https?://\S+|\"[^\"]*\"|'[^']*'|Literal\[[^\]]*\]", re.DOTALL)
-_TITULO_DE_SECAO = re.compile(r"^\s*[A-Z][\w ]*:(\s+\w+)?\s*$")
+_TITULO_DE_SECAO = re.compile(
+    r"^\s*(?:Args|Returns|Raises|Examples|See Also|Note|Notes|Warning|Attributes|Aliases deprecados|Avisos):"
+    r"(?:\s+\w+)?\s*$"
+)
 # Nome no começo de uma entrada de ``Args:``/``Raises:`` (``paginas:``, ``id_cnj (str):``).
-_NOME_DA_ENTRADA = re.compile(r"^(\s+)\*{0,2}\w+(\s*\([^)]*\))?:(?=\s|$)", re.MULTILINE)
-# Identificador escrito sem crases: com sublinhado, dígito ou maiúscula no meio (``dataHoraAtualizacao``).
-_IDENTIFICADOR = re.compile(r"^\w*(?:_|\d|[a-z][A-Z])\w*$")
+_NOME_DA_ENTRADA = re.compile(r"^([ \t]+)\*{0,2}\w+(\s*\([^)]*\))?:(?=\s|$)", re.MULTILINE)
+# Identificador ou sigla escritos sem crases: com sublinhado, dígito, maiúscula no meio
+# (``dataHoraAtualizacao``) ou duas maiúsculas (``TREs``, que não é ``três``).
+_IDENTIFICADOR = re.compile(r"^\w*(?:_|\d|[a-z][A-Z]|[A-Z]\w*[A-Z])\w*$")
 
 
 def texto_corrido(docstring: str) -> str:
@@ -95,7 +108,7 @@ def palavras_suspeitas(docstring: str) -> list[str]:
         if _IDENTIFICADOR.match(palavra):
             continue
         if minuscula in SEM_ACENTO or minuscula in INGLES or (
-            _SUFIXO_SEM_TIL.search(minuscula)
+            _SUFIXO_SEM_ACENTO.search(minuscula)
             and minuscula.isascii()
             and len(minuscula) > 3
             and minuscula not in _COM_SUFIXO_E_SEM_ACENTO
@@ -152,10 +165,14 @@ def test_stubs_publicados_seguem_o_formato():
         ]),
         ("O tribunal o publica, e ``x`` e passado.", []),
         ("Args:\n    paginas: Páginas.\n    diretorio (str): Pasta.", []),
+        ("Os TREs, conferi-la e o Laravel.", []),
+        ("Se possivel, use o padrão.\n\nPadrao: nao", ["possivel", "Padrao", "nao"]),
+        ("Os acórdãos tem ementa.", ["acórdãos tem"]),
     ],
     ids=[
         "sem-acento", "ingles", "secao-e-sufixo", "codigo", "ambiguas-e-titulo", "exemplo",
-        "contexto", "contexto-fora", "nome-da-entrada",
+        "contexto", "contexto-fora", "nome-da-entrada", "sigla-enclise-e-nome", "sufixo-e-falso-titulo",
+        "plural",
     ],
 )
 def test_palavras_suspeitas(docstring, esperado):
