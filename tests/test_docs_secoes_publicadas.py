@@ -29,7 +29,7 @@ from functools import cache
 
 import griffe
 
-from tests._api_publicada import e_stub, metodos_publicados, rotulo, secoes
+from tests._api_publicada import e_stub, excecoes_em_raises, metodos_publicados, rotulo, secoes
 from tests.schemas.test_docstring_parity import docstring_bullets
 
 _PREFIXO = {griffe.ParameterKind.var_positional: "*", griffe.ParameterKind.var_keyword: "**"}
@@ -86,12 +86,7 @@ def falta_typeerror(funcao: griffe.Function) -> bool:
     """Método com ``**kwargs`` sem ``TypeError`` em ``Raises:`` (fora o download, que remete ao principal)."""
     if not any(p.kind is griffe.ParameterKind.var_keyword for p in funcao.parameters) or _principal(funcao):
         return False
-    return not any(
-        str(excecao.annotation) == "TypeError"
-        for secao in secoes(funcao)
-        if isinstance(secao, griffe.DocstringSectionRaises)
-        for excecao in secao.value
-    )
+    return "TypeError" not in excecoes_em_raises(funcao)
 
 
 @cache

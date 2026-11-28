@@ -56,7 +56,7 @@ class TSEScraper(HTTPScraper):
 
     Cobre o que o portal de jurisprudência entrega sem captcha: o PDF do
     inteiro teor pelo código da decisão, do TSE ou de um TRE, e os catálogos
-    do formulário (classes, relatores, eleições e normas), do TSE e dos TREs.
+    do formulário (classes, relatores, eleições e normas), do TSE e dos Três.
     A busca de jurisprudência exige um token de captcha validado no servidor,
     que requisições HTTP puras não têm como gerar, e não está implementada;
     ver :meth:`cjsg`.
@@ -99,7 +99,11 @@ class TSEScraper(HTTPScraper):
         )
 
     def cjsg(self, *args: object, **kwargs: object) -> NoReturn:
-        """Stub: a busca de jurisprudência do TSE exige captcha e não está implementada."""
+        """Busca de jurisprudência: não implementada para o TSE, porque o portal exige captcha.
+
+        Raises:
+            NotImplementedError: Sempre; a mensagem indica os métodos que baixam o inteiro teor sem captcha.
+        """
         raise NotImplementedError(
             "Busca de jurisprudência não implementada para o TSE: o portal exige um token de captcha, "
             "validado no servidor, e responde 'Falha na verificação antirrobô.' sem ele. "
@@ -111,11 +115,11 @@ class TSEScraper(HTTPScraper):
         return self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo").json()
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.
+        """Lista as classes processuais do formulário de jurisprudência do TSE ou dos Três.
 
         Args:
             tribunal: ``"tse"`` (default), um TRE (``"tre-sp"``) ou
-                ``"tres"``, os 27 TREs juntos. Vale o mesmo nos demais
+                ``"tres"``, os 27 Três juntos. Vale o mesmo nos demais
                 ``listar_*``.
 
         Raises:
@@ -135,20 +139,20 @@ class TSEScraper(HTTPScraper):
         return parse_registros(self._catalogo("classes", tribunal), "classes", COLUNAS_CLASSES)
 
     def listar_relatores(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista os relatores do formulário de jurisprudência do TSE ou dos TREs.
+        """Lista os relatores do formulário de jurisprudência do TSE ou dos Três.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
 
         Returns:
-            Coluna ``relator``, com o nome como o portal o devolve. Nos TREs
+            Coluna ``relator``, com o nome como o portal o devolve. Nos Três
                 a lista traz também textos que não são nomes, digitados no
                 campo do relator.
         """
         return parse_lista(self._catalogo("relatorias", tribunal), "relatorias", "relator")
 
     def listar_eleicoes(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as eleições do formulário de jurisprudência do TSE ou dos TREs.
+        """Lista as eleições do formulário de jurisprudência do TSE ou dos Três.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
@@ -159,7 +163,7 @@ class TSEScraper(HTTPScraper):
         return parse_lista(self._catalogo("eleicoes", tribunal), "eleicoes", "eleicao")
 
     def listar_normas(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos TREs.
+        """Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos Três.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
@@ -175,7 +179,7 @@ class TSEScraper(HTTPScraper):
 
         Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o
         tribunal o publica; a extração de texto fica com quem usa a
-        biblioteca. O serviço é o mesmo para o TSE e os TREs, e o código
+        biblioteca. O serviço é o mesmo para o TSE e os Três, e o código
         basta para achar a decisão. Pedidos seguidos guardam ``sleep_time``
         entre si, também entre instâncias diferentes do raspador no mesmo
         processo; processos diferentes não se enxergam.

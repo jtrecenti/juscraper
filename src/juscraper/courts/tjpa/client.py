@@ -24,7 +24,7 @@ BuscarEmAceito = BuscarEm | Literal["inteiroTeor", "inteiroteor"] | None
 
 
 class TJPAScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Estado do Para."""
+    """Raspador do Tribunal de Justiça do Estado do Pará."""
 
     BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 
@@ -36,11 +36,19 @@ class TJPAScraper(HTTPScraper):
         super().__init__("TJPA", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJPA."""
+        """Consulta processual de primeiro grau: não implementada para o TJPA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPA.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJPA."""
+        """Consulta processual de segundo grau: não implementada para o TJPA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPA.")
 
     def cjsg_download(
@@ -59,13 +67,13 @@ class TJPAScraper(HTTPScraper):
         buscar_em: BuscarEmAceito = None,
         **kwargs,
     ) -> list:
-        """Baixa resultados crus da busca de jurisprudencia do TJPA (varias paginas).
+        """Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).
 
         Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Respostas JSON cruas (uma por pagina).
+            Respostas JSON cruas (uma por página).
 
         See Also:
             :class:`InputCJSGTJPA` — fonte da verdade dos filtros aceitos.
@@ -137,35 +145,35 @@ class TJPAScraper(HTTPScraper):
         buscar_em: BuscarEmAceito = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJPA (download + parse).
+        """Busca jurisprudência no TJPA (download + parse).
 
         Args:
             pesquisa: Termo de busca livre, procurado no campo indicado
                 por ``buscar_em``.
-            paginas: Paginas 1-based; ``None`` baixa
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
             relator: Nome do relator.
-            orgao_julgador_colegiado: Orgao colegiado.
+            orgao_julgador_colegiado: Órgão colegiado.
             classe: Classe processual.
             assunto: Assunto.
             origem: Lista de origens (default backend:
                 ``["tribunal de justica do estado do para"]``).
-            tipo: Lista de tipos de decisao (default backend:
+            tipo: Lista de tipos de decisão (default backend:
                 ``["acordao", "decisao monocratica"]``).
             sort_by: ``"datajulgamento"`` (default), ``"datapublicacao"``
-                ou ``"relevancia"``. O indice do portal tem decisoes com data
-                de julgamento impossivel, como o ano 8201 ou 2106 (observado
+                ou ``"relevancia"``. O índice do portal tem decisões com data
+                de julgamento impossível, como o ano 8201 ou 2106 (observado
                 em 15/11/2026), e, com o default (``"datajulgamento"`` em
-                ordem ``"desc"``), elas vem primeiro. O juscraper repassa a
+                ordem ``"desc"``), elas vêm primeiro. O juscraper repassa a
                 data como a fonte a entrega; para exclui-las, filtre
-                ``data_julgamento_fim``. Outra ordenacao so as tira do topo.
+                ``data_julgamento_fim``. Outra ordenação só as tira do topo.
             sort_order: ``"asc"`` ou ``"desc"``. Default ``"desc"``.
             query_type: ``"free"`` (default) ou ``"anywords"``.
             buscar_em: Onde procurar ``pesquisa``: ``"ementa"``
-                (default; ``None`` tambem) ou ``"inteiro_teor"`` (texto
-                integral da decisao, que inclui a ementa), as duas opcoes do
+                (default; ``None`` também) ou ``"inteiro_teor"`` (texto
+                integral da decisão, que inclui a ementa), as duas opções do
                 portal. Outro valor levanta ``ValidationError``. Em
-                26/11/2026, a API ignorava a escolha, tambem no site: as duas
+                26/11/2026, a API ignorava a escolha, também no site: as duas
                 procuravam o termo na ementa e no inteiro teor e traziam o
                 mesmo resultado.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPA`.
@@ -184,17 +192,17 @@ class TJPAScraper(HTTPScraper):
             * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
             * ``query_scope`` -> ``buscar_em``: ``"ementa"`` continua
               ``"ementa"``; ``"inteiroTeor"`` e ``"inteiroteor"`` viram
-              ``"inteiro_teor"``, tambem quando passados em ``buscar_em``
-              (``query_scope`` por posicao), com aviso
+              ``"inteiro_teor"``, também quando passados em ``buscar_em``
+              (``query_scope`` por posição), com aviso
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
-            ValueError: Quando ``query_scope`` e ``buscar_em`` sao passados juntos.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
+            ValueError: Quando ``query_scope`` e ``buscar_em`` são passados juntos.
 
         Returns:
-            DataFrame com as decisoes. ``ementa`` e ``None`` na decisao
-                monocratica, que o portal manda sem ementa.
+            DataFrame com as decisões. ``ementa`` e ``None`` na decisão
+                monocrática, que o portal manda sem ementa.
 
         See Also:
             :class:`InputCJSGTJPA` — schema pydantic e a fonte da verdade dos

@@ -199,7 +199,7 @@ def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tup
 class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     """Raspador para o JusBR (consulta unificada da PDPJ-CNJ).
 
-    Este scraper interage com a API da Plataforma Digital do Poder Judiciario (PDPJ).
+    Este scraper interage com a API da Plataforma Digital do Poder Judiciário (PDPJ).
     """
 
     BASE_API_URL_V2 = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
@@ -273,7 +273,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         session.headers.update({'user-agent': USER_AGENT})
 
     def auth(self, token: str, **kwargs: Any) -> bool:
-        """Define o token JWT para autenticacao e o decodifica para verificacao.
+        """Define o token JWT para autenticação e o decodifica para verificação.
 
         Um token recusado não muda o estado: o token anterior, se havia, continua
         em ``token`` e no header.
@@ -286,9 +286,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             Sempre ``True``; token recusado levanta ``ValueError``.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (schema
+            TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputAuthJusBR`, ``extra="forbid"``).
-            ValueError: Quando o token e invalido ou esta expirado (ver
+            ValueError: Quando o token é inválido ou está expirado (ver
                 :func:`juscraper.core.auth.validar_jwt`).
         """
         try:
@@ -410,9 +410,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 detalhes do processo. Sem nenhuma linha, um DataFrame vazio.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (schema
+            TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputCPOPGJusBR`, ``extra="forbid"``).
-            RuntimeError: Quando ``auth(token)`` nao foi chamado antes.
+            RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as
                 falhas anteriores vão numa nota do próprio erro (``__notes__``).
@@ -709,7 +709,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             **kwargs: Nenhum parâmetro adicional é aceito.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (schema
+            TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputDownloadDocumentsJusBR`, ``extra="forbid"``).
             ValidationError: Quando ``base_df`` não é um DataFrame ou
                 ``max_docs_per_process`` é negativo.

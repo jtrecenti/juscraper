@@ -19,7 +19,7 @@ from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
 
 class TJTOScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Tocantins."""
+    """Raspador do Tribunal de Justiça do Tocantins."""
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
@@ -72,11 +72,19 @@ class TJTOScraper(HTTPScraper):
         return super()._request_with_retry(method, url, **kwargs)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJTO."""
+        """Consulta processual de primeiro grau: não implementada para o TJTO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJTO.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJTO."""
+        """Consulta processual de segundo grau: não implementada para o TJTO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJTO.")
 
     def _download_internal(self, inp, instancia: str) -> list:
@@ -123,7 +131,7 @@ class TJTOScraper(HTTPScraper):
         lista completa.
 
         Returns:
-            Lista de paginas HTML cruas.
+            Lista de páginas HTML cruas.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJTO,
@@ -164,19 +172,19 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia de 2o grau no TJTO (download + parse).
+        """Busca jurisprudência de 2o grau no TJTO (download + parse).
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Paginas 1-based; ``None`` baixa
-                todas. Default ``None``. A menor pagina pedida sai primeiro, e o
-                total dela descarta as paginas alem do fim da busca, sem pedi-las
+            paginas: Páginas 1-based; ``None`` baixa
+                todas. Default ``None``. A menor página pedida sai primeiro, e o
+                total dela descarta as páginas além do fim da busca, sem pedi-las
                 ao portal, com aviso no logger ``juscraper.tjto``.
             tipo_documento: ``"acordaos"`` (default), ``"decisoes"`` ou
                 ``"sentencas"``.
             ordenacao: ``"DESC"`` (mais recentes, default), ``"ASC"``
                 (mais antigos), ``"RELEV"`` (mais relevantes).
-            numero_processo: Filtro por numero CNJ do processo.
+            numero_processo: Filtro por número CNJ do processo.
             data_julgamento_inicio: Data inicial.
                 Aceita ``DD/MM/YYYY``, ``DD-MM-YYYY``, ``YYYY-MM-DD``,
                 ``YYYY/MM/DD``, ``date`` ou ``datetime``.
@@ -191,24 +199,24 @@ class TJTOScraper(HTTPScraper):
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um canonico e seu alias deprecado sao passados
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
-            ValidationError: Quando um filtro tem formato invalido.
+            ValidationError: Quando um filtro tem formato inválido.
             BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
                 CAPTCHA, o que acontece depois de algumas buscas seguidas do
-                mesmo IP, antes de qualquer pagina pedida.
-            ColetaParcialError: Uma pagina falhou (o bloqueio do WAF, por
-                exemplo) com outra ja baixada antes dela. A busca para nessa
-                pagina; ``.resultado`` traz as anteriores, e a mensagem lista
+                mesmo IP, antes de qualquer página pedida.
+            ColetaParcialError: Uma página falhou (o bloqueio do WAF, por
+                exemplo) com outra já baixada antes dela. A busca para nessa
+                página; ``.resultado`` traz as anteriores, e a mensagem lista
                 as que faltam.
-            PaginaInesperadaError: A resposta nao e a lista de resultados, ou
-                uma pagina dentro do total vem sem documentos ou repete outra.
-                Com outra pagina ja baixada, vem dentro do
+            PaginaInesperadaError: A resposta não é a lista de resultados, ou
+                uma página dentro do total vem sem documentos ou repete outra.
+                Com outra página já baixada, vem dentro do
                 ``ColetaParcialError``, como a falha HTTP.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões.
 
         See Also:
             :class:`InputCJSGTJTO` — schema pydantic e a fonte da verdade dos
@@ -247,7 +255,7 @@ class TJTOScraper(HTTPScraper):
         lista completa. É o download de segundo grau com ``instancia='1'``.
 
         Returns:
-            Lista de paginas HTML cruas.
+            Lista de páginas HTML cruas.
         """
         inp = apply_input_pipeline_search(
             InputCJPGTJTO,
@@ -349,12 +357,13 @@ class TJTOScraper(HTTPScraper):
     # --- ementa ---
 
     def cjsg_ementa(self, uuid: str) -> dict:
-        """Fetch the ementa for a specific document by UUID.
+        """Busca a ementa de um documento pelo UUID.
 
         Args:
-            uuid: The document UUID (from the 'uuid' column in cjsg/cjpg results).
+            uuid: UUID do documento, da coluna ``uuid`` do resultado de
+                :meth:`cjsg` ou :meth:`cjpg`.
 
         Returns:
-            Dict with ementa text and process number.
+            Dicionário com o texto da ementa e o número do processo.
         """
         return _fetch_ementa(self._request_with_retry, uuid)

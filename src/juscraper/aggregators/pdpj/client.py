@@ -210,30 +210,30 @@ def _linha_documentos(cnj: str) -> dict[str, Any]:
 class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     """Raspador para a API DATALAKE - Processos do PDPJ.
 
-    A API consome JWT do SSO PJe (mesmo provedor do JusBR), entao o uso
-    tipico e: obter o token via portal do PDPJ logado, chamar
+    A API consome JWT do SSO PJe (mesmo provedor do JusBR), então o uso
+    típico é: obter o token via portal do PDPJ logado, chamar
     :meth:`auth` e usar os endpoints de consulta/download.
 
-    Os metodos por processo (:meth:`cpopg`, :meth:`documentos`,
+    Os métodos por processo (:meth:`cpopg`, :meth:`documentos`,
     :meth:`movimentos`, :meth:`partes` e :meth:`existe` com lista) e
-    :meth:`download_documents` devolvem uma linha de falha quando a requisicao
-    de um item falha, com o motivo na coluna ``motivo_falha`` (vocabulario em
+    :meth:`download_documents` devolvem uma linha de falha quando a requisição
+    de um item falha, com o motivo na coluna ``motivo_falha`` (vocabulário em
     :mod:`juscraper.core.failures`) e um ``UserWarning`` agregado ao fim.
 
-    Nos metodos por processo, o processo ausente do data lake sai com o motivo
+    Nos métodos por processo, o processo ausente do data lake sai com o motivo
     ``nao_encontrado``. A API diz isso de duas formas: 404 no endpoint do
     processo, ou 500 no endpoint com 404 na :meth:`pesquisa` por
     ``numeroProcesso``. No primeiro 500 de um processo, o raspador faz essa
-    pesquisa, numa tentativa so: com 404, para de retentar; com qualquer outra
+    pesquisa, numa tentativa só: com 404, para de retentar; com qualquer outra
     resposta, segue as tentativas do perfil. Assim o processo ausente custa
-    duas requisicoes, e nao as seis tentativas do perfil. O 401
+    duas requisições, e não as seis tentativas do perfil. O 401
     e a falha do SSO ao renovar o token (``ErroSsoPdpj``) interrompem a
-    coleta. Metodos sem linha por item (:meth:`existe` com
+    coleta. Métodos sem linha por item (:meth:`existe` com
     ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro (na :meth:`pesquisa`,
-    depois de pagina pedida ja lida, no ``__cause__`` de um ``ColetaParcialError``).
+    depois de página pedida já lida, no ``__cause__`` de um ``ColetaParcialError``).
 
-    As requisicoes usam os perfis ``"listagem"`` e ``"documento"`` de
-    :class:`~juscraper.core.http.RequestPolicy`, ajustaveis no construtor com
+    As requisições usam os perfis ``"listagem"`` e ``"documento"`` de
+    :class:`~juscraper.core.http.RequestPolicy`, ajustáveis no construtor com
     ``politica=``.
     """
 
@@ -308,8 +308,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Define o JWT usado em todas as chamadas autenticadas.
 
         O token passa por :func:`juscraper.core.auth.validar_jwt`, que recusa
-        token malformado ou vencido antes do primeiro uso. O conteudo do JWT
-        nao e logado.
+        token malformado ou vencido antes do primeiro uso. O conteúdo do JWT
+        não é logado.
 
         Args:
             token: JWT da PDPJ, sem o prefixo ``Bearer``.
@@ -318,7 +318,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             Sempre ``True``; token recusado levanta ``ValueError``.
 
         Raises:
-            ValueError: Quando o token e malformado ou ja expirou. O token e o
+            ValueError: Quando o token e malformado ou já expirou. O token e o
                 header anteriores ficam como estavam.
         """
         InputAuthPdpj(token=token)
@@ -405,7 +405,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Checa presenca de processo(s) no Data Lake.
 
         Args:
-            id_cnj: Numero CNJ unico (``str``) ou lista de numeros.
+            id_cnj: Número CNJ único (``str``) ou lista de números.
 
         Returns:
             ``bool`` quando ``id_cnj`` e ``str``; ``pd.DataFrame`` com
@@ -421,7 +421,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             RetryExhaustedError: Com ``str``, quando a consulta falha.
             requests.Timeout: Com ``str``, quando a consulta falha.
             requests.ConnectionError: Com ``str``, quando a consulta falha.
-            InvalidJSONResponseError: Com ``str``, quando a consulta falha ou a resposta nao traz ``true``/``false``.
+            InvalidJSONResponseError: Com ``str``, quando a consulta falha ou a resposta não traz ``true``/``false``.
 
         See Also:
             :class:`InputCnjPdpj` -- schema pydantic.
@@ -442,11 +442,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Recupera os detalhes de processo(s) via API ``/processos/{n}``.
 
         Args:
-            id_cnj: Numero CNJ ou lista de numeros.
+            id_cnj: Número CNJ ou lista de números.
 
         Returns:
-            DataFrame com uma linha por tramitacao do processo. Colunas
-                principais: ``processo`` (CNJ pesquisado, dignos de digito),
+            DataFrame com uma linha por tramitação do processo. Colunas
+                principais: ``processo`` (CNJ pesquisado, dignos de dígito),
                 ``numero_processo`` (formatado pela API), ``sigla_tribunal``,
                 ``segmento_justica``, ``data_atualizacao``, ``detalhes``
                 (dict com a resposta completa) e ``motivo_falha``. A API que
@@ -458,7 +458,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 com o motivo ``nao_encontrado``.
 
         Raises:
-            requests.HTTPError: No 401 (token ausente, expirado ou invalido),
+            requests.HTTPError: No 401 (token ausente, expirado ou inválido),
                 com as falhas anteriores numa nota do erro.
             ErroSsoPdpj: Quando o SSO do PJe recusa ou não consegue renovar o
                 token no meio do lote. Propaga como o 401, com as falhas
@@ -484,11 +484,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         )
 
     def documentos(self, id_cnj: str | list[str]) -> pd.DataFrame:
-        """Lista documentos do(s) processo(s) (sem baixar conteudo).
+        """Lista documentos do(s) processo(s) (sem baixar conteúdo).
 
-        O processo cuja consulta falha sai numa linha so, com ``processo`` e
+        O processo cuja consulta falha sai numa linha só, com ``processo`` e
         ``motivo_falha`` preenchidos e as demais colunas vazias. O processo
-        ausente do data lake sai assim, com ``nao_encontrado``, e nao como lista
+        ausente do data lake sai assim, com ``nao_encontrado``, e não como lista
         sem documentos. O 401 interrompe; ver :meth:`cpopg`.
 
         Args:
@@ -556,82 +556,82 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         paginas: int | list[int] | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca profunda em ``GET /api/v1/processos`` (com paginacao).
+        """Busca profunda em ``GET /api/v1/processos`` (com paginação).
 
         Args:
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` -> primeiras
-                3 paginas), ``list``, ``range`` ou ``None`` (todas).
+                3 páginas), ``list``, ``range`` ou ``None`` (todas).
             **kwargs: Filtros aceitos por :class:`InputPesquisaPdpj`, todos
-                opcionais (``None`` = sem filtro). Os valores citados vem da
-                especificacao publica da API (``/processo-api/v2/api-docs``,
-                Swagger v1.7.36); o cliente nao os valida.
+                opcionais (``None`` = sem filtro). Os valores citados vêm da
+                especificação pública da API (``/processo-api/v2/api-docs``,
+                Swagger v1.7.36); o cliente não os valida.
 
-                * ``numero_processo`` (str | None): numero do processo
-                * ``numero_processo_sintetico`` (str | None): numero sintetico do processo
+                * ``numero_processo`` (str | None): número do processo
+                * ``numero_processo_sintetico`` (str | None): número sintético do processo
                 * ``id`` (str | None): id interno do processo no Data Lake
                 * ``id_fonte_dados_codex`` (str | None): ``idFonteDadosCodex`` do processo, nome da API
-                * ``numero_historico`` (str | None): numero historico da tramitacao no STF, como "HC-244185"
-                * ``cpf_cnpj_parte`` (str | None): CPF ou CNPJ da parte, com ou sem formatacao
+                * ``numero_historico`` (str | None): número histórico da tramitação no STF, como "HC-244185"
+                * ``cpf_cnpj_parte`` (str | None): CPF ou CNPJ da parte, com ou sem formatação
                 * ``nome_parte`` (str | None): nome da parte
                 * ``outro_nome_parte`` (str | None): outro nome da parte
                 * ``polo_parte`` (str | None): "ATIVO" ou "PASSIVO"
-                * ``situacao_parte`` (str | None): situacao da parte
+                * ``situacao_parte`` (str | None): situação da parte
                 * ``nome_representante`` (str | None): nome do representante
-                * ``oab_representante`` (str | None): OABs separadas por virgula, como "GO64656,SP12345"
+                * ``oab_representante`` (str | None): OABs separadas por vírgula, como "GO64656,SP12345"
                 * ``href`` (str | None): caminho da pessoa no endpoint ``/pessoas``, como
                   "/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09"
-                * ``id_classe`` (str | None): codigos numericos separados por virgula
-                * ``id_assunto_judicial`` (str | None): ids numericos separados por virgula
-                * ``id_orgao_julgador`` (str | list[str] | None): lista vira texto separado por virgula
+                * ``id_classe`` (str | None): códigos numéricos separados por vírgula
+                * ``id_assunto_judicial`` (str | None): ids numéricos separados por vírgula
+                * ``id_orgao_julgador`` (str | list[str] | None): lista vira texto separado por vírgula
                 * ``instancia`` (str | None): "PRIMEIRO_GRAU"/"SEGUNDO_GRAU"/etc.
                 * ``segmento_justica`` (str | None): "JUSTICA_FEDERAL"/"JUSTICA_ESTADUAL"/etc.
-                * ``tribunal`` (str | None): siglas separadas por virgula (max 5)
+                * ``tribunal`` (str | None): siglas separadas por vírgula (max 5)
                 * ``fase`` (str | None): "CONHECIMENTO", "EXECUÇÃO", "INVÁLIDO", "INVESTIGATÓRIA",
                   "NÃO INFORMADO", "OUTRO" ou "PRÉ-PROCESSUAL"
-                * ``situacao_atual`` (str | None): situacao do processo, com os acentos e maiusculas
+                * ``situacao_atual`` (str | None): situação do processo, com os acentos e maiúsculas
                   da API, como "Tramitando", "Baixado definitivamente", "Arquivado
                   provisoriamente" ou "Suspenso/sobrestado por Recurso Repetitivo"; a lista
-                  completa esta na especificacao
-                * ``tipo_operacao`` (str | None): tipo de operacao do processo: "Inserção de
+                  completa está na especificação
+                * ``tipo_operacao`` (str | None): tipo de operação do processo: "Inserção de
                   processo", "Alteração de documentos", "Alteração de metadados", "Alteração de
                   movimentos", "Alteração de partes", "Exclusão de processo" ou "Identificação
                   de petição inicial"
-                * ``data_atualizacao_inicio`` / ``data_atualizacao_fim`` (str | None): atualizacao
+                * ``data_atualizacao_inicio`` / ``data_atualizacao_fim`` (str | None): atualização
                   no Data Lake, no formato ``yyyy-MM-dd'T'HH:mm:ss.SSS``
                 * ``data_primeiro_ajuizamento_inicio`` / ``data_primeiro_ajuizamento_fim`` (str | None):
                   primeiro ajuizamento, no mesmo formato
-                * ``campo_ordenacao`` (str | None): campo de ordenacao decrescente:
-                  "dataHoraUltimoMovimento" (padrao da API), "dataHoraAtualizacao",
+                * ``campo_ordenacao`` (str | None): campo de ordenação decrescente:
+                  "dataHoraUltimoMovimento" (padrão da API), "dataHoraAtualizacao",
                   "dataHoraPrimeiroAjuizamento" ou "dataHoraUltimoAjuizamento"
-                * ``itens_por_pagina`` (int): default 100, minimo 1. Vai a API como
+                * ``itens_por_pagina`` (int): default 100, mínimo 1. Vai a API como
                   ``maxElementsSize``, mas a API ignora o valor: a
-                  especificacao publica do data lake traz
-                  ``maxElementsSize`` so na resposta, como o maximo por
-                  consulta, e nao declara parametro de tamanho de pagina.
-                  Em campo, o pedido de 5 devolveu 100 itens. A pagina nao
+                  especificação pública do data lake traz
+                  ``maxElementsSize`` só na resposta, como o máximo por
+                  consulta, e não declara parâmetro de tamanho de página.
+                  Em campo, o pedido de 5 devolveu 100 itens. A página não
                   se corta no cliente, porque o cursor ``searchAfter`` da
-                  pagina seguinte vem da ultima linha que a API mandou;
+                  página seguinte vem da última linha que a API mandou;
                   para limitar o total, use ``paginas``.
 
         Returns:
             DataFrame com uma linha por processo retornado. A API responde 404
-                ("Não foram encontrados registros") a pagina seguinte a ultima com
+                ("Não foram encontrados registros") a página seguinte a última com
                 dados e a busca sem resultado; o 404 encerra a coleta, e a busca
                 sem resultado devolve DataFrame vazio.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado ou ``paginas`` tem tipo invalido.
-            ValidationError: Quando ``paginas`` (pagina < 1, vazia, ``range`` descendente) ou um filtro e invalido.
-            ColetaParcialError: Quando uma pagina falha depois de linhas lidas: ``resultado`` traz
+            TypeError: Quando um kwarg desconhecido é passado ou ``paginas`` tem tipo inválido.
+            ValidationError: Quando ``paginas`` (página < 1, vazia, ``range`` descendente) ou um filtro é inválido.
+            ColetaParcialError: Quando uma página falha depois de linhas lidas: ``resultado`` traz
                 essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
-                pagina (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as paginas.
+                página (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as páginas.
                 Antes de alguma linha lida, as falhas abaixo sobem como vieram.
-            requests.HTTPError: Quando a requisicao falha com status diferente de 404.
-            RetryExhaustedError: Quando a requisicao falha depois das tentativas.
-            requests.Timeout: Quando a requisicao estoura o prazo.
-            requests.ConnectionError: Quando a conexao falha.
-            InvalidJSONResponseError: Quando uma pagina vem sem JSON valido.
-            ErroSsoPdpj: Quando o SSO recusa ou nao renova o token.
+            requests.HTTPError: Quando a requisição falha com status diferente de 404.
+            RetryExhaustedError: Quando a requisição falha depois das tentativas.
+            requests.Timeout: Quando a requisição estoura o prazo.
+            requests.ConnectionError: Quando a conexão falha.
+            InvalidJSONResponseError: Quando uma página vem sem JSON válido.
+            ErroSsoPdpj: Quando o SSO recusa ou não renova o token.
 
         See Also:
             :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
@@ -715,9 +715,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             **kwargs: Filtros aceitos por :class:`InputContarPdpj`, todos
                 opcionais (``None`` = sem filtro), com o significado e o formato
-                descritos em :meth:`pesquisa`. Ficam de fora paginacao,
-                ordenacao, ``fase``, ``situacao_atual`` e ``tipo_operacao``, que
-                a especificacao publica da API nao declara neste endpoint.
+                descritos em :meth:`pesquisa`. Ficam de fora paginação,
+                ordenação, ``fase``, ``situacao_atual`` e ``tipo_operacao``, que
+                a especificação pública da API não declara neste endpoint.
 
                 * ``numero_processo`` / ``numero_processo_sintetico`` / ``id`` (str | None)
                 * ``id_fonte_dados_codex`` / ``numero_historico`` / ``href`` (str | None)
@@ -734,13 +734,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             Total informado pela API.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro e invalido.
-            requests.HTTPError: Quando a requisicao falha.
-            RetryExhaustedError: Quando a requisicao falha.
-            requests.Timeout: Quando a requisicao falha.
-            requests.ConnectionError: Quando a requisicao falha.
-            InvalidJSONResponseError: Quando a resposta nao traz um inteiro.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro é inválido.
+            requests.HTTPError: Quando a requisição falha.
+            RetryExhaustedError: Quando a requisição falha.
+            requests.Timeout: Quando a requisição falha.
+            requests.ConnectionError: Quando a requisição falha.
+            InvalidJSONResponseError: Quando a resposta não traz um inteiro.
 
         See Also:
             :class:`InputContarPdpj` -- schema pydantic e a fonte da
@@ -765,12 +765,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         with_text: bool = True,
         with_binary: bool = False,
     ) -> pd.DataFrame:
-        """Baixa textos e/ou binarios dos documentos listados.
+        """Baixa textos e/ou binários dos documentos listados.
 
         ``base_df`` pode vir de :meth:`documentos` (uma linha por
-        documento, ja com ``id_documento`` e ``numero_processo``) ou de
+        documento, já com ``id_documento`` e ``numero_processo``) ou de
         :meth:`cpopg` (uma linha por processo com ``detalhes`` -- nesse
-        caso a lista de documentos e extraida de
+        caso a lista de documentos e extraída de
         ``detalhes['documentos']`` e de ``documentos`` de cada item de
         ``detalhes['tramitacoes']``, com as mesmas colunas de
         :meth:`documentos`, inclusive ``_raw``).
@@ -798,17 +798,17 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             base_df: DataFrame fonte das chamadas.
             max_docs_per_process: Limite de linhas devolvidas por processo,
-                na ordem de ``base_df``. Linhas sem ``id_documento`` sao
+                na ordem de ``base_df``. Linhas sem ``id_documento`` são
                 puladas sem ocupar vaga do limite; um documento cujo
                 download falhou ocupa vaga, como no JusBR, porque sua linha
                 sai no resultado (com conteúdo ``None``) e a requisição já
                 foi feita. ``None`` = sem limite; ``0`` devolve DataFrame vazio
-                sem fazer requisicao.
+                sem fazer requisição.
             with_text: Se ``True`` (default), baixa o texto via
                 ``/documentos/{id}/texto``.
-            with_binary: Se ``True``, baixa o binario via
-                ``/documentos/{id}/binario``. Default ``False`` para nao
-                consumir banda quando o usuario so quer texto.
+            with_binary: Se ``True``, baixa o binário via
+                ``/documentos/{id}/binario``. Default ``False`` para não
+                consumir banda quando o usuário só quer texto.
 
         Returns:
             DataFrame com uma linha por documento. Inclui colunas
@@ -816,10 +816,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 documentos cujo download falhou, e ``motivo_falha``.
 
         Raises:
-            ValidationError: Quando ``base_df`` nao e um DataFrame ou
+            ValidationError: Quando ``base_df`` não é um DataFrame ou
                 ``max_docs_per_process`` e negativo.
-            ValueError: Quando ``with_text`` e ``with_binary`` sao ambos
-                ``False``, ou quando ``base_df`` nao tem coluna
+            ValueError: Quando ``with_text`` e ``with_binary`` são ambos
+                ``False``, ou quando ``base_df`` não tem coluna
                 ``id_documento`` nem ``detalhes``.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). O erro atinge o lote inteiro, então
@@ -837,7 +837,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         See Also:
             :class:`InputDownloadDocumentsPdpj`: schema pydantic e fonte
-            da verdade dos parametros aceitos.
+            da verdade dos parâmetros aceitos.
         """
         self._check_auth()
         # Validacao via schema -- garante que kwargs desconhecidos viram TypeError.
