@@ -12,14 +12,16 @@ não aparecem nas páginas, a menos que a classe os redefina.
 import ast
 import logging
 import textwrap
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
 
 import griffe
 
 from tests._ast_do_pacote import RAIZ_PACOTE
+from tests._ast_do_pacote import e_stub as _e_stub
 from tests._helpers import entradas_publicadas
-from tests.test_notimplemented_so_em_stub import _e_stub
 
 
 @dataclass(frozen=True)
@@ -43,8 +45,6 @@ class Publicado:
 @cache
 def pacote() -> griffe.Module:
     """O pacote carregado pelo griffe com o parser Google, como em ``docs/_quarto.yml``."""
-    # O griffe avisa em WARNING cada ``**kwargs`` sem anotação; é ruído aqui.
-    logging.getLogger("griffe").setLevel(logging.ERROR)
     modulo = griffe.load("juscraper", search_paths=[str(RAIZ_PACOTE.parent)], docstring_parser="google")
     assert isinstance(modulo, griffe.Module)
     return modulo
@@ -90,6 +90,22 @@ def e_stub(funcao: griffe.Function) -> bool:
     return _e_stub(definicao)
 
 
+@contextmanager
+def _griffe_sem_avisos() -> Iterator[None]:
+    """Cala o WARNING que o griffe emite ao ler cada ``**kwargs`` sem anotação, só durante a leitura."""
+    registro = logging.getLogger("griffe")
+    nivel = registro.level
+    registro.setLevel(logging.ERROR)
+    try:
+        yield
+    finally:
+        registro.setLevel(nivel)
+
+
 def secoes(objeto: griffe.Object) -> list[griffe.DocstringSection]:
     """Seções da docstring como o parser Google do griffe as lê; vazio sem docstring."""
-    return objeto.docstring.parsed if objeto.docstring else []
+    if objeto.docstring is None:
+        return []
+    with _griffe_sem_avisos():
+        lidas: list[griffe.DocstringSection] = objeto.docstring.parsed
+    return lidas

@@ -279,8 +279,8 @@ class TRFConsultaScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Nenhum outro parâmetro é aceito; ``download_pecas`` e
-                ``diretorio``, que só valem no :meth:`cpopg`, levantam
+            **kwargs: Nenhum outro parâmetro é aceito; ``download_pecas=True``
+                e um ``diretorio``, que só valem no :meth:`cpopg`, levantam
                 ``TypeError``.
 
         Returns:
@@ -289,7 +289,8 @@ class TRFConsultaScraper(HTTPScraper):
                 sigilo, CNJ inexistente ou falha da requisição.
 
         Raises:
-            TypeError: Kwarg desconhecido, ``download_pecas`` ou ``diretorio``.
+            TypeError: Kwarg desconhecido, ``download_pecas=True`` ou um
+                ``diretorio``.
         """
         recusar_kwargs_sem_efeito(
             kwargs, self.INPUT_CPOPG, ("download_pecas", "diretorio"), self._rotulo("cpopg_download"),

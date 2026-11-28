@@ -555,6 +555,10 @@ class TRF3Scraper(HTTPScraper):
         Returns:
             Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
                 ``motivo_falha``.
+
+        Raises:
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         return self._parse(brutos, id_cnj_list, "cposg_parse")
 
