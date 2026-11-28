@@ -15,12 +15,17 @@ from tqdm import tqdm
 from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
-from .._esaj.acordao import RespostaInesperadaError, busca_sem_informacoes, paginas_movimentacoes, parse_cd_processo
+from ...utils.pagination import exigir_pagina
+from .._esaj.acordao import RespostaInesperadaError, busca_sem_informacoes, paginas_movimentacoes
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
+from .._esaj.processo import pagina_do_processo, parse_cd_processo
 from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
-from ._pagina_do_processo import exigir_pagina_do_processo
 
 logger = logging.getLogger('juscraper.cposg_download')
+
+# PaginaInesperadaError, levantada aqui, herda de ValueError: o processo sai
+# como falha resposta_inesperada, sem arquivo.
+_PAGINA_DA_BUSCA = pagina_do_processo("TJSP", "cposg search.do")
 
 # A página do processo traz o container de movimentações vazio e o link
 # "Exibir movimentações"; o JavaScript do eSAJ busca a lista em
@@ -99,7 +104,7 @@ def _cposg_download_html_single(id_cnj, session, u_base, download_path):
     if codigos is None:
         # Caso 3: resposta simples — o id vem do input[name=cdProcesso] (nao
         # de processo.codigo como nos casos 1/2), dai field="cdProcesso".
-        pagina = exigir_pagina_do_processo(r.text, "cposg", url=r.url)
+        pagina = exigir_pagina(r.text, _PAGINA_DA_BUSCA, url=r.url)
         documentos = {
             parse_cd_processo(pagina) or "simples": _incluir_movimentacoes(pagina, session, u_base, id_format),
         }
@@ -108,7 +113,8 @@ def _cposg_download_html_single(id_cnj, session, u_base, download_path):
         for codigo in codigos:
             safe_codigo = safe_path_component(codigo, field="processo.codigo")
             resposta = _get(session, f"{u_base}cposg/show.do?processo.codigo={codigo}")
-            pagina = exigir_pagina_do_processo(resposta.text, "cposg", url=resposta.url)
+            esperada = pagina_do_processo("TJSP", "cposg show.do", safe_codigo)
+            pagina = exigir_pagina(resposta.text, esperada, url=resposta.url)
             documentos[safe_codigo] = _incluir_movimentacoes(pagina, session, u_base, id_format)
     if not documentos:
         raise RuntimeError(f"Processo {id_format}: a busca não listou nenhum processo.")
@@ -164,8 +170,8 @@ def _incluir_movimentacoes(html, session, u_base, id_cnj):
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
     e de "Mais" até a última página, e o parser lê só o arquivo. Página sem o
-    container vazio (formato antigo, com ``tabelaTodasMovimentacoes``, ou
-    resposta sem processo) sai como veio. Página sem o ``cdProcesso`` levanta
+    container vazio (formato antigo, com ``tabelaTodasMovimentacoes``) sai
+    como veio. Página sem o ``cdProcesso`` levanta
     ``ValueError``, e página de movimentações fora do formato,
     ``RespostaInesperadaError`` (``paginas_movimentacoes``): gravada, ela leria
     como processo sem movimentações, ou
@@ -183,7 +189,7 @@ def _incluir_movimentacoes(html, session, u_base, id_cnj):
         return resposta
 
     paginas = paginas_movimentacoes(
-        get, f"{u_base}cposg/carregarMovimentacoesAjax.do", id_cnj, cd_processo.group(1),
+        get, f"{u_base}cposg/carregarMovimentacoesAjax.do", id_cnj, cd_processo.group(1), tribunal="TJSP",
     )
     # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
     # as seguintes com a linha de metadados) antes de entregá-la.

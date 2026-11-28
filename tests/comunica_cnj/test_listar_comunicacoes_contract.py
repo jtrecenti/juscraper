@@ -17,10 +17,12 @@ builders públicos").
 from __future__ import annotations
 
 import json
+import warnings
 from typing import Any
 
 import pandas as pd
 import pytest
+import requests
 import responses
 from pydantic import ValidationError
 from responses.matchers import query_param_matcher
@@ -139,7 +141,8 @@ def test_listar_comunicacoes_pagina_repetida_sai_uma_vez(mocker, caplog):
         itens_por_pagina=10,
     )
 
-    with caplog.at_level("WARNING", logger="juscraper.comunicacnj"):
+    # ``count`` 10000 é o teto da API: a 2000 passa dele, e o teto é avisado.
+    with caplog.at_level("WARNING", logger="juscraper.comunicacnj"), pytest.warns(UserWarning, match="teto"):
         df = jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",
             paginas=[1, 1, 2000],
@@ -388,3 +391,81 @@ def test_pagina_unica_vazia_com_contagem_positiva_levanta(mocker):
 
     with pytest.raises(PaginaInesperadaError, match="deveria trazer comunicações"):
         jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1], **filtros)
+
+
+# --- Decodificação única e teto da contagem (#812, pendências do #828) ---
+
+
+@responses.activate
+def test_cada_resposta_e_decodificada_uma_vez(mocker):
+    """Antes, cada gancho chamava ``response.json()``: 7 vezes na página 1 e 4 em cada seguinte."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+    _add_page("listar_comunicacoes/results_normal_page_02.json", pesquisa="resolucao", pagina=2, itens_por_pagina=10)
+    decodificar = mocker.spy(requests.Response, "json")
+
+    df = jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=[1, 2], itens_por_pagina=10)
+
+    assert len(df) == 20
+    assert decodificar.call_count == 2
+
+
+@responses.activate
+def test_contagem_no_teto_com_todas_as_paginas_avisa(mocker):
+    """``count`` 10000 (sample real) é o teto da API: ``paginas=None`` avisa em vez de truncar em silêncio.
+
+    A página 2 traz o corpo de erro (sample real) só para encerrar a coleta de
+    1000 páginas logo no começo.
+    """
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+    _add_page("listar_comunicacoes/erro_api.json", pesquisa="resolucao", pagina=2, itens_por_pagina=10)
+
+    with (
+        pytest.warns(UserWarning, match=r"teto de 10000 resultados.*para na página 1000"),
+        pytest.raises(ColetaParcialError),
+    ):
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10)
+
+
+@responses.activate
+def test_pagina_pedida_alem_do_teto_avisa(mocker):
+    """A página além dos 10000 resultados não é requisitada (vai para o log) e o teto é avisado."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+
+    with pytest.warns(UserWarning, match="teto de 10000 resultados"):
+        df = jus.scraper("comunica_cnj").listar_comunicacoes(
+            pesquisa="resolucao", paginas=[1, 1001], itens_por_pagina=10
+        )
+
+    assert len(df) == 10
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("sample", "paginas", "filtros"),
+    [
+        # Contagem no teto, seleção dentro dele.
+        ("results_normal_page_01.json", [1], {"pesquisa": "resolucao", "itens_por_pagina": 10}),
+        # Contagem abaixo do teto.
+        (
+            "single_page.json",
+            None,
+            {
+                "pesquisa": "embargos infringentes",
+                "itens_por_pagina": 100,
+                "data_disponibilizacao_inicio": "2024-06-03",
+                "data_disponibilizacao_fim": "2024-06-03",
+            },
+        ),
+    ],
+)
+def test_sem_aviso_de_teto_quando_a_coleta_nao_passa_dele(mocker, sample, paginas, filtros):
+    mocker.patch("time.sleep")
+    _add_page(f"listar_comunicacoes/{sample}", pagina=1, **filtros)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        jus.scraper("comunica_cnj").listar_comunicacoes(paginas=paginas, **filtros)

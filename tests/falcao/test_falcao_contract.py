@@ -731,3 +731,21 @@ def test_pagina_que_repete_outra_levanta(falcao, tmp_path):
         falcao.listar_decisoes_download("dano moral", paginas=[1, 2], diretorio=str(tmp_path))
 
     assert sorted(p.name for p in tmp_path.rglob("*.json")) == ["acordaos_0001.json"]
+
+
+@responses.activate
+def test_corpo_que_nao_e_json_sem_expect_json_levanta_com_pagina_e_url():
+    """Com a retentativa de ``expect_json`` desligada, o 200 em HTML não sobe como ``JSONDecodeError`` cru."""
+    responses.add(
+        responses.GET, SEARCH_URL, status=200, content_type="text/html",
+        body="<HTML><TITLE>ERROR: The request could not be satisfied</TITLE></HTML>",
+        headers={"Server": "CloudFront"},
+    )
+    falcao = jus.scraper("falcao", verbose=0, sleep_time=0, politica={"listagem": {"expect_json": False}})
+
+    with pytest.raises(PaginaInesperadaError, match="não é JSON") as erro:
+        falcao.listar_decisoes("dano moral", paginas=1)
+
+    assert erro.value.pagina == 1
+    assert erro.value.url is not None
+    assert erro.value.url.startswith(SEARCH_URL)
