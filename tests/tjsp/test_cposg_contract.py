@@ -157,7 +157,7 @@ def test_cposg_html_movimentacoes_fora_do_formato_falha_alto(tmp_path, mocker, c
         {"processo": CNJ, "motivo_falha": "resposta_inesperada"},
     ]
     assert list(df.columns) == CPOSG_COLUNAS_ORDENADAS
-    assert "a primeira página veio fora do formato conhecido" in caplog.text
+    assert "a página 1 veio sem #tabelaMovimentacoesAjax" in caplog.text
 
 
 @responses.activate
@@ -177,7 +177,7 @@ def test_cposg_html_pagina_seguinte_fora_do_formato_nao_corta_a_lista(tmp_path, 
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ, method="html")
 
     assert df["motivo_falha"].tolist() == ["resposta_inesperada"]
-    assert "a página 2 veio fora do formato conhecido" in caplog.text
+    assert "a página 2 veio sem #metaPaginaMovimentacoes" in caplog.text
 
 
 @responses.activate
@@ -297,7 +297,12 @@ def test_todo_pedido_do_cposg_tem_timeout(tmp_path, mocker):
             content_type="text/html; charset=utf-8",
             match=[query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
         )
-    responses.add(responses.GET, f"{ESAJ}/cposg/show.do", body="<html>processo</html>", content_type="text/html")
+    responses.add(
+        responses.GET,
+        f"{ESAJ}/cposg/show.do",
+        body='<html><div class="unj-entity-header"></div>processo</html>',
+        content_type="text/html",
+    )
 
     jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download([CNJ, cnj_listagem, cnj_incidentes])
 
@@ -404,7 +409,7 @@ def test_cposg_pagina_que_nao_e_de_processo_sai_como_falha(tmp_path, mocker):
         content_type="text/html; charset=utf-8",
     )
 
-    with pytest.warns(UserWarning, match="não é a página de um processo"):
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ)
 
     assert df[["processo", "motivo_falha"]].to_dict("records") == [
@@ -435,11 +440,12 @@ def test_cposg_falhas_de_download_e_de_leitura_saem_num_unico_aviso(tmp_path, mo
     """Lote com falha de download e de leitura avisa uma vez, com as duas; antes, saíam dois avisos."""
     mocker.patch("time.sleep")
     _registrar_busca()
-    # A busca do CNJ volta com o formulário: arquivo gravado que não é página de processo.
+    # A busca do CNJ volta com o cabeçalho de processo e nada mais: o download a
+    # grava, e a leitura não acha processo nela.
     responses.replace(
         responses.GET,
         f"{ESAJ}/cposg/search.do",
-        body=load_sample_bytes("tjsp", "cposg/open.html"),
+        body='<html><div class="unj-entity-header"></div></html>',
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher({"dePesquisaNuUnificado": CNJ}, strict_match=False)],
     )
@@ -540,3 +546,28 @@ def test_cposg_processo_baixado_antes_nao_sai_tambem_como_falha(tmp_path, mocker
     df = scraper.cposg_parse(str(tmp_path))
 
     assert df[["processo", "motivo_falha"]].to_dict("records") == [{"processo": CNJ, "motivo_falha": None}]
+
+
+@responses.activate
+def test_cposg_show_do_com_pagina_de_erro_nao_vira_processo(tmp_path, mocker):
+    """O ``show.do`` do incidente que responde 200 com a página de erro do eSAJ sai como falha, sem arquivo."""
+    mocker.patch("time.sleep")
+    _registrar_busca()
+    responses.replace(
+        responses.GET,
+        f"{ESAJ}/cposg/search.do",
+        body=load_sample_bytes("tjsp", "acordao/modal_incidentes/search.html"),
+        content_type="text/html; charset=utf-8",
+    )
+    responses.add(
+        responses.GET,
+        f"{ESAJ}/cposg/show.do",
+        body=load_sample_bytes("tjsp", "cposg/show.html"),
+        content_type="text/html; charset=utf-8",
+    )
+
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download(CNJ)
+
+    assert falhas == {CNJ: "resposta_inesperada"}
+    assert not list(tmp_path.rglob("*.html"))
