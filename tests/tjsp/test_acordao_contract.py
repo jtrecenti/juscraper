@@ -292,7 +292,7 @@ def test_show_do_do_incidente_com_pagina_de_erro_para_em_vez_de_ler_incidente_va
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with pytest.raises(RespostaInesperadaError, match="não devolveu a página desse processo") as erro:
-        tjsp.baixar_acordao(CNJ, "01/01/2000")
+        tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")
 
     assert erro.value.motivo == "resposta_inesperada"
     assert rotas_enviadas() == ["search.do", "show.do"]
@@ -314,4 +314,4 @@ def test_primeira_pagina_de_movimentacoes_de_outro_tipo_para(tmp_path, mocker):
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with pytest.raises(RespostaInesperadaError, match="a página 1 veio sem #tabelaMovimentacoesAjax"):
-        tjsp.baixar_acordao(CNJ, "01/01/2000")
+        tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")
