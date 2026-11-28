@@ -65,6 +65,9 @@ class TJPRScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas brutas da busca de jurisprudência do TJPR.
 
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
+
         Args:
             pesquisa: Search term. ``termo`` is accepted as deprecated alias.
             paginas: Pages to download (1-based).

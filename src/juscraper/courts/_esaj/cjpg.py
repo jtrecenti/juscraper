@@ -344,8 +344,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
         CJPG admite busca aberta com ``pesquisa=""``). Roda o hook
         ``_validate_pesquisa`` sobre o valor ja resolvido (apos
         consumir ``query``/``termo``), para que o ``QueryTooLongError`` do
-        TJSP propague mesmo quando o alias trouxe a string longa. Aceita os
-        mesmos filtros de :meth:`cjpg`; veja lá a lista completa.
+        TJSP propague mesmo quando o alias trouxe a string longa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo livre. Default ``""``. No TJSP, limite

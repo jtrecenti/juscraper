@@ -53,8 +53,8 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Respostas JSON brutas, uma por página.
@@ -277,9 +277,8 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core ``pje1g``).
 
-        Aceita os mesmos parâmetros de :meth:`cjpg`, cujos filtros são os de
-        :meth:`cjsg`, exceto ``core``.
-        ``per_page`` é aceito como alias deprecado de ``tamanho_pagina``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa.
 
         Returns:
             Respostas JSON brutas, uma por página.

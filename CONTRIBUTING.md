@@ -626,7 +626,13 @@ Campo que aceita mais do que a anotação por um `field_validator(mode="before")
 
 ### Métodos de download
 
-Exemplos e a lista de filtros ficam no método principal, como `cjsg` ou `cjpg`. O par `*_download` descreve somente suas diferenças, como `diretorio` e o retorno do caminho, e referencia a lista de filtros com `:meth:` apontando para o método principal. Isso evita manter uma segunda lista que pode divergir do schema.
+Exemplos e a lista de filtros ficam no método principal, como `cjsg` ou `cjpg`. O par `*_download` descreve somente suas diferenças, como `diretorio` e o retorno do caminho, e remete ao principal sempre com a mesma frase, no primeiro parágrafo depois do resumo:
+
+```text
+Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a lista completa.
+```
+
+Isso evita manter uma segunda lista que pode divergir do schema, e a remissão se lê igual em todas as páginas. Diferença do download vem na frase seguinte, como "Não baixa peças: ..." nos `cpopg_download`. O `*_parse` diz de onde vem a entrada citando o `*_download` irmão com `:meth:`, em geral na entrada de `Args:` (`resultados_brutos: Lista devolvida por :meth:`cjsg_download`.`).
 
 ### Cobertura de paridade
 
@@ -638,7 +644,7 @@ Exemplos e a lista de filtros ficam no método principal, como `cjsg` ou `cjpg`.
 
 `test_docstring_cita_aliases_aceitos` exige que a docstring cite, pelo nome inteiro (`data_julgamento_ate`, não `_ate`), os aliases que o pipeline de entrada consome para o endpoint: `query` e `termo` quando há `pesquisa`, e cada alias de `DATE_ALIAS_TO_CANONICAL` cujo nome canônico é campo do schema ou parâmetro da assinatura. Os aliases próprios do tribunal, de `pop_deprecated_alias` e `resolve_deprecated_alias`, continuam a cargo de quem os cria. Endpoint que não consome um alias presumido entra em `ALIASES_NAO_CONSUMIDOS`, com o motivo.
 
-`test_download_docstring_references_toplevel` verifica a referência `:meth:` em todo método público `*_download` cujo método principal (o mesmo nome sem `_download`) recebe `**kwargs`. Os pares saem do próprio pacote, em `DOWNLOAD_REFERENCE_CASES`, sem registro manual. Se houver necessidade de listar filtros também em um download, justificar a exceção no PR e estender `_casos` para que a lista tenha cobertura de paridade.
+`test_download_docstring_references_toplevel` exige a frase de remissão acima, com o texto corrido (a quebra de linha não conta), em todo método público `*_download` cujo método principal (o mesmo nome sem `_download`) recebe `**kwargs`. Os pares saem do próprio pacote, em `DOWNLOAD_REFERENCE_CASES`, sem registro manual. `test_parse_cita_o_download` exige, em todo `*_parse` público com `*_download` irmão, o `:meth:` para ele. Se houver necessidade de listar filtros também em um download, justificar a exceção no PR e estender `_casos` para que a lista tenha cobertura de paridade.
 
 Executar `uv run pytest tests/schemas/test_docstring_parity.py` após alterar esses contratos.
 

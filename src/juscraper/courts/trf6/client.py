@@ -201,7 +201,8 @@ class TRF6Scraper(BaseScraper):
     ) -> list[str | None]:
         """Baixa o HTML do detalhe de cada ``id_cnj``.
 
-        Falhas individuais não interrompem o lote; um bloqueio anti-bot, ou o
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cpopg`; veja lá a
+        lista completa. Falhas individuais não interrompem o lote; um bloqueio anti-bot, ou o
         captcha esgotado em ``max_captcha_esgotado_seguidos`` CNJs seguidos,
         encerra o lote, e os CNJs restantes saem ``None``. As falhas entram
         num único ``UserWarning`` ao fim; :meth:`cpopg` traz o motivo de cada

@@ -53,8 +53,8 @@ class TJDFTScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas cruas da pesquisa de jurisprudência do TJDFT.
 
-        Aceita os mesmos filtros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo de busca livre.

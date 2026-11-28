@@ -324,6 +324,15 @@ DOWNLOAD_REFERENCE_CASES = [
 ]
 
 
+#: Remissão do download ao principal, numa redação só (CONTRIBUTING > Métodos de download).
+FRASE_DE_REMISSAO = "Aceita os mesmos parâmetros e aliases deprecados de :meth:`{principal}`; veja lá a lista completa."
+
+
+def _texto_corrido(method) -> str:
+    """Docstring com as quebras de linha e o recuo trocados por um espaço, para achar frase embrulhada."""
+    return " ".join((inspect.getdoc(method) or "").split())
+
+
 @pytest.mark.parametrize(
     ("module_path", "class_name", "download_method", "toplevel_method"),
     DOWNLOAD_REFERENCE_CASES,
@@ -331,16 +340,48 @@ DOWNLOAD_REFERENCE_CASES = [
 def test_download_docstring_references_toplevel(
     module_path, class_name, download_method, toplevel_method,
 ):
-    """Exige a referência ao principal conforme o padrão do CONTRIBUTING.md."""
+    """Exige a frase de remissão ao principal, como no CONTRIBUTING.md."""
     mod = importlib.import_module(module_path)
     method = getattr(getattr(mod, class_name), download_method)
-    doc = inspect.getdoc(method) or ""
-    needle = f":meth:`{toplevel_method}`"
-    assert needle in doc, (
-        f"{class_name}.{download_method} deve referenciar {needle} "
-        f"para a lista de filtros em vez de duplicar bullets.\n"
-        "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > "
-        "Métodos de download."
+    frase = FRASE_DE_REMISSAO.format(principal=toplevel_method)
+    assert frase in _texto_corrido(method), (
+        f"{class_name}.{download_method} deve remeter ao principal com a frase\n  {frase}\n"
+        "em vez de duplicar bullets ou usar outra redação.\n"
+        "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download."
+    )
+
+
+def _pares_parse() -> list[tuple[str, str, str]]:
+    """``(módulo, classe, método)`` de cada ``*_parse`` público com ``*_download`` irmão na classe.
+
+    Como em :func:`_pares_download`, só o método definido na própria classe.
+    """
+    pares = set()
+    for mod in modulos():
+        for class_name, klass in vars(mod).items():
+            if not inspect.isclass(klass) or klass.__module__ != mod.__name__:
+                continue
+            for name, attr in vars(klass).items():
+                if name.startswith("_") or not name.endswith("_parse") or not callable(attr):
+                    continue
+                if callable(getattr(klass, name.removesuffix("_parse") + "_download", None)):
+                    pares.add((mod.__name__, class_name, name))
+    return sorted(pares)
+
+
+@pytest.mark.parametrize(
+    ("module_path", "class_name", "parse_method"),
+    [
+        pytest.param(*par, id=f"{par[0].removeprefix('juscraper.')}.{par[1]}.{par[2]}")
+        for par in _pares_parse()
+    ],
+)
+def test_parse_cita_o_download(module_path, class_name, parse_method):
+    """Todo ``*_parse`` diz de onde vem a entrada, com ``:meth:`` para o ``*_download`` irmão."""
+    method = getattr(getattr(importlib.import_module(module_path), class_name), parse_method)
+    download = parse_method.removesuffix("_parse") + "_download"
+    assert f":meth:`{download}`" in _texto_corrido(method), (
+        f"{class_name}.{parse_method} deve citar :meth:`{download}`, que produz a entrada dele."
     )
 
 

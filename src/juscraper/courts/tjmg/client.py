@@ -97,9 +97,9 @@ class TJMGScraper(HTTPScraper):
     ) -> list:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai
-        como DataFrame).
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai como
+        DataFrame).
 
         Returns:
             HTML bruto de cada página baixada.
@@ -270,7 +270,8 @@ class TJMGScraper(HTTPScraper):
     def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict]:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
-        Veja :meth:`cposg` para os formatos de numero aceitos e o
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cposg`; veja lá a
+        lista completa. Lá também estão os formatos de número aceitos e o
         ``UserWarning`` emitido quando alguma consulta falha; aqui a falha
         aparece como ``None`` no HTML correspondente.
 

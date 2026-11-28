@@ -67,9 +67,8 @@ class TJMTScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
-        Aceita os mesmos parâmetros, filtros, aliases e exceções de
-        :meth:`cjsg`; veja lá a lista completa. Cada página baixada é uma
-        resposta da API, sem parsear.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Cada página baixada é uma resposta da API, sem parsear.
 
         Returns:
             Resposta JSON de cada página, na ordem pedida.
