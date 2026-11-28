@@ -18,6 +18,8 @@ from juscraper.utils.pagination import (
     baixar_paginas_pedidas,
     contagem_json,
     exigir_pagina,
+    itens_json,
+    n_itens_json,
     resolve_total_pages,
     selecao_de_paginas,
 )
@@ -56,6 +58,22 @@ def test_contagem_json_devolve_o_inteiro(dados, caminho, esperado):
 )
 def test_contagem_json_devolve_none_sem_inteiro(dados, caminho):
     assert contagem_json(dados, *caminho) is None
+
+
+@pytest.mark.parametrize(
+    ("dados", "caminho", "esperado"),
+    [
+        ({"docs": [1, 2]}, ("docs",), [1, 2]),
+        ({"hits": {"hits": []}}, ("hits", "hits"), []),
+        ({"error": "Solr fora"}, ("docs",), None),  # resposta de erro, sem a lista
+        ({"docs": None}, ("docs",), None),
+        ({"docs": {"0": 1}}, ("docs",), None),  # objeto no lugar da lista
+        ({"hits": []}, ("hits", "hits"), None),  # passo que não é objeto
+    ],
+)
+def test_itens_json_e_n_itens_json(dados, caminho, esperado):
+    assert itens_json(dados, *caminho) == esperado
+    assert n_itens_json(dados, *caminho) == (None if esperado is None else len(esperado))
 
 
 def test_contagem_json_ausente_faz_resolve_total_pages_levantar():
@@ -290,6 +308,16 @@ def test_baixar_paginas_pedidas_primeira_reprovada_levanta_sem_coleta_parcial():
         )
 
     assert pedidas == [1]
+
+
+def test_baixar_paginas_pedidas_chaves_so_le_a_pagina_reconhecida():
+    """A página de outro tipo levanta pela contagem ``None``, sem passar por ``chaves``, que leria a lista."""
+    buscar, contar, n_itens, _, _ = _portal({1: ["a"], 2: None}, 2)
+
+    with pytest.raises(PaginaInesperadaError, match="página 2 da busca veio sem resultados"):
+        baixar_paginas_pedidas(
+            None, buscar, contar, tribunal="TJXX", n_itens=n_itens, chaves=lambda conteudo: list(conteudo["ids"])
+        )
 
 
 def test_baixar_paginas_pedidas_chaves_sem_n_itens_e_erro_de_uso():

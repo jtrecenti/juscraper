@@ -6,7 +6,13 @@ import json
 import requests
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.utils.pagination import (
+    baixar_paginas_pedidas,
+    contagem_json,
+    itens_json,
+    n_itens_json,
+    resolve_total_pages,
+)
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
@@ -117,6 +123,11 @@ def cjsg_download_manager(
             Em uso normal e ``TJPAScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
         **kwargs: Additional parameters forwarded to ``build_cjsg_payload``.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``data.totalElements``, ou quando uma página dentro do total vem
+            sem a lista ``data.content``, sem decisão ou com as decisões de outra.
     """
     def _get_page(pagina_1based):
         payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **kwargs)
@@ -125,9 +136,24 @@ def cjsg_download_manager(
         data: dict = resp.json()
         return data
 
+    def _n_pags(first: dict) -> int:
+        # ``totalElements`` já vem cortado no limite técnico de 10.000 do BFF.
+        return resolve_total_pages(
+            contagem_json(first, "data", "totalElements"),
+            resultados_por_pagina=kwargs.get("size", RESULTS_PER_PAGE),
+            tribunal="TJPA",
+            n_linhas=n_itens_json(first, "data", "content"),
+        )
+
     # O BFF responde a uma página além do total com a última, sem erro; por
     # isso o total corta as páginas pedidas antes da requisição.
     return baixar_paginas_pedidas(
-        paginas, _get_page, lambda first: (first.get("data") or {}).get("totalPages") or 1, tribunal="TJPA",
+        paginas,
+        _get_page,
+        _n_pags,
+        tribunal="TJPA",
         sleep_time=sleep_time,
+        n_itens=lambda pagina: n_itens_json(pagina, "data", "content"),
+        chaves=lambda pagina: [item.get("id") for item in itens_json(pagina, "data", "content") or ()],
+        itens="decisões",
     )

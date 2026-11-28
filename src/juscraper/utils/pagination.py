@@ -214,16 +214,43 @@ def contagem_json(dados: object, *caminho: str | int) -> int | None:
             contam: quem precisa converter faz isso no tribunal, com o formato
             medido.
     """
+    valor = _no_caminho(dados, caminho)
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:  # ``bool`` herda de ``int``
+        return None
+    return valor
+
+
+def itens_json(dados: object, *caminho: str | int) -> list | None:
+    """A lista de itens no ``caminho`` de uma resposta JSON, ou ``None`` quando ela falta ou não é lista.
+
+    Para os ganchos ``n_itens`` e ``chaves`` de :func:`baixar_paginas_pedidas`
+    no portal JSON: a resposta de erro, sem a lista, conta ``None`` e levanta,
+    em vez de virar página vazia por ``.get("docs", [])``. O caminho segue as
+    regras de :func:`contagem_json`.
+    """
+    valor = _no_caminho(dados, caminho)
+    return valor if isinstance(valor, list) else None
+
+
+def n_itens_json(dados: object, *caminho: str | int) -> int | None:
+    """Quantos itens tem a lista no ``caminho`` (:func:`itens_json`); ``None`` sem ela."""
+    itens = itens_json(dados, *caminho)
+    return None if itens is None else len(itens)
+
+
+_SEM_VALOR = object()
+
+
+def _no_caminho(dados: object, caminho: tuple[str | int, ...]) -> object:
+    """O valor no ``caminho`` de :func:`contagem_json`, ou ``_SEM_VALOR`` quando ele não leva a nada."""
     valor: Any = dados
     for passo in caminho:
         if isinstance(passo, int) and passo < 0:
-            return None
+            return _SEM_VALOR
         try:
             valor = valor[passo]
         except (KeyError, IndexError, TypeError):
-            return None
-    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:  # ``bool`` herda de ``int``
-        return None
+            return _SEM_VALOR
     return valor
 
 
@@ -643,8 +670,11 @@ def _conferidor(
     """A conferência de cada página de :func:`baixar_paginas_pedidas`; sem ``n_itens``, não confere nada."""
 
     def conferir(pagina: int, conteudo: _Pagina) -> None:
-        if n_itens is not None:
-            conferencia.conferir(pagina, n_itens(conteudo), chaves=() if chaves is None else chaves(conteudo))
+        if n_itens is None:
+            return
+        # ``chaves`` só lê a página reconhecida: a de outro tipo levanta pela contagem ``None``.
+        contados = n_itens(conteudo)
+        conferencia.conferir(pagina, contados, chaves=() if chaves is None or contados is None else chaves(conteudo))
 
     return conferir
 
@@ -706,7 +736,8 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             :func:`mensagem_de_coleta_parcial`.
         n_itens: Itens de uma página; ``None`` quando ela não é página de
             resultados nem o aviso de busca vazia, que conta ``0``.
-        chaves: Identificadores dos itens de uma página. Exige ``n_itens``.
+        chaves: Identificadores dos itens de uma página. Exige ``n_itens``, e
+            só é chamado quando ``n_itens`` não devolve ``None``.
         itens: O que ``n_itens`` conta, para a mensagem.
 
     Raises:

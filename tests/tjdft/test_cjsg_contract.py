@@ -206,7 +206,8 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     """
     mocker.patch("time.sleep")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-    _add_page("dano moral", 3, "cjsg/results_normal_page_02.json")
+    # Outra página: a conferência recusa a que repete os registros de outra.
+    _add_page("dano moral", 3, "cjsg/results_normal_page_01.json")
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjdft"):
         registros = jus.scraper("tjdft").cjsg_download("dano moral", paginas=[3, 2, 3, 10**6])

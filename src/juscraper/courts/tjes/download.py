@@ -2,7 +2,13 @@
 from typing import Final, get_args
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.utils.pagination import (
+    baixar_paginas_pedidas,
+    contagem_json,
+    itens_json,
+    n_itens_json,
+    resolve_total_pages,
+)
 
 from .schemas import CoreCJSG
 
@@ -90,6 +96,11 @@ def cjsg_download(
     ``page``, ``per_page``, ``total_pages``). HTTP via ``request_fn`` (tipicamente
     ``TJESScraper._request_with_retry`` de ``core.http.HTTPScraper``), que
     centraliza retry exponencial para 429/5xx.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``total``, ou quando uma página dentro do total vem sem a lista
+            ``docs``, sem documento ou com os documentos de outra.
     """
     url = f"{BASE_URL}/search"
     common = {
@@ -116,7 +127,20 @@ def cjsg_download(
         return resp.json()
 
     def _n_pags(first: dict) -> int:
-        total_pages: int = first.get("total_pages") or 1
-        return total_pages
+        return resolve_total_pages(
+            contagem_json(first, "total"),
+            resultados_por_pagina=per_page,
+            tribunal="TJES",
+            n_linhas=n_itens_json(first, "docs"),
+        )
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJES", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _n_pags,
+        tribunal="TJES",
+        sleep_time=sleep_time,
+        n_itens=lambda pagina: n_itens_json(pagina, "docs"),
+        chaves=lambda pagina: [doc.get("id") for doc in itens_json(pagina, "docs") or ()],
+        itens="documentos",
+    )

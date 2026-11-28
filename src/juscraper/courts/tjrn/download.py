@@ -1,8 +1,13 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
-import math
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.utils.pagination import (
+    baixar_paginas_pedidas,
+    contagem_json,
+    itens_json,
+    n_itens_json,
+    resolve_total_pages,
+)
 
 from ...schemas import BuscarEm
 
@@ -82,6 +87,11 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         **kwargs: Additional filter parameters.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``hits.total``, ou quando uma página dentro do total vem sem a
+            lista ``hits.hits``, sem decisão ou com as decisões de outra.
     """
     def _get_page(pagina_1based):
         payload = build_cjsg_payload(pesquisa, page=pagina_1based, **kwargs)
@@ -90,7 +100,20 @@ def cjsg_download_manager(
         return data
 
     def _n_pags(first: dict) -> int:
-        total: int = first.get("hits", {}).get("total", 0)
-        return math.ceil(total / RESULTS_PER_PAGE) if total else 1
+        return resolve_total_pages(
+            contagem_json(first, "hits", "total"),
+            resultados_por_pagina=RESULTS_PER_PAGE,
+            tribunal="TJRN",
+            n_linhas=n_itens_json(first, "hits", "hits"),
+        )
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJRN", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _n_pags,
+        tribunal="TJRN",
+        sleep_time=sleep_time,
+        n_itens=lambda pagina: n_itens_json(pagina, "hits", "hits"),
+        chaves=lambda pagina: [hit.get("_id") for hit in itens_json(pagina, "hits", "hits") or ()],
+        itens="decisões",
+    )

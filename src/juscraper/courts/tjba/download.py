@@ -7,7 +7,13 @@ from functools import partial
 
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.utils.pagination import (
+    baixar_paginas_pedidas,
+    contagem_json,
+    itens_json,
+    n_itens_json,
+    resolve_total_pages,
+)
 from juscraper.utils.params import to_iso_date
 
 from .parse import cjsg_parse
@@ -117,6 +123,24 @@ def _chave_da_decisao(decisao: dict) -> tuple:
     )
 
 
+def _decisoes(pagina: dict) -> list | None:
+    """As decisões de uma página; ``None`` quando a resposta não traz a lista."""
+    return itens_json(pagina, "data", "filter", "decisoes")
+
+
+def _n_resultados(pagina: dict) -> int | None:
+    """O ``itemCount`` de uma página; ``None`` quando a resposta não o traz."""
+    return contagem_json(pagina, "data", "filter", "itemCount")
+
+
+def _n_decisoes(pagina: dict) -> int | None:
+    return n_itens_json(pagina, "data", "filter", "decisoes")
+
+
+def _chaves(pagina: dict) -> list[tuple]:
+    return [_chave_da_decisao(decisao) for decisao in _decisoes(pagina) or ()]
+
+
 def cjsg_download(
     pesquisa: str = "",
     paginas=None,
@@ -167,6 +191,11 @@ def cjsg_download(
 
     Returns:
         Lista dos dicionários brutos da resposta GraphQL, um por página.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz o
+            ``itemCount``, ou quando uma página dentro do total vem sem a
+            lista de decisões, sem decisão ou com as decisões de outra.
     """
     filtro_da_janela = partial(
         _build_filter,
@@ -198,9 +227,6 @@ def cjsg_download(
             raise ValueError(f"GraphQL errors: {data['errors']}")
         return data
 
-    def _filter(first: dict) -> dict:
-        return (first.get("data") or {}).get("filter") or {}
-
     if paginas is None and auto_chunk:
         busca: BuscaComTeto[dict] = BuscaComTeto(
             tribunal="TJBA",
@@ -209,8 +235,8 @@ def cjsg_download(
             por_pagina=items_per_page,
             piso=PISO_DATA_PUBLICACAO,
             buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
-            contar_resultados=lambda first: _filter(first).get("itemCount") or 0,
-            itens=lambda pagina: _filter(pagina).get("decisoes") or [],
+            contar_resultados=_n_resultados,
+            itens=_decisoes,
             chave=_chave_da_decisao,
             parse=cjsg_parse,
             sleep_time=sleep_time,
@@ -220,8 +246,9 @@ def cjsg_download(
         )
 
     def _n_pags(first: dict) -> int:
-        page_count: int = _filter(first).get("pageCount") or 1
-        return page_count
+        return resolve_total_pages(
+            _n_resultados(first), resultados_por_pagina=items_per_page, tribunal="TJBA", n_linhas=_n_decisoes(first)
+        )
 
     return baixar_paginas_pedidas(
         paginas,
@@ -230,4 +257,7 @@ def cjsg_download(
         tribunal="TJBA",
         sleep_time=sleep_time,
         teto=MAX_RESULTS // items_per_page,
+        n_itens=_n_decisoes,
+        chaves=_chaves,
+        itens="decisões",
     )

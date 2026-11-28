@@ -2,7 +2,13 @@
 Functions for downloading specific to TJDFT
 """
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, resolve_total_pages
+from juscraper.utils.pagination import (
+    baixar_paginas_pedidas,
+    contagem_json,
+    itens_json,
+    n_itens_json,
+    resolve_total_pages,
+)
 
 BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 # Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
@@ -69,6 +75,11 @@ def cjsg_download(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJDFTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``hits.value``, ou quando uma página dentro do total vem sem a
+            lista ``registros``, sem registro ou com os registros de outra.
     """
     headers = {"Content-Type": "application/json"}
 
@@ -99,10 +110,19 @@ def cjsg_download(
 
     def _n_pags(data):
         return resolve_total_pages(
-            (data.get("hits") or {}).get("value"),
+            contagem_json(data, "hits", "value"),
             resultados_por_pagina=quantidade_por_pagina,
             tribunal="TJDFT",
+            n_linhas=n_itens_json(data, "registros"),
         )
 
-    pages = baixar_paginas_pedidas(paginas, _fetch_page, _n_pags, tribunal="TJDFT")
-    return [registro for data in pages for registro in data.get("registros", [])]
+    pages = baixar_paginas_pedidas(
+        paginas,
+        _fetch_page,
+        _n_pags,
+        tribunal="TJDFT",
+        n_itens=lambda data: n_itens_json(data, "registros"),
+        chaves=lambda data: [registro.get("uuid") for registro in itens_json(data, "registros") or ()],
+        itens="registros",
+    )
+    return [registro for data in pages for registro in data["registros"]]

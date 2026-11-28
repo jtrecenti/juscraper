@@ -2,7 +2,14 @@
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import Paginas, baixar_paginas_pedidas, resolve_total_pages
+from juscraper.utils.pagination import (
+    Paginas,
+    baixar_paginas_pedidas,
+    contagem_json,
+    itens_json,
+    n_itens_json,
+    resolve_total_pages,
+)
 
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 
@@ -124,9 +131,13 @@ def cjsg_download_manager(
 
     Raises:
         TJRSBuscaError: Erro do Solr na primeira página pedida.
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``response.numFound``, ou quando a primeira página dentro do total
+            vem sem a lista ``response.docs`` ou sem ementa.
         ColetaParcialError: Falha numa página seguinte (erro do Solr, rede
-            depois das tentativas); ``.resultado`` traz as páginas
-            anteriores, já lidas, em DataFrame.
+            depois das tentativas, página sem ementa ou com as ementas de
+            outra); ``.resultado`` traz as páginas anteriores, já lidas, em
+            DataFrame.
     """
     def _fetch_page(pagina_1based):
         payload = build_cjsg_inner_payload(
@@ -154,11 +165,23 @@ def cjsg_download_manager(
         return exigir_resultados(resp.json())
 
     def _n_pags(data):
-        num_found = data.get('response', {}).get('numFound', 0)
-        return resolve_total_pages(num_found, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
+        return resolve_total_pages(
+            contagem_json(data, "response", "numFound"),
+            resultados_por_pagina=RESULTS_PER_PAGE,
+            tribunal="TJRS",
+            n_linhas=n_itens_json(data, "response", "docs"),
+        )
 
     # Vale para toda falha da página: rede depois das tentativas, corpo que não
     # é JSON e o erro do Solr.
     return baixar_paginas_pedidas(
-        paginas, _fetch_page, _n_pags, tribunal="TJRS", sleep_time=sleep_time, ler_parcial=cjsg_parse_manager
+        paginas,
+        _fetch_page,
+        _n_pags,
+        tribunal="TJRS",
+        sleep_time=sleep_time,
+        ler_parcial=cjsg_parse_manager,
+        n_itens=lambda data: n_itens_json(data, "response", "docs"),
+        chaves=lambda data: [doc.get("cod_ementa") for doc in itens_json(data, "response", "docs") or ()],
+        itens="ementas",
     )

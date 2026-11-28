@@ -57,6 +57,29 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 )
 
 
+# Cada documento é um ``div.resultadoItem`` com ``id="resultado<id do documento>"``.
+_DOCUMENTO_ID = re.compile(r'<div class="[^"]*\bresultadoItem\b[^"]*" id="resultado(\d+)"')
+
+
+def _ids_dos_documentos(html: str) -> list[str]:
+    """Os ids dos documentos da página, na ordem."""
+    return _DOCUMENTO_ID.findall(html)
+
+
+def _n_documentos(html: str) -> int | None:
+    """Documentos da página; ``None`` quando ela não traz "N documentos encontrados".
+
+    Toda página de resultados traz a contagem, inclusive a busca vazia ("0
+    documentos encontrados"); sem ela, a resposta é de outro tipo. A regex
+    roda no HTML bruto, como no ``fallback_html`` de :func:`_get_total_pages`:
+    a página passa de 900 KB, e parseá-la de novo só para conferir custaria
+    mais que a requisição.
+    """
+    if not any(regex.search(html) for regex in _PAGINATION_REGEXES):
+        return None
+    return len(_ids_dos_documentos(html))
+
+
 def _get_total_pages(html: str) -> int:
     """Total de páginas pela contagem "N documentos encontrados".
 
@@ -96,7 +119,10 @@ def cjsg_download_manager(
         **kwargs: Additional filter parameters.
 
     Raises:
-        ValueError: Quando a página lida não traz "N documentos encontrados" (markup novo).
+        PaginaInesperadaError: Quando a página lida não traz "N documentos
+            encontrados" (markup novo, página de erro), ou quando uma página
+            dentro do total vem sem documento ou com os documentos de outra.
+            Herda de ``ValueError``.
     """
     def _get_page(pagina_1based: int) -> str:
         data = build_cjsg_form_body(pesquisa=pesquisa, page=pagina_1based, **kwargs)
@@ -118,4 +144,13 @@ def cjsg_download_manager(
         return resp.text
 
     # Toda página traz o total no cabeçalho, inclusive as da paginação AJAX.
-    return baixar_paginas_pedidas(paginas, _get_page, _get_total_pages, tribunal="TJSC", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _get_total_pages,
+        tribunal="TJSC",
+        sleep_time=sleep_time,
+        n_itens=_n_documentos,
+        chaves=_ids_dos_documentos,
+        itens="documentos",
+    )

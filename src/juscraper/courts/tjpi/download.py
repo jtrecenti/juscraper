@@ -79,6 +79,27 @@ _COUNT_PATTERNS = (
 _AVISO_VAZIO = AvisoVazio(("div.p-4 div.col-md-6",), ("Sem resultados para:",))
 
 
+# Cada jurisprudência é um ``div[data-controller="clipboard reveal"]`` com o
+# link ``/jurisprudences/<id>/public``.
+_ITEM = 'data-controller="clipboard reveal"'
+_ITEM_ID = re.compile(r'href="/jurisprudences/(\d+)/public"')
+
+
+def _n_jurisprudencias(html: str) -> int | None:
+    """Jurisprudências da página; ``None`` quando ela não traz a contagem nem o aviso de busca vazia.
+
+    As regex da contagem e o marcador do aviso rodam no HTML bruto, como no
+    ``fallback_html`` de :func:`_get_total_pages`, sem parsear a página de novo.
+    """
+    if any(regex.search(html) for regex in _COUNT_PATTERNS):
+        return html.count(_ITEM)
+    return 0 if any(marcador in html for marcador in _AVISO_VAZIO.marcadores) else None
+
+
+def _ids_das_jurisprudencias(html: str) -> list[str]:
+    return _ITEM_ID.findall(html)
+
+
 def _last_page_links(soup: BeautifulSoup) -> set[int]:
     """Lê os totais dos links ``»`` da página inteira.
 
@@ -152,6 +173,9 @@ def cjsg_download_manager(
             não permite fixar o total de páginas; os casos estão em
             :func:`_get_total_pages`. O download para depois da primeira
             requisição, em vez de estimar.
+        PaginaInesperadaError: Quando uma página dentro do total não traz a
+            contagem, vem sem jurisprudência ou repete as de outra. Herda de
+            ``ValueError``.
     """
     def _get_page(pagina_1based: int) -> str:
         params = build_cjsg_params(pesquisa=pesquisa, page=pagina_1based, **kwargs)
@@ -159,4 +183,13 @@ def cjsg_download_manager(
         resp.encoding = "utf-8"
         return resp.text
 
-    return baixar_paginas_pedidas(paginas, _get_page, _get_total_pages, tribunal="TJPI", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _get_total_pages,
+        tribunal="TJPI",
+        sleep_time=sleep_time,
+        n_itens=_n_jurisprudencias,
+        chaves=_ids_das_jurisprudencias,
+        itens="jurisprudências",
+    )

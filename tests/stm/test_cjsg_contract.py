@@ -93,7 +93,7 @@ def test_cjsg_pagina_seguinte_sem_documentos_levanta(mocker):
     _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
     _add_page('"corrupção ativa"', 2, "no_results.html")
 
-    with pytest.raises(ValueError, match="página 2 da busca veio sem o contador"):
+    with pytest.raises(ValueError, match="página 2 da busca veio sem documentos"):
         jus.scraper("stm").cjsg('"corrupção ativa"')
 
 
