@@ -20,8 +20,10 @@ from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
+    PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    exigir_pagina,
     extract_count_with_cascade,
     resolve_total_pages,
 )
@@ -64,6 +66,12 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 # célula da linha só traz o rótulo do tipo.
 _AVISO_VAZIO = AvisoVazio((f"{_TABELA_DA_ESCOLHA} td",), ("nenhum documento encontrado",))
 
+# A lista de resultados é a tabela ``<form>:resultadoDataTable``, na página 1
+# e em cada resposta AJAX. Cada documento traz o seu índice na busca inteira
+# num ``input.resultadoIndexHid`` (1 a 5 na página 1, 6 a 10 na página 2).
+_TABELA_DA_LISTA = re.compile(r'id="[\w-]+:resultadoDataTable"')
+_INDICE_DO_DOCUMENTO = re.compile(r'value="(\d+)" class="resultadoIndexHid"')
+
 
 def extract_viewstate(html: str) -> str:
     """Extract javax.faces.ViewState from the HTML."""
@@ -98,13 +106,13 @@ def extract_total_docs(html: str) -> int | None:
 
 
 def is_results_page(html: str) -> bool:
-    """Check if the HTML is a results page (not the escolha page).
+    """Diz se a resposta traz a lista de resultados (a tabela ``<form>:resultadoDataTable``).
 
-    Case-insensitive: a results page traz o rotulo ``Documentos encontrados:``
-    (com dois pontos — distingue da escolha) e o cabecalho ``Documento 1``.
+    Vale para a página de resultados e para a resposta AJAX de cada página.
+    Antes, bastava o texto "Documentos encontrados:" e "Documento 1" em
+    qualquer lugar da página.
     """
-    html_lower = html.lower()
-    return "documentos encontrados:" in html_lower and "documento 1" in html_lower
+    return _TABELA_DA_LISTA.search(html) is not None
 
 
 def is_escolha_page(html: str) -> bool:
@@ -127,6 +135,37 @@ def is_sem_resultados_page(html: str) -> bool:
     frase.
     """
     return "documentos encontrados" not in html.lower() and _AVISO_VAZIO.presente(html)
+
+
+# Cada etapa do fluxo JSF confere a resposta antes de ler o ViewState ou a
+# contagem: com a sessão expirada, o portal responde 200 com o formulário ou
+# com outra etapa, e a lista lida dela sairia vazia sem erro.
+_SESSAO_EXPIRADA = "a sessão JSF pode ter expirado, ou o portal devolveu outra etapa do fluxo ou uma página de erro"
+_FORMULARIO = PaginaEsperada(
+    "TJPE",
+    "passo 1: formulário de busca",
+    lambda html: 'id="formPesquisaJurisprudencia"' in html,
+    "o formulário de busca (formPesquisaJurisprudencia)",
+    "o portal devolveu outra página, como uma de erro ou de manutenção",
+)
+_BUSCA = PaginaEsperada(
+    "TJPE",
+    "passo 2: busca",
+    lambda html: is_results_page(html) or is_escolha_page(html) or is_sem_resultados_page(html),
+    "a lista de resultados, a escolha do tipo ou o aviso de busca vazia",
+    _SESSAO_EXPIRADA,
+)
+_ESCOLHA = PaginaEsperada(
+    "TJPE", "passo 3: escolha do tipo", is_results_page, "a lista de resultados (resultadoDataTable)", _SESSAO_EXPIRADA
+)
+_PAGINA = PaginaEsperada(
+    "TJPE", "paginação", is_results_page, "a lista de resultados (resultadoDataTable)", _SESSAO_EXPIRADA
+)
+
+
+def _n_documentos(html: str) -> int:
+    """Documentos da lista (um ``input.resultadoIndexHid`` por documento)."""
+    return len(_INDICE_DO_DOCUMENTO.findall(html))
 
 
 def _link_corresponde_tipo(link: Tag, tipo: str) -> bool:
@@ -267,7 +306,8 @@ def step1_get_session(request_fn: RequestFn) -> tuple[str, str]:
     """GET the search page; return (HTML, ViewState)."""
     resp = request_fn("GET", CONSULTA_URL, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    return resp.text, extract_viewstate(resp.text)
+    html = exigir_pagina(resp.text, _FORMULARIO, url=CONSULTA_URL)
+    return html, extract_viewstate(html)
 
 
 def step2_post_search(
@@ -303,7 +343,8 @@ def step2_post_search(
     )
     resp = request_fn("POST", CONSULTA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    return resp.text, extract_viewstate(resp.text)
+    html = exigir_pagina(resp.text, _BUSCA, url=CONSULTA_URL)
+    return html, extract_viewstate(html)
 
 
 def step3_choose_tipo(
@@ -322,7 +363,8 @@ def step3_choose_tipo(
     }
     resp = request_fn("POST", ESCOLHA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    return resp.text, extract_viewstate(resp.text)
+    html = exigir_pagina(resp.text, _ESCOLHA, pagina=1, url=ESCOLHA_URL)
+    return html, extract_viewstate(html)
 
 
 def step4_paginate(
@@ -348,7 +390,7 @@ def step4_paginate(
     }
     resp = request_fn("POST", RESULTADO_URL, data=data, headers=headers, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    return resp.text
+    return exigir_pagina(resp.text, _PAGINA, pagina=page_number, url=RESULTADO_URL)
 
 
 def cjsg_download(
@@ -378,9 +420,13 @@ def cjsg_download(
     Returns a list of HTML strings, one per page.
 
     Raises:
-        ValueError: Quando a busca devolve uma página fora dos formatos
-            conhecidos, ou uma página de resultados sem a contagem
-            "Documentos encontrados: N".
+        PaginaInesperadaError: Uma etapa do fluxo devolve outra página (o
+            formulário, a resposta da busca, a escolha do tipo ou uma página
+            da paginação); a página de resultados vem sem a contagem
+            "Documentos encontrados: N" ou com mais documentos que ela; ou
+            uma página dentro do total vem sem documentos ou repete outra.
+            Herda de ``ValueError``, o erro levantado antes dela.
+        ColetaParcialError: Uma página falha depois de outra pedida já baixada.
     """
     tipo_label = {
         "acordaos": "Acórdãos",
@@ -414,26 +460,25 @@ def cjsg_download(
         return []
 
     # Step 2 may return results directly (single type) or escolha page (multiple types)
-    if is_escolha_page(response_html):
+    if is_results_page(response_html):
+        results_html = response_html
+    else:
         # Step 3 - choose result type. Em "todos", vale a monocrática quando
         # a escolha dá os acórdãos como zerados.
         if tipo_decisao == "todos" and tipo_zerado_na_escolha(response_html, tipo_label):
             tipo_label = "Decisões Monocráticas"
         results_html, vs = step3_choose_tipo(request_fn, vs, response_html, tipo_label)
-    elif is_results_page(response_html):
-        results_html = response_html
-    else:
-        raise ValueError(
-            "TJPE cjsg: a busca devolveu uma página fora dos formatos conhecidos "
-            "(nem resultados, nem escolha do tipo, nem 'Nenhum documento encontrado')."
-        )
 
     total_docs = extract_total_docs(results_html)
+    total_pages = resolve_total_pages(
+        total_docs,
+        resultados_por_pagina=RESULTS_PER_PAGE,
+        tribunal="TJPE cjsg",
+        n_linhas=_n_documentos(results_html),
+    )
     if total_docs == 0:
         logger.info("TJPE: no documents found for '%s'", pesquisa)
         return []
-
-    total_pages = resolve_total_pages(total_docs, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJPE cjsg")
     logger.info("TJPE: %d documents found (%d pages)", total_docs, total_pages)
 
     form_id, scroller_id = extract_pagination_ids(results_html)
@@ -448,4 +493,8 @@ def cjsg_download(
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=results_html,
+        n_itens=_n_documentos,
+        chaves=_INDICE_DO_DOCUMENTO.findall,
+        itens="documentos",
+        contar_resultados=lambda _primeira: total_docs,
     )

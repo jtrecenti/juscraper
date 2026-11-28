@@ -30,7 +30,6 @@ from tests._conferencia import CasoDeConferencia
 RAIZ_TESTES = Path(__file__).resolve().parent
 RAIZ_PACOTE = RAIZ_TESTES.parent / "src" / "juscraper"
 
-_SESSAO_2 = "pendente: sessão 2/3 do #812 (portais HTML, JSF e de laço próprio)"
 _SESSAO_3_ESAJ = "pendente: sessão 3/3 do #812 (eSAJ e TJSP show.do)"
 _SESSAO_3_PJE = "pendente: sessão 3/3 do #812 (_trf/PJe)"
 _SESSAO_3_AGREGADORES = "pendente: sessão 3/3 do #812 (agregadores)"
@@ -38,7 +37,6 @@ _SEM_BUSCA_PAGINADA = "sem busca paginada: consulta por processo, listas de cód
 
 # Sigla (pasta em courts/ ou aggregators/) -> motivo de não ter casos.
 EXCECOES = {
-    "tjpe": _SESSAO_2,
     "tjac": _SESSAO_3_ESAJ,
     "tjal": _SESSAO_3_ESAJ,
     "tjam": _SESSAO_3_ESAJ,

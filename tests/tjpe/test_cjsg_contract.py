@@ -32,6 +32,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpe.download import BASE_URL
 from tests._helpers import load_sample, urlencoded_body_subset_matcher, urls_enviadas
 from tests.tjpe.test_cjsg_pagination_unit import resultado_sem_cabecalho_com_aviso_na_ementa
@@ -245,7 +246,103 @@ def test_cjsg_pagina_desconhecida_levanta_erro(mocker):
     _add_get_consulta()
     _add_post_consulta("cjsg/step_01_consulta.html")
 
-    with pytest.raises(ValueError, match="fora dos formatos conhecidos"):
+    with pytest.raises(PaginaInesperadaError, match=r"TJPE passo 2: busca: .* não é a lista de resultados") as info:
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1)
+    assert info.value.etapa == "passo 2: busca"
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_passo_1_sem_o_formulario_levanta(mocker):
+    """O GET da consulta que devolve a lista de uma busca anterior, no lugar do formulário, levanta.
+
+    Antes, o ViewState dessa página seguia para o POST da busca.
+    """
+    mocker.patch("time.sleep")
+    responses.add(responses.GET, CONSULTA_URL, body=load_sample("tjpe", "cjsg/simples_resultado.html"), status=200)
+
+    with pytest.raises(PaginaInesperadaError, match="não é o formulário de busca") as info:
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1)
+    assert info.value.etapa == "passo 1: formulário de busca"
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_passo_3_que_devolve_a_escolha_de_novo_levanta(mocker):
+    """O POST da escolha que devolve a própria escolha, e não a lista, levanta.
+
+    Antes, a contagem saía das células da escolha (953) e a busca devolvia a
+    escolha como página 1, que o parser lia como tabela vazia.
+    """
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/step_02_escolha.html")
+    _add_post_escolha("cjsg/step_02_escolha.html")
+
+    with pytest.raises(PaginaInesperadaError, match="não é a lista de resultados") as info:
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+    assert (info.value.etapa, info.value.pagina) == ("passo 3: escolha do tipo", 1)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_pagina_2_sem_a_lista_levanta_com_a_pagina_1(mocker):
+    """A resposta AJAX da página 2 que traz o formulário (sessão expirada) levanta, com a página 1 lida.
+
+    Antes, a página 2 entrava no resultado e o parser não achava documento nela.
+    """
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/simples_resultado.html")
+    _add_post_ajax("cjsg/step_01_consulta.html")
+
+    with pytest.raises(ColetaParcialError) as info:
+        jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3))
+    causa = info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert (causa.etapa, causa.pagina) == ("paginação", 2)
+    assert len(info.value.resultado) == 5
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_pagina_que_repete_outra_levanta(mocker):
+    """A página 3 com os documentos 6 a 10 da página 2 (o portal ignorou o pedido) levanta."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/simples_resultado.html")
+    _add_post_ajax("cjsg/simples_pagina_02.xml")
+    _add_post_ajax("cjsg/simples_pagina_02.xml")
+
+    with pytest.raises(ColetaParcialError) as info:
+        jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 4))
+    assert "repete os itens da página 2" in str(info.value.__cause__)
+    assert len(info.value.resultado) == 10
+
+
+def _resultado_com_contagem(n: int, *, sem_documentos: bool = False) -> str:
+    """``simples_resultado.html`` com "Documentos encontrados: n" e, se pedido, sem os índices dos documentos."""
+    html = load_sample("tjpe", "cjsg/simples_resultado.html")
+    assert html.count("<span>988</span>") == 1
+    html = html.replace("<span>988</span>", f"<span>{n}</span>")
+    return html.replace('class="resultadoIndexHid"', 'class="outro"') if sem_documentos else html
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_pagina_1_com_mais_documentos_que_a_contagem_levanta(mocker):
+    """Cinco documentos na página 1 e contagem 3: a contagem não é a desta página."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta_html(_resultado_com_contagem(3))
+
+    with pytest.raises(PaginaInesperadaError, match="traz 5 resultado"):
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_busca_de_pagina_unica_sem_documentos_levanta(mocker):
+    """Contagem 3 (uma página) e lista sem documentos: a página 1 deveria trazê-los."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta_html(_resultado_com_contagem(3, sem_documentos=True))
+
+    with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1)
 
 

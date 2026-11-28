@@ -310,10 +310,16 @@ class TJPEScraper(HTTPScraper):
                 simultaneamente.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
                 fora dos formatos aceitos, ``tipo_decisao`` fora do enum).
-            ValueError: Quando a busca devolve uma página fora dos formatos
-                conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
-                documento encontrado"), ou uma pagina de resultados sem o
-                cabecalho "Documentos encontrados: N".
+            PaginaInesperadaError: Quando uma etapa do fluxo devolve outra
+                página: o formulário de busca, a resposta da busca (nem
+                resultados, nem escolha do tipo, nem "Nenhum documento
+                encontrado"), a escolha do tipo ou uma página da paginação
+                sem a lista de resultados (sessão JSF expirada); quando a
+                página de resultados vem sem o cabeçalho "Documentos
+                encontrados: N"; ou quando uma página dentro do total vem
+                sem documentos ou repete outra. Subclasse de ``ValueError``;
+                com outra página pedida já baixada, vem dentro do
+                ``ColetaParcialError``.
 
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento

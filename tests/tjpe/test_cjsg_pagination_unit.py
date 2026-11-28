@@ -88,9 +88,27 @@ def test_extract_total_docs_sem_contagem_nem_aviso_da_none():
     assert extract_total_docs(html) is None
 
 
-def test_is_results_page_case_insensitive():
+@pytest.mark.parametrize(
+    ("sample", "esperado"),
+    [
+        ("step_03_resultado.html", True),
+        ("simples_resultado.html", True),
+        ("monocraticas_resultado.html", True),
+        ("step_04_pagina_02.xml", True),
+        ("monocraticas_pagina_02.xml", True),
+        ("step_01_consulta.html", False),
+        ("step_02_escolha.html", False),
+        ("no_results.html", False),
+    ],
+)
+def test_is_results_page_reconhece_a_tabela_da_lista(sample, esperado):
+    assert is_results_page(_sample(sample)) is esperado
+
+
+def test_is_results_page_exige_a_tabela_e_nao_o_texto():
+    """O texto "Documentos encontrados:" e "Documento 1" sem a tabela da lista não é página de resultados."""
     html = "<html><body>DOCUMENTOS ENCONTRADOS: 5<br>DOCUMENTO 1</body></html>"
-    assert is_results_page(html) is True
+    assert is_results_page(html) is False
 
 
 def test_is_escolha_page_case_insensitive():

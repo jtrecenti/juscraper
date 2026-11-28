@@ -1,0 +1,39 @@
+"""Casos de TJPE no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
+from __future__ import annotations
+
+from juscraper.courts.tjpe.download import cjsg_download
+from juscraper.utils.pagination import selecao_de_paginas
+from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar
+
+_FORMULARIO = texto_do_sample("tjpe", "cjsg/step_01_consulta.html")
+_PAGINA_1 = texto_do_sample("tjpe", "cjsg/simples_resultado.html")
+
+
+def _baixar(*respostas: str, paginas: list[int]) -> object:
+    """O ``cjsg`` de acórdãos (formulário, busca e AJAX) com ``respostas`` depois do formulário."""
+    return cjsg_download(
+        "dano moral", selecao_de_paginas(paginas), request_fn=responder(_FORMULARIO(), *respostas), sleep_time=0
+    )
+
+
+CASOS = (
+    CasoDeConferencia(
+        'sem a contagem "Documentos encontrados: N"',
+        _PAGINA_1,
+        trocar("Documentos encontrados:", "Documentos listados:"),
+        lambda pagina_1: _baixar(pagina_1, paginas=[1]),
+    ),
+    CasoDeConferencia(
+        "página 2 sem documentos",
+        texto_do_sample("tjpe", "cjsg/simples_pagina_02.xml"),
+        trocar('class="resultadoIndexHid"', 'class="outro"'),
+        lambda pagina_2: _baixar(_PAGINA_1(), pagina_2, paginas=[1, 2]),
+    ),
+    # A resposta AJAX sem a tabela da lista, como a de sessão JSF expirada.
+    CasoDeConferencia(
+        "página 2 sem a tabela resultadoDataTable",
+        texto_do_sample("tjpe", "cjsg/simples_pagina_02.xml"),
+        trocar(":resultadoDataTable", ":outraTabela"),
+        lambda pagina_2: _baixar(_PAGINA_1(), pagina_2, paginas=[1, 2]),
+    ),
+)
