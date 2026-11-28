@@ -241,10 +241,10 @@ class FalcaoScraper(HTTPScraper):
                 Também quando ``checkpoint_dir`` está ocupado sem
                 ``resume=True``, ou ``resume=True`` não encontra o checkpoint
                 da mesma busca.
-            PaginaInesperadaError: Quando uma resposta nao traz a lista
-                ``documentos``, a primeira nao traz ``quantidadeTotal``, ou
-                uma pagina dentro do total vem sem documentos ou repete os
-                de outra pagina da coleta. A pagina reprovada nao fica
+            PaginaInesperadaError: Quando uma resposta não traz a lista
+                ``documentos``, a primeira não traz ``quantidadeTotal``, ou
+                uma página dentro do total vem sem documentos ou repete os
+                de outra página da coleta. A página reprovada não fica
                 gravada: a retomada com checkpoint a requisita de novo.
                 Herda de ``ValueError``.
             BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
