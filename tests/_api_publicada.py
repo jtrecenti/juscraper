@@ -66,6 +66,7 @@ def rotulo(objeto: griffe.Object) -> str:
     return f"{nome} ({arquivo}:{objeto.lineno})"
 
 
+@cache
 def e_stub(funcao: griffe.Function) -> bool:
     """Corpo só com a docstring e ``raise NotImplementedError``, pela regra de ``_ast_do_pacote.e_stub``."""
     definicao = ast.parse(funcao.source).body[0]
@@ -89,3 +90,13 @@ def secoes(objeto: griffe.Object) -> list[griffe.DocstringSection]:
     finally:
         registro.setLevel(nivel)
     return lidas
+
+
+def excecoes_em_raises(objeto: griffe.Object) -> list[str]:
+    """Nomes das exceções da seção ``Raises:``, como o griffe os lê."""
+    return [
+        str(excecao.annotation)
+        for secao in secoes(objeto)
+        if isinstance(secao, griffe.DocstringSectionRaises)
+        for excecao in secao.value
+    ]

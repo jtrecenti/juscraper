@@ -24,42 +24,37 @@ import re
 import griffe
 import pytest
 
-from tests._api_publicada import e_stub, objetos_publicados, rotulo, secoes
+from tests._api_publicada import e_stub, excecoes_em_raises, metodos_publicados, objetos_publicados, rotulo
 
 SEM_ACENTO = frozenset([
-    "acordao", "acordaos", "ajustaveis", "alcada", "alem", "amigaveis", "apelacao", "apos", "arbitrarios",
-    "area", "areas", "arvore", "ate", "automatica", "automatico", "automaticos", "basica", "basico",
-    "binario", "binarios", "cabecalho", "camara", "camaras", "canonica", "canonicas", "canonico", "civeis",
-    "civel", "codigo", "codigos", "colecao", "combinacao", "combinacoes", "competencia", "competencias",
-    "comunicacao", "conexao", "configuracao", "contem", "conteudo", "conveniencia", "criterio", "decisao",
-    "decisoes", "descricao", "diacritico", "diacriticos", "digito", "digitos", "diretorio",
-    "disponibilizacao", "disponiveis", "disponivel", "dominio", "endereco", "enderecos", "entao",
-    "especifico", "especificos", "excecao", "execucao", "explicita", "explicito", "explicitos", "expoe",
-    "extraida", "familia", "fazendaria", "formatacao", "formulario", "generica", "generico", "ha",
-    "heuristica", "heuristicas", "historico", "historicos", "impossivel", "indice", "indices", "inferencia",
-    "inicio", "instancia", "instancias", "intermediaria", "intermediario", "invalida", "invalidas",
-    "invalido", "invalidos", "ja", "judiciario", "jurisdicao", "jurisprudencia", "justica", "logica",
-    "logico", "maiusculas", "maquina", "mascara", "maximo", "metodo", "metodos", "minimo", "minusculas",
-    "monocratica", "monocraticas", "movimentacao", "movimentacoes", "mudanca", "nao", "normalizacao",
+    "alcada", "alem", "apos", "arbitrarios", "area", "areas", "arvore", "ate", "automatica", "automatico",
+    "automaticos", "basica", "basico", "binario", "binarios", "cabecalho", "camara", "camaras", "canonica",
+    "canonicas", "canonico", "codigo", "codigos", "competencia", "competencias", "contem", "conteudo",
+    "conveniencia", "criterio", "diacritico", "diacriticos", "digito", "digitos", "diretorio", "dominio",
+    "endereco", "enderecos", "especifico", "especificos", "explicita", "explicito", "explicitos", "expoe",
+    "extraida", "familia", "fazendaria", "formulario", "generica", "generico", "ha", "heuristica",
+    "heuristicas", "historico", "historicos", "indice", "indices", "inferencia", "inicio", "instancia",
+    "instancias", "intermediaria", "intermediario", "invalida", "invalidas", "invalido", "invalidos", "ja",
+    "judiciario", "jurisprudencia", "justica", "logica", "logico", "maiusculas", "maquina", "mascara",
+    "maximo", "metodo", "metodos", "minimo", "minusculas", "monocratica", "monocraticas", "mudanca",
     "numericas", "numerico", "numericos", "numero", "numeros", "obrigatoria", "obrigatorias", "obrigatorio",
-    "obrigatorios", "obtem", "opcao", "opcoes", "orgao", "orgaos", "padrao", "pagina", "paginacao", "paginas",
-    "parametro", "parametros", "pecas", "pedacos", "permissao", "politica", "posicao", "precisao", "propria",
-    "proprias", "proprio", "proprios", "proximos", "publicacao", "relevancia", "requisicao", "requisicoes",
-    "saida", "sao", "secao", "semantica", "sentencas", "servicos", "sessao", "sinonimos", "sintetico",
-    "sinteticos", "situacao", "so", "subdiretorio", "tambem", "temporaria", "temporario", "temporarios",
-    "tipica", "tipico", "tramitacao", "tres", "ultima", "ultimas", "ultimo", "ultimos", "uniao", "unica",
-    "unicas", "unico", "unicos", "usuario", "util", "valido", "vao", "varias", "varios", "verificacao",
-    "virgula", "vocabulario",
+    "obrigatorios", "obtem", "pagina", "paginas", "parametro", "parametros", "pecas", "pedacos", "politica",
+    "propria", "proprias", "proprio", "proprios", "proximos", "relevancia", "saida", "semantica", "sentencas",
+    "servicos", "sinonimos", "sintetico", "sinteticos", "so", "subdiretorio", "tambem", "temporaria",
+    "temporario", "temporarios", "tipica", "tipico", "tres", "ultima", "ultimas", "ultimo", "ultimos",
+    "unica", "unicas", "unico", "unicos", "usuario", "util", "valido", "varias", "varios", "virgula",
+    "vocabulario",
 ])
-"""Palavras que, sem acento, não existem em português."""
+"""Palavras que, sem acento, não existem em português e que o sufixo abaixo não pega."""
 
 _SUFIXO_SEM_ACENTO = re.compile(r"(?:ao|aos|oes|avel|ivel|aveis|iveis)$")
-_COM_SUFIXO_E_SEM_ACENTO = frozenset(["caos", "laravel"])
+_COM_SUFIXO_E_SEM_ACENTO = frozenset(["ao", "aos", "caos", "laravel"])
 
 # Palavras que existem com e sem acento, nos contextos em que só a forma com acento cabe.
+# Não é regra geral (pediria análise sintática): são os casos já achados no pacote.
 SEM_ACENTO_EM_CONTEXTO = re.compile(
-    r"\bnão e\b|\bnão esta\b|\b(?:desconhecido|deprecado|adicional) e (?:passad|aceit)\w*"
-    r"|\b(?:quando|que) e (?:um|uma|passad\w*|devolvid\w*)\b"
+    r"\bnão (?:e|esta)\b|\b(?:desconhecido|deprecado|adicional) e (?:passad|aceit)\w*"
+    r"|\b(?:quando|que) e (?:uma?|passad\w*|devolvid\w*)\b"
     r"|\besta (?:expirad|invertid|ocupad|instalad|disponível)\w*"
     r"|\b(?:API|especificação|busca|consulta|processual) publica\b"
     r"|\b(?:acórdãos|elas|eles|demais|citados) (?:vem|tem)\b",
@@ -79,7 +74,7 @@ _TITULO_DE_SECAO = re.compile(
     r"(?:\s+\w+)?\s*$"
 )
 # Nome no começo de uma entrada de ``Args:``/``Raises:`` (``paginas:``, ``id_cnj (str):``).
-_NOME_DA_ENTRADA = re.compile(r"^([ \t]+)\*{0,2}\w+(\s*\([^)]*\))?:(?=\s|$)", re.MULTILINE)
+_NOME_DA_ENTRADA = re.compile(r"^([ \t]+)\*{0,2}\w+(?:\s*\([^)]*\))?:(?=\s|$)", re.MULTILINE)
 # Identificador ou sigla escritos sem crases: com sublinhado, dígito, maiúscula no meio
 # (``dataHoraAtualizacao``) ou duas maiúsculas (``TREs``, que não é ``três``).
 _IDENTIFICADOR = re.compile(r"^\w*(?:_|\d|[a-z][A-Z]|[A-Z]\w*[A-Z])\w*$")
@@ -105,14 +100,10 @@ def palavras_suspeitas(docstring: str) -> list[str]:
     suspeitas = []
     for palavra in re.findall(r"\w+", texto):
         minuscula = palavra.lower()
-        if _IDENTIFICADOR.match(palavra):
-            continue
-        if minuscula in SEM_ACENTO or minuscula in INGLES or (
-            _SUFIXO_SEM_ACENTO.search(minuscula)
-            and minuscula.isascii()
-            and len(minuscula) > 3
-            and minuscula not in _COM_SUFIXO_E_SEM_ACENTO
-        ):
+        suspeita = minuscula in SEM_ACENTO or minuscula in INGLES or (
+            _SUFIXO_SEM_ACENTO.search(minuscula) is not None and minuscula not in _COM_SUFIXO_E_SEM_ACENTO
+        )
+        if suspeita and not _IDENTIFICADOR.match(palavra):
             suspeitas.append(palavra)
     return suspeitas + SEM_ACENTO_EM_CONTEXTO.findall(" ".join(texto.split()))
 
@@ -128,25 +119,19 @@ def test_api_publicada_em_portugues_com_acento():
 
 def problema_do_stub(funcao: griffe.Function) -> str | None:
     """O que falta ao stub: resumo dizendo que não está implementado e ``Raises: NotImplementedError``."""
-    resumo = funcao.docstring.value.splitlines()[0] if funcao.docstring else ""
+    resumo = (funcao.docstring.value if funcao.docstring else "").partition("\n")[0]
     if "não implementad" not in resumo:
         return f"resumo sem 'não implementada': {resumo!r}"
-    excecoes = [
-        str(excecao.annotation)
-        for secao in secoes(funcao)
-        if isinstance(secao, griffe.DocstringSectionRaises)
-        for excecao in secao.value
-    ]
-    if "NotImplementedError" not in excecoes:
+    if "NotImplementedError" not in excecoes_em_raises(funcao):
         return "sem NotImplementedError em Raises:"
     return None
 
 
 def test_stubs_publicados_seguem_o_formato():
     faltas = [
-        f"{rotulo(objeto)}: {problema}"
-        for objeto in objetos_publicados()
-        if isinstance(objeto, griffe.Function) and e_stub(objeto) and (problema := problema_do_stub(objeto))
+        f"{rotulo(funcao)}: {problema}"
+        for funcao in metodos_publicados()
+        if e_stub(funcao) and (problema := problema_do_stub(funcao))
     ]
     assert faltas == [], "stubs fora do formato:\n" + "\n".join(faltas)
 
