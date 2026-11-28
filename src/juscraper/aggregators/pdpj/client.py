@@ -31,7 +31,7 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestFn, RequestPolicy
 from ...core.parse_utils import clean_document_text
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import Paginas, maior_pagina, pagina_pedida
+from ...utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina, pagina_pedida
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj, anotar_falhas_antes_do_sso
@@ -597,6 +597,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             requests.Timeout: Quando a requisicao de qualquer pagina falha.
             requests.ConnectionError: Quando a requisicao de qualquer pagina falha.
             InvalidJSONResponseError: Quando alguma pagina responde sem JSON valido.
+            PaginaInesperadaError: Quando uma pagina traz os mesmos processos
+                (``id``) de uma anterior: o cursor ``searchAfter`` nao avancou.
+                Herda de ``ValueError``.
 
         See Also:
             :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
@@ -632,15 +635,22 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ("Não foram encontrados registros"), e a página 1 da busca sem resultado
         também: os dois encerram a coleta com o que já foi lido. Outro status
         de erro levanta.
+
+        A página com os mesmos ``id`` de uma anterior levanta
+        ``PaginaInesperadaError``: é o cursor que não avançou, e sem ``paginas``
+        a coleta repetiria a mesma página sem fim.
         """
         rows: list[dict[str, Any]] = []
         pagina = 1
         search_after: list[Any] | None = None
+        conferencia = ConferenciaDePaginas("PDPJ", itens="processos")
         while True:
             lida = self._pagina_da_pesquisa(base_params, search_after)
             if lida is None:
                 return rows
             page_rows, search_after = lida
+            ids = [linha["id"] for linha in page_rows if linha["id"] is not None]
+            conferencia.conferir(pagina, len(page_rows), chaves=ids)
             if pagina_pedida(permitidas, pagina):
                 rows.extend(page_rows)
             ultima = permitidas is not None and pagina >= maior_pagina(permitidas)

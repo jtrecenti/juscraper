@@ -28,6 +28,7 @@ from juscraper.aggregators.pdpj.parse import (
     parse_pesquisa_response,
 )
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
+from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, query_param_subset_matcher
 
 # Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
@@ -275,8 +276,10 @@ def test_range_com_passo_para_na_ultima_pedida_e_guarda_so_as_pedidas():
     """``range(1, 10, 3)`` segue o cursor até a página 7, não até a 9, e guarda só as páginas 1, 4 e 7."""
     pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
     pagina["searchAfter"] = pagina.get("searchAfter") or ["cursor"]
-    for _ in range(9):
-        responses.add(responses.GET, f"{BASE_URL}/processos", json=pagina, status=200)
+    for n in range(9):
+        # Cada página com processos próprios: a que repete outra levanta.
+        conteudo = [{**processo, "id": f"{processo['id']}-{n}"} for processo in pagina["content"]]
+        responses.add(responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": conteudo}, status=200)
 
     df = _mk_scraper().pesquisa(tribunal="TRF1", paginas=range(1, 10, 3))
 
@@ -493,3 +496,18 @@ def test_parse_pesquisa_response_pula_item_que_nao_e_objeto():
         {"content": [42, {"numeroProcesso": "N", "id": "a"}], "searchAfter": None, "total": 1}
     )
     assert [row["id"] for row in rows] == ["a"]
+
+
+@responses.activate
+def test_pagina_que_repete_a_anterior_levanta():
+    """O cursor que não avança devolve a mesma página (sample real): sem ``paginas``, a coleta não terminaria."""
+    sample = load_sample("pdpj", "pesquisa/single_page.json")
+    for _ in range(2):
+        responses.add(responses.GET, f"{BASE_URL}/processos", body=sample, status=200,
+                      content_type="application/json")
+
+    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1") as erro:
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=[1, 2])
+
+    assert erro.value.pagina == 2
+    assert len(responses.calls) == 2
