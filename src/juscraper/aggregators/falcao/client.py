@@ -627,8 +627,8 @@ class FalcaoScraper(HTTPScraper):
 def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao: str, gravadas: set[int]) -> None:
     """Passa as páginas do checkpoint pela conferência, para a retomada recusar a página que repete uma delas."""
     for pagina in sorted(gravadas):
-        dados = json.loads((destino / f"{colecao}_{pagina:04d}.json").read_text(encoding="utf-8"))
-        conferencia.conferir(pagina, len(dados["documentos"]), chaves=chaves_dos_documentos(dados))
+        arquivo = destino / f"{colecao}_{pagina:04d}.json"
+        _conferir(conferencia, pagina, json.loads(arquivo.read_text(encoding="utf-8")))
 
 
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:

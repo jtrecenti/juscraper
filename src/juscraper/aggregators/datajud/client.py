@@ -856,9 +856,8 @@ class DatajudScraper(HTTPScraper):
                 mensagem = _mensagem_falha_parcial(alias, current_page, recebidos, total_info)
                 _falha_pagina(mensagem + _sufixo_causa(exc), exc)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
-            _verificar_repeticao(
-                conferencia, hits, current_page, _mensagem_falha_parcial(alias, current_page, recebidos, total_info)
-            )
+            diagnostico = functools.partial(_mensagem_falha_parcial, alias, current_page, recebidos, total_info)
+            _verificar_repeticao(conferencia, hits, current_page, diagnostico)
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
             effective_size = query_payload["size"]

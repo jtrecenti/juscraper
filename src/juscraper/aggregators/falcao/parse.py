@@ -9,6 +9,7 @@ brutos da colecao, exceto os ``highlight*`` (ver :data:`_PREFIXO_HIGHLIGHT`).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from typing import Any
@@ -80,14 +81,18 @@ def eh_pagina_de_documentos(data: object) -> bool:
 
 
 def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
-    """Cada documento da página serializado, para conferir que ela não repete outra.
+    """Um resumo (``blake2b``) de cada documento da página, para conferir que ela não repete outra.
 
     As coleções não têm um identificador comum (``idDocumentoAcordao``,
-    ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro
-    serve a todas. A página que repete outra traz os mesmos documentos,
-    campo a campo.
+    ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro,
+    serializado, serve a todas. A página que repete outra traz os mesmos
+    documentos, campo a campo. O resumo, e não o texto, fica na conferência
+    durante a coleta inteira.
     """
-    return [json.dumps(doc, sort_keys=True, ensure_ascii=False) for doc in data["documentos"]]
+    return [
+        hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
+        for doc in data["documentos"]
+    ]
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:

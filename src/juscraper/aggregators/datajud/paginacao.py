@@ -6,6 +6,7 @@ de alias, página e registros recebidos; ``client.py`` preenche
 """
 import logging
 import math
+from collections.abc import Callable
 from typing import Any, NamedTuple, NoReturn, cast
 
 import pandas as pd
@@ -153,9 +154,11 @@ def _verificar_repeticao(
     conferencia: ConferenciaDePaginas,
     hits: list[dict[str, Any]],
     pagina: int,
-    diagnostico: str,
+    diagnostico: Callable[[], str],
 ) -> None:
     """Sinaliza a página com os mesmos ``_id`` de uma anterior: o cursor ``search_after`` não avançou.
+
+    ``diagnostico`` monta o começo da mensagem, só quando a página falha.
 
     Sem a conferência, a página entraria duplicada e, sem ``paginas``, a
     coleta a pediria sem fim, porque o cursor dela é o da anterior. A busca
@@ -166,7 +169,7 @@ def _verificar_repeticao(
     try:
         conferencia.conferir(pagina, len(hits), chaves=[hit["_id"] for hit in hits if "_id" in hit])
     except PaginaInesperadaError as causa:
-        _falha_pagina(f"{diagnostico} {causa}", causa)
+        _falha_pagina(f"{diagnostico()} {causa}", causa)
 
 
 def _verificar_termino_prematuro(
