@@ -13,21 +13,17 @@ from typing import Any
 import pandas as pd
 
 from ...core.failures import COLUNA_MOTIVO_FALHA
-
-_COLUNAS_CPOPG_VAZIA = (
-    "numero_processo",
-    "id",
-    "sigla_tribunal",
-    "segmento_justica",
-    "nivel_sigilo",
-    "data_atualizacao",
-    "detalhes",
-)
+from .parse import COLUNAS_PROCESSO
 
 
 def linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
     """Linha de ``cpopg`` sem tramitacao: processo ausente ou consulta que falhou."""
-    return {"processo": cnj, **dict.fromkeys(_COLUNAS_CPOPG_VAZIA), "status_consulta": status_consulta}
+    return {**dict.fromkeys(COLUNAS_PROCESSO), "processo": cnj, "status_consulta": status_consulta}
+
+
+def tabela(rows: list[dict[str, Any]], colunas: Iterable[str]) -> pd.DataFrame:
+    """DataFrame das linhas; sem linha, vazio com ``colunas``, as da linha montada."""
+    return pd.DataFrame(rows) if rows else pd.DataFrame(columns=list(colunas))
 
 
 def linha_processo(cnj: str) -> dict[str, Any]:
@@ -101,7 +97,7 @@ def linha_documentos(cnj: str) -> dict[str, Any]:
 def colunas_download(colunas_base: Iterable[str], conteudos: Conteudos) -> list[str]:
     """Colunas de :meth:`PdpjScraper.download_documents` sem documento baixado.
 
-    São as da linha com documento: as da base, os conteúdos pedidos e o motivo.
+    São as da linha com documento: as da base, os conteúdos pedidos e o motivo,
+    na ordem de :func:`linha_sem_conteudo`.
     """
-    pedidas = [*(("texto", "_raw_texto") if conteudos.texto else ()), *(("binario",) if conteudos.binario else ())]
-    return list(dict.fromkeys([*colunas_base, *pedidas, COLUNA_MOTIVO_FALHA]))
+    return list(linha_sem_conteudo(dict.fromkeys(colunas_base), conteudos))

@@ -134,8 +134,8 @@ def _extract_document_uuid(href: object) -> str | None:
 def _build_documents_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """Monta o DataFrame preservando a ordem pública e os campos auxiliares."""
     if not rows:
+        # Segue adiante: o laço abaixo dá ao DataFrame vazio as colunas fixas.
         logger.info("Nenhum documento foi baixado ou processado.")
-        return pd.DataFrame(columns=list(_PREFERRED_DOCUMENT_COLUMNS))
 
     dataframe = pd.DataFrame(rows)
     final_columns = []

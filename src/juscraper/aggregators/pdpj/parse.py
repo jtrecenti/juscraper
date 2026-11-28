@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
-from typing import Any, cast
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -203,10 +203,9 @@ def _document_to_row(
 
 
 # Colunas de cada tipo de linha, para o DataFrame sem linha sair com elas. Os
-# builders leem tudo com ``.get``: o item vazio dá a linha com todas as chaves
-# (se o documento vazio deixar de virar linha, ``tuple(None)`` falha no import).
+# builders leem tudo com ``.get``: o item vazio dá a linha com todas as chaves.
 COLUNAS_PROCESSO = tuple(build_processo_row({}, ""))
-COLUNAS_DOCUMENTO = tuple(cast(dict[str, Any], _document_to_row({}, None, None)))
+COLUNAS_DOCUMENTO = tuple(build_documento_rows({"documentos": [{}]}, "")[0])
 COLUNAS_MOVIMENTO = tuple(build_movimento_rows({"movimentos": [{}]}, "")[0])
 COLUNAS_PARTE = tuple(build_parte_rows({"partes": [{}]}, "")[0])
 COLUNAS_PESQUISA = tuple(parse_pesquisa_response({"content": [{}]})[0][0])

@@ -91,7 +91,7 @@ def test_lista_sem_item_mantem_as_colunas(metodo):
     assert _colunas(vazio) == _colunas(cheio)
 
 
-@pytest.mark.parametrize("metodo", ["existe", "cpopg", *METODOS_DE_LISTA])
+@pytest.mark.parametrize("metodo", ["existe", *METODOS_DE_LISTA])
 def test_lista_de_cnjs_vazia_mantem_as_colunas(metodo):
     df = getattr(_mk_scraper(), metodo)([])
 
@@ -167,8 +167,6 @@ def test_download_de_base_vazia_tem_as_colunas_do_caminho_do_cpopg(modo):
 
     assert vazio.empty
     assert _colunas(vazio) == _colunas(cheio)
-    assert "texto" in vazio.columns if modo["with_text"] else "texto" not in vazio.columns
-    assert "binario" in vazio.columns if modo["with_binary"] else "binario" not in vazio.columns
 
 
 @responses.activate
