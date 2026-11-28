@@ -27,6 +27,9 @@ literal (``or default``, ``max(n, 1)``, ``try/except: return 0`` e
 ``_CHAVES_DE_CONTAGEM``; ``or 0`` fora de contagem (soma de conferência)
 entra em ``EXCECOES``. O gate de ``n_itens`` vê só a chamada pelo nome
 ``baixar_paginas_pedidas``; laço próprio usa ``ConferenciaDePaginas`` e fica fora.
+O que o AST não vê é coberto pelo gate de comportamento
+(``test_conferencia_de_paginas_comportamento.py``), que roda a contagem ou o
+download de cada raspador sobre um sample real sem a contagem.
 """
 from __future__ import annotations
 
@@ -52,38 +55,20 @@ _SESSAO_PJE = "pendente: sessão de adoção 6 (_trf/PJe, TRF3 cpopg e TJSP show
 EXCECOES_DEFAULT = {
     "courts/stf/_checkpoint.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
     "courts/stf/_collection.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
-    "courts/tjba/download.py": (2, _SESSAO_JSON),
-    "courts/tjes/download.py": (1, _SESSAO_JSON),
     "courts/tjmg/download.py": (1, _SESSAO_JSF),
-    "courts/tjpa/download.py": (1, _SESSAO_JSON),
-    "courts/tjpb/download.py": (1, _SESSAO_JSON),
     "courts/tjpe/download.py": (1, "pendente: #807 (TJPE: contagem ausente levanta)"),
     "courts/tjrj/download.py": (1, _SESSAO_JSON),
-    "courts/tjrn/download.py": (1, _SESSAO_JSON),
-    "courts/tjro/download.py": (3, _SESSAO_JSON),
-    "courts/tjrs/download.py": (1, _SESSAO_JSON),
 }
 
 EXCECOES_N_ITENS = {
     **dict.fromkeys(
         (
-            "courts/tjba/download.py",
-            "courts/tjdft/download.py",
-            "courts/tjes/download.py",
             "courts/tjgo/download.py",
             "courts/tjmg/download.py",
-            "courts/tjmt/download.py",
-            "courts/tjpa/download.py",
-            "courts/tjpb/download.py",
             "courts/tjpe/download.py",
-            "courts/tjpi/download.py",
             "courts/tjpr/download.py",
             "courts/tjrj/download.py",
-            "courts/tjrn/download.py",
-            "courts/tjro/download.py",
             "courts/tjrr/download.py",
-            "courts/tjrs/download.py",
-            "courts/tjsc/download.py",
             "courts/tjto/download.py",
         ),
         (1, _SESSAO_PAGINAS),

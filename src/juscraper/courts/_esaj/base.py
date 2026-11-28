@@ -670,9 +670,9 @@ class EsajSearchScraper(HTTPScraper):
     ) -> str:
         """Baixa as paginas HTML brutas do CJSG (sem parsear).
 
-        Faz o GET inicial, extrai o numero de paginas, paga o resto e
-        salva todos os HTMLs em disco. Aceita os mesmos filtros de
-        :meth:`cjsg`; consulte la a lista completa.
+        Faz o GET inicial, extrai o numero de paginas, paga o resto e salva todos os
+        HTMLs em disco. Aceita os mesmos parâmetros e aliases deprecados de
+        :meth:`cjsg`; veja lá a lista completa.
 
         Args:
             pesquisa: Termo livre buscado.

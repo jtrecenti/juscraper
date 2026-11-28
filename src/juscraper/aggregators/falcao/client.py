@@ -278,8 +278,8 @@ class FalcaoScraper(HTTPScraper):
     ) -> str:
         """Baixa as paginas cruas (JSON) da busca para um diretorio.
 
-        Mesma validacao e filtros de :meth:`listar_decisoes` (veja lá a lista completa de
-        ``**kwargs``). Cada chamada cria um subdiretorio proprio
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`listar_decisoes`;
+        veja lá a lista completa. Cada chamada cria um subdiretorio proprio
         ``falcao_{colecao}_<sufixo aleatorio>``, entao buscas diferentes
         no mesmo ``diretorio`` nunca se misturam. Cada pagina vira um arquivo
         ``{colecao}_{pagina:04d}.json``.

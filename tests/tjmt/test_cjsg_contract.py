@@ -3,12 +3,14 @@ import json
 import logging
 
 import pandas as pd
+import pytest
 import responses
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import chamadas_para, load_sample, params_enviados, url_enviada
+from juscraper.core.exceptions import ColetaParcialError
+from tests._helpers import chamadas_para, corpo_da_pagina, load_sample, params_enviados, url_enviada
 
 HOME_URL = "https://jurisprudencia.tjmt.jus.br/"
 CHUNK_URL = "https://jurisprudencia.tjmt.jus.br/assets/chunk-contract.js"
@@ -104,7 +106,8 @@ def test_cjsg_typical_com_paginacao(mocker):
     mocker.patch("time.sleep")
     _add_config()
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_01.json")
+    # Outra resposta real: a conferência recusa a página que repete os resultados de outra.
+    _add_page("dano moral", 2, "cjsg/single_page.json")
 
     df = jus.scraper("tjmt").cjsg("dano moral", paginas=range(1, 3))
 
@@ -225,7 +228,11 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     body["value"]["countAcordaoDocumento"] = 25
     for pagina in (2, 3):
         responses.add(
-            responses.GET, API_URL, json=body, match=[query_param_matcher(_params("dano moral", pagina))],
+            responses.GET,
+            API_URL,
+            body=corpo_da_pagina(json.dumps(body), pagina),
+            content_type="application/json",
+            match=[query_param_matcher(_params("dano moral", pagina))],
         )
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjmt"):
@@ -235,3 +242,18 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     assert paginas_pedidas == [2, 3]
     assert len(brutos) == 2
     assert "TJMT: página 7 fora do intervalo 1-3" in caplog.text
+
+
+@responses.activate
+def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocker):
+    """O parcial sai como o ``cjsg``: as colunas de ``CJSG_COLUMNS``, com as datas convertidas."""
+    mocker.patch("time.sleep")
+    _add_config()
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    responses.add(responses.GET, API_URL, status=500, match=[query_param_matcher(_params("dano moral", 2))])
+    scraper = jus.scraper("tjmt")
+
+    with pytest.raises(ColetaParcialError, match=r"^TJMT: a página 2 falhou") as erro:
+        scraper.cjsg("dano moral", paginas=[1, 2])
+
+    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))

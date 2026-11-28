@@ -765,7 +765,8 @@ class TRF3Scraper(HTTPScraper):
     ) -> list[str]:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             HTML de cada página baixada, na ordem pedida.

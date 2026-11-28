@@ -61,8 +61,8 @@ class TJPAScraper(HTTPScraper):
     ) -> list:
         """Baixa resultados crus da busca de jurisprudencia do TJPA (varias paginas).
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Respostas JSON cruas (uma por pagina).
@@ -117,7 +117,7 @@ class TJPAScraper(HTTPScraper):
             resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
-            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 

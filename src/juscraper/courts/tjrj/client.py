@@ -62,7 +62,8 @@ class TJRJScraper(HTTPScraper):
     ) -> list:
         """Baixa as paginas de resultado da busca de jurisprudencia do TJRJ.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             A lista bruta de payloads JSON, uma por página, sem parser.

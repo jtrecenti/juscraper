@@ -86,8 +86,8 @@ class TJRSScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas brutas da pesquisa de jurisprudência do TJRS.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`;
-        veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Raises:
             TJRSBuscaError: Erro do Solr na primeira página pedida, como em :meth:`cjsg`.

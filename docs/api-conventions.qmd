@@ -103,6 +103,19 @@ TJPB, TJRO and Falcão) raise `ValueError` before any request when a requested
 page is beyond that cap. With `paginas=None`, the download stops at the cap with
 a `UserWarning`.
 
+When a page fails (after the retries) and another requested page was already
+downloaded, the search stops and raises
+`juscraper.core.exceptions.ColetaParcialError`: `.resultado` holds the pages
+downloaded so far, already parsed, in the format of the full return (a
+DataFrame, also in `*_download`), `__cause__` is the page's exception, and the
+message lists the missing pages as a value for `paginas=` (PDPJ `pesquisa`,
+which follows a cursor and does not know the total, gives the first missing
+page). A
+failure on the first requested page is raised as is. This holds for every
+paginated `cjsg` and `cjpg`, ComunicaCNJ `listar_comunicacoes` and PDPJ
+`pesquisa`; the eSAJ, Falcão, STF, DataJud and TJAP keep their own loops (see
+**Per-row failures**).
+
 ### Page Size
 
 | Parameter | Type | Description |
@@ -448,7 +461,7 @@ except ColetaParcialError as erro:
     print(erro.falhas)
 ```
 
-TJMG, TJPR, TJRS and TJTO `cjsg` and `cjsg_download` (and TJTO `cjpg`) raise it too when a result page fails with another page already downloaded. The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`. In TJRS this includes a page answered with a Solr error in place of the results (`TJRSBuscaError`), and in TJTO a search blocked by the AWS WAF. A failure on the first page requested raises the original exception.
+The paginated `cjsg` and `cjsg_download` of the other courts (and TJES and TJTO `cjpg`), ComunicaCNJ `listar_comunicacoes` and PDPJ `pesquisa` raise it too when a result page fails with another page already downloaded (see **Pagination**). The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`. In TJRS this includes a page answered with a Solr error in place of the results (`TJRSBuscaError`), and in TJTO a search blocked by the AWS WAF. A failure on the first page requested raises the original exception.
 
 DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed.
 
@@ -798,8 +811,9 @@ not yet requested go to `pecas_falhas`, the row keeps the detail with
 Methods whose unit of work has no row to carry the reason (a page, a date
 window, an alias) raise `juscraper.core.exceptions.ColetaParcialError`
 instead of returning a partial result as if it were complete: the eSAJ
-auto-chunk, TJSP and TJMS `cjpg`, TJMG `cjsg`, TJPR `cjsg`, TJRS `cjsg`, TJTO
-`cjsg` and `cjpg`, and DataJud `listar_processos`.
+auto-chunk, TJSP and TJMS `cjpg`, the paginated `cjsg` and `cjpg` of the
+other courts (see **Pagination**), ComunicaCNJ `listar_comunicacoes`, PDPJ
+`pesquisa` and DataJud `listar_processos`.
 `erro.resultado` has what was collected, in the same format as the full
 return, and `erro.falhas` the failed units with their exceptions (see the
 `cjpg` example in the migration guide above).
