@@ -25,7 +25,7 @@ def _validar_incluir_corte_idh(valor: object) -> None:
 
 
 class TJPRScraper(HTTPScraper):
-    """Scraper for the Court of Justice of Paraná."""
+    """Raspador do Tribunal de Justiça do Paraná."""
 
     USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -190,9 +190,7 @@ class TJPRScraper(HTTPScraper):
         incluir_corte_idh: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Searches for TJPR jurisprudence in a simplified way (download + parse).
-
-        Returns a ready-to-analyze DataFrame.
+        """Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.
 
         O portal mistura à tabela até 10 precedentes da Corte Interamericana de
         Direitos Humanos (Corte IDH) por página. Por padrão eles ficam de fora:
@@ -280,9 +278,17 @@ class TJPRScraper(HTTPScraper):
         return self.cjsg_parse(brutos, pesquisa_resolved, incluir_corte_idh=incluir_corte_idh)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: Primeiro grau case consultation not implemented for TJPR."""
+        """Consulta processual de primeiro grau: não implementada para o TJPR.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJPR.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: Segundo grau case consultation not implemented for TJPR."""
+        """Consulta processual de segundo grau: não implementada para o TJPR.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2º grau não implementada para TJPR.")

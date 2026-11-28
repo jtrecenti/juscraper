@@ -15,7 +15,7 @@ from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES, OrdenacaoCJSG
 
 
 class TJESScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Espirito Santo."""
+    """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -27,11 +27,19 @@ class TJESScraper(HTTPScraper):
         super().__init__("TJES", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first-instance case lookup not implemented for TJES."""
+        """Consulta processual de primeiro grau: não implementada para o TJES.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJES.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second-instance case lookup not implemented for TJES."""
+        """Consulta processual de segundo grau: não implementada para o TJES.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJES.")
 
     def cjsg_download(

@@ -59,10 +59,10 @@ def _first_present(kwargs: dict, *keys: str):
 
 
 class TJPBScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica da Paraiba (TJPB).
+    """Raspador do Tribunal de Justiça da Paraíba (TJPB).
 
-    Uses the PJe jurisprudence search at pje-jurisprudencia.tjpb.jus.br.
-    Built on the same platform developed by TJRN (Laravel + Elasticsearch).
+    Usa a busca de jurisprudência do PJe em ``pje-jurisprudencia.tjpb.jus.br``,
+    na mesma plataforma desenvolvida pelo TJRN (Laravel e Elasticsearch).
     """
 
     BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
@@ -76,11 +76,19 @@ class TJPBScraper(HTTPScraper):
         super().__init__("TJPB", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJPB."""
+        """Consulta processual de primeiro grau: não implementada para o TJPB.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPB.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJPB."""
+        """Consulta processual de segundo grau: não implementada para o TJPB.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPB.")
 
     def cjsg(
@@ -95,25 +103,25 @@ class TJPBScraper(HTTPScraper):
         decisoes: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJPB.
+        """Busca jurisprudência no TJPB.
 
         Args:
             pesquisa: Termo de busca livre (busca na ementa).
-            paginas: Paginas 1-based; ``None`` baixa
-                todas. Default ``None``. O portal so entrega os 10.000
-                primeiros resultados de uma busca (1000 paginas): pagina
-                pedida alem da 1000 levanta ``ValueError`` antes de qualquer
-                requisicao, e ``None`` numa busca maior baixa as 1000
+            paginas: Páginas 1-based; ``None`` baixa
+                todas. Default ``None``. O portal só entrega os 10.000
+                primeiros resultados de uma busca (1000 páginas): página
+                pedida além da 1000 levanta ``ValueError`` antes de qualquer
+                requisição, e ``None`` numa busca maior baixa as 1000
                 primeiras e emite ``UserWarning``.
-            numero_processo: Numero CNJ do processo. Aceita o alias
+            numero_processo: Número CNJ do processo. Aceita o alias
                 deprecado ``nr_processo``.
             id_classe: ID da classe judicial. Aceita o alias deprecado
                 ``id_classe_judicial`` (refs #129).
-            id_orgao_julgador: ID do orgao julgador.
+            id_orgao_julgador: ID do órgão julgador.
             id_relator: ID do relator.
             id_origem: Filtro de origem. ``"8,2"`` para todos (default),
-                ``"8"`` para Turmas Recursais, ``"2"`` para Tribunal Pleno/Camaras.
-            decisoes: Se ``True``, inclui decisoes monocraticas.
+                ``"8"`` para Turmas Recursais, ``"2"`` para Tribunal Pleno/Câmaras.
+            decisoes: Se ``True``, inclui decisões monocráticas.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPB`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -121,10 +129,10 @@ class TJPBScraper(HTTPScraper):
                   (str | date | None): ``DD/MM/YYYY``, ``DD-MM-YYYY``,
                   ``YYYY-MM-DD``, ``YYYY/MM/DD``, ``date`` ou ``datetime``. Convertido para
                   ``YYYY-MM-DD`` antes do envio ao backend. O backend filtra
-                  por uma data interna de disponibilizacao (nao por
+                  por uma data interna de disponibilização (não por
                   ``dt_ementa``); o cliente aplica um post-filter local sobre
                   ``data_julgamento`` para garantir que a janela pedida bate
-                  com o que e devolvido (refs #195).
+                  com o que é devolvido (refs #195).
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
@@ -134,16 +142,16 @@ class TJPBScraper(HTTPScraper):
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um canonico e seu alias deprecado sao passados
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
-            ValidationError: Quando um filtro tem formato invalido.
+            ValidationError: Quando um filtro tem formato inválido.
             ColetaParcialError: Quando uma página falha depois de outra pedida
                 já baixada; ``resultado`` traz as anteriores, com o mesmo
                 pós-filtro de ``data_julgamento``.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões.
 
         See Also:
             :class:`InputCJSGTJPB` — schema pydantic e a fonte da verdade dos
@@ -195,7 +203,7 @@ class TJPBScraper(HTTPScraper):
         lista completa.
 
         Returns:
-            Lista de respostas JSON cruas (uma por pagina).
+            Lista de respostas JSON cruas (uma por página).
         """
         numero_processo = resolve_deprecated_alias(
             kwargs, "nr_processo", "numero_processo", numero_processo
@@ -239,6 +247,6 @@ class TJPBScraper(HTTPScraper):
             resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões.
         """
         return cjsg_parse_manager(resultados_brutos)

@@ -28,9 +28,9 @@ def _to_tjrn_date(date_str):
 
 
 class TJRNScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Rio Grande do Norte (TJRN).
+    """Raspador do Tribunal de Justiça do Rio Grande do Norte (TJRN).
 
-    Uses the TJRN Elasticsearch-based JSON API at jurisprudencia.tjrn.jus.br.
+    Usa a API JSON do TJRN, sobre Elasticsearch, em ``jurisprudencia.tjrn.jus.br``.
     """
 
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
@@ -55,11 +55,19 @@ class TJRNScraper(HTTPScraper):
         )
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJRN."""
+        """Consulta processual de primeiro grau: não implementada para o TJRN.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRN.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJRN."""
+        """Consulta processual de segundo grau: não implementada para o TJRN.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJRN.")
 
     def cjsg(
@@ -78,64 +86,64 @@ class TJRNScraper(HTTPScraper):
         buscar_em: BuscarEm = "ementa",
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJRN.
+        """Busca jurisprudência no TJRN.
 
         Args:
             pesquisa: Termo de busca, procurado no campo indicado por
-                ``buscar_em`` (por padrao, a ementa).
-            paginas: Paginas 1-based; ``None`` baixa
+                ``buscar_em`` (por padrão, a ementa).
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
-            numero_processo: Numero CNJ do processo. Aceita o alias
+            numero_processo: Número CNJ do processo. Aceita o alias
                 deprecado ``nr_processo``.
             id_classe: ID da classe judicial. Aceita o alias deprecado
                 ``id_classe_judicial`` (refs #129).
-            id_orgao_julgador: ID do orgao julgador.
+            id_orgao_julgador: ID do órgão julgador.
             id_relator: ID do relator.
             id_colegiado: ID do colegiado.
             sistema: Sistema processual, com os valores do portal:
                 ``"PJE"``, ``"SAJ"`` ou vazio para todos. Outro valor (inclusive
                 ``"pje"``) levanta ``ValidationError``.
-            decisoes: Tipo de decisao, com os valores do portal:
-                ``"Decisão"`` (monocraticas), ``"Acórdão"`` (colegiadas),
+            decisoes: Tipo de decisão, com os valores do portal:
+                ``"Decisão"`` (monocráticas), ``"Acórdão"`` (colegiadas),
                 ``"Sentença"`` ou vazio para todas. Outro valor levanta
-                ``ValidationError``. ``"Sentença"`` so existe no 1o grau e
-                ``"Acórdão"`` so no 2o; ``"Decisão"`` existe nos dois. Como o
-                portal nao devolve resultados para as combinacoes cruzadas,
+                ``ValidationError``. ``"Sentença"`` só existe no 1o grau e
+                ``"Acórdão"`` só no 2o; ``"Decisão"`` existe nos dois. Como o
+                portal não devolve resultados para as combinações cruzadas,
                 ``"Sentença"`` com ``grau="2"``, ``"TJ"`` ou ``"TR"`` e
                 ``"Acórdão"`` com ``grau="1"`` levantam ``ValidationError``.
-                Por padrao, ``pesquisa`` busca na ementa, e no portal so os
-                acordaos tem ementa: com termo na ementa, ``"Sentença"`` e
+                Por padrão, ``pesquisa`` busca na ementa, e no portal só os
+                acórdãos têm ementa: com termo na ementa, ``"Sentença"`` e
                 ``"Decisão"`` com ``jurisdicoes`` ou ``sistema="PJE"`` levantam
                 ``ValidationError``. ``"Decisão"`` sem esses filtros segue
-                aceita, mas so algumas monocraticas do SAJ, de 2008, tem
+                aceita, mas só algumas monocráticas do SAJ, de 2008, têm
                 ementa. Para buscar termo nesses tipos, ver ``buscar_em``.
-            jurisdicoes: Jurisdicao, com os valores do portal: ``"TJ"``
-                (orgaos do Tribunal de Justica), ``"TR"`` (Turmas Recursais e
-                Turma de Uniformizacao) ou vazio para todas. Outro valor
-                levanta ``ValidationError``. ``"TJ"`` e ``"TR"`` so trazem
-                decisoes de 2o grau: com ``grau="1"`` ou
-                ``decisoes="Sentença"``, em que o portal nao devolve
+            jurisdicoes: Jurisdição, com os valores do portal: ``"TJ"``
+                (órgãos do Tribunal de Justiça), ``"TR"`` (Turmas Recursais e
+                Turma de Uniformização) ou vazio para todas. Outro valor
+                levanta ``ValidationError``. ``"TJ"`` e ``"TR"`` só trazem
+                decisões de 2o grau: com ``grau="1"`` ou
+                ``decisoes="Sentença"``, em que o portal não devolve
                 resultados, levantam ``ValidationError``.
             grau: ``"1"`` (primeiro), ``"2"`` (segundo) ou vazio para
                 todos, sempre como texto. Outro valor (inclusive o inteiro
                 ``2``) levanta ``ValidationError``. ``grau="1"`` com
                 ``decisoes="Acórdão"`` e ``grau="2"`` com
-                ``decisoes="Sentença"`` tambem levantam, porque o portal nao
-                devolve resultados para elas. Decisoes de 1o grau nao tem
+                ``decisoes="Sentença"`` também levantam, porque o portal não
+                devolve resultados para elas. Decisões de 1o grau não tem
                 ementa: ``grau="1"`` com termo na ementa levanta
                 ``ValidationError``; buscar o termo com
                 ``buscar_em="inteiro_teor"``.
             buscar_em: Onde procurar ``pesquisa``: ``"ementa"``
-                (default) ou ``"inteiro_teor"`` (texto integral da decisao,
-                campo "Inteiro teor" do portal). No portal so os acordaos tem
-                ementa; o inteiro teor existe em acordaos, monocraticas e
-                sentencas. Outro valor levanta ``ValidationError``. Com
+                (default) ou ``"inteiro_teor"`` (texto integral da decisão,
+                campo "Inteiro teor" do portal). No portal só os acórdãos têm
+                ementa; o inteiro teor existe em acórdãos, monocráticas e
+                sentenças. Outro valor levanta ``ValidationError``. Com
                 ``"ementa"`` e termo, ``decisoes="Sentença"``, ``grau="1"`` e
                 ``decisoes="Decisão"`` com ``jurisdicoes`` ou
                 ``sistema="PJE"`` levantam ``ValidationError``, porque o
-                portal nao devolve resultados. O portal ignora as preposicoes
-                e as conjuncoes ``"e"`` e ``"ou"`` em minusculas: termo so com
-                elas (``"a"``, ``"de"``) conta como busca vazia e nao levanta.
+                portal não devolve resultados. O portal ignora as preposições
+                e as conjunções ``"e"`` e ``"ou"`` em minúsculas: termo só com
+                elas (``"a"``, ``"de"``) conta como busca vazia e não levanta.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJRN`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -153,13 +161,13 @@ class TJRNScraper(HTTPScraper):
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um canonico e seu alias deprecado sao passados
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
-            ValidationError: Quando um filtro tem formato invalido.
+            ValidationError: Quando um filtro tem formato inválido.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões.
 
         See Also:
             :class:`InputCJSGTJRN` — schema pydantic e a fonte da verdade dos

@@ -14,9 +14,9 @@ from .schemas import InputCJSGTJRO
 
 
 class TJROScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica de Rondonia (TJRO).
+    """Raspador do Tribunal de Justiça de Rondônia (TJRO).
 
-    Uses the JURIS Elasticsearch backend at juris-back.tjro.jus.br.
+    Usa o backend do JURIS, sobre Elasticsearch, em ``juris-back.tjro.jus.br``.
     """
 
     BASE_URL = "https://juris.tjro.jus.br"
@@ -41,11 +41,19 @@ class TJROScraper(HTTPScraper):
         )
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJRO."""
+        """Consulta processual de primeiro grau: não implementada para o TJRO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRO.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJRO."""
+        """Consulta processual de segundo grau: não implementada para o TJRO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJRO.")
 
     def cjsg(
@@ -63,43 +71,43 @@ class TJROScraper(HTTPScraper):
         auto_chunk: bool = True,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJRO.
+        """Busca jurisprudência no TJRO.
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Paginas 1-based; ``None`` baixa
-                todas. Default ``None``. O portal so entrega os 10.000
-                primeiros resultados de uma busca (1000 paginas): pagina
-                pedida alem da 1000 levanta ``ValueError`` antes de qualquer
-                requisicao, e ``None`` numa busca maior divide a busca por
+            paginas: Páginas 1-based; ``None`` baixa
+                todas. Default ``None``. O portal só entrega os 10.000
+                primeiros resultados de uma busca (1000 páginas): página
+                pedida além da 1000 levanta ``ValueError`` antes de qualquer
+                requisição, e ``None`` numa busca maior divide a busca por
                 data de julgamento (ver ``auto_chunk``).
             tipo: Tipos de documento. Default backend
                 ``["EMENTA"]``. O backend compara o valor exato, com acento
-                e em maiusculas: ``"EMENTA"``, ``"ACÓRDÃO"``, ``"DECISÃO"``,
+                e em maiúsculas: ``"EMENTA"``, ``"ACÓRDÃO"``, ``"DECISÃO"``,
                 ``"SENTENÇA"`` e ``"VOTO"``. ``"ACORDAO"`` ou ``"ementa"``
                 devolvem zero resultados.
-            numero_processo: Numero CNJ. Aceita o alias deprecado
+            numero_processo: Número CNJ. Aceita o alias deprecado
                 ``nr_processo``.
             relator: Nome do relator. Aceita o alias deprecado
                 ``magistrado`` (refs #129).
-            orgao_julgador: ID do orgao julgador.
-            orgao_julgador_colegiado: ID do orgao colegiado.
+            orgao_julgador: ID do órgão julgador.
+            orgao_julgador_colegiado: ID do órgão colegiado.
             classe: Nome da classe judicial. Aceita o alias deprecado
                 ``classe_judicial`` (refs #129).
-            instancia: Instancias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
+            instancia: Instâncias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
             termo_exato: Busca por termo exato.
             auto_chunk: Default ``True``. Com ``paginas=None``, a busca
-                com mais de 10.000 resultados e dividida em janelas de data de
+                com mais de 10.000 resultados é dividida em janelas de data de
                 julgamento que cabem no teto do portal, da mais recente para a
-                mais antiga, e todas sao baixadas: a ordem por relevancia vale
-                dentro de cada janela, nao entre elas, e a soma pode diferir
+                mais antiga, e todas são baixadas: a ordem por relevância vale
+                dentro de cada janela, não entre elas, e a soma pode diferir
                 do total inicial, porque o portal segue indexando. A
-                primeira divisao emite ``UserWarning`` com o total e o numero
-                aproximado de requisicoes (~1 s cada, 10 resultados por
-                pagina). O dia que sozinho passa do teto vem ate o teto, com
+                primeira divisão emite ``UserWarning`` com o total e o número
+                aproximado de requisições (~1 s cada, 10 resultados por
+                página). O dia que sozinho passa do teto vem até o teto, com
                 ``UserWarning``. Com ``False``,
-                ``None`` baixa as 1000 primeiras paginas e emite
-                ``UserWarning``. Sem efeito com ``paginas`` explicito.
+                ``None`` baixa as 1000 primeiras páginas e emite
+                ``UserWarning``. Sem efeito com ``paginas`` explícito.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJRO`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -116,21 +124,21 @@ class TJROScraper(HTTPScraper):
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um canonico e seu alias deprecado sao passados
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
-            ValidationError: Quando um filtro tem formato invalido.
-            ColetaParcialError: Quando uma requisicao falha depois de a busca
+            ValidationError: Quando um filtro tem formato inválido.
+            ColetaParcialError: Quando uma requisição falha depois de a busca
                 ter sido dividida por data. ``.resultado`` traz o DataFrame
-                do que foi baixado, tambem em ``cjsg_download``, e a mensagem
+                do que foi baixado, também em ``cjsg_download``, e a mensagem
                 diz o intervalo que falta.
 
         Returns:
-            DataFrame com as decisoes. ``id_documento`` traz a chave do
+            DataFrame com as decisões. ``id_documento`` traz a chave do
                 documento no portal (o ``_id`` da resposta). O portal indexa
-                algumas decisoes duas vezes, como dois documentos de conteudo
+                algumas decisões duas vezes, como dois documentos de conteúdo
                 igual: as linhas saem iguais em todas as outras colunas, e
-                nenhuma e removida.
+                nenhuma é removida.
 
         See Also:
             :class:`InputCJSGTJRO` — schema pydantic e a fonte da verdade dos
