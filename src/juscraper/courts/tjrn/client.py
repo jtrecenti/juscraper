@@ -199,7 +199,8 @@ class TJRNScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJRN.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista das respostas JSON brutas, uma por página.
@@ -251,7 +252,7 @@ class TJRNScraper(HTTPScraper):
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
         Args:
-            resultados_brutos: Lista das respostas JSON brutas da API do TJRN.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por decisão.

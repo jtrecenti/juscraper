@@ -97,9 +97,9 @@ class TJMGScraper(HTTPScraper):
     ) -> list:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai
-        como DataFrame).
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai como
+        DataFrame).
 
         Returns:
             HTML bruto de cada página baixada.
@@ -149,7 +149,7 @@ class TJMGScraper(HTTPScraper):
             raw_pages: Páginas devolvidas por :meth:`cjsg_download`.
 
         Returns:
-            Uma linha por acórdão, com as colunas descritas em :meth:`cjsg`.
+            Uma linha por acórdão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return _cjsg_parse(raw_pages)
 

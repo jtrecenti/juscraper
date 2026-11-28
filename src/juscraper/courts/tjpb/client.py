@@ -189,9 +189,10 @@ class TJPBScraper(HTTPScraper):
         decisoes: bool = False,
         **kwargs,
     ) -> list:
-        """Download raw CJSG JSON responses from TJPB.
+        """Baixa as respostas JSON brutas da busca de jurisprudência do TJPB.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista de respostas JSON cruas (uma por pagina).

@@ -57,8 +57,8 @@ class TJBAScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista dos dicionários brutos da resposta GraphQL, um por página.
