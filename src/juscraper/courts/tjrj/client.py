@@ -185,6 +185,12 @@ class TJRJScraper(HTTPScraper):
                 não é opção do form da ``origem`` pedida (ex.: ``ano_inicio=2020``
                 com ``origem="2"``, ou ``competencia="1"`` com ``origem="5"``),
                 que o portal responderia com HTTP 500.
+            PaginaInesperadaError: O formulário de busca vem sem
+                ``__VIEWSTATE``; a resposta de uma página não traz
+                ``DocumentosConsulta``; a primeira não traz ``TotalDocs``; ou
+                uma página dentro do total vem sem documentos ou repete outra.
+                Subclasse de ``ValueError``; com outra página pedida já
+                baixada, vem dentro do ``ColetaParcialError``.
 
         Returns:
             DataFrame com colunas ``processo``, ``classe``,

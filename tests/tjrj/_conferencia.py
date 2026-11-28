@@ -1,0 +1,40 @@
+"""Casos de TJRJ no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
+from __future__ import annotations
+
+from unittest import mock
+
+from juscraper.courts.tjrj import download
+from juscraper.utils.pagination import selecao_de_paginas
+from tests._conferencia import CasoDeConferencia, json_do_sample, responder, sem_chave
+
+
+def _baixar(*respostas, paginas):
+    """O XHR de resultados com ``responder``; o formulário que registra a busca fica de fora."""
+    with mock.patch.object(download, "_init_session", return_value="0"):
+        return download.cjsg_download(
+            "dano moral",
+            selecao_de_paginas(paginas),
+            request_fn=responder(*respostas),
+            ano_inicio=None,
+            ano_fim=None,
+            competencia=None,
+            origem="1",
+            tipo_acordao=True,
+            tipo_monocratica=True,
+            magistrado_codigo=None,
+            orgao_codigo=None,
+            sleep_time=0,
+        )
+
+
+_PAGINA_1 = json_do_sample("tjrj", "cjsg/xhr_page_01.json")
+
+CASOS = (
+    CasoDeConferencia("sem d.TotalDocs", _PAGINA_1, sem_chave("d", "TotalDocs"), lambda r: _baixar(r, paginas=[1])),
+    CasoDeConferencia(
+        "página 2 sem d.DocumentosConsulta",
+        json_do_sample("tjrj", "cjsg/xhr_page_02.json"),
+        sem_chave("d", "DocumentosConsulta"),
+        lambda r: _baixar(_PAGINA_1(), r, paginas=[1, 2]),
+    ),
+)

@@ -46,35 +46,30 @@ _CHAVES_DE_CONTAGEM = re.compile(
     r"total|count|numFound|TotalDocs|pageCount|itemCount|totalPages|total_pages|last|value", re.IGNORECASE
 )
 
-_SESSAO_JSF = "pendente: sessão de adoção 1 (JSF/sessão: TJPE, TJRR, TJMG, TJRJ)"
 _SESSAO_PAGINAS = "pendente: sessão de adoção 2 (baixar_paginas_pedidas com n_itens)"
-_SESSAO_JSON = "pendente: sessão de adoção 3 (contagem estrita nos JSON)"
 _SESSAO_PJE = "pendente: sessão de adoção 6 (_trf/PJe, TRF3 cpopg e TJSP show.do)"
 
 # Caminho relativo a src/juscraper -> (achados, motivo).
 EXCECOES_DEFAULT = {
     "courts/stf/_checkpoint.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
     "courts/stf/_collection.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
-    "courts/tjmg/download.py": (1, _SESSAO_JSF),
     "courts/tjpe/download.py": (1, "pendente: #807 (TJPE: contagem ausente levanta)"),
-    "courts/tjrj/download.py": (1, _SESSAO_JSON),
     "courts/trf3/download.py": (1, _SESSAO_PJE),
 }
 
 EXCECOES_N_ITENS = {
     **dict.fromkeys(
         (
-            "courts/tjgo/download.py",
-            "courts/tjmg/download.py",
             "courts/tjpe/download.py",
-            "courts/tjpr/download.py",
-            "courts/tjrj/download.py",
-            "courts/tjrr/download.py",
-            "courts/tjto/download.py",
         ),
         (1, _SESSAO_PAGINAS),
     ),
-    "courts/trf3/cjsg_download.py": (1, f"{_SESSAO_PJE}: _check_lista confere em buscar; faltam chaves"),
+    "courts/trf3/cjsg_download.py": (
+        1,
+        "conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
+        "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
+        "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem",
+    ),
     "aggregators/comunica_cnj/client.py": (1, "pendente: sessão de adoção 7 (agregadores)"),
 }
 

@@ -3,16 +3,22 @@ from __future__ import annotations
 
 import re
 
-from juscraper.courts.tjrr.download import _get_total_pages
-from tests._conferencia import CasoDeConferencia, texto_do_sample
+from juscraper.courts.tjrr.download import _extract_cdata, _get_total_pages
+from tests._conferencia import CasoDeConferencia, texto_do_sample, trocar
+from tests.tjrr._helpers import get_datatable_id
 
 CASOS = (
-    # Do #809. Levanta ``ValueError`` próprio, não ``PaginaInesperadaError``: pendente da sessão 2/3.
     CasoDeConferencia(
         "sem o paginador PrimeFaces",
         texto_do_sample("tjrr", "cjsg/single_page.html"),
         lambda html: re.sub(r'<span class="ui-paginator-current">[^<]*</span>', "", html),
         _get_total_pages,
-        erro=ValueError,
+    ),
+    # A resposta parcial da página 2 sem o ``update`` da tabela pedida (sessão JSF expirada).
+    CasoDeConferencia(
+        "página 2 sem o update da tabela de acórdãos",
+        texto_do_sample("tjrr", "cjsg/step_03_pagina_02.xml"),
+        trocar('<update id="formPesquisa:', '<update id="outroForm:'),
+        lambda xml: _extract_cdata(xml, get_datatable_id(), 2),
     ),
 )

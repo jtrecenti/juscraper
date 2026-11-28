@@ -177,9 +177,14 @@ class TJGOScraper(HTTPScraper):
             ValidationError: Quando um filtro tem formato inválido ou a
                 combinação de ``id_instancia``, ``id_area`` e
                 ``id_serventia_subtipo`` não existe no formulário do Projudi.
-            ValueError: Quando a página 1 traz resultados sem o total ("N
-                resultados encontrados"), por exemplo depois de uma mudança de
-                markup do portal, também com ``paginas=1``.
+            PaginaInesperadaError: Quando a página 1 traz resultados sem o
+                total ("N resultados encontrados"), por exemplo depois de uma
+                mudança de markup do portal, também com ``paginas=1``; quando
+                uma resposta não é a página da busca; ou quando uma página
+                dentro do total vem sem resultados (o bloqueio do Turnstile no
+                meio da paginação) ou repete outra. Subclasse de ``ValueError``;
+                com outra página pedida já baixada, vem dentro do
+                ``ColetaParcialError``.
 
         Returns:
             DataFrame com as decisões (coluna ``texto`` carrega

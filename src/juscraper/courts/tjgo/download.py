@@ -6,9 +6,16 @@ import re
 
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import Paginas, baixar_paginas_pedidas, extract_count_with_cascade, resolve_total_pages
+from juscraper.utils.pagination import (
+    PaginaEsperada,
+    Paginas,
+    baixar_paginas_pedidas,
+    exigir_pagina,
+    extract_count_with_cascade,
+    resolve_total_pages,
+)
 
-from .parse import cjsg_parse, has_results
+from .parse import cjsg_parse, ids_dos_arquivos, n_resultados
 
 SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
 RESULTS_PER_PAGE = 10
@@ -18,6 +25,14 @@ AVISO_TURNSTILE = (
     "portal exige o token Cloudflare Turnstile, que o juscraper não envia, e sem "
     "ele toda busca volta vazia, sem mensagem de erro. Se a busca deveria trazer "
     "resultados, o cjsg do TJGO está bloqueado por esse token."
+)
+
+_PAGINA_DA_BUSCA = PaginaEsperada(
+    "TJGO",
+    "cjsg",
+    lambda html: n_resultados(html) is not None,
+    "a página da busca (fieldset formLocalizar)",
+    "o portal devolveu outra página no lugar da busca, como manutenção ou erro",
 )
 
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = ("legend.formLocalizarLegenda",)
@@ -106,7 +121,7 @@ def _fetch_page(
     )
     resp = request_fn("POST", SEARCH_URL, data=payload, perfil="cjsg")
     resp.encoding = "iso-8859-1"
-    return resp.text
+    return exigir_pagina(resp.text, _PAGINA_DA_BUSCA, pagina=page, url=SEARCH_URL)
 
 
 def cjsg_download(
@@ -131,7 +146,11 @@ def cjsg_download(
             ``core.http.HTTPScraper``).
 
     Raises:
-        ValueError: Quando a página 1 traz resultados sem o total (markup novo).
+        PaginaInesperadaError: Uma resposta não é a página da busca; a página
+            1 traz resultados sem o total (markup novo) ou mais resultados que
+            ele; ou uma página dentro do total vem sem resultados (o bloqueio
+            do Turnstile no meio da paginação) ou repete outra. Herda de
+            ``ValueError``, o erro levantado antes dela.
     """
     # Prime the session (cookies) with a GET on the form.
     request_fn("GET", SEARCH_URL, perfil="formulario")
@@ -151,14 +170,17 @@ def cjsg_download(
     # ``pagina_1``, e as demais saem de ``buscar``.
     first = buscar_pagina(page=1)
     total = _extract_total(first)
-    if not total and not has_results(first):
+    n_linhas = n_resultados(first)
+    if not total and not n_linhas:
         # Com o token valido, uma busca sem resultados devolve o mesmo HTML da
         # busca bloqueada; por isso o aviso sai em toda busca vazia. Esse HTML
         # nao traz marcador proprio: a falta de resultados e o unico sinal.
         avisar(AVISO_TURNSTILE)
         n_pags = 1
     else:
-        n_pags = resolve_total_pages(total, resultados_por_pagina=qtde_itens_pagina, tribunal="TJGO")
+        n_pags = resolve_total_pages(
+            total, resultados_por_pagina=qtde_itens_pagina, tribunal="TJGO", n_linhas=n_linhas
+        )
 
     return baixar_paginas_pedidas(
         paginas,
@@ -168,4 +190,6 @@ def cjsg_download(
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=first,
+        n_itens=n_resultados,
+        chaves=ids_dos_arquivos,
     )

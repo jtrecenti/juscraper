@@ -104,6 +104,9 @@ class TJAPScraper(HTTPScraper):
                 (issue #279).
             TJAPApiError: Para qualquer outro envelope de erro (``status == "ERRO"``)
                 do Tucujuris. Busca com zero resultados devolve DataFrame vazio.
+            PaginaInesperadaError: Quando a resposta não traz ``dados`` nem o
+                envelope de busca vazia, ou quando uma página traz os mesmos
+                itens de uma anterior (o portal ignorou o ``offset``).
         """
         brutos = self.cjsg_download(
             pesquisa=pesquisa,
@@ -151,6 +154,9 @@ class TJAPScraper(HTTPScraper):
                 falhou" (CAPTCHA Cloudflare Turnstile exigido desde ~2026; issue #279).
             TJAPApiError: Para qualquer outro envelope de erro (``status == "ERRO"``)
                 do Tucujuris. Busca com zero resultados devolve lista sem registros.
+            PaginaInesperadaError: Quando a resposta não traz ``dados`` nem o
+                envelope de busca vazia, ou quando uma página traz os mesmos
+                itens de uma anterior.
         """
         numero_processo = resolve_deprecated_alias(
             kwargs, "numero_cnj", "numero_processo", numero_processo

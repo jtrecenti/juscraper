@@ -7,10 +7,16 @@ from bs4 import BeautifulSoup
 from juscraper.courts.tjrr.download import _extract_cdata
 from juscraper.courts.tjrr.parse import _TABELA_NO_ID_RE, cjsg_parse_manager
 from tests._helpers import load_sample
+from tests.tjrr._helpers import get_datatable_id
 
 
 def _linhas(sample: str) -> BeautifulSoup:
-    return BeautifulSoup(_extract_cdata(load_sample("tjrr", f"cjsg/{sample}")), "html.parser")
+    """As linhas do sample: a página 1 inteira, ou o ``update`` da tabela na resposta parcial."""
+    html = load_sample("tjrr", f"cjsg/{sample}")
+    if sample.endswith(".xml"):
+        nome = "dataTablePesquisa2" if "monocraticas" in sample else "dataTablePesquisa"
+        html = _extract_cdata(html, get_datatable_id(nome))
+    return BeautifulSoup(html, "html.parser")
 
 
 @pytest.mark.parametrize(
