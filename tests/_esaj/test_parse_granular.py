@@ -2,6 +2,7 @@
 
 Os samples ficam nas pastas dos tribunais (``tests/<sigla>/samples/cjsg/``).
 """
+import re
 import tempfile
 from pathlib import Path
 
@@ -9,16 +10,19 @@ import pandas as pd
 import pytest
 from bs4 import BeautifulSoup
 
+import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.parse_utils import normalizar_texto
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
     _extract_detail,
     _extract_ementa,
     _extract_labeled_value,
-    _extract_pagination_count,
     _normalize_key,
     _parse_single_page,
     _total_declarado,
+    cjsg_chaves,
+    cjsg_n_itens,
     cjsg_n_pags,
     cjsg_n_results,
     cjsg_parse_manager,
@@ -57,26 +61,25 @@ def _pagina(corpo: str) -> str:
     return f"<html><body>{corpo}</body></html>"
 
 
-# Cascata de ``cjsg_n_results`` quando a página não traz o input de total.
-# Nenhuma captura reproduz esses layouts (o eSAJ atual sempre traz o input),
-# então o HTML mínimo fica aqui, e não em ``samples/``.
-_CASCATA_CONTAGEM = {
-    "legacy_bgcolor": (
-        '<table><tr><td bgcolor="#EEEEEE">Pagina 2 de 42 paginas encontradas</td></tr></table>',
-        42,
-    ),
-    "pagination_class": (
-        '<table><tr><td class="pagination-info">Total: 77 registros disponiveis</td></tr></table>',
-        77,
-    ),
-    "page_text": ("<table><tr><td>Página atual: 3, total 99 itens</td></tr></table>", 99),
+# Páginas sem o input de total, sem o resumo "Resultados X a Y de N" e sem o
+# aviso de busca vazia. A cascata antiga tirava delas um total (o maior número
+# do texto, o último número da célula, as linhas contadas) e o download parava
+# antes do fim sem aviso; agora a contagem levanta. Nenhuma captura reproduz
+# esses layouts (o eSAJ atual sempre traz o input), então o HTML mínimo fica
+# aqui, e não em ``samples/``.
+_SEM_CONTAGEM = {
+    "legacy_bgcolor": '<table><tr><td bgcolor="#EEEEEE">Pagina 2 de 42 paginas encontradas</td></tr></table>',
+    "pagination_class": '<table><tr><td class="pagination-info">Total: 77 registros disponiveis</td></tr></table>',
+    "page_text": "<table><tr><td>Página atual: 3, total 99 itens</td></tr></table>",
     "rows_fallback": (
         '<table class="resultado-lista">'
         '<tr class="fundocinza1"><td>primeiro</td></tr>'
         '<tr class="fundocinza1"><td>segundo</td></tr>'
         '<tr class="fundocinza1"><td>terceiro</td></tr>'
-        "</table>",
-        3,
+        "</table>"
+    ),
+    "tabela_sem_linhas_padrao": (
+        '<table class="resultado"><tr class="novo-layout"><td>Resultado sem a classe legada de linha.</td></tr></table>'
     ),
 }
 
@@ -134,15 +137,14 @@ class TestCJSGNPages:
         assert cjsg_n_pags(html) == 1
 
     def test_extract_pages_missing_selector(self):
-        """Test that missing pagination selector raises ValueError."""
+        """Página sem contagem levanta ``PaginaInesperadaError`` (herda de ``ValueError``)."""
         html = "<html><body><p>No pagination here</p></body></html>"
-        with pytest.raises(ValueError, match="Não foi possível encontrar o seletor"):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjsg_n_pags(html)
 
     def test_extract_pages_invalid_format(self):
-        """Test that invalid pagination format raises ValueError."""
         html = '<html><body><td bgcolor="#EEEEEE">Invalid format</td></body></html>'
-        with pytest.raises(ValueError, match="Não foi possível extrair o número"):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjsg_n_pags(html)
 
     @pytest.mark.parametrize(
@@ -205,18 +207,14 @@ class TestCJSGNResults:
         # 2571077 resultados / 20 por pagina = 128554 paginas (ceil).
         assert cjsg_n_pags(html) == (2571077 + 19) // 20
 
-    @pytest.mark.parametrize(("corpo", "expected"), _CASCATA_CONTAGEM.values(), ids=_CASCATA_CONTAGEM.keys())
-    def test_selector_and_regex_cascades(self, corpo, expected):
-        assert cjsg_n_results(_pagina(corpo)) == expected
+    @pytest.mark.parametrize("corpo", _SEM_CONTAGEM.values(), ids=_SEM_CONTAGEM.keys())
+    def test_pagina_sem_contagem_levanta_em_vez_de_estimar(self, corpo):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+            cjsg_n_results(_pagina(corpo))
 
     def test_search_form_without_results_raises_specific_message(self):
         html = _pagina('<form id="consultaForm"><input name="pesquisa" /></form>')
-        with pytest.raises(ValueError, match="Ainda na página de consulta"):
-            cjsg_n_results(html)
-
-    def test_pagination_marker_without_number_raises_with_text(self):
-        html = _pagina('<table><tr><td bgcolor="#EEEEEE">Formato inesperado sem numero</td></tr></table>')
-        with pytest.raises(ValueError, match="Formato inesperado encontrado"):
+        with pytest.raises(PaginaInesperadaError, match="ainda é a página de consulta"):
             cjsg_n_results(html)
 
     def test_page_error_takes_precedence_over_zero_results_marker(self):
@@ -226,14 +224,6 @@ class TestCJSGNResults:
         )
         with pytest.raises(ValueError, match="Captcha"):
             cjsg_n_results(html)
-
-    def test_results_table_without_standard_rows_returns_minimum_one(self):
-        html = _pagina(
-            '<table class="resultado">'
-            '<tr class="novo-layout"><td>Resultado sem a classe legada de linha.</td></tr>'
-            "</table>"
-        )
-        assert cjsg_n_results(html) == 1
 
     @pytest.mark.parametrize(
         ("court", "expected_count", "expected_rows", "first_process"),
@@ -303,9 +293,7 @@ class TestCJSGNResultsInputDeclarado:
         ],
     )
     def test_le_o_input_sem_passar_pela_cascata(self, monkeypatch, court, sample, expected):
-        monkeypatch.setattr(esaj_parse, "_has_zero_results", _cascata_proibida)
-        monkeypatch.setattr(esaj_parse, "_find_pagination_element", _cascata_proibida)
-        monkeypatch.setattr(esaj_parse, "_count_result_rows_or_raise", _cascata_proibida)
+        monkeypatch.setattr(esaj_parse, "contar_pelo_texto", _cascata_proibida)
 
         html = load_sample(court, f"cjsg/{sample}")
         assert _total_declarado(BeautifulSoup(html, "html.parser")) == expected
@@ -332,7 +320,7 @@ class TestCJSGNResultsInputDeclarado:
 
     @pytest.mark.parametrize("valor", ["", "n/d"])
     def test_input_vazio_ou_nao_numerico_cai_na_cascata(self, mocker, valor):
-        espiao = mocker.spy(esaj_parse, "_contar_pelo_texto")
+        espiao = mocker.spy(esaj_parse, "contar_pelo_texto")
 
         assert cjsg_n_results(_primeira_pagina_com_total(valor)) == 2571077
         assert espiao.call_count == 1
@@ -700,25 +688,15 @@ class TestCJSGNPagsLimites:
 
     @pytest.mark.parametrize(
         ("total", "paginas"),
-        [(0, 0), (1, 1), (20, 1), (21, 2)],
+        [(0, 0), (20, 1), (21, 2)],
     )
     def test_total_declarado_vira_paginas(self, total, paginas):
         assert cjsg_n_pags(_primeira_pagina_com_total(total)) == paginas
 
-
-class TestExtractPaginationCount:
-    """A contagem ao lado de "resultados" vence o maior número do texto."""
-
-    @pytest.mark.parametrize(
-        ("texto", "esperado"),
-        [
-            ("Resultados 1 a 20 de 45", 45),
-            ("Foram encontrados 45 resultados em 2024.", 45),
-            ("sem numero", None),
-        ],
-    )
-    def test_tabela(self, texto, esperado):
-        assert _extract_pagination_count(texto) == esperado
+    def test_linhas_alem_da_contagem_levantam(self):
+        """A página real traz 20 linhas; contagem 1 não é a desta página."""
+        with pytest.raises(PaginaInesperadaError, match="contagem diz 1"):
+            cjsg_n_pags(_primeira_pagina_com_total(1))
 
 
 class TestLabeledValue:
@@ -774,3 +752,84 @@ class TestNormalizeKey:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+_ESAJ_CJSG = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
+_INPUT_DE_TOTAL = re.compile(r"<input[^>]*totalResultadoAbaRetornoFiltro-[^>]*>")
+
+
+def _sem_input_de_total(html: str) -> str:
+    sem_input = _INPUT_DE_TOTAL.sub("", html)
+    assert "totalResultadoAbaRetornoFiltro" not in sem_input
+    return sem_input
+
+
+class TestAvisoDeBuscaVaziaNoConteiner:
+    """Sem o input de total, a busca vazia vale só pelo aviso no ``div.ementaClass`` (samples reais)."""
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_aviso_no_conteiner_conta_zero(self, sigla):
+        html = _sem_input_de_total(load_sample(sigla, "cjsg/no_results.html"))
+        assert cjsg_n_results(html) == 0
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_frase_fora_do_conteiner_nao_e_busca_vazia(self, sigla):
+        """A frase do aviso fora do ``div.ementaClass`` (citada num texto) não zera a contagem."""
+        html = _sem_input_de_total(load_sample(sigla, "cjsg/no_results.html"))
+        html = html.replace('class="ementaClass"', 'class="outroBloco"')
+        assert 'class="ementaClass"' not in html
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+            cjsg_n_results(html)
+
+
+class TestTamanhoDaPaginaDoCjsg:
+    """O total de páginas usa o tamanho de página do tribunal: 10 no TJAM, 100 no TJMS, 20 nos demais."""
+
+    @pytest.mark.parametrize(
+        ("sigla", "por_pagina", "n_results"),
+        [
+            ("tjac", 20, 13929),
+            ("tjal", 20, 136804),
+            ("tjam", 10, 54334),
+            ("tjce", 20, 100860),
+            ("tjms", 100, 149670),
+            ("tjsp", 20, 2571077),
+        ],
+    )
+    def test_primeira_pagina_cheia_no_tamanho_do_tribunal(self, sigla, por_pagina, n_results):
+        html = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        assert cjsg_n_itens(html) == por_pagina
+        esperado = -(-n_results // por_pagina)
+        assert cjsg_n_pags(html, resultados_por_pagina=por_pagina, tribunal=sigla.upper()) == esperado
+
+    @pytest.mark.parametrize("sigla", ["tjam", "tjms"])
+    def test_tamanho_errado_levanta(self, sigla):
+        """Com 20 por página, o TJAM perderia metade das páginas e o TJMS pediria cinco vezes mais."""
+        html = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        with pytest.raises(PaginaInesperadaError, match="mudou o tamanho da página"):
+            cjsg_n_pags(html, resultados_por_pagina=20, tribunal=sigla.upper())
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_scraper_do_tribunal_usa_o_tamanho_medido(self, sigla):
+        html = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        assert cjsg_n_itens(html) == jus.scraper(sigla).CJSG_RESULTADOS_POR_PAGINA
+
+
+class TestItensEChavesDaPaginaDoCjsg:
+    """``cjsg_n_itens`` e ``cjsg_chaves``, que conferem cada página baixada."""
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_paginas_1_e_2_tem_acordaos_diferentes(self, sigla):
+        primeira = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        segunda = load_sample(sigla, "cjsg/results_normal_page_02.html")
+        assert len(cjsg_chaves(primeira)) == cjsg_n_itens(primeira)
+        assert set(cjsg_chaves(primeira)).isdisjoint(cjsg_chaves(segunda))
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_busca_vazia_conta_zero_itens(self, sigla):
+        assert cjsg_n_itens(load_sample(sigla, "cjsg/no_results.html")) == 0
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_resposta_do_post_nao_e_pagina_de_resultados(self, sigla):
+        """O ``resultadoCompleta.do`` (sem o input de total) não passa por página do ``trocaDePagina.do``."""
+        assert cjsg_n_itens(load_sample(sigla, "cjsg/post_initial.html")) is None

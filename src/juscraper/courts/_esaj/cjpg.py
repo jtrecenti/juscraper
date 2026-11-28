@@ -328,7 +328,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 data_inicio=win_i,
                 data_fim=win_f,
             )
-            return cjpg_n_results(r0.content)
+            return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
         if not auto_chunk or di is None or df_ is None:
             return _probe(di, df_)

@@ -44,7 +44,7 @@ from ...utils.params import (
 )
 from .download import _CHROME_HEADERS, _ESAJ_HEADERS, download_cjsg_pages, fetch_cjsg_first_page
 from .forms import build_cjsg_form_body
-from .parse import cjsg_n_pags, cjsg_n_results, cjsg_parse_manager, parse_arvore
+from .parse import CJSG_RESULTADOS_POR_PAGINA, cjsg_n_pags, cjsg_n_results, cjsg_parse_manager, parse_arvore
 from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
 logger = logging.getLogger("juscraper._esaj.base")
@@ -254,6 +254,12 @@ class EsajSearchScraper(HTTPScraper):
             :class:`InputCJSGEsajPuro`. TJSP overrides with its own model.
         CJSG_CHROME_UA: TJSP only — sends the Chrome-flavoured UA that the
             eSAJ form expects from browsers.
+        CJSG_RESULTADOS_POR_PAGINA: Decisões por página do cjsg do tribunal,
+            que dividem a contagem no total de páginas: 20 na maioria, 10 no
+            TJAM e 100 no TJMS, iguais nas abas de acórdãos e de monocráticas
+            (medido em 28/11/2026). A primeira página de
+            uma busca de várias páginas que não vem com esse número de linhas
+            levanta ``PaginaInesperadaError`` (:func:`~juscraper.courts._esaj.parse.paginas_da_busca`).
 
     Session lifecycle (issue #203):
         ``self.session`` é criada por :class:`HTTPScraper.__init__`; o hook
@@ -266,6 +272,7 @@ class EsajSearchScraper(HTTPScraper):
     TRIBUNAL_NAME: str = ""
     INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
     CJSG_CHROME_UA: bool = False
+    CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
 
     # Arvores de selecao do eSAJ (classes/assuntos/orgaos), uma por chave
     # ``<arvore>_<grau>``, relativas a BASE_URL. O sufixo de grau permite a
@@ -647,7 +654,7 @@ class EsajSearchScraper(HTTPScraper):
                 sleep_time=self.sleep_time,
                 chrome_ua=self.CJSG_CHROME_UA,
             )
-            return cjsg_n_results(html)
+            return cjsg_n_results(html, tribunal=self.tribunal_name)
 
         if not auto_chunk or di is None or df_ is None:
             return _probe(di, df_)
@@ -705,7 +712,9 @@ class EsajSearchScraper(HTTPScraper):
             body=body,
             tipo_decisao=input_model.tipo_decisao,
             paginas=input_model.paginas_normalizadas,
-            get_n_pags_callback=cjsg_n_pags,
+            get_n_pags_callback=functools.partial(
+                cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
+            ),
             sleep_time=self.sleep_time,
             chrome_ua=self.CJSG_CHROME_UA,
             progress_desc=f"Baixando CJSG {self.tribunal_name}",

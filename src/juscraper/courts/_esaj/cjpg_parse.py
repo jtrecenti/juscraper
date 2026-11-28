@@ -11,11 +11,15 @@ from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
 from ...core.parse_utils import normalizar_texto
-from .parse import _contar_pelo_texto, _raise_page_error
+from ...utils.pagination import AvisoVazio, extract_count_with_cascade
+from .parse import _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
 
 logger = logging.getLogger("juscraper.cjpg_parse")
 
 _CJPG_PAGE_SIZE = 10
+SELETOR_LINHAS_CJPG = "#divDadosResultado tr.fundocinza1"
+# Busca vazia: o aviso fica num ``div.aviso``; as sentenças citam a frase.
+AVISO_VAZIO_CJPG = AvisoVazio(("div.aviso",), ("nenhum resultado",))
 
 MARCA_PAGINA_NAO_BAIXADA = "juscraper-pagina-nao-baixada"
 """``id`` do elemento que ``cjpg_download`` grava no lugar da página que não conseguiu baixar."""
@@ -28,63 +32,66 @@ _CHAVES_CANONICAS = {
 }
 
 
-def _count_cjpg_result_rows_or_raise(_soup: BeautifulSoup, n_rows: int) -> int:
-    if 0 < n_rows < _CJPG_PAGE_SIZE:
-        return n_rows
-    if n_rows >= _CJPG_PAGE_SIZE:
-        raise ValueError(
-            "A resposta contém uma página completa de resultados sem "
-            "marcador de paginação; o HTML pode estar truncado."
-        )
-    raise ValueError(
-        "Não foi possível encontrar o seletor de número de páginas "
-        "na resposta HTML. Verifique se a busca retornou resultados "
-        "ou se a estrutura da página mudou."
-    )
-
-
-def cjpg_n_results(page_source: str | bytes) -> int:
+def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
     """Total de resultados de uma busca do cjpg, lido da primeira página.
 
     Usado pelo ``count_only=True`` de
     :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg` (#92) e, por
     :func:`cjpg_n_pags`, pelo download. Lê o texto da página como o
     :func:`~juscraper.courts._esaj.parse.cjsg_n_results` (a página do cjpg
-    não traz o input oculto com o total): o resumo "Resultados X a Y de N",
-    os marcadores de busca vazia fora das sentenças e a cascata de seletores
-    e regex.
-
-    Sem marcador nenhum, conta as linhas ``tr.fundocinza1`` de
-    ``divDadosResultado`` quando são menos de 10. Página cheia sem
-    paginação é ambígua (pode estar truncada) e levanta erro.
+    não traz o input oculto com o total): o resumo "Resultados X a Y de N"
+    ou o aviso de busca vazia no ``div.aviso``.
 
     Returns:
         Número de resultados (0 quando a busca não trouxe nada).
 
     Raises:
-        ValueError: Página com erro, página cheia sem paginação ou sem
-            nenhum marcador de resultado conhecido.
+        ValueError: Página com marcador de erro ou captcha.
+        PaginaInesperadaError: Página sem o resumo e sem o aviso de busca
+            vazia (formulário, página de erro, markup novo). Herda de
+            ``ValueError``.
     """
-    soup = BeautifulSoup(page_source, "html.parser")
+    soup = _sopa(page_source)  # a ``Tag`` recebida perde as linhas em ``contar_pelo_texto``
     _raise_page_error(soup)
-    return _contar_pelo_texto(
-        soup,
-        seletor_linhas="#divDadosResultado tr.fundocinza1",
-        contar_linhas=_count_cjpg_result_rows_or_raise,
-    )
+    return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJPG, aviso=AVISO_VAZIO_CJPG, tribunal=tribunal)
 
 
-def cjpg_n_pags(page_source: str | bytes) -> int:
+def cjpg_n_pags(page_source: str | bytes, *, tribunal: str = "eSAJ") -> int:
     """Extracts the number of pages from a CJPG first-page HTML.
 
-    Thin wrapper over :func:`cjpg_n_results` that converts result count into
-    page count via ``ceil(n_results / 10)`` (CJPG serves 10 hits per page;
-    differs from CJSG's 20).
+    Divide :func:`cjpg_n_results` por 10, o tamanho de página do cjpg (o do
+    cjsg é 20). Numa busca de várias páginas, a página lida tem de vir cheia,
+    como no :func:`~juscraper.courts._esaj.parse.cjsg_n_pags`.
+
+    Raises:
+        ValueError: As de :func:`cjpg_n_results`.
+        PaginaInesperadaError: Numa busca de várias páginas, quando a página
+            lida não traz 10 linhas, ou quando traz mais linhas que a contagem.
     """
-    n_results = cjpg_n_results(page_source)
-    if n_results == 0:
-        return 0
-    return (n_results + _CJPG_PAGE_SIZE - 1) // _CJPG_PAGE_SIZE
+    soup = _sopa(page_source)
+    n_linhas = cjpg_n_itens(soup)  # antes da contagem, que pode tirar as linhas da sopa
+    n_results = cjpg_n_results(soup, tribunal=tribunal)
+    return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=_CJPG_PAGE_SIZE, tribunal=tribunal)
+
+
+def cjpg_n_itens(page_source: str | bytes | Tag) -> int | None:
+    """Linhas de resultado de uma página do cjpg; ``None`` se ela não é página de resultados.
+
+    A página com resultados os traz em ``#divDadosResultado``; a da busca
+    vazia, o aviso no ``div.aviso`` (conta ``0``). O formulário, a página de
+    erro e a sessão expirada não trazem nenhum dos dois.
+    """
+    soup = _sopa(page_source)
+    if soup.select_one("#divDadosResultado") is not None:
+        return len(soup.select(SELETOR_LINHAS_CJPG))
+    return 0 if extract_count_with_cascade(soup, aviso_vazio=AVISO_VAZIO_CJPG) == 0 else None
+
+
+def cjpg_chaves(page_source: str | bytes | Tag) -> list[str]:
+    """``name`` do link de inteiro teor de cada linha do cjpg, para conferir a repetição de páginas."""
+    linhas = _sopa(page_source).select(SELETOR_LINHAS_CJPG)
+    links = (linha.select_one("a[style='vertical-align: top'][name]") for linha in linhas)
+    return [str(link["name"]) for link in links if link is not None]
 
 
 def _codigos_inteiro_teor(nome: str | None) -> dict:
