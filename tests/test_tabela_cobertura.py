@@ -27,7 +27,7 @@ def test_notebook_manual_detecta_divergencia_da_cobertura(sigla, alteracao, monk
     grupos = tabela_cobertura.cobertura()
     metodos = grupos["tribunais"][sigla]
     if alteracao == "metodo_vira_stub":
-        metodos.pop()  # o download em lote de acórdãos, último da lista
+        metodos.remove(next(m for m in metodos if m.startswith("baixar_acordaos")))
     else:
         metodos.append("cpopg")
     # Isola a prova dos notebooks: o bloco gerado de README/docs também mudaria.

@@ -588,6 +588,9 @@ Each has a batch version for a `cjsg` DataFrame (`baixar_acordaos` and
 `baixar_acordaos_por_processo`), which adds `caminho_acordao` and
 `motivo_falha` to the rows.
 
+TJAL and TJAM have neither route yet: `getArquivo.do` returns a reCAPTCHA
+there even with `casChecked=true`, as in TJAC.
+
 ### Straight from `cd_acordao` (TJCE, TJMS and TJSP)
 
 In these courts the direct route of the `cjsg` works without login or captcha:
@@ -675,9 +678,6 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
   the court, also inside a single row: one TJSP acórdão takes the search,
   one page per incident, the movement pages and the folder of each
   candidate document.
-
-TJAL and TJAM do not have these methods yet: the direct route asks for a
-reCAPTCHA there, as in TJAC, also with `casChecked=true`.
 
 ## Case documents of the first instance (TJSP)
 
