@@ -27,7 +27,7 @@ def test_notebook_manual_detecta_divergencia_da_cobertura(sigla, alteracao, monk
     grupos = tabela_cobertura.cobertura()
     metodos = grupos["tribunais"][sigla]
     if alteracao == "metodo_vira_stub":
-        metodos.remove("baixar_acordaos")
+        metodos.pop()  # o download em lote de acórdãos, último da lista
     else:
         metodos.append("cpopg")
     # Isola a prova dos notebooks: o bloco gerado de README/docs também mudaria.
@@ -44,7 +44,7 @@ def test_notebook_manual_detecta_linha_omitida(sigla, tmp_path, monkeypatch, cap
     original = tabela_cobertura.NOTEBOOKS_MANUAIS[sigla]
     notebook = json.loads(original.read_text(encoding="utf-8"))
     notebook["cells"][0]["source"] = [
-        linha for linha in notebook["cells"][0]["source"] if "baixar_acordao / baixar_acordaos" not in linha
+        linha for linha in notebook["cells"][0]["source"] if "baixar_acordao" not in linha
     ]
     alterado = tmp_path / f"{sigla}.ipynb"
     alterado.write_text(json.dumps(notebook), encoding="utf-8")
@@ -114,7 +114,7 @@ def test_e_stub(nome, esperado):
 def test_heranca_e_stubs_na_cobertura():
     grupos = tabela_cobertura.cobertura()
     # TJAC herda o cjsg da base eSAJ e o download de acórdão da base de movimentação; não tem consulta processual.
-    assert grupos["tribunais"]["tjac"] == ["cjsg", "baixar_acordao", "baixar_acordaos"]
+    assert grupos["tribunais"]["tjac"] == ["cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg"]
     # TRF1 recebe o cpopg da base ``_trf``.

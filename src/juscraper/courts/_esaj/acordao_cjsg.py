@@ -7,9 +7,15 @@ no TJCE (sonda de 2026-11-15), essa URL devolve o PDF direto, numa sessão
 nova: um pedido por acórdão. Como o código é do próprio acórdão, não há
 escolha entre os acórdãos do processo.
 
-A mesma URL devolve a página de reCAPTCHA no TJAC, TJAL e TJAM e pede login
-no TJSP; o TJAC e o TJSP baixam o acórdão pela movimentação do processo, em
-:mod:`.acordao`. Por isso a resposta só é gravada quando começa por ``%PDF``.
+No TJSP, a mesma URL devolve uma página que carrega ``sajcas/verificarLogin.js``
+e, sem login no CAS, redireciona por JavaScript para ela mesma com
+``casChecked=true``. Com esse parâmetro, o PDF vem direto (sonda de
+2026-11-19, 315 de 315 acórdãos; sessão nova, sem login).
+
+No TJAC, TJAL e TJAM, a URL devolve a página de reCAPTCHA, com ou sem
+``casChecked`` (sonda de 2026-11-28); o TJAC baixa o acórdão pela movimentação
+do processo, em :mod:`.acordao`. Por isso a resposta só é gravada quando começa
+por ``%PDF``.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ import logging
 import re
 from functools import partial
 from pathlib import Path
+from typing import ClassVar
 
 import pandas as pd
 
@@ -43,7 +50,15 @@ _LOTE_ACORDAO_CJSG = DownloadEmLote(
 
 
 class EsajAcordaoCjsgScraper(EsajSearchScraper):
-    """Base eSAJ que baixa o PDF do acórdão pelo ``cd_acordao`` do cjsg; ver o docstring do módulo."""
+    """Base eSAJ que baixa o PDF do acórdão pelo ``cd_acordao`` do cjsg; ver o docstring do módulo.
+
+    Atributos que o tribunal define:
+        PARAMS_GETARQUIVO: Parâmetros que vão no ``getArquivo.do`` além de
+            ``cdAcordao`` e ``cdForo``; o TJSP manda ``casChecked=true`` para
+            pular o desvio ao login do CAS.
+    """
+
+    PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {}
 
     def baixar_acordao(self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | None = None) -> str:
         """Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.
@@ -78,9 +93,8 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         """
         acordao = codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
         foro = codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
-        resposta = self._get_espacado(
-            f"{self.BASE_URL}cjsg/getArquivo.do", params={"cdAcordao": acordao, "cdForo": foro}
-        )
+        params = {"cdAcordao": acordao, "cdForo": foro, **self.PARAMS_GETARQUIVO}
+        resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
         conteudo = conteudo_pdf(resposta, "getArquivo.do", partial(DocumentoNaoPdfError, acordao))
         destino = Path(diretorio or self.download_path) / "acordaos" / f"{acordao}.pdf"
         return str(gravar_pdf(conteudo, destino))

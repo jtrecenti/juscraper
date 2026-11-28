@@ -1,8 +1,12 @@
 """Inteiro teor do acórdão pela movimentação do processo no cposg do eSAJ.
 
-A rota direta do cjsg (``cjsg/getArquivo.do?cdAcordao=...``) pede login no
-TJSP e reCAPTCHA no TJAC. Esta rota, a mesma de ``tjsp_baixar_acordaos_cposg``
-no pacote R ``tjsp`` de jjesusfilho, funciona sem nenhum dos dois:
+Serve a quem tem o número do processo e a data de julgamento, mas não o
+``cd_acordao`` do cjsg. No TJAC, é a única rota: a direta do cjsg
+(``cjsg/getArquivo.do?cdAcordao=...``, em :mod:`.acordao_cjsg`) pede
+reCAPTCHA. No TJSP, a direta funciona e é a de ``baixar_acordao``; esta fica
+como ``baixar_acordao_por_processo``. Esta rota, a mesma de
+``tjsp_baixar_acordaos_cposg`` no pacote R ``tjsp`` de jjesusfilho, funciona
+sem login e sem captcha:
 
 1. ``<cposg>/search.do`` com o número CNJ devolve a página do processo ou o
    modal de incidentes (apelação e embargos têm ``cdProcesso``
@@ -63,7 +67,7 @@ from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_docume
 logger = logging.getLogger("juscraper._esaj.acordao")
 
 COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna que :meth:`EsajAcordaoScraper.baixar_acordaos` acrescenta."""
+"""Coluna que :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo` acrescenta."""
 
 _SEM_INFORMACOES = "Não existem informações disponíveis"
 
@@ -71,7 +75,7 @@ _SEM_INFORMACOES = "Não existem informações disponíveis"
 class AcordaoIndisponivelError(_RecriaSemInit):
     """Base dos casos em que a rota responde, mas não entrega o acórdão.
 
-    ``motivo`` é o valor que :meth:`EsajAcordaoScraper.baixar_acordaos`
+    ``motivo`` é o valor que :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo`
     grava na coluna ``motivo_falha``.
     """
 
@@ -118,8 +122,8 @@ class RespostaInesperadaError(AcordaoIndisponivelError):
 class EntradaInvalidaError(ValueError):
     """``processo`` ou ``data_julgamento`` da linha não servem para a consulta.
 
-    Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao`;
-    :meth:`EsajAcordaoScraper.baixar_acordaos` o converte em linha de falha. Só a
+    Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`;
+    :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo` o converte em linha de falha. Só a
     validação deste módulo o levanta, então ``ValueError`` de outra origem não vira
     motivo de linha.
     """
@@ -368,7 +372,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
     MOVIMENTACOES_AJAX: ClassVar[bool] = False
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
-    def baixar_acordao(self, processo: str, data_julgamento: str | date, diretorio: str | None = None) -> str:
+    def baixar_acordao_por_processo(
+        self, processo: str, data_julgamento: str | date, diretorio: str | None = None
+    ) -> str:
         """Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.
 
         Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
@@ -404,7 +410,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjsp = jus.scraper("tjsp")
-            >>> caminho = tjsp.baixar_acordao("1001667-32.2025.8.26.0356", "13/10/2026")
+            >>> caminho = tjsp.baixar_acordao_por_processo("1001667-32.2025.8.26.0356", "13/10/2026")
         """
         data = _como_data(data_julgamento)
         cnj = _como_cnj(processo)
@@ -453,8 +459,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
             )
         raise AcordaoNaoEncontradoError(cnj, mensagem)
 
-    def baixar_acordaos(self, cjsg: pd.DataFrame, diretorio: str | None = None) -> pd.DataFrame:
-        """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao`.
+    def baixar_acordaos_por_processo(self, cjsg: pd.DataFrame, diretorio: str | None = None) -> pd.DataFrame:
+        """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
 
         Args:
             cjsg: Saída de ``cjsg``, ou qualquer tabela com as
@@ -475,9 +481,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
         """
         return baixar_em_lote(
             cjsg,
-            lambda linha: self.baixar_acordao(linha.processo, linha.data_julgamento, diretorio),
+            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, diretorio),
             _LOTE_ACORDAO,
-            f"{type(self).__name__}.baixar_acordaos",
+            f"{type(self).__name__}.baixar_acordaos_por_processo",
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:
