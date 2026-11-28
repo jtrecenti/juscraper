@@ -26,7 +26,12 @@ import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.client import PdpjScraper
 from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, fetch_documento_binario_url
-from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError, WafChallengeError
+from juscraper.core.exceptions import (
+    ColetaParcialError,
+    InvalidJSONResponseError,
+    RetryExhaustedError,
+    WafChallengeError,
+)
 from juscraper.core.failures import STATUS_CONSULTA_FALHA
 from juscraper.core.http import RequestPolicy
 from tests._helpers import load_sample, timeout_enviado, urls_enviadas
@@ -438,7 +443,31 @@ def test_contar_zero_legitimo():
 
 @responses.activate
 def test_pesquisa_levanta_na_falha_da_pagina_2():
-    """Antes, a página que falhava virava lista vazia e encerrava o laço com as anteriores."""
+    """Antes, a página que falhava virava lista vazia e encerrava o laço com as anteriores.
+
+    Agora a falha sobe como ``ColetaParcialError``, com a página 1 no ``resultado``.
+    """
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos",
+        body=load_sample("pdpj", "pesquisa/single_page.json"),
+        status=200,
+        content_type="application/json",
+    )
+    responses.add(responses.GET, f"{BASE_URL}/processos", status=500)
+
+    with pytest.raises(ColetaParcialError) as parcial:
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
+
+    assert isinstance(parcial.value.__cause__, RetryExhaustedError)
+    assert len(parcial.value.resultado) == 1
+    assert "faltam as pedidas da 2 em diante" in str(parcial.value)
+    assert "searchAfter" in urls_enviadas()[1]
+
+
+@responses.activate
+def test_pesquisa_falha_antes_de_pagina_pedida_sobe_como_veio():
+    """Com ``paginas=[2]``, a página 1 só passa o cursor: sem linha lida, a falha da 2 não vira parcial."""
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos",
@@ -449,9 +478,7 @@ def test_pesquisa_levanta_na_falha_da_pagina_2():
     responses.add(responses.GET, f"{BASE_URL}/processos", status=500)
 
     with pytest.raises(RetryExhaustedError):
-        _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
-
-    assert "searchAfter" in urls_enviadas()[1]
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=[2])
 
 
 @responses.activate
@@ -465,8 +492,10 @@ def test_pesquisa_pagina_sem_content_levanta_em_vez_de_truncar():
     )
     responses.add(responses.GET, f"{BASE_URL}/processos", json={"content": None, "searchAfter": None}, status=200)
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(ColetaParcialError) as parcial:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
+
+    assert isinstance(parcial.value.__cause__, InvalidJSONResponseError)
 
 
 @responses.activate

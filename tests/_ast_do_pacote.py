@@ -9,6 +9,7 @@ qualificado do escopo em que está.
 import ast
 from collections.abc import Iterator
 from pathlib import Path
+from typing import TypeGuard
 
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 
@@ -48,3 +49,19 @@ def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | Non
 def nome_qualificado(escopo: str, definicao: Funcao | ast.ClassDef) -> str:
     """O nome qualificado de ``definicao``, achada por :func:`nos_com_escopo` em ``escopo``."""
     return definicao.name if escopo == MODULO else f"{escopo}.{definicao.name}"
+
+
+def levanta_not_implemented(no: ast.AST) -> TypeGuard[ast.Raise]:
+    """``raise NotImplementedError`` ou ``raise NotImplementedError(...)``."""
+    if not isinstance(no, ast.Raise):
+        return False
+    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
+    return isinstance(alvo, ast.Name) and alvo.id == "NotImplementedError"
+
+
+def e_stub(funcao: Funcao) -> bool:
+    """Stub: corpo só com a docstring e ``raise NotImplementedError``."""
+    corpo = funcao.body
+    if isinstance(corpo[0], ast.Expr) and isinstance(corpo[0].value, ast.Constant):
+        corpo = corpo[1:]
+    return len(corpo) == 1 and levanta_not_implemented(corpo[0])

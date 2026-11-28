@@ -14,6 +14,8 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto, resolve_total_pages
 from juscraper.utils.params import coerce_brazilian_date
 
+from .parse import cjsg_tabela
+
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 PORTAL_HOST = "jurisprudencia.tjmt.jus.br"
 PRODUCTION_API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia"
@@ -535,10 +537,16 @@ def cjsg_download(
         lambda pagina: _fetch_page(pagina - 1),  # a API conta as páginas a partir de 0
         _n_pags,
         tribunal="TJMT",
+        ler_parcial=lambda baixadas: cjsg_tabela(_corpos(baixadas), tipo_consulta),
         sleep_time=sleep_time,
         teto=teto,
         n_itens=_n_resultados,
         chaves=lambda resposta: [item.get("id") for item in resposta[0]["value"]["resultados"]],
         contar_resultados=lambda resposta: resposta[1],
     )
+    return _corpos(pages)
+
+
+def _corpos(pages: list[tuple]) -> list:
+    """O corpo de cada resposta ``(corpo, _)`` do laço, na ordem das páginas."""
     return [page for page, _ in pages]

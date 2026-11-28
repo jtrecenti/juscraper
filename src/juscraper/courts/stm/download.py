@@ -18,6 +18,8 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
 )
 
+from .parse import cjsg_parse_manager
+
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
 # O portal oferece 25, 50 e 100 documentos por página; 100 reduz os pedidos.
 RESULTS_PER_PAGE = 100
@@ -265,6 +267,7 @@ def cjsg_download_manager(
         buscar,
         cjsg_n_pags,
         tribunal="STM",
+        ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=cjsg_n_documentos,
         chaves=cjsg_ids_dos_documentos,

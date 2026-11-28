@@ -5,6 +5,7 @@ from typing import Any, ClassVar
 
 import pandas as pd
 
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, coerce_brazilian_date, resolve_deprecated_alias
 
@@ -28,6 +29,21 @@ def _to_date(value, fallback: date) -> date:
         return datetime.strptime(coerced, "%d/%m/%Y").date()
     except ValueError:
         return fallback
+
+
+def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio, raw_fim) -> pd.DataFrame:
+    """As linhas com ``data_julgamento`` na janela pedida (o pós-filtro do ``cjsg``, também no parcial).
+
+    O filtro ``dt_inicio``/``dt_fim`` do backend age sobre uma data interna de
+    disponibilização, não sobre ``dt_ementa``, e volta linhas com
+    ``dt_ementa`` longe da janela pedida. Os limites abertos
+    (``date.min``/``date.max``) mantêm o filtro quando só um lado da janela
+    foi passado (refs #195).
+    """
+    if df.empty or "data_julgamento" not in df.columns:
+        return df
+    mask = df["data_julgamento"].between(_to_date(raw_inicio, date.min), _to_date(raw_fim, date.max))
+    return df[mask].reset_index(drop=True)
 
 
 def _first_present(kwargs: dict, *keys: str):
@@ -122,6 +138,9 @@ class TJPBScraper(HTTPScraper):
             ValueError: Quando um canonico e seu alias deprecado sao passados
                 simultaneamente.
             ValidationError: Quando um filtro tem formato invalido.
+            ColetaParcialError: Quando uma página falha depois de outra pedida
+                já baixada; ``resultado`` traz as anteriores, com o mesmo
+                pós-filtro de ``data_julgamento``.
 
         Returns:
             DataFrame com as decisoes.
@@ -141,31 +160,22 @@ class TJPBScraper(HTTPScraper):
             kwargs, "data_julgamento_fim", "data_julgamento_ate", "data_fim"
         )
 
-        brutos = self.cjsg_download(
-            pesquisa=pesquisa,
-            paginas=paginas,
-            numero_processo=numero_processo,
-            id_classe=id_classe,
-            id_orgao_julgador=id_orgao_julgador,
-            id_relator=id_relator,
-            id_origem=id_origem,
-            decisoes=decisoes,
-            **kwargs,
-        )
-        df = self.cjsg_parse(brutos)
-
-        # The TJPB backend filter on dt_inicio/dt_fim acts on an internal
-        # disponibilização date, not on dt_ementa. Rows returned can have
-        # dt_ementa far outside the requested window. Post-filter so the
-        # returned data_julgamento (= dt_ementa) matches user intent.
-        # Open bounds (date.min/date.max) keep the filter active even when
-        # the user supplies only one side of the range (refs #195).
-        if not df.empty and "data_julgamento" in df.columns:
-            start = _to_date(raw_inicio, date.min)
-            end = _to_date(raw_fim, date.max)
-            mask = df["data_julgamento"].between(start, end)
-            df = df[mask].reset_index(drop=True)
-        return df
+        try:
+            brutos = self.cjsg_download(
+                pesquisa=pesquisa,
+                paginas=paginas,
+                numero_processo=numero_processo,
+                id_classe=id_classe,
+                id_orgao_julgador=id_orgao_julgador,
+                id_relator=id_relator,
+                id_origem=id_origem,
+                decisoes=decisoes,
+                **kwargs,
+            )
+        except ColetaParcialError as exc:
+            exc.resultado = _na_janela_de_julgamento(exc.resultado, raw_inicio, raw_fim)
+            raise
+        return _na_janela_de_julgamento(self.cjsg_parse(brutos), raw_inicio, raw_fim)
 
     def cjsg_download(
         self,
@@ -223,6 +233,9 @@ class TJPBScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Parse downloaded CJSG JSON responses.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             DataFrame com as decisoes.

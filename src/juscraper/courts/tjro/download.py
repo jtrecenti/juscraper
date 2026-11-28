@@ -164,6 +164,7 @@ def cjsg_download_manager(
         _get_page,
         _n_pags,
         tribunal="TJRO",
+        ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         teto=MAX_RESULTS // RESULTS_PER_PAGE,
         n_itens=_RESPOSTA.n_itens,

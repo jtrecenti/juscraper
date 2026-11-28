@@ -247,25 +247,37 @@ def _portal(paginas: dict[int, list[str] | None], n_pags: int):
     return buscar, contar, n_itens, chaves, pedidas
 
 
+def _baixar(buscar, contar, paginas=None, **kwargs):
+    """O laço sobre o portal falso; ``ler_parcial`` devolve as páginas baixadas como vieram."""
+    return baixar_paginas_pedidas(
+        paginas, buscar, contar, tribunal="TJXX", ler_parcial=lambda baixadas: baixadas, **kwargs
+    )
+
+
 def test_baixar_paginas_pedidas_sem_n_itens_nao_confere():
     buscar, contar, _, _, _ = _portal({1: ["a"], 2: None}, 2)
-    assert len(baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX")) == 2
+    assert len(_baixar(buscar, contar)) == 2
 
 
 def test_baixar_paginas_pedidas_pagina_alheia_levanta_e_para():
     buscar, contar, n_itens, _, pedidas = _portal({1: ["a"], 2: None, 3: ["c"]}, 3)
 
-    with pytest.raises(PaginaInesperadaError, match="página 2 da busca veio sem resultados"):
-        baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", n_itens=n_itens)
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(buscar, contar, n_itens=n_itens)
 
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert "página 2 da busca veio sem resultados" in str(erro.value.__cause__)
     assert pedidas == [1, 2]
 
 
 def test_baixar_paginas_pedidas_pagina_vazia_dentro_do_total_levanta():
     buscar, contar, n_itens, _, _ = _portal({1: ["a"], 2: [], 3: ["c"]}, 3)
 
-    with pytest.raises(PaginaInesperadaError, match="dentro do total de 3 páginas"):
-        baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", n_itens=n_itens)
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(buscar, contar, n_itens=n_itens)
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert "dentro do total de 3 páginas" in str(erro.value.__cause__)
 
 
 def test_baixar_paginas_pedidas_primeira_vazia_com_varias_paginas_levanta():
@@ -273,40 +285,41 @@ def test_baixar_paginas_pedidas_primeira_vazia_com_varias_paginas_levanta():
     buscar, contar, n_itens, _, _ = _portal({1: [], 2: ["b"]}, 3)
 
     with pytest.raises(PaginaInesperadaError, match="página 1 da busca veio sem resultados"):
-        baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", n_itens=n_itens)
+        _baixar(buscar, contar, n_itens=n_itens)
 
 
 def test_baixar_paginas_pedidas_pagina_repetida_levanta():
     buscar, contar, n_itens, chaves, _ = _portal({1: ["a", "b"], 2: ["a", "b"]}, 2)
 
-    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
-        baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", n_itens=n_itens, chaves=chaves)
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(buscar, contar, n_itens=n_itens, chaves=chaves)
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert "repete os itens da página 1" in str(erro.value.__cause__)
 
 
 def test_baixar_paginas_pedidas_busca_vazia_e_ultima_pagina_curta_passam():
     buscar, contar, n_itens, chaves, _ = _portal({1: []}, 1)
-    assert len(baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", n_itens=n_itens, chaves=chaves)) == 1
+    assert len(_baixar(buscar, contar, n_itens=n_itens, chaves=chaves)) == 1
 
     buscar, contar, n_itens, chaves, pedidas = _portal({1: ["a", "b"], 2: ["c"]}, 2)
-    baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", n_itens=n_itens, chaves=chaves)
+    _baixar(buscar, contar, n_itens=n_itens, chaves=chaves)
     assert pedidas == [1, 2]
 
 
 def test_baixar_paginas_pedidas_primeira_alem_do_total_nao_e_conferida():
     """A página pedida além do total vai para o log, sem conferência nem segunda requisição."""
     buscar, contar, n_itens, _, pedidas = _portal({}, 2)
-    assert baixar_paginas_pedidas(selecao_de_paginas([5]), buscar, contar, tribunal="TJXX", n_itens=n_itens) == []
+    assert _baixar(buscar, contar, selecao_de_paginas([5]), n_itens=n_itens) == []
     assert pedidas == [5]
 
 
 def test_baixar_paginas_pedidas_pagina_reprovada_vira_coleta_parcial():
-    """Com ``ler_parcial``, a página reprovada é uma falha como a HTTP: as anteriores ficam no erro."""
+    """A página reprovada é uma falha como a HTTP: as anteriores ficam no erro."""
     buscar, contar, n_itens, _, pedidas = _portal({1: ["a"], 2: ["b"], 3: None, 4: ["d"]}, 4)
 
     with pytest.raises(ColetaParcialError, match=r"faltam as páginas \[3, 4\]") as erro:
-        baixar_paginas_pedidas(
-            None, buscar, contar, tribunal="TJXX", n_itens=n_itens, ler_parcial=lambda baixadas: baixadas
-        )
+        _baixar(buscar, contar, n_itens=n_itens)
 
     assert [pagina["pagina"] for pagina in erro.value.resultado] == [1, 2]
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
@@ -317,9 +330,7 @@ def test_baixar_paginas_pedidas_primeira_reprovada_levanta_sem_coleta_parcial():
     buscar, contar, n_itens, _, pedidas = _portal({1: None, 2: ["b"]}, 2)
 
     with pytest.raises(PaginaInesperadaError, match="página 1"):
-        baixar_paginas_pedidas(
-            None, buscar, contar, tribunal="TJXX", n_itens=n_itens, ler_parcial=lambda baixadas: baixadas
-        )
+        _baixar(buscar, contar, n_itens=n_itens)
 
     assert pedidas == [1]
 
@@ -345,14 +356,12 @@ def test_baixar_paginas_pedidas_com_contar_resultados_confere_a_pagina_unica():
     buscar, contar, n_itens, _, _ = _portal({1: []}, 1)
 
     with pytest.raises(PaginaInesperadaError, match="a busca tem 5 resultados"):
-        baixar_paginas_pedidas(
-            None, buscar, contar, tribunal="TJXX", n_itens=n_itens, contar_resultados=lambda _primeira: 5
-        )
+        _baixar(buscar, contar, n_itens=n_itens, contar_resultados=lambda _primeira: 5)
 
     buscar, contar, n_itens, _, _ = _portal({1: []}, 1)
-    assert baixar_paginas_pedidas(
-        None, buscar, contar, tribunal="TJXX", n_itens=n_itens, contar_resultados=lambda _primeira: 0
-    ) == [{"pagina": 1, "ids": []}]
+    assert _baixar(buscar, contar, n_itens=n_itens, contar_resultados=lambda _primeira: 0) == [
+        {"pagina": 1, "ids": []}
+    ]
 
 
 def test_conferencia_chave_none_nao_conta_como_repeticao():
@@ -366,16 +375,17 @@ def test_baixar_paginas_pedidas_chaves_so_le_a_pagina_reconhecida():
     """A página de outro tipo levanta pela contagem ``None``, sem passar por ``chaves``, que leria a lista."""
     buscar, contar, n_itens, _, _ = _portal({1: ["a"], 2: None}, 2)
 
-    with pytest.raises(PaginaInesperadaError, match="página 2 da busca veio sem resultados"):
-        baixar_paginas_pedidas(
-            None, buscar, contar, tribunal="TJXX", n_itens=n_itens, chaves=lambda conteudo: list(conteudo["ids"])
-        )
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(buscar, contar, n_itens=n_itens, chaves=lambda conteudo: list(conteudo["ids"]))
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert "página 2 da busca veio sem resultados" in str(erro.value.__cause__)
 
 
 def test_baixar_paginas_pedidas_chaves_sem_n_itens_e_erro_de_uso():
     buscar, contar, _, chaves, pedidas = _portal({1: ["a"]}, 1)
     with pytest.raises(TypeError, match="n_itens"):
-        baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", chaves=chaves)
+        _baixar(buscar, contar, chaves=chaves)
     with pytest.raises(TypeError, match="n_itens"):
-        baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", contar_resultados=lambda _primeira: 1)
+        _baixar(buscar, contar, contar_resultados=lambda _primeira: 1)
     assert pedidas == []

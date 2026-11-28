@@ -4,6 +4,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
 
 from ...schemas import BuscarEm
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.tjrn.jus.br/api/pesquisar"
 RESULTS_PER_PAGE = 10
@@ -105,6 +106,7 @@ def cjsg_download_manager(
         _get_page,
         _n_pags,
         tribunal="TJRN",
+        ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,

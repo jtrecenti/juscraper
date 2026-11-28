@@ -400,6 +400,10 @@ class TRF3Scraper(HTTPScraper):
         ou cuja consulta falhou. As falhas entram num único ``UserWarning`` ao
         fim; :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``. Um
         bloqueio anti-bot encerra o lote, e os CNJs restantes saem ``None``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
         """
         return self._download("cpopg", "cpopg_download", id_cnj, **kwargs)
 
@@ -435,6 +439,10 @@ class TRF3Scraper(HTTPScraper):
                 ``None`` (o HTML do portal antigo, por exemplo).
             ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes,
                 ou ``brutos`` e ``htmls`` passados juntos.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
+                ``motivo_falha``.
         """
         brutos = resolve_deprecated_alias(kwargs, "htmls", "brutos", brutos)
         if kwargs:
@@ -527,6 +535,10 @@ class TRF3Scraper(HTTPScraper):
         aplicação de 2º grau. Os argumentos são os de :meth:`cposg`, mas não
         baixa peças: ``download_pecas=True`` ou um ``diretorio`` levantam
         ``TypeError``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
         """
         return self._download("cposg", "cposg_download", id_cnj, **kwargs)
 
@@ -534,6 +546,19 @@ class TRF3Scraper(HTTPScraper):
         """Transforma a saída de :meth:`cposg_download` num DataFrame, uma linha por CNJ.
 
         Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha``.
+
+        Args:
+            brutos: Lista devolvida por :meth:`cposg_download`, com um
+                dicionário de envelopes JSON ou ``None`` por CNJ.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
+                ``motivo_falha``.
+
+        Raises:
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         return self._parse(brutos, id_cnj_list, "cposg_parse")
 
@@ -765,6 +790,9 @@ class TRF3Scraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.

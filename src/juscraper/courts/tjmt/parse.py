@@ -102,6 +102,13 @@ def cjsg_parse(resultados_brutos: list, tipo_consulta: str = "Acordao") -> list[
     return registros
 
 
+def cjsg_tabela(resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+    """O DataFrame do ``cjsg``: :func:`cjsg_parse` nas colunas de ``CJSG_COLUMNS``, com as datas convertidas."""
+    return coerce_tjmt_date_columns(
+        pd.DataFrame(cjsg_parse(resultados_brutos, tipo_consulta=tipo_consulta), columns=CJSG_COLUMNS)
+    )
+
+
 def coerce_tjmt_date_columns(dataframe: pd.DataFrame) -> pd.DataFrame:
     """Converte datas do TJMT individualmente, preservando o dia civil."""
     for column in ("data_julgamento", "data_publicacao"):

@@ -4,6 +4,8 @@ import re
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import baixar_paginas_pedidas, extract_count_with_cascade, resolve_total_pages
 
+from .parse import cjsg_parse_manager
+
 # Host novo; o antigo, eproc1g.tjsc.jus.br/eproc, redireciona para cá (#495).
 CONTROLADOR_URL = "https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php"
 SEARCH_URL = f"{CONTROLADOR_URL}?acao=jurisprudencia@jurisprudencia/listar_resultados"
@@ -150,6 +152,7 @@ def cjsg_download_manager(
         _get_page,
         _get_total_pages,
         tribunal="TJSC",
+        ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=_n_documentos,
         chaves=_ids_dos_documentos,

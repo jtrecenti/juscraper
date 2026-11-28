@@ -21,6 +21,8 @@ from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import AvisoVazio, Paginas, baixar_paginas_pedidas, extract_count_with_cascade
 
+from .parse import cjsg_parse
+
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://www.tjpe.jus.br/consultajurisprudenciaweb/xhtml/consulta"
@@ -427,6 +429,7 @@ def cjsg_download(
         functools.partial(step4_paginate, request_fn, vs, form_id, scroller_id, pesquisa),
         lambda _primeira: total_pages,
         tribunal="TJPE",
+        ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=results_html,
     )
