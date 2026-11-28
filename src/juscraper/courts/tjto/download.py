@@ -11,15 +11,17 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import (
+    PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    exigir_pagina,
     extract_count_with_cascade,
     mensagem_de_coleta_parcial,
     resolve_total_pages,
 )
 from juscraper.utils.params import to_br_date
 
-from .parse import cjsg_parse_manager
+from .parse import cjsg_parse_manager, ids_dos_documentos
 
 BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 EMENTA_URL = "https://jurisprudencia.tjto.jus.br/ementa.php"
@@ -31,6 +33,25 @@ TYPE_MINUTA_MAP = {
     "decisoes": "2",
     "sentencas": "3",
 }
+
+
+_RESULTADOS = PaginaEsperada(
+    "TJTO",
+    "cjsg",
+    lambda html: "panel-document" in html,
+    "a lista de resultados (.panel-document)",
+    "o portal devolveu outra página no lugar da busca, como manutenção ou erro",
+)
+
+
+def _n_documentos(html: str) -> int | None:
+    """Documentos da página: ``0`` no aviso de nenhum documento, ``None`` se ela não é a lista."""
+    ids = ids_dos_documentos(html)
+    return None if ids is None else len(ids)
+
+
+def _ids(html: str) -> list[str]:
+    return ids_dos_documentos(html) or []
 
 
 _NUM_ABA_RE = re.compile(r"\(([\d.]+)\)")
@@ -161,9 +182,11 @@ def cjsg_download_manager(
     def _get_page(pagina: int) -> str:
         payload = build_cjsg_payload(termo, start=(pagina - 1) * RESULTS_PER_PAGE, **fetch_kwargs)
         resp = request_fn("POST", BASE_URL, data=payload, perfil="cjsg")
-        return resp.text
+        return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina, url=BASE_URL)
 
     def _n_pags(html: str) -> int:
+        # Sem ``n_linhas``: a menor página pedida pode estar além do total, e
+        # a contagem da aba é a da busca, não a desta página.
         return resolve_total_pages(
             _get_total_results(html, type_minuta), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJTO"
         )
@@ -179,6 +202,9 @@ def cjsg_download_manager(
         sleep_time=sleep_time,
         ler_parcial=cjsg_parse_manager,
         mensagem_parcial=_mensagem_parcial,
+        n_itens=_n_documentos,
+        chaves=_ids,
+        itens="documentos",
     )
 
 

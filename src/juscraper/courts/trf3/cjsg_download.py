@@ -26,7 +26,7 @@ import math
 import re
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from unidecode import unidecode
 
 from ...core.http import RequestFn
@@ -412,42 +412,49 @@ _LISTA_SEM_DOCUMENTOS = PaginaEsperada(
 )
 
 
-def _check_lista(html: str, url: str, *, total_da_busca: int | None = None, pagina: int = 1) -> None:
-    """Levanta ``PaginaInesperadaError`` se a página não for a lista de resultados esperada.
+def _check_lista(html: str, url: str, *, pagina: int = 1) -> list[Tag]:
+    """Devolve os documentos da página; levanta se ela não for a lista de resultados.
 
     O portal responde 200 também quando devolve outra coisa no lugar da lista
     (o formulário de busca, uma página de manutenção). Sem esta checagem essa
     resposta chegaria ao parser, que não acha documento nenhum e devolve o
     mesmo DataFrame vazio de uma busca sem resultados. A lista é reconhecida
-    por ter ao menos um documento ou o aviso de nenhum resultado.
-
-    O aviso só vale como lista quando combina com a busca. Com
-    ``total_da_busca`` maior que zero, a página foi pedida dentro do total e
-    tem que trazer documento: o aviso de nenhum resultado, nesse caso, também
-    levanta (:class:`~juscraper.utils.pagination.ConferenciaDePaginas`). Sem o
-    total (``None``, o caso da primeira página e o de um total ilegível) ou
-    com total zero, o aviso é aceito.
+    por ter ao menos um documento ou o aviso de nenhum resultado. Se o aviso
+    combina com a busca (a página pedida dentro do total tem que trazer
+    documento), quem confere é a :class:`~juscraper.utils.pagination.ConferenciaDePaginas`
+    da busca, em :func:`cjsg_download_manager`.
 
     Args:
         html: Corpo da resposta.
         url: Endereço da resposta, citado na mensagem de erro.
-        total_da_busca: Total de documentos lido na primeira página, para as
-            páginas seguintes; ``None`` quando não se sabe.
         pagina: Número da página, para a mensagem.
+
+    Returns:
+        Os documentos (``li.acordao-retorno``); ``[]`` na página com o aviso.
 
     Raises:
         PaginaInesperadaError: A página não traz documentos nem o aviso de
-            nenhum resultado, ou traz o aviso e a busca tem
-            ``total_da_busca`` resultados. Herda de ``RuntimeError``.
+            nenhum resultado. Herda de ``RuntimeError``.
     """
     soup = BeautifulSoup(html, "html.parser")
-    n_documentos = len(soup.select(SELETOR_DOCUMENTO))
-    if not n_documentos:
+    documentos: list[Tag] = soup.select(SELETOR_DOCUMENTO)
+    if not documentos:
         exigir_pagina(soup, _LISTA_SEM_DOCUMENTOS, pagina=pagina, url=url)
-    # Sem ``chaves``, a conferência não guarda estado entre as páginas, e uma
-    # por chamada basta; a repetição de página fica para a adoção com ids.
-    conferencia = ConferenciaDePaginas("TRF3", n_resultados=total_da_busca, itens="documentos")
-    conferencia.conferir(pagina, n_documentos, url=url)
+    return documentos
+
+
+def _texto(documento: Tag, seletor: str) -> str | None:
+    elemento = documento.select_one(seletor)
+    return elemento.get_text(strip=True) if elemento else None
+
+
+def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
+    """``(processo, contador "i/TOTAL)")`` de cada documento, para a conferência de repetição.
+
+    O contador é a posição do documento na busca inteira, e o processo
+    distingue os documentos da página que perdeu o contador.
+    """
+    return [(_texto(documento, "div.processo > span.info"), _texto(documento, ".contagem")) for documento in documentos]
 
 
 def cjsg_n_results(html: str) -> int | None:
@@ -568,21 +575,26 @@ def cjsg_download_manager(
     primeira = resp.text
     # Antes de ler o total: uma página que não é a lista também não tem total,
     # e o erro dela é mais específico que o de total ilegível.
-    _check_lista(primeira, resp.url)
+    documentos = _check_lista(primeira, resp.url)
 
     total = cjsg_n_results(primeira)
     n_paginas = _total_de_paginas(
         inp.paginas_normalizadas, None if total is None else math.ceil(total / inp.tamanho_pagina)
     )
+    # Uma conferência para a busca inteira: guarda os documentos de cada página
+    # e levanta na que repete outra. Com o total lido, toda página que chega a
+    # ``buscar`` está dentro dele e tem que trazer documento. Com o total
+    # ilegível, a página pode estar além do fim da busca, e o aviso de nenhum
+    # resultado continua aceito.
+    conferencia = ConferenciaDePaginas("TRF3", n_resultados=total, itens="documentos")
+    conferencia.conferir(1, len(documentos), chaves=_chaves(documentos), url=resp.url)
 
     def buscar(pagina: int) -> str:
         page = request_fn("GET", PAGE_URL, params={"np": pagina}, **comum)
         page.encoding = "utf-8"
         _check_sessao(page)
-        # Com o total lido, toda página que chega aqui está dentro dele e tem
-        # que trazer documento. Com o total ilegível, a página pode estar além
-        # do fim da busca, e o aviso de nenhum resultado continua aceito.
-        _check_lista(page.text, page.url, total_da_busca=total, pagina=pagina)
+        documentos = _check_lista(page.text, page.url, pagina=pagina)
+        conferencia.conferir(pagina, len(documentos), chaves=_chaves(documentos), url=page.url)
         return page.text
 
     # A página 1 é a resposta do POST, que abre a busca; ela vai ao laço comum

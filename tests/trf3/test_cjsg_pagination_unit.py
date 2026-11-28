@@ -11,6 +11,7 @@ import re
 import pytest
 from bs4 import BeautifulSoup
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.trf3 import cjsg_download
 from juscraper.courts.trf3.cjsg_download import (
     PAGE_URL,
@@ -24,6 +25,7 @@ from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.utils import pagination
 from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample
+from tests.trf3._cjsg_mock import pagina_distinta
 
 
 def _sample(nome: str) -> str:
@@ -178,9 +180,56 @@ def test_check_lista_aceita_aviso_em_outra_caixa(aviso):
     _check_lista(html, PAGE_URL)
 
 
-def test_check_lista_aceita_aviso_de_zero_com_total_zero():
-    """A search with zero hits brings the notice: a known total of 0 does not reject it."""
-    _check_lista(_sample("no_results.html"), PAGE_URL, total_da_busca=0)
+def test_check_lista_devolve_os_documentos():
+    """The list check returns the documents it found, none on the zero-hits page."""
+    assert len(_check_lista(_sample("results_normal_page_01.html"), PAGE_URL)) == 10
+    assert _check_lista(_sample("no_results.html"), PAGE_URL) == []
+
+
+def test_manager_lista_sem_total_aceita_o_aviso_alem_do_fim():
+    """With an unreadable total, an explicit page past the end may bring the notice.
+
+    The real zero-hits page answers page 3: there is no total to say page 3 is
+    within the search, so the notice is kept, as before.
+    """
+    lista = _lista_sem_total()
+    sem_resultados = _sample("no_results.html")
+
+    def request_fn(_method, url, params=None, **_kwargs):
+        np = (params or {}).get("np")
+        corpo = lista if np is None else sem_resultados if np == 3 else pagina_distinta(lista, np)
+        return _Resposta(corpo, url)
+
+    brutos = cjsg_download_manager(
+        InputCJSGTRF3(pesquisa="medicamento", paginas=range(1, 4)),
+        request_fn=request_fn,
+        session=build_cjsg_session(),
+        sleep_time=0,
+    )
+
+    assert brutos[-1] == sem_resultados
+
+
+def test_manager_pagina_que_repete_outra_levanta():
+    """Page 3 brings the documents of page 2: the portal ignored ``np``.
+
+    Before, each page had its own check, and the repeated page entered the
+    result as a new one.
+    """
+    pagina_2 = _sample("results_normal_page_02.html")
+
+    def request_fn(_method, url, params=None, **_kwargs):
+        return _Resposta(pagina_2 if params else _sample("results_normal_page_01.html"), url + f"?np={params}")
+
+    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 2") as exc_info:
+        cjsg_download_manager(
+            InputCJSGTRF3(pesquisa="medicamento", paginas=range(1, 4)),
+            request_fn=request_fn,
+            session=build_cjsg_session(),
+            sleep_time=0,
+        )
+
+    assert exc_info.value.pagina == 3
 
 
 class _Resposta:
@@ -206,12 +255,17 @@ def _lista_sem_total() -> str:
 
 
 def _baixar(pagina: str, paginas, **filtros):
-    """Run the manager with every response answered by ``pagina``."""
+    """Run the manager with every response answered by ``pagina``.
+
+    From page 2 on, the documents get the page number (:func:`pagina_distinta`):
+    a page with the same documents as another raises.
+    """
     chamadas: list[tuple[str, str]] = []
 
-    def request_fn(method, url, **_kwargs):
+    def request_fn(method, url, params=None, **_kwargs):
         chamadas.append((method, url))
-        return _Resposta(pagina, url)
+        np = (params or {}).get("np")
+        return _Resposta(pagina if np is None else pagina_distinta(pagina, np), url)
 
     brutos = cjsg_download_manager(
         InputCJSGTRF3(pesquisa="medicamento", paginas=paginas, **filtros),
@@ -232,7 +286,7 @@ def test_manager_lista_sem_total_legivel_mantem_o_pedido():
 
     brutos, chamadas = _baixar(pagina, range(1, 4))
 
-    assert brutos == [pagina] * 3
+    assert brutos == [pagina, pagina_distinta(pagina, 2), pagina_distinta(pagina, 3)]
     assert len(chamadas) == 2 + 2
 
 
@@ -246,7 +300,7 @@ def test_manager_paginas_inteiro_baixa_da_primeira_ate_ela():
 
     brutos, chamadas = _baixar(pagina, 2)
 
-    assert brutos == [pagina] * 2
+    assert brutos == [pagina, pagina_distinta(pagina, 2)]
     assert chamadas[-1] == ("GET", PAGE_URL)
     assert len(chamadas) == 2 + 1
 

@@ -43,7 +43,6 @@ _CHAVES_DE_CONTAGEM = re.compile(
     r"total|count|numFound|TotalDocs|pageCount|itemCount|totalPages|total_pages|last|value", re.IGNORECASE
 )
 
-_SESSAO_JSF = "pendente: sessão de adoção 1 (JSF/sessão: TJPE, TJRR, TJMG, TJRJ)"
 _SESSAO_PAGINAS = "pendente: sessão de adoção 2 (baixar_paginas_pedidas com n_itens)"
 _SESSAO_JSON = "pendente: sessão de adoção 3 (contagem estrita nos JSON)"
 _SESSAO_PJE = "pendente: sessão de adoção 6 (_trf/PJe, TRF3 cpopg e TJSP show.do)"
@@ -54,11 +53,9 @@ EXCECOES_DEFAULT = {
     "courts/stf/_collection.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
     "courts/tjba/download.py": (2, _SESSAO_JSON),
     "courts/tjes/download.py": (1, _SESSAO_JSON),
-    "courts/tjmg/download.py": (1, _SESSAO_JSF),
     "courts/tjpa/download.py": (1, _SESSAO_JSON),
     "courts/tjpb/download.py": (1, _SESSAO_JSON),
     "courts/tjpe/download.py": (1, "pendente: #807 (TJPE: contagem ausente levanta)"),
-    "courts/tjrj/download.py": (1, _SESSAO_JSON),
     "courts/tjrn/download.py": (1, _SESSAO_JSON),
     "courts/tjro/download.py": (3, _SESSAO_JSON),
     "courts/tjrs/download.py": (1, _SESSAO_JSON),
@@ -71,25 +68,23 @@ EXCECOES_N_ITENS = {
             "courts/tjba/download.py",
             "courts/tjdft/download.py",
             "courts/tjes/download.py",
-            "courts/tjgo/download.py",
-            "courts/tjmg/download.py",
             "courts/tjmt/download.py",
             "courts/tjpa/download.py",
             "courts/tjpb/download.py",
             "courts/tjpe/download.py",
             "courts/tjpi/download.py",
-            "courts/tjpr/download.py",
-            "courts/tjrj/download.py",
             "courts/tjrn/download.py",
             "courts/tjro/download.py",
-            "courts/tjrr/download.py",
             "courts/tjrs/download.py",
             "courts/tjsc/download.py",
-            "courts/tjto/download.py",
         ),
         (1, _SESSAO_PAGINAS),
     ),
-    "courts/trf3/cjsg_download.py": (1, f"{_SESSAO_PJE}: _check_lista confere em buscar; faltam chaves"),
+    "courts/trf3/cjsg_download.py": (
+        1,
+        "conferência própria em buscar: uma ConferenciaDePaginas da busca, com o total de documentos "
+        "(n_resultados, que o laço comum não recebe), as chaves e a URL de cada página na mensagem",
+    ),
     "aggregators/comunica_cnj/client.py": (1, "pendente: sessão de adoção 7 (agregadores)"),
 }
 

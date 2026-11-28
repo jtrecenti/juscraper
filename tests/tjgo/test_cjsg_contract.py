@@ -15,6 +15,7 @@ import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjgo.download import SEARCH_URL, _extract_total, build_cjsg_payload
 from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
 from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
@@ -221,3 +222,46 @@ def test_cjsg_payload_carries_empty_turnstile_token(mocker):
     assert len(post_calls) == 1
     body = corpo_enviado(post_calls[0].request)
     assert "cf-turnstile-response=" in body
+
+
+# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+
+
+@pytest.mark.parametrize(
+    ("pagina_2", "mensagem"),
+    [
+        # O bloqueio do Turnstile no meio da paginação: a busca vazia dentro do total.
+        ("cjsg/blocked_turnstile.html", "deveria trazer resultados"),
+        # O portal ignorou ``PosicaoPaginaAtual`` e devolveu a página 1.
+        ("cjsg/results_normal_page_01.html", "repete os itens da página 1"),
+    ],
+)
+@responses.activate
+def test_cjsg_pagina_2_reprovada_levanta(mocker, pagina_2, mensagem):
+    """Antes, a página 2 bloqueada saía vazia e a repetida entrava como nova, sem erro."""
+    mocker.patch("time.sleep")
+    _add_get_prime()
+    _add_post("dano moral", page=1, sample_path="cjsg/results_normal_page_01.html")
+    _add_post("dano moral", page=2, sample_path=pagina_2)
+
+    with pytest.raises(PaginaInesperadaError, match=mensagem) as exc_info:
+        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
+
+    assert exc_info.value.pagina == 2
+
+
+@pytest.mark.parametrize("pagina", [1, 2])
+@responses.activate
+def test_cjsg_resposta_que_nao_e_a_pagina_da_busca_levanta(mocker, pagina):
+    """Uma página de manutenção no lugar da busca levanta, em vez de virar busca vazia."""
+    mocker.patch("time.sleep")
+    manutencao = b"<html><body><h1>Sistema em manuten\xe7\xe3o</h1></body></html>"
+    _add_get_prime()
+    if pagina == 2:
+        _add_post("dano moral", page=1, sample_path="cjsg/results_normal_page_01.html")
+    _add_post("dano moral", page=pagina, sample_path="", body=manutencao)
+
+    with pytest.raises(PaginaInesperadaError, match="não é a página da busca") as exc_info:
+        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
+
+    assert exc_info.value.pagina == pagina

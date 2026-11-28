@@ -1,0 +1,116 @@
+"""Conferência de cada resposta do ``cjsg`` do TJMG (CONTRIBUTING > Conferência de cada resposta).
+
+Toda resposta é conferida como a página esperada antes de se ler algo dela:
+o formulário que abre a sessão do captcha, a página 1 (lista ou aviso de
+nenhum resultado, com a contagem) e cada página seguinte, que dentro do total
+traz ao menos um acórdão e não repete outra. Os corpos saem dos samples
+reais; os casos derivados mudam só o trecho que o caso precisa.
+"""
+from __future__ import annotations
+
+import re
+
+import pytest
+import responses
+from responses.registries import OrderedRegistry
+
+import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from tests._helpers import load_sample_bytes, query_param_subset_matcher
+from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
+
+
+def _sample(nome: str) -> str:
+    return load_sample_bytes("tjmg", f"cjsg/{nome}").decode("iso-8859-1")
+
+
+def _add_search(corpo: str, numero_registro: str) -> None:
+    responses.add(
+        responses.GET,
+        SEARCH_URL,
+        body=corpo.encode("iso-8859-1"),
+        status=200,
+        content_type="text/html; charset=ISO-8859-1",
+        match=[query_param_subset_matcher({"numeroRegistro": numero_registro})],
+    )
+
+
+def _abrir_sessao() -> None:
+    add_form()
+    add_captcha()
+    add_dwr()
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
+    """O GET que abre a sessão do captcha devolve a lista de outra busca, não o formulário."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.GET,
+        FORM_URL,
+        body=load_sample_bytes("tjmg", "cjsg/results_normal_page_01.html"),
+        status=200,
+        content_type="text/html; charset=ISO-8859-1",
+    )
+
+    with pytest.raises(PaginaInesperadaError, match="TJMG formulário de busca"):
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+
+    assert len(responses.calls) == 1
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_pagina_1_com_acordaos_sem_o_total_levanta(mocker):
+    """Sample real da página 1 sem ``totalLinhas``: antes, o total valia 0 e a busca saía vazia."""
+    mocker.patch("time.sleep")
+    _abrir_sessao()
+    corpo = re.sub(r"totalLinhas=\d+", "", _sample("results_normal_page_01.html"))
+    assert "totalLinhas" not in corpo
+    _add_search(corpo, "1")
+
+    with pytest.raises(PaginaInesperadaError, match="não o total da busca"):
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_pagina_1_que_e_o_formulario_levanta(mocker):
+    """A busca devolve o formulário, sem lista nem aviso: antes, saía como busca vazia."""
+    mocker.patch("time.sleep")
+    _abrir_sessao()
+    _add_search(_sample("form_acordao.html"), "1")
+
+    with pytest.raises(PaginaInesperadaError, match="não é a lista de acórdãos"):
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+
+
+@pytest.mark.parametrize(
+    ("pagina_2", "mensagem"),
+    [
+        # O formulário no lugar da página 2 (sessão perdida sem o 401).
+        ("form_acordao.html", "a resposta não é uma página de resultados"),
+        # O aviso de nenhum resultado, dentro do total de 191 páginas.
+        ("no_results.html", "deveria trazer acórdãos"),
+        # A página 1 de novo: o portal ignorou ``numeroRegistro``.
+        ("results_normal_page_01.html", "repete os itens da página 1"),
+    ],
+)
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
+    """A página 2 que não passa na conferência é uma falha como a HTTP: a 1 fica no parcial."""
+    mocker.patch("time.sleep")
+    _abrir_sessao()
+    _add_search(_sample("results_normal_page_01.html"), "1")
+    _add_search(_sample(pagina_2), "11")
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+
+    assert len(exc_info.value.resultado) == 10
+    causa = exc_info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert mensagem in str(causa)
+    assert causa.pagina == 2

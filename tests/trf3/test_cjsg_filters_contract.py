@@ -510,7 +510,7 @@ def test_cjsg_tamanho_pagina_chega_ao_payload_e_a_conta_de_paginas(mocker):
     mocker.patch("time.sleep")
     add_search(_body(txtPesquisaLivre="medicamento", opcaoQtdePagina="50"), "results_normal_page_01.html")
     for pagina in range(2, 13):
-        add_page(pagina, "results_normal_page_02.html")
+        add_page(pagina, "results_normal_page_02.html", distinta=True)
 
     brutos = jus.scraper("trf3").cjsg_download("medicamento", tamanho_pagina=50, paginas=None)
 

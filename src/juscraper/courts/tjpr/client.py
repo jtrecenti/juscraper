@@ -91,6 +91,11 @@ class TJPRScraper(HTTPScraper):
                 permite fixar o total de páginas; os casos estão em
                 :func:`juscraper.courts.tjpr.download.extract_total_pages`. O
                 scraper levanta depois da primeira página, em vez de estimar.
+            PaginaInesperadaError: A resposta não é a página de resultados
+                (a da intranet, uma página de erro), ou uma página dentro do
+                total vem sem linhas ou repete outra. Subclasse de
+                ``ValueError``; com outra página já baixada, vem dentro do
+                ``ColetaParcialError``, como a falha HTTP.
             ColetaParcialError: Uma página falhou depois de outras já
                 baixadas, como em :meth:`cjsg`; ``resultado`` traz as
                 baixadas já lidas, em DataFrame, sem as linhas da Corte IDH
@@ -240,6 +245,9 @@ class TJPRScraper(HTTPScraper):
             ValidationError: Para os demais erros de validação do schema.
             ValueError: Quando a primeira página baixada (a menor pedida) não
                 permite fixar o total de páginas; ver :meth:`cjsg_download`.
+            PaginaInesperadaError: Uma resposta não é a página de resultados,
+                ou uma página dentro do total vem sem linhas ou repete outra;
+                ver :meth:`cjsg_download`.
             ColetaParcialError: Uma página falhou (prazo estourado, erro HTTP
                 depois das tentativas) quando outras já tinham sido baixadas.
                 A busca para ali: ``resultado`` traz as páginas anteriores, já

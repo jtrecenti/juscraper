@@ -703,8 +703,11 @@ class TRF3Scraper(HTTPScraper):
                 (formulário de busca, manutenção), na primeira página ou nas
                 seguintes; ou, da página 2 em diante, com o aviso de nenhum
                 resultado quando a primeira página informou total maior que
-                zero. Busca sem resultados não é erro: devolve DataFrame
-                vazio.
+                zero, ou com os mesmos documentos de uma página anterior (o
+                portal ignorou o número da página). É
+                :class:`~juscraper.core.exceptions.PaginaInesperadaError`,
+                subclasse de ``RuntimeError``. Busca sem resultados não é
+                erro: devolve DataFrame vazio.
 
         Returns:
             Uma linha por documento, com ``processo``,

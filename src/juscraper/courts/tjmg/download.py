@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import functools
 import logging
-import math
 import re
 import tempfile
 import time
@@ -13,9 +12,18 @@ from typing import NamedTuple
 
 import requests
 
-from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError
+from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError, PaginaInesperadaError
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import Paginas, baixar_paginas_pedidas, descrever_paginas, menor_pagina, pagina_pedida
+from juscraper.utils.pagination import (
+    PaginaEsperada,
+    Paginas,
+    baixar_paginas_pedidas,
+    descrever_paginas,
+    exigir_pagina,
+    menor_pagina,
+    pagina_pedida,
+    resolve_total_pages,
+)
 
 from .parse import cjsg_parse, levantar_se_muitos_resultados, levantar_se_sem_lista, listas_da_busca_categorizada
 
@@ -36,6 +44,42 @@ RESULTS_PER_PAGE = 10
 
 _TOTAL_RE = re.compile(r"totalLinhas=(\d+)")
 _MUITOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
+_ACORDAO = '<div class="caixa_processo"'
+# O aviso de nenhum resultado, no lugar da lista: "Nenhum Espelho do Acórdão foi encontrado".
+_AVISO_VAZIO_RE = re.compile(r'<p class="aviso">\s*Nenhum Espelho do Ac', re.IGNORECASE)
+# Posição de cada acórdão na busca, no link dele ("numeroRegistro=11").
+_NUMERO_REGISTRO_RE = re.compile(r"numeroRegistro=(\d+)")
+
+_FORMULARIO = PaginaEsperada(
+    "TJMG",
+    "formulário de busca",
+    lambda resp: 'id="PalavrasEspelhoAcordaoForm"' in resp.text,
+    "o formulário de busca de acórdãos",
+    "a sessão aberta nele é a que valida o captcha",
+)
+
+
+def _n_acordaos(html: str) -> int | None:
+    """Acórdãos da página: ``0`` no aviso de nenhum resultado, ``None`` se ela não é a lista."""
+    n = html.count(_ACORDAO)
+    if n:
+        return n
+    return 0 if _AVISO_VAZIO_RE.search(html) else None
+
+
+def _registros(html: str) -> list[str]:
+    """A posição na busca (``numeroRegistro``) de cada acórdão da página."""
+    return _NUMERO_REGISTRO_RE.findall(html)
+
+
+_LISTA = PaginaEsperada(
+    "TJMG",
+    "cjsg",
+    lambda html: _n_acordaos(html) is not None,
+    "a lista de acórdãos",
+    "não traz acórdãos nem o aviso de nenhum resultado. A validação do captcha pode ter "
+    "expirado, ou o portal mudou de layout",
+)
 
 
 def _solve_captcha(
@@ -167,7 +211,7 @@ def _validate_session(
         CaptchaEsgotadoError: O portal recusou o captcha nas ``max_attempts``
             tentativas (motivo ``captcha_esgotado``).
     """
-    request_fn("GET", FORM_URL, perfil=PERFIL_CJSG)
+    exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
     if not _solve_captcha(request_fn, session, max_attempts=max_attempts):
         raise CaptchaEsgotadoError(
             f"TJMG captcha validation failed after {max_attempts} attempts."
@@ -207,6 +251,32 @@ def _extract_total(html: str) -> int | None:
     if m:
         return int(m.group(1))
     return None
+
+
+def _contagem(primeira: str, linhas_por_pagina: int) -> tuple[int, int]:
+    """``(total de acórdãos, total de páginas)`` de uma lista, lidos na página 1 dela.
+
+    Raises:
+        PaginaInesperadaError: A página não é a lista (:data:`_LISTA`), traz
+            acórdãos sem o total (``totalLinhas``) ou mais acórdãos que ele.
+            Antes, o total ausente valia 0, e a lista saía como busca vazia.
+    """
+    exigir_pagina(primeira, _LISTA, pagina=1, url=SEARCH_URL)
+    n_linhas = _n_acordaos(primeira)
+    total = _extract_total(primeira)
+    if total is None:
+        if n_linhas:
+            raise PaginaInesperadaError(
+                f"TJMG: a página 1 traz {n_linhas} acórdão(s), mas não o total da busca (totalLinhas); "
+                "o total de páginas não pode ser determinado sem estimar.",
+                tribunal="TJMG",
+                etapa="contagem",
+                pagina=1,
+                url=SEARCH_URL,
+            )
+        total = 0  # o aviso de nenhum resultado
+    n_pags = resolve_total_pages(total, resultados_por_pagina=linhas_por_pagina, tribunal="TJMG", n_linhas=n_linhas)
+    return total, n_pags
 
 
 def cjsg_download(
@@ -334,18 +404,20 @@ def _baixar_lista(
     :class:`ColetaParcialError`.
     """
     primeira = _primeira_da_lista(results, buscar, lista, sleep_time)
-    total = _extract_total(primeira) or 0
-    if total == 0:
-        logger.info("TJMG: nenhum resultado para a pesquisa.")
-        if pagina_pedida(paginas, 1):
-            results.append(primeira)
-        return
-
+    pagina = 1
     try:
+        total, n_pags = _contagem(primeira, linhas_por_pagina)
+        if total == 0:
+            logger.info("TJMG: nenhum resultado para a pesquisa.")
+            if pagina_pedida(paginas, 1):
+                results.append(primeira)
+            return
+        # Sem página desta lista baixada, a que falha é a primeira requisição do laço, a menor pedida.
+        pagina = menor_pagina(paginas)
         results.extend(baixar_paginas_pedidas(
             paginas,
             lambda pagina: buscar(pagina, total),
-            lambda _resposta: math.ceil(total / linhas_por_pagina),
+            lambda _resposta: n_pags,
             tribunal="TJMG",
             sleep_time=sleep_time,
             pagina_1=primeira,
@@ -354,14 +426,16 @@ def _baixar_lista(
             mensagem_parcial=None if lista.nome is None else lambda faltando, n_baixadas, exc: _mensagem_parcial(
                 lista, faltando[0], faltando, len(results) + n_baixadas, exc
             ),
+            n_itens=_n_acordaos,
+            chaves=_registros,
+            itens="acórdãos",
         ))
     except ColetaParcialError:
         raise
     except Exception as exc:
-        # Sem página desta lista baixada, a que falhou é a primeira requisição do laço, a menor pedida.
         if not results:
             raise
-        raise _falha_da_lista(results, lista, menor_pagina(paginas), exc) from exc
+        raise _falha_da_lista(results, lista, pagina, exc) from exc
 
 
 def _primeira_da_lista(results: list, buscar: Callable[[int, int], str], lista: _Lista, sleep_time: float) -> str:

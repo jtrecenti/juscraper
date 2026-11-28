@@ -7,6 +7,7 @@ import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
 from tests._helpers import load_sample
 
@@ -156,3 +157,56 @@ def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
 
     assert len(responses.calls) == 1
     assert len(brutos) == 1
+
+
+# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+
+
+@responses.activate
+def test_cjsg_paginas_none_pagina_que_repete_a_anterior_levanta(mocker):
+    """O portal ignora o ``offset`` e devolve a página 1 de novo, cheia.
+
+    Antes, com ``paginas=None``, o laço seguia enquanto a página viesse cheia:
+    a mesma página entrava no resultado a cada volta, sem fim.
+    """
+    mocker.patch("time.sleep")
+    _add_page("dano moral", "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", "cjsg/results_normal_page_01.json", offset=20)
+
+    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1") as info:
+        jus.scraper("tjap").cjsg_download("dano moral")
+
+    assert info.value.pagina == 2
+    assert len(responses.calls) == 2
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        pytest.param({"ambiente": "producao", "status": "OK"}, id="ok_sem_dados"),
+        pytest.param({"ambiente": "producao", "status": "OK", "dados": None}, id="dados_nulo"),
+        pytest.param([], id="lista"),
+    ],
+)
+@responses.activate
+def test_cjsg_resposta_sem_a_lista_de_resultados_levanta(mocker, corpo):
+    """Resposta 200 sem ``dados`` nem o envelope de busca vazia: antes, saía como busca vazia."""
+    mocker.patch("time.sleep")
+    responses.add(responses.POST, BASE, json=corpo, status=200)
+
+    with pytest.raises(PaginaInesperadaError, match="não é a página de resultados") as info:
+        jus.scraper("tjap").cjsg("dano moral", paginas=1)
+
+    assert info.value.pagina == 1
+
+
+@responses.activate
+def test_cjsg_pagina_alem_do_fim_vazia_e_aceita(mocker):
+    """Sem o total, a página pedida além do fim volta com o envelope de busca vazia, sem erro."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", "cjsg/no_results.json", offset=20)
+
+    df = jus.scraper("tjap").cjsg("dano moral", paginas=range(1, 3))
+
+    assert len(df) == 20

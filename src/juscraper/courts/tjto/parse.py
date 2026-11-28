@@ -44,6 +44,23 @@ def _extract_table_fields(container) -> dict:
     return fields
 
 
+def ids_dos_documentos(html: str) -> list[str] | None:
+    """O ``data-id`` de cada documento da página; ``None`` se ela não é a lista de resultados.
+
+    A lista traz o painel ``.panel-document``; sem documentos, ela vale como
+    busca vazia só com o aviso ``#message_result_empty`` ("Nenhum documento
+    encontrado"), que o portal mostra também na página além do total.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    panel = soup.select_one(".panel-document")
+    if panel is None:
+        return None
+    ids = [_extract_uuid(container) for container in panel.select(".container.align-self-center")]
+    if not ids and soup.select_one("#message_result_empty") is None:
+        return None
+    return ids
+
+
 def _parse_single_page(html: str) -> list[dict]:
     """Parse a single page of TJTO results into a list of dicts."""
     soup = BeautifulSoup(html, "html.parser")

@@ -101,10 +101,15 @@ class TJRRScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando ``relator`` contem nome nao encontrado no form,
-                ou quando, com paginas alem da 1, uma tabela de resultados vem
-                sem o paginador ("(1 of N)"), por exemplo depois de uma mudanca
-                de markup do portal.
+            ValueError: Quando ``relator`` contem nome nao encontrado no form.
+            PaginaInesperadaError: Quando a resposta da busca nao e a pagina
+                de resultados (formulario, pagina de erro), tambem com
+                ``paginas=1``; ou, com paginas alem da 1: a pagina de
+                resultados nao traz tabela, uma tabela vem sem o elemento dela
+                ou sem o paginador ("(1 of N)"), a resposta parcial de uma
+                pagina nao traz a tabela pedida (sessao JSF expirada), ou uma
+                pagina dentro do total vem sem resultados ou repete outra.
+                Subclasse de ``ValueError`` e ``RuntimeError``.
             ValidationError: Quando um filtro tem formato invalido.
 
         Returns:

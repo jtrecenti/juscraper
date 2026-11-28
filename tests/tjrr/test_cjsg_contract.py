@@ -11,8 +11,8 @@ distinguishes requests by HTTP method and body shape:
    ``ViewState``, dates, ``orgao_julgador``/``especie`` lists.
 3. ``POST /index.xhtml`` partial-response — pagination via
    ``javax.faces.partial.ajax=true``. Response is XML with the result
-   HTML wrapped inside a ``<![CDATA[...]]>`` block; the scraper extracts
-   it with ``_extract_cdata``.
+   HTML wrapped inside a ``<![CDATA[...]]>`` block of the table's
+   ``<update>``; the scraper extracts it with ``_extract_cdata``.
 
 Because the same URL serves three request kinds, the contract uses
 ``OrderedRegistry`` so each ``responses.add`` call matches the next
@@ -28,9 +28,10 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjrr.download import _extract_cdata
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
-from tests.tjrr._helpers import INDEX_URL, add_get_initial, add_page_2_ajax, get_pesquisa_field_name
+from tests.tjrr._helpers import INDEX_URL, add_get_initial, add_page_2_ajax, get_datatable_id, get_pesquisa_field_name
 
 CJSG_MIN_COLUMNS = {
     "processo", "classe", "relator", "orgao_julgador",
@@ -95,7 +96,10 @@ def test_cjsg_typical_com_paginacao(mocker):
     # A página 2 também pagina a tabela de monocráticas (#319): antes, só a
     # de acórdãos avançava, e a página 2 trazia 10 linhas em vez de 20.
     monocraticas_p2 = jus.scraper("tjrr").cjsg_parse(
-        [_extract_cdata(load_sample("tjrr", "cjsg/step_04_pagina_02_monocraticas.xml"))]
+        [_extract_cdata(
+            load_sample("tjrr", "cjsg/step_04_pagina_02_monocraticas.xml"),
+            get_datatable_id("dataTablePesquisa2"),
+        )]
     )
     assert len(monocraticas_p2) == 10
     assert set(monocraticas_p2["processo"]) <= set(df_p2["processo"])
@@ -223,3 +227,28 @@ def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
 
     assert len(brutos) == 2
     assert len(responses.calls) == 4
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_pagina_2_com_o_formulario_no_lugar_da_resposta_parcial_levanta(mocker):
+    """A página 2 volta como o formulário de busca (sessão JSF expirada).
+
+    Antes, a resposta que não era XML passava inteira ao parser, como página
+    de resultados.
+    """
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_post_initial("cjsg/step_02_search.html")
+    responses.add(
+        responses.POST,
+        INDEX_URL,
+        body=load_sample("tjrr", "cjsg/step_01_consulta.html"),
+        status=200,
+        content_type="text/html; charset=UTF-8",
+        match=[urlencoded_body_subset_matcher({"javax.faces.partial.ajax": "true"})],
+    )
+
+    with pytest.raises(PaginaInesperadaError, match="TJRR paginação") as exc_info:
+        jus.scraper("tjrr").cjsg_download("dano moral", paginas=range(1, 3))
+
+    assert exc_info.value.pagina == 2
