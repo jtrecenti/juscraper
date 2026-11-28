@@ -523,6 +523,11 @@ class TRF3Scraper(HTTPScraper):
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
             consulta segue, sem as peças.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf3 = jus.scraper("trf3")
+            >>> df = trf3.cpopg("0000000-00.0000.0.00.0000")
+
         See Also:
             :class:`InputCpopgTRF3`: schema dos argumentos aceitos.
         """
@@ -605,6 +610,11 @@ class TRF3Scraper(HTTPScraper):
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
             consulta segue, sem as peças.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf3 = jus.scraper("trf3")
+            >>> df = trf3.cposg("0000000-00.0000.0.00.0000")
 
         See Also:
             :class:`InputCposgTRF3`: schema dos argumentos aceitos.

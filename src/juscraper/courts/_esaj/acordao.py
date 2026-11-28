@@ -497,6 +497,12 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
                 gravado (disco cheio, pasta sem permissão).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjac = jus.scraper("tjac")  # ou outro tribunal com esta rota
+            >>> cjsg = tjac.cjsg("dano moral", paginas=1)
+            >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
         return baixar_em_lote(
             cjsg,

@@ -203,6 +203,12 @@ class TJESScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjes = jus.scraper("tjes")
+            >>> df = tjes.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
         """
         brutos = self.cjsg_download(
             pesquisa=pesquisa,
@@ -360,6 +366,11 @@ class TJESScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjes = jus.scraper("tjes")
+            >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
         brutos = self._cjpg_download_internal(pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina)
         return cjsg_parse(brutos)

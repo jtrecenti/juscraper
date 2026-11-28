@@ -306,6 +306,11 @@ class TRF6Scraper(BaseScraper):
 
         Returns:
             Uma linha por processo, com as colunas descritas acima.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf6 = jus.scraper("trf6")
+            >>> df = trf6.cpopg("0000000-00.0000.0.00.0000")
         """
         cnjs = self._coerce_id_cnj(id_cnj, "cpopg", **kwargs)
         consultas = self._baixar(cnjs)

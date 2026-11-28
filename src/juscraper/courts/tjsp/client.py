@@ -112,6 +112,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         Args:
             path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
                 uma pasta temporária é criada no primeiro uso.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp.set_download_path("dados/tjsp")
         """
         self._download_path = path
 
@@ -124,6 +129,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         Raises:
             ValueError: Quando ``method`` é ``"api"``, que foi removido, ou
                 outro valor diferente de ``"html"``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp.set_method("html")
         """
         if method == "api":
             raise ValueError(
@@ -415,6 +425,12 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 ``resposta_inesperada``), e o arquivo baixado que não pode ser
                 lido sai ``resposta_inesperada``. As falhas de download e as de
                 leitura saem juntas num único ``UserWarning``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> tabelas = tjsp.cpopg("0000000-00.0000.0.00.0000")
+            >>> partes = tabelas["partes"]
         """
         self.set_method(method)
         validar_download_pecas(baixar_movimentacoes, download_pecas)
@@ -554,6 +570,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
 
         Raises:
             ValueError: Quando ``method`` é diferente de ``"html"``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
         """
         self.set_method(method)
         path = self.download_path

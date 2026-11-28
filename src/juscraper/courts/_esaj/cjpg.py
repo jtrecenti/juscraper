@@ -90,6 +90,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
         Returns:
             Árvore de varas (colunas ``id``, ``nome``,
                 ``id_pai``, ``nivel``, ``selecionavel``, ``caminho``).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
+            >>> varas = tjsp.listar_varas()
         """
         return self._listar_arvore(f"varas_{grau}")
 
@@ -221,7 +226,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
             >>> # Busca textual + filtro de vara:
             >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3),
             ...                vara="1-1-1")

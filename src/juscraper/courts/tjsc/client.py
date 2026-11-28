@@ -124,6 +124,12 @@ class TJSCScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsc = jus.scraper("tjsc")
+            >>> df = tjsc.cjsg("dano moral", paginas=1,
+            ...                data_publicacao_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJSC` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
