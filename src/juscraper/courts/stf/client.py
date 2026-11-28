@@ -248,6 +248,11 @@ class STFScraper(HTTPScraper):
                 Com ``classe``, a faceta de classe ignora o próprio filtro e as outras
                 facetas o respeitam, como no portal. Uma decisão pode ter mais de um
                 ministro, então a soma de ``ministro_facet`` pode passar do total.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> df = stf.contar_decisoes("pejotização", base="acordaos")
         """
         resolve_buscar_em(kwargs, "inteiro_teor", valores=buscar_em_de_inteiro_teor)
         inp = search_input(

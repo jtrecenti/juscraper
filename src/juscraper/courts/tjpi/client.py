@@ -104,6 +104,12 @@ class TJPIScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpi = jus.scraper("tjpi")
+            >>> df = tjpi.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJPI` — schema pydantic é a fonte da verdade dos
             filtros aceitos.

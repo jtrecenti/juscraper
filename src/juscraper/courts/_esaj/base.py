@@ -533,7 +533,7 @@ class EsajSearchScraper(HTTPScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjac = jus.scraper("tjac")
+            >>> tjac = jus.scraper("tjac")  # ou outro tribunal eSAJ
             >>> df = tjac.cjsg("dano moral", paginas=range(1, 3),
             ...                data_julgamento_inicio="01/01/2024")
             >>> # Estimativa pre-scraping (issue #92):
@@ -812,6 +812,11 @@ class EsajSearchScraper(HTTPScraper):
             Árvore de assuntos (mesmas colunas de
                 :meth:`listar_classes`). Só as linhas com ``selecionavel=True``
                 valem como filtro.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjac = jus.scraper("tjac")  # ou outro tribunal eSAJ
+            >>> assuntos = tjac.listar_assuntos(grau="2")
         """
         return self._listar_arvore(f"assuntos_{grau}")
 
@@ -830,6 +835,11 @@ class EsajSearchScraper(HTTPScraper):
         Returns:
             Árvore de órgãos julgadores (mesmas colunas de
                 :meth:`listar_classes`).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjac = jus.scraper("tjac")  # ou outro tribunal eSAJ
+            >>> orgaos = tjac.listar_orgaos(grau="2")
         """
         return self._listar_arvore(f"orgaos_{grau}")
 

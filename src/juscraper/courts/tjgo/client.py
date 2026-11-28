@@ -190,6 +190,12 @@ class TJGOScraper(HTTPScraper):
             DataFrame com as decisões (coluna ``texto`` carrega
                 o conteúdo do documento; ``ementa`` não é preenchido).
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjgo = jus.scraper("tjgo")
+            >>> df = tjgo.cjsg("dano moral", paginas=1,
+            ...                data_publicacao_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJGO` — schema pydantic e a fonte da verdade dos
             filtros aceitos.

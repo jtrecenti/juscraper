@@ -290,6 +290,11 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 :class:`InputAuthJusBR`, ``extra="forbid"``).
             ValueError: Quando o token é inválido ou está expirado (ver
                 :func:`juscraper.core.auth.validar_jwt`).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth("eyJhbGciOi...")
         """
         try:
             inp = self.INPUT_AUTH(token=token, **kwargs)
@@ -325,6 +330,11 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 em geral, sessão do Firefox ausente ou vencida.
             ValueError: Quando o token devolvido é inválido ou está expirado.
             requests.RequestException: Falha de rede ao falar com o SSO.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth_firefox()
         """
         # Import tardio: o browser_cookie3 é dependência opcional, do extra ``firefox``.
         try:
@@ -423,6 +433,12 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Avisos:
             ``UserWarning``: Quando pelo menos uma consulta falhou; um aviso por
             chamada, com a contagem e alguns exemplos.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth_govbr()
+            >>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
         """
         try:
             inp = self.INPUT_CPOPG(id_cnj=id_cnj, **kwargs)
@@ -728,6 +744,13 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por documento, com metadados, texto limpo,
                 respostas brutas disponíveis e ``motivo_falha``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth_govbr()
+            >>> processos = jusbr.cpopg("0000000-00.0000.0.00.0000")
+            >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
 
         See Also:
             :class:`InputDownloadDocumentsJusBR` — schema pydantic e fonte da

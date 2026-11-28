@@ -169,6 +169,11 @@ class TJRNScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrn = jus.scraper("tjrn")
+            >>> df = tjrn.cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
+
         See Also:
             :class:`InputCJSGTJRN` — schema pydantic e a fonte da verdade dos
             filtros aceitos.

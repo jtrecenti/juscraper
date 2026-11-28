@@ -153,6 +153,12 @@ class TJPBScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpb = jus.scraper("tjpb")
+            >>> df = tjpb.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJPB` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
