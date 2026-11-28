@@ -147,5 +147,11 @@ def cjsg_download_manager(
         )
 
     return baixar_paginas_pedidas(
-        paginas, _get_page, _n_pags, tribunal="TJRO", sleep_time=sleep_time, teto=MAX_RESULTS // RESULTS_PER_PAGE
+        paginas,
+        _get_page,
+        _n_pags,
+        tribunal="TJRO",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        teto=MAX_RESULTS // RESULTS_PER_PAGE,
     )

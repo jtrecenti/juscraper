@@ -53,6 +53,7 @@ from .download import (
     fetch_processo_existe,
     fetch_processo_movimentos,
     fetch_processo_partes,
+    levantar_parcial_da_pesquisa,
 )
 from .params import _to_query_params
 from .parse import (
@@ -228,7 +229,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     duas requisicoes, e nao as seis tentativas do perfil. O 401
     e a falha do SSO ao renovar o token (``ErroSsoPdpj``) interrompem a
     coleta. Metodos sem linha por item (:meth:`existe` com
-    ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro.
+    ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro (na :meth:`pesquisa`,
+    depois de pagina pedida ja lida, no ``__cause__`` de um ``ColetaParcialError``).
 
     As requisicoes usam os perfis ``"listagem"`` e ``"documento"`` de
     :class:`~juscraper.core.http.RequestPolicy`, ajustaveis no construtor com
@@ -620,12 +622,16 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido e passado ou ``paginas`` tem tipo invalido.
             ValidationError: Quando ``paginas`` (pagina < 1, vazia, ``range`` descendente) ou um filtro e invalido.
-            requests.HTTPError: Quando a requisicao de qualquer pagina falha, com status diferente de 404.
-                Pagina nao vira linha de falha, e devolver as paginas anteriores truncaria o resultado sem aviso.
-            RetryExhaustedError: Quando a requisicao de qualquer pagina falha.
-            requests.Timeout: Quando a requisicao de qualquer pagina falha.
-            requests.ConnectionError: Quando a requisicao de qualquer pagina falha.
-            InvalidJSONResponseError: Quando alguma pagina responde sem JSON valido.
+            ColetaParcialError: Quando uma pagina falha depois de linhas lidas: ``resultado`` traz
+                essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
+                pagina (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as paginas.
+                Antes de alguma linha lida, as falhas abaixo sobem como vieram.
+            requests.HTTPError: Quando a requisicao falha com status diferente de 404.
+            RetryExhaustedError: Quando a requisicao falha depois das tentativas.
+            requests.Timeout: Quando a requisicao estoura o prazo.
+            requests.ConnectionError: Quando a conexao falha.
+            InvalidJSONResponseError: Quando uma pagina vem sem JSON valido.
+            ErroSsoPdpj: Quando o SSO recusa ou nao renova o token.
 
         See Also:
             :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
@@ -661,12 +667,20 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ("Não foram encontrados registros"), e a página 1 da busca sem resultado
         também: os dois encerram a coleta com o que já foi lido. Outro status
         de erro levanta.
+
+        Raises:
+            ColetaParcialError: Quando uma página falha depois de linhas lidas
+                (ver :meth:`pesquisa`).
         """
         rows: list[dict[str, Any]] = []
         pagina = 1
         search_after: list[Any] | None = None
         while True:
-            lida = self._pagina_da_pesquisa(base_params, search_after)
+            try:
+                lida = self._pagina_da_pesquisa(base_params, search_after)
+            except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+                levantar_parcial_da_pesquisa(rows, pagina, exc)
+                raise
             if lida is None:
                 return rows
             page_rows, search_after = lida
