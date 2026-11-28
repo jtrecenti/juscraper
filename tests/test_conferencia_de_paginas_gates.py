@@ -62,7 +62,6 @@ EXCECOES_DEFAULT = {
     "courts/tjrn/download.py": (1, _SESSAO_JSON),
     "courts/tjro/download.py": (3, _SESSAO_JSON),
     "courts/tjrs/download.py": (1, _SESSAO_JSON),
-    "courts/trf3/download.py": (1, _SESSAO_PJE),
 }
 
 EXCECOES_N_ITENS = {
