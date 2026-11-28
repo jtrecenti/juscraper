@@ -97,7 +97,7 @@ def test_cjsg_pagina_seguinte_sem_documentos_levanta(mocker):
         jus.scraper("stm").cjsg('"corrupção ativa"')
 
     assert isinstance(parcial.value.__cause__, ValueError)
-    assert "página 2 da busca veio sem o contador" in str(parcial.value.__cause__)
+    assert "página 2 da busca veio sem documentos" in str(parcial.value.__cause__)
     assert len(parcial.value.resultado) == 100
 
 

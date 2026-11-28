@@ -36,7 +36,7 @@ from juscraper.courts.tjpi import download as tjpi_download
 from juscraper.courts.tjro import download as tjro_download
 from juscraper.courts.tjrs import download as tjrs_download
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -44,7 +44,9 @@ def _registrar_tjrn() -> None:
     responses.add_callback(
         responses.POST,
         "https://jurisprudencia.tjrn.jus.br/api/pesquisar",
-        callback=lambda _request: (200, {}, load_sample("tjrn", "cjsg/results_normal_page_01.json")),
+        callback=lambda request: (
+            200, {}, corpo_da_pagina(load_sample("tjrn", "cjsg/results_normal_page_01.json"), _pagina_tjrn(request))
+        ),
         content_type="application/json",
     )
 
@@ -57,7 +59,7 @@ def _registrar_tjsc() -> None:
     corpo = load_sample_bytes("tjsc", "cjsg/results_normal_page_02.html")
     for url in (SEARCH_URL, AJAX_URL):
         responses.add_callback(
-            responses.POST, url, callback=lambda _request: (200, {}, corpo),
+            responses.POST, url, callback=lambda request: (200, {}, corpo_da_pagina(corpo, _pagina_tjsc(request))),
             content_type="text/html; charset=iso-8859-1",
         )
 
@@ -113,7 +115,11 @@ def _sample(tribunal: str, nome: str) -> str:
 
 
 def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corpo_de=None) -> None:
-    """Registra a busca do portal: responde ``sample`` a toda página, ou ``corpo_de(pagina)``."""
+    """Registra a busca do portal: responde ``sample`` a toda página, ou ``corpo_de(pagina)``.
+
+    O ``sample`` sai com os ids marcados com a página (``corpo_da_pagina``): a
+    conferência recusa a página que repete os itens de outra.
+    """
     metodo, url, extensao, pagina_de = BUSCAS[tribunal]
     corpo = _sample(tribunal, sample)
     if tribunal == "tjpb":
@@ -121,21 +127,41 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
     responses.add_callback(
         metodo,
         url,
-        callback=lambda request: (200, {}, corpo_de(pagina_de(request)) if corpo_de else corpo),
+        callback=lambda request: (
+            200, {}, (corpo_de or partial(corpo_da_pagina, corpo))(cast("int", pagina_de(request)))
+        ),
         content_type="text/html; charset=utf-8" if extensao == "html" else "application/json",
     )
 
 
+
+
+def _registrar_alem_do_total(tribunal: str) -> None:
+    """A busca do ``alem_do_total`` (total dentro do teto) com as decisões da página 2 em toda página pedida.
+
+    O sample é a resposta a uma página além do total, sem decisões; a página
+    dentro do total sem decisões levantaria pela conferência.
+    """
+    dados = json.loads(_sample(tribunal, "alem_do_total"))
+    *caminho, campo = MODULOS_COM_TETO[tribunal]._RESPOSTA.itens  # noqa: SLF001 - caminho declarado no download
+    destino, origem = dados, json.loads(_sample(tribunal, "results_normal_page_02"))
+    for chave in caminho:
+        destino, origem = destino[chave], origem[chave]
+    destino[campo] = origem[campo]
+    corpo = json.dumps(dados)
+    _registrar_busca(tribunal, corpo_de=partial(corpo_da_pagina, corpo))
+
+
 # Por portal: registro das respostas, leitura da página pedida e uma página
-# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do próprio sample).
+# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do ``alem_do_total``).
 PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = {
-    "tjba": (partial(_registrar_busca, "tjba", "alem_do_total"), _pagina_tjba, 901),
+    "tjba": (partial(_registrar_alem_do_total, "tjba"), _pagina_tjba, 901),
     "tjes": (partial(_registrar_busca, "tjes"), _pagina_da_query, 10**6),
     "tjpa": (partial(_registrar_busca, "tjpa"), _pagina_tjpa, 10**6),
-    "tjpb": (partial(_registrar_busca, "tjpb", "alem_do_total"), _pagina_tjpb, 901),
+    "tjpb": (partial(_registrar_alem_do_total, "tjpb"), _pagina_tjpb, 901),
     "tjpi": (partial(_registrar_busca, "tjpi"), _pagina_da_query, 10**6),
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),
-    "tjro": (partial(_registrar_busca, "tjro", "alem_do_total"), _pagina_tjro, 501),
+    "tjro": (partial(_registrar_alem_do_total, "tjro"), _pagina_tjro, 501),
     "tjrs": (partial(_registrar_busca, "tjrs"), _pagina_tjrs, 10**6),
     "tjsc": (_registrar_tjsc, _pagina_tjsc, 10**6),
 }
@@ -183,11 +209,12 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
     mocker.patch("time.sleep")
     pagina_2 = _sample(tribunal, "results_normal_page_02")
     outra = _sample(tribunal, "results_normal_page_01")
-    _registrar_busca(tribunal, corpo_de=lambda pagina: pagina_2 if pagina == 2 else outra)
+    corpos = {2: pagina_2, 4: corpo_da_pagina(outra, 4), 5: corpo_da_pagina(outra, 5)}
+    _registrar_busca(tribunal, corpo_de=corpos.__getitem__)
 
     brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[5, 2, 4])
 
-    esperado = [outra, pagina_2, outra]
+    esperado = [corpos[5], pagina_2, corpos[4]]
     assert _paginas_pedidas(tribunal) == [2, 5, 4]
     assert brutos == (esperado if BUSCAS[tribunal][2] == "html" else [json.loads(corpo) for corpo in esperado])
 
@@ -250,8 +277,11 @@ def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribun
 def test_tjes_cjpg_segue_o_mesmo_contrato(mocker, caplog):
     """O ``cjpg`` do TJES usa o download do ``cjsg``, com ``core=pje1g``."""
     mocker.patch("time.sleep")
-    responses.add(
-        responses.GET, BUSCAS["tjes"][1], body=load_sample("tjes", "cjpg/results_normal_page_02.json"),
+    corpo = load_sample("tjes", "cjpg/results_normal_page_02.json")
+    responses.add_callback(
+        responses.GET,
+        BUSCAS["tjes"][1],
+        callback=lambda request: (200, {}, corpo_da_pagina(corpo, _pagina_da_query(request))),
         content_type="application/json",
     )
 
