@@ -24,7 +24,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
-from ...utils.pagination import Paginas, maior_pagina, pagina_pedida, paginas_unicas
+from ...utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina, pagina_pedida, paginas_unicas
 from ...utils.params import normalize_paginas, pop_deprecated_alias, raise_on_extra_kwargs
 from .download import (
     STATUS_REPETIVEIS,
@@ -48,6 +48,7 @@ from .paginacao import (
     _verificar_data_frame_vazio,
     _verificar_fim_pagina,
     _verificar_pagina_vazia,
+    _verificar_repeticao,
     _verificar_resposta_parcial,
 )
 from .parse import contagem_da_resposta, parse_datajud_api_response
@@ -650,6 +651,9 @@ class DatajudScraper(HTTPScraper):
                 ``erro.resultado``. Na página 1, ``hits.total`` fora do
                 formato que :meth:`contar_processos` exige (objeto com
                 ``value`` inteiro e ``relation`` ``"eq"``/``"gte"``) também.
+                A página com os mesmos ``_id`` de uma anterior (o cursor
+                ``search_after`` não avançou) levanta, com causa
+                ``PaginaInesperadaError``.
 
         Returns:
             Um DataFrame com uma linha por processo. ``extra``
@@ -828,6 +832,7 @@ class DatajudScraper(HTTPScraper):
         recebidos = 0
         percorridos = 0
         total_info: dict[str, Any] | None = None
+        conferencia = ConferenciaDePaginas("DataJud", itens="processos")
         while last_page is None or current_page <= last_page:
             logger.info("Fetching page %d for alias %s...", current_page, alias)
             size_pedido = _size_do_pedaco(size_maximo, tamanho_pagina - percorridos % tamanho_pagina)
@@ -851,6 +856,9 @@ class DatajudScraper(HTTPScraper):
                 mensagem = _mensagem_falha_parcial(alias, current_page, recebidos, total_info)
                 _falha_pagina(mensagem + _sufixo_causa(exc), exc)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
+            _verificar_repeticao(
+                conferencia, hits, current_page, _mensagem_falha_parcial(alias, current_page, recebidos, total_info)
+            )
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
             effective_size = query_payload["size"]
