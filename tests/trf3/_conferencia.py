@@ -11,7 +11,7 @@ CASOS = (
         "cjsg: página 2 sem documentos nem o aviso de busca vazia",
         texto_do_sample("trf3", "cjsg/results_normal_page_02.html"),
         trocar("acordao-retorno", "outro-retorno"),
-        lambda html: _check_lista(html, PAGE_URL, total_da_busca=1000, pagina=2),
+        lambda html: _check_lista(html, PAGE_URL, pagina=2),
     ),
     # ``cpopg``: o recurso paginado do processo, com o total em ``pageInfo.count``.
     CasoDeConferencia(

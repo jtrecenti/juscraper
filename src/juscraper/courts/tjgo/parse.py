@@ -43,9 +43,21 @@ def _parse_date(raw: Any):
     return None
 
 
-def has_results(html: str) -> bool:
-    """Indica se a pagina traz ao menos um bloco de resultado."""
-    return _RESULT_OPEN_RE.search(html) is not None
+def n_resultados(html: str) -> int | None:
+    """Blocos de resultado da página; ``None`` quando ela não é a página da busca.
+
+    A página da busca, com resultados ou vazia, traz o ``fieldset`` do
+    formulário (``id="formLocalizar"``); a busca vazia (ou bloqueada pelo
+    Turnstile) conta ``0``.
+    """
+    if 'id="formLocalizar"' not in html:
+        return None
+    return len(_RESULT_OPEN_RE.findall(html))
+
+
+def ids_dos_arquivos(html: str) -> list[str]:
+    """O id do arquivo (``abrirArquivo``) de cada resultado da página."""
+    return _ID_ARQUIVO_RE.findall(html)
 
 
 def _split_blocks(html: str) -> list:

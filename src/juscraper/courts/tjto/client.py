@@ -202,6 +202,10 @@ class TJTOScraper(HTTPScraper):
                 exemplo) com outra ja baixada antes dela. A busca para nessa
                 pagina; ``.resultado`` traz as anteriores, e a mensagem lista
                 as que faltam.
+            PaginaInesperadaError: A resposta nao e a lista de resultados, ou
+                uma pagina dentro do total vem sem documentos ou repete outra.
+                Com outra pagina ja baixada, vem dentro do
+                ``ColetaParcialError``, como a falha HTTP.
 
         Returns:
             DataFrame com as decisoes.
@@ -318,6 +322,10 @@ class TJTOScraper(HTTPScraper):
                 pede CAPTCHA antes de qualquer página.
             ColetaParcialError: Quando uma página falha depois de outra já
                 baixada; ``.resultado`` traz as anteriores.
+            PaginaInesperadaError: Quando a resposta não é a lista de
+                resultados, ou uma página dentro do total vem sem documentos
+                ou repete outra; com outra página já baixada, vem dentro do
+                ``ColetaParcialError``.
 
         Returns:
             Uma linha por decisão, com as colunas de :meth:`cjsg`.

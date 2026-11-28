@@ -20,7 +20,13 @@ from __future__ import annotations
 from typing import Literal
 
 from ...schemas import CnjInputBase, OutputCnjConsultaBase
-from .._esaj.schemas import InputCJPGEsaj, InputCJSGEsajBase, OutputCJPGEsaj, OutputCJSGEsajBase
+from .._esaj.schemas import (
+    InputCJPGEsaj,
+    InputCJSGEsajBase,
+    OutputBaixarAcordaosBase,
+    OutputCJPGEsaj,
+    OutputCJSGEsajBase,
+)
 
 
 class InputCJSGTJSP(InputCJSGEsajBase):
@@ -47,6 +53,10 @@ class OutputCJSGTJSP(OutputCJSGEsajBase):
     :class:`OutputCJSGEsajBase`. As paginas do TJSP trazem
     ``"Classe/Assunto:"`` num rotulo so, entao nao ha coluna ``classe``.
     """
+
+
+class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
+    """Colunas de :meth:`TJSPScraper.baixar_acordaos`: as do :class:`OutputCJSGTJSP`, mais as da base."""
 
 
 InputCJPGTJSP = InputCJPGEsaj

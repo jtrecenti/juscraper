@@ -36,12 +36,7 @@ _SEM_BUSCA_PAGINADA = "sem busca paginada: consulta por processo, listas de cód
 
 # Sigla (pasta em courts/ ou aggregators/) -> motivo de não ter casos.
 EXCECOES = {
-    "tjap": _SESSAO_2,
-    "tjmg": _SESSAO_2,
     "tjpe": _SESSAO_2,
-    "tjpr": _SESSAO_2,
-    "tjrj": _SESSAO_2,
-    "tjto": _SESSAO_2,
     "comunica_cnj": _SESSAO_3_AGREGADORES,
     "falcao": _SESSAO_3_AGREGADORES,
     "pdpj": _SESSAO_3_AGREGADORES,
