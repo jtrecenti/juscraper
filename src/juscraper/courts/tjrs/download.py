@@ -2,7 +2,7 @@
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import Paginas, baixar_paginas_pedidas, resolve_total_pages
+from juscraper.utils.pagination import Paginas, RespostaJson, baixar_paginas_pedidas
 
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 
@@ -22,6 +22,10 @@ RESULTS_PER_PAGE = 10
 #: Nome do perfil HTTP da busca de jurisprudência. O client declara a política
 #: com a mesma chave em ``TJRSScraper.perfis_http``.
 PERFIL_CJSG = "cjsg"
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("response", "numFound"), ("response", "docs"), "cod_ementa")
 
 
 def build_cjsg_inner_payload(
@@ -124,9 +128,13 @@ def cjsg_download_manager(
 
     Raises:
         TJRSBuscaError: Erro do Solr na primeira página pedida.
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``response.numFound``, ou quando a primeira página dentro do total
+            vem sem a lista ``response.docs`` ou sem ementa.
         ColetaParcialError: Falha numa página seguinte (erro do Solr, rede
-            depois das tentativas); ``.resultado`` traz as páginas
-            anteriores, já lidas, em DataFrame.
+            depois das tentativas, página sem ementa ou com as ementas de
+            outra); ``.resultado`` traz as páginas anteriores, já lidas, em
+            DataFrame.
     """
     def _fetch_page(pagina_1based):
         payload = build_cjsg_inner_payload(
@@ -153,12 +161,20 @@ def cjsg_download_manager(
         resp = request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG)
         return exigir_resultados(resp.json())
 
-    def _n_pags(data):
-        num_found = data.get('response', {}).get('numFound', 0)
-        return resolve_total_pages(num_found, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
+    def _n_pags(data: dict) -> int:
+        return _RESPOSTA.n_pags(data, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
 
     # Vale para toda falha da página: rede depois das tentativas, corpo que não
     # é JSON e o erro do Solr.
     return baixar_paginas_pedidas(
-        paginas, _fetch_page, _n_pags, tribunal="TJRS", sleep_time=sleep_time, ler_parcial=cjsg_parse_manager
+        paginas,
+        _fetch_page,
+        _n_pags,
+        tribunal="TJRS",
+        sleep_time=sleep_time,
+        ler_parcial=cjsg_parse_manager,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="ementas",
+        contar_resultados=_RESPOSTA.n_resultados,
     )

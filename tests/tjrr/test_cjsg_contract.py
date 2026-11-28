@@ -28,7 +28,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjrr.download import _extract_cdata
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial, add_page_2_ajax, get_datatable_id, get_pesquisa_field_name
@@ -248,7 +248,11 @@ def test_cjsg_pagina_2_com_o_formulario_no_lugar_da_resposta_parcial_levanta(moc
         match=[urlencoded_body_subset_matcher({"javax.faces.partial.ajax": "true"})],
     )
 
-    with pytest.raises(PaginaInesperadaError, match="TJRR paginação") as exc_info:
+    with pytest.raises(ColetaParcialError) as exc_info:
         jus.scraper("tjrr").cjsg_download("dano moral", paginas=range(1, 3))
 
-    assert exc_info.value.pagina == 2
+    causa = exc_info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert "TJRR paginação" in str(causa)
+    assert causa.pagina == 2
+    assert len(exc_info.value.resultado) == 20

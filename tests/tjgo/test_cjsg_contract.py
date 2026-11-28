@@ -15,7 +15,7 @@ import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjgo.download import SEARCH_URL, _extract_total, build_cjsg_payload
 from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
 from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
@@ -244,10 +244,13 @@ def test_cjsg_pagina_2_reprovada_levanta(mocker, pagina_2, mensagem):
     _add_post("dano moral", page=1, sample_path="cjsg/results_normal_page_01.html")
     _add_post("dano moral", page=2, sample_path=pagina_2)
 
-    with pytest.raises(PaginaInesperadaError, match=mensagem) as exc_info:
+    with pytest.raises(ColetaParcialError) as exc_info:
         jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
 
-    assert exc_info.value.pagina == 2
+    causa = exc_info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert mensagem in str(causa)
+    assert causa.pagina == 2
 
 
 @pytest.mark.parametrize("pagina", [1, 2])
@@ -261,7 +264,11 @@ def test_cjsg_resposta_que_nao_e_a_pagina_da_busca_levanta(mocker, pagina):
         _add_post("dano moral", page=1, sample_path="cjsg/results_normal_page_01.html")
     _add_post("dano moral", page=pagina, sample_path="", body=manutencao)
 
-    with pytest.raises(PaginaInesperadaError, match="não é a página da busca") as exc_info:
+    with pytest.raises((PaginaInesperadaError, ColetaParcialError)) as exc_info:
         jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
 
-    assert exc_info.value.pagina == pagina
+    # Depois da página 1 baixada, a falha vem dentro do ``ColetaParcialError``.
+    erro = exc_info.value.__cause__ if isinstance(exc_info.value, ColetaParcialError) else exc_info.value
+    assert isinstance(erro, PaginaInesperadaError)
+    assert "não é a página da busca" in str(erro)
+    assert erro.pagina == pagina

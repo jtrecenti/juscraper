@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjrj.download import (
     FORM_URL,
     RESULT_URL,
@@ -587,10 +587,13 @@ def test_cjsg_pagina_2_reprovada_levanta(mocker, pagina_2, mensagem):
     _add_xhr(0, "xhr_page_01.json")
     _add_xhr(1, pagina_2)
 
-    with pytest.raises(PaginaInesperadaError, match=mensagem) as exc_info:
+    with pytest.raises(ColetaParcialError) as exc_info:
         jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
 
-    assert exc_info.value.pagina == 2
+    causa = exc_info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert mensagem in str(causa)
+    assert causa.pagina == 2
 
 
 @responses.activate

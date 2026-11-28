@@ -80,11 +80,16 @@ class TJAPScraper(HTTPScraper):
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
             * ``numero_cnj`` -> ``numero_processo``
+            * ``votacao="Unanime"`` -> ``votacao="Unânime"``
 
         Returns:
             Uma linha por decisão.
 
         Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
             TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
                 falhou" — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile,
                 validado server-side, que o raspador HTTP não consegue produzir
@@ -130,9 +135,8 @@ class TJAPScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJAP.
 
-        Aceita os mesmos parâmetros de :meth:`cjsg`. ``numero_cnj`` é aceito
-        como alias deprecado de ``numero_processo``, e ``votacao="Unanime"``,
-        como alias deprecado de ``votacao="Unânime"``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista das respostas JSON brutas, uma por página.
@@ -195,7 +199,7 @@ class TJAPScraper(HTTPScraper):
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
         Args:
-            resultados_brutos: Lista das respostas JSON brutas da API do TJAP.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por decisão.

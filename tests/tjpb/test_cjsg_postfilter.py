@@ -13,8 +13,9 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpb.download import SEARCH_URL
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 # Sample has 10 hits with dt_ementa spanning 2022-2025:
@@ -187,3 +188,22 @@ def test_unknown_kwarg_fails_before_request(mocker):
         "dano moral",
         paginas=1,
     )
+
+
+@responses.activate
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_postfilter_vale_tambem_no_resultado_da_coleta_parcial(mocker):
+    """A página 2 falha: o ``resultado`` do erro passa pelo mesmo pós-filtro do ``cjsg``."""
+    mocker.patch("time.sleep")
+    add_get_classes()
+
+    def responder(request):
+        pagina = corpo_json_enviado(request)["page"]
+        return (500, {}, "") if pagina == 2 else (200, {}, _RESULTS_BODY)
+
+    responses.add_callback(responses.POST, SEARCH_URL, callback=responder, content_type="application/json")
+
+    with pytest.raises(ColetaParcialError) as erro:
+        jus.scraper("tjpb").cjsg("dano moral", paginas=[1, 2], data_julgamento_inicio="01/01/2024")
+
+    assert len(erro.value.resultado) == 6  # 2 de 2024 + 4 de 2025, como em test_postfilter_only_inicio

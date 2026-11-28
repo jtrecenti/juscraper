@@ -6,7 +6,7 @@ import re
 import pytest
 from bs4 import BeautifulSoup
 
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjrr import download
 from juscraper.courts.tjrr.download import (
     _datatables_with_pages,
@@ -420,15 +420,17 @@ def test_manager_pagina_que_repete_a_1_levanta(mocker):
     entrar no resultado como página nova.
     """
     _manager_com_paginas(mocker, lambda _r, _f, _page, dtid: _pagina_falsa(dtid, 0))
-    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
+    with pytest.raises(ColetaParcialError) as exc_info:
         download.cjsg_download_manager("x", selecao_de_paginas([1, 2]), request_fn=_no_request)
+    assert "repete os itens da página 1" in str(exc_info.value.__cause__)
 
 
 def test_manager_pagina_dentro_do_total_sem_linhas_levanta(mocker):
     """A resposta parcial da página 2 traz a tabela sem linhas, dentro do total."""
     _manager_com_paginas(mocker, lambda *_args: "")
-    with pytest.raises(PaginaInesperadaError, match="deveria trazer resultados"):
+    with pytest.raises(ColetaParcialError) as exc_info:
         download.cjsg_download_manager("x", None, request_fn=_no_request)
+    assert "deveria trazer resultados" in str(exc_info.value.__cause__)
 
 
 def test_extract_cdata_le_o_update_da_tabela_pedida():

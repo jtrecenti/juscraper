@@ -62,8 +62,11 @@ class TJRJScraper(HTTPScraper):
     ) -> list:
         """Baixa as paginas de resultado da busca de jurisprudencia do TJRJ.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
-        Retorna a lista bruta de payloads JSON, sem parser.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
+
+        Returns:
+            A lista bruta de payloads JSON, uma por página, sem parser.
 
         See Also:
             :class:`InputCJSGTJRJ` — schema pydantic e a fonte da verdade dos
@@ -105,7 +108,14 @@ class TJRJScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Transform raw TJRJ payloads into a DataFrame."""
+        """Lê os payloads JSON baixados por :meth:`cjsg_download`.
+
+        Args:
+            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+        """
         return _cjsg_parse(raw_pages)
 
     def cjsg(
@@ -179,7 +189,8 @@ class TJRJScraper(HTTPScraper):
                 ``__VIEWSTATE``; a resposta de uma pagina nao traz
                 ``DocumentosConsulta``; a primeira nao traz ``TotalDocs``; ou
                 uma pagina dentro do total vem sem documentos ou repete outra.
-                Subclasse de ``ValueError``.
+                Subclasse de ``ValueError``; com outra pagina pedida ja
+                baixada, vem dentro do ``ColetaParcialError``.
 
         Returns:
             DataFrame com colunas ``processo``, ``classe``,

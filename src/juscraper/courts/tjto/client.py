@@ -117,9 +117,10 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from the TJTO second-instance jurisprudence search.
+        """Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista de paginas HTML cruas.
@@ -141,13 +142,13 @@ class TJTOScraper(HTTPScraper):
         return self._download_internal(inp, instancia="2")
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse raw HTML pages downloaded by cjsg_download.
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: List of raw HTML strings.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
-            DataFrame with parsed results.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 
@@ -240,10 +241,10 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from the TJTO first-instance jurisprudence search.
+        """Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.
 
-        Shortcut for the download with ``instancia='1'``.
-        Aceita os mesmos filtros de :meth:`cjpg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa. É o download de segundo grau com ``instancia='1'``.
 
         Returns:
             Lista de paginas HTML cruas.
@@ -265,13 +266,13 @@ class TJTOScraper(HTTPScraper):
         return self._download_internal(inp, instancia="1")
 
     def cjpg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse raw HTML pages downloaded by cjpg_download.
+        """Lê as páginas HTML baixadas por :meth:`cjpg_download`.
 
         Args:
-            resultados_brutos: List of raw HTML strings.
+            resultados_brutos: Lista devolvida por :meth:`cjpg_download`.
 
         Returns:
-            DataFrame with parsed results.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjpg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 

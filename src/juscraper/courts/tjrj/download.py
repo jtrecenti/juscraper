@@ -15,6 +15,8 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
 )
 
+from .parse import cjsg_parse
+
 FORM_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
 RESULT_URL = (
     "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
@@ -365,6 +367,7 @@ def cjsg_download(
         lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
         lambda _primeira: n_pags,
         tribunal="TJRJ",
+        ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=first,
         n_itens=_n_documentos,

@@ -214,16 +214,108 @@ def contagem_json(dados: object, *caminho: str | int) -> int | None:
             contam: quem precisa converter faz isso no tribunal, com o formato
             medido.
     """
+    valor = _no_caminho(dados, caminho)
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:  # ``bool`` herda de ``int``
+        return None
+    return valor
+
+
+def paginas_declaradas_json(dados: object, *caminho: str | int) -> list[int]:
+    """O total de páginas que a resposta JSON declara, para ``totais_links`` de :func:`resolve_total_pages`.
+
+    O portal que informa o total de resultados e o de páginas (``total`` e
+    ``total_pages``) tem o total de páginas calculado pela contagem e
+    conferido com o dele: se o portal cortar o tamanho de página pedido, a
+    divergência levanta, em vez de o download parar antes do fim. Vazio sem a
+    chave ou com ``0``, o da busca vazia, que dá 1 página.
+    """
+    declarado = contagem_json(dados, *caminho)
+    return [declarado] if declarado else []
+
+
+def itens_json(dados: object, *caminho: str | int) -> list | None:
+    """A lista de itens no ``caminho`` de uma resposta JSON, ou ``None`` quando ela falta ou não é lista.
+
+    Para os ganchos ``n_itens`` e ``chaves`` de :func:`baixar_paginas_pedidas`
+    no portal JSON: a resposta de erro, sem a lista, conta ``None`` e levanta,
+    em vez de virar página vazia por ``.get("docs", [])``. O caminho segue as
+    regras de :func:`contagem_json`.
+    """
+    valor = _no_caminho(dados, caminho)
+    return valor if isinstance(valor, list) else None
+
+
+@dataclass(frozen=True)
+class RespostaJson:
+    """Onde a resposta JSON de um portal traz a contagem e os itens: os ganchos de :func:`baixar_paginas_pedidas`.
+
+    Declarada uma vez no módulo do tribunal, como :class:`PaginaEsperada`
+    (``_RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")``),
+    para que contagem, itens e chaves saiam dos mesmos caminhos no total de
+    páginas e na conferência de cada página::
+
+        baixar_paginas_pedidas(
+            paginas, buscar, partial(_RESPOSTA.n_pags, resultados_por_pagina=10, tribunal="TJXX"),
+            tribunal="TJXX", n_itens=_RESPOSTA.n_itens, chaves=_RESPOSTA.chaves,
+            contar_resultados=_RESPOSTA.n_resultados,
+        )
+
+    Attributes:
+        total: Caminho da contagem de resultados (:func:`contagem_json`).
+        itens: Caminho da lista de itens (:func:`itens_json`).
+        chave: Campo do identificador de cada item (lido com ``.get``) ou a
+            função que o calcula.
+    """
+
+    total: tuple[str | int, ...]
+    itens: tuple[str | int, ...]
+    chave: str | Callable[[Any], Hashable]
+
+    def n_resultados(self, dados: object) -> int | None:
+        """A contagem de resultados; ``None`` sem ela."""
+        return contagem_json(dados, *self.total)
+
+    def lista(self, dados: object) -> list | None:
+        """A lista de itens; ``None`` sem ela."""
+        return itens_json(dados, *self.itens)
+
+    def n_itens(self, dados: object) -> int | None:
+        """Quantos itens tem a página; ``None`` sem a lista."""
+        itens = self.lista(dados)
+        return None if itens is None else len(itens)
+
+    def chaves(self, dados: object) -> list[Hashable]:
+        """Os identificadores dos itens (só chamado na página com a lista, ver :func:`baixar_paginas_pedidas`)."""
+        chave = self.chave
+        ler = chave if callable(chave) else (lambda item: item.get(chave))
+        return [ler(item) for item in self.lista(dados) or ()]
+
+    def n_pags(
+        self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()
+    ) -> int:
+        """O total de páginas pela contagem, conferido com os itens da página (:func:`resolve_total_pages`)."""
+        return resolve_total_pages(
+            self.n_resultados(dados),
+            resultados_por_pagina=resultados_por_pagina,
+            totais_links=totais_links,
+            tribunal=tribunal,
+            n_linhas=self.n_itens(dados),
+        )
+
+
+_SEM_VALOR = object()
+
+
+def _no_caminho(dados: object, caminho: tuple[str | int, ...]) -> object:
+    """O valor no ``caminho`` de :func:`contagem_json`, ou ``_SEM_VALOR`` quando ele não leva a nada."""
     valor: Any = dados
     for passo in caminho:
         if isinstance(passo, int) and passo < 0:
-            return None
+            return _SEM_VALOR
         try:
             valor = valor[passo]
         except (KeyError, IndexError, TypeError):
-            return None
-    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:  # ``bool`` herda de ``int``
-        return None
+            return _SEM_VALOR
     return valor
 
 
@@ -555,9 +647,8 @@ class ConferenciaDePaginas:
                 id do documento). A página com o mesmo conjunto de uma já
                 conferida levanta; itens em comum, não, porque a ordem instável
                 do portal empurra item de uma página para a seguinte. ``None``
-                e ``""`` (o identificador que o tribunal não achou no item)
-                não contam: sem eles, páginas diferentes cujo identificador
-                sumiu do markup não passam por repetidas.
+                e ``""`` (item sem o identificador) não contam: senão, toda
+                página de itens sem id repetiria ``{None}``.
             url: Endereço da resposta, para a mensagem.
 
         Raises:
@@ -638,6 +729,24 @@ def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixada
     )
 
 
+def _exigir_n_itens(n_itens: object, chaves: object, contar_resultados: object) -> None:
+    """``chaves`` e ``contar_resultados`` só servem à conferência, que só existe com ``n_itens``."""
+    if n_itens is None and (chaves is not None or contar_resultados is not None):
+        raise TypeError("baixar_paginas_pedidas: 'chaves' e 'contar_resultados' exigem 'n_itens'.")
+
+
+def _conferencia_da_busca(
+    tribunal: str,
+    n_pags: int,
+    first: _Pagina,
+    contar_resultados: Callable[[_Pagina], int | None] | None,
+    itens: str,
+) -> ConferenciaDePaginas:
+    """A conferência de :func:`baixar_paginas_pedidas`, com o total de resultados lido na primeira resposta."""
+    n_resultados = None if contar_resultados is None else contar_resultados(first)
+    return ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_resultados, itens=itens)
+
+
 def _conferidor(
     conferencia: ConferenciaDePaginas,
     n_itens: Callable[[_Pagina], int | None] | None,
@@ -646,8 +755,11 @@ def _conferidor(
     """A conferência de cada página de :func:`baixar_paginas_pedidas`; sem ``n_itens``, não confere nada."""
 
     def conferir(pagina: int, conteudo: _Pagina) -> None:
-        if n_itens is not None:
-            conferencia.conferir(pagina, n_itens(conteudo), chaves=() if chaves is None else chaves(conteudo))
+        if n_itens is None:
+            return
+        # ``chaves`` só lê a página reconhecida: a de outro tipo levanta pela contagem ``None``.
+        contados = n_itens(conteudo)
+        conferencia.conferir(pagina, contados, chaves=() if chaves is None or contados is None else chaves(conteudo))
 
     return conferir
 
@@ -671,14 +783,15 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     contar_paginas: Callable[[_Pagina], int],
     *,
     tribunal: str,
+    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
     sleep_time: float = 0.0,
     teto: int | None = None,
     pagina_1: _Pagina | None = None,
-    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame] | None = None,
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,
     n_itens: Callable[[_Pagina], int | None] | None = None,
     chaves: Callable[[_Pagina], Iterable[Hashable]] | None = None,
     itens: str = "resultados",
+    contar_resultados: Callable[[_Pagina], int | None] | None = None,
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
 
@@ -694,8 +807,8 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     :meth:`ConferenciaDePaginas.conferir` logo depois de chegar (a primeira,
     antes de qualquer outra requisição): a que não é de resultados, a que vem
     sem item dentro do total e, com ``chaves``, a que repete outra levantam,
-    em vez de virar coleta menor sem erro. Com ``ler_parcial``, a página
-    reprovada depois da primeira é uma falha como a de ``buscar``.
+    em vez de virar coleta menor sem erro. A página reprovada depois da
+    primeira é uma falha como a de ``buscar`` (``ler_parcial``).
 
     Args:
         paginas: A seleção; ``None`` baixa todas.
@@ -704,6 +817,12 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             requisição; levanta quando a contagem falta
             (:func:`resolve_total_pages`).
         tribunal: Sigla, para o log, a barra de progresso e as mensagens.
+        ler_parcial: Lê as páginas baixadas no DataFrame que o raspador
+            devolveria com elas. A falha de ``buscar`` depois de alguma página
+            pedida já baixada levanta
+            :class:`~juscraper.core.exceptions.ColetaParcialError` com esse
+            DataFrame: o trabalho feito não se perde. Obrigatório, para que
+            nenhum portal novo fique sem a coleta parcial.
         sleep_time: Segundos de espera antes de cada requisição depois da primeira.
         teto: A última página que o portal entrega. A página pedida além dela
             levanta ``ValueError`` antes de qualquer requisição
@@ -715,33 +834,34 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             menor pedida, se passa do total, vai para o log sem requisição.
             Com ``n_itens``, ela é conferida mesmo quando não foi pedida,
             para que ``chaves`` pegue a página que a repete.
-        ler_parcial: Lê as páginas baixadas num DataFrame. Com ele, a falha de
-            ``buscar`` depois de alguma página pedida já baixada levanta
-            :class:`~juscraper.core.exceptions.ColetaParcialError`. Sem ele,
-            ou sem página pedida baixada, a falha sobe como veio.
         mensagem_parcial: ``mensagem_parcial(faltando, n_baixadas, exc)``, o
             texto do ``ColetaParcialError``; o padrão é
             :func:`mensagem_de_coleta_parcial`.
         n_itens: Itens de uma página; ``None`` quando ela não é página de
             resultados nem o aviso de busca vazia, que conta ``0``.
-        chaves: Identificadores dos itens de uma página. Exige ``n_itens``.
+        chaves: Identificadores dos itens de uma página. Exige ``n_itens``, e
+            só é chamado quando ``n_itens`` não devolve ``None``.
         itens: O que ``n_itens`` conta, para a mensagem.
+        contar_resultados: Lê na resposta da primeira requisição o total de
+            resultados da busca (``n_resultados`` de
+            :class:`ConferenciaDePaginas`). Com ele, também a página 1 de uma
+            busca de página única com resultados tem de trazer item. Exige
+            ``n_itens``.
 
     Raises:
-        ColetaParcialError: Com ``ler_parcial``, quando uma página falha depois
-            de outra pedida já baixada. ``resultado`` traz as baixadas, lidas
+        ColetaParcialError: Quando uma página falha depois de outra pedida já
+            baixada. ``resultado`` traz as baixadas, lidas
             por ``ler_parcial`` na ordem pedida (a da primeira requisição, se
             ela vinha depois da que falhou, entra no fim); ``falhas`` tem um
             item ``(None, None, exc)``; ``__cause__`` é a falha.
         ValueError: Com ``teto``, quando a maior página pedida passa dele.
-        Exception: A falha de ``buscar``, como veio, na primeira requisição,
-            sem ``ler_parcial`` ou sem página pedida baixada.
+        Exception: A falha de ``buscar``, como veio, na primeira requisição
+            ou sem página pedida baixada.
         PaginaInesperadaError: Com ``n_itens``, nos casos de
             :meth:`ConferenciaDePaginas.conferir`.
-        TypeError: ``chaves`` sem ``n_itens``.
+        TypeError: ``chaves`` ou ``contar_resultados`` sem ``n_itens``.
     """
-    if chaves is not None and n_itens is None:
-        raise TypeError("baixar_paginas_pedidas: 'chaves' exige 'n_itens'.")
+    _exigir_n_itens(n_itens, chaves, contar_resultados)
     if teto is not None:
         recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
     if pagina_1 is None:
@@ -753,7 +873,8 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     if teto is not None:
         n_pags = _avisar_teto(paginas, n_pags, teto, tribunal=tribunal)
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
-    conferir = _conferidor(ConferenciaDePaginas(tribunal, n_pags=n_pags, itens=itens), n_itens, chaves)
+    conferencia = _conferencia_da_busca(tribunal, n_pags, first, contar_resultados, itens)
+    conferir = _conferidor(conferencia, n_itens, chaves)
     _conferir_primeira(conferir, inicial, first, validas, fixa=pagina_1 is not None)
     parcial = _Parcial(mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal), ler_parcial, inicial, first)
     resultados: list[_Pagina] = []
@@ -779,7 +900,7 @@ class _Parcial(Generic[_Pagina]):
     """A coleta parcial de :func:`baixar_paginas_pedidas`: a página da primeira requisição e os ganchos."""
 
     mensagem: Callable[[list[int], int, Exception], str]
-    ler: Callable[[list[_Pagina]], pd.DataFrame] | None
+    ler: Callable[[list[_Pagina]], pd.DataFrame]
     inicial: int
     first: _Pagina
 
@@ -787,15 +908,28 @@ class _Parcial(Generic[_Pagina]):
         """Levanta o ``ColetaParcialError`` da falha da página ``restantes[0]``, se houver o que guardar.
 
         A página da primeira requisição, se ainda viria em ``restantes``, entra
-        no fim das baixadas e sai das que faltam. Sem ``ler`` ou sem página
-        baixada, volta sem levantar, e quem chamou relança ``exc``.
+        no fim das baixadas e sai das que faltam. Sem página baixada, ou
+        quando ``ler`` falha ao ler as baixadas, volta sem levantar, e quem
+        chamou relança ``exc`` (no segundo caso, com uma nota da falha da
+        leitura): a falha da página não fica escondida atrás da do parse.
+
+        Raises:
+            ColetaParcialError: Com alguma página baixada, lida por ``ler``.
         """
         baixadas = [*resultados, self.first] if self.inicial in restantes else resultados
-        if self.ler is None or not baixadas:
+        if not baixadas:
+            return
+        try:
+            resultado = self.ler(baixadas)
+        except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
+            exc.add_note(
+                f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas ({erro_de_leitura!r}); "
+                "o resultado parcial se perdeu."
+            )
             return
         faltando = [pagina for pagina in restantes if pagina != self.inicial]
         mensagem = self.mensagem(faltando, len(baixadas), exc)
-        raise ColetaParcialError(mensagem, resultado=self.ler(baixadas), falhas=[(None, None, exc)]) from exc
+        raise ColetaParcialError(mensagem, resultado=resultado, falhas=[(None, None, exc)]) from exc
 
 
 def descrever_paginas(paginas: Sequence[int]) -> str:

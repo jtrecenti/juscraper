@@ -11,7 +11,7 @@ import re
 import pytest
 from bs4 import BeautifulSoup
 
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.trf3 import cjsg_download
 from juscraper.courts.trf3.cjsg_download import (
     PAGE_URL,
@@ -222,7 +222,7 @@ def test_manager_pagina_que_repete_outra_levanta():
     def request_fn(_method, url, params=None, **_kwargs):
         return _Resposta(pagina_2 if params else _sample("results_normal_page_01.html"), url + f"?np={params}")
 
-    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 2") as exc_info:
+    with pytest.raises(ColetaParcialError) as exc_info:
         cjsg_download_manager(
             InputCJSGTRF3(pesquisa="medicamento", paginas=range(1, 4)),
             request_fn=request_fn,
@@ -230,7 +230,10 @@ def test_manager_pagina_que_repete_outra_levanta():
             sleep_time=0,
         )
 
-    assert exc_info.value.pagina == 3
+    causa = exc_info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert "repete os itens da página 2" in str(causa)
+    assert causa.pagina == 3
 
 
 class _Resposta:

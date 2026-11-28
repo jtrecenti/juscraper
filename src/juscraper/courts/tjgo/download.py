@@ -15,7 +15,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
 )
 
-from .parse import ids_dos_arquivos, n_resultados
+from .parse import cjsg_parse, ids_dos_arquivos, n_resultados
 
 SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
 RESULTS_PER_PAGE = 10
@@ -187,6 +187,7 @@ def cjsg_download(
         lambda pagina: buscar_pagina(page=pagina),
         lambda _primeira: n_pags,
         tribunal="TJGO",
+        ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=first,
         n_itens=n_resultados,

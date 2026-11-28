@@ -1,9 +1,10 @@
 """Downloads raw results from the TJPB jurisprudence search (Laravel API)."""
-import math
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, recusar_alem_do_teto
+
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 CLASSES_URL = f"{BASE_URL}/api/pje/classes/list"
@@ -15,6 +16,10 @@ RESULTS_PER_PAGE = 10
 # 1.000.000. Dentro do teto, a página além do total responde 200 com ``hits``
 # vazio e o ``total`` da busca.
 MAX_RESULTS = 10_000
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
 
 
 def fetch_csrf_token(request_fn: RequestFn) -> str:
@@ -92,10 +97,14 @@ def cjsg_download_manager(
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
         **kwargs: Additional filter parameters.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``total``, ou quando uma página dentro do total vem sem a lista
+            ``hits``, sem decisão ou com as decisões de outra.
     """
     def _n_pags(first: dict) -> int:
-        total: int = first.get("total", 0)
-        return math.ceil(total / RESULTS_PER_PAGE) if total else 1
+        return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJPB")
 
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
     teto = MAX_RESULTS // RESULTS_PER_PAGE
@@ -118,4 +127,16 @@ def cjsg_download_manager(
         data: dict = resp.json()
         return data
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJPB", sleep_time=sleep_time, teto=teto)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _n_pags,
+        tribunal="TJPB",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        teto=teto,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="decisões",
+        contar_resultados=_RESPOSTA.n_resultados,
+    )

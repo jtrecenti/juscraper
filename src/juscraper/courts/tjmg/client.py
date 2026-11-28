@@ -97,9 +97,9 @@ class TJMGScraper(HTTPScraper):
     ) -> list:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai
-        como DataFrame).
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai como
+        DataFrame).
 
         Returns:
             HTML bruto de cada página baixada.
@@ -139,11 +139,17 @@ class TJMGScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Transform raw TJMG HTML pages into a DataFrame.
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         A página "muitos resultados" levanta ``ValueError``, como no
         :meth:`cjsg`; a página com erro de busca ou com a busca categorizada
         levanta :class:`~juscraper.courts.tjmg.parse.TJMGBuscaSemListaError`.
+
+        Args:
+            raw_pages: Páginas devolvidas por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por acórdão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return _cjsg_parse(raw_pages)
 
@@ -270,15 +276,30 @@ class TJMGScraper(HTTPScraper):
     def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict]:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
-        Retorna uma lista alinhada com ``id_cnj``. Veja :meth:`cposg` para
-        os formatos de numero aceitos e o ``UserWarning`` emitido quando
-        alguma consulta falha; aqui a falha aparece como ``None`` no HTML
-        correspondente.
+        Veja :meth:`cposg` para os formatos de numero aceitos e o
+        ``UserWarning`` emitido quando alguma consulta falha; aqui a falha
+        aparece como ``None`` no HTML correspondente.
+
+        Args:
+            id_cnj: CNJ ou número TJMG, ou lista deles, como em :meth:`cposg`.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
+
+        Returns:
+            Lista alinhada com ``id_cnj``, com um dicionário por processo,
+                que :meth:`cposg_parse` lê.
         """
         return self._download_cposg(id_cnj, kwargs)
 
     def cposg_parse(self, raw: list[dict]) -> pd.DataFrame:
-        """Converte a saida de :meth:`cposg_download` em DataFrame."""
+        """Converte a saida de :meth:`cposg_download` em DataFrame.
+
+        Args:
+            raw: Lista devolvida por :meth:`cposg_download`.
+
+        Returns:
+            Uma linha por recurso, com as colunas descritas em :meth:`cposg`.
+        """
         return _cposg_parse(raw)
 
     def cposg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
@@ -295,6 +316,8 @@ class TJMGScraper(HTTPScraper):
                 ``processo_interno`` do :meth:`cjsg`). Mascara opcional.
                 Com CNJ, vem todos os recursos vinculados; com numero TJMG,
                 so aquele recurso.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido e passado.

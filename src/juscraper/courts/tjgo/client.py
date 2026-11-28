@@ -72,8 +72,8 @@ class TJGOScraper(HTTPScraper):
     ) -> list:
         """Executa a busca no TJGO e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             HTML bruto de cada página baixada.
@@ -112,7 +112,14 @@ class TJGOScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Transform raw TJGO HTML pages into a DataFrame."""
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
+
+        Args:
+            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
+        """
         return _cjsg_parse(raw_pages)
 
     def cjsg(
@@ -175,7 +182,9 @@ class TJGOScraper(HTTPScraper):
                 mudanca de markup do portal, tambem com ``paginas=1``; quando
                 uma resposta nao e a pagina da busca; ou quando uma pagina
                 dentro do total vem sem resultados (o bloqueio do Turnstile no
-                meio da paginacao) ou repete outra. Subclasse de ``ValueError``.
+                meio da paginacao) ou repete outra. Subclasse de ``ValueError``;
+                com outra pagina pedida ja baixada, vem dentro do
+                ``ColetaParcialError``.
 
         Returns:
             DataFrame com as decisoes (coluna ``texto`` carrega

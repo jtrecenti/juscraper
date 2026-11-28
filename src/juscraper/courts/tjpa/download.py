@@ -6,7 +6,9 @@ import json
 import requests
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
@@ -20,6 +22,10 @@ CJSG_HEADERS = {
     "Referer": SITE_URL + "/",
     "Origin": SITE_URL,
 }
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 
 def build_cjsg_payload(
@@ -117,6 +123,11 @@ def cjsg_download_manager(
             Em uso normal e ``TJPAScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
         **kwargs: Additional parameters forwarded to ``build_cjsg_payload``.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``data.totalElements``, ou quando uma página dentro do total vem
+            sem a lista ``data.content``, sem decisão ou com as decisões de outra.
     """
     def _get_page(pagina_1based):
         payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **kwargs)
@@ -125,9 +136,26 @@ def cjsg_download_manager(
         data: dict = resp.json()
         return data
 
+    def _n_pags(first: dict) -> int:
+        # ``totalElements`` já vem cortado no limite técnico de 10.000 do BFF.
+        return _RESPOSTA.n_pags(
+            first,
+            resultados_por_pagina=kwargs.get("size", RESULTS_PER_PAGE),
+            totais_links=paginas_declaradas_json(first, "data", "totalPages"),
+            tribunal="TJPA",
+        )
+
     # O BFF responde a uma página além do total com a última, sem erro; por
     # isso o total corta as páginas pedidas antes da requisição.
     return baixar_paginas_pedidas(
-        paginas, _get_page, lambda first: (first.get("data") or {}).get("totalPages") or 1, tribunal="TJPA",
+        paginas,
+        _get_page,
+        _n_pags,
+        tribunal="TJPA",
+        ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="decisões",
+        contar_resultados=_RESPOSTA.n_resultados,
     )

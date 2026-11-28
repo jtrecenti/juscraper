@@ -9,6 +9,7 @@ import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
 from tests._helpers import corpo_json_enviado, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
@@ -206,7 +207,8 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     """
     mocker.patch("time.sleep")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-    _add_page("dano moral", 3, "cjsg/results_normal_page_02.json")
+    # Outra página: a conferência recusa a que repete os registros de outra.
+    _add_page("dano moral", 3, "cjsg/results_normal_page_01.json")
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjdft"):
         registros = jus.scraper("tjdft").cjsg_download("dano moral", paginas=[3, 2, 3, 10**6])
@@ -215,3 +217,17 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     assert [corpo_json_enviado(call.request)["pagina"] for call in responses.calls] == [1, 2]
     assert len(registros) == 2 * por_pagina
     assert "TJDFT: página 1000000 fora do intervalo" in caplog.text
+
+
+@responses.activate
+def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocker):
+    """O parcial sai como o ``cjsg``: os registros das páginas baixadas, com as datas convertidas."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    responses.add(responses.POST, BASE, status=500, match=[json_params_matcher(_payload("dano moral", 2))])
+    scraper = jus.scraper("tjdft")
+
+    with pytest.raises(ColetaParcialError, match=r"^TJDFT: a página 2 falhou") as erro:
+        scraper.cjsg("dano moral", paginas=[1, 2])
+
+    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))

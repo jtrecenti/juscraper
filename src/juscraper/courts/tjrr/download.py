@@ -16,6 +16,8 @@ from juscraper.utils.pagination import (
     maior_pagina,
 )
 
+from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
+
 BASE_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
 RESULTS_PER_PAGE = 10
 
@@ -296,8 +298,6 @@ _DATATABLE_ID_SELECTORS: tuple[str, ...] = (
     r"(formPesquisa:j_idt\d+:{nome})(?!\w)",
     r"(formPesquisa:[\w-]+:{nome})(?!\w)",
 )
-_ACORDAOS = "dataTablePesquisa"
-_MONOCRATICAS = "dataTablePesquisa2"
 
 
 def _extract_datatable_id(html: str, nome: str = _ACORDAOS) -> str:
@@ -554,6 +554,7 @@ def cjsg_download_manager(
         buscar,
         lambda _primeira: n_pags,
         tribunal="TJRR",
+        ler_parcial=cjsg_parse_manager,
         pagina_1=first_html,
         n_itens=_n_resultados,
         chaves=_linhas,

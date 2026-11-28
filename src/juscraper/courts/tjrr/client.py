@@ -109,7 +109,8 @@ class TJRRScraper(HTTPScraper):
                 ou sem o paginador ("(1 of N)"), a resposta parcial de uma
                 pagina nao traz a tabela pedida (sessao JSF expirada), ou uma
                 pagina dentro do total vem sem resultados ou repete outra.
-                Subclasse de ``ValueError`` e ``RuntimeError``.
+                Subclasse de ``ValueError`` e ``RuntimeError``; com outra
+                pagina pedida ja baixada, vem dentro do ``ColetaParcialError``.
             ValidationError: Quando um filtro tem formato invalido.
 
         Returns:
@@ -143,7 +144,8 @@ class TJRRScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas do TJRR.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista do HTML bruto, uma string por página.
@@ -186,6 +188,9 @@ class TJRRScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por decisão.

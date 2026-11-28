@@ -16,8 +16,9 @@ import pandas as pd
 from tqdm import tqdm
 
 from juscraper.core.avisos import avisar
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.pagination import ConferenciaDePaginas
 
 _Pagina = TypeVar("_Pagina")
 # Início e fim inclusivos; ``None`` é o limite aberto da busca original.
@@ -45,9 +46,14 @@ class BuscaComTeto(Generic[_Pagina]):
             restrita à janela. As datas vão em ``AAAA-MM-DD``, com os dois
             limites inclusivos; ``None`` é o limite que quem chamou deixou
             aberto, e só aparece na busca original.
-        contar_resultados: Lê numa página o total de resultados da busca.
-        itens: A lista, mutável, dos resultados de uma página.
-        chave: O identificador estável de um resultado.
+        contar_resultados: Lê numa página o total de resultados da busca;
+            ``None`` quando a página não o traz (página de erro), e a coleta
+            levanta :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
+        itens: A lista, mutável, dos resultados de uma página; ``None`` quando
+            a página não é de resultados. Cada página baixada passa por
+            :class:`~juscraper.utils.pagination.ConferenciaDePaginas`.
+        chave: O identificador estável de um resultado; também confere que a
+            página não repete outra da mesma janela.
         parse: Transforma páginas em DataFrame, para o resultado parcial.
         sleep_time: Segundos de espera entre requisições.
     """
@@ -58,8 +64,8 @@ class BuscaComTeto(Generic[_Pagina]):
     por_pagina: int
     piso: date
     buscar: Callable[[str | None, str | None, int], _Pagina]
-    contar_resultados: Callable[[_Pagina], int]
-    itens: Callable[[_Pagina], list]
+    contar_resultados: Callable[[_Pagina], int | None]
+    itens: Callable[[_Pagina], list | None]
     chave: Callable[[Any], Hashable]
     parse: Callable[[list[_Pagina]], pd.DataFrame]
     sleep_time: float = 0.0
@@ -99,6 +105,10 @@ def baixar_dividindo_por_data(
       resultados dele, até o teto, com ``UserWarning``. Quando
       ``por_pagina`` não divide o teto, vale a última página inteira dentro
       dele (``busca.alcance``).
+    * Cada página baixada é conferida
+      (:class:`~juscraper.utils.pagination.ConferenciaDePaginas`): a que não é
+      de resultados (``busca.itens`` devolve ``None``), a que vem sem item
+      dentro do total da janela e a que repete outra da mesma janela levantam.
     * Com divisão, o item que já veio numa janela anterior (``busca.chave``
       igual) é retirado da página em que reaparece. A repetição dentro de uma
       mesma janela é do portal e fica como veio. O portal segue indexando
@@ -112,6 +122,10 @@ def baixar_dividindo_por_data(
             mensagem diz o intervalo que falta.
         RespostaInesperadaDaDivisaoError: Como causa do ``ColetaParcialError``,
             quando as janelas somam mais que o dobro do total da busca.
+        PaginaInesperadaError: Quando a primeira página de uma janela não traz
+            a contagem, ou nos casos de ``ConferenciaDePaginas.conferir``;
+            depois de a busca ter sido dividida, como causa do
+            ``ColetaParcialError``.
         Exception: A falha de ``busca.buscar``, como veio, quando a busca não
             foi dividida ou ainda não há página baixada.
     """
@@ -169,6 +183,14 @@ class _Coleta(Generic[_Pagina]):
         busca = self.busca
         primeira = self._pedir(janela, 1)
         total = busca.contar_resultados(primeira)
+        if total is None:
+            raise PaginaInesperadaError(
+                f"{busca.tribunal}: a primeira página da janela de {janela[0]} a {janela[1]} não traz a contagem "
+                "de resultados; a busca não pode ser dividida nem baixada sem estimar.",
+                tribunal=busca.tribunal,
+                etapa="contagem",
+                pagina=1,
+            )
         filhas = _janelas_filhas(busca, janela, total)
         if filhas and not self.dividiu:
             self.total_da_busca = total
@@ -187,10 +209,25 @@ class _Coleta(Generic[_Pagina]):
                     f"mais que o dobro dos {self.total_da_busca} da busca. O portal não está aplicando o filtro "
                     "de data como esperado, e a coleta foi interrompida."
                 )
+            conferencia = ConferenciaDePaginas(
+                busca.tribunal, n_pags=busca.paginas_ao_alcance(total), n_resultados=total
+            )
+            _conferir(busca, conferencia, 1, primeira)
             self.janelas.append([primeira])
             for pagina in _barra(busca, janela, total):
-                self.janelas[-1].append(self._pedir(janela, pagina))
+                conteudo = self._pedir(janela, pagina)
+                _conferir(busca, conferencia, pagina, conteudo)
+                self.janelas[-1].append(conteudo)
         return filhas
+
+
+def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, pagina: int, conteudo: _Pagina) -> None:
+    """Confere uma página da janela pelos itens e pelas chaves deles."""
+    itens = busca.itens(conteudo)
+    if itens is None:
+        conferencia.conferir(pagina, None)
+    else:
+        conferencia.conferir(pagina, len(itens), chaves=(busca.chave(item) for item in itens))
 
 
 def _hoje() -> date:
@@ -243,7 +280,8 @@ def _sem_repetidos(busca: BuscaComTeto[_Pagina], janelas: list[list[_Pagina]]) -
     vistas: set[Hashable] = set()
     todas: list[_Pagina] = []
     for paginas in janelas:
-        listas = [busca.itens(pagina) for pagina in paginas]
+        # Toda página baixada passou por ``_conferir``: a lista existe.
+        listas = [itens for pagina in paginas if (itens := busca.itens(pagina)) is not None]
         for lista in listas:
             lista[:] = [item for item in lista if busca.chave(item) not in vistas]
         vistas.update(busca.chave(item) for lista in listas for item in lista)

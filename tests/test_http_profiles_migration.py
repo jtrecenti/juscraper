@@ -72,7 +72,7 @@ def test_tjes_requisicao_usa_timeout_ajustado(mocker):
     scraper = TJESScraper(politica={"cjsg": {"timeout": 7}})
     response = requests.Response()
     response.status_code = 200
-    response._content = b'{"docs": [], "total_pages": 1}'  # noqa: SLF001  # resposta sintetica de transporte
+    response._content = b'{"docs": [], "total": 0, "total_pages": 0}'  # noqa: SLF001  # resposta sintetica
     response.headers["Content-Type"] = "application/json"
     request = mocker.patch.object(scraper.session, "request", return_value=response)
 
