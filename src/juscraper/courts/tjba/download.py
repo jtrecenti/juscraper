@@ -7,14 +7,7 @@ from functools import partial
 
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import (
-    baixar_paginas_pedidas,
-    contagem_json,
-    itens_json,
-    n_itens_json,
-    paginas_declaradas_json,
-    resolve_total_pages,
-)
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 from juscraper.utils.params import to_iso_date
 
 from .parse import cjsg_parse
@@ -124,22 +117,8 @@ def _chave_da_decisao(decisao: dict) -> tuple:
     )
 
 
-def _decisoes(pagina: dict) -> list | None:
-    """As decisões de uma página; ``None`` quando a resposta não traz a lista."""
-    return itens_json(pagina, "data", "filter", "decisoes")
-
-
-def _n_resultados(pagina: dict) -> int | None:
-    """O ``itemCount`` de uma página; ``None`` quando a resposta não o traz."""
-    return contagem_json(pagina, "data", "filter", "itemCount")
-
-
-def _n_decisoes(pagina: dict) -> int | None:
-    return n_itens_json(pagina, "data", "filter", "decisoes")
-
-
-def _chaves(pagina: dict) -> list[tuple]:
-    return [_chave_da_decisao(decisao) for decisao in _decisoes(pagina) or ()]
+# Onde a resposta traz a contagem, as decisões e a chave de cada uma.
+_RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "decisoes"), _chave_da_decisao)
 
 
 def cjsg_download(
@@ -236,8 +215,8 @@ def cjsg_download(
             por_pagina=items_per_page,
             piso=PISO_DATA_PUBLICACAO,
             buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
-            contar_resultados=_n_resultados,
-            itens=_decisoes,
+            contar_resultados=_RESPOSTA.n_resultados,
+            itens=_RESPOSTA.lista,
             chave=_chave_da_decisao,
             parse=cjsg_parse,
             sleep_time=sleep_time,
@@ -247,12 +226,11 @@ def cjsg_download(
         )
 
     def _n_pags(first: dict) -> int:
-        return resolve_total_pages(
-            _n_resultados(first),
+        return _RESPOSTA.n_pags(
+            first,
             resultados_por_pagina=items_per_page,
             totais_links=paginas_declaradas_json(first, "data", "filter", "pageCount"),
             tribunal="TJBA",
-            n_linhas=_n_decisoes(first),
         )
 
     return baixar_paginas_pedidas(
@@ -262,8 +240,8 @@ def cjsg_download(
         tribunal="TJBA",
         sleep_time=sleep_time,
         teto=MAX_RESULTS // items_per_page,
-        n_itens=_n_decisoes,
-        chaves=_chaves,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=_n_resultados,
+        contar_resultados=_RESPOSTA.n_resultados,
     )

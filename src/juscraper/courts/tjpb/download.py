@@ -2,14 +2,7 @@
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import (
-    baixar_paginas_pedidas,
-    contagem_json,
-    itens_json,
-    n_itens_json,
-    recusar_alem_do_teto,
-    resolve_total_pages,
-)
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, recusar_alem_do_teto
 
 BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 CLASSES_URL = f"{BASE_URL}/api/pje/classes/list"
@@ -21,6 +14,10 @@ RESULTS_PER_PAGE = 10
 # 1.000.000. Dentro do teto, a página além do total responde 200 com ``hits``
 # vazio e o ``total`` da busca.
 MAX_RESULTS = 10_000
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
 
 
 def fetch_csrf_token(request_fn: RequestFn) -> str:
@@ -105,12 +102,7 @@ def cjsg_download_manager(
             ``hits``, sem decisão ou com as decisões de outra.
     """
     def _n_pags(first: dict) -> int:
-        return resolve_total_pages(
-            contagem_json(first, "total"),
-            resultados_por_pagina=RESULTS_PER_PAGE,
-            tribunal="TJPB",
-            n_linhas=n_itens_json(first, "hits"),
-        )
+        return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJPB")
 
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
     teto = MAX_RESULTS // RESULTS_PER_PAGE
@@ -140,8 +132,8 @@ def cjsg_download_manager(
         tribunal="TJPB",
         sleep_time=sleep_time,
         teto=teto,
-        n_itens=lambda pagina: n_itens_json(pagina, "hits"),
-        chaves=lambda pagina: [hit.get("_id") for hit in itens_json(pagina, "hits") or ()],
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=lambda first: contagem_json(first, "total"),
+        contar_resultados=_RESPOSTA.n_resultados,
     )

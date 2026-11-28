@@ -2,17 +2,15 @@
 Functions for downloading specific to TJDFT
 """
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import (
-    baixar_paginas_pedidas,
-    contagem_json,
-    itens_json,
-    n_itens_json,
-    resolve_total_pages,
-)
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
 
 BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 # Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
 MAX_TAMANHO_PAGINA = 40
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("hits", "value"), ("registros",), "uuid")
 
 
 def build_cjsg_payload(
@@ -108,22 +106,17 @@ def cjsg_download(
         resp = request_fn("POST", base_url, json=payload, headers=headers, perfil="cjsg")
         return resp.json()
 
-    def _n_pags(data):
-        return resolve_total_pages(
-            contagem_json(data, "hits", "value"),
-            resultados_por_pagina=quantidade_por_pagina,
-            tribunal="TJDFT",
-            n_linhas=n_itens_json(data, "registros"),
-        )
+    def _n_pags(data: dict) -> int:
+        return _RESPOSTA.n_pags(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
 
     pages = baixar_paginas_pedidas(
         paginas,
         _fetch_page,
         _n_pags,
         tribunal="TJDFT",
-        n_itens=lambda data: n_itens_json(data, "registros"),
-        chaves=lambda data: [registro.get("uuid") for registro in itens_json(data, "registros") or ()],
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
         itens="registros",
-        contar_resultados=lambda data: contagem_json(data, "hits", "value"),
+        contar_resultados=_RESPOSTA.n_resultados,
     )
     return [registro for data in pages for registro in data["registros"]]

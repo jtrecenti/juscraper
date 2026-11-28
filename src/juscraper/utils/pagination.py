@@ -245,10 +245,62 @@ def itens_json(dados: object, *caminho: str | int) -> list | None:
     return valor if isinstance(valor, list) else None
 
 
-def n_itens_json(dados: object, *caminho: str | int) -> int | None:
-    """Quantos itens tem a lista no ``caminho`` (:func:`itens_json`); ``None`` sem ela."""
-    itens = itens_json(dados, *caminho)
-    return None if itens is None else len(itens)
+@dataclass(frozen=True)
+class RespostaJson:
+    """Onde a resposta JSON de um portal traz a contagem e os itens: os ganchos de :func:`baixar_paginas_pedidas`.
+
+    Declarada uma vez no módulo do tribunal, como :class:`PaginaEsperada`
+    (``_RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")``),
+    para que contagem, itens e chaves saiam dos mesmos caminhos no total de
+    páginas e na conferência de cada página::
+
+        baixar_paginas_pedidas(
+            paginas, buscar, partial(_RESPOSTA.n_pags, resultados_por_pagina=10, tribunal="TJXX"),
+            tribunal="TJXX", n_itens=_RESPOSTA.n_itens, chaves=_RESPOSTA.chaves,
+            contar_resultados=_RESPOSTA.n_resultados,
+        )
+
+    Attributes:
+        total: Caminho da contagem de resultados (:func:`contagem_json`).
+        itens: Caminho da lista de itens (:func:`itens_json`).
+        chave: Campo do identificador de cada item (lido com ``.get``) ou a
+            função que o calcula.
+    """
+
+    total: tuple[str | int, ...]
+    itens: tuple[str | int, ...]
+    chave: str | Callable[[Any], Hashable]
+
+    def n_resultados(self, dados: object) -> int | None:
+        """A contagem de resultados; ``None`` sem ela."""
+        return contagem_json(dados, *self.total)
+
+    def lista(self, dados: object) -> list | None:
+        """A lista de itens; ``None`` sem ela."""
+        return itens_json(dados, *self.itens)
+
+    def n_itens(self, dados: object) -> int | None:
+        """Quantos itens tem a página; ``None`` sem a lista."""
+        itens = self.lista(dados)
+        return None if itens is None else len(itens)
+
+    def chaves(self, dados: object) -> list[Hashable]:
+        """Os identificadores dos itens (só chamado na página com a lista, ver :func:`baixar_paginas_pedidas`)."""
+        chave = self.chave
+        ler = chave if callable(chave) else (lambda item: item.get(chave))
+        return [ler(item) for item in self.lista(dados) or ()]
+
+    def n_pags(
+        self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()
+    ) -> int:
+        """O total de páginas pela contagem, conferido com os itens da página (:func:`resolve_total_pages`)."""
+        return resolve_total_pages(
+            self.n_resultados(dados),
+            resultados_por_pagina=resultados_por_pagina,
+            totais_links=totais_links,
+            tribunal=tribunal,
+            n_linhas=self.n_itens(dados),
+        )
 
 
 _SEM_VALOR = object()

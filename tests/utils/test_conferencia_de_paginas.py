@@ -15,11 +15,11 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     PaginaEsperada,
+    RespostaJson,
     baixar_paginas_pedidas,
     contagem_json,
     exigir_pagina,
     itens_json,
-    n_itens_json,
     paginas_declaradas_json,
     resolve_total_pages,
     selecao_de_paginas,
@@ -72,9 +72,22 @@ def test_contagem_json_devolve_none_sem_inteiro(dados, caminho):
         ({"hits": []}, ("hits", "hits"), None),  # passo que não é objeto
     ],
 )
-def test_itens_json_e_n_itens_json(dados, caminho, esperado):
+def test_itens_json_e_resposta_json(dados, caminho, esperado):
     assert itens_json(dados, *caminho) == esperado
-    assert n_itens_json(dados, *caminho) == (None if esperado is None else len(esperado))
+    assert RespostaJson(("total",), caminho, "id").n_itens(dados) == (None if esperado is None else len(esperado))
+
+
+def test_resposta_json_le_contagem_itens_e_chaves_dos_mesmos_caminhos():
+    resposta = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
+    dados = {"hits": {"total": 25, "hits": [{"_id": "a"}, {"_id": "b"}, {}]}}
+
+    assert resposta.n_resultados(dados) == 25
+    assert resposta.n_itens(dados) == 3
+    assert resposta.chaves(dados) == ["a", "b", None]
+    assert resposta.n_pags(dados, resultados_por_pagina=10, tribunal="TJXX") == 3
+    assert RespostaJson(("t",), ("i",), lambda item: item["n"] * 2).chaves({"i": [{"n": 1}]}) == [2]
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+        resposta.n_pags({"hits": {"hits": []}}, resultados_por_pagina=10, tribunal="TJXX")
 
 
 def test_contagem_json_ausente_faz_resolve_total_pages_levantar():

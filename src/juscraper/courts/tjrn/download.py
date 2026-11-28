@@ -1,18 +1,16 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import (
-    baixar_paginas_pedidas,
-    contagem_json,
-    itens_json,
-    n_itens_json,
-    resolve_total_pages,
-)
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
 
 from ...schemas import BuscarEm
 
 BASE_URL = "https://jurisprudencia.tjrn.jus.br/api/pesquisar"
 RESULTS_PER_PAGE = 10
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
 
 
 def build_cjsg_payload(
@@ -100,12 +98,7 @@ def cjsg_download_manager(
         return data
 
     def _n_pags(first: dict) -> int:
-        return resolve_total_pages(
-            contagem_json(first, "hits", "total"),
-            resultados_por_pagina=RESULTS_PER_PAGE,
-            tribunal="TJRN",
-            n_linhas=n_itens_json(first, "hits", "hits"),
-        )
+        return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
 
     return baixar_paginas_pedidas(
         paginas,
@@ -113,8 +106,8 @@ def cjsg_download_manager(
         _n_pags,
         tribunal="TJRN",
         sleep_time=sleep_time,
-        n_itens=lambda pagina: n_itens_json(pagina, "hits", "hits"),
-        chaves=lambda pagina: [hit.get("_id") for hit in itens_json(pagina, "hits", "hits") or ()],
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=lambda first: contagem_json(first, "hits", "total"),
+        contar_resultados=_RESPOSTA.n_resultados,
     )

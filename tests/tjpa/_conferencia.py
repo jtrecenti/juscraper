@@ -1,11 +1,10 @@
 """Casos de TJPA no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-from juscraper.courts.tjpa.download import cjsg_download_manager
-from tests._conferencia import CasoDeConferencia, json_do_sample, responder, sem_chave
+from juscraper.courts.tjpa.download import _RESPOSTA, cjsg_download_manager
+from tests._conferencia import CasoDeConferencia, casos_json, json_do_sample, responder
 
 _PAGINA_1 = "cjsg/results_normal_page_01.json"
-_PAGINA_2 = "cjsg/results_normal_page_02.json"
 
 
 def _baixar(*respostas, paginas):
@@ -13,18 +12,7 @@ def _baixar(*respostas, paginas):
 
 
 CASOS = (
-    CasoDeConferencia(
-        "sem data.totalElements",
-        json_do_sample("tjpa", _PAGINA_1),
-        sem_chave("data", "totalElements"),
-        lambda pagina_1: _baixar(pagina_1, paginas=[1]),
-    ),
-    CasoDeConferencia(
-        "página 2 sem a lista data.content",
-        json_do_sample("tjpa", _PAGINA_2),
-        sem_chave("data", "content"),
-        lambda pagina_2: _baixar(json_do_sample("tjpa", _PAGINA_1)(), pagina_2, paginas=[1, 2]),
-    ),
+    *casos_json("tjpa", _RESPOSTA, _baixar),
     CasoDeConferencia(
         "data.totalPages diferente da conta pelo totalElements",
         json_do_sample("tjpa", _PAGINA_1),

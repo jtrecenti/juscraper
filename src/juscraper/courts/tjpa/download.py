@@ -6,14 +6,7 @@ import json
 import requests
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import (
-    baixar_paginas_pedidas,
-    contagem_json,
-    itens_json,
-    n_itens_json,
-    paginas_declaradas_json,
-    resolve_total_pages,
-)
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
@@ -27,6 +20,10 @@ CJSG_HEADERS = {
     "Referer": SITE_URL + "/",
     "Origin": SITE_URL,
 }
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 
 def build_cjsg_payload(
@@ -139,12 +136,11 @@ def cjsg_download_manager(
 
     def _n_pags(first: dict) -> int:
         # ``totalElements`` já vem cortado no limite técnico de 10.000 do BFF.
-        return resolve_total_pages(
-            contagem_json(first, "data", "totalElements"),
+        return _RESPOSTA.n_pags(
+            first,
             resultados_por_pagina=kwargs.get("size", RESULTS_PER_PAGE),
             totais_links=paginas_declaradas_json(first, "data", "totalPages"),
             tribunal="TJPA",
-            n_linhas=n_itens_json(first, "data", "content"),
         )
 
     # O BFF responde a uma página além do total com a última, sem erro; por
@@ -155,8 +151,8 @@ def cjsg_download_manager(
         _n_pags,
         tribunal="TJPA",
         sleep_time=sleep_time,
-        n_itens=lambda pagina: n_itens_json(pagina, "data", "content"),
-        chaves=lambda pagina: [item.get("id") for item in itens_json(pagina, "data", "content") or ()],
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=lambda first: contagem_json(first, "data", "totalElements"),
+        contar_resultados=_RESPOSTA.n_resultados,
     )

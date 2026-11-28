@@ -15,7 +15,6 @@ entradas sem mexer no mesmo arquivo.
 """
 from __future__ import annotations
 
-import copy
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,6 +22,7 @@ from typing import Any, cast
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
+from juscraper.utils.pagination import RespostaJson
 from tests._helpers import load_sample, load_sample_bytes
 
 
@@ -108,7 +108,6 @@ def sem_chave(*caminho: str | int) -> Callable[[Any], Any]:
     """Mutação que apaga a última chave do ``caminho`` no JSON (a contagem ou a lista de itens)."""
 
     def mutar(dados: Any) -> Any:
-        dados = copy.deepcopy(dados)
         alvo = dados
         for passo in caminho[:-1]:
             alvo = alvo[passo]
@@ -116,6 +115,32 @@ def sem_chave(*caminho: str | int) -> Callable[[Any], Any]:
         return dados
 
     return mutar
+
+
+def casos_json(
+    sigla: str, resposta: RespostaJson, baixar: Callable[..., object]
+) -> tuple[CasoDeConferencia, CasoDeConferencia]:
+    """Os dois casos de um portal JSON paginado: a página 1 sem a contagem e a página 2 sem a lista de itens.
+
+    Os caminhos saem de ``resposta``, o ``_RESPOSTA`` do módulo de download, e
+    os samples são ``cjsg/results_normal_page_01.json`` e ``_02.json``.
+    ``baixar(*respostas, paginas=)`` roda o download com ``responder(*respostas)``.
+    """
+    pagina_1 = json_do_sample(sigla, "cjsg/results_normal_page_01.json")
+    return (
+        CasoDeConferencia(
+            f"sem {'.'.join(map(str, resposta.total))}",
+            pagina_1,
+            sem_chave(*resposta.total),
+            lambda resposta_1: baixar(resposta_1, paginas=[1]),
+        ),
+        CasoDeConferencia(
+            f"página 2 sem a lista {'.'.join(map(str, resposta.itens))}",
+            json_do_sample(sigla, "cjsg/results_normal_page_02.json"),
+            sem_chave(*resposta.itens),
+            lambda resposta_2: baixar(pagina_1(), resposta_2, paginas=[1, 2]),
+        ),
+    )
 
 
 def trocar(antes: str | bytes, depois: str | bytes) -> Callable[[Any], Any]:

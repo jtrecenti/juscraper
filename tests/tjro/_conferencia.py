@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from functools import partial
 
-from juscraper.courts.tjro.download import cjsg_download_manager
-from tests._conferencia import CasoDeConferencia, json_do_sample, responder, sem_chave
+from juscraper.courts.tjro.download import _RESPOSTA, cjsg_download_manager
+from tests._conferencia import CasoDeConferencia, casos_json, json_do_sample, responder, sem_chave
 
 _PAGINA_1 = "cjsg/results_normal_page_01.json"
 _PAGINA_2 = "cjsg/results_normal_page_02.json"
@@ -24,18 +24,7 @@ def _dividida_em_duas_paginas(pagina_2):
 
 
 CASOS = (
-    CasoDeConferencia(
-        "sem hits.total",
-        json_do_sample("tjro", _PAGINA_1),
-        sem_chave("hits", "total"),
-        partial(_baixar, paginas=[1]),
-    ),
-    CasoDeConferencia(
-        "página 2 sem a lista hits.hits",
-        json_do_sample("tjro", _PAGINA_2),
-        sem_chave("hits", "hits"),
-        lambda pagina_2: _baixar(json_do_sample("tjro", _PAGINA_1)(), pagina_2, paginas=[1, 2]),
-    ),
+    *casos_json("tjro", _RESPOSTA, _baixar),
     CasoDeConferencia(
         "divisão por data: sem hits.total",
         json_do_sample("tjro", "cjsg/no_results.json"),
@@ -45,7 +34,7 @@ CASOS = (
     CasoDeConferencia(
         "divisão por data: página 2 sem a lista hits.hits",
         json_do_sample("tjro", _PAGINA_2),
-        sem_chave("hits", "hits"),
+        sem_chave(*_RESPOSTA.itens),
         _dividida_em_duas_paginas,
     ),
 )

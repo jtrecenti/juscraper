@@ -2,14 +2,7 @@
 from typing import Final, get_args
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import (
-    baixar_paginas_pedidas,
-    contagem_json,
-    itens_json,
-    n_itens_json,
-    paginas_declaradas_json,
-    resolve_total_pages,
-)
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .schemas import CoreCJSG
 
@@ -28,6 +21,10 @@ DEFAULT_CORE: Final = "pje2g"
 CJSG_CORES = frozenset(get_args(CoreCJSG))
 CJPG_CORE = "pje1g"
 DEFAULT_PER_PAGE = 20
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 
 def _build_params(
@@ -128,12 +125,11 @@ def cjsg_download(
         return resp.json()
 
     def _n_pags(first: dict) -> int:
-        return resolve_total_pages(
-            contagem_json(first, "total"),
+        return _RESPOSTA.n_pags(
+            first,
             resultados_por_pagina=per_page,
             totais_links=paginas_declaradas_json(first, "total_pages"),
             tribunal="TJES",
-            n_linhas=n_itens_json(first, "docs"),
         )
 
     return baixar_paginas_pedidas(
@@ -142,8 +138,8 @@ def cjsg_download(
         _n_pags,
         tribunal="TJES",
         sleep_time=sleep_time,
-        n_itens=lambda pagina: n_itens_json(pagina, "docs"),
-        chaves=lambda pagina: [doc.get("id") for doc in itens_json(pagina, "docs") or ()],
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
         itens="documentos",
-        contar_resultados=lambda first: contagem_json(first, "total"),
+        contar_resultados=_RESPOSTA.n_resultados,
     )

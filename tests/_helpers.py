@@ -100,7 +100,7 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
 # TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA) e, nos HTML, o trecho antes do
 # id de cada documento (TJSC, TJPI e STM).
 _CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash"})
-_ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)(\d+|[0-9a-f]+)')
+_ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)([0-9a-f]+)')
 
 
 def _marcar_ids(dados: Any, pagina: int) -> Any:

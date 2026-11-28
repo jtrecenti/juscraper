@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from functools import partial
 
-from juscraper.courts.tjba.download import cjsg_download
-from tests._conferencia import CasoDeConferencia, json_do_sample, responder, sem_chave
+from juscraper.courts.tjba.download import _RESPOSTA, cjsg_download
+from tests._conferencia import CasoDeConferencia, casos_json, json_do_sample, responder, sem_chave
 
 _PAGINA_1 = "cjsg/results_normal_page_01.json"
 _PAGINA_2 = "cjsg/results_normal_page_02.json"
@@ -28,12 +28,7 @@ def _com_page_count_quintuplicado(dados):
 
 
 CASOS = (
-    CasoDeConferencia(
-        "sem itemCount",
-        json_do_sample("tjba", _PAGINA_1),
-        sem_chave("data", "filter", "itemCount"),
-        partial(_baixar, paginas=[1]),
-    ),
+    *casos_json("tjba", _RESPOSTA, _baixar),
     CasoDeConferencia(
         "pageCount diferente da conta pelo itemCount",
         json_do_sample("tjba", _PAGINA_1),
@@ -41,21 +36,15 @@ CASOS = (
         partial(_baixar, paginas=[1]),
     ),
     CasoDeConferencia(
-        "página 2 sem a lista de decisões",
-        json_do_sample("tjba", _PAGINA_2),
-        sem_chave("data", "filter", "decisoes"),
-        lambda pagina_2: _baixar(json_do_sample("tjba", _PAGINA_1)(), pagina_2, paginas=[1, 2]),
-    ),
-    CasoDeConferencia(
         "divisão por data: sem itemCount",
         json_do_sample("tjba", "cjsg/no_results.json"),
-        sem_chave("data", "filter", "itemCount"),
+        sem_chave(*_RESPOSTA.total),
         partial(_baixar, paginas=None, auto_chunk=True),
     ),
     CasoDeConferencia(
         "divisão por data: página 2 sem a lista de decisões",
         json_do_sample("tjba", _PAGINA_2),
-        sem_chave("data", "filter", "decisoes"),
+        sem_chave(*_RESPOSTA.itens),
         _dividida_em_duas_paginas,
     ),
 )

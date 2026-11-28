@@ -3,13 +3,7 @@ from datetime import datetime
 
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import (
-    baixar_paginas_pedidas,
-    contagem_json,
-    itens_json,
-    n_itens_json,
-    resolve_total_pages,
-)
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, contagem_json, resolve_total_pages
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR
 
 from .parse import cjsg_parse_manager
@@ -97,12 +91,8 @@ def _total(pagina: dict) -> int | None:
     return contagem_json(pagina, "hits", "total", "value")
 
 
-def _hits(pagina: dict) -> list | None:
-    return itens_json(pagina, "hits", "hits")
-
-
-def _n_hits(pagina: dict) -> int | None:
-    return n_itens_json(pagina, "hits", "hits")
+# Onde a resposta traz as decisões e o id de cada uma; a contagem tem duas formas, lidas por ``_total``.
+_RESPOSTA = RespostaJson(("hits", "total", "value"), ("hits", "hits"), "_id")
 
 
 def cjsg_download_manager(
@@ -146,7 +136,7 @@ def cjsg_download_manager(
 
     def _n_pags(first: dict) -> int:
         return resolve_total_pages(
-            _total(first), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRO", n_linhas=_n_hits(first)
+            _total(first), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRO", n_linhas=_RESPOSTA.n_itens(first)
         )
 
     if paginas is None and auto_chunk:
@@ -160,7 +150,7 @@ def cjsg_download_manager(
                 pagina, data_julgamento_inicio=inicio or "", data_julgamento_fim=fim or ""
             ),
             contar_resultados=_total,
-            itens=_hits,
+            itens=_RESPOSTA.lista,
             chave=lambda hit: hit["_id"],
             parse=cjsg_parse_manager,
             sleep_time=sleep_time,
@@ -176,8 +166,8 @@ def cjsg_download_manager(
         tribunal="TJRO",
         sleep_time=sleep_time,
         teto=MAX_RESULTS // RESULTS_PER_PAGE,
-        n_itens=_n_hits,
-        chaves=lambda pagina: [hit.get("_id") for hit in _hits(pagina) or ()],
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
         itens="decisões",
         contar_resultados=_total,
     )

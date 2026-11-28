@@ -131,8 +131,6 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
     )
 
 
-# Caminho da lista de decisões nos portais com teto.
-_ITENS_COM_TETO = {"tjba": ("data", "filter", "decisoes"), "tjpb": ("hits",), "tjro": ("hits", "hits")}
 
 
 def _registrar_alem_do_total(tribunal: str) -> None:
@@ -142,7 +140,7 @@ def _registrar_alem_do_total(tribunal: str) -> None:
     dentro do total sem decisões levantaria pela conferência.
     """
     dados = json.loads(_sample(tribunal, "alem_do_total"))
-    *caminho, campo = _ITENS_COM_TETO[tribunal]
+    *caminho, campo = MODULOS_COM_TETO[tribunal]._RESPOSTA.itens  # noqa: SLF001 - caminho declarado no download
     destino, origem = dados, json.loads(_sample(tribunal, "results_normal_page_02"))
     for chave in caminho:
         destino, origem = destino[chave], origem[chave]
