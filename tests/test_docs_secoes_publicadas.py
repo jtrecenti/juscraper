@@ -24,8 +24,8 @@ exige a exceção em ``Raises:``. Além do stub, fica de fora o ``*_download``
 com método principal, onde a exceção está documentada.
 
 Todo método principal publicado (fora stub, ``*_download`` e ``*_parse``, que
-remetem a ele) traz uma seção ``Examples: Exemplo`` com uma chamada pública
-válida; ``test_metodo_principal_publicado_tem_exemplo`` reprova a falta.
+remetem a ele) traz uma seção ``Examples:``;
+``test_metodo_principal_publicado_tem_exemplo`` reprova a falta.
 """
 
 import textwrap
@@ -173,7 +173,7 @@ class Raspador:
 '''
 
 
-def test_amostra_aponta_parametro_e_retorno_que_faltam():
+def test_amostra_aponta_o_que_falta():
     funcoes = _funcoes(AMOSTRA)
     assert args_faltando(funcoes["cjsg"]) == []
     assert not falta_returns(funcoes["cjsg"])

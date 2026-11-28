@@ -41,6 +41,7 @@ from .download import (
     STATUS_SEM_REGISTRO,
     USER_AGENT,
     ProcessoAusenteError,
+    buscar_conteudo,
     confirmador_de_ausencia,
     e_status,
     fetch_contar,
@@ -55,14 +56,13 @@ from .download import (
     levantar_parcial_da_pesquisa,
 )
 from .linhas import (
-    _buscar_conteudo,
-    _Conteudos,
-    _linha_cpopg_vazia,
-    _linha_documentos,
-    _linha_processo,
-    _linha_sem_conteudo,
-    _ordenar_colunas,
-    _sem_arquivo,
+    Conteudos,
+    linha_cpopg_vazia,
+    linha_documentos,
+    linha_processo,
+    linha_sem_conteudo,
+    ordenar_colunas,
+    sem_arquivo,
 )
 from .params import _to_query_params
 from .parse import (
@@ -284,7 +284,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_antes_do_sso(erro_sso, falhas, _ITEM_CONSULTA)
             raise
         avisar_falhas(falhas, origem, _ITEM_CONSULTA)
-        return _ordenar_colunas(rows)
+        return ordenar_colunas(rows)
 
     def _consultar_processo(
         self,
@@ -403,9 +403,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             lambda detalhes, cnj: (
                 [build_processo_row(det, cnj) for det in detalhes]
                 if detalhes
-                else [_linha_cpopg_vazia(cnj, "Nao encontrado")]
+                else [linha_cpopg_vazia(cnj, "Nao encontrado")]
             ),
-            lambda cnj: _linha_cpopg_vazia(cnj, STATUS_CONSULTA_FALHA),
+            lambda cnj: linha_cpopg_vazia(cnj, STATUS_CONSULTA_FALHA),
         )
 
     def documentos(self, id_cnj: str | list[str]) -> pd.DataFrame:
@@ -435,7 +435,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             self._normalize_cnj_input(id_cnj),
             fetch_processo_documentos,
             build_documento_rows,
-            _linha_documentos,
+            linha_documentos,
         )
 
     def movimentos(self, id_cnj: str | list[str]) -> pd.DataFrame:
@@ -463,7 +463,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             self._normalize_cnj_input(id_cnj),
             fetch_processo_movimentos,
             build_movimento_rows,
-            _linha_processo,
+            linha_processo,
         )
 
     def partes(self, id_cnj: str | list[str]) -> pd.DataFrame:
@@ -491,7 +491,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             self._normalize_cnj_input(id_cnj),
             fetch_processo_partes,
             build_parte_rows,
-            _linha_processo,
+            linha_processo,
         )
 
     def pesquisa(
@@ -819,7 +819,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             raise
         base_df = inp.base_df
         max_docs_per_process = inp.max_docs_per_process
-        conteudos = _Conteudos(texto=inp.with_text, binario=inp.with_binary)
+        conteudos = Conteudos(texto=inp.with_text, binario=inp.with_binary)
         if not conteudos.texto and not conteudos.binario:
             raise ValueError(
                 "Pelo menos um de 'with_text' ou 'with_binary' deve ser True."
@@ -850,7 +850,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         grupo: pd.DataFrame,
         processo: object,
         max_docs_per_process: int | None,
-        conteudos: _Conteudos,
+        conteudos: Conteudos,
         falhas: list[str],
     ) -> list[dict[str, Any]]:
         """Baixa os documentos de um processo ate o limite de linhas devolvidas.
@@ -872,7 +872,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         self,
         doc_row: pd.Series,
         processo: object,
-        conteudos: _Conteudos,
+        conteudos: Conteudos,
         falhas: list[str],
     ) -> dict[str, Any] | None:
         """Baixa os conteúdos selecionados para uma linha de documento.
@@ -894,13 +894,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                     numero_processo,
                 )
             return None
-        if _sem_arquivo(row):
-            return _linha_sem_conteudo(row, conteudos)
+        if sem_arquivo(row):
+            return linha_sem_conteudo(row, conteudos)
         cnj_clean = clean_cnj(str(numero_processo))
         descricao = f"processo {numero_processo}, documento {id_documento}"
         motivo_texto = motivo_binario = None
         if conteudos.texto:
-            raw, motivo_texto = _buscar_conteudo(
+            raw, motivo_texto = buscar_conteudo(
                 fetch_documento_texto, self._request_with_retry, cnj_clean, str(id_documento), self.BASE_URL,
             )
             if motivo_texto is not None:
@@ -908,7 +908,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             row["texto"] = clean_document_text(raw)
             row["_raw_texto"] = raw
         if conteudos.binario:
-            row["binario"], motivo_binario = _buscar_conteudo(
+            row["binario"], motivo_binario = buscar_conteudo(
                 fetch_documento_binario, self._request_with_retry, cnj_clean, str(id_documento), self.BASE_URL,
             )
             if motivo_binario is not None:

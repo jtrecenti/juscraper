@@ -25,7 +25,7 @@ import pandas as pd
 import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido
+from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
 
 logger = logging.getLogger(__name__)
@@ -380,3 +380,23 @@ def fetch_contar(
     if total is None:
         raise _forma_invalida(response)
     return total
+
+
+def buscar_conteudo(
+    buscar: Callable[..., Any],
+    request_fn: RequestFn,
+    cnj_limpo: str,
+    id_documento: str,
+    base_url: str,
+) -> tuple[Any, str | None]:
+    """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
+
+    O 401 propaga (ver ``e_token_invalido``). Uma resposta 200 com corpo vazio
+    chega como ``""`` ou ``b""`` e não é falha.
+    """
+    try:
+        return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
+    except EXCECOES_DE_FALHA_POR_LINHA as exc:
+        if e_token_invalido(exc):
+            raise
+        return None, motivo_falha(exc)

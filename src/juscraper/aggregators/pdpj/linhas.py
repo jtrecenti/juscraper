@@ -1,36 +1,17 @@
-"""Linhas do DataFrame do PDPJ fora do caminho feliz: falha por processo e documento sem conteúdo."""
+"""Linhas do DataFrame do PDPJ fora do caminho feliz: falha por processo e documento sem conteúdo.
+
+Só o :mod:`juscraper.aggregators.pdpj.client` as usa; ficam aqui para o cliente
+caber no limite de linhas do pylint.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 import pandas as pd
 
-from ...core.failures import COLUNA_MOTIVO_FALHA, EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
-from ...core.http import RequestFn
-
-
-def _buscar_conteudo(
-    buscar: Callable[..., Any],
-    request_fn: RequestFn,
-    cnj_limpo: str,
-    id_documento: str,
-    base_url: str,
-) -> tuple[Any, str | None]:
-    """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
-
-    O 401 propaga (ver ``e_token_invalido``). Uma resposta 200 com corpo vazio
-    chega como ``""`` ou ``b""`` e não é falha.
-    """
-    try:
-        return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
-    except EXCECOES_DE_FALHA_POR_LINHA as exc:
-        if e_token_invalido(exc):
-            raise
-        return None, motivo_falha(exc)
-
+from ...core.failures import COLUNA_MOTIVO_FALHA
 
 _COLUNAS_CPOPG_VAZIA = (
     "numero_processo",
@@ -43,17 +24,17 @@ _COLUNAS_CPOPG_VAZIA = (
 )
 
 
-def _linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
+def linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
     """Linha de ``cpopg`` sem tramitacao: processo ausente ou consulta que falhou."""
     return {"processo": cnj, **dict.fromkeys(_COLUNAS_CPOPG_VAZIA), "status_consulta": status_consulta}
 
 
-def _linha_processo(cnj: str) -> dict[str, Any]:
+def linha_processo(cnj: str) -> dict[str, Any]:
     """Linha de falha de movimentos e partes: so o processo, o motivo entra depois."""
     return {"processo": cnj}
 
 
-def _sem_arquivo(row: dict[str, Any]) -> bool:
+def sem_arquivo(row: dict[str, Any]) -> bool:
     """Diz se a linha declara que o documento não tem arquivo no data lake.
 
     A API omite ``arquivo`` no documento sem conteúdo e responde 404 ao pedido
@@ -65,14 +46,14 @@ def _sem_arquivo(row: dict[str, Any]) -> bool:
 
 
 @dataclass(frozen=True)
-class _Conteudos:
+class Conteudos:
     """Conteúdos que :meth:`PdpjScraper.download_documents` baixa de cada documento."""
 
     texto: bool
     binario: bool
 
 
-def _linha_sem_conteudo(row: dict[str, Any], conteudos: _Conteudos) -> dict[str, Any]:
+def linha_sem_conteudo(row: dict[str, Any], conteudos: Conteudos) -> dict[str, Any]:
     """Linha do documento sem arquivo: as colunas pedidas vazias e sem motivo de falha."""
     if conteudos.texto:
         row["texto"] = row["_raw_texto"] = None
@@ -82,7 +63,7 @@ def _linha_sem_conteudo(row: dict[str, Any], conteudos: _Conteudos) -> dict[str,
     return row
 
 
-def _ordenar_colunas(rows: list[dict[str, Any]]) -> pd.DataFrame:
+def ordenar_colunas(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """DataFrame com as colunas das linhas de sucesso primeiro e o motivo por último.
 
     O pandas ordena as colunas pela chegada, e a linha de falha tem menos
@@ -103,7 +84,7 @@ def _ordenar_colunas(rows: list[dict[str, Any]]) -> pd.DataFrame:
     return df[ordem]
 
 
-def _linha_documentos(cnj: str) -> dict[str, Any]:
+def linha_documentos(cnj: str) -> dict[str, Any]:
     """Linha de falha de :meth:`PdpjScraper.documentos`.
 
     Leva ``id_documento`` vazio para que o DataFrame continue aceito por
