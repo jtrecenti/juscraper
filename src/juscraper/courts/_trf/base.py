@@ -45,6 +45,7 @@ from .download import (
     DOCUMENTOS,
     MOVIMENTACOES,
     FormFieldIds,
+    SessaoExpiradaError,
     build_search_payload,
     ca_da_busca,
     com_paginas_extras,
@@ -127,7 +128,8 @@ class TRFConsultaScraper(HTTPScraper):
             sleep_time=sleep_time,
             **kwargs,
         )
-        self._field_ids: FormFieldIds | None = None  # cached after first form fetch
+        # Ids do formulário da sessão atual; ``None`` pede um novo GET do formulário.
+        self._field_ids: FormFieldIds | None = None
 
     def _configure_session(self, session) -> None:
         """Send a browser-realistic header set (overrides the juscraper UA).
@@ -159,7 +161,11 @@ class TRFConsultaScraper(HTTPScraper):
     # --- internal helpers -----------------------------------------------
 
     def _ensure_field_ids(self) -> FormFieldIds:
-        """Fetch the form once per session and memoize the auto-generated IDs."""
+        """Fetch the form once per session and memoize the auto-generated IDs.
+
+        O ``GET`` do formulário é também o que abre a sessão do PJe; com
+        ``_field_ids`` em ``None``, ele é refeito (ver :meth:`_fetch_one`).
+        """
         if self._field_ids is None:
             form_html = fetch_form(self, self.BASE_URL)
             self._field_ids = extract_form_field_ids(form_html, self.CLASSE_FIELD_NAME, self.TRIBUNAL_NAME)
@@ -190,11 +196,29 @@ class TRFConsultaScraper(HTTPScraper):
         remaining pages.
 
         Cada resposta é conferida antes de ser lida: a página de erro com
-        HTTP 200, o redirecionamento para o login e a contagem de linhas que
-        não bate com o paginador levantam
+        HTTP 200 e a contagem de linhas que não bate com o paginador levantam
         :class:`~juscraper.core.exceptions.PaginaInesperadaError`, que
         :meth:`cpopg` registra como ``resposta_inesperada``.
+
+        A sessão do PJe expira num lote longo, e a busca ou uma página do
+        paginador volta como o redirecionamento para o login
+        (:class:`~juscraper.courts._trf.download.SessaoExpiradaError`). Aí a
+        sessão é renovada com um novo ``GET`` do formulário e o CNJ é
+        tentado uma vez mais; se a sessão voltar expirada, o erro propaga e
+        o CNJ sai ``resposta_inesperada``. Sem a renovação, todos os CNJs
+        seguintes do lote sairiam assim.
         """
+        try:
+            return self._fetch_one_na_sessao(id_cnj_clean)
+        except SessaoExpiradaError as exc:
+            logger.info("%s Renovando a sessão e tentando %s de novo.", exc, id_cnj_clean)
+            self._field_ids = None
+            if self.sleep_time:
+                time.sleep(self.sleep_time)
+            return self._fetch_one_na_sessao(id_cnj_clean)
+
+    def _fetch_one_na_sessao(self, id_cnj_clean: str) -> str | None:
+        """Busca, detalhe e páginas extras de um CNJ na sessão atual (abre a sessão se preciso)."""
         ids = self._ensure_field_ids()
         classe_fields = self._classe_payload_fields(ids)
         payload = build_search_payload(format_cnj(id_cnj_clean), ids, classe_fields)

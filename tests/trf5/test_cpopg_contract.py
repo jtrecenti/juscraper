@@ -354,6 +354,17 @@ def _registrar_ate_o_detalhe(detalhe: str) -> None:
     )
 
 
+def _pedidos() -> list[str]:
+    """``(método, etapa)`` de cada pedido enviado: ``formulario``, ``busca``, ``detalhe`` ou ``pagina``."""
+    etapas = {
+        ("GET", LIST_URL): "formulario",
+        ("POST", LIST_URL): "busca",
+        ("GET", DETAIL_URL): "detalhe",
+        ("POST", DETAIL_URL): "pagina",
+    }
+    return [etapas[(str(c.request.method), str(c.request.url).split("?")[0])] for c in responses.calls]
+
+
 def _motivo_do_cpopg(cnj: str) -> str | None:
     with pytest.warns(UserWarning, match="resposta_inesperada"):
         df = jus.scraper("trf5", sleep_time=0).cpopg(cnj)
@@ -364,17 +375,42 @@ def _motivo_do_cpopg(cnj: str) -> str | None:
 
 @responses.activate
 def test_cpopg_busca_com_sessao_expirada_nao_vira_processo_ausente() -> None:
-    """O redirecionamento Ajax para o login, com HTTP 200, sai ``resposta_inesperada``.
+    """O redirecionamento para o login sai ``resposta_inesperada`` se a sessão renovada também expira.
 
     Antes, a busca sem token ``ca`` era lida como processo ausente da
-    consulta pública, com ``motivo_falha`` ``None``.
+    consulta pública, com ``motivo_falha`` ``None``. A sessão é renovada uma
+    vez só por CNJ: um formulário novo e uma segunda busca, sem terceira.
     """
     responses.add(
         responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
     )
     responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_sessao_expirada.html"))
     assert _motivo_do_cpopg("00584573120254058000") == "resposta_inesperada"
-    assert not any("DetalheProcesso" in url for url in urls_enviadas())
+    assert _pedidos() == ["formulario", "busca", "formulario", "busca"]
+
+
+@responses.activate
+def test_cpopg_renova_a_sessao_expirada_na_busca_e_o_lote_segue() -> None:
+    """A busca que volta como o redirecionamento para o login renova a sessão, e o CNJ e os seguintes saem lidos.
+
+    Antes, o raspador guardava os ids do formulário da primeira sessão e não a
+    reabria: expirada a sessão no meio do lote, todos os CNJs seguintes saíam
+    ``resposta_inesperada``.
+    """
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_sessao_expirada.html"))
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
+    )
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(["00584573120254058000", "00584573120254058000"])
+
+    assert list(df["motivo_falha"]) == [None, None]
+    assert list(df["processo"]) == ["0058457-31.2025.4.05.8000"] * 2
+    assert _pedidos() == ["formulario", "busca", "formulario", "busca", "detalhe", "busca", "detalhe"]
 
 
 @responses.activate
@@ -417,3 +453,23 @@ def test_cpopg_pagina_2_com_sessao_expirada_nao_vira_detalhe_menor() -> None:
     _registrar_ate_o_detalhe("detail_paginated.html")
     responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
     assert _motivo_do_cpopg(CNJ_PAGINADO) == "resposta_inesperada"
+    assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
+
+
+@responses.activate
+def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
+    """A página 2 que volta como o redirecionamento para o login renova a sessão e refaz o CNJ desde a busca."""
+    _registrar_ate_o_detalhe("detail_paginated.html")
+    responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
+    responses.add(
+        responses.POST,
+        DETAIL_URL,
+        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
+        content_type="text/xml;charset=UTF-8",
+    )
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO)
+
+    assert df.iloc[0]["motivo_falha"] is None
+    assert len(df.iloc[0]["movimentacoes"]) == 24
+    assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2

@@ -31,14 +31,14 @@ from juscraper.courts._trf.download import (
     DETAIL_PATH,
     LISTVIEW_PATH,
     MOVIMENTACOES,
-    extract_movs_pagination,
+    SessaoExpiradaError,
+    conferir,
     fetch_detail,
     fetch_movs_page,
-    pagina_da_tabela,
+    paginacao_da_tabela,
     submit_search,
 )
 from juscraper.courts.trf5.client import TRF5Scraper
-from juscraper.utils.pagination import exigir_pagina
 
 from ._util import dump, respostas_da_sessao, respostas_do_cpopg, rotas, samples_dir_for
 
@@ -103,12 +103,17 @@ def capturar_consulta() -> dict[str, bytes]:
     return arquivos
 
 
-def _resposta_recusada(scraper: TRF5Scraper, nome: str, chamar: Callable[[], object]) -> bytes:
-    """A resposta que ``chamar`` recebe, que o raspador precisa recusar com ``PaginaInesperadaError``."""
+def _resposta_recusada(
+    scraper: TRF5Scraper,
+    nome: str,
+    chamar: Callable[[], object],
+    erro: type[PaginaInesperadaError] = PaginaInesperadaError,
+) -> bytes:
+    """A resposta que ``chamar`` recebe, que o raspador precisa recusar com ``erro``."""
     with respostas_da_sessao(scraper.session) as respostas:
         try:
             chamar()
-        except PaginaInesperadaError:
+        except erro:
             pass
         else:
             raise RuntimeError(f"[trf5] {nome}: o raspador aceitou a resposta, que devia ser recusada")
@@ -125,13 +130,16 @@ def capturar_paginas_de_erro(detail_paginated: str) -> dict[str, bytes]:
     payload = dict(parse_qsl(str(respostas[-1].request.body)))
     # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
     sem_sessao = TRF5Scraper(sleep_time=0.5)
-    paginador = extract_movs_pagination(detail_paginated, "TRF5")
+    paginacao = paginacao_da_tabela(detail_paginated, MOVIMENTACOES, "TRF5")
+    paginador = paginacao.paginador if paginacao else None
     if paginador is None:
         raise RuntimeError(f"[trf5] {PAGINATED_CNJ}: o detalhe veio sem o paginador das movimentações")
-    pagina_2 = pagina_da_tabela(MOVIMENTACOES, "TRF5")
     return {
         "search_sessao_expirada.html": _resposta_recusada(
-            sem_sessao, "busca sem sessão", lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, payload)
+            sem_sessao,
+            "busca sem sessão",
+            lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, payload),
+            SessaoExpiradaError,
         ),
         "detail_acesso_negado.html": _resposta_recusada(
             com_sessao,
@@ -141,9 +149,12 @@ def capturar_paginas_de_erro(detail_paginated: str) -> dict[str, bytes]:
         "movs_page_sessao_expirada.html": _resposta_recusada(
             sem_sessao,
             "página 2 sem sessão",
-            lambda: exigir_pagina(
-                fetch_movs_page(sem_sessao, sem_sessao.BASE_URL, paginador, 2, CA_INEXISTENTE), pagina_2
+            lambda: conferir(
+                fetch_movs_page(sem_sessao, sem_sessao.BASE_URL, paginador, 2, CA_INEXISTENTE),
+                MOVIMENTACOES.pagina,
+                "TRF5",
             ),
+            SessaoExpiradaError,
         ),
     }
 
