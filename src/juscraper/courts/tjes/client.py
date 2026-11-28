@@ -230,7 +230,7 @@ class TJESScraper(HTTPScraper):
 
     # --- cjpg (first instance / 1o grau) ---
 
-    def _cjpg_download_internal(self, pesquisa, paginas, kwargs, *, tamanho_pagina) -> list:
+    def _cjpg_download_internal(self, pesquisa, paginas, kwargs, *, tamanho_pagina) -> list[dict]:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
         relator = resolve_deprecated_alias(
             kwargs, "magistrado", "relator", kwargs.pop("relator", None)
