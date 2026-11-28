@@ -64,7 +64,7 @@ def cjsg_download(
     data_julgamento_fim=None,
     data_publicacao_inicio=None,
     data_publicacao_fim=None,
-):
+) -> list[dict]:
     """
     Downloads raw results from the TJDFT jurisprudence search.
     Returns a list of raw results (JSON).
@@ -95,7 +95,7 @@ def cjsg_download(
             {"campo": "dataPublicacao", "valor": f"entre {data_publicacao_inicio} e {data_publicacao_fim}"}
         )
 
-    def _fetch_page(pagina):
+    def _fetch_page(pagina: int) -> dict:
         payload = build_cjsg_payload(
             query,
             pagina - 1,
@@ -106,7 +106,8 @@ def cjsg_download(
             termos_acessorios=termos_acessorios,
         )
         resp = request_fn("POST", base_url, json=payload, headers=headers, perfil="cjsg")
-        return resp.json()
+        data: dict = resp.json()
+        return data
 
     def _n_pags(data: dict) -> int:
         return _RESPOSTA.n_pags(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
@@ -125,6 +126,6 @@ def cjsg_download(
     return _registros(pages)
 
 
-def _registros(pages: list[dict]) -> list:
+def _registros(pages: list[dict]) -> list[dict]:
     """Os registros das respostas da API, na ordem das páginas."""
     return [registro for data in pages for registro in data.get("registros", [])]

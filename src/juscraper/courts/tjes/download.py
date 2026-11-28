@@ -1,5 +1,5 @@
 """Downloads raw results from the TJES jurisprudence search."""
-from typing import Final, get_args
+from typing import Any, Final, get_args
 
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
@@ -42,7 +42,7 @@ def _build_params(
     jurisdicao,
     assunto,
     ordenacao,
-):
+) -> dict[str, Any]:
     """Build the query-string parameters for the search endpoint."""
     params = {
         "core": core,
@@ -117,13 +117,14 @@ def cjsg_download(
         "ordenacao": ordenacao,
     }
 
-    def _get_page(pagina):
+    def _get_page(pagina: int) -> dict:
         params = _build_params(pagina=pagina, **common)
         # O perfil cjsg exige JSON: o backend Solr do TJES devolve esporadicamente 200 com
         # corpo vazio; _request_with_retry retenta e, persistindo, levanta
         # InvalidJSONResponseError com contexto em vez de JSONDecodeError opaco (#275).
         resp = request_fn("GET", url, params=params, perfil="cjsg")
-        return resp.json()
+        data: dict = resp.json()
+        return data
 
     def _n_pags(first: dict) -> int:
         return _RESPOSTA.n_pags(

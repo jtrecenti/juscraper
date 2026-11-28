@@ -127,7 +127,7 @@ def cjsg_download_manager(
             dentro do total vem sem a lista ``hits.hits``, sem decisão ou com
             as decisões de outra.
     """
-    def _get_page(pagina_1based, **datas):
+    def _get_page(pagina_1based: int, **datas: str) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = build_cjsg_payload(pesquisa, offset=offset, **{**kwargs, **datas})
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")

@@ -1,7 +1,7 @@
 """Scraper for the Tribunal de Justica da Paraiba (TJPB)."""
 from collections.abc import Mapping
 from datetime import date, datetime
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -46,7 +46,7 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio, raw_fim) -> pd.DataFr
     return df[mask].reset_index(drop=True)
 
 
-def _first_present(kwargs: dict, *keys: str):
+def _first_present(kwargs: dict[str, object], *keys: str) -> object:
     """Retorna o primeiro valor cuja key esta em ``kwargs`` (mesmo que vazio).
 
     Distinto de ``or`` chain: trata ``""`` como valor explicito do usuario
@@ -75,7 +75,7 @@ class TJPBScraper(HTTPScraper):
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
         super().__init__("TJPB", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJPB.
 
         Raises:
@@ -83,7 +83,7 @@ class TJPBScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPB.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPB.
 
         Raises:
