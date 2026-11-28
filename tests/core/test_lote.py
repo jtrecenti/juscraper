@@ -63,3 +63,20 @@ def test_gravar_arquivo_levanta_erro_de_gravacao_com_o_errno_original(tmp_path):
     assert str(info.value) == str(info.value.__cause__)
     assert info.value.errno == info.value.__cause__.errno
     assert not (tmp_path / "a.tmp").exists()
+
+
+def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recwarn):
+    # O cjsg/cjpg sem resultado devolve ``pd.DataFrame()``, de forma (0, 0).
+    pedidos: list[int] = []
+
+    df = baixar_em_lote(pd.DataFrame(), _baixar({}, pedidos), LOTE, "Raspador.baixar")
+
+    assert df.empty
+    assert list(df.columns) == ["caminho", "motivo_falha"]
+    assert pedidos == []
+    assert not recwarn.list
+
+
+def test_tabela_vazia_com_colunas_mas_sem_a_exigida_continua_levantando():
+    with pytest.raises(ValueError, match=r"tabela sem as colunas \['codigo'\]"):
+        baixar_em_lote(pd.DataFrame(columns=["outra"]), _baixar({}, []), LOTE, "Raspador.baixar")

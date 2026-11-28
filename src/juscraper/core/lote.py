@@ -101,13 +101,15 @@ def baixar_em_lote(
         metodo: Nome qualificado do método público, para o aviso.
 
     Raises:
-        ValueError: ``tabela`` sem alguma das ``lote.colunas``.
+        ValueError: ``tabela`` com colunas, mas sem alguma das ``lote.colunas``.
 
     Returns:
         As linhas de ``tabela`` com as duas colunas; as falhas saem também num único ``UserWarning`` ao fim.
+            A tabela de forma ``(0, 0)``, como a do cjsg/cjpg sem resultado, sai só com as duas colunas,
+            sem pedido nem aviso.
     """
     faltando = set(lote.colunas) - set(tabela.columns)
-    if faltando:
+    if faltando and tabela.shape != (0, 0):
         raise ValueError(f"{lote.origem} sem as colunas {sorted(faltando)}.")
 
     def baixar_linha(linha: object) -> _Download:
