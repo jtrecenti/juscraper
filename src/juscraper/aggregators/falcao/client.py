@@ -76,7 +76,7 @@ _PESQUISA = PaginaEsperada(
     "pesquisa",
     eh_pagina_de_documentos,
     descricao="uma página da busca (JSON com 'documentos')",
-    motivo="o backend devolveu outro objeto, como um envelope de erro",
+    motivo="o backend devolveu outro objeto, como um envelope de erro, ou um corpo que não é JSON",
 )
 
 
@@ -247,6 +247,11 @@ class FalcaoScraper(HTTPScraper):
                 de outra página da coleta. A página reprovada não fica
                 gravada: a retomada com checkpoint a requisita de novo.
                 Herda de ``ValueError``.
+            InvalidJSONResponseError: Quando uma resposta 200 continua sem
+                corpo JSON (página do CloudFront, manutenção) depois das
+                tentativas do perfil ``listagem``. Com ``politica`` que
+                desliga ``expect_json``, o mesmo corpo levanta
+                ``PaginaInesperadaError``, com a página e a URL.
             BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
                 requisição.
             requests.HTTPError: Quando o backend bloqueia o IP por excesso
@@ -528,8 +533,8 @@ class FalcaoScraper(HTTPScraper):
         resp = self._request_with_retry(
             "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
         )
-        dados: dict = exigir_pagina(resp.json(), _PESQUISA, pagina=pagina, url=resp.url)
-        return dados
+        # Reconhecida por ``eh_pagina_de_documentos``: um objeto JSON com a lista ``documentos``.
+        return cast(dict, exigir_pagina(_corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
 
     @staticmethod
     def _validar_input(pesquisa: str | None, paginas_norm, kwargs: dict, metodo: str) -> InputListarDecisoesFalcao:
@@ -622,6 +627,18 @@ class FalcaoScraper(HTTPScraper):
     def _total_paginas(total: int, tamanho_pagina: int) -> int:
         alcancavel = min(total, _MAX_RESULTADOS)
         return max(1, math.ceil(alcancavel / tamanho_pagina))
+
+
+def _corpo_json(resp: requests.Response) -> object:
+    """O corpo JSON decodificado; ``None`` quando não é JSON, para a conferência levantar com página e URL.
+
+    O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``);
+    isto cobre a política que desliga essa retentativa.
+    """
+    try:
+        return resp.json()
+    except ValueError:
+        return None
 
 
 def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao: str, gravadas: set[int]) -> None:
