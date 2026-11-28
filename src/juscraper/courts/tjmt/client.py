@@ -13,7 +13,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
-from .parse import CJSG_COLUMNS, cjsg_parse, coerce_tjmt_date_columns
+from .parse import cjsg_parse, cjsg_tabela
 from .schemas import InputCJSGTJMT, TipoConsulta
 
 
@@ -145,7 +145,8 @@ class TJMTScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
 
-        Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Na primeira
+        Delega para :meth:`cjsg_download` e
+        :func:`~juscraper.courts.tjmt.parse.cjsg_tabela`. Na primeira
         busca de cada instância, lê a configuração pública do portal (URL da
         API e token) nos scripts de ``jurisprudencia.tjmt.jus.br`` e a
         reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou
@@ -277,7 +278,4 @@ class TJMTScraper(HTTPScraper):
             classe=classe,
             **kwargs,
         )
-        dados = self.cjsg_parse(brutos, tipo_consulta=tipo_consulta)
-        df = pd.DataFrame(dados, columns=CJSG_COLUMNS)
-        coerce_tjmt_date_columns(df)
-        return df
+        return cjsg_tabela(brutos, tipo_consulta=tipo_consulta)

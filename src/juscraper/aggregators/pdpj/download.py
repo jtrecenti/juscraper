@@ -21,9 +21,10 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any, TypeVar
 
+import pandas as pd
 import requests
 
-from ...core.exceptions import InvalidJSONResponseError
+from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido
 from ...core.http import RequestFn
 
@@ -220,6 +221,25 @@ def fetch_documento_binario_url(
     url = f"{base_url}/processos/{numero_processo}/documentos/{id_documento}/binario-url"
     response = request_fn("GET", url, perfil=PERFIL_DOCUMENTO)
     return response.text.strip().strip('"')
+
+
+def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
+    """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
+
+    Sem linhas, volta sem levantar, e quem chamou relança ``exc``. O cursor não
+    conhece o total, e a página que falhou pode ser de passagem: a mensagem diz
+    só de onde faltam as pedidas.
+
+    Raises:
+        ColetaParcialError: Com ``rows``, que vão no ``resultado``.
+    """
+    if rows:
+        raise ColetaParcialError(
+            f"PDPJ: a página {pagina} da pesquisa falhou ({exc!r}), e a busca parou. As {len(rows)} linha(s) "
+            f"lidas antes estão no atributo .resultado do erro; faltam as pedidas da {pagina} em diante.",
+            resultado=pd.DataFrame(rows),
+            falhas=[(None, None, exc)],
+        ) from exc
 
 
 def fetch_pesquisa(

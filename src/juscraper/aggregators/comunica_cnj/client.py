@@ -177,6 +177,16 @@ class ComunicaCNJScraper(HTTPScraper):
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
         respostas = baixar_paginas_pedidas(
-            inp.paginas_normalizadas, _buscar, _total_paginas, tribunal="ComunicaCNJ", sleep_time=self.sleep_time
+            inp.paginas_normalizadas,
+            _buscar,
+            _total_paginas,
+            tribunal="ComunicaCNJ",
+            ler_parcial=_comunicacoes,
+            sleep_time=self.sleep_time,
         )
-        return pd.DataFrame([item for resp in respostas for item in parse_items(resp)])
+        return _comunicacoes(respostas)
+
+
+def _comunicacoes(respostas: list[requests.Response]) -> pd.DataFrame:
+    """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas."""
+    return pd.DataFrame([item for resp in respostas for item in parse_items(resp)])

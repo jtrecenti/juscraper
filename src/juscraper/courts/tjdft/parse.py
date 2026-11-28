@@ -1,7 +1,9 @@
 """
 Functions for parsing specific to TJDFT
 """
-from juscraper.core.parse_utils import normalizar_texto
+import pandas as pd
+
+from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
 # vem: ``codigoClasseCnj``, por exemplo, e o codigo da classe, nao o nome que
@@ -26,3 +28,13 @@ def cjsg_parse(resultados_brutos):
         }
         for item in resultados_brutos
     ]
+
+
+def cjsg_tabela(registros: list) -> pd.DataFrame:
+    """O DataFrame do ``cjsg``: :func:`cjsg_parse` com as datas convertidas.
+
+    A data fica em UTC de propósito: é a que o filtro ``data_*`` da API usa.
+    """
+    df = pd.DataFrame(cjsg_parse(registros))
+    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="ISO8601")
+    return df

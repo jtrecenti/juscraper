@@ -8,13 +8,12 @@ from typing import Any, ClassVar
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns
 from juscraper.schemas import BuscarEm
 from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar_em
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
 from .download import cjsg_download
-from .parse import cjsg_parse
+from .parse import cjsg_parse, cjsg_tabela
 from .schemas import InputCJSGTJDFT
 
 #: ``buscar_em`` mais o ``bool`` de ``inteiro_teor`` (convertido, com aviso) e ``None`` (default do schema).
@@ -212,9 +211,4 @@ class TJDFTScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJDFT`: fonte dos filtros aceitos.
         """
-        brutos = self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-        dados = self.cjsg_parse(brutos)
-        df = pd.DataFrame(dados)
-        # Data em UTC de proposito: e a que o filtro ``data_*`` da API usa.
-        coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="ISO8601")
-        return df
+        return cjsg_tabela(self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs))
