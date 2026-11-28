@@ -291,25 +291,28 @@ def test_docstring_declares_schema_types(
     )
 
 
-def _pares_download() -> list[tuple[str, str, str]]:
-    """Pares ``*_download`` públicos cujo método principal recebe ``**kwargs``.
+def _metodos_publicos_com_sufixo(sufixo: str):
+    """``(módulo, nome da classe, classe, método)`` de cada método público terminado em ``sufixo``.
 
-    Percorre os módulos do pacote e devolve ``(módulo, classe, método)`` só
-    para o método definido na própria classe: o herdado já é coberto pela
-    classe que o define.
+    Percorre os módulos do pacote e devolve só o método definido na própria
+    classe: o herdado já é coberto pela classe que o define.
     """
-    pares = set()
     for mod in modulos():
         for class_name, klass in vars(mod).items():
             if not inspect.isclass(klass) or klass.__module__ != mod.__name__:
                 continue
             for name, attr in vars(klass).items():
-                if name.startswith("_") or not name.endswith("_download") or not callable(attr):
-                    continue
-                principal = getattr(klass, name.removesuffix("_download"), None)
-                if principal is not None and aceita_kwargs(principal):
-                    pares.add((mod.__name__, class_name, name))
-    return sorted(pares)
+                if not name.startswith("_") and name.endswith(sufixo) and callable(attr):
+                    yield mod.__name__, class_name, klass, name
+
+
+def _pares_download() -> list[tuple[str, str, str]]:
+    """Pares ``*_download`` públicos cujo método principal recebe ``**kwargs``: ``(módulo, classe, método)``."""
+    return sorted({
+        (modulo, class_name, name)
+        for modulo, class_name, klass, name in _metodos_publicos_com_sufixo("_download")
+        if (principal := getattr(klass, name.removesuffix("_download"), None)) is not None and aceita_kwargs(principal)
+    })
 
 
 # Pares que remetem ao método principal via ``:meth:``, achados no pacote.
@@ -340,33 +343,35 @@ def _texto_corrido(method) -> str:
 def test_download_docstring_references_toplevel(
     module_path, class_name, download_method, toplevel_method,
 ):
-    """Exige a frase de remissão ao principal, como no CONTRIBUTING.md."""
+    """Exige a frase de remissão ao principal, como no CONTRIBUTING.md.
+
+    A frase diz que a lista completa de parâmetros e aliases está no
+    principal; só vale quando ela existe lá (seção ``Aliases deprecados:`` ou
+    bullets de filtros em ``**kwargs``). O ``cpopg_download`` dos PJe, cujo
+    principal não tem nenhuma das duas e cujos ``download_pecas`` e
+    ``diretorio`` o download recusa, documenta os próprios parâmetros e só
+    precisa citar o principal com ``:meth:``.
+    """
     mod = importlib.import_module(module_path)
-    method = getattr(getattr(mod, class_name), download_method)
-    frase = FRASE_DE_REMISSAO.format(principal=toplevel_method)
-    assert frase in _texto_corrido(method), (
-        f"{class_name}.{download_method} deve remeter ao principal com a frase\n  {frase}\n"
+    klass = getattr(mod, class_name)
+    method = getattr(klass, download_method)
+    doc_principal = inspect.getdoc(getattr(klass, toplevel_method)) or ""
+    tem_lista = "\nAliases deprecados:\n" in doc_principal or bool(docstring_bullets(doc_principal))
+    esperado = FRASE_DE_REMISSAO.format(principal=toplevel_method) if tem_lista else f":meth:`{toplevel_method}`"
+    assert esperado in _texto_corrido(method), (
+        f"{class_name}.{download_method} deve remeter ao principal com\n  {esperado}\n"
         "em vez de duplicar bullets ou usar outra redação.\n"
         "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download."
     )
 
 
 def _pares_parse() -> list[tuple[str, str, str]]:
-    """``(módulo, classe, método)`` de cada ``*_parse`` público com ``*_download`` irmão na classe.
-
-    Como em :func:`_pares_download`, só o método definido na própria classe.
-    """
-    pares = set()
-    for mod in modulos():
-        for class_name, klass in vars(mod).items():
-            if not inspect.isclass(klass) or klass.__module__ != mod.__name__:
-                continue
-            for name, attr in vars(klass).items():
-                if name.startswith("_") or not name.endswith("_parse") or not callable(attr):
-                    continue
-                if callable(getattr(klass, name.removesuffix("_parse") + "_download", None)):
-                    pares.add((mod.__name__, class_name, name))
-    return sorted(pares)
+    """``(módulo, classe, método)`` de cada ``*_parse`` público com ``*_download`` irmão na classe."""
+    return sorted({
+        (modulo, class_name, name)
+        for modulo, class_name, klass, name in _metodos_publicos_com_sufixo("_parse")
+        if callable(getattr(klass, name.removesuffix("_parse") + "_download", None))
+    })
 
 
 @pytest.mark.parametrize(

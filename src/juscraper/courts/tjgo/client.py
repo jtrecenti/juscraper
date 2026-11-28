@@ -118,7 +118,7 @@ class TJGOScraper(HTTPScraper):
             raw_pages: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
-            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return _cjsg_parse(raw_pages)
 

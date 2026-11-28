@@ -117,7 +117,7 @@ class TJPAScraper(HTTPScraper):
             resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
-            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 

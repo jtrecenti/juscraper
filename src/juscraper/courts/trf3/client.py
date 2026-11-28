@@ -392,9 +392,8 @@ class TRF3Scraper(HTTPScraper):
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
         """Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cpopg`; veja lá a
-        lista completa. Não baixa peças: ``download_pecas=True`` ou um
-        ``diretorio`` levantam ``TypeError``.
+        Aceita os argumentos de :meth:`cpopg`, mas não baixa peças:
+        ``download_pecas=True`` ou um ``diretorio`` levantam ``TypeError``.
         Devolve uma lista alinhada à entrada: um
         dicionário por processo (chaves ``busca``, ``dados`` e uma por recurso
         paginado) ou ``None`` para o CNJ que a consulta pública não devolveu
@@ -533,9 +532,9 @@ class TRF3Scraper(HTTPScraper):
         """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
 
         Mesmo retorno e mesmos avisos de :meth:`cpopg_download`, consultando a
-        aplicação de 2º grau. Aceita os mesmos parâmetros e aliases deprecados de
-        :meth:`cposg`; veja lá a lista completa. Não baixa peças:
-        ``download_pecas=True`` ou um ``diretorio`` levantam ``TypeError``.
+        aplicação de 2º grau. Os argumentos são os de :meth:`cposg`, mas não
+        baixa peças: ``download_pecas=True`` ou um ``diretorio`` levantam
+        ``TypeError``.
 
         Returns:
             Lista alinhada à entrada, com o dicionário de envelopes JSON de

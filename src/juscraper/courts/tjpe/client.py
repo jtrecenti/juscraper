@@ -48,9 +48,7 @@ class TJPEScraper(HTTPScraper):
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None]:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cpopg`; veja lá a
-        lista completa. Delega a
-        :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_download`,
+        Delega a :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_download`,
         na mesma sessão de :meth:`cpopg`, inclusive o cookie do AWS WAF obtido
         quando o desafio aparece. Não baixa as peças: ``download_pecas=True``
         ou um ``diretorio`` levantam ``TypeError``; para elas, usar

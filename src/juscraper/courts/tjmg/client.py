@@ -149,7 +149,7 @@ class TJMGScraper(HTTPScraper):
             raw_pages: Páginas devolvidas por :meth:`cjsg_download`.
 
         Returns:
-            Uma linha por acórdão, com as colunas descritas em :meth:`cjsg`.
+            Uma linha por acórdão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return _cjsg_parse(raw_pages)
 
@@ -270,8 +270,7 @@ class TJMGScraper(HTTPScraper):
     def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict]:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cposg`; veja lá a
-        lista completa. Lá também estão os formatos de número aceitos e o
+        Veja :meth:`cposg` para os formatos de numero aceitos e o
         ``UserWarning`` emitido quando alguma consulta falha; aqui a falha
         aparece como ``None`` no HTML correspondente.
 

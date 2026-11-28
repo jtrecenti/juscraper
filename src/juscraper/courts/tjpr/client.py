@@ -68,22 +68,6 @@ class TJPRScraper(HTTPScraper):
         Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
         lista completa.
 
-        Args:
-            pesquisa: Search term. ``termo`` is accepted as deprecated alias.
-            paginas: Pages to download (1-based).
-                int: paginas=3 downloads pages 1-3.
-                range: range(1, 4) downloads pages 1-3.
-                None: downloads all available pages.
-            data_julgamento_inicio: Início do intervalo
-                de julgamento, nos formatos aceitos por :meth:`cjsg`.
-            data_julgamento_fim: Fim do intervalo de
-                julgamento.
-            data_publicacao_inicio: Início do intervalo
-                de publicação.
-            data_publicacao_fim: Fim do intervalo de
-                publicação.
-            **kwargs: Aliases deprecados de :meth:`cjsg`.
-
         Returns:
             Os HTMLs das páginas baixadas, um por página, que
                 :meth:`cjsg_parse` lê.

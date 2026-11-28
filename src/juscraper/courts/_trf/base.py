@@ -270,8 +270,7 @@ class TRFConsultaScraper(HTTPScraper):
     ) -> list[str | None]:
         """Baixa o HTML do detalhe de cada ``id_cnj``.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cpopg`; veja lá a
-        lista completa. Falhas individuais não interrompem o lote; um bloqueio anti-bot
+        Falhas individuais não interrompem o lote; um bloqueio anti-bot
         encerra o lote e os CNJs restantes saem ``None``. As falhas entram num
         único ``UserWarning`` ao fim; :meth:`cpopg` traz o motivo de cada uma
         em ``motivo_falha``. Não baixa as peças: ``download_pecas=True`` ou um
