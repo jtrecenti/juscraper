@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
+from .parse import eh_pagina_de_documentos, parse_total
 
 MANIFESTO = "manifest.json"
 
@@ -59,18 +60,24 @@ def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> int | None:
 
 
 def _tem_documentos(arquivo: Path) -> bool:
+    """A página gravada traz a lista ``documentos`` e a contagem ``quantidadeTotal``.
+
+    Sem a contagem, a resposta foi gravada para diagnóstico e reprovada
+    (``PaginaInesperadaError``): não é página concluída.
+    """
     try:
         dados = json.loads(arquivo.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return isinstance(dados, dict) and isinstance(dados.get("documentos"), list)
+    return eh_pagina_de_documentos(dados) and parse_total(dados) is not None
 
 
 def _paginas_gravadas(diretorio: Path, colecao: str) -> set[int]:
     """Números (1-based) das páginas concluídas do checkpoint.
 
-    Resposta gravada sem a lista ``documentos`` (envelope de erro) não conta:
-    a retomada a requisita de novo, em vez de deixar um buraco no resultado.
+    Resposta gravada sem a lista ``documentos`` (envelope de erro) ou sem a
+    contagem não conta: a retomada a requisita de novo, em vez de deixar um
+    buraco no resultado.
     """
     gravadas = set()
     for arquivo in diretorio.glob(f"{colecao}_*.json"):
