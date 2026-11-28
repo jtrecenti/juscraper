@@ -203,7 +203,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjam.client.TJAMScraper.cjsg_parse">cjsg_parse</a></td>
-<td>Parse downloaded <code>cjsg</code> HTML files into a <code>pd.DataFrame</code>.</td>
+<td>Lê os arquivos HTML baixados por <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjam.client.TJAMScraper.listar_assuntos">listar_assuntos</a></td>
@@ -420,15 +420,55 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjam.client.TJAMScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjam.client.TJAMScraper.cjsg_parse">cjsg_parse</h3>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjam.client.TJAMScraper.cjsg_parse(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Parse downloaded <code>cjsg</code> HTML files into a <code>pd.DataFrame</code>.</p>
+<p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg_download"><code>cjsg_download</code></a>.</p>
+<section id="parameters-2" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>path</td>
+<td><code>str</code></td>
+<td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-2" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-2">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>Uma linha por acórdão; vazio quando nenhum arquivo pôde ser lido.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjam.client.TJAMScraper.listar_assuntos" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjam.client.TJAMScraper.listar_assuntos">listar_assuntos</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjam.client.TJAMScraper.listar_assuntos(grau<span class="op">=</span><span class="st">'2'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista os assuntos disponiveis para filtrar.</p>
 <p>Baixa a arvore de assuntos do eSAJ para descobrir os IDs aceitos pelo filtro <code>assunto</code> de <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a> (e <code>assunto</code> de <code>cjpg</code> no TJSP e no TJMS).</p>
-<section id="parameters-2" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
+<section id="parameters-3" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -467,8 +507,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="returns-2" class="level4 doc-section doc-section-returns">
-<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-2">Returns</h4>
+<section id="returns-3" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-3">Returns</h4>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 5%">
@@ -497,8 +537,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjam.client.TJAMScraper.listar_classes(grau<span class="op">=</span><span class="st">'2'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista as classes processuais disponiveis para filtrar.</p>
 <p>Baixa a arvore de classes do eSAJ para descobrir os IDs aceitos pelo filtro <code>classe</code> de <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a> (e <code>classe</code> de <code>cjpg</code> no TJSP e no TJMS).</p>
-<section id="parameters-3" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
+<section id="parameters-4" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -537,8 +577,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="returns-3" class="level4 doc-section doc-section-returns">
-<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-3">Returns</h4>
+<section id="returns-4" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-4">Returns</h4>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 4%">
@@ -574,8 +614,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.tjam.client.TJAMScraper.listar_orgaos(grau<span class="op">=</span><span class="st">'2'</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista os orgaos julgadores (secoes) de segundo grau.</p>
 <p>Baixa a arvore de secoes do eSAJ para descobrir os IDs aceitos pelo filtro <code>orgao_julgador</code> de <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a>. So existe no segundo grau.</p>
-<section id="parameters-4" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
+<section id="parameters-5" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -614,8 +654,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="returns-4" class="level4 doc-section doc-section-returns">
-<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-4">Returns</h4>
+<section id="returns-5" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-5">Returns</h4>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 8%">

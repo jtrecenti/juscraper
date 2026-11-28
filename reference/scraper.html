@@ -155,6 +155,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#juscraper.scraper" id="toc-juscraper.scraper" class="nav-link active" data-scroll-target="#juscraper.scraper">scraper</a>
   <ul class="collapse">
+  <li><a href="#parameters" id="toc-parameters" class="nav-link" data-scroll-target="#parameters">Parameters</a></li>
+  <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#raises" id="toc-raises" class="nav-link" data-scroll-target="#raises">Raises</a></li>
   <li><a href="#exemplo" id="toc-exemplo" class="nav-link" data-scroll-target="#exemplo">Exemplo</a></li>
   </ul></li>
   </ul>
@@ -169,7 +172,83 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.scraper" class="level1">
 <h1>scraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>scraper(sigla, <span class="op">*</span>args, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Factory that returns the correct scraper.</p>
+<p>Devolve o raspador do tribunal ou agregador indicado pela sigla.</p>
+<section id="parameters" class="level2 doc-section doc-section-parameters">
+<h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>sigla</td>
+<td><code>str</code></td>
+<td>Sigla do tribunal ou agregador, como <code>"tjsp"</code> ou <code>"datajud"</code>; maiúsculas e minúsculas são equivalentes.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>*args</td>
+<td><code>Any</code></td>
+<td>Repassados ao construtor do raspador.</td>
+<td><code>()</code></td>
+</tr>
+<tr class="odd">
+<td>**kwargs</td>
+<td><code>Any</code></td>
+<td>Repassados ao construtor do raspador, como <code>politica</code>; os aceitos variam de raspador para raspador.</td>
+<td><code>{}</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns" class="level2 doc-section doc-section-returns">
+<h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>Any</code></td>
+<td>Uma instância do raspador da sigla, como <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper"><code>TJSPScraper</code></a> para <code>"tjsp"</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises" class="level2 doc-section doc-section-raises">
+<h2 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando a sigla não corresponde a nenhum raspador.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando o construtor do raspador não aceita um dos argumentos repassados.</td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="exemplo" class="level2 doc-section doc-section-exemplo">
 <h2 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h2>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>

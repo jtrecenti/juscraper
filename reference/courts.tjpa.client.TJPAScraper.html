@@ -197,7 +197,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpa.client.TJPAScraper.cjsg_parse">cjsg_parse</a></td>
-<td>Extracts relevant data from the raw results returned by TJPA.</td>
+<td>Lê as respostas brutas baixadas por <a href="../reference/courts.tjpa.client.TJPAScraper.html#juscraper.courts.tjpa.client.TJPAScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjpa.client.TJPAScraper.cpopg">cpopg</a></td>
@@ -429,7 +429,47 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjpa.client.TJPAScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpa.client.TJPAScraper.cjsg_parse">cjsg_parse</h3>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjpa.client.TJPAScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Extracts relevant data from the raw results returned by TJPA. Returns a DataFrame with the decisions.</p>
+<p>Lê as respostas brutas baixadas por <a href="../reference/courts.tjpa.client.TJPAScraper.html#juscraper.courts.tjpa.client.TJPAScraper.cjsg_download"><code>cjsg_download</code></a>.</p>
+<section id="parameters-1" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>resultados_brutos</td>
+<td><code>list</code></td>
+<td>Lista devolvida por <a href="../reference/courts.tjpa.client.TJPAScraper.html#juscraper.courts.tjpa.client.TJPAScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-2" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-2">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>Uma linha por decisão, com as colunas descritas em <a href="../reference/courts.tjpa.client.TJPAScraper.html#juscraper.courts.tjpa.client.TJPAScraper.cjsg"><code>cjsg</code></a>.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjpa.client.TJPAScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpa.client.TJPAScraper.cpopg">cpopg</h3>

@@ -284,6 +284,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
 </ul>
 </section>
+<section id="raises" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando todos os erros são kwargs desconhecidos.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValidationError</code></td>
+<td>Para os demais erros de validação do schema.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
 <table class="caption-top table">
@@ -508,6 +537,40 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
 <li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
 </ul>
+</section>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando todos os erros são kwargs desconhecidos, inclusive <code>data_publicacao_*</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValidationError</code></td>
+<td>Para os demais erros de validação do schema.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando <code>core</code> não é um dos cores de segundo grau (para <code>pje1g</code>, usar <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>).</td>
+</tr>
+</tbody>
+</table>
 </section>
 <section id="returns-3" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-3">Returns</h4>

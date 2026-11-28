@@ -360,10 +360,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
+<td><code>TypeError</code></td>
+<td>Quando todos os erros são kwargs desconhecidos.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValidationError</code></td>
+<td>Para os demais erros de validação do schema.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
+</tr>
+<tr class="even">
+<td></td>
 <td><code>TJAPSecurityCheckError</code></td>
 <td>Quando o TJAP devolve “A verificação de segurança falhou” — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile, validado server-side, que o raspador HTTP não consegue produzir (issue #279).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>TJAPApiError</code></td>
 <td>Para qualquer outro envelope de erro (<code>status == "ERRO"</code>) do Tucujuris. Busca com zero resultados devolve DataFrame vazio.</td>

@@ -196,11 +196,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download">cpopg_download</a></td>
-<td>Download the detail HTML for each <code>id_cnj</code>.</td>
+<td>Baixa o HTML do detalhe de cada <code>id_cnj</code>.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse">cpopg_parse</a></td>
-<td>Parse a list of detail HTMLs into a one-row-per-process DataFrame.</td>
+<td>Transforma a saída de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</td>
 </tr>
 </tbody>
 </table>
@@ -244,6 +244,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>str</code> | None</td>
 <td>Onde gravar as peças. Sobrescreve <code>download_path</code> para esta chamada. Quando omitido, usa <code>download_path</code> (que vira um <code>tempfile.mkdtemp()</code> se nada for passado ao construtor). Só tem efeito com <code>download_pecas=True</code>.</td>
 <td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>**kwargs</td>
+<td><code>Any</code></td>
+<td>Nenhum outro parâmetro é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
@@ -294,16 +300,146 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.trf5.client.TRF5Scraper.cpopg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf5.client.TRF5Scraper.cpopg_download">cpopg_download</h3>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>courts.trf5.client.TRF5Scraper.cpopg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Download the detail HTML for each <code>id_cnj</code>.</p>
-<p>Returns a list aligned with the input order. <code>None</code> entries indicate processes the public consultation could not return — sigilo, CNJ inexistente ou falha da requisição. Falhas individuais não interrompem o batch; um bloqueio anti-bot encerra o batch e os CNJs restantes saem <code>None</code>. As falhas entram num único <code>UserWarning</code> ao fim; <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> traz o motivo de cada uma em <code>motivo_falha</code>. Não baixa as peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>; para elas, usar <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> com <code>download_pecas=True</code>.</p>
+<p>Baixa o HTML do detalhe de cada <code>id_cnj</code>.</p>
+<p>Falhas individuais não interrompem o lote; um bloqueio anti-bot encerra o lote e os CNJs restantes saem <code>None</code>. As falhas entram num único <code>UserWarning</code> ao fim; <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> traz o motivo de cada uma em <code>motivo_falha</code>. Não baixa as peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>; para elas, usar <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> com <code>download_pecas=True</code>.</p>
+<section id="parameters-1" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>id_cnj</td>
+<td><code>str</code> | <code>list</code>[<code>str</code>]</td>
+<td>CNJ único ou lista, com ou sem máscara.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>**kwargs</td>
+<td><code>Any</code></td>
+<td>Nenhum outro parâmetro é aceito; <code>download_pecas=True</code> e um <code>diretorio</code>, que só valem no <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a>, levantam <code>TypeError</code>.</td>
+<td><code>{}</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-1" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>list</code>[<code>str</code> | None]</td>
+<td>Lista na ordem da entrada, com o HTML do detalhe de cada CNJ. <code>None</code> indica processo que a consulta pública não devolveu: sigilo, CNJ inexistente ou falha da requisição.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Kwarg desconhecido, <code>download_pecas=True</code> ou um <code>diretorio</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse">cpopg_parse</h3>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.trf5.client.TRF5Scraper.cpopg_parse(htmls, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Parse a list of detail HTMLs into a one-row-per-process DataFrame.</p>
-<p>Rows for <code>None</code> entries carry <code>id_cnj</code> plus <code>None</code> in every other column, so callers can still distinguish “looked up but missing” from “never tried”. Um HTML que sobreviveu ao download mas falhou no parse vira linha só com <code>id_cnj</code> preenchido, com <code>UserWarning</code>, e o batch continua. As colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a coluna <code>motivo_falha</code>: um <code>None</code> vindo de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou requisição que falhou, e só <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> sabe qual.</p>
+<p>Transforma a saída de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</p>
+<p>A entrada <code>None</code> vira linha com <code>id_cnj</code> e <code>None</code> nas demais colunas, para separar “consultado, mas ausente” de “nunca consultado”. Um HTML que sobreviveu ao download mas falhou no parse vira linha só com <code>id_cnj</code> preenchido, com <code>UserWarning</code>, e o lote continua. As colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a coluna <code>motivo_falha</code>: um <code>None</code> vindo de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou requisição que falhou, e só <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> sabe qual.</p>
+<section id="parameters-2" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>htmls</td>
+<td><code>list</code>[<code>str</code> | None]</td>
+<td>Lista devolvida por <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a>, com o HTML ou <code>None</code> de cada CNJ.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>id_cnj_list</td>
+<td><code>list</code>[<code>str</code>]</td>
+<td>CNJs na mesma ordem de <code>htmls</code>.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-2" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-2">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>Uma linha por CNJ, com as colunas de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a>, exceto <code>motivo_falha</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando <code>htmls</code> e <code>id_cnj_list</code> têm tamanhos diferentes.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>
