@@ -1,7 +1,7 @@
 """Scraper for the Tribunal de Justica da Paraiba (TJPB)."""
 from collections.abc import Mapping
 from datetime import date, datetime
-from typing import Any, ClassVar, NoReturn, TypeVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -12,8 +12,6 @@ from juscraper.utils.params import apply_input_pipeline_search, coerce_brazilian
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import IdOrigem, InputCJSGTJPB
-
-_Valor = TypeVar("_Valor")
 
 
 def _to_date(value, fallback: date) -> date:
@@ -48,7 +46,7 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio, raw_fim) -> pd.DataFr
     return df[mask].reset_index(drop=True)
 
 
-def _first_present(kwargs: dict[str, _Valor], *keys: str) -> _Valor | None:
+def _first_present(kwargs: dict[str, object], *keys: str) -> object:
     """Retorna o primeiro valor cuja key esta em ``kwargs`` (mesmo que vazio).
 
     Distinto de ``or`` chain: trata ``""`` como valor explicito do usuario

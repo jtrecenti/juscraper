@@ -2,7 +2,6 @@
 import logging
 import time
 from types import MappingProxyType
-from typing import cast
 
 from tqdm import tqdm
 
@@ -169,11 +168,10 @@ def cjsg_download_manager(
             data = None
         if isinstance(data, dict):
             _raise_for_error_envelope(data)
-        exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
-        conferencia.conferir(pagina_1based, _n_itens(data), chaves=_ids(data), url=BASE_URL)
+        pagina: dict = exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
+        conferencia.conferir(pagina_1based, _n_itens(pagina), chaves=_ids(pagina), url=BASE_URL)
         time.sleep(sleep_time)
-        # exigir_pagina já recusou o que não é a página de resultados (um dict).
-        return cast(dict, data)
+        return pagina
 
     if paginas is None:
         first = _get_page(1)

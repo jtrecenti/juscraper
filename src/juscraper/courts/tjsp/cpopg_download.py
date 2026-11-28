@@ -6,7 +6,6 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
 from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests
@@ -55,8 +54,8 @@ def _verificar_bloqueio(texto: str) -> None:
 
 def listagem_de_processos(soup: BeautifulSoup) -> Tag | None:
     """Contêiner da busca que lista processos; ``None`` quando a busca já é a página do processo."""
-    # Busca por nome de tag não devolve NavigableString.
-    return cast(Tag | None, soup.find('div', {'id': 'listagemDeProcessos'}))
+    lista: Tag | None = soup.find('div', {'id': 'listagemDeProcessos'})
+    return lista
 
 
 # A página do processo traz o bloco de movimentações vazio e um botão "Exibir
