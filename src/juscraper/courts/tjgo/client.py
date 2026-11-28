@@ -112,7 +112,14 @@ class TJGOScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Transform raw TJGO HTML pages into a DataFrame."""
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
+
+        Args:
+            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+        """
         return _cjsg_parse(raw_pages)
 
     def cjsg(

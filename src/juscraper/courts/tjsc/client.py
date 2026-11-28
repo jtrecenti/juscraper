@@ -169,6 +169,9 @@ class TJSCScraper(HTTPScraper):
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.
 
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
         Returns:
             Uma linha por decisão.
         """

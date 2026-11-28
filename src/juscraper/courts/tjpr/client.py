@@ -61,9 +61,7 @@ class TJPRScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         **kwargs,
     ) -> list:
-        """Downloads raw results from the TJPR jurisprudence search (multiple pages).
-
-        Returns a list of HTMLs (one per page).
+        """Baixa as páginas brutas da busca de jurisprudência do TJPR.
 
         Args:
             pesquisa: Search term. ``termo`` is accepted as deprecated alias.
@@ -80,6 +78,10 @@ class TJPRScraper(HTTPScraper):
             data_publicacao_fim: Fim do intervalo de
                 publicação.
             **kwargs: Aliases deprecados de :meth:`cjsg`.
+
+        Returns:
+            Os HTMLs das páginas baixadas, um por página, que
+                :meth:`cjsg_parse` lê.
 
         Raises:
             TypeError: Com ``incluir_corte_idh``, que não muda o download: as
@@ -156,9 +158,7 @@ class TJPRScraper(HTTPScraper):
         *,
         incluir_corte_idh: bool = False,
     ) -> pd.DataFrame:
-        """Extracts relevant data from the HTMLs returned by TJPR.
-
-        Returns a DataFrame with the decisions.
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
             resultados_brutos: HTMLs devolvidos por :meth:`cjsg_download`.
@@ -168,6 +168,9 @@ class TJPRScraper(HTTPScraper):
                 ementas também vêm completas.
             incluir_corte_idh: Mantém os precedentes da Corte IDH que o
                 portal mistura à tabela, como em :meth:`cjsg`. Default ``False``.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
 
         Raises:
             TypeError: Quando ``incluir_corte_idh`` não é ``bool``.

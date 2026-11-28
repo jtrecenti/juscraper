@@ -29,23 +29,32 @@ from juscraper.courts._esaj.acordao import parse_cursor
 _SAMPLES_ROOT = Path(__file__).parent
 
 
-def classes_publicadas() -> dict[type, bool]:
-    """Classes que ``docs/_quarto.yml`` manda o quartodoc documentar -> se a página traz os herdados.
+def entradas_publicadas() -> list[tuple[str, bool]]:
+    """``(caminho, herdados)`` de cada entrada de ``quartodoc.sections`` em ``docs/_quarto.yml``.
 
+    O caminho é o completo (``juscraper.courts.tjsp.client.TJSPScraper``).
     ``include_inherited`` vale como no quartodoc: o da entrada, senão o das
     ``options`` da seção, senão o das ``options`` globais.
     """
     config = yaml.safe_load((_SAMPLES_ROOT.parent / "docs" / "_quarto.yml").read_text(encoding="utf-8"))["quartodoc"]
     padrao = config.get("options", {}).get("include_inherited", False)
-    classes = {}
+    entradas = []
     for secao in config["sections"]:
         da_secao = secao.get("options", {}).get("include_inherited", padrao)
         for alvo in secao["contents"]:
             entrada = alvo if isinstance(alvo, dict) else {"name": alvo}
-            modulo, _, nome = f"juscraper.{entrada['name']}".rpartition(".")
-            objeto = getattr(import_module(modulo), nome)
-            if isinstance(objeto, type):
-                classes[objeto] = bool(entrada.get("include_inherited", da_secao))
+            entradas.append((f"juscraper.{entrada['name']}", bool(entrada.get("include_inherited", da_secao))))
+    return entradas
+
+
+def classes_publicadas() -> dict[type, bool]:
+    """Classes que ``docs/_quarto.yml`` manda o quartodoc documentar -> se a página traz os herdados."""
+    classes = {}
+    for caminho, herdados in entradas_publicadas():
+        modulo, _, nome = caminho.rpartition(".")
+        objeto = getattr(import_module(modulo), nome)
+        if isinstance(objeto, type):
+            classes[objeto] = herdados
     return classes
 
 

@@ -85,6 +85,10 @@ class TJAPScraper(HTTPScraper):
             Uma linha por decisão.
 
         Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
             TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
                 falhou" — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile,
                 validado server-side, que o raspador HTTP não consegue produzir

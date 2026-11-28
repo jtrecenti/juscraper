@@ -712,7 +712,16 @@ class EsajSearchScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, path: str):
-        """Parse downloaded ``cjsg`` HTML files into a ``pd.DataFrame``."""
+        """Lê os arquivos HTML baixados por :meth:`cjsg_download`.
+
+        Args:
+            path: Arquivo HTML ou diretório com os arquivos baixados,
+                percorrido de forma recursiva.
+
+        Returns:
+            (pd.DataFrame): Uma linha por acórdão; vazio quando nenhum arquivo
+                pôde ser lido.
+        """
         return cjsg_parse_manager(path)
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------

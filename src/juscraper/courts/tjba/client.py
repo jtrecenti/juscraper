@@ -202,6 +202,16 @@ class TJBAScraper(HTTPScraper):
             * ``classes`` -> ``classe`` (refs #232)
             * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
 
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos, inclusive ``classe`` e ``classes``.
+            ValueError: Quando uma página pedida passa do teto de 10.000 resultados
+                do portal, ou quando a API GraphQL responde com erros.
+            ColetaParcialError: Quando uma requisição falha depois da divisão por
+                data de ``auto_chunk``; ``.resultado`` traz o que foi baixado.
+
         Returns:
             Resultados de jurisprudência, uma linha por decisão.
         """
