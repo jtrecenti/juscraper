@@ -402,7 +402,7 @@ def capture_cposg_html(cnj: str) -> None:
     if cd_movimentacoes:
         paginas = paginas_movimentacoes(
             lambda url, **kw: session.get(url, timeout=60, **kw),
-            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cnj, cd_movimentacoes.group(1),
+            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cnj, cd_movimentacoes.group(1), tribunal="TJSP",
         )
         for numero, pagina in enumerate(paginas, start=1):
             dump(dest / f"movimentacoes_pagina_{numero}.html", pagina.encode("utf-8"))

@@ -280,6 +280,21 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
 
 
 @responses.activate
+def test_cpopg_html_primeira_pagina_de_movimentacoes_de_outro_tipo_nao_vira_processo(tmp_path, mocker):
+    """A página de erro no lugar da primeira página de movimentações sai como falha depois das tentativas."""
+    mocker.patch("time.sleep")
+    _registrar_busca_incidente()
+    _registrar_pagina_movimentacoes(1, body=load_sample_bytes("tjsp", "cposg/show.html"))
+
+    with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
+        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE)
+
+    assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
+    assert len(chamadas_para("search.do")) > 1
+    assert not list(tmp_path.rglob("*.html"))
+
+
+@responses.activate
 def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_as_movimentacoes(tmp_path, mocker):
     """A recusa do eSAJ (div mensagemErroMovimentacoes) refaz a busca, que abre a sessão de novo."""
     mocker.patch("time.sleep")
