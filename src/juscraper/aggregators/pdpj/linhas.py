@@ -6,6 +6,7 @@ caber no limite de linhas do pylint.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -63,7 +64,7 @@ def linha_sem_conteudo(row: dict[str, Any], conteudos: Conteudos) -> dict[str, A
     return row
 
 
-def ordenar_colunas(rows: list[dict[str, Any]]) -> pd.DataFrame:
+def ordenar_colunas(rows: list[dict[str, Any]], colunas: tuple[str, ...]) -> pd.DataFrame:
     """DataFrame com as colunas das linhas de sucesso primeiro e o motivo por último.
 
     O pandas ordena as colunas pela chegada, e a linha de falha tem menos
@@ -71,7 +72,10 @@ def ordenar_colunas(rows: list[dict[str, Any]]) -> pd.DataFrame:
     (``id_documento``, o motivo) passariam na frente das de conteúdo, e a
     ordem dependeria de qual processo falhou. As linhas de sucesso dão a
     ordem, as colunas só da linha de falha vêm depois e o motivo por último.
+    Sem linha, saem ``colunas`` e o motivo, as da linha de sucesso.
     """
+    if not rows:
+        return pd.DataFrame(columns=[*colunas, COLUNA_MOTIVO_FALHA])
     df = pd.DataFrame(rows)
     ordem = list(dict.fromkeys(
         coluna
@@ -92,3 +96,12 @@ def linha_documentos(cnj: str) -> dict[str, Any]:
     sem id é pulada lá.
     """
     return {"processo": cnj, "id_documento": None}
+
+
+def colunas_download(colunas_base: Iterable[str], conteudos: Conteudos) -> list[str]:
+    """Colunas de :meth:`PdpjScraper.download_documents` sem documento baixado.
+
+    São as da linha com documento: as da base, os conteúdos pedidos e o motivo.
+    """
+    pedidas = [*(("texto", "_raw_texto") if conteudos.texto else ()), *(("binario",) if conteudos.binario else ())]
+    return list(dict.fromkeys([*colunas_base, *pedidas, COLUNA_MOTIVO_FALHA]))

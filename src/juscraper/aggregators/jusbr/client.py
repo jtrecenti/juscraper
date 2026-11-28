@@ -135,7 +135,7 @@ def _build_documents_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """Monta o DataFrame preservando a ordem pública e os campos auxiliares."""
     if not rows:
         logger.info("Nenhum documento foi baixado ou processado.")
-        return pd.DataFrame()
+        return pd.DataFrame(columns=list(_PREFERRED_DOCUMENT_COLUMNS))
 
     dataframe = pd.DataFrame(rows)
     final_columns = []
@@ -465,7 +465,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
 
         if not all_process_data:
-            return pd.DataFrame()
+            # As colunas que toda linha traz, de sucesso ou de fallback.
+            return pd.DataFrame(columns=['processo', COLUNA_MOTIVO_FALHA])
         df_resultados = pd.DataFrame(all_process_data)
         if 'processo_pesquisado' in df_resultados.columns:
             cols1 = [col for col in df_resultados.columns if col != 'processo_pesquisado']
@@ -743,7 +744,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com metadados, texto limpo,
-                respostas brutas disponíveis e ``motivo_falha``.
+                respostas brutas disponíveis e ``motivo_falha``. Sem
+                documento a baixar, sai vazio com as colunas fixas da saída.
 
         Examples: Exemplo
             >>> import juscraper as jus
