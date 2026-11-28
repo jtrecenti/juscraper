@@ -183,7 +183,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador para o JusBR (consulta unificada da PDPJ-CNJ).</p>
-<p>Este scraper interage com a API da Plataforma Digital do Poder Judiciario (PDPJ).</p>
+<p>Este scraper interage com a API da Plataforma Digital do Poder Judiciário (PDPJ).</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -196,7 +196,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth">auth</a></td>
-<td>Define o token JWT para autenticacao e o decodifica para verificacao.</td>
+<td>Define o token JWT para autenticação e o decodifica para verificação.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_firefox">auth_firefox</a></td>
@@ -204,7 +204,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr">auth_govbr</a></td>
-<td>Obtem o token do PDPJ pelo login no gov.br, no Chrome da maquina.</td>
+<td>Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg">cpopg</a></td>
@@ -219,7 +219,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.aggregators.jusbr.client.JusbrScraper.auth" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.jusbr.client.JusbrScraper.auth">auth</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.auth(token, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Define o token JWT para autenticacao e o decodifica para verificacao.</p>
+<p>Define o token JWT para autenticação e o decodifica para verificação.</p>
 <p>Um token recusado não muda o estado: o token anterior, se havia, continua em <code>token</code> e no header.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
@@ -281,20 +281,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado (schema <code>InputAuthJusBR</code>, <code>extra="forbid"</code>).</td>
+<td>Quando um kwarg desconhecido é passado (schema <code>InputAuthJusBR</code>, <code>extra="forbid"</code>).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando o token e invalido ou esta expirado (ver <code>juscraper.core.auth.validar_jwt</code>).</td>
+<td>Quando o token é inválido ou está expirado (ver <code>juscraper.core.auth.validar_jwt</code>).</td>
 </tr>
 </tbody>
 </table>
 </section>
+<section id="exemplo" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth(<span class="st">"eyJhbGciOi..."</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.aggregators.jusbr.client.JusbrScraper.auth_firefox" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.jusbr.client.JusbrScraper.auth_firefox">auth_firefox</h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.auth_firefox()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.auth_firefox()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Obtém o token pela sessão do SSO da PDPJ aberta no Firefox.</p>
 <p>Lê os cookies de <code>sso.cloud.pje.jus.br</code> do perfil do Firefox, pede um código de autorização ao SSO e o troca por um token, que passa por <a href="../reference/aggregators.jusbr.client.JusbrScraper.html#juscraper.aggregators.jusbr.client.JusbrScraper.auth"><code>auth</code></a>. As duas requisições usam o <code>timeout</code> do perfil <code>"listagem"</code>. Exige o extra <code>juscraper[firefox]</code>.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
@@ -350,18 +356,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
+<section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_firefox()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr">auth_govbr</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.auth_govbr(</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    timeout<span class="op">=</span><span class="fl">300.0</span>,</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    salvar<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    navegador<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Obtem o token do PDPJ pelo login no gov.br, no Chrome da maquina.</p>
-<p>Abre o portal de servicos do PDPJ no Chrome, Chromium ou Edge instalado, com perfil temporario; a pessoa faz o login (CPF, senha, captcha e segundo fator) e o metodo captura o token que o portal recebe. Com refresh token, as requisicoes seguintes renovam o access token sozinhas. Exige navegador com janela, entao nao roda em Colab nem em CI; nesses ambientes, use <code>auth(token)</code> ou a variavel <code>PDPJ_JWT</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.auth_govbr(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    timeout<span class="op">=</span><span class="fl">300.0</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    salvar<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    navegador<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.</p>
+<p>Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge instalado, com perfil temporário; a pessoa faz o login (CPF, senha, captcha e segundo fator) e o método captura o token que o portal recebe. Com refresh token, as requisições seguintes renovam o access token sozinhas. Exige navegador com janela, então não roda em Colab nem em CI; nesses ambientes, use <code>auth(token)</code> ou a variável <code>PDPJ_JWT</code>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -383,19 +395,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>salvar</td>
 <td><code>bool</code></td>
-<td>Grava a credencial em <code>$XDG_CONFIG_HOME/juscraper/pdpj_token.json</code> (ou <code>~/.config/...</code>), com permissao <code>0600</code>, para as proximas instancias do JusBR e do PDPJ carregarem sem novo login; as renovacoes tambem sao gravadas. Default <code>True</code>.</td>
+<td>Grava a credencial em <code>$XDG_CONFIG_HOME/juscraper/pdpj_token.json</code> (ou <code>~/.config/...</code>), com permissão <code>0600</code>, para as proximas instâncias do JusBR e do PDPJ carregarem sem novo login; as renovações também são gravadas. Default <code>True</code>.</td>
 <td><code>True</code></td>
 </tr>
 <tr class="odd">
 <td>navegador</td>
 <td><code>str</code> | None</td>
-<td>Executavel do Chrome, Chromium ou Edge. <code>None</code> procura um instalado. Default <code>None</code>.</td>
+<td>Executável do Chrome, Chromium ou Edge. <code>None</code> procura um instalado. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum parametro adicional e aceito.</td>
+<td>Nenhum parâmetro adicional é aceito.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -434,7 +446,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -444,22 +456,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>RuntimeError</code></td>
-<td>Quando nao ha navegador, a janela e fechada ou o prazo acaba sem token.</td>
+<td>Quando não há navegador, a janela é fechada ou o prazo acaba sem token.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando o token capturado e invalido ou ja expirou.</td>
+<td>Quando o token capturado é inválido ou já expirou.</td>
 </tr>
 </tbody>
 </table>
 </section>
-<section id="exemplo" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_govbr()</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> jusbr.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-2" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-2">Exemplo</h4>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_govbr()</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> jusbr.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
@@ -468,7 +480,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.aggregators.jusbr.client.JusbrScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.jusbr.client.JusbrScraper.cpopg">cpopg</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.cpopg(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.cpopg(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Consulta processos pelo número CNJ (ou lista de números CNJ) via API nacional.</p>
 <p>Uma consulta que falha não interrompe o lote: a linha sai com <code>status_consulta</code> igual a <code>STATUS_CONSULTA_FALHA</code> (de <code>juscraper.core.failures</code>) e o motivo na coluna <code>motivo_falha</code> (<code>http_&lt;status&gt;</code>, <code>retry_esgotado_&lt;status&gt;</code>, <code>timeout</code>, <code>conexao</code> ou <code>json_invalido</code>). O CNJ que a listagem responde com 404 sai “Nao encontrado na lista inicial”, com <code>motivo_falha</code> <code>None</code>; o 404 nos detalhes é falha (<code>http_404</code>).</p>
 <p>O 403 na listagem sai <code>http_403</code>, e o motivo não diz a causa. Em campo, ele apareceu junto de processo ausente do data lake da PDPJ, mas também pode ser negativa real de acesso. Este raspador não consulta a PDPJ para separar os dois casos; quem precisa separar cruza o resultado com <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper"><code>PdpjScraper</code></a>, que marca o processo ausente com <code>nao_encontrado</code>.</p>
@@ -513,7 +525,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por processo encontrado (ou por CNJ, quando a consulta falha ou não acha o processo), com <code>processo_pesquisado</code> na primeira coluna, <code>status_consulta</code>, <code>motivo_falha</code> e os detalhes do processo. Sem nenhuma linha, um DataFrame vazio.</td>
+<td>Uma linha por processo encontrado (ou por CNJ, quando a consulta falha ou não acha o processo), com <code>processo_pesquisado</code> na primeira coluna, <code>status_consulta</code>, <code>motivo_falha</code> e os detalhes do processo. Sem nenhuma linha, um DataFrame vazio com <code>processo</code> e <code>motivo_falha</code>, as colunas que toda linha traz.</td>
 </tr>
 </tbody>
 </table>
@@ -532,12 +544,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado (schema <code>InputCPOPGJusBR</code>, <code>extra="forbid"</code>).</td>
+<td>Quando um kwarg desconhecido é passado (schema <code>InputCPOPGJusBR</code>, <code>extra="forbid"</code>).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>RuntimeError</code></td>
-<td>Quando <code>auth(token)</code> nao foi chamado antes.</td>
+<td>Quando <code>auth(token)</code> não foi chamado antes.</td>
 </tr>
 <tr class="odd">
 <td></td>
@@ -556,14 +568,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
 <p><code>UserWarning</code>: Quando pelo menos uma consulta falhou; um aviso por chamada, com a contagem e alguns exemplos.</p>
 </section>
+<section id="exemplo-3" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-3">Exemplo</h4>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_govbr()</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> jusbr.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.aggregators.jusbr.client.JusbrScraper.download_documents" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.jusbr.client.JusbrScraper.download_documents">download_documents</h3>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.download_documents(</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    base_df,</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    max_docs_per_process<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>aggregators.jusbr.client.JusbrScraper.download_documents(</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    base_df,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    max_docs_per_process<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa e limpa os documentos dos processos de um DataFrame.</p>
 <p>O limite é aplicado ao <code>numeroProcesso</code> em todo o DataFrame, inclusive quando o mesmo processo aparece em mais de uma linha.</p>
 <p>Um download que falha não interrompe o lote: o conteúdo sai <code>None</code> e a coluna <code>motivo_falha</code> traz o motivo, o do texto quando o texto falha, senão o do binário. O <code>UserWarning</code> agregado cita as duas falhas.</p>
@@ -615,7 +634,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado (schema <code>InputDownloadDocumentsJusBR</code>, <code>extra="forbid"</code>).</td>
+<td>Quando um kwarg desconhecido é passado (schema <code>InputDownloadDocumentsJusBR</code>, <code>extra="forbid"</code>).</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -658,10 +677,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento, com metadados, texto limpo, respostas brutas disponíveis e <code>motivo_falha</code>.</td>
+<td>Uma linha por documento, com metadados, texto limpo, respostas brutas disponíveis e <code>motivo_falha</code>. Sem documento a baixar, sai vazio com as colunas fixas da saída.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo-4" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-4">Exemplo</h4>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_govbr()</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> processos <span class="op">=</span> jusbr.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> docs <span class="op">=</span> jusbr.download_documents(processos, max_docs_per_process<span class="op">=</span><span class="dv">5</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also-1" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>

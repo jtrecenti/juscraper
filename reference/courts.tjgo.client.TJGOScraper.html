@@ -176,8 +176,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjgo.client.TJGOScraper" class="level1">
 <h1>courts.tjgo.client.TJGOScraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper(sleep_time<span class="op">=</span><span class="fl">1.0</span>, <span class="op">*</span>, politica<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Court of Justice of Goiás.</p>
-<p>A busca de jurisprudencia do TJGO (Projudi) tem um widget Cloudflare Turnstile. Desde 12/11/2026 (Projudi 3.194.1) o servidor valida o token, que o raspador nao envia: toda busca volta vazia, e <code>cjsg</code>/<code>cjsg_download</code> emitem <code>UserWarning</code> explicando o bloqueio.</p>
+<p>Raspador do Tribunal de Justiça de Goiás.</p>
+<p>A busca de jurisprudência do TJGO (Projudi) tem um widget Cloudflare Turnstile. Desde 12/11/2026 (Projudi 3.194.1) o servidor valida o token, que o raspador não envia: toda busca volta vazia, e <code>cjsg</code>/<code>cjsg_download</code> emitem <code>UserWarning</code> explicando o bloqueio.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -190,7 +190,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudencia no TJGO (Projudi).</td>
+<td>Busca jurisprudência no TJGO (Projudi).</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download">cjsg_download</a></td>
@@ -202,11 +202,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjgo.client.TJGOScraper.cpopg">cpopg</a></td>
-<td>Stub: first degree case search not implemented for TJGO.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJGO.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjgo.client.TJGOScraper.cposg">cposg</a></td>
-<td>Stub: second degree case search not implemented for TJGO.</td>
+<td>Consulta processual de segundo grau: não implementada para o TJGO.</td>
 </tr>
 </tbody>
 </table>
@@ -222,7 +222,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span><span class="dv">10</span>,</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudencia no TJGO (Projudi).</p>
+<p>Busca jurisprudência no TJGO (Projudi).</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -244,37 +244,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>id_instancia</td>
 <td><code>IdInstancia</code></td>
-<td><code>0</code> todas / <code>15</code> Tribunal / <code>151</code> Turma de Uniformizacao e Turmas Recursais, as opcoes do seletor “Instancia” do site. <code>1</code>, <code>2</code> e <code>3</code> sao deprecados (ver abaixo); o 1o grau nao esta no seletor, e <code>1</code> vai ao portal como esta.</td>
+<td><code>0</code> todas / <code>15</code> Tribunal / <code>151</code> Turma de Uniformização e Turmas Recursais, as opções do seletor “Instancia” do site. <code>1</code>, <code>2</code> e <code>3</code> são deprecados (ver abaixo); o 1o grau não está no seletor, e <code>1</code> vai ao portal como está.</td>
 <td><code>0</code></td>
 </tr>
 <tr class="even">
 <td>id_area</td>
 <td><code>Literal</code>[0, 1, 2, '0', '1', '2']</td>
-<td><code>0</code> todas / <code>1</code> civel / <code>2</code> criminal. Com <code>id_instancia=151</code>, so <code>0</code>, como no formulario do site.</td>
+<td><code>0</code> todas / <code>1</code> cível / <code>2</code> criminal. Com <code>id_instancia=151</code>, só <code>0</code>, como no formulário do site.</td>
 <td><code>0</code></td>
 </tr>
 <tr class="odd">
 <td>id_serventia_subtipo</td>
 <td><code>IdServentiaSubtipoAceito</code></td>
-<td>Codigo do seletor “Orgao” do site (por exemplo, <code>14</code> Camaras Civeis, <code>20</code> Camaras Criminais, <code>6</code> Turma Recursal Civel e Criminal). <code>0</code> = todos. Codigo fora da lista, ou que o formulario nao oferece para a instancia e a area escolhidas, levanta <code>ValidationError</code>.</td>
+<td>Código do seletor “Orgao” do site (por exemplo, <code>14</code> Câmaras Cíveis, <code>20</code> Câmaras Criminais, <code>6</code> Turma Recursal Cível e Criminal). <code>0</code> = todos. Código fora da lista, ou que o formulário não oferece para a instância e a área escolhidas, levanta <code>ValidationError</code>.</td>
 <td><code>0</code></td>
 </tr>
 <tr class="even">
 <td>numero_processo</td>
 <td><code>str</code> | None</td>
-<td>Filtrar por numero CNJ especifico.</td>
+<td>Filtrar por número CNJ específico.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>tamanho_pagina</td>
 <td><code>int</code></td>
-<td>Itens por pagina (default 10).</td>
+<td>Itens por página (default 10).</td>
 <td><code>10</code></td>
 </tr>
 <tr class="even">
@@ -309,17 +309,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado, <strong>incluindo</strong> <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> — o backend Projudi nao expoe filtro de data de julgamento; use <code>data_publicacao_*</code> (canonico para o TJGO).</td>
+<td>Quando um kwarg desconhecido é passado, <strong>incluindo</strong> <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> — o backend Projudi não expõe filtro de data de julgamento; use <code>data_publicacao_*</code> (canônico para o TJGO).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato invalido ou a combinacao de <code>id_instancia</code>, <code>id_area</code> e <code>id_serventia_subtipo</code> nao existe no formulario do Projudi.</td>
+<td>Quando um filtro tem formato inválido ou a combinação de <code>id_instancia</code>, <code>id_area</code> e <code>id_serventia_subtipo</code> não existe no formulário do Projudi.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando a pagina 1 traz resultados sem o total (“N resultados encontrados”), por exemplo depois de uma mudanca de markup do portal, tambem com <code>paginas=1</code>; quando uma resposta nao e a pagina da busca; ou quando uma pagina dentro do total vem sem resultados (o bloqueio do Turnstile no meio da paginacao) ou repete outra. Subclasse de <code>ValueError</code>; com outra pagina pedida ja baixada, vem dentro do <code>ColetaParcialError</code>.</td>
+<td>Quando a página 1 traz resultados sem o total (“N resultados encontrados”), por exemplo depois de uma mudança de markup do portal, também com <code>paginas=1</code>; quando uma resposta não é a página da busca; ou quando uma página dentro do total vem sem resultados (o bloqueio do Turnstile no meio da paginação) ou repete outra. Subclasse de <code>ValueError</code>; com outra página pedida já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -338,10 +338,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisoes (coluna <code>texto</code> carrega o conteudo do documento; <code>ementa</code> nao e preenchido).</td>
+<td>DataFrame com as decisões (coluna <code>texto</code> carrega o conteúdo do documento; <code>ementa</code> não é preenchido).</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjgo <span class="op">=</span> jus.scraper(<span class="st">"tjgo"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjgo.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_publicacao_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
@@ -350,18 +357,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjgo.client.TJGOScraper.cjsg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjgo.client.TJGOScraper.cjsg_download">cjsg_download</h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cjsg_download(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    id_instancia<span class="op">=</span><span class="dv">0</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    id_area<span class="op">=</span><span class="dv">0</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    id_serventia_subtipo<span class="op">=</span><span class="dv">0</span>,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span><span class="dv">10</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    data_publicacao_inicio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    data_publicacao_fim<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cjsg_download(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    id_instancia<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    id_area<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    id_serventia_subtipo<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span><span class="dv">10</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    data_publicacao_inicio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    data_publicacao_fim<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Executa a busca no TJGO e devolve o HTML bruto de cada página.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjgo.client.TJGOScraper.html#juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
@@ -386,7 +393,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjgo.client.TJGOScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjgo.client.TJGOScraper.cjsg_parse">cjsg_parse</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cjsg_parse(raw_pages)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cjsg_parse(raw_pages)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lê as páginas HTML baixadas por <a href="../reference/courts.tjgo.client.TJGOScraper.html#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download"><code>cjsg_download</code></a>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
@@ -431,15 +438,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjgo.client.TJGOScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjgo.client.TJGOScraper.cpopg">cpopg</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: first degree case search not implemented for TJGO.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de primeiro grau: não implementada para o TJGO.</p>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjgo.client.TJGOScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjgo.client.TJGOScraper.cposg">cposg</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: second degree case search not implemented for TJGO.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjgo.client.TJGOScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de segundo grau: não implementada para o TJGO.</p>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>

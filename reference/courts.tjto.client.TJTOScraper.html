@@ -185,7 +185,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    sleep_time<span class="op">=</span><span class="fl">1.0</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Tribunal de Justica do Tocantins.</p>
+<p>Raspador do Tribunal de Justiça do Tocantins.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -210,7 +210,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudencia de 2o grau no TJTO (download + parse).</td>
+<td>Busca jurisprudência de 2o grau no TJTO (download + parse).</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_download">cjsg_download</a></td>
@@ -218,7 +218,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa">cjsg_ementa</a></td>
-<td>Fetch the ementa for a specific document by UUID.</td>
+<td>Busca a ementa de um documento pelo UUID.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_parse">cjsg_parse</a></td>
@@ -226,11 +226,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cpopg">cpopg</a></td>
-<td>Stub: first instance case consultation not implemented for TJTO.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJTO.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjto.client.TJTOScraper.cposg">cposg</a></td>
-<td>Stub: second instance case consultation not implemented for TJTO.</td>
+<td>Consulta processual de segundo grau: não implementada para o TJTO.</td>
 </tr>
 </tbody>
 </table>
@@ -389,6 +389,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
+<section id="exemplo" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjto <span class="op">=</span> jus.scraper(<span class="st">"tjto"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjto.cjpg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>, tipo_documento<span class="op">=</span><span class="st">"sentencas"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
 <p><code>InputCJPGTJTO</code>: fonte dos filtros aceitos.</p>
@@ -396,17 +402,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjpg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjpg_download">cjpg_download</h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjpg_download(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    tipo_documento<span class="op">=</span><span class="st">'acordaos'</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    ordenacao<span class="op">=</span><span class="st">'DESC'</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjpg_download(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    tipo_documento<span class="op">=</span><span class="st">'acordaos'</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    ordenacao<span class="op">=</span><span class="st">'DESC'</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. É o download de segundo grau com <code>instancia='1'</code>.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
@@ -423,7 +429,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>list</code></td>
-<td>Lista de paginas HTML cruas.</td>
+<td>Lista de páginas HTML cruas.</td>
 </tr>
 </tbody>
 </table>
@@ -431,7 +437,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjpg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjpg_parse">cjpg_parse</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjpg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjpg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lê as páginas HTML baixadas por <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code>cjpg_download</code></a>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
@@ -476,18 +482,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjsg">cjsg</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg(</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    tipo_documento<span class="op">=</span><span class="st">'acordaos'</span>,</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    ordenacao<span class="op">=</span><span class="st">'DESC'</span>,</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudencia de 2o grau no TJTO (download + parse).</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    tipo_documento<span class="op">=</span><span class="st">'acordaos'</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    ordenacao<span class="op">=</span><span class="st">'DESC'</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Busca jurisprudência de 2o grau no TJTO (download + parse).</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -509,7 +515,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. A menor pagina pedida sai primeiro, e o total dela descarta as paginas alem do fim da busca, sem pedi-las ao portal, com aviso no logger <code>juscraper.tjto</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. A menor página pedida sai primeiro, e o total dela descarta as páginas além do fim da busca, sem pedi-las ao portal, com aviso no logger <code>juscraper.tjto</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -527,7 +533,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>numero_processo</td>
 <td><code>str</code> | None</td>
-<td>Filtro por numero CNJ do processo.</td>
+<td>Filtro por número CNJ do processo.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -579,32 +585,32 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando um canonico e seu alias deprecado sao passados simultaneamente.</td>
+<td>Quando um canônico e seu alias deprecado são passados simultaneamente.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato invalido.</td>
+<td>Quando um filtro tem formato inválido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o AWS WAF do portal desafia ou pede CAPTCHA, o que acontece depois de algumas buscas seguidas do mesmo IP, antes de qualquer pagina pedida.</td>
+<td>Quando o AWS WAF do portal desafia ou pede CAPTCHA, o que acontece depois de algumas buscas seguidas do mesmo IP, antes de qualquer página pedida.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Uma pagina falhou (o bloqueio do WAF, por exemplo) com outra ja baixada antes dela. A busca para nessa pagina; <code>.resultado</code> traz as anteriores, e a mensagem lista as que faltam.</td>
+<td>Uma página falhou (o bloqueio do WAF, por exemplo) com outra já baixada antes dela. A busca para nessa página; <code>.resultado</code> traz as anteriores, e a mensagem lista as que faltam.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>A resposta nao e a lista de resultados, ou uma pagina dentro do total vem sem documentos ou repete outra. Com outra pagina ja baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
+<td>A resposta não é a lista de resultados, ou uma página dentro do total vem sem documentos ou repete outra. Com outra página já baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
 </tr>
 </tbody>
 </table>
@@ -623,10 +629,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisoes.</td>
+<td>DataFrame com as decisões.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjto <span class="op">=</span> jus.scraper(<span class="st">"tjto"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjto.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also-1" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
@@ -635,17 +648,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjsg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjsg_download">cjsg_download</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg_download(</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    tipo_documento<span class="op">=</span><span class="st">'acordaos'</span>,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    ordenacao<span class="op">=</span><span class="st">'DESC'</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg_download(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    tipo_documento<span class="op">=</span><span class="st">'acordaos'</span>,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    ordenacao<span class="op">=</span><span class="st">'DESC'</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    soementa<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-4" class="level4 doc-section doc-section-returns">
@@ -662,7 +675,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>list</code></td>
-<td>Lista de paginas HTML cruas.</td>
+<td>Lista de páginas HTML cruas.</td>
 </tr>
 </tbody>
 </table>
@@ -670,8 +683,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa">cjsg_ementa</h3>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg_ementa(uuid)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Fetch the ementa for a specific document by UUID.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg_ementa(uuid)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Busca a ementa de um documento pelo UUID.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <table class="caption-top table">
@@ -687,7 +700,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>uuid</td>
 <td><code>str</code></td>
-<td>The document UUID (from the ‘uuid’ column in cjsg/cjpg results).</td>
+<td>UUID do documento, da coluna <code>uuid</code> do resultado de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a> ou <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -707,15 +720,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>dict</code></td>
-<td>Dict with ementa text and process number.</td>
+<td>Dicionário com o texto da ementa e o número do processo.</td>
 </tr>
 </tbody>
 </table>
 </section>
+<section id="exemplo-2" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-2">Exemplo</h4>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjto <span class="op">=</span> jus.scraper(<span class="st">"tjto"</span>)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjto.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> ementa <span class="op">=</span> tjto.cjsg_ementa(df[<span class="st">"uuid"</span>].iloc[<span class="dv">0</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cjsg_parse">cjsg_parse</h3>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lê as páginas HTML baixadas por <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg_download"><code>cjsg_download</code></a>.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
@@ -760,15 +780,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cpopg">cpopg</h3>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: first instance case consultation not implemented for TJTO.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de primeiro grau: não implementada para o TJTO.</p>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjto.client.TJTOScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjto.client.TJTOScraper.cposg">cposg</h3>
-<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: second instance case consultation not implemented for TJTO.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>courts.tjto.client.TJTOScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de segundo grau: não implementada para o TJTO.</p>
+<section id="raises-3" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>

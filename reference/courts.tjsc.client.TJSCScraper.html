@@ -181,8 +181,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    sleep_time<span class="op">=</span><span class="fl">1.0</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Tribunal de Justica de Santa Catarina (TJSC).</p>
-<p>Uses the eproc jurisprudence search at eprocwebcon.tjsc.jus.br.</p>
+<p>Raspador do Tribunal de Justiça de Santa Catarina (TJSC).</p>
+<p>Usa a busca de jurisprudência do eproc em <code>eprocwebcon.tjsc.jus.br</code>.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -195,7 +195,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjsc.client.TJSCScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudencia no TJSC.</td>
+<td>Busca jurisprudência no TJSC.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjsc.client.TJSCScraper.cjsg_download">cjsg_download</a></td>
@@ -207,11 +207,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjsc.client.TJSCScraper.cpopg">cpopg</a></td>
-<td>Stub: first instance case consultation not implemented for TJSC.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJSC.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjsc.client.TJSCScraper.cposg">cposg</a></td>
-<td>Stub: second instance case consultation not implemented for TJSC.</td>
+<td>Consulta processual de segundo grau: não implementada para o TJSC.</td>
 </tr>
 </tbody>
 </table>
@@ -224,7 +224,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    processo<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudencia no TJSC.</p>
+<p>Busca jurisprudência no TJSC.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -246,19 +246,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>buscar_em</td>
 <td><code>BuscarEmAceito</code></td>
-<td>Onde procurar <code>pesquisa</code>: <code>"ementa"</code> (default; <code>None</code> tambem) ou <code>"inteiro_teor"</code> (texto integral da decisao, que inclui a ementa). Outro valor levanta <code>ValidationError</code>.</td>
+<td>Onde procurar <code>pesquisa</code>: <code>"ementa"</code> (default; <code>None</code> também) ou <code>"inteiro_teor"</code> (texto integral da decisão, que inclui a ementa). Outro valor levanta <code>ValidationError</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>processo</td>
 <td><code>str</code> | None</td>
-<td>Filtro por numero do processo.</td>
+<td>Filtro por número do processo.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -277,7 +277,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
 <li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
 <li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-<li><code>campo</code> -&gt; <code>buscar_em</code>: <code>campo="E"</code> vira <code>buscar_em="ementa"</code> e <code>campo="I"</code>, <code>buscar_em="inteiro_teor"</code>. <code>"E"</code> e <code>"I"</code> em <code>buscar_em</code> (<code>campo</code> por posicao) tambem sao convertidos, com aviso</li>
+<li><code>campo</code> -&gt; <code>buscar_em</code>: <code>campo="E"</code> vira <code>buscar_em="ementa"</code> e <code>campo="I"</code>, <code>buscar_em="inteiro_teor"</code>. <code>"E"</code> e <code>"I"</code> em <code>buscar_em</code> (<code>campo</code> por posição) também são convertidos, com aviso</li>
 </ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
@@ -294,34 +294,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato invalido.</td>
+<td>Quando um filtro tem formato inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando <code>campo</code> e <code>buscar_em</code> sao passados juntos, ou quando a pagina lida nao traz “N documentos encontrados”, por exemplo depois de uma mudanca de markup do portal, tambem com <code>paginas=1</code>.</td>
+<td>Quando <code>campo</code> e <code>buscar_em</code> são passados juntos, ou quando a página lida não traz “N documentos encontrados”, por exemplo depois de uma mudança de markup do portal, também com <code>paginas=1</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>RuntimeError</code></td>
-<td>Quando o portal redireciona a busca (mudanca de endereco).</td>
+<td>Quando o portal redireciona a busca (mudança de endereço).</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>ConnectionError</code></td>
-<td>Quando o portal derruba a conexao em todas as tentativas do perfil HTTP <code>"cjsg"</code> (ajustavel com <code>politica={"cjsg": {...}}</code> no construtor).</td>
+<td>Quando o portal derruba a conexão em todas as tentativas do perfil HTTP <code>"cjsg"</code> (ajustável com <code>politica={"cjsg": {...}}</code> no construtor).</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: Quando algum registro sai sem numero de processo (nem link nem texto <code>&lt;numero&gt;/TJSC</code>); a coluna <code>processo</code> fica vazia nessas linhas.</p>
+<p><code>UserWarning</code>: Quando algum registro sai sem número de processo (nem link nem texto <code>&lt;numero&gt;/TJSC</code>); a coluna <code>processo</code> fica vazia nessas linhas.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -337,10 +337,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisoes.</td>
+<td>DataFrame com as decisões.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjsc <span class="op">=</span> jus.scraper(<span class="st">"tjsc"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjsc.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_publicacao_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
@@ -349,13 +356,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjsc.client.TJSCScraper.cjsg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsc.client.TJSCScraper.cjsg_download">cjsg_download</h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cjsg_download(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    buscar_em<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    processo<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cjsg_download(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    buscar_em<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    processo<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do TJSC.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjsc.client.TJSCScraper.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
@@ -380,7 +387,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjsc.client.TJSCScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsc.client.TJSCScraper.cjsg_parse">cjsg_parse</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Converte as páginas HTML baixadas em DataFrame.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
@@ -425,15 +432,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjsc.client.TJSCScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsc.client.TJSCScraper.cpopg">cpopg</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: first instance case consultation not implemented for TJSC.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de primeiro grau: não implementada para o TJSC.</p>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjsc.client.TJSCScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsc.client.TJSCScraper.cposg">cposg</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: second instance case consultation not implemented for TJSC.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjsc.client.TJSCScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de segundo grau: não implementada para o TJSC.</p>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>

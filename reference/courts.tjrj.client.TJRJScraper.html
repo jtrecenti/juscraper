@@ -176,8 +176,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjrj.client.TJRJScraper" class="level1">
 <h1>courts.tjrj.client.TJRJScraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>courts.tjrj.client.TJRJScraper(sleep_time<span class="op">=</span><span class="fl">1.0</span>, <span class="op">*</span>, politica<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Court of Justice of Rio de Janeiro.</p>
-<p>The TJRJ search form displays a reCAPTCHA widget, but the backend does not validate it — the entire flow works without solving anything.</p>
+<p>Raspador do Tribunal de Justiça do Rio de Janeiro.</p>
+<p>O formulário de busca do TJRJ mostra um reCAPTCHA, mas o backend não o valida: o fluxo inteiro funciona sem resolver nada.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -190,11 +190,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjrj.client.TJRJScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudencia (acordaos + monocraticas) no TJRJ.</td>
+<td>Busca jurisprudência (acórdãos + monocráticas) no TJRJ.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjrj.client.TJRJScraper.cjsg_download">cjsg_download</a></td>
-<td>Baixa as paginas de resultado da busca de jurisprudencia do TJRJ.</td>
+<td>Baixa as páginas de resultado da busca de jurisprudência do TJRJ.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjrj.client.TJRJScraper.cjsg_parse">cjsg_parse</a></td>
@@ -202,18 +202,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjrj.client.TJRJScraper.cpopg">cpopg</a></td>
-<td>Stub: first degree case search not implemented for TJRJ.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJRJ.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjrj.client.TJRJScraper.cposg">cposg</a></td>
-<td>Stub: second degree case search not implemented for TJRJ.</td>
+<td>Consulta processual de segundo grau: não implementada para o TJRJ.</td>
 </tr>
 </tbody>
 </table>
 <section id="juscraper.courts.tjrj.client.TJRJScraper.cjsg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrj.client.TJRJScraper.cjsg">cjsg</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tjrj.client.TJRJScraper.cjsg(pesquisa<span class="op">=</span><span class="va">None</span>, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudencia (acordaos + monocraticas) no TJRJ.</p>
+<p>Busca jurisprudência (acórdãos + monocráticas) no TJRJ.</p>
 <p>Submete o form ASPX em <code>ConsultarJurisprudencia.aspx</code> e segue a chamada XHR para <code>ProcessarConsJurisES.aspx</code> que entrega os documentos em JSON.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
@@ -236,13 +236,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td></td>
-<td>Filtros aceitos pelo schema <code>InputCJSGTJRJ</code> (todos opcionais; <code>None</code> = sem filtro): * <code>ano_inicio</code> / <code>ano_fim</code> (str | int | None): Ano de julgamento. <strong>Granularidade anual e o unico filtro de data exposto pelo backend ASPX</strong> — use estes em vez de <code>data_julgamento_*</code>. <code>None</code> usa o ano mais recente que o form da origem oferece: o corrente, ou 1998 nos Tribunais de Alcada, que vao de 1975 a 1998. So <code>ano_fim</code> informado: <code>ano_inicio</code> vira o ano mais antigo da origem (1975). <code>ano_inicio</code> posterior a <code>ano_fim</code> levanta <code>ValidationError</code>. Backend: <code>cmbAnoInicio</code> / <code>cmbAnoFim</code>. * <code>competencia</code> (CompetenciaAceita | None): <code>"1"</code> civel / <code>"2"</code> criminal / <code>"3"</code> fazendaria (so na Turma Recursal). <code>None</code> (default) usa a primeira competencia do form da origem: <code>"1"</code> na 2a instancia, no Alcada Civel e na Turma Recursal, <code>"2"</code> no Alcada Criminal. O Conselho da Magistratura nao tem competencia: deixe <code>None</code>. Backend: <code>cmbCompetencia</code>. * <code>origem</code> (OrigemAceita): <code>"1"</code> 2a instancia (default) / <code>"2"</code> Tribunal de Alcada Civel / <code>"3"</code> Tribunal de Alcada Criminal / <code>"4"</code> Turma Recursal / <code>"5"</code> Conselho da Magistratura. Backend: <code>cmbOrigem</code>. * <code>tipo_acordao</code> (bool): Inclui acordaos. Default <code>True</code>. Backend: <code>chkAcordao</code>. * <code>tipo_monocratica</code> (bool): Inclui decisoes monocraticas. Default <code>True</code>. Backend: <code>chkDecMon</code>. * <code>magistrado_codigo</code> (str | None): IDs internos do magistrado, separados por virgula. Backend: <code>hfCodMags</code>. * <code>orgao_codigo</code> (str | None): IDs internos do orgao julgador, separados por virgula. Backend: <code>hfCodOrgs</code>.</td>
+<td>Filtros aceitos pelo schema <code>InputCJSGTJRJ</code> (todos opcionais; <code>None</code> = sem filtro): * <code>ano_inicio</code> / <code>ano_fim</code> (str | int | None): Ano de julgamento. <strong>Granularidade anual é o único filtro de data exposto pelo backend ASPX</strong> — use estes em vez de <code>data_julgamento_*</code>. <code>None</code> usa o ano mais recente que o form da origem oferece: o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998. Só <code>ano_fim</code> informado: <code>ano_inicio</code> vira o ano mais antigo da origem (1975). <code>ano_inicio</code> posterior a <code>ano_fim</code> levanta <code>ValidationError</code>. Backend: <code>cmbAnoInicio</code> / <code>cmbAnoFim</code>. * <code>competencia</code> (CompetenciaAceita | None): <code>"1"</code> cível / <code>"2"</code> criminal / <code>"3"</code> fazendária (só na Turma Recursal). <code>None</code> (default) usa a primeira competência do form da origem: <code>"1"</code> na 2a instância, no Alçada Cível e na Turma Recursal, <code>"2"</code> no Alçada Criminal. O Conselho da Magistratura não tem competência: deixe <code>None</code>. Backend: <code>cmbCompetencia</code>. * <code>origem</code> (OrigemAceita): <code>"1"</code> 2a instância (default) / <code>"2"</code> Tribunal de Alçada Cível / <code>"3"</code> Tribunal de Alçada Criminal / <code>"4"</code> Turma Recursal / <code>"5"</code> Conselho da Magistratura. Backend: <code>cmbOrigem</code>. * <code>tipo_acordao</code> (bool): Inclui acórdãos. Default <code>True</code>. Backend: <code>chkAcordao</code>. * <code>tipo_monocratica</code> (bool): Inclui decisões monocráticas. Default <code>True</code>. Backend: <code>chkDecMon</code>. * <code>magistrado_codigo</code> (str | None): IDs internos do magistrado, separados por vírgula. Backend: <code>hfCodMags</code>. * <code>orgao_codigo</code> (str | None): IDs internos do órgão julgador, separados por vírgula. Backend: <code>hfCodOrgs</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -268,22 +268,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado, <strong>incluindo</strong> <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> / <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> — o backend ASPX do TJRJ nao expoe esses filtros; use <code>ano_inicio</code> / <code>ano_fim</code> (granularidade anual apenas).</td>
+<td>Quando um kwarg desconhecido é passado, <strong>incluindo</strong> <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> / <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> — o backend ASPX do TJRJ não expõe esses filtros; use <code>ano_inicio</code> / <code>ano_fim</code> (granularidade anual apenas).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato invalido ou <code>ano_inicio</code> e posterior a <code>ano_fim</code>, que o portal responderia sem resultados.</td>
+<td>Quando um filtro tem formato inválido ou <code>ano_inicio</code> e posterior a <code>ano_fim</code>, que o portal responderia sem resultados.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando <code>ano_inicio</code>, <code>ano_fim</code> ou <code>competencia</code> nao e opcao do form da <code>origem</code> pedida (ex.: <code>ano_inicio=2020</code> com <code>origem="2"</code>, ou <code>competencia="1"</code> com <code>origem="5"</code>), que o portal responderia com HTTP 500.</td>
+<td>Quando <code>ano_inicio</code>, <code>ano_fim</code> ou <code>competencia</code> não é opção do form da <code>origem</code> pedida (ex.: <code>ano_inicio=2020</code> com <code>origem="2"</code>, ou <code>competencia="1"</code> com <code>origem="5"</code>), que o portal responderia com HTTP 500.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>O formulario de busca vem sem <code>__VIEWSTATE</code>; a resposta de uma pagina nao traz <code>DocumentosConsulta</code>; a primeira nao traz <code>TotalDocs</code>; ou uma pagina dentro do total vem sem documentos ou repete outra. Subclasse de <code>ValueError</code>; com outra pagina pedida ja baixada, vem dentro do <code>ColetaParcialError</code>.</td>
+<td>O formulário de busca vem sem <code>__VIEWSTATE</code>; a resposta de uma página não traz <code>DocumentosConsulta</code>; a primeira não traz <code>TotalDocs</code>; ou uma página dentro do total vem sem documentos ou repete outra. Subclasse de <code>ValueError</code>; com outra página pedida já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -302,7 +302,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com colunas <code>processo</code>, <code>classe</code>, <code>orgao_julgador</code>, <code>relator</code>, <code>data_julgamento</code>, <code>data_publicacao</code>, <code>ementa</code>, alem de <code>cod_documento</code>, <code>numero_antigo</code> e <code>tipo_documento</code>.</td>
+<td>DataFrame com colunas <code>processo</code>, <code>classe</code>, <code>orgao_julgador</code>, <code>relator</code>, <code>data_julgamento</code>, <code>data_publicacao</code>, <code>ementa</code>, além de <code>cod_documento</code>, <code>numero_antigo</code> e <code>tipo_documento</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -334,7 +334,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    orgao_codigo<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa as paginas de resultado da busca de jurisprudencia do TJRJ.</p>
+<p>Baixa as páginas de resultado da busca de jurisprudência do TJRJ.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjrj.client.TJRJScraper.html#juscraper.courts.tjrj.client.TJRJScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
@@ -357,7 +357,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="see-also-1" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
-<p><code>InputCJSGTJRJ</code> — schema pydantic e a fonte da verdade dos filtros aceitos. <a href="../reference/courts.tjrj.client.TJRJScraper.html#juscraper.courts.tjrj.client.TJRJScraper.cjsg"><code>cjsg</code></a> — versao high-level que ja parseia para DataFrame.</p>
+<p><code>InputCJSGTJRJ</code> — schema pydantic e a fonte da verdade dos filtros aceitos. <a href="../reference/courts.tjrj.client.TJRJScraper.html#juscraper.courts.tjrj.client.TJRJScraper.cjsg"><code>cjsg</code></a> — versão high-level que já parseia para DataFrame.</p>
 </section>
 </section>
 <section id="juscraper.courts.tjrj.client.TJRJScraper.cjsg_parse" class="level3">
@@ -408,14 +408,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjrj.client.TJRJScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrj.client.TJRJScraper.cpopg">cpopg</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjrj.client.TJRJScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: first degree case search not implemented for TJRJ.</p>
+<p>Consulta processual de primeiro grau: não implementada para o TJRJ.</p>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjrj.client.TJRJScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrj.client.TJRJScraper.cposg">cposg</h3>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjrj.client.TJRJScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: second degree case search not implemented for TJRJ.</p>
+<p>Consulta processual de segundo grau: não implementada para o TJRJ.</p>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>

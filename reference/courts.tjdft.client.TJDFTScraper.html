@@ -176,7 +176,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjdft.client.TJDFTScraper" class="level1">
 <h1>courts.tjdft.client.TJDFTScraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>courts.tjdft.client.TJDFTScraper(politica<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Court of Justice of the Federal District and Territories (TJDFT).</p>
+<p>Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT).</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -201,11 +201,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjdft.client.TJDFTScraper.cpopg">cpopg</a></td>
-<td>Stub for compatibility with BaseScraper.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJDFT.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjdft.client.TJDFTScraper.cposg">cposg</a></td>
-<td>Stub for compatibility with BaseScraper.</td>
+<td>Consulta processual de segundo grau: não implementada para o TJDFT.</td>
 </tr>
 </tbody>
 </table>
@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
 <li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
 <li><code>quantidade_por_pagina</code> -&gt; <code>tamanho_pagina</code></li>
-<li><code>inteiro_teor</code> -&gt; <code>buscar_em</code>: <code>inteiro_teor=True</code> vira <code>buscar_em="inteiro_teor"</code> e <code>inteiro_teor=False</code>, <code>buscar_em="ementa"</code>. <code>True</code>/<code>False</code> em <code>buscar_em</code> (<code>inteiro_teor</code> por posicao em <code>cjsg_download</code>) tambem sao convertidos, com aviso</li>
+<li><code>inteiro_teor</code> -&gt; <code>buscar_em</code>: <code>inteiro_teor=True</code> vira <code>buscar_em="inteiro_teor"</code> e <code>inteiro_teor=False</code>, <code>buscar_em="ementa"</code>. <code>True</code>/<code>False</code> em <code>buscar_em</code> (<code>inteiro_teor</code> por posição em <code>cjsg_download</code>) também são convertidos, com aviso</li>
 </ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
@@ -449,7 +449,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
+<td><code>list</code>[<code>dict</code>]</td>
 <td>Uma linha por registro, como dicionário.</td>
 </tr>
 </tbody>
@@ -459,14 +459,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjdft.client.TJDFTScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjdft.client.TJDFTScraper.cpopg">cpopg</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjdft.client.TJDFTScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub for compatibility with BaseScraper.</p>
+<p>Consulta processual de primeiro grau: não implementada para o TJDFT.</p>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjdft.client.TJDFTScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjdft.client.TJDFTScraper.cposg">cposg</h3>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjdft.client.TJDFTScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub for compatibility with BaseScraper.</p>
+<p>Consulta processual de segundo grau: não implementada para o TJDFT.</p>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>

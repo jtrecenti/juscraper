@@ -178,9 +178,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjmg.client.TJMGScraper" class="level1">
 <h1>courts.tjmg.client.TJMGScraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper(sleep_time<span class="op">=</span><span class="fl">1.0</span>, <span class="op">*</span>, politica<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Court of Justice of Minas Gerais.</p>
-<p>The TJMG jurisprudence search uses a 5-digit numeric image captcha that is decoded with <code>txtcaptcha &lt;https://github.com/jtrecenti/txtcaptcha&gt;</code>_. Captcha validation is flagged once per session, so pagination reuses the same HTTP session after the first successful decoding.</p>
-<p>Os dois portais derrubam conexoes e travam respostas de forma intermitente (#440). Os perfis HTTP <code>"cjsg"</code> e <code>"cposg"</code> repetem a requisicao em timeout, conexao derrubada (<code>ConnectionResetError</code>, <code>ChunkedEncodingError</code>) e status 403, 429, 500, 502, 503 e 504, e sao ajustaveis com <code>politica=</code> no construtor.</p>
+<p>Raspador do Tribunal de Justiça de Minas Gerais.</p>
+<p>A busca de jurisprudência do TJMG pede um captcha de imagem com 5 dígitos, que o raspador resolve com o <code>txtcaptcha &lt;https://github.com/jtrecenti/txtcaptcha&gt;</code>_. O portal marca o captcha como validado uma vez por sessão, então a paginação reaproveita a mesma sessão HTTP depois da primeira resolução.</p>
+<p>Os dois portais derrubam conexões e travam respostas de forma intermitente (#440). Os perfis HTTP <code>"cjsg"</code> e <code>"cposg"</code> repetem a requisição em timeout, conexão derrubada (<code>ConnectionResetError</code>, <code>ChunkedEncodingError</code>) e status 403, 429, 500, 502, 503 e 504, e são ajustáveis com <code>politica=</code> no construtor.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -193,7 +193,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudencia no TJMG (acordaos com captcha numerico).</td>
+<td>Busca jurisprudência no TJMG (acórdãos com captcha numérico).</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg_download">cjsg_download</a></td>
@@ -205,7 +205,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjmg.client.TJMGScraper.cpopg">cpopg</a></td>
-<td>Stub: first degree case search not implemented for TJMG.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJMG.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjmg.client.TJMGScraper.cposg">cposg</a></td>
@@ -217,7 +217,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse">cposg_parse</a></td>
-<td>Converte a saida de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code>cposg_download</code></a> em DataFrame.</td>
+<td>Converte a saída de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code>cposg_download</code></a> em DataFrame.</td>
 </tr>
 </tbody>
 </table>
@@ -231,7 +231,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span><span class="dv">10</span>,</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudencia no TJMG (acordaos com captcha numerico).</p>
+<p>Busca jurisprudência no TJMG (acórdãos com captcha numérico).</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -253,7 +253,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. A busca comum com resultados demais levanta <code>ValueError</code> (“muitos resultados”). Quando ha acordaos de repetitivos no resultado, o portal responde com a busca categorizada, uma lista por categoria (repetitivos e demais acordaos), sem esse limite; o <code>cjsg</code> segue cada lista, e <code>paginas</code> vale para cada uma delas.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. A busca comum com resultados demais levanta <code>ValueError</code> (“muitos resultados”). Quando há acórdãos de repetitivos no resultado, o portal responde com a busca categorizada, uma lista por categoria (repetitivos e demais acórdãos), sem esse limite; o <code>cjsg</code> segue cada lista, e <code>paginas</code> vale para cada uma delas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -265,13 +265,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>order_by</td>
 <td><code>Literal</code>[0, 1, 2, '0', '1', '2']</td>
-<td>Ordenacao: <code>2</code> data julgamento, <code>1</code> data publicacao, <code>0</code> precisao. Default <code>2</code>.</td>
+<td>Ordenação: <code>2</code> data julgamento, <code>1</code> data publicação, <code>0</code> precisão. Default <code>2</code>.</td>
 <td><code>2</code></td>
 </tr>
 <tr class="odd">
 <td>tamanho_pagina</td>
 <td><code>Literal</code>[10, 20, 50]</td>
-<td>Resultados por pagina (10, 20 ou 50).</td>
+<td>Resultados por página (10, 20 ou 50).</td>
 <td><code>10</code></td>
 </tr>
 <tr class="even">
@@ -307,12 +307,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato invalido.</td>
+<td>Quando um filtro tem formato inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
@@ -322,12 +322,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Uma pagina falhou depois das tentativas do perfil <code>"cjsg"</code>, com outra ja baixada antes dela. A busca para nessa pagina; <code>.resultado</code> traz as anteriores, e a mensagem lista as que faltam (e, na busca categorizada, a lista da pagina e as seguintes). Sem pagina baixada antes, sobe a excecao original (<code>requests.ConnectionError</code>, por exemplo).</td>
+<td>Uma página falhou depois das tentativas do perfil <code>"cjsg"</code>, com outra já baixada antes dela. A busca para nessa página; <code>.resultado</code> traz as anteriores, e a mensagem lista as que faltam (e, na busca categorizada, a lista da página e as seguintes). Sem página baixada antes, sobe a exceção original (<code>requests.ConnectionError</code>, por exemplo).</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>TJMGBuscaSemListaError</code></td>
-<td>O portal respondeu a pagina 1 com o erro do banco (<code>ORA-20000 ... DRG-10599</code>), visto sem filtro de data e em faixas longas.</td>
+<td>O portal respondeu a página 1 com o erro do banco (<code>ORA-20000 ... DRG-10599</code>), visto sem filtro de data e em faixas longas.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -337,7 +337,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>O formulario que abre a sessao do captcha nao veio; a pagina 1 nao e a lista de acordaos nem o aviso de nenhum resultado, ou traz acordaos sem o total; ou uma pagina seguinte nao e a lista, vem sem acordaos dentro do total ou repete outra. Com outra pagina ja baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
+<td>O formulário que abre a sessão do captcha não veio; a página 1 não é a lista de acórdãos nem o aviso de nenhum resultado, ou traz acórdãos sem o total; ou uma página seguinte não é a lista, vem sem acórdãos dentro do total ou repete outra. Com outra página já baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
 </tr>
 </tbody>
 </table>
@@ -356,10 +356,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com os acordaos.</td>
+<td>DataFrame com os acórdãos.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjmg <span class="op">=</span> jus.scraper(<span class="st">"tjmg"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjmg.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
@@ -368,18 +375,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjmg.client.TJMGScraper.cjsg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmg.client.TJMGScraper.cjsg_download">cjsg_download</h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cjsg_download(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    pesquisar_por<span class="op">=</span><span class="st">'ementa'</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    order_by<span class="op">=</span><span class="dv">2</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span><span class="dv">10</span>,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    data_publicacao_inicio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    data_publicacao_fim<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cjsg_download(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    pesquisar_por<span class="op">=</span><span class="st">'ementa'</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    order_by<span class="op">=</span><span class="dv">2</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    tamanho_pagina<span class="op">=</span><span class="dv">10</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    data_publicacao_inicio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    data_publicacao_fim<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa. Falhas: ver Raises de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a> (<code>.resultado</code> sai como DataFrame).</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
@@ -404,7 +411,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjmg.client.TJMGScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmg.client.TJMGScraper.cjsg_parse">cjsg_parse</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cjsg_parse(raw_pages)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cjsg_parse(raw_pages)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lê as páginas HTML baixadas por <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg_download"><code>cjsg_download</code></a>.</p>
 <p>A página “muitos resultados” levanta <code>ValueError</code>, como no <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a>; a página com erro de busca ou com a busca categorizada levanta <code>TJMGBuscaSemListaError</code>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
@@ -450,14 +457,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjmg.client.TJMGScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmg.client.TJMGScraper.cpopg">cpopg</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: first degree case search not implemented for TJMG.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de primeiro grau: não implementada para o TJMG.</p>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjmg.client.TJMGScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmg.client.TJMGScraper.cposg">cposg</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cposg(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cposg(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Consulta processos de 2o grau do TJMG, com partes e advogados.</p>
-<p>Usa a consulta processual publica de 2a instancia (<code>www4.tjmg.jus.br/juridico/sf</code>), que nao tem captcha. Um CNJ pode ter varios recursos (apelacao, embargos, agravo…); cada recurso vira uma linha.</p>
+<p>Usa a consulta processual pública de 2a instância (<code>www4.tjmg.jus.br/juridico/sf</code>), que não tem captcha. Um CNJ pode ter vários recursos (apelação, embargos, agravo…); cada recurso vira uma linha.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -473,7 +499,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>id_cnj</td>
 <td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>CNJ (20 digitos) ou numero TJMG (17 digitos, ex.: <code>"1.0000.26.408376-7/001"</code> — a coluna <code>processo_interno</code> do <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a>). Mascara opcional. Com CNJ, vem todos os recursos vinculados; com numero TJMG, so aquele recurso.</td>
+<td>CNJ (20 dígitos) ou número TJMG (17 dígitos, ex.: <code>"1.0000.26.408376-7/001"</code> — a coluna <code>processo_interno</code> do <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a>). Máscara opcional. Com CNJ, vem todos os recursos vinculados; com número TJMG, só aquele recurso.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -485,8 +511,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-1" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -499,12 +525,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando um numero nao tem 17 nem 20 digitos.</td>
+<td>Quando um número não tem 17 nem 20 dígitos.</td>
 </tr>
 </tbody>
 </table>
@@ -523,21 +549,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por recurso, com <code>id_cnj</code>, <code>processo</code>, <code>processo_interno</code>, <code>segredo_justica</code>, <code>situacao</code>, <code>secretaria</code>, <code>classe</code>, <code>assunto</code>, <code>orgao_julgador</code>, <code>data_cadastramento</code>, <code>data_distribuicao</code> e <code>partes</code>. <code>partes</code> e uma lista de dicts <code>{"tipo", "nome", "baixa", "advogados"}</code>, com <code>advogados</code> = lista de <code>{"oab", "nome"}</code> (<code>oab</code> como publicada, ou <code>None</code> quando ausente). Numeros nao encontrados geram uma linha so com <code>id_cnj</code>. <code>partes</code> fica <code>None</code> em dois casos, separados pela coluna <code>segredo_justica</code>: recurso em segredo de justica (<code>segredo_justica=True</code>) ou falha ao baixar a pagina de partes (<code>segredo_justica=False</code>).</td>
+<td>Uma linha por recurso, com <code>id_cnj</code>, <code>processo</code>, <code>processo_interno</code>, <code>segredo_justica</code>, <code>situacao</code>, <code>secretaria</code>, <code>classe</code>, <code>assunto</code>, <code>orgao_julgador</code>, <code>data_cadastramento</code>, <code>data_distribuicao</code> e <code>partes</code>. <code>partes</code> é uma lista de dicts <code>{"tipo", "nome", "baixa", "advogados"}</code>, com <code>advogados</code> = lista de <code>{"oab", "nome"}</code> (<code>oab</code> como publicada, ou <code>None</code> quando ausente). Números não encontrados geram uma linha só com <code>id_cnj</code>. <code>partes</code> fica <code>None</code> em dois casos, separados pela coluna <code>segredo_justica</code>: recurso em segredo de justiça (<code>segredo_justica=True</code>) ou falha ao baixar a página de partes (<code>segredo_justica=False</code>).</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: Quando alguma consulta falha: timeout, erro de conexao ou status retryable (403, 429, 5xx) que persistem apos as retentativas, ou outro erro HTTP, que nao e repetido. A mensagem lista os numeros afetados. Falha na pagina de resultado gera a linha so com <code>id_cnj</code>, igual a um numero nao encontrado; falha na de partes deixa <code>partes=None</code>.</p>
+<p><code>UserWarning</code>: Quando alguma consulta falha: timeout, erro de conexão ou status retryable (403, 429, 5xx) que persistem após as retentativas, ou outro erro HTTP, que não é repetido. A mensagem lista os números afetados. Falha na página de resultado gera a linha só com <code>id_cnj</code>, igual a um número não encontrado; falha na de partes deixa <code>partes=None</code>.</p>
 </section>
-<section id="exemplo" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjmg <span class="op">=</span> jus.scraper(<span class="st">"tjmg"</span>)</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjmg.cposg(<span class="st">"5000344-57.2025.8.13.0461"</span>)</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> advs <span class="op">=</span> df.explode(<span class="st">"partes"</span>).dropna(subset<span class="op">=</span>[<span class="st">"partes"</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjmg <span class="op">=</span> jus.scraper(<span class="st">"tjmg"</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjmg.cposg(<span class="st">"5000344-57.2025.8.13.0461"</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> advs <span class="op">=</span> df.explode(<span class="st">"partes"</span>).dropna(subset<span class="op">=</span>[<span class="st">"partes"</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also-1" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
@@ -546,9 +572,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjmg.client.TJMGScraper.cposg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmg.client.TJMGScraper.cposg_download">cposg_download</h3>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cposg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cposg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o HTML de resultado e de partes/advogados de cada processo.</p>
-<p>Veja <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg"><code>cposg</code></a> para os formatos de numero aceitos e o <code>UserWarning</code> emitido quando alguma consulta falha; aqui a falha aparece como <code>None</code> no HTML correspondente.</p>
+<p>Veja <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg"><code>cposg</code></a> para os formatos de número aceitos e o <code>UserWarning</code> emitido quando alguma consulta falha; aqui a falha aparece como <code>None</code> no HTML correspondente.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <table class="caption-top table">
@@ -598,8 +624,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjmg.client.TJMGScraper.cposg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmg.client.TJMGScraper.cposg_parse">cposg_parse</h3>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cposg_parse(raw)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Converte a saida de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code>cposg_download</code></a> em DataFrame.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cposg_parse(raw)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Converte a saída de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code>cposg_download</code></a> em DataFrame.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
 <table class="caption-top table">

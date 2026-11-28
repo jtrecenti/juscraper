@@ -180,7 +180,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper para a Jurisprudencia Nacional da Justica do Trabalho (CSJT).</p>
+<p>Raspador da Jurisprudência Nacional da Justiça do Trabalho (CSJT).</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -193,11 +193,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes">listar_decisoes</a></td>
-<td>Consulta a Jurisprudencia Nacional da Justica do Trabalho.</td>
+<td>Consulta a Jurisprudência Nacional da Justiça do Trabalho.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download">listar_decisoes_download</a></td>
-<td>Baixa as paginas cruas (JSON) da busca para um diretorio.</td>
+<td>Baixa as páginas cruas (JSON) da busca para um diretório.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse">listar_decisoes_parse</a></td>
@@ -212,13 +212,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Consulta a Jurisprudencia Nacional da Justica do Trabalho.</p>
+<p>Consulta a Jurisprudência Nacional da Justiça do Trabalho.</p>
 <p>Baixa as páginas para um diretório próprio no temporário do sistema (<code>tempfile.gettempdir()</code>), sem usar <code>download_path</code>, e o remove após devolver o resultado parseado. Se a coleta ou o parsing falhar, preserva as páginas recebidas nesse diretório e informa o caminho em uma nota da exceção. Recupere esse resultado parcial com <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse"><code>listar_decisoes_parse</code></a>. Para guardar também coletas completas, use <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</p>
 <p>Com <code>checkpoint_dir</code>, as páginas vão para esse diretório, que não é removido, e <code>resume=True</code> continua uma coleta interrompida (pela cota diária do backend, por exemplo) requisitando só as páginas que faltam. O DataFrame traz todas as páginas presentes no checkpoint.</p>
 <p>A ordem padrão (<code>mais_relevante</code>) varia entre chamadas da mesma busca (medido em 16/11/2026: três versões da mesma página em três minutos), e páginas requisitadas em momentos diferentes podem repetir ou omitir documentos: nessa ordem, a coleta de mais de uma página, ou com <code>checkpoint_dir</code>, emite <code>UserWarning</code>. Para várias páginas ou vários dias, use <code>ordenacao="menos_recente"</code> com <code>data_juntada_fim</code> fechado no passado, combinação que devolveu a mesma página em três chamadas. <code>mais_recente</code> não foi medida; nela, cada documento novo desloca as páginas seguintes.</p>
 <p>Limites do checkpoint:</p>
 <ul>
-<li>Entre sessões o índice pode mudar. Se o total da busca mudar, as páginas já gravadas são mantidas e um <code>UserWarning</code> avisa que elas podem repetir ou omitir documentos em relação às novas. Mudança que conserva o total (inclusive acima do teto de 10000) não é detectada: conferi-la exigiria requisitar de novo as páginas gravadas.</li>
+<li>Entre sessões o índice pode mudar. Se o total da busca mudar, as páginas já gravadas são mantidas e um <code>UserWarning</code> avisa que elas podem repetir ou omitir documentos em relação às novas. Mudança que conserva o total (inclusive acima do teto de 10000) não é detectada: conferi-lá exigiria requisitar de novo as páginas gravadas.</li>
 <li>O checkpoint completo não é reaberto para documentos novos: vale o total registrado, e a retomada não gasta requisição. Para os documentos juntados depois, faça outra coleta, em outro diretório, com <code>data_juntada_inicio</code>.</li>
 <li><code>resume=True</code> exige o checkpoint, como no STF: caminho errado falha em vez de começar do zero. Num script diário de chamada única, passe <code>resume=(Path(checkpoint_dir) / "manifest.json").exists()</code>.</li>
 <li>Não há trava de diretório: duas execuções simultâneas no mesmo checkpoint requisitam as mesmas páginas e gastam a cota em dobro.</li>
@@ -238,19 +238,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca livre (parametro <code>texto</code>). Obrigatorio.</td>
+<td>Termo de busca livre (parâmetro <code>texto</code>). Obrigatório.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> baixa todas as disponiveis, ate o teto de 10000 resultados do backend (acima dele, emite <code>UserWarning</code>). Default <code>None</code>. Página selecionada além do teto levanta <code>ValueError</code> antes de qualquer requisição.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas as disponíveis, até o teto de 10000 resultados do backend (acima dele, emite <code>UserWarning</code>). Default <code>None</code>. Página selecionada além do teto levanta <code>ValueError</code> antes de qualquer requisição.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td></td>
-<td>Filtros aceitos pelo schema <code>InputListarDecisoesFalcao</code>. Listados abaixo (todos opcionais salvo indicacao): * <code>colecao</code> (str): Colecao alvo. Uma de <code>acordaos</code>, <code>sentencas</code>, <code>decisoesmonocraticas</code>, <code>precedentes</code>, <code>recursorevista</code>. Default <code>"acordaos"</code>. <code>precedentes</code> devolve enunciados (sumulas, OJs), nao decisoes. * <code>tamanho_pagina</code> (int): Documentos por pagina. So <code>5</code> ou <code>10</code> (limite do backend para usuario nao autenticado). Default <code>10</code>. * <code>tribunais</code> (str | list[str] | None): Sigla(s) de tribunal (<code>"TST"</code>, <code>"TRT3"</code>, …). Backend: <code>tribunais</code>. * <code>relator</code> (str | list[str] | None): Nome(s) de relator. Backend: <code>nomeRelator</code>. * <code>orgao_julgador</code> (str | list[str] | None): Backend: <code>orgaoJulgador</code>. * <code>classe</code> (str | list[str] | None): Sigla(s) da classe processual (<code>"ROT"</code>, <code>"ATOrd"</code>), a mesma da coluna de saida <code>classe_sigla</code>. O nome por extenso devolve zero resultados sem erro. Backend: <code>classeProcesso</code>. * <code>fase_processual</code> (str | list[str] | None): Backend: <code>faseProcessual</code>. * <code>prioridade</code> (str | list[str] | None): Backend: <code>prioridade</code>. * <code>tem_ementa</code> (bool | None): Restringe a documentos com/sem ementa. * <code>somente_ementa</code> (bool | None): Busca <code>texto</code> so nas ementas. * <code>ordenacao</code> (str | None): <code>mais_relevante</code> (default do backend), <code>mais_recente</code> ou <code>menos_recente</code>. * <code>data_juntada_inicio</code> / <code>data_juntada_fim</code> (str | date | None): Intervalo de data de juntada. Aceita <code>DD/MM/AAAA</code>, <code>AAAA-MM-DD</code> ou <code>date</code>; convertido para ISO antes do backend (<code>dataInicio</code> / <code>dataFim</code>). Cada limite pode ser usado sozinho; só com o limite superior, a busca envia <code>dataInicio=1900-01-01</code>, porque o backend rejeita <code>dataFim</code> sozinho; limite superior anterior a essa data levanta <code>ValueError</code>. * <code>checkpoint_dir</code> (str | Path | None): Diretório de páginas e manifesto da coleta retomável. Diretório ocupado exige <code>resume=True</code>; nunca é sobrescrito por coleta nova. * <code>resume</code> (bool): Retoma o checkpoint da mesma busca (mesmo termo, coleção, filtros e <code>tamanho_pagina</code>), sem requisitar as páginas já gravadas. <code>paginas</code> pode mudar entre sessões, e a ordem dos valores de um filtro em lista não importa. Default <code>False</code>.</td>
+<td>Filtros aceitos pelo schema <code>InputListarDecisoesFalcao</code>. Listados abaixo (todos opcionais salvo indicação): * <code>colecao</code> (str): Coleção alvo. Uma de <code>acordaos</code>, <code>sentencas</code>, <code>decisoesmonocraticas</code>, <code>precedentes</code>, <code>recursorevista</code>. Default <code>"acordaos"</code>. <code>precedentes</code> devolve enunciados (sumulas, OJs), não decisões. * <code>tamanho_pagina</code> (int): Documentos por página. Só <code>5</code> ou <code>10</code> (limite do backend para usuário não autenticado). Default <code>10</code>. * <code>tribunais</code> (str | list[str] | None): Sigla(s) de tribunal (<code>"TST"</code>, <code>"TRT3"</code>, …). Backend: <code>tribunais</code>. * <code>relator</code> (str | list[str] | None): Nome(s) de relator. Backend: <code>nomeRelator</code>. * <code>orgao_julgador</code> (str | list[str] | None): Backend: <code>orgaoJulgador</code>. * <code>classe</code> (str | list[str] | None): Sigla(s) da classe processual (<code>"ROT"</code>, <code>"ATOrd"</code>), a mesma da coluna de saída <code>classe_sigla</code>. O nome por extenso devolve zero resultados sem erro. Backend: <code>classeProcesso</code>. * <code>fase_processual</code> (str | list[str] | None): Backend: <code>faseProcessual</code>. * <code>prioridade</code> (str | list[str] | None): Backend: <code>prioridade</code>. * <code>tem_ementa</code> (bool | None): Restringe a documentos com/sem ementa. * <code>somente_ementa</code> (bool | None): Busca <code>texto</code> só nas ementas. * <code>ordenacao</code> (str | None): <code>mais_relevante</code> (default do backend), <code>mais_recente</code> ou <code>menos_recente</code>. * <code>data_juntada_inicio</code> / <code>data_juntada_fim</code> (str | date | None): Intervalo de data de juntada. Aceita <code>DD/MM/AAAA</code>, <code>AAAA-MM-DD</code> ou <code>date</code>; convertido para ISO antes do backend (<code>dataInicio</code> / <code>dataFim</code>). Cada limite pode ser usado sozinho; só com o limite superior, a busca envia <code>dataInicio=1900-01-01</code>, porque o backend rejeita <code>dataFim</code> sozinho; limite superior anterior a essa data levanta <code>ValueError</code>. * <code>checkpoint_dir</code> (str | Path | None): Diretório de páginas e manifesto da coleta retomável. Diretório ocupado exige <code>resume=True</code>; nunca é sobrescrito por coleta nova. * <code>resume</code> (bool): Retoma o checkpoint da mesma busca (mesmo termo, coleção, filtros e <code>tamanho_pagina</code>), sem requisitar as páginas já gravadas. <code>paginas</code> pode mudar entre sessões, e a ordem dos valores de um filtro em lista não importa. Default <code>False</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -276,7 +276,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento. Colunas canonicas garantidas: <code>processo</code>, <code>colecao</code>, <code>tribunal</code>, <code>relator</code>, <code>classe</code>, <code>classe_sigla</code> e, quando a colecao os expoe, <code>ementa</code> (texto sem HTML), <code>data_julgamento</code> e <code>data_juntada</code>. Os demais campos brutos da colecao sao preservados, exceto os <code>highlight*</code> (ver <code>OutputListarDecisoesFalcao</code>).</td>
+<td>Uma linha por documento. Colunas canônicas garantidas: <code>processo</code>, <code>colecao</code>, <code>tribunal</code>, <code>relator</code>, <code>classe</code>, <code>classe_sigla</code> e, quando a coleção os expõe, <code>ementa</code> (texto sem HTML), <code>data_julgamento</code> e <code>data_juntada</code>. Os demais campos brutos da coleção são preservados, exceto os <code>highlight*</code> (ver <code>OutputListarDecisoesFalcao</code>).</td>
 </tr>
 </tbody>
 </table>
@@ -295,27 +295,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado (inclusive <code>diretorio</code>, que so <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> aceita).</td>
+<td>Quando um kwarg desconhecido é passado (inclusive <code>diretorio</code>, que só <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> aceita).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando <code>pesquisa</code> falta ou um filtro tem valor invalido (<code>colecao</code>/<code>tamanho_pagina</code>/<code>ordenacao</code> fora do dominio).</td>
+<td>Quando <code>pesquisa</code> falta ou um filtro tem valor inválido (<code>colecao</code>/<code>tamanho_pagina</code>/<code>ordenacao</code> fora do domínio).</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando uma data e invalida, o intervalo esta invertido ou o backend recusa a busca (403 com mensagem). Tambem quando <code>checkpoint_dir</code> esta ocupado sem <code>resume=True</code>, ou <code>resume=True</code> nao encontra o checkpoint da mesma busca.</td>
+<td>Quando uma data é inválida, o intervalo está invertido ou o backend recusa a busca (403 com mensagem). Também quando <code>checkpoint_dir</code> está ocupado sem <code>resume=True</code>, ou <code>resume=True</code> não encontra o checkpoint da mesma busca.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando uma resposta não traz a lista <code>documentos</code>, a primeira não traz <code>quantidadeTotal</code>, ou uma página dentro do total vem sem documentos ou repete os de outra página da coleta. A página reprovada não fica gravada: a retomada com checkpoint a requisita de novo. Herda de <code>ValueError</code>.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>InvalidJSONResponseError</code></td>
+<td>Quando uma resposta 200 continua sem corpo JSON (página do CloudFront, manutenção) depois das tentativas do perfil <code>listagem</code>. Com <code>politica</code> que desliga <code>expect_json</code>, o mesmo corpo levanta <code>PaginaInesperadaError</code>, com a página e a URL.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o WAF (CloudFront) bloqueia a requisicao.</td>
+<td>Quando o WAF (CloudFront) bloqueia a requisição.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
-<td>Quando o backend bloqueia o IP por excesso de requisicoes (429 com espera de horas).</td>
+<td>Quando o backend bloqueia o IP por excesso de requisições (429 com espera de horas).</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -347,8 +357,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa as paginas cruas (JSON) da busca para um diretorio.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>; veja lá a lista completa. Cada chamada cria um subdiretorio proprio <code>falcao_{colecao}_&lt;sufixo aleatorio&gt;</code>, entao buscas diferentes no mesmo <code>diretorio</code> nunca se misturam. Cada pagina vira um arquivo <code>{colecao}_{pagina:04d}.json</code>.</p>
+<p>Baixa as páginas cruas (JSON) da busca para um diretório.</p>
+<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>; veja lá a lista completa. Cada chamada cria um subdiretório próprio <code>falcao_{colecao}_&lt;sufixo aleatorio&gt;</code>, então buscas diferentes no mesmo <code>diretorio</code> nunca se misturam. Cada página vira um arquivo <code>{colecao}_{pagina:04d}.json</code>.</p>
 <p>Com <code>checkpoint_dir</code>, os arquivos vão direto para esse diretório, junto de um <code>manifest.json</code>, e <code>resume=True</code> continua a coleta interrompida sem requisitar as páginas já gravadas.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
@@ -365,19 +375,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca. Obrigatorio.</td>
+<td>Termo de busca. Obrigatório.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> = todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> = todas. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>diretorio</td>
 <td><code>str</code> | None</td>
-<td>Sobrescreve <code>download_path</code> para esta chamada. Default <code>None</code> (usa o <code>download_path</code> do scraper, que sem configuracao e um diretorio temporario criado no primeiro uso). Cria a pasta e seus pais quando não existem. Não combina com <code>checkpoint_dir</code>.</td>
+<td>Sobrescreve <code>download_path</code> para esta chamada. Default <code>None</code> (usa o <code>download_path</code> do scraper, que sem configuração é um diretório temporário criado no primeiro uso). Cria a pasta e seus pais quando não existem. Não combina com <code>checkpoint_dir</code>.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -397,7 +407,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>str</code></td>
-<td>Caminho do subdiretorio com os arquivos JSON baixados; com <code>checkpoint_dir</code>, o próprio diretório do checkpoint.</td>
+<td>Caminho do subdiretório com os arquivos JSON baixados; com <code>checkpoint_dir</code>, o próprio diretório do checkpoint.</td>
 </tr>
 </tbody>
 </table>
@@ -434,7 +444,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse">listar_decisoes_parse</h3>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse(diretorio)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Le os arquivos JSON baixados por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</p>
-<p>Percorre <code>diretorio</code> recursivamente, entao aceita tanto o caminho devolvido por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> quanto a pasta-mae que junta varias buscas. A colecao de cada arquivo e inferida do prefixo do nome (<code>{colecao}_{pagina}.json</code>). O <code>manifest.json</code> de um checkpoint é ignorado.</p>
+<p>Percorre <code>diretorio</code> recursivamente, então aceita tanto o caminho devolvido por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> quanto a pasta-mae que junta várias buscas. A coleção de cada arquivo e inferida do prefixo do nome (<code>{colecao}_{pagina}.json</code>). O <code>manifest.json</code> de um checkpoint é ignorado.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -470,7 +480,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Resultados concatenados (veja <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a> para as colunas canonicas).</td>
+<td>Resultados concatenados (veja <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a> para as colunas canônicas).</td>
 </tr>
 </tbody>
 </table>

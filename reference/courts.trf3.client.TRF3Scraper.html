@@ -527,6 +527,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
 <p><code>UserWarning</code>: <code>diretorio</code> sem <code>download_pecas=True</code>. A consulta segue, sem as peças.</p>
 </section>
+<section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> trf3 <span class="op">=</span> jus.scraper(<span class="st">"trf3"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> trf3.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 <section id="see-also-1" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
 <p><code>InputCpopgTRF3</code>: schema dos argumentos aceitos.</p>
@@ -534,7 +540,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf3.client.TRF3Scraper.cpopg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf3.client.TRF3Scraper.cpopg_download">cpopg_download</h3>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cpopg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cpopg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.</p>
 <p>Aceita os argumentos de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code>cpopg</code></a>, mas não baixa peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>. Devolve uma lista alinhada à entrada: um dicionário por processo (chaves <code>busca</code>, <code>dados</code> e uma por recurso paginado) ou <code>None</code> para o CNJ que a consulta pública não devolveu ou cuja consulta falhou. As falhas entram num único <code>UserWarning</code> ao fim; <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code>cpopg</code></a> traz o motivo de cada uma em <code>motivo_falha</code>. Um bloqueio anti-bot encerra o lote, e os CNJs restantes saem <code>None</code>.</p>
 <section id="returns-4" class="level4 doc-section doc-section-returns">
@@ -559,11 +565,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse">cpopg_parse</h3>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cpopg_parse(</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    brutos<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    id_cnj_list<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cpopg_parse(</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    brutos<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    id_cnj_list<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Transforma a saída de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</p>
 <p>Sem a coluna <code>motivo_falha</code>: um <code>None</code> vindo de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou consulta que falhou, e só <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code>cpopg</code></a> sabe qual. O bruto que o parser recusa vira linha só com <code>id_cnj</code> e entra num <code>UserWarning</code>.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
@@ -651,13 +657,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf3.client.TRF3Scraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf3.client.TRF3Scraper.cposg">cposg</h3>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cposg(</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    id_cnj,</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    download_pecas<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cposg(</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    id_cnj,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    download_pecas<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Consulta processos de 2º grau na consulta pública do PJe do TRF3.</p>
 <p>O CNJ do recurso costuma ser o mesmo do processo de origem; a consulta de 2º grau devolve o recurso (apelação, agravo, remessa) que tramita no tribunal com esse número. Se a busca devolver mais de um processo com o número pedido, só o primeiro é consultado, e o logger <code>juscraper.trf3</code> avisa quantos a busca devolveu; nas consultas observadas a busca devolveu no máximo um. Exige o extra <code>juscraper[tls]</code>.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
@@ -746,6 +752,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos-1">Avisos</h4>
 <p><code>UserWarning</code>: <code>diretorio</code> sem <code>download_pecas=True</code>. A consulta segue, sem as peças.</p>
 </section>
+<section id="exemplo-2" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-2">Exemplo</h4>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> trf3 <span class="op">=</span> jus.scraper(<span class="st">"trf3"</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> trf3.cposg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 <section id="see-also-2" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-2">See Also</h4>
 <p><code>InputCposgTRF3</code>: schema dos argumentos aceitos.</p>
@@ -753,7 +765,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf3.client.TRF3Scraper.cposg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf3.client.TRF3Scraper.cposg_download">cposg_download</h3>
-<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cposg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cposg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.</p>
 <p>Mesmo retorno e mesmos avisos de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download"><code>cpopg_download</code></a>, consultando a aplicação de 2º grau. Os argumentos são os de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cposg"><code>cposg</code></a>, mas não baixa peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>.</p>
 <section id="returns-7" class="level4 doc-section doc-section-returns">
@@ -778,7 +790,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf3.client.TRF3Scraper.cposg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf3.client.TRF3Scraper.cposg_parse">cposg_parse</h3>
-<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cposg_parse(brutos, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cposg_parse(brutos, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Transforma a saída de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, uma linha por CNJ.</p>
 <p>Como <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse"><code>cpopg_parse</code></a>, sem a coluna <code>motivo_falha</code>.</p>
 <section id="parameters-5" class="level4 doc-section doc-section-parameters">

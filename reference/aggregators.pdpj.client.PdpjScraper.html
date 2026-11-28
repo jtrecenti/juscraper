@@ -188,10 +188,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador para a API DATALAKE - Processos do PDPJ.</p>
-<p>A API consome JWT do SSO PJe (mesmo provedor do JusBR), entao o uso tipico e: obter o token via portal do PDPJ logado, chamar <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.auth"><code>auth</code></a> e usar os endpoints de consulta/download.</p>
-<p>Os metodos por processo (<a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.cpopg"><code>cpopg</code></a>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.movimentos"><code>movimentos</code></a>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.partes"><code>partes</code></a> e <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.existe"><code>existe</code></a> com lista) e <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.download_documents"><code>download_documents</code></a> devolvem uma linha de falha quando a requisicao de um item falha, com o motivo na coluna <code>motivo_falha</code> (vocabulario em <code>juscraper.core.failures</code>) e um <code>UserWarning</code> agregado ao fim.</p>
-<p>Nos metodos por processo, o processo ausente do data lake sai com o motivo <code>nao_encontrado</code>. A API diz isso de duas formas: 404 no endpoint do processo, ou 500 no endpoint com 404 na <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a> por <code>numeroProcesso</code>. No primeiro 500 de um processo, o raspador faz essa pesquisa, numa tentativa so: com 404, para de retentar; com qualquer outra resposta, segue as tentativas do perfil. Assim o processo ausente custa duas requisicoes, e nao as seis tentativas do perfil. O 401 e a falha do SSO ao renovar o token (<code>ErroSsoPdpj</code>) interrompem a coleta. Metodos sem linha por item (<a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.existe"><code>existe</code></a> com <code>str</code>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.contar"><code>contar</code></a> e <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>) levantam o erro (na <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>, depois de pagina pedida ja lida, no <code>__cause__</code> de um <code>ColetaParcialError</code>).</p>
-<p>As requisicoes usam os perfis <code>"listagem"</code> e <code>"documento"</code> de <code>RequestPolicy</code>, ajustaveis no construtor com <code>politica=</code>.</p>
+<p>A API consome JWT do SSO PJe (mesmo provedor do JusBR), então o uso típico é: obter o token via portal do PDPJ logado, chamar <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.auth"><code>auth</code></a> e usar os endpoints de consulta/download.</p>
+<p>Os métodos por processo (<a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.cpopg"><code>cpopg</code></a>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.movimentos"><code>movimentos</code></a>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.partes"><code>partes</code></a> e <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.existe"><code>existe</code></a> com lista) e <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.download_documents"><code>download_documents</code></a> devolvem uma linha de falha quando a requisição de um item falha, com o motivo na coluna <code>motivo_falha</code> (vocabulário em <code>juscraper.core.failures</code>) e um <code>UserWarning</code> agregado ao fim.</p>
+<p>Nos métodos por processo, o processo ausente do data lake sai com o motivo <code>nao_encontrado</code>. A API diz isso de duas formas: 404 no endpoint do processo, ou 500 no endpoint com 404 na <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a> por <code>numeroProcesso</code>. No primeiro 500 de um processo, o raspador faz essa pesquisa, numa tentativa só: com 404, para de retentar; com qualquer outra resposta, segue as tentativas do perfil. Assim o processo ausente custa duas requisições, e não as seis tentativas do perfil. O 401 e a falha do SSO ao renovar o token (<code>ErroSsoPdpj</code>) interrompem a coleta. Métodos sem linha por item (<a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.existe"><code>existe</code></a> com <code>str</code>, <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.contar"><code>contar</code></a> e <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>) levantam o erro (na <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>, depois de página pedida já lida, no <code>__cause__</code> de um <code>ColetaParcialError</code>).</p>
+<p>As requisições usam os perfis <code>"listagem"</code> e <code>"documento"</code> de <code>RequestPolicy</code>, ajustáveis no construtor com <code>politica=</code>.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -208,7 +208,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.pdpj.client.PdpjScraper.auth_govbr">auth_govbr</a></td>
-<td>Obtem o token do PDPJ pelo login no gov.br, no Chrome da maquina.</td>
+<td>Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.pdpj.client.PdpjScraper.contar">contar</a></td>
@@ -220,11 +220,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.pdpj.client.PdpjScraper.documentos">documentos</a></td>
-<td>Lista documentos do(s) processo(s) (sem baixar conteudo).</td>
+<td>Lista documentos do(s) processo(s) (sem baixar conteúdo).</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.pdpj.client.PdpjScraper.download_documents">download_documents</a></td>
-<td>Baixa textos e/ou binarios dos documentos listados.</td>
+<td>Baixa textos e/ou binários dos documentos listados.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.pdpj.client.PdpjScraper.existe">existe</a></td>
@@ -240,7 +240,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa">pesquisa</a></td>
-<td>Busca profunda em <code>GET /api/v1/processos</code> (com paginacao).</td>
+<td>Busca profunda em <code>GET /api/v1/processos</code> (com paginação).</td>
 </tr>
 </tbody>
 </table>
@@ -248,7 +248,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.auth">auth</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.auth(token)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define o JWT usado em todas as chamadas autenticadas.</p>
-<p>O token passa por <code>juscraper.core.auth.validar_jwt</code>, que recusa token malformado ou vencido antes do primeiro uso. O conteudo do JWT nao e logado.</p>
+<p>O token passa por <code>juscraper.core.auth.validar_jwt</code>, que recusa token malformado ou vencido antes do primeiro uso. O conteúdo do JWT não é logado.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -303,23 +303,29 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando o token e malformado ou ja expirou. O token e o header anteriores ficam como estavam.</td>
+<td>Quando o token e malformado ou já expirou. O token e o header anteriores ficam como estavam.</td>
 </tr>
 </tbody>
 </table>
 </section>
+<section id="exemplo" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth(<span class="st">"eyJhbGciOi..."</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.auth_govbr" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.auth_govbr">auth_govbr</h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.auth_govbr(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    timeout<span class="op">=</span><span class="fl">300.0</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    salvar<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    navegador<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Obtem o token do PDPJ pelo login no gov.br, no Chrome da maquina.</p>
-<p>Abre o portal de servicos do PDPJ no Chrome, Chromium ou Edge instalado, com perfil temporario; a pessoa faz o login (CPF, senha, captcha e segundo fator) e o metodo captura o token que o portal recebe. Com refresh token, as requisicoes seguintes renovam o access token sozinhas. Exige navegador com janela, entao nao roda em Colab nem em CI; nesses ambientes, use <code>auth(token)</code> ou a variavel <code>PDPJ_JWT</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.auth_govbr(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    timeout<span class="op">=</span><span class="fl">300.0</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    salvar<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    navegador<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.</p>
+<p>Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge instalado, com perfil temporário; a pessoa faz o login (CPF, senha, captcha e segundo fator) e o método captura o token que o portal recebe. Com refresh token, as requisições seguintes renovam o access token sozinhas. Exige navegador com janela, então não roda em Colab nem em CI; nesses ambientes, use <code>auth(token)</code> ou a variável <code>PDPJ_JWT</code>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -341,19 +347,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>salvar</td>
 <td><code>bool</code></td>
-<td>Grava a credencial em <code>$XDG_CONFIG_HOME/juscraper/pdpj_token.json</code> (ou <code>~/.config/...</code>), com permissao <code>0600</code>, para as proximas instancias do JusBR e do PDPJ carregarem sem novo login; as renovacoes tambem sao gravadas. Default <code>True</code>.</td>
+<td>Grava a credencial em <code>$XDG_CONFIG_HOME/juscraper/pdpj_token.json</code> (ou <code>~/.config/...</code>), com permissão <code>0600</code>, para as proximas instâncias do JusBR e do PDPJ carregarem sem novo login; as renovações também são gravadas. Default <code>True</code>.</td>
 <td><code>True</code></td>
 </tr>
 <tr class="odd">
 <td>navegador</td>
 <td><code>str</code> | None</td>
-<td>Executavel do Chrome, Chromium ou Edge. <code>None</code> procura um instalado. Default <code>None</code>.</td>
+<td>Executável do Chrome, Chromium ou Edge. <code>None</code> procura um instalado. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum parametro adicional e aceito.</td>
+<td>Nenhum parâmetro adicional é aceito.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -392,7 +398,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -402,22 +408,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>RuntimeError</code></td>
-<td>Quando nao ha navegador, a janela e fechada ou o prazo acaba sem token.</td>
+<td>Quando não há navegador, a janela é fechada ou o prazo acaba sem token.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando o token capturado e invalido ou ja expirou.</td>
+<td>Quando o token capturado é inválido ou já expirou.</td>
 </tr>
 </tbody>
 </table>
 </section>
-<section id="exemplo" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_govbr()</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> jusbr.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr <span class="op">=</span> jus.scraper(<span class="st">"jusbr"</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> jusbr.auth_govbr()</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> jusbr.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
@@ -426,7 +432,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.contar" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.contar">contar</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.contar(<span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.contar(<span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Total de processos que casam com os filtros (<code>/processos:contar</code>).</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
@@ -443,7 +449,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputContarPdpj</code>, todos opcionais (<code>None</code> = sem filtro), com o significado e o formato descritos em <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>. Ficam de fora paginacao, ordenacao, <code>fase</code>, <code>situacao_atual</code> e <code>tipo_operacao</code>, que a especificacao publica da API nao declara neste endpoint. * <code>numero_processo</code> / <code>numero_processo_sintetico</code> / <code>id</code> (str | None) * <code>id_fonte_dados_codex</code> / <code>numero_historico</code> / <code>href</code> (str | None) * <code>cpf_cnpj_parte</code> / <code>nome_parte</code> / <code>outro_nome_parte</code> (str | None) * <code>polo_parte</code> / <code>situacao_parte</code> (str | None) * <code>nome_representante</code> / <code>oab_representante</code> (str | None) * <code>id_classe</code> / <code>id_assunto_judicial</code> (str | None) * <code>id_orgao_julgador</code> (str | list[str] | None) * <code>instancia</code> / <code>segmento_justica</code> / <code>tribunal</code> (str | None) * <code>data_atualizacao_inicio</code> / <code>data_atualizacao_fim</code> (str | None) * <code>data_primeiro_ajuizamento_inicio</code> / <code>data_primeiro_ajuizamento_fim</code> (str | None)</td>
+<td>Filtros aceitos por <code>InputContarPdpj</code>, todos opcionais (<code>None</code> = sem filtro), com o significado e o formato descritos em <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa"><code>pesquisa</code></a>. Ficam de fora paginação, ordenação, <code>fase</code>, <code>situacao_atual</code> e <code>tipo_operacao</code>, que a especificação pública da API não declara neste endpoint. * <code>numero_processo</code> / <code>numero_processo_sintetico</code> / <code>id</code> (str | None) * <code>id_fonte_dados_codex</code> / <code>numero_historico</code> / <code>href</code> (str | None) * <code>cpf_cnpj_parte</code> / <code>nome_parte</code> / <code>outro_nome_parte</code> (str | None) * <code>polo_parte</code> / <code>situacao_parte</code> (str | None) * <code>nome_representante</code> / <code>oab_representante</code> (str | None) * <code>id_classe</code> / <code>id_assunto_judicial</code> (str | None) * <code>id_orgao_julgador</code> (str | list[str] | None) * <code>instancia</code> / <code>segmento_justica</code> / <code>tribunal</code> (str | None) * <code>data_atualizacao_inicio</code> / <code>data_atualizacao_fim</code> (str | None) * <code>data_primeiro_ajuizamento_inicio</code> / <code>data_primeiro_ajuizamento_fim</code> (str | None)</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -482,40 +488,47 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro e invalido.</td>
+<td>Quando um filtro é inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
-<td>Quando a requisicao falha.</td>
+<td>Quando a requisição falha.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>RetryExhaustedError</code></td>
-<td>Quando a requisicao falha.</td>
+<td>Quando a requisição falha.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>Timeout</code></td>
-<td>Quando a requisicao falha.</td>
+<td>Quando a requisição falha.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>requests</code>.<code>ConnectionError</code></td>
-<td>Quando a requisicao falha.</td>
+<td>Quando a requisição falha.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta nao traz um inteiro.</td>
+<td>Quando a resposta não traz um inteiro.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo-2" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-2">Exemplo</h4>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.contar(numero_processo<span class="op">=</span><span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also-1" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-1">See Also</h4>
@@ -524,7 +537,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.cpopg">cpopg</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Recupera os detalhes de processo(s) via API <code>/processos/{n}</code>.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
@@ -541,7 +554,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>id_cnj</td>
 <td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>Numero CNJ ou lista de numeros.</td>
+<td>Número CNJ ou lista de números.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -561,7 +574,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por tramitacao do processo. Colunas principais: <code>processo</code> (CNJ pesquisado, dignos de digito), <code>numero_processo</code> (formatado pela API), <code>sigla_tribunal</code>, <code>segmento_justica</code>, <code>data_atualizacao</code>, <code>detalhes</code> (dict com a resposta completa) e <code>motivo_falha</code>. A API que responde lista vazia gera uma linha com <code>status_consulta="Nao encontrado"</code>; a consulta que falha gera uma linha com <code>status_consulta</code> igual a <code>juscraper.core.failures.STATUS_CONSULTA_FALHA</code> e o motivo. O processo ausente do data lake (ver a classe) sai nessa linha, com o motivo <code>nao_encontrado</code>.</td>
+<td>DataFrame com uma linha por tramitação do processo. Colunas principais: <code>processo</code> (CNJ pesquisado, dignos de dígito), <code>numero_processo</code> (formatado pela API), <code>sigla_tribunal</code>, <code>segmento_justica</code>, <code>data_atualizacao</code>, <code>detalhes</code> (dict com a resposta completa) e <code>motivo_falha</code>. A API que responde lista vazia gera uma linha com <code>status_consulta="Nao encontrado"</code>; a consulta que falha gera uma linha com <code>status_consulta</code> igual a <code>juscraper.core.failures.STATUS_CONSULTA_FALHA</code> e o motivo. O processo ausente do data lake (ver a classe) sai nessa linha, com o motivo <code>nao_encontrado</code>. A lista vazia de CNJs devolve DataFrame vazio com as colunas da linha encontrada.</td>
 </tr>
 </tbody>
 </table>
@@ -580,7 +593,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
-<td>No 401 (token ausente, expirado ou invalido), com as falhas anteriores numa nota do erro.</td>
+<td>No 401 (token ausente, expirado ou inválido), com as falhas anteriores numa nota do erro.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -594,6 +607,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
 <p><code>UserWarning</code>: Quando pelo menos uma consulta falhou.</p>
 </section>
+<section id="exemplo-3" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-3">Exemplo</h4>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> pdpj.cpopg([<span class="st">"0000000-00.0000.0.00.0000"</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 <section id="see-also-2" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-2">See Also</h4>
 <p><code>InputCnjPdpj</code> – schema pydantic.</p>
@@ -601,9 +621,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.documentos" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.documentos">documentos</h3>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.documentos(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lista documentos do(s) processo(s) (sem baixar conteudo).</p>
-<p>O processo cuja consulta falha sai numa linha so, com <code>processo</code> e <code>motivo_falha</code> preenchidos e as demais colunas vazias. O processo ausente do data lake sai assim, com <code>nao_encontrado</code>, e nao como lista sem documentos. O 401 interrompe; ver <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.cpopg"><code>cpopg</code></a>.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.documentos(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Lista documentos do(s) processo(s) (sem baixar conteúdo).</p>
+<p>O processo cuja consulta falha sai numa linha só, com <code>processo</code> e <code>motivo_falha</code> preenchidos e as demais colunas vazias. O processo ausente do data lake sai assim, com <code>nao_encontrado</code>, e não como lista sem documentos. O 401 interrompe; ver <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.cpopg"><code>cpopg</code></a>.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
 <table class="caption-top table">
@@ -639,23 +659,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code> e os metadados do documento.</td>
+<td>Uma linha por documento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code> e os metadados do documento. Sem documento, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
 </section>
+<section id="exemplo-4" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-4">Exemplo</h4>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> docs <span class="op">=</span> pdpj.documentos(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.download_documents" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.download_documents">download_documents</h3>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.download_documents(</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    base_df,</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    max_docs_per_process<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    with_text<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    with_binary<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa textos e/ou binarios dos documentos listados.</p>
-<p><code>base_df</code> pode vir de <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a> (uma linha por documento, ja com <code>id_documento</code> e <code>numero_processo</code>) ou de <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.cpopg"><code>cpopg</code></a> (uma linha por processo com <code>detalhes</code> – nesse caso a lista de documentos e extraida de <code>detalhes['documentos']</code> e de <code>documentos</code> de cada item de <code>detalhes['tramitacoes']</code>, com as mesmas colunas de <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a>, inclusive <code>_raw</code>).</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.download_documents(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    base_df,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    max_docs_per_process<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    with_text<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    with_binary<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Baixa textos e/ou binários dos documentos listados.</p>
+<p><code>base_df</code> pode vir de <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a> (uma linha por documento, já com <code>id_documento</code> e <code>numero_processo</code>) ou de <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.cpopg"><code>cpopg</code></a> (uma linha por processo com <code>detalhes</code> – nesse caso a lista de documentos e extraída de <code>detalhes['documentos']</code> e de <code>documentos</code> de cada item de <code>detalhes['tramitacoes']</code>, com as mesmas colunas de <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a>, inclusive <code>_raw</code>).</p>
 <p>Um documento cujo download falha não interrompe a coleta: a linha sai com <code>texto</code>/<code>_raw_texto</code> e/ou <code>binario</code> iguais a <code>None</code> e o método segue para o próximo documento. Conta como falha qualquer erro HTTP diferente de 401 (inclusive o 403, que a API pode devolver para um documento isolado, como um sigiloso, e que por isso não é retentado), o retry de 429/5xx/timeout esgotado e o erro de conexão. A coluna <code>motivo_falha</code> guarda o motivo, no vocabulário de <code>juscraper.core.failures</code>; com texto e binário, guarda o do texto quando o texto falhou, senão o do binário, e o <code>None</code> de cada coluna diz qual conteúdo faltou. Ao fim, um único <code>UserWarning</code> informa quantos downloads falharam e cita alguns, com processo, documento, conteúdo e motivo. O 401 propaga, porque token inválido atinge o lote inteiro.</p>
 <p>O documento sem arquivo (<code>arquivo_id</code> vazio, na base que traz a coluna) não tem conteúdo no data lake, e a API responde 404 ao pedido de texto dele. Ele sai com os conteúdos <code>None</code> e <code>motivo_falha</code> <code>None</code>, sem requisição e fora do aviso, e ocupa vaga do limite, como qualquer linha devolvida.</p>
 <section id="parameters-5" class="level4 doc-section doc-section-parameters">
@@ -679,7 +706,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>max_docs_per_process</td>
 <td><code>int</code> | None</td>
-<td>Limite de linhas devolvidas por processo, na ordem de <code>base_df</code>. Linhas sem <code>id_documento</code> sao puladas sem ocupar vaga do limite; um documento cujo download falhou ocupa vaga, como no JusBR, porque sua linha sai no resultado (com conteúdo <code>None</code>) e a requisição já foi feita. <code>None</code> = sem limite; <code>0</code> devolve DataFrame vazio sem fazer requisicao.</td>
+<td>Limite de linhas devolvidas por processo, na ordem de <code>base_df</code>. Linhas sem <code>id_documento</code> são puladas sem ocupar vaga do limite; um documento cujo download falhou ocupa vaga, como no JusBR, porque sua linha sai no resultado (com conteúdo <code>None</code>) e a requisição já foi feita. <code>None</code> = sem limite; <code>0</code> devolve DataFrame vazio sem fazer requisição.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -691,7 +718,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>with_binary</td>
 <td><code>bool</code></td>
-<td>Se <code>True</code>, baixa o binario via <code>/documentos/{id}/binario</code>. Default <code>False</code> para nao consumir banda quando o usuario so quer texto.</td>
+<td>Se <code>True</code>, baixa o binário via <code>/documentos/{id}/binario</code>. Default <code>False</code> para não consumir banda quando o usuário só quer texto.</td>
 <td><code>False</code></td>
 </tr>
 </tbody>
@@ -711,7 +738,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por documento. Inclui colunas <code>texto</code> e <code>binario</code> (quando solicitados), <code>None</code> nos documentos cujo download falhou, e <code>motivo_falha</code>.</td>
+<td>DataFrame com uma linha por documento. Inclui colunas <code>texto</code> e <code>binario</code> (quando solicitados), <code>None</code> nos documentos cujo download falhou, e <code>motivo_falha</code>. Sem documento a baixar, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -730,12 +757,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando <code>base_df</code> nao e um DataFrame ou <code>max_docs_per_process</code> e negativo.</td>
+<td>Quando <code>base_df</code> não é um DataFrame ou <code>max_docs_per_process</code> e negativo.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando <code>with_text</code> e <code>with_binary</code> sao ambos <code>False</code>, ou quando <code>base_df</code> nao tem coluna <code>id_documento</code> nem <code>detalhes</code>.</td>
+<td>Quando <code>with_text</code> e <code>with_binary</code> são ambos <code>False</code>, ou quando <code>base_df</code> não tem coluna <code>id_documento</code> nem <code>detalhes</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
@@ -754,14 +781,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos-1">Avisos</h4>
 <p><code>UserWarning</code>: Quando pelo menos um download de documento falhou. Um aviso por chamada, com a contagem e alguns exemplos, emitido só quando a coleta termina.</p>
 </section>
+<section id="exemplo-5" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-5">Exemplo</h4>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> docs <span class="op">=</span> pdpj.documentos(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> textos <span class="op">=</span> pdpj.download_documents(docs, max_docs_per_process<span class="op">=</span><span class="dv">5</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 <section id="see-also-3" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-3">See Also</h4>
-<p><code>InputDownloadDocumentsPdpj</code>: schema pydantic e fonte da verdade dos parametros aceitos.</p>
+<p><code>InputDownloadDocumentsPdpj</code>: schema pydantic e fonte da verdade dos parâmetros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.existe" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.existe">existe</h3>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.existe(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.existe(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Checa presenca de processo(s) no Data Lake.</p>
 <section id="parameters-6" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
@@ -778,7 +813,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>id_cnj</td>
 <td><code>str</code> | <code>list</code>[<code>str</code>]</td>
-<td>Numero CNJ unico (<code>str</code>) ou lista de numeros.</td>
+<td>Número CNJ único (<code>str</code>) ou lista de números.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -842,10 +877,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Com <code>str</code>, quando a consulta falha ou a resposta nao traz <code>true</code>/<code>false</code>.</td>
+<td>Com <code>str</code>, quando a consulta falha ou a resposta não traz <code>true</code>/<code>false</code>.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo-6" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-6">Exemplo</h4>
+<div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.existe(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also-4" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-4">See Also</h4>
@@ -854,7 +896,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.movimentos" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.movimentos">movimentos</h3>
-<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.movimentos(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.movimentos(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista movimentos do(s) processo(s).</p>
 <p>Falha por processo como em <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a>.</p>
 <section id="parameters-7" class="level4 doc-section doc-section-parameters">
@@ -892,15 +934,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por movimento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>sequencia</code>, <code>data_hora</code>, <code>descricao</code> e o tipo do movimento.</td>
+<td>Uma linha por movimento, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>sequencia</code>, <code>data_hora</code>, <code>descricao</code> e o tipo do movimento. Sem movimento, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
 </section>
+<section id="exemplo-7" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-7">Exemplo</h4>
+<div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> movs <span class="op">=</span> pdpj.movimentos(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.partes" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.partes">partes</h3>
-<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.partes(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.partes(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista partes do(s) processo(s).</p>
 <p>Falha por processo como em <a href="../reference/aggregators.pdpj.client.PdpjScraper.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos"><code>documentos</code></a>.</p>
 <section id="parameters-8" class="level4 doc-section doc-section-parameters">
@@ -938,16 +987,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por parte, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>polo</code>, <code>tipo_parte</code>, <code>nome</code> e o documento principal da parte.</td>
+<td>Uma linha por parte, com <code>processo</code> (CNJ pesquisado), <code>numero_processo</code>, <code>polo</code>, <code>tipo_parte</code>, <code>nome</code> e o documento principal da parte. Sem parte, sai vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
 </section>
+<section id="exemplo-8" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-8">Exemplo</h4>
+<div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> partes <span class="op">=</span> pdpj.partes(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 </section>
 <section id="juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa">pesquisa</h3>
-<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.pesquisa(paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca profunda em <code>GET /api/v1/processos</code> (com paginacao).</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>aggregators.pdpj.client.PdpjScraper.pesquisa(paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Busca profunda em <code>GET /api/v1/processos</code> (com paginação).</p>
 <section id="parameters-9" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-9">Parameters</h4>
 <table class="caption-top table">
@@ -963,13 +1019,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code>[<code>int</code>] | <code>range</code> | None</td>
-<td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; primeiras 3 paginas), <code>list</code>, <code>range</code> ou <code>None</code> (todas).</td>
+<td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; primeiras 3 páginas), <code>list</code>, <code>range</code> ou <code>None</code> (todas).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputPesquisaPdpj</code>, todos opcionais (<code>None</code> = sem filtro). Os valores citados vem da especificacao publica da API (<code>/processo-api/v2/api-docs</code>, Swagger v1.7.36); o cliente nao os valida. * <code>numero_processo</code> (str | None): numero do processo * <code>numero_processo_sintetico</code> (str | None): numero sintetico do processo * <code>id</code> (str | None): id interno do processo no Data Lake * <code>id_fonte_dados_codex</code> (str | None): <code>idFonteDadosCodex</code> do processo, nome da API * <code>numero_historico</code> (str | None): numero historico da tramitacao no STF, como “HC-244185” * <code>cpf_cnpj_parte</code> (str | None): CPF ou CNPJ da parte, com ou sem formatacao * <code>nome_parte</code> (str | None): nome da parte * <code>outro_nome_parte</code> (str | None): outro nome da parte * <code>polo_parte</code> (str | None): “ATIVO” ou “PASSIVO” * <code>situacao_parte</code> (str | None): situacao da parte * <code>nome_representante</code> (str | None): nome do representante * <code>oab_representante</code> (str | None): OABs separadas por virgula, como “GO64656,SP12345” * <code>href</code> (str | None): caminho da pessoa no endpoint <code>/pessoas</code>, como “/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09” * <code>id_classe</code> (str | None): codigos numericos separados por virgula * <code>id_assunto_judicial</code> (str | None): ids numericos separados por virgula * <code>id_orgao_julgador</code> (str | list[str] | None): lista vira texto separado por virgula * <code>instancia</code> (str | None): “PRIMEIRO_GRAU”/“SEGUNDO_GRAU”/etc. * <code>segmento_justica</code> (str | None): “JUSTICA_FEDERAL”/“JUSTICA_ESTADUAL”/etc. * <code>tribunal</code> (str | None): siglas separadas por virgula (max 5) * <code>fase</code> (str | None): “CONHECIMENTO”, “EXECUÇÃO”, “INVÁLIDO”, “INVESTIGATÓRIA”, “NÃO INFORMADO”, “OUTRO” ou “PRÉ-PROCESSUAL” * <code>situacao_atual</code> (str | None): situacao do processo, com os acentos e maiusculas da API, como “Tramitando”, “Baixado definitivamente”, “Arquivado provisoriamente” ou “Suspenso/sobrestado por Recurso Repetitivo”; a lista completa esta na especificacao * <code>tipo_operacao</code> (str | None): tipo de operacao do processo: “Inserção de processo”, “Alteração de documentos”, “Alteração de metadados”, “Alteração de movimentos”, “Alteração de partes”, “Exclusão de processo” ou “Identificação de petição inicial” * <code>data_atualizacao_inicio</code> / <code>data_atualizacao_fim</code> (str | None): atualizacao no Data Lake, no formato <code>yyyy-MM-dd'T'HH:mm:ss.SSS</code> * <code>data_primeiro_ajuizamento_inicio</code> / <code>data_primeiro_ajuizamento_fim</code> (str | None): primeiro ajuizamento, no mesmo formato * <code>campo_ordenacao</code> (str | None): campo de ordenacao decrescente: “dataHoraUltimoMovimento” (padrao da API), “dataHoraAtualizacao”, “dataHoraPrimeiroAjuizamento” ou “dataHoraUltimoAjuizamento” * <code>itens_por_pagina</code> (int): default 100, minimo 1. Vai a API como <code>maxElementsSize</code>, mas a API ignora o valor: a especificacao publica do data lake traz <code>maxElementsSize</code> so na resposta, como o maximo por consulta, e nao declara parametro de tamanho de pagina. Em campo, o pedido de 5 devolveu 100 itens. A pagina nao se corta no cliente, porque o cursor <code>searchAfter</code> da pagina seguinte vem da ultima linha que a API mandou; para limitar o total, use <code>paginas</code>.</td>
+<td>Filtros aceitos por <code>InputPesquisaPdpj</code>, todos opcionais (<code>None</code> = sem filtro). Os valores citados vêm da especificação pública da API (<code>/processo-api/v2/api-docs</code>, Swagger v1.7.36); o cliente não os valida. * <code>numero_processo</code> (str | None): número do processo * <code>numero_processo_sintetico</code> (str | None): número sintético do processo * <code>id</code> (str | None): id interno do processo no Data Lake * <code>id_fonte_dados_codex</code> (str | None): <code>idFonteDadosCodex</code> do processo, nome da API * <code>numero_historico</code> (str | None): número histórico da tramitação no STF, como “HC-244185” * <code>cpf_cnpj_parte</code> (str | None): CPF ou CNPJ da parte, com ou sem formatação * <code>nome_parte</code> (str | None): nome da parte * <code>outro_nome_parte</code> (str | None): outro nome da parte * <code>polo_parte</code> (str | None): “ATIVO” ou “PASSIVO” * <code>situacao_parte</code> (str | None): situação da parte * <code>nome_representante</code> (str | None): nome do representante * <code>oab_representante</code> (str | None): OABs separadas por vírgula, como “GO64656,SP12345” * <code>href</code> (str | None): caminho da pessoa no endpoint <code>/pessoas</code>, como “/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09” * <code>id_classe</code> (str | None): códigos numéricos separados por vírgula * <code>id_assunto_judicial</code> (str | None): ids numéricos separados por vírgula * <code>id_orgao_julgador</code> (str | list[str] | None): lista vira texto separado por vírgula * <code>instancia</code> (str | None): “PRIMEIRO_GRAU”/“SEGUNDO_GRAU”/etc. * <code>segmento_justica</code> (str | None): “JUSTICA_FEDERAL”/“JUSTICA_ESTADUAL”/etc. * <code>tribunal</code> (str | None): siglas separadas por vírgula (max 5) * <code>fase</code> (str | None): “CONHECIMENTO”, “EXECUÇÃO”, “INVÁLIDO”, “INVESTIGATÓRIA”, “NÃO INFORMADO”, “OUTRO” ou “PRÉ-PROCESSUAL” * <code>situacao_atual</code> (str | None): situação do processo, com os acentos e maiúsculas da API, como “Tramitando”, “Baixado definitivamente”, “Arquivado provisoriamente” ou “Suspenso/sobrestado por Recurso Repetitivo”; a lista completa está na especificação * <code>tipo_operacao</code> (str | None): tipo de operação do processo: “Inserção de processo”, “Alteração de documentos”, “Alteração de metadados”, “Alteração de movimentos”, “Alteração de partes”, “Exclusão de processo” ou “Identificação de petição inicial” * <code>data_atualizacao_inicio</code> / <code>data_atualizacao_fim</code> (str | None): atualização no Data Lake, no formato <code>yyyy-MM-dd'T'HH:mm:ss.SSS</code> * <code>data_primeiro_ajuizamento_inicio</code> / <code>data_primeiro_ajuizamento_fim</code> (str | None): primeiro ajuizamento, no mesmo formato * <code>campo_ordenacao</code> (str | None): campo de ordenação decrescente: “dataHoraUltimoMovimento” (padrão da API), “dataHoraAtualizacao”, “dataHoraPrimeiroAjuizamento” ou “dataHoraUltimoAjuizamento” * <code>itens_por_pagina</code> (int): default 100, mínimo 1. Vai a API como <code>maxElementsSize</code>, mas a API ignora o valor: a especificação pública do data lake traz <code>maxElementsSize</code> só na resposta, como o máximo por consulta, e não declara parâmetro de tamanho de página. Em campo, o pedido de 5 devolveu 100 itens. A página não se corta no cliente, porque o cursor <code>searchAfter</code> da página seguinte vem da última linha que a API mandou; para limitar o total, use <code>paginas</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -989,7 +1045,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por processo retornado. A API responde 404 (“Não foram encontrados registros”) a pagina seguinte a ultima com dados e a busca sem resultado; o 404 encerra a coleta, e a busca sem resultado devolve DataFrame vazio.</td>
+<td>DataFrame com uma linha por processo retornado. A API responde 404 (“Não foram encontrados registros”) a página seguinte a última com dados e a busca sem resultado; o 404 encerra a coleta, e a busca sem resultado devolve DataFrame vazio com as mesmas colunas.</td>
 </tr>
 </tbody>
 </table>
@@ -1008,50 +1064,62 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado ou <code>paginas</code> tem tipo invalido.</td>
+<td>Quando um kwarg desconhecido é passado ou <code>paginas</code> tem tipo inválido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando <code>paginas</code> (pagina &lt; 1, vazia, <code>range</code> descendente) ou um filtro e invalido.</td>
+<td>Quando <code>paginas</code> (página &lt; 1, vazia, <code>range</code> descendente) ou um filtro é inválido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma pagina falha depois de linhas lidas: <code>resultado</code> traz essas linhas, <code>falhas</code> tem um item <code>(None, None, exc)</code>, <code>__cause__</code> e a falha da pagina (inclusive o 401 e o <code>ErroSsoPdpj</code>) e a mensagem diz de onde faltam as paginas. Antes de alguma linha lida, as falhas abaixo sobem como vieram.</td>
+<td>Quando uma página falha depois de linhas lidas: <code>resultado</code> traz essas linhas, <code>falhas</code> tem um item <code>(None, None, exc)</code>, <code>__cause__</code> e a falha da página (inclusive o 401 e o <code>ErroSsoPdpj</code>) e a mensagem diz de onde faltam as páginas. Antes de alguma linha lida, as falhas abaixo sobem como vieram.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
-<td>Quando a requisicao falha com status diferente de 404.</td>
+<td>Quando a requisição falha com status diferente de 404.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>RetryExhaustedError</code></td>
-<td>Quando a requisicao falha depois das tentativas.</td>
+<td>Quando a requisição falha depois das tentativas.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>requests</code>.<code>Timeout</code></td>
-<td>Quando a requisicao estoura o prazo.</td>
+<td>Quando a requisição estoura o prazo.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>ConnectionError</code></td>
-<td>Quando a conexao falha.</td>
+<td>Quando a conexão falha.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando uma pagina vem sem JSON valido.</td>
+<td>Quando uma página vem sem JSON válido.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
-<td>Quando o SSO recusa ou nao renova o token.</td>
+<td>Quando o SSO recusa ou não renova o token.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando uma página traz os mesmos processos (<code>id</code>) de uma anterior: o cursor <code>searchAfter</code> não avançou. Herda de <code>ValueError</code>; depois de linhas lidas, vem no <code>ColetaParcialError</code>.</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo-9" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-9">Exemplo</h4>
+<div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pdpj.auth_govbr()</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> pdpj.pesquisa(paginas<span class="op">=</span><span class="dv">1</span>, numero_processo<span class="op">=</span><span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also-5" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-5">See Also</h4>

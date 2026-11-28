@@ -177,7 +177,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper para a API publica de Comunicacoes Processuais do CNJ.</p>
+<p>Raspador da API pública de Comunicações Processuais do CNJ.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -190,7 +190,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.comunica_cnj.client.ComunicaCNJScraper.listar_comunicacoes">listar_comunicacoes</a></td>
-<td>Lista comunicacoes processuais publicadas pelos tribunais via PJe.</td>
+<td>Lista comunicações processuais publicadas pelos tribunais via PJe.</td>
 </tr>
 </tbody>
 </table>
@@ -201,7 +201,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lista comunicacoes processuais publicadas pelos tribunais via PJe.</p>
+<p>Lista comunicações processuais publicadas pelos tribunais via PJe.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -217,19 +217,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo livre buscado no texto da comunicacao (parametro <code>texto</code> da API). Opcional quando <code>numero_processo</code> e passado.</td>
+<td>Termo livre buscado no texto da comunicação (parâmetro <code>texto</code> da API). Opcional quando <code>numero_processo</code> é passado.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; <code>range(1, 4)</code>), <code>list</code>, <code>range</code> ou <code>None</code> (default = todas as paginas).</td>
+<td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; <code>range(1, 4)</code>), <code>list</code>, <code>range</code> ou <code>None</code> (default = todas as páginas). A API para a contagem (<code>count</code>) em 10000: quando ela chega lá, <code>None</code> baixa só as páginas desses 10000 resultados e emite <code>UserWarning</code>, assim como a seleção que passa da última delas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td></td>
-<td>Filtros opcionais aceitos pelo schema <code>InputListarComunicacoesComunicaCNJ</code>: * <code>numero_processo</code> (str | None): Numero CNJ, com ou sem formatacao; vai a API como <code>numeroProcesso</code>, so com os digitos. Use este filtro para as comunicacoes de um processo: o termo livre nao encontra o processo pelo numero. * <code>data_disponibilizacao_inicio</code> (str | None): Inicio do intervalo de <code>dataDisponibilizacao</code>. Aceita ISO <code>YYYY-MM-DD</code> ou formato brasileiro <code>DD/MM/YYYY</code> (convertido para ISO antes do schema). * <code>data_disponibilizacao_fim</code> (str | None): Fim do intervalo de <code>dataDisponibilizacao</code>. Mesmos formatos aceitos. * <code>itens_por_pagina</code> (int): Resultados por requisicao (1-100, default 100).</td>
+<td>Filtros opcionais aceitos pelo schema <code>InputListarComunicacoesComunicaCNJ</code>: * <code>numero_processo</code> (str | None): Número CNJ, com ou sem formatação; vai a API como <code>numeroProcesso</code>, só com os dígitos. Use este filtro para as comunicações de um processo: o termo livre não encontra o processo pelo número. * <code>data_disponibilizacao_inicio</code> (str | None): Início do intervalo de <code>dataDisponibilizacao</code>. Aceita ISO <code>YYYY-MM-DD</code> ou formato brasileiro <code>DD/MM/YYYY</code> (convertido para ISO antes do schema). * <code>data_disponibilizacao_fim</code> (str | None): Fim do intervalo de <code>dataDisponibilizacao</code>. Mesmos formatos aceitos. * <code>itens_por_pagina</code> (int): Resultados por requisição (1-100, default 100).</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -249,7 +249,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por comunicacao. As colunas refletem o JSON <code>items</code> da API (campos como <code>numero_processo</code>, <code>siglaTribunal</code>, <code>texto</code>, <code>link</code>, etc.).</td>
+<td>DataFrame com uma linha por comunicação. As colunas refletem o JSON <code>items</code> da API (campos como <code>numero_processo</code>, <code>siglaTribunal</code>, <code>texto</code>, <code>link</code>, etc.).</td>
 </tr>
 </tbody>
 </table>
@@ -268,22 +268,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando nem <code>pesquisa</code> nem <code>numero_processo</code> sao informados.</td>
+<td>Quando nem <code>pesquisa</code> nem <code>numero_processo</code> são informados.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato invalido.</td>
+<td>Quando um filtro tem formato inválido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando o intervalo de datas e invalido (fim antes de inicio, formato divergente do backend).</td>
+<td>Quando o intervalo de datas é inválido (fim antes de início, formato divergente do backend).</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando uma resposta não traz a lista <code>items</code> (resposta de erro da API, corpo que não é JSON), a primeira não traz a contagem <code>count</code>, uma página dentro do total vem sem comunicações ou repete os <code>id</code> de outra. Herda de <code>ValueError</code>; depois de outra página lida, vem no <code>ColetaParcialError</code>.</td>
 </tr>
 </tbody>
 </table>

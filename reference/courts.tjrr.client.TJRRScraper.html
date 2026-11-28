@@ -181,8 +181,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    sleep_time<span class="op">=</span><span class="fl">1.0</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Tribunal de Justica de Roraima (TJRR).</p>
-<p>Uses the JSF/PrimeFaces-based jurisprudence search at jurisprudencia.tjrr.jus.br.</p>
+<p>Raspador do Tribunal de Justiça de Roraima (TJRR).</p>
+<p>Usa a busca de jurisprudência em JSF/PrimeFaces de <code>jurisprudencia.tjrr.jus.br</code>.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -195,7 +195,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjrr.client.TJRRScraper.cjsg">cjsg</a></td>
-<td>Busca jurisprudencia no TJRR.</td>
+<td>Busca jurisprudência no TJRR.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjrr.client.TJRRScraper.cjsg_download">cjsg_download</a></td>
@@ -207,11 +207,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjrr.client.TJRRScraper.cpopg">cpopg</a></td>
-<td>Stub: first instance case consultation not implemented for TJRR.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJRR.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjrr.client.TJRRScraper.cposg">cposg</a></td>
-<td>Stub: second instance case consultation not implemented for TJRR.</td>
+<td>Consulta processual de segundo grau: não implementada para o TJRR.</td>
 </tr>
 </tbody>
 </table>
@@ -225,7 +225,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    especie<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Busca jurisprudencia no TJRR.</p>
+<p>Busca jurisprudência no TJRR.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -247,25 +247,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Paginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal mostra duas tabelas, cada uma com paginador proprio: acordaos e decisoes monocraticas. A pagina <code>n</code> traz a pagina <code>n</code> de cada uma (ate 10 + 10 linhas); com <code>None</code>, o download vai ate o fim da mais longa.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal mostra duas tabelas, cada uma com paginador próprio: acórdãos e decisões monocráticas. A página <code>n</code> traz a página <code>n</code> de cada uma (até 10 + 10 linhas); com <code>None</code>, o download vai até o fim da mais longa.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>relator</td>
 <td><code>list</code> | None</td>
-<td>Lista de nomes regimentais de magistrados (ex.: <code>["ALMIRO PADILHA", "ERICK LINHARES"]</code>). O backend usa um <code>SelectManyCheckbox</code> (<code>menuinicial:relatorList</code>) cujos values sao beans Java serializados; o scraper baixa o form GET inicial e resolve cada nome regimental para o bean correspondente. Match insensivel a caixa e diacritico — <code>"cristovao suter"</code>, <code>"Cristóvão Suter"</code> e <code>"CRISTÓVÃO SUTER"</code> resolvem para o mesmo magistrado. <code>ValueError</code> se algum nome nao bater (a mensagem lista os nomes na forma canonica: UPPERCASE com acento). Refs #158.</td>
+<td>Lista de nomes regimentais de magistrados (ex.: <code>["ALMIRO PADILHA", "ERICK LINHARES"]</code>). O backend usa um <code>SelectManyCheckbox</code> (<code>menuinicial:relatorList</code>) cujos values são beans Java serializados; o scraper baixa o form GET inicial e resolve cada nome regimental para o bean correspondente. Match insensível a caixa e diacrítico — <code>"cristovao suter"</code>, <code>"Cristóvão Suter"</code> e <code>"CRISTÓVÃO SUTER"</code> resolvem para o mesmo magistrado. <code>ValueError</code> se algum nome não bater (a mensagem lista os nomes na forma canônica: UPPERCASE com acento). Refs #158.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>orgao_julgador</td>
 <td><code>list</code> | None</td>
-<td>Codigos do orgao julgador (ex.: <code>["PRIMEIRA_TURMA_CIVEL"]</code>). Backend: <code>menuinicial:tipoOrgaoList</code>.</td>
+<td>Códigos do órgão julgador (ex.: <code>["PRIMEIRA_TURMA_CIVEL"]</code>). Backend: <code>menuinicial:tipoOrgaoList</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>especie</td>
 <td><code>list</code> | None</td>
-<td>Codigos do tipo de decisao (ex.: <code>["ACORDAO"]</code>). Backend: <code>menuinicial:tipoEspecieList</code>.</td>
+<td>Códigos do tipo de decisão (ex.: <code>["ACORDAO"]</code>). Backend: <code>menuinicial:tipoEspecieList</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -299,22 +299,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido e passado.</td>
+<td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando <code>relator</code> contem nome nao encontrado no form.</td>
+<td>Quando <code>relator</code> contém nome não encontrado no form.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando a resposta da busca nao e a pagina de resultados (formulario, pagina de erro), tambem com <code>paginas=1</code>; ou, com paginas alem da 1: a pagina de resultados nao traz tabela, uma tabela vem sem o elemento dela ou sem o paginador (“(1 of N)”), a resposta parcial de uma pagina nao traz a tabela pedida (sessao JSF expirada), ou uma pagina dentro do total vem sem resultados ou repete outra. Subclasse de <code>ValueError</code> e <code>RuntimeError</code>; com outra pagina pedida ja baixada, vem dentro do <code>ColetaParcialError</code>.</td>
+<td>Quando a resposta da busca não é a página de resultados (formulário, página de erro), também com <code>paginas=1</code>; ou, com páginas além da 1: a página de resultados não traz tabela, uma tabela vem sem o elemento dela ou sem o paginador (“(1 of N)”), a resposta parcial de uma página não traz a tabela pedida (sessão JSF expirada), ou uma página dentro do total vem sem resultados ou repete outra. Subclasse de <code>ValueError</code> e <code>RuntimeError</code>; com outra página pedida já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato invalido.</td>
+<td>Quando um filtro tem formato inválido.</td>
 </tr>
 </tbody>
 </table>
@@ -333,10 +333,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as decisoes: acordaos e decisoes monocraticas juntos. A coluna <code>tipo_decisao</code> diz a origem de cada linha (<code>"acordao"</code> ou <code>"monocratica"</code>).</td>
+<td>DataFrame com as decisões: acórdãos e decisões monocráticas juntos. A coluna <code>tipo_decisao</code> diz a origem de cada linha (<code>"acordao"</code> ou <code>"monocratica"</code>).</td>
 </tr>
 </tbody>
 </table>
+</section>
+<section id="exemplo" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
+<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrr <span class="op">=</span> jus.scraper(<span class="st">"tjrr"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> tjrr.cjsg(<span class="st">"dano moral"</span>, paginas<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>...                data_julgamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="see-also" class="level4 doc-section doc-section-see-also">
 <h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
@@ -345,16 +352,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjrr.client.TJRRScraper.cjsg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrr.client.TJRRScraper.cjsg_download">cjsg_download</h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cjsg_download(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    relator<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    orgao_julgador<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    especie<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cjsg_download(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    pesquisa<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    relator<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    orgao_julgador<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    especie<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    data_julgamento_inicio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    data_julgamento_fim<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do TJRR.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjrr.client.TJRRScraper.html#juscraper.courts.tjrr.client.TJRRScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
@@ -379,7 +386,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjrr.client.TJRRScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrr.client.TJRRScraper.cjsg_parse">cjsg_parse</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Converte as páginas HTML baixadas em DataFrame.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
@@ -424,15 +431,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjrr.client.TJRRScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrr.client.TJRRScraper.cpopg">cpopg</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: first instance case consultation not implemented for TJRR.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de primeiro grau: não implementada para o TJRR.</p>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjrr.client.TJRRScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjrr.client.TJRRScraper.cposg">cposg</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: second instance case consultation not implemented for TJRR.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjrr.client.TJRRScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processual de segundo grau: não implementada para o TJRR.</p>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>

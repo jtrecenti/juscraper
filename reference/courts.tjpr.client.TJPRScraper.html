@@ -176,7 +176,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjpr.client.TJPRScraper" class="level1">
 <h1>courts.tjpr.client.TJPRScraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>courts.tjpr.client.TJPRScraper(sleep_time<span class="op">=</span><span class="fl">1.0</span>, politica<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for the Court of Justice of Paraná.</p>
+<p>Raspador do Tribunal de Justiça do Paraná.</p>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -189,7 +189,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg">cjsg</a></td>
-<td>Searches for TJPR jurisprudence in a simplified way (download + parse).</td>
+<td>Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download">cjsg_download</a></td>
@@ -201,11 +201,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.cpopg">cpopg</a></td>
-<td>Stub: Primeiro grau case consultation not implemented for TJPR.</td>
+<td>Consulta processual de primeiro grau: não implementada para o TJPR.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpr.client.TJPRScraper.cposg">cposg</a></td>
-<td>Stub: Segundo grau case consultation not implemented for TJPR.</td>
+<td>Consulta processual de segundo grau: não implementada para o TJPR.</td>
 </tr>
 </tbody>
 </table>
@@ -222,8 +222,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    incluir_corte_idh<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Searches for TJPR jurisprudence in a simplified way (download + parse).</p>
-<p>Returns a ready-to-analyze DataFrame.</p>
+<p>Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.</p>
 <p>O portal mistura à tabela até 10 precedentes da Corte Interamericana de Direitos Humanos (Corte IDH) por página. Por padrão eles ficam de fora: uma página rende menos de 50 linhas e o total fica abaixo da contagem “registro(s) encontrado(s)” do portal, que soma as duas fontes.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
@@ -518,14 +517,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjpr.client.TJPRScraper.cpopg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpr.client.TJPRScraper.cpopg">cpopg</h3>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjpr.client.TJPRScraper.cpopg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: Primeiro grau case consultation not implemented for TJPR.</p>
+<p>Consulta processual de primeiro grau: não implementada para o TJPR.</p>
+<section id="raises-3" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="juscraper.courts.tjpr.client.TJPRScraper.cposg" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpr.client.TJPRScraper.cposg">cposg</h3>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjpr.client.TJPRScraper.cposg(id_cnj)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Stub: Segundo grau case consultation not implemented for TJPR.</p>
+<p>Consulta processual de segundo grau: não implementada para o TJPR.</p>
+<section id="raises-4" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-4">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>NotImplementedError</code></td>
+<td>Sempre; o endpoint ainda não existe neste raspador.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 </section>
 </section>
