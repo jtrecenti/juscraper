@@ -9,10 +9,12 @@ brutos da colecao, exceto os ``highlight*`` (ver :data:`_PREFIXO_HIGHLIGHT`).
 """
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
 from ...core.parse_utils import html_para_texto, normalizar_texto
+from ...utils.pagination import contagem_json
 
 logger = logging.getLogger(__name__)
 
@@ -61,18 +63,31 @@ _ORGAOS_OJ: dict[str, str] = {
 }
 
 
-def parse_total(data: dict[str, Any]) -> int:
+def parse_total(data: dict[str, Any]) -> int | None:
     """Le ``quantidadeTotal`` do envelope JSON.
 
-    Levanta ``ValueError`` quando a chave nao existe — sinal de que a API
-    mudou de shape e o parser precisa acompanhar.
+    Devolve ``None`` quando a chave falta ou nao e inteiro >= 0
+    (:func:`~juscraper.utils.pagination.contagem_json`): o client o passa a
+    :func:`~juscraper.utils.pagination.resolve_total_pages`, que levanta
+    ``PaginaInesperadaError`` em vez de estimar o total.
     """
-    total = data.get("quantidadeTotal")
-    if total is None:
-        raise ValueError(
-            "Resposta JSON do Falcao nao contem 'quantidadeTotal'."
-        )
-    return int(total)
+    return contagem_json(data, "quantidadeTotal")
+
+
+def eh_pagina_de_documentos(data: object) -> bool:
+    """Diz se a resposta é uma página da busca: objeto JSON com a lista ``documentos``."""
+    return isinstance(data, dict) and isinstance(data.get("documentos"), list)
+
+
+def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
+    """Cada documento da página serializado, para conferir que ela não repete outra.
+
+    As coleções não têm um identificador comum (``idDocumentoAcordao``,
+    ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro
+    serve a todas. A página que repete outra traz os mesmos documentos,
+    campo a campo.
+    """
+    return [json.dumps(doc, sort_keys=True, ensure_ascii=False) for doc in data["documentos"]]
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:

@@ -21,7 +21,7 @@ import time
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import pandas as pd
 import requests
@@ -30,8 +30,18 @@ from tqdm.auto import tqdm
 
 from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
+from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
-from ...utils.pagination import Paginas, paginas_no_intervalo, paginas_unicas, recusar_alem_do_teto
+from ...utils.pagination import (
+    ConferenciaDePaginas,
+    PaginaEsperada,
+    Paginas,
+    exigir_pagina,
+    paginas_no_intervalo,
+    paginas_unicas,
+    recusar_alem_do_teto,
+    resolve_total_pages,
+)
 from ...utils.params import (
     coerce_brazilian_date,
     normalize_paginas,
@@ -49,7 +59,7 @@ from .download import (
     identidade_da_busca,
     verificar_resposta,
 )
-from .parse import parse_documentos, parse_total
+from .parse import chaves_dos_documentos, eh_pagina_de_documentos, parse_documentos, parse_total
 from .schemas import COLECOES, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
@@ -60,6 +70,14 @@ logger = logging.getLogger(__name__)
 _MAX_RESULTADOS = 10000
 
 _FORMATO_BACKEND = "%Y-%m-%d"
+
+_PESQUISA = PaginaEsperada(
+    "Falcao",
+    "pesquisa",
+    eh_pagina_de_documentos,
+    descricao="uma página da busca (JSON com 'documentos')",
+    motivo="o backend devolveu outro objeto, como um envelope de erro",
+)
 
 
 class FalcaoScraper(HTTPScraper):
@@ -223,6 +241,12 @@ class FalcaoScraper(HTTPScraper):
                 Tambem quando ``checkpoint_dir`` esta ocupado sem
                 ``resume=True``, ou ``resume=True`` nao encontra o checkpoint
                 da mesma busca.
+            PaginaInesperadaError: Quando uma resposta nao traz a lista
+                ``documentos``, a primeira nao traz ``quantidadeTotal``, ou
+                uma pagina dentro do total vem sem documentos ou repete os
+                de outra pagina da coleta. A pagina reprovada nao fica
+                gravada: a retomada com checkpoint a requisita de novo.
+                Herda de ``ValueError``.
             BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
                 requisicao.
             requests.HTTPError: Quando o backend bloqueia o IP por excesso
@@ -399,14 +423,10 @@ class FalcaoScraper(HTTPScraper):
             if total_anterior is not None:
                 self._avisar_sem_pendentes(inp, alcancaveis, total_anterior)
             return
-        primeiro_json = self._buscar_pagina(inp, primeira)
-        # O total ou um aviso convertido em erro não pode apagar a resposta recebida.
         arquivo_inicial = destino / f"{inp.colecao}_{primeira:04d}.json"
-        _checkpoint.gravar_json(arquivo_inicial, primeiro_json)
-        total = parse_total(primeiro_json)
+        total, total_paginas, conferencia = self._abrir_coleta(inp, primeira, arquivo_inicial)
         if checkpoint is not None:
             checkpoint.observar(total)
-        total_paginas = self._total_paginas(total, inp.tamanho_pagina)
         if self.verbose:
             logger.info(
                 "Falcao/%s: %d resultados (teto %d) em %d paginas de %d.",
@@ -429,7 +449,31 @@ class FalcaoScraper(HTTPScraper):
             if self.sleep_time:
                 time.sleep(self.sleep_time)
             conteudo = self._buscar_pagina(inp, pagina)
+            # Antes de gravar: a página reprovada não entra no checkpoint como concluída.
+            _conferir(conferencia, pagina, conteudo)
             _checkpoint.gravar_json(destino / f"{inp.colecao}_{pagina:04d}.json", conteudo)
+
+    def _abrir_coleta(
+        self, inp: InputListarDecisoesFalcao, primeira: int, arquivo: Path,
+    ) -> tuple[int, int, ConferenciaDePaginas]:
+        """Requisita e grava a primeira página pendente e lê nela o total da busca.
+
+        Devolve o total, as páginas alcançáveis e a conferência das demais
+        páginas da coleta, que já conferiu esta quando ela está no total.
+        """
+        dados = self._buscar_pagina(inp, primeira)
+        # O total ou um aviso convertido em erro não pode apagar a resposta recebida.
+        _checkpoint.gravar_json(arquivo, dados)
+        total, total_paginas = self._total_da_resposta(dados, inp.tamanho_pagina)
+        conferencia = ConferenciaDePaginas("Falcao", n_pags=total_paginas, n_resultados=total, itens="documentos")
+        if primeira <= total_paginas:
+            try:
+                _conferir(conferencia, primeira, dados)
+            except PaginaInesperadaError:
+                # No checkpoint, o arquivo com a lista ``documentos`` conta como página concluída.
+                arquivo.unlink()
+                raise
+        return total, total_paginas, conferencia
 
     def _avisar_sem_pendentes(
         self, inp: InputListarDecisoesFalcao, alcancaveis: Paginas | None, total_anterior: int,
@@ -481,7 +525,7 @@ class FalcaoScraper(HTTPScraper):
         resp = self._request_with_retry(
             "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
         )
-        dados: dict = resp.json()
+        dados: dict = exigir_pagina(resp.json(), _PESQUISA, pagina=pagina, url=resp.url)
         return dados
 
     @staticmethod
@@ -556,9 +600,30 @@ class FalcaoScraper(HTTPScraper):
             )
 
     @staticmethod
+    def _total_da_resposta(dados: dict, tamanho_pagina: int) -> tuple[int, int]:
+        """``quantidadeTotal`` e as páginas alcançáveis até o teto; a contagem ausente levanta.
+
+        A contagem que falta ou não é inteiro vai como ``None`` para
+        :func:`resolve_total_pages`, que levanta ``PaginaInesperadaError``.
+        """
+        total = parse_total(dados)
+        total_paginas = resolve_total_pages(
+            None if total is None else min(total, _MAX_RESULTADOS),
+            resultados_por_pagina=tamanho_pagina,
+            tribunal="Falcao",
+            n_linhas=len(dados["documentos"]),
+        )
+        return cast(int, total), total_paginas  # ``None`` já levantou em ``resolve_total_pages``
+
+    @staticmethod
     def _total_paginas(total: int, tamanho_pagina: int) -> int:
         alcancavel = min(total, _MAX_RESULTADOS)
         return max(1, math.ceil(alcancavel / tamanho_pagina))
+
+
+def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:
+    """Confere a página dentro do total: traz documento e não repete outra desta coleta."""
+    conferencia.conferir(pagina, len(dados["documentos"]), chaves=chaves_dos_documentos(dados))
 
 
 def _validar_data(valor, nome: str) -> None:

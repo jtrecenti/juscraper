@@ -14,6 +14,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.falcao.download import SEARCH_URL
+from juscraper.core.exceptions import PaginaInesperadaError
 from tests.falcao.test_falcao_contract import AVISO_DE_ORDEM, _paginas_pedidas, _register, _sample, ordem_padrao_avisa
 
 _POR_PAGINA = len(_sample("acordaos")["documentos"])
@@ -340,3 +341,33 @@ def test_retomada_aceita_lista_de_filtro_em_outra_ordem(falcao, tmp_path):
     falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, tribunais=["TRT3", "TST"])
 
     assert _paginas_pedidas() == [2]
+
+
+@responses.activate
+def test_pagina_reprovada_na_conferencia_e_requisitada_na_retomada(falcao, tmp_path):
+    """A página vazia dentro do total não fica no checkpoint como concluída."""
+    checkpoint = tmp_path / "coleta"
+    _register("acordaos", total=30, pagina=1)
+    _register("acordaos", "vazio", total=30, pagina=2)
+    with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
+    assert _paginas_em_disco(checkpoint) == ["acordaos_0001.json"]
+    responses.reset()
+
+    for pagina in (2, 3):
+        _register("acordaos", total=30, pagina=pagina)
+    df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True)
+
+    assert _paginas_pedidas() == [2, 3]
+    assert len(df) == 3 * _POR_PAGINA
+
+
+@responses.activate
+def test_primeira_pagina_reprovada_nao_fica_no_checkpoint(falcao, tmp_path):
+    checkpoint = tmp_path / "coleta"
+    _register("acordaos", "vazio", total=30, pagina=1)
+
+    with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
+
+    assert _paginas_em_disco(checkpoint) == []
