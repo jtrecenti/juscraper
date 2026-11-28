@@ -112,7 +112,7 @@ class TJDFTScraper(HTTPScraper):
         )
         return brutos
 
-    def cjsg_parse(self, resultados_brutos: list) -> list:
+    def cjsg_parse(self, resultados_brutos: list) -> list[dict]:
         """Converte os registros brutos da API em linhas, uma por registro.
 
         As colunas saem como em :meth:`cjsg`, mas as datas ficam no texto ISO
@@ -125,8 +125,7 @@ class TJDFTScraper(HTTPScraper):
         Returns:
             Uma linha por registro, como dicionário.
         """
-        parsed: list = cjsg_parse(resultados_brutos)
-        return parsed
+        return cjsg_parse(resultados_brutos)
 
     def cjsg(
         self,

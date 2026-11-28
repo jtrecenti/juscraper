@@ -720,7 +720,7 @@ class EsajSearchScraper(HTTPScraper):
             progress_desc=f"Baixando CJSG {self.tribunal_name}",
         )
 
-    def cjsg_parse(self, path: str):
+    def cjsg_parse(self, path: str) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjsg_download`.
 
         Args:

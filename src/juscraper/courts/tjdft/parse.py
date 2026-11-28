@@ -16,7 +16,7 @@ _RENOMEAR = {
 }
 
 
-def cjsg_parse(resultados_brutos):
+def cjsg_parse(resultados_brutos: list) -> list[dict]:
     """Uma linha por registro da API, com as chaves de :data:`_RENOMEAR` renomeadas.
 
     A ``ementa`` passa por :func:`normalizar_texto`.

@@ -49,6 +49,7 @@ from tests.schemas._registro import (
     OUTPUT_SCHEMAS,
     SchemaMapeado,
     lote_do_endpoint,
+    metodos_publicos,
     resolve,
     schemas_mapeados,
 )
@@ -169,6 +170,11 @@ def _tem_dataframe(tipo: object) -> bool:
     return tipo is pd.DataFrame or any(map(_tem_dataframe, typing.get_args(tipo)))
 
 
+def _anota_dataframe(metodo: object) -> bool:
+    """O retorno anotado de ``metodo`` tem DataFrame; sem anotacao, ``False``."""
+    return _tem_dataframe(typing.get_type_hints(metodo).get("return"))
+
+
 def test_output_mapeado_para_endpoint_que_devolve_dataframe():
     """Endpoint com Input tem Output mapeado se, e so se, devolve DataFrame.
 
@@ -178,9 +184,40 @@ def test_output_mapeado_para_endpoint_que_devolve_dataframe():
     devolvem_dataframe = {
         (par.sigla, par.endpoint)
         for par in schemas_mapeados(INPUT_SCHEMAS)
-        if _tem_dataframe(typing.get_type_hints(getattr(par.raspador, par.endpoint))["return"])
+        if _anota_dataframe(getattr(par.raspador, par.endpoint))
     }
     sem_output = sorted(devolvem_dataframe - OUTPUT_SCHEMAS.keys())
     assert not sem_output, f"Endpoints que devolvem DataFrame sem Output mapeado: {sem_output}"
     sobrando = sorted(OUTPUT_SCHEMAS.keys() - devolvem_dataframe)
     assert not sobrando, f"Output mapeado para endpoint sem Input ou que nao devolve DataFrame: {sobrando}"
+
+
+#: ``<endpoint>_parse`` de endpoint que devolve DataFrame mas que devolve outro
+#: tipo em execucao, com o motivo. Anotar DataFrame ai mentiria: a correcao e
+#: mudar o retorno, quebra de API publica (``CONTRIBUTING.md`` > **Politica de deprecação**).
+_MOTIVO_LISTA = "devolve a lista de registros; o DataFrame sai de ``cjsg_tabela``, chamado pelo ``cjsg``"
+PARSE_SEM_DATAFRAME: dict[tuple[str, str], str] = dict.fromkeys([("tjdft", "cjsg"), ("tjmt", "cjsg")], _MOTIVO_LISTA)
+
+
+def test_parse_anota_dataframe_como_o_endpoint():
+    """O ``<endpoint>_parse`` publico de endpoint com Output mapeado anota DataFrame no retorno.
+
+    Sem anotacao, o mypy e o editor de quem usa o pacote (``py.typed``) veem
+    ``Any``. O ``<endpoint>_download`` fica de fora: devolve o bruto que o
+    ``_parse`` le (caminho, lista de paginas ou de respostas), nao a tabela.
+
+    O ruff nao basta: nos pacotes de familia (``_esaj``, ``_trf``) o metodo
+    publico conta como privado (ANN202, e nao ANN201), varios ``client.py``
+    ainda dispensam ANN201 no ``ruff.toml``, e o lint so cobra que haja
+    anotacao, nao que ela seja DataFrame.
+    """
+    divergentes = {
+        (par.sigla, par.endpoint)
+        for par in PARES
+        if f"{par.endpoint}_parse" in metodos_publicos(par.raspador)
+        and not _anota_dataframe(getattr(par.raspador, f"{par.endpoint}_parse"))
+    }
+    sem_motivo = sorted(divergentes - PARSE_SEM_DATAFRAME.keys())
+    assert not sem_motivo, f"_parse sem DataFrame na anotacao de retorno: {sem_motivo}"
+    sobrando = sorted(PARSE_SEM_DATAFRAME.keys() - divergentes)
+    assert not sobrando, f"Remova de PARSE_SEM_DATAFRAME (o _parse ja anota DataFrame): {sobrando}"
