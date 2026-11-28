@@ -214,6 +214,12 @@ class TJMGScraper(HTTPScraper):
                 data e em faixas longas.
             CaptchaEsgotadoError: O portal recusou o captcha em todas as
                 tentativas.
+            PaginaInesperadaError: O formulario que abre a sessao do captcha
+                nao veio; a pagina 1 nao e a lista de acordaos nem o aviso de
+                nenhum resultado, ou traz acordaos sem o total; ou uma pagina
+                seguinte nao e a lista, vem sem acordaos dentro do total ou
+                repete outra. Com outra pagina ja baixada, vem dentro do
+                ``ColetaParcialError``, como a falha HTTP.
 
         Returns:
             DataFrame com os acordaos.

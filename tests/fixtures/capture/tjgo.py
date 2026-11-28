@@ -33,7 +33,7 @@ import requests
 
 from juscraper.courts.tjgo.client import TJGOScraper
 from juscraper.courts.tjgo.download import SEARCH_URL, build_cjsg_payload
-from juscraper.courts.tjgo.parse import has_results
+from juscraper.courts.tjgo.parse import n_resultados
 
 from ._util import dump, samples_dir_for
 
@@ -89,7 +89,7 @@ def capture_atual() -> None:
     if any(c.name == "JSESSIONID" and c.value != jsessionid for c in session.cookies):
         raise SystemExit("[tjgo] o portal abriu outra sessão: a de TJGO_JSESSIONID expirou.")
     content = _post(session, "dano moral", 1)
-    if not has_results(content.decode("iso-8859-1")):
+    if not n_resultados(content.decode("iso-8859-1")):
         raise SystemExit(
             "[tjgo] a busca voltou sem resultados: a sessão não passou pelo Turnstile. "
             "Nada foi gravado."

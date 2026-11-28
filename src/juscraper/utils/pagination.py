@@ -647,8 +647,8 @@ class ConferenciaDePaginas:
                 id do documento). A página com o mesmo conjunto de uma já
                 conferida levanta; itens em comum, não, porque a ordem instável
                 do portal empurra item de uma página para a seguinte. ``None``
-                (item sem o identificador) não conta: senão, toda página de
-                itens sem id repetiria ``{None}``.
+                e ``""`` (item sem o identificador) não contam: senão, toda
+                página de itens sem id repetiria ``{None}``.
             url: Endereço da resposta, para a mensagem.
 
         Raises:
@@ -672,7 +672,7 @@ class ConferenciaDePaginas:
             raise PaginaInesperadaError(
                 f"{prefixo} veio sem {self.itens}{origem}, mas deveria trazer {self.itens}, porque {dentro}.", **erro
             )
-        conjunto = frozenset(chaves) - {None}
+        conjunto = frozenset(chaves) - {None, ""}
         if conjunto and (repetida := self._vistas.setdefault(conjunto, pagina)) != pagina:
             raise PaginaInesperadaError(
                 f"{prefixo}{origem} repete os itens da página {repetida}; o portal ignorou o pedido de página.", **erro
@@ -764,6 +764,19 @@ def _conferidor(
     return conferir
 
 
+def _conferir_primeira(
+    conferir: Callable[[int, _Pagina], None], inicial: int, first: _Pagina, validas: list[int], *, fixa: bool
+) -> None:
+    """Confere a página da primeira requisição, se ela está entre as ``validas``.
+
+    A página 1 ``fixa`` (a ``pagina_1``) é conferida também quando não foi
+    pedida: está sempre dentro do total, e as chaves dela pegam a página que a
+    repete.
+    """
+    if fixa or inicial in validas:
+        conferir(inicial, first)
+
+
 def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página fixa, teto, coleta parcial e conferência
     paginas: Paginas | None,
     buscar: Callable[[int], _Pagina],
@@ -819,6 +832,8 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             TJMG, TJPE, TJRJ, TJRR e TRF3). O total é lido nela, e ``buscar``
             só é chamado para as demais páginas pedidas dentro do total: a
             menor pedida, se passa do total, vai para o log sem requisição.
+            Com ``n_itens``, ela é conferida mesmo quando não foi pedida,
+            para que ``chaves`` pegue a página que a repete.
         mensagem_parcial: ``mensagem_parcial(faltando, n_baixadas, exc)``, o
             texto do ``ColetaParcialError``; o padrão é
             :func:`mensagem_de_coleta_parcial`.
@@ -860,8 +875,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
     conferencia = _conferencia_da_busca(tribunal, n_pags, first, contar_resultados, itens)
     conferir = _conferidor(conferencia, n_itens, chaves)
-    if inicial in validas:
-        conferir(inicial, first)
+    _conferir_primeira(conferir, inicial, first, validas, fixa=pagina_1 is not None)
     parcial = _Parcial(mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal), ler_parcial, inicial, first)
     resultados: list[_Pagina] = []
     barra = tqdm(validas, desc=f"Baixando páginas {tribunal}", disable=len(validas) <= 1)

@@ -121,8 +121,12 @@ def levantar_se_sem_lista(html: str) -> None:
         raise TJMGBuscaSemListaError(motivo)
 
 
+#: Abertura de cada acórdão da lista; o download conta os acórdãos por ela.
+INICIO_DO_ACORDAO = '<div class="caixa_processo"'
+
+
 def _split_blocks(html: str) -> list:
-    parts = html.split('<div class="caixa_processo"')
+    parts = html.split(INICIO_DO_ACORDAO)
     if len(parts) <= 1:
         return []
     # Each caixa_processo marks the start of a result. End at next caixa_processo.

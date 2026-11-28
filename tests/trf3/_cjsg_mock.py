@@ -8,6 +8,8 @@ corpo sintético, porque o ``requests`` só precisa do ``Location``.
 """
 from __future__ import annotations
 
+import re
+
 import responses
 from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
@@ -63,11 +65,26 @@ def add_search(
     )
 
 
-def add_page(pagina: int, nome: str) -> None:
+_CNJ_RE = re.compile(r"(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})")
+
+
+def pagina_distinta(html: str, pagina: int) -> str:
+    """O mesmo sample com outros processos, para servir como a ``pagina`` sem repetir outra.
+
+    O ``cjsg`` levanta quando uma página traz os mesmos documentos de outra
+    (o portal que ignora ``np``); os contratos que servem um sample só a
+    várias páginas marcam o processo de cada documento com o número da página.
+    """
+    return _CNJ_RE.sub(rf"\1/p{pagina}", html)
+
+
+def add_page(pagina: int, nome: str, *, distinta: bool = False) -> None:
+    """Registra a página ``pagina`` (``np``); ``distinta`` passa o sample por :func:`pagina_distinta`."""
+    corpo = sample(nome)
     responses.add(
         responses.GET,
         PAGE_URL,
-        body=sample(nome),
+        body=pagina_distinta(corpo.decode("utf-8"), pagina).encode("utf-8") if distinta else corpo,
         status=200,
         content_type=HTML,
         match=[query_param_matcher({"np": str(pagina)})],
