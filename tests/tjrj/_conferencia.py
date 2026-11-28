@@ -5,7 +5,7 @@ from unittest import mock
 
 from juscraper.courts.tjrj import download
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._conferencia import CasoDeConferencia, json_do_sample, responder, sem_chave
+from tests._conferencia import CasoDeConferencia, json_do_sample, lista_vazia, responder, sem_chave
 
 
 def _baixar(*respostas, paginas):
@@ -27,11 +27,6 @@ def _baixar(*respostas, paginas):
         )
 
 
-def _sem_documentos(dados):
-    dados["d"]["DocumentosConsulta"] = []
-    return dados
-
-
 _PAGINA_1 = json_do_sample("tjrj", "cjsg/xhr_page_01.json")
 
 CASOS = (
@@ -46,7 +41,7 @@ CASOS = (
     CasoDeConferencia(
         "página única com TotalDocs 2 e DocumentosConsulta vazia",
         json_do_sample("tjrj", "cjsg/xhr_single_page.json"),
-        _sem_documentos,
+        lista_vazia("d", "DocumentosConsulta"),
         lambda r: _baixar(r, paginas=None),
     ),
 )

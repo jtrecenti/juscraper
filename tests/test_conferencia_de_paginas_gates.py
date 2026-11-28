@@ -30,7 +30,9 @@ literal (``or default``, ``max(n, 1)``, ``try/except: return 0`` e
 ``getattr(r, "total", 0)`` passam) e, no ``.get``, só as chaves de
 ``_CHAVES_DE_CONTAGEM``; ``or 0`` fora de contagem (soma de conferência)
 entra em ``EXCECOES``. Os gates de ``n_itens`` e ``contar_resultados`` veem só a chamada pelo nome
-``baixar_paginas_pedidas``; laço próprio usa ``ConferenciaDePaginas`` e fica fora.
+``baixar_paginas_pedidas`` e só reprovam o argumento ausente ou o ``None``
+literal (``contar_resultados=lambda _: None`` passa); laço próprio usa
+``ConferenciaDePaginas`` e fica fora.
 O que o AST não vê é coberto pelo gate de comportamento
 (``test_conferencia_de_paginas_comportamento.py``), que roda a contagem ou o
 download de cada raspador sobre um sample real sem a contagem.
@@ -137,8 +139,16 @@ def defaults_de_contagem(codigo: str) -> list[tuple[int, str]]:
     return sorted((no.lineno, forma) for no in nos if (forma := _default_de_contagem(no)))
 
 
+def _passa(chamada: ast.Call, argumento: str) -> bool:
+    """Diz se a chamada passa ``argumento=`` com valor que não é o ``None`` literal."""
+    return any(
+        k.arg == argumento and not (isinstance(k.value, ast.Constant) and k.value.value is None)
+        for k in chamada.keywords
+    )
+
+
 def baixar_sem(argumento: str) -> Callable[[str], list[int]]:
-    """Regra que lista as linhas das chamadas a ``baixar_paginas_pedidas`` sem ``argumento=``."""
+    """Regra que lista as linhas das chamadas a ``baixar_paginas_pedidas`` sem ``argumento=`` (ou com ``None``)."""
 
     def regra(codigo: str) -> list[int]:
         linhas = []
@@ -146,7 +156,7 @@ def baixar_sem(argumento: str) -> Callable[[str], list[int]]:
             if not isinstance(no, ast.Call):
                 continue
             nome = getattr(no.func, "id", None) or getattr(no.func, "attr", None)
-            if nome == "baixar_paginas_pedidas" and not any(k.arg == argumento for k in no.keywords):
+            if nome == "baixar_paginas_pedidas" and not _passa(no, argumento):
                 linhas.append(no.lineno)
         return sorted(linhas)
 
@@ -230,6 +240,7 @@ def test_defaults_de_contagem(codigo, esperado):
         ("baixar_paginas_pedidas(p, b, c, tribunal='X')\n", [1]),
         ("pagination.baixar_paginas_pedidas(p, b, c, tribunal='X')\n", [1]),
         ("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=n, contar_resultados=t)\n", []),
+        ("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=None, contar_resultados=None)\n", [1]),
         ("def baixar_paginas_pedidas(p, b, c):\n    pass\n", []),
     ],
 )

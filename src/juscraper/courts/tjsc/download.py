@@ -1,4 +1,5 @@
 """Downloads raw results from the TJSC jurisprudence search (eproc PHP)."""
+import functools
 import re
 
 from juscraper.core.http import RequestFn
@@ -83,6 +84,9 @@ def _n_documentos(html: str) -> int | None:
     return len(_ids_dos_documentos(html))
 
 
+# ``contar_paginas`` e ``contar_resultados`` leem a mesma primeira página, de
+# mais de 900 KB, em seguida: um parse só para os dois.
+@functools.lru_cache(maxsize=1)
 def _total_de_documentos(html: str) -> int | None:
     """A contagem "N documentos encontrados"; ``None`` sem ela (markup novo, página de erro)."""
     return extract_count_with_cascade(

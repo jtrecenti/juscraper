@@ -70,6 +70,8 @@ def eh_bloqueio_waf(resp: requests.Response) -> bool:
     return resp.status_code == 202 or eh_desafio_waf(resp) or resp.headers.get("x-amzn-waf-action") == "captcha"
 
 
+# ``contar_paginas`` e ``contar_resultados`` leem a mesma primeira página em seguida: um parse só para os dois.
+@functools.lru_cache(maxsize=1)
 def _get_total_results(html: str, type_minuta: str) -> int | None:
     """Total de resultados da aba do ``type_minuta`` pedido, ou ``None`` sem a contagem.
 
