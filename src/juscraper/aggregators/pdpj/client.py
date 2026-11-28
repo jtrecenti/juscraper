@@ -31,7 +31,7 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestFn, RequestPolicy
 from ...core.parse_utils import clean_document_text
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import Paginas, maior_pagina, pagina_pedida
+from ...utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina, pagina_pedida
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj, anotar_falhas_antes_do_sso
@@ -42,6 +42,7 @@ from .download import (
     STATUS_SEM_REGISTRO,
     USER_AGENT,
     ProcessoAusenteError,
+    conferir_pagina_da_pesquisa,
     confirmador_de_ausencia,
     e_status,
     fetch_contar,
@@ -632,6 +633,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             requests.ConnectionError: Quando a conexão falha.
             InvalidJSONResponseError: Quando uma página vem sem JSON válido.
             ErroSsoPdpj: Quando o SSO recusa ou não renova o token.
+            PaginaInesperadaError: Quando uma página traz os mesmos processos
+                (``id``) de uma anterior: o cursor ``searchAfter`` não avançou.
+                Herda de ``ValueError``; depois de linhas lidas, vem no ``ColetaParcialError``.
 
         See Also:
             :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
@@ -668,6 +672,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         também: os dois encerram a coleta com o que já foi lido. Outro status
         de erro levanta.
 
+        A página com os mesmos ``id`` de uma anterior levanta
+        ``PaginaInesperadaError``: é o cursor que não avançou, e sem ``paginas``
+        a coleta repetiria a mesma página sem fim.
+
         Raises:
             ColetaParcialError: Quando uma página falha depois de linhas lidas
                 (ver :meth:`pesquisa`).
@@ -675,9 +683,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         rows: list[dict[str, Any]] = []
         pagina = 1
         search_after: list[Any] | None = None
+        conferencia = ConferenciaDePaginas("PDPJ", itens="processos")
         while True:
             try:
                 lida = self._pagina_da_pesquisa(base_params, search_after)
+                conferir_pagina_da_pesquisa(conferencia, pagina, lida)
             except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
                 levantar_parcial_da_pesquisa(rows, pagina, exc)
                 raise

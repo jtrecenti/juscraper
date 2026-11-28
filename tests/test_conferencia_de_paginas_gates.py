@@ -68,7 +68,6 @@ EXCECOES_N_ITENS = {
         "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
         "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem",
     ),
-    "aggregators/comunica_cnj/client.py": (1, "pendente: sessão de adoção 7 (agregadores)"),
 }
 
 

@@ -27,6 +27,7 @@ import requests
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido
 from ...core.http import RequestFn
+from ...utils.pagination import ConferenciaDePaginas
 
 logger = logging.getLogger(__name__)
 
@@ -380,3 +381,17 @@ def fetch_contar(
     if total is None:
         raise _forma_invalida(response)
     return total
+
+
+def conferir_pagina_da_pesquisa(
+    conferencia: ConferenciaDePaginas, pagina: int, lida: tuple[list[dict[str, Any]], Any] | None
+) -> None:
+    """Confere a página ``lida`` da ``pesquisa``: a com os mesmos ``id`` de uma anterior levanta.
+
+    Raises:
+        PaginaInesperadaError: Quando as linhas repetem as de uma página
+            anterior (o cursor ``searchAfter`` não avançou).
+    """
+    if lida is not None:
+        ids = [linha["id"] for linha in lida[0] if linha["id"] is not None]
+        conferencia.conferir(pagina, len(lida[0]), chaves=ids)

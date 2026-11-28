@@ -2,7 +2,8 @@
 
 Run from repo root::
 
-    python -m tests.fixtures.capture.comunica_cnj
+    python -m tests.fixtures.capture.comunica_cnj               # os quatro cenarios da listagem
+    python -m tests.fixtures.capture.comunica_cnj conferencia   # so os da conferencia de paginas
 
 This script exercises ``ComunicaCNJScraper.listar_comunicacoes`` against
 the real CNJ public Comunicacoes Processuais API and dumps the raw JSON
@@ -18,6 +19,11 @@ Cenarios capturados:
     single_page.json              — busca cujos hits cabem em uma unica pagina
                                     (count <= itens_por_pagina).
     no_results.json               — ``items == []`` e ``count == 0``.
+    single_page_page_02.json      — pagina 2 da busca de ``single_page.json``,
+                                    alem do total: ``count`` 40 e ``items == []``.
+    erro_api.json                 — corpo de erro da API (``status: error``,
+                                    sem ``count`` nem ``items``), da pagina alem
+                                    do teto de 10000 resultados (HTTP 500).
 
 A querystring e construida por
 ``juscraper.aggregators.comunica_cnj.download.build_listar_comunicacoes_params`` —
@@ -31,6 +37,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -82,8 +89,34 @@ def _capture(
     return body
 
 
+def _capture_conferencia(session: requests.Session, dest: Path) -> None:
+    """Respostas da conferencia de paginas: a vazia alem do total e o corpo de erro.
+
+    O corpo de erro sai com HTTP 500 e por isso nao passa por
+    ``raise_for_status``; o contrato o serve com 200, a pagina de erro que
+    a conferencia do tipo da resposta precisa recusar.
+    """
+    params_vazia = build_params(
+        pesquisa="embargos infringentes",
+        pagina=2,
+        itens_por_pagina=100,
+        data_disponibilizacao_inicio="2024-06-03",
+        data_disponibilizacao_fim="2024-06-03",
+    )
+    _capture(session, params_vazia, dest, "single_page_page_02.json")
+
+    # A API para o ``count`` em 10000: a pagina 101 de 100 itens passa do teto.
+    params_erro = build_params(pesquisa="resolucao", pagina=101, itens_por_pagina=100)
+    response = session.get(BASE_URL, params=params_erro, timeout=60)
+    body = response.json()
+    if body.get("status") != "error":
+        raise SystemExit(f"[comunica_cnj] esperava o corpo de erro, veio HTTP {response.status_code}: {body!r}")
+    dump(dest / "erro_api.json", json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"))
+    logger.info("[comunica_cnj] wrote erro_api.json (HTTP %s)", response.status_code)
+
+
 def main() -> None:
-    """Capture the four samples from the live ComunicaCNJ API.
+    """Capture the samples from the live ComunicaCNJ API.
 
     Sequencia intencional: a busca multi-pagina usa um termo bem comum
     (``"resolucao"``) com ``itens_por_pagina=10`` para garantir que a
@@ -95,6 +128,9 @@ def main() -> None:
 
     session = requests.Session()
     session.headers.update(DEFAULT_HEADERS)
+    if sys.argv[1:] == ["conferencia"]:
+        _capture_conferencia(session, dest)
+        return
 
     # 1) Multi-page (page 1): termo comum + itens_por_pagina=10.
     #    "resolucao" aparece em milhares de comunicacoes do CNJ; a primeira
@@ -139,6 +175,8 @@ def main() -> None:
         itens_por_pagina=100,
     )
     _capture(session, params_nr, dest, "no_results.json")
+
+    _capture_conferencia(session, dest)
 
     logger.info("[comunica_cnj] all samples written to %s", dest)
 

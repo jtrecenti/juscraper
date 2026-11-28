@@ -16,6 +16,7 @@ import tempfile
 import warnings
 from pathlib import Path
 from typing import cast
+from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import pytest
@@ -26,7 +27,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import SEARCH_URL
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from tests._helpers import (
     assert_unknown_kwarg_raises,
     load_sample,
@@ -45,6 +46,19 @@ def _sample(colecao: str, cenario: str = "normal") -> dict:
     return cast(dict, json.loads(load_sample("falcao", f"pesquisa/{colecao}_{cenario}.json")))
 
 
+def _documentos_da_pagina(documentos: list[dict], pagina: int) -> list[dict]:
+    """Os documentos do sample, próprios da ``pagina`` (1-based).
+
+    A conferência recusa a página que repete outra, e o mesmo sample servido
+    em todas as páginas seria uma. A partir da página 2, o ``score`` (campo
+    de todas as coleções, fora das colunas canônicas) muda; a página 1 é o
+    sample sem mudança.
+    """
+    if pagina == 1:
+        return documentos
+    return [{**doc, "score": f"{doc.get('score')}-p{pagina}"} for doc in documentos]
+
+
 def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int | None = None,
               pagina: int | None = None, **params):
     """Registra o endpoint devolvendo o sample da colecao ``amostra``.
@@ -52,7 +66,8 @@ def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int 
     ``total`` sobrescreve ``quantidadeTotal`` para controlar quantas paginas
     o client enxerga (default: so os documentos do sample, uma pagina).
     ``pagina`` (1-based) e ``params`` viram matcher da querystring, para que
-    cada pagina so responda a requisicao certa.
+    cada pagina so responda a requisicao certa. Cada pagina requisitada
+    recebe documentos proprios (:func:`_documentos_da_pagina`).
     """
     body = _sample(amostra, cenario)
     body["quantidadeTotal"] = len(body["documentos"]) if total is None else total
@@ -60,12 +75,16 @@ def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int 
     if pagina is not None:
         esperado["page"] = str(pagina - 1)
     matchers = [query_param_subset_matcher(esperado)] if esperado else []
-    responses.add(responses.GET, SEARCH_URL, json=body, status=200, match=matchers)
+
+    def responder(request):
+        pedida = int(parse_qs(urlparse(request.url).query)["page"][0]) + 1
+        pagina_body = {**body, "documentos": _documentos_da_pagina(body["documentos"], pedida)}
+        return 200, {"Content-Type": "application/json"}, json.dumps(pagina_body)
+
+    responses.add_callback(responses.GET, SEARCH_URL, callback=responder, match=matchers)
 
 
 def _paginas_pedidas() -> list[int]:
-    from urllib.parse import parse_qs, urlparse
-
     return [int(parse_qs(urlparse(url).query)["page"][0]) + 1 for url in urls_enviadas()]
 
 
@@ -639,3 +658,76 @@ def test_429_curto_respeita_espera_do_falcao(falcao, mocker, espera):
     dormir.assert_called_once_with(float(espera))
     assert len(responses.calls) == 2
     assert len(df) == len(_sample("acordaos")["documentos"])
+
+
+# --- Conferência de cada resposta (CONTRIBUTING > Contagem de páginas e resultados em HTML) ---
+
+# Corpo JSON do próprio backend, o mesmo do 403 de ``sessionId`` ausente (ver ``verificar_resposta``).
+_ENVELOPE_DE_ERRO = {"userMessage": "Tentativa inválida de acesso ao sistema"}
+
+
+@responses.activate
+def test_envelope_sem_documentos_levanta(falcao, temporarios):
+    """O 200 sem a lista ``documentos`` não vira busca vazia nem página gravada."""
+    responses.add(responses.GET, SEARCH_URL, json=_ENVELOPE_DE_ERRO, status=200)
+
+    with pytest.raises(PaginaInesperadaError, match="não é uma página da busca") as captura:
+        falcao.listar_decisoes("dano moral")
+
+    assert captura.value.pagina == 1
+    assert not list(temporarios.rglob("*.json"))
+
+
+@responses.activate
+def test_contagem_ausente_levanta_e_preserva_a_resposta(temporarios):
+    """Sem ``quantidadeTotal``, o total não é estimado; a resposta recebida continua preservada."""
+    body = _sample("acordaos")
+    del body["quantidadeTotal"]
+    responses.add(responses.GET, SEARCH_URL, json=body, status=200)
+
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem") as captura:
+        jus.scraper("falcao", verbose=0, sleep_time=0).listar_decisoes("dano moral")
+
+    arquivo, = temporarios.rglob("*.json")
+    assert str(arquivo.parent.parent) in captura.value.__notes__[0]
+
+
+@responses.activate
+def test_pagina_1_sem_documentos_com_total_levanta(falcao, temporarios):
+    """A página 1 vazia (sample real) numa busca com resultados não é busca vazia."""
+    _register("acordaos", "vazio", total=25, pagina=1)
+
+    with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
+        falcao.listar_decisoes("dano moral", paginas=[1])
+
+    assert not list(temporarios.rglob("*.json"))
+
+
+@ordem_padrao_avisa
+@responses.activate
+def test_pagina_vazia_dentro_do_total_levanta(falcao, tmp_path):
+    """25 resultados em páginas de 10: a página 2 vazia (sample real) é falha, e não é gravada."""
+    _register("acordaos", total=25, pagina=1)
+    _register("acordaos", "vazio", total=25, pagina=2)
+
+    with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos") as captura:
+        falcao.listar_decisoes_download("dano moral", paginas=[1, 2, 3], diretorio=str(tmp_path))
+
+    assert captura.value.pagina == 2
+    assert sorted(p.name for p in tmp_path.rglob("*.json")) == ["acordaos_0001.json"]
+
+
+@ordem_padrao_avisa
+@responses.activate
+def test_pagina_que_repete_outra_levanta(falcao, tmp_path):
+    """O backend que ignora ``page`` e devolve a página 1 de novo não duplica documentos."""
+    body = _sample("acordaos")
+    body["quantidadeTotal"] = 25
+    for pagina in (1, 2):
+        responses.add(responses.GET, SEARCH_URL, json=body, status=200,
+                      match=[query_param_subset_matcher({"page": str(pagina - 1)})])
+
+    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
+        falcao.listar_decisoes_download("dano moral", paginas=[1, 2], diretorio=str(tmp_path))
+
+    assert sorted(p.name for p in tmp_path.rglob("*.json")) == ["acordaos_0001.json"]

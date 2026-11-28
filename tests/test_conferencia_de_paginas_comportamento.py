@@ -31,15 +31,15 @@ RAIZ_TESTES = Path(__file__).resolve().parent
 RAIZ_PACOTE = RAIZ_TESTES.parent / "src" / "juscraper"
 
 _SESSAO_2 = "pendente: sessão 2/3 do #812 (portais HTML, JSF e de laço próprio)"
-_SESSAO_3_AGREGADORES = "pendente: sessão 3/3 do #812 (agregadores)"
 _SEM_BUSCA_PAGINADA = "sem busca paginada: consulta por processo, listas de códigos ou documento"
 
 # Sigla (pasta em courts/ ou aggregators/) -> motivo de não ter casos.
 EXCECOES = {
     "tjpe": _SESSAO_2,
-    "comunica_cnj": _SESSAO_3_AGREGADORES,
-    "falcao": _SESSAO_3_AGREGADORES,
-    "pdpj": _SESSAO_3_AGREGADORES,
+    "pdpj": (
+        "cursor searchAfter: confere a página repetida; o total da API não foi medido contra as páginas "
+        "(ordem por dataHoraUltimoMovimento), e exigir itens até ele fica para depois da medição com credencial"
+    ),
     "datajud": "fora das sessões do #812: contagem própria (contagem_da_resposta) e cursor que só avança",
     "stf": "fora das sessões do #812: laço próprio com checkpoint por janela de data",
     "jusbr": _SEM_BUSCA_PAGINADA,
