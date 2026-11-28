@@ -445,17 +445,25 @@ def test_pagina_pedida_alem_do_teto_avisa(mocker):
 
 @responses.activate
 @pytest.mark.parametrize(
-    ("sample", "paginas", "itens_por_pagina", "pesquisa"),
+    ("sample", "paginas", "filtros"),
     [
-        ("results_normal_page_01.json", [1], 10, "resolucao"),  # contagem no teto, seleção dentro dele
-        ("single_page.json", None, 100, "embargos infringentes"),  # contagem abaixo do teto
+        # Contagem no teto, seleção dentro dele.
+        ("results_normal_page_01.json", [1], {"pesquisa": "resolucao", "itens_por_pagina": 10}),
+        # Contagem abaixo do teto.
+        (
+            "single_page.json",
+            None,
+            {
+                "pesquisa": "embargos infringentes",
+                "itens_por_pagina": 100,
+                "data_disponibilizacao_inicio": "2024-06-03",
+                "data_disponibilizacao_fim": "2024-06-03",
+            },
+        ),
     ],
 )
-def test_sem_aviso_de_teto_quando_a_coleta_nao_passa_dele(mocker, sample, paginas, itens_por_pagina, pesquisa):
+def test_sem_aviso_de_teto_quando_a_coleta_nao_passa_dele(mocker, sample, paginas, filtros):
     mocker.patch("time.sleep")
-    filtros: dict[str, Any] = {"pesquisa": pesquisa, "itens_por_pagina": itens_por_pagina}
-    if sample == "single_page.json":
-        filtros |= {"data_disponibilizacao_inicio": "2024-06-03", "data_disponibilizacao_fim": "2024-06-03"}
     _add_page(f"listar_comunicacoes/{sample}", pagina=1, **filtros)
 
     with warnings.catch_warnings():

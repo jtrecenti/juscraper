@@ -6,15 +6,12 @@ A API atual devolve ``items`` (em ingles) — versoes anteriores usavam
 """
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import requests
 
-from ...core.parse_utils import normalizar_texto
+from ...core.parse_utils import corpo_json, normalizar_texto
 from ...utils.pagination import itens_json
-
-logger = logging.getLogger(__name__)
 
 
 def ler_resposta(response: requests.Response) -> object:
@@ -24,10 +21,7 @@ def ler_resposta(response: requests.Response) -> object:
     proxy): a conferência do tipo da página o recusa como recusa a resposta de
     erro da API (``{"status": "error", "message": ...}``), que não traz a lista.
     """
-    try:
-        dados = response.json()
-    except ValueError:
-        return None
+    dados = corpo_json(response)
     if isinstance(dados, dict) and dados.get("items") is None and "itens" in dados:
         return {**dados, "items": dados["itens"]}
     return dados
@@ -36,11 +30,11 @@ def ler_resposta(response: requests.Response) -> object:
 def parse_items(dados: object) -> list[dict[str, Any]]:
     """Extrai a lista de comunicações da resposta decodificada por :func:`ler_resposta`.
 
-    Normaliza o ``texto`` de cada comunicação; sem a lista ``items``, devolve
-    lista vazia.
+    Normaliza o ``texto`` de cada comunicação em cópias, sem alterar ``dados``,
+    que a coleta parcial pode ler de novo; sem a lista ``items``, devolve lista
+    vazia.
     """
-    items = itens_json(dados, "items") or []
-    for item in items:
-        if "texto" in item:
-            item["texto"] = normalizar_texto(item["texto"])
-    return list(items)
+    return [
+        {**item, "texto": normalizar_texto(item["texto"])} if "texto" in item else item
+        for item in itens_json(dados, "items") or []
+    ]

@@ -32,6 +32,7 @@ from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.parse_utils import corpo_json
 from ...utils.pagination import (
     ConferenciaDePaginas,
     PaginaEsperada,
@@ -533,8 +534,9 @@ class FalcaoScraper(HTTPScraper):
         resp = self._request_with_retry(
             "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
         )
-        # Reconhecida por ``eh_pagina_de_documentos``: um objeto JSON com a lista ``documentos``.
-        return cast(dict, exigir_pagina(_corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
+        # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
+        # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
+        return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
 
     @staticmethod
     def _validar_input(pesquisa: str | None, paginas_norm, kwargs: dict, metodo: str) -> InputListarDecisoesFalcao:
@@ -627,18 +629,6 @@ class FalcaoScraper(HTTPScraper):
     def _total_paginas(total: int, tamanho_pagina: int) -> int:
         alcancavel = min(total, _MAX_RESULTADOS)
         return max(1, math.ceil(alcancavel / tamanho_pagina))
-
-
-def _corpo_json(resp: requests.Response) -> object:
-    """O corpo JSON decodificado; ``None`` quando não é JSON, para a conferência levantar com página e URL.
-
-    O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``);
-    isto cobre a política que desliga essa retentativa.
-    """
-    try:
-        return resp.json()
-    except ValueError:
-        return None
 
 
 def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao: str, gravadas: set[int]) -> None:
