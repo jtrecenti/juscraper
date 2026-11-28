@@ -5,13 +5,14 @@ import logging
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Literal, overload
+from typing import Any, ClassVar, Literal, overload
 
 import pandas as pd
 from pydantic import BaseModel
 
 from ...utils.params import SEARCH_ALIASES, normalize_pesquisa
 from .._esaj.acordao import EsajAcordaoScraper
+from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from ._falhas import avisar_falhas_de_processo
 from .cpopg_download import cpopg_download_html, validar_download_pecas
@@ -70,8 +71,16 @@ def _lista_de_cnjs(id_cnj: str | Iterable) -> list:
     return [id_cnj] if isinstance(id_cnj, str) else list(id_cnj)
 
 
-class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
-    """Raspador principal do TJSP, pelas páginas do eSAJ."""
+# Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
+# TJSP é o único que tem as quatro, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper):  # pylint: disable=too-many-ancestors
+    """Raspador principal do TJSP, pelas páginas do eSAJ.
+
+    O inteiro teor do acórdão sai por duas rotas: ``baixar_acordao``, pelo
+    ``cd_acordao`` do cjsg, num pedido (:mod:`juscraper.courts._esaj.acordao_cjsg`),
+    e ``baixar_acordao_por_processo``, pela movimentação do processo, para quem
+    só tem o número e a data de julgamento (:mod:`juscraper.courts._esaj.acordao`).
+    """
 
     BASE_URL = "https://esaj.tjsp.jus.br/"
     TRIBUNAL_NAME = "TJSP"
@@ -79,6 +88,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
     MOVIMENTACOES_AJAX = True
     INPUT_CJSG = InputCJSGTJSP
     CJSG_CHROME_UA = True
+    PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {"casChecked": "true"}
 
     def __init__(
         self,

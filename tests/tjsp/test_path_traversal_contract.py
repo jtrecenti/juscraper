@@ -249,7 +249,7 @@ def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
     responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_MODAL_ACORDAO_MALICIOSO, status=200)
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        scraper.baixar_acordao(CNJ, "01/10/2026")
+        scraper.baixar_acordao_por_processo(CNJ, "01/10/2026")
 
     assert len(responses.calls) == 1
     assert not list(tmp_path.rglob("*.pdf"))
@@ -263,7 +263,7 @@ def test_acordao_rejeita_cd_documento_malicioso(tmp_path):
     responses.add(responses.GET, f"{ESAJ}/cposg/carregarMovimentacoesAjax.do", body=_MOVIMENTACAO_MALICIOSA, status=200)
 
     with pytest.raises(ValueError, match="cdDocumento"):
-        scraper.baixar_acordao(CNJ, "01/10/2026")
+        scraper.baixar_acordao_por_processo(CNJ, "01/10/2026")
 
     assert not any("verificarAcesso" in url for url in urls_enviadas())
     assert not list(tmp_path.rglob("*.pdf"))
