@@ -254,17 +254,29 @@ class TRFConsultaScraper(HTTPScraper):
         id_cnj: str | list[str],
         **kwargs: Any,
     ) -> list[str | None]:
-        """Download the detail HTML for each ``id_cnj``.
+        """Baixa o HTML do detalhe de cada ``id_cnj``.
 
-        Returns a list aligned with the input order. ``None`` entries indicate
-        processes the public consultation could not return — sigilo, CNJ
-        inexistente ou falha da requisição. Falhas individuais não
-        interrompem o batch; um bloqueio anti-bot encerra o batch e os CNJs
-        restantes saem ``None``. As falhas entram num único ``UserWarning``
-        ao fim; :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``.
-        Não baixa as peças: ``download_pecas=True`` ou um ``diretorio``
-        levantam ``TypeError``; para elas, usar :meth:`cpopg` com
-        ``download_pecas=True``.
+        Falhas individuais não interrompem o lote; um bloqueio anti-bot
+        encerra o lote e os CNJs restantes saem ``None``. As falhas entram num
+        único ``UserWarning`` ao fim; :meth:`cpopg` traz o motivo de cada uma
+        em ``motivo_falha``. Não baixa as peças: ``download_pecas=True`` ou um
+        ``diretorio`` levantam ``TypeError``; para elas, usar :meth:`cpopg`
+        com ``download_pecas=True``.
+
+        Args:
+            id_cnj: CNJ único ou lista, com ou sem máscara.
+            **kwargs: Nenhum outro parâmetro é aceito; ``download_pecas=True``
+                e um ``diretorio``, que só valem no :meth:`cpopg`, levantam
+                ``TypeError``.
+
+        Returns:
+            Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
+                ``None`` indica processo que a consulta pública não devolveu:
+                sigilo, CNJ inexistente ou falha da requisição.
+
+        Raises:
+            TypeError: Kwarg desconhecido, ``download_pecas=True`` ou um
+                ``diretorio``.
         """
         recusar_kwargs_sem_efeito(
             kwargs, self.INPUT_CPOPG, ("download_pecas", "diretorio"), self._rotulo("cpopg_download"),
@@ -280,16 +292,29 @@ class TRFConsultaScraper(HTTPScraper):
         htmls: list[str | None],
         id_cnj_list: list[str],
     ) -> pd.DataFrame:
-        """Parse a list of detail HTMLs into a one-row-per-process DataFrame.
+        """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
-        Rows for ``None`` entries carry ``id_cnj`` plus ``None`` in every
-        other column, so callers can still distinguish "looked up but
-        missing" from "never tried". Um HTML que sobreviveu ao download mas
-        falhou no parse vira linha só com ``id_cnj`` preenchido, com
-        ``UserWarning``, e o batch continua. As colunas do detalhe existem
-        mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um ``None`` vindo de
-        :meth:`cpopg_download` pode ser processo ausente ou requisição que
-        falhou, e só :meth:`cpopg` sabe qual.
+        A entrada ``None`` vira linha com ``id_cnj`` e ``None`` nas demais
+        colunas, para separar "consultado, mas ausente" de "nunca consultado".
+        Um HTML que sobreviveu ao download mas falhou no parse vira linha só
+        com ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua. As
+        colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a
+        coluna ``motivo_falha``: um ``None`` vindo de :meth:`cpopg_download`
+        pode ser processo ausente ou requisição que falhou, e só :meth:`cpopg`
+        sabe qual.
+
+        Args:
+            htmls: Lista devolvida por :meth:`cpopg_download`, com o HTML ou
+                ``None`` de cada CNJ.
+            id_cnj_list: CNJs na mesma ordem de ``htmls``.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
+                ``motivo_falha``.
+
+        Raises:
+            ValueError: Quando ``htmls`` e ``id_cnj_list`` têm tamanhos
+                diferentes.
         """
         if len(htmls) != len(id_cnj_list):
             raise ValueError(
@@ -329,6 +354,8 @@ class TRFConsultaScraper(HTTPScraper):
                 para esta chamada. Quando omitido, usa ``download_path`` (que
                 vira um ``tempfile.mkdtemp()`` se nada for passado ao construtor).
                 Só tem efeito com ``download_pecas=True``.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
 
         Returns:
             DataFrame com uma linha por CNJ. Colunas: ``id_cnj``, ``processo``,

@@ -309,6 +309,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         token malformado ou vencido antes do primeiro uso. O conteudo do JWT
         nao e logado.
 
+        Args:
+            token: JWT da PDPJ, sem o prefixo ``Bearer``.
+
+        Returns:
+            Sempre ``True``; token recusado levanta ``ValueError``.
+
         Raises:
             ValueError: Quando o token e malformado ou ja expirou. O token e o
                 header anteriores ficam como estavam.
@@ -482,6 +488,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``motivo_falha`` preenchidos e as demais colunas vazias. O processo
         ausente do data lake sai assim, com ``nao_encontrado``, e nao como lista
         sem documentos. O 401 interrompe; ver :meth:`cpopg`.
+
+        Args:
+            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+
+        Returns:
+            Uma linha por documento, com ``processo`` (CNJ pesquisado),
+                ``numero_processo`` e os metadados do documento.
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -496,6 +509,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Lista movimentos do(s) processo(s).
 
         Falha por processo como em :meth:`documentos`.
+
+        Args:
+            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+
+        Returns:
+            Uma linha por movimento, com ``processo`` (CNJ pesquisado),
+                ``numero_processo``, ``sequencia``, ``data_hora``,
+                ``descricao`` e o tipo do movimento.
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -510,6 +531,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Lista partes do(s) processo(s).
 
         Falha por processo como em :meth:`documentos`.
+
+        Args:
+            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+
+        Returns:
+            Uma linha por parte, com ``processo`` (CNJ pesquisado),
+                ``numero_processo``, ``polo``, ``tipo_parte``, ``nome`` e o
+                documento principal da parte.
         """
         self._check_auth()
         return self._coletar_por_processo(
