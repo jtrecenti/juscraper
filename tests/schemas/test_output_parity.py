@@ -184,3 +184,31 @@ def test_output_mapeado_para_endpoint_que_devolve_dataframe():
     assert not sem_output, f"Endpoints que devolvem DataFrame sem Output mapeado: {sem_output}"
     sobrando = sorted(OUTPUT_SCHEMAS.keys() - devolvem_dataframe)
     assert not sobrando, f"Output mapeado para endpoint sem Input ou que nao devolve DataFrame: {sobrando}"
+
+
+#: ``<endpoint>_parse`` de endpoint que devolve DataFrame mas que devolve outro
+#: tipo em execucao, com o motivo. Anotar DataFrame ai mentiria: a correcao e
+#: mudar o retorno, quebra de API publica (``CONTRIBUTING.md`` > **Politica de deprecação**).
+PARSE_SEM_DATAFRAME: dict[tuple[str, str], str] = {
+    ("tjdft", "cjsg"): "devolve a lista de registros; o DataFrame sai de ``cjsg_tabela``, chamado pelo ``cjsg``",
+    ("tjmt", "cjsg"): "devolve a lista de registros; o DataFrame sai de ``cjsg_tabela``, chamado pelo ``cjsg``",
+}
+
+
+def test_parse_anota_dataframe_como_o_endpoint():
+    """O ``<endpoint>_parse`` publico de endpoint com Output mapeado anota DataFrame no retorno.
+
+    Sem anotacao, o mypy e o editor de quem usa o pacote (``py.typed``) veem
+    ``Any``. O ``<endpoint>_download`` fica de fora: devolve o bruto que o
+    ``_parse`` le (caminho, lista de paginas ou de respostas), nao a tabela.
+    """
+    divergentes = {
+        (par.sigla, par.endpoint)
+        for par in PARES
+        if (parse := getattr(par.raspador, f"{par.endpoint}_parse", None)) is not None
+        and not _tem_dataframe(typing.get_type_hints(parse).get("return"))
+    }
+    sem_motivo = sorted(divergentes - PARSE_SEM_DATAFRAME.keys())
+    assert not sem_motivo, f"_parse sem DataFrame na anotacao de retorno: {sem_motivo}"
+    sobrando = sorted(PARSE_SEM_DATAFRAME.keys() - divergentes)
+    assert not sobrando, f"Remova de PARSE_SEM_DATAFRAME (o _parse ja anota DataFrame): {sobrando}"
