@@ -42,19 +42,17 @@ from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
     BROWSER_HEADERS,
+    DOCUMENTOS,
+    MOVIMENTACOES,
     FormFieldIds,
     build_search_payload,
-    extract_ca_token,
-    extract_docs_pagination,
+    ca_da_busca,
+    com_paginas_extras,
     extract_documento_urls,
     extract_form_field_ids,
-    extract_movs_pagination,
     fetch_detail,
     fetch_documento,
     fetch_form,
-    fetch_movs_page,
-    merge_docs_pages,
-    merge_movs_pages,
     submit_search,
 )
 from .parse import COLUNAS_DETALHE, parse_detail
@@ -185,40 +183,28 @@ class TRFConsultaScraper(HTTPScraper):
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """Run the search/detail flow for a single CNJ.
 
-        Returns the detail HTML with all movimentação pages spliced in, or
-        ``None`` when the public consultation has nothing for the CNJ. PJe
-        renders the movs table 15 rows at a time behind a Richfaces slider,
-        so processes with > 15 movs need additional POSTs to surface the
+        Returns the detail HTML with all movimentação and documento pages
+        spliced in, or ``None`` when the public consultation has nothing for
+        the CNJ. PJe renders each table 15 rows at a time behind a Richfaces
+        slider, so tables with > 15 rows need additional POSTs to surface the
         remaining pages.
+
+        Cada resposta é conferida antes de ser lida: a página de erro com
+        HTTP 200, o redirecionamento para o login e a contagem de linhas que
+        não bate com o paginador levantam
+        :class:`~juscraper.core.exceptions.PaginaInesperadaError`, que
+        :meth:`cpopg` registra como ``resposta_inesperada``.
         """
         ids = self._ensure_field_ids()
         classe_fields = self._classe_payload_fields(ids)
         payload = build_search_payload(format_cnj(id_cnj_clean), ids, classe_fields)
         search_html = submit_search(self, self.BASE_URL, payload)
-        ca = extract_ca_token(search_html)
+        ca = ca_da_busca(search_html, self.TRIBUNAL_NAME)
         if not ca:
             return None
         detail = fetch_detail(self, self.BASE_URL, ca)
-        movs_info = extract_movs_pagination(detail)
-        if movs_info is not None and movs_info.max_pages > 1:
-            extras: list[str] = []
-            for page in range(2, movs_info.max_pages + 1):
-                extras.append(fetch_movs_page(self, self.BASE_URL, movs_info, page, ca))
-                if self.sleep_time:
-                    time.sleep(self.sleep_time)
-            detail = merge_movs_pages(detail, extras)
-        docs_info = extract_docs_pagination(detail)
-        if docs_info is not None and docs_info.max_pages > 1:
-            extras_docs: list[str] = []
-            for page in range(2, docs_info.max_pages + 1):
-                # Re-use fetch_movs_page — POST shape is identical, only the
-                # IDs (container/source/slider) come from docs_info.
-                extras_docs.append(
-                    fetch_movs_page(self, self.BASE_URL, docs_info, page, ca)
-                )
-                if self.sleep_time:
-                    time.sleep(self.sleep_time)
-            detail = merge_docs_pages(detail, extras_docs)
+        for tabela in (MOVIMENTACOES, DOCUMENTOS):
+            detail = com_paginas_extras(self, detail, tabela, ca)
         return detail
 
     def _baixar(self, cnjs: list[str], pecas_dir: str | None = None) -> list[_Consulta]:
@@ -418,6 +404,11 @@ class TRFConsultaScraper(HTTPScraper):
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
             consulta segue, sem as peças.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf1 = jus.scraper("trf1")  # ou "trf5"
+            >>> df = trf1.cpopg("0000000-00.0000.0.00.0000")
         """
         cnjs = self._coerce_id_cnj(
             id_cnj,

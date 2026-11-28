@@ -26,7 +26,12 @@ DETAIL_URL = (
 
 
 def test_extract_movs_pagination_returns_none_when_no_slider() -> None:
-    """Processes with ≤ 15 movs render no slider — paginator must short-circuit."""
+    """Sem slider no painel, ``extract_movs_pagination`` devolve ``None``.
+
+    Este detalhe tem 106 movimentações e veio sem o slider; quem confere o
+    total pela contagem do painel, e recusa o detalhe, é
+    ``paginacao_da_tabela`` (``tests/_trf/test_conferencia_granular.py``).
+    """
     from juscraper.courts._trf.download import extract_movs_pagination
 
     detail = load_sample_bytes("trf1", "cpopg/detail_normal.html").decode("latin-1")
@@ -102,9 +107,25 @@ def test_fetch_movs_page_decodes_fragment_as_utf8() -> None:
     )
 
 
+def test_parse_detail_le_o_detalhe_do_trf1() -> None:
+    """O detalhe do TRF1 tem o órgão e o endereço em negrito num painel de rótulo vazio."""
+    from juscraper.courts._trf.parse import parse_detail
+
+    row = parse_detail(load_sample_bytes("trf1", "cpopg/detail_normal.html").decode("latin-1"))
+    assert row["processo"] is not None
+    assert row["orgao_julgador"] == "2ª Vara Federal Cível e Criminal da SSJ de Anápolis-GO"
+    assert row["endereco_orgao"].startswith("Avenida Universitária, Quadra 02")
+    assert len(row["movimentacoes"]) == 15
+
+
 @responses.activate
-def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
-    """Happy path: one CNJ → one row, canonical columns populated."""
+def test_cpopg_detalhe_sem_paginador_com_mais_de_15_movimentacoes_nao_sai_truncado() -> None:
+    """O detalhe com 106 movimentações e sem o paginador sai ``resposta_inesperada``.
+
+    Antes, o processo saía com as 15 movimentações da página 1 e sem
+    ``motivo_falha``: a contagem do painel (106) não era lida, e a falta do
+    slider virava página única.
+    """
     responses.add(
         responses.GET,
         LIST_URL,
@@ -128,8 +149,6 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
             ),
         ],
     )
-    # Use the no-slider detail so we don't need to mock paginator POSTs here.
-    # Pagination is exercised by the unit tests above and the integration test.
     responses.add(
         responses.GET,
         DETAIL_URL,
@@ -138,29 +157,15 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
     )
 
     scraper = jus.scraper("trf1", sleep_time=0)
-    df = scraper.cpopg("10030632720234013304")
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = scraper.cpopg("10030632720234013304")
 
-    assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
-    expected = {
-        "id_cnj",
-        "processo",
-        "classe",
-        "assunto",
-        "data_distribuicao",
-        "orgao_julgador",
-        "polo_ativo",
-        "polo_passivo",
-        "movimentacoes",
-        "documentos",
-    }
-    assert expected <= set(df.columns)
     row = df.iloc[0]
     assert row["id_cnj"] == "10030632720234013304"
-    assert row["processo"] is not None
-    assert row["orgao_julgador"] == "2ª Vara Federal Cível e Criminal da SSJ de Anápolis-GO"
-    assert row["endereco_orgao"].startswith("Avenida Universitária, Quadra 02")
-    assert isinstance(row["movimentacoes"], list) and len(row["movimentacoes"]) > 0
+    assert row["motivo_falha"] == "resposta_inesperada"
+    assert row["processo"] is None
+    assert len(responses.calls) == 3  # formulário, busca e detalhe; nenhum POST do paginador
 
 
 @responses.activate

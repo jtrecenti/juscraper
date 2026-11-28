@@ -107,6 +107,11 @@ class TJAPScraper(HTTPScraper):
             PaginaInesperadaError: Quando a resposta não traz ``dados`` nem o
                 envelope de busca vazia, ou quando uma página traz os mesmos
                 itens de uma anterior (o portal ignorou o ``offset``).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjap = jus.scraper("tjap")
+            >>> df = tjap.cjsg("dano moral", paginas=range(1, 3))
         """
         brutos = self.cjsg_download(
             pesquisa=pesquisa,

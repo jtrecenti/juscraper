@@ -32,6 +32,7 @@ navegador, por isso a sessão usa :data:`API_HEADERS` e o transporte de
 # pylint: disable=protected-access
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -39,8 +40,9 @@ from typing import Any, TypeGuard
 
 import requests
 
-from ...core.exceptions import BotChallengeBlockedError, RetryExhaustedError
+from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
+from ...utils.pagination import ConferenciaDePaginas, contagem_json, resolve_total_pages
 from .._trf.download import BROWSER_HEADERS, _check_bot_challenge
 
 logger = logging.getLogger("juscraper.trf3")
@@ -198,19 +200,76 @@ def baixar_recurso_paginado(
     """Baixa todas as páginas de um recurso paginado do processo.
 
     Devolve a lista dos envelopes, uma entrada por página. A primeira página
-    informa em ``pageInfo.last`` quantas páginas existem (1-based); as demais
-    são pedidas com ``page`` 0-based, de ``1`` a ``last - 1``.
+    informa em ``pageInfo`` o total de itens (``count``), o tamanho da página
+    (``size``) e a última página (``last``, 1-based); as demais são pedidas
+    com ``page`` 0-based, de ``1`` a ``last - 1``. Cada página é conferida
+    (:func:`_paginacao`): ao menos um item dentro do total, sem repetir outra.
+
+    Raises:
+        PaginaInesperadaError: ``pageInfo`` sem a contagem ou incoerente, ou
+            página que vem sem itens dentro do total ou repete outra.
     """
     url = recurso_url(base_url, id_processo, recurso)
     rota = f"/processo/{id_processo}"
     primeira = _get_json(request_fn, url, base_url=base_url, rota=rota, params={"page": 0})
+    n_pags, conferencia = _paginacao(primeira, recurso, url)
     paginas = [primeira]
-    ultima = int((primeira.get("pageInfo") or {}).get("last") or 1)
-    for page in range(1, ultima):
+    for page in range(1, n_pags):
         if sleep_time:
             time.sleep(sleep_time)
-        paginas.append(_get_json(request_fn, url, base_url=base_url, rota=rota, params={"page": page}))
+        envelope = _get_json(request_fn, url, base_url=base_url, rota=rota, params={"page": page})
+        _conferir(conferencia, page + 1, envelope, url)
+        paginas.append(envelope)
     return paginas
+
+
+def _itens(envelope: dict[str, Any]) -> list[Any] | None:
+    """O ``result`` do envelope, ou ``None`` quando ele não é uma lista."""
+    itens = envelope.get("result")
+    return itens if isinstance(itens, list) else None
+
+
+def _conferir(conferencia: ConferenciaDePaginas, pagina: int, envelope: dict[str, Any], url: str) -> None:
+    """Confere a página (1-based) do recurso: lista de itens, ao menos um dentro do total, sem repetir outra."""
+    itens = _itens(envelope)
+    # O item inteiro identifica a linha: os recursos não têm um id comum.
+    chaves = [json.dumps(item, sort_keys=True, ensure_ascii=False) for item in itens or ()]
+    conferencia.conferir(pagina, None if itens is None else len(itens), chaves=chaves, url=url)
+
+
+def _paginacao(primeira: dict[str, Any], recurso: str, url: str) -> tuple[int, ConferenciaDePaginas]:
+    """O total de páginas do recurso, pelo ``pageInfo`` da primeira página, e a conferência delas.
+
+    ``count`` é a fonte do total, conferido com ``last``. A API informa
+    ``last`` 0 na lista vazia (``count`` 0), em que a página já baixada é a
+    única. A primeira página sai conferida.
+
+    Raises:
+        PaginaInesperadaError: ``count``, ``size`` ou ``last`` ausente (ou
+            ``size`` 0), ``last`` diferente do total da conta, ou primeira
+            página sem itens com ``count`` positivo.
+    """
+    n_resultados = contagem_json(primeira, "pageInfo", "count")
+    tamanho = contagem_json(primeira, "pageInfo", "size")
+    ultima = contagem_json(primeira, "pageInfo", "last")
+    if not tamanho or ultima is None:
+        raise PaginaInesperadaError(
+            f"{TRIBUNAL}: o pageInfo de {recurso} não traz size e last em {url}: {primeira.get('pageInfo')!r}",
+            tribunal=TRIBUNAL,
+            etapa="contagem",
+            url=url,
+        )
+    itens = _itens(primeira)
+    n_pags = resolve_total_pages(
+        n_resultados,
+        resultados_por_pagina=tamanho,
+        totais_links=() if ultima == 0 == n_resultados else (ultima,),
+        tribunal=TRIBUNAL,
+        n_linhas=None if itens is None else len(itens),
+    )
+    conferencia = ConferenciaDePaginas(TRIBUNAL, n_pags=n_pags, n_resultados=n_resultados, itens=recurso)
+    _conferir(conferencia, 1, primeira, url)
+    return n_pags, conferencia
 
 
 def _escolher_processo(busca: dict[str, Any], numero_processo: str) -> dict[str, Any] | None:
@@ -222,8 +281,18 @@ def _escolher_processo(busca: dict[str, Any], numero_processo: str) -> dict[str,
     número pedido, fica o primeiro e os demais são descartados com aviso no
     log: a saída tem uma linha por CNJ, e o aviso é o que permite notar que a
     consulta pública tinha mais de um processo para aquele número.
+
+    Raises:
+        PaginaInesperadaError: Envelope sem a lista ``result``, que não pode
+            ser lido como busca sem resultado.
     """
-    resultados: list[dict[str, Any]] = busca.get("result") or []
+    resultados = _itens(busca)
+    if resultados is None:
+        raise PaginaInesperadaError(
+            f"{TRIBUNAL}: a busca de {numero_processo} veio sem a lista de processos: {busca!r}",
+            tribunal=TRIBUNAL,
+            etapa="busca",
+        )
     iguais = [item for item in resultados if item.get("numeroProcesso") == numero_processo]
     if len(iguais) > 1:
         logger.warning(
@@ -252,7 +321,11 @@ def baixar_processo(
     tentativas fica ``None`` e o resto do processo segue. A API responde 500
     de forma reproduzível ao ``poloPassivo`` de alguns mandados de segurança,
     e perder o processo inteiro por isso descartaria dados que vieram certos.
-    Erro de rede e erro em ``/dados`` continuam derrubando o processo.
+    Erro de rede e erro em ``/dados`` continuam derrubando o processo, como a
+    página de recurso reprovada na conferência
+    (:class:`~juscraper.core.exceptions.PaginaInesperadaError`): a tolerância
+    vale para o 500 conhecido da API, e uma resposta fora do formato não tem
+    caso conhecido que a justifique.
 
     Raises:
         ValueError: ``idProcesso`` ausente ou recusado por

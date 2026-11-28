@@ -1,4 +1,4 @@
-"""Gate das seções ``Args:``, ``Returns:`` e ``Raises:`` nas docstrings da API publicada.
+"""Gate das seções ``Args:``, ``Returns:``, ``Raises:`` e ``Examples:`` nas docstrings da API publicada.
 
 O quartodoc monta a tabela de parâmetros com as entradas de ``Args:`` e a de
 retorno com ``Returns:``. Parâmetro da assinatura sem entrada não aparece na
@@ -22,6 +22,10 @@ O método com ``**kwargs`` valida os nomes com o schema e recusa o
 desconhecido com ``TypeError``; ``test_api_publicada_documenta_o_typeerror_dos_kwargs``
 exige a exceção em ``Raises:``. Além do stub, fica de fora o ``*_download``
 com método principal, onde a exceção está documentada.
+
+Todo método principal publicado (fora stub, ``*_download`` e ``*_parse``, que
+remetem a ele) traz uma seção ``Examples:``;
+``test_metodo_principal_publicado_tem_exemplo`` reprova a falta.
 """
 
 import textwrap
@@ -113,6 +117,21 @@ def test_api_publicada_documenta_o_typeerror_dos_kwargs():
     assert faltas == [], "**kwargs sem TypeError em Raises:\n" + "\n".join(faltas)
 
 
+def falta_exemplo(funcao: griffe.Function) -> bool:
+    """Método principal (nem ``*_parse`` nem ``*_download`` com principal) sem seção ``Examples:``.
+
+    O título ``Exemplo`` é conferido em ``tests/test_docstring_examples.py``.
+    """
+    if funcao.name.endswith("_parse") or _principal(funcao) is not None:
+        return False
+    return not any(isinstance(secao, griffe.DocstringSectionExamples) for secao in secoes(funcao))
+
+
+def test_metodo_principal_publicado_tem_exemplo():
+    faltas = [rotulo(funcao) for funcao in _com_docstring_a_conferir() if falta_exemplo(funcao)]
+    assert faltas == [], "método principal publicado sem Examples: Exemplo:\n" + "\n".join(faltas)
+
+
 def _funcoes(codigo: str) -> dict[str, griffe.Function]:
     with griffe.temporary_visited_module(textwrap.dedent(codigo), docstring_parser="google") as modulo:
         classe = modulo["Raspador"]
@@ -154,10 +173,12 @@ class Raspador:
 '''
 
 
-def test_amostra_aponta_parametro_e_retorno_que_faltam():
+def test_amostra_aponta_o_que_falta():
     funcoes = _funcoes(AMOSTRA)
     assert args_faltando(funcoes["cjsg"]) == []
     assert not falta_returns(funcoes["cjsg"])
+    assert falta_exemplo(funcoes["cjsg"])
+    assert not falta_exemplo(funcoes["cjsg_parse"])
     assert args_faltando(funcoes["cjsg_parse"]) == ["path"]
     assert falta_returns(funcoes["cjsg_parse"])
     assert falta_typeerror(funcoes["cjsg"])

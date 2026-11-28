@@ -15,7 +15,13 @@ import responses
 import juscraper as jus
 from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.parse import COLUNAS_DETALHE, parse_detail
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    corpo_form_parcial_matcher,
+    load_sample,
+    load_sample_bytes,
+    urls_enviadas,
+)
 
 # O TRF5 serve o formulário e o detalhe em latin-1, com este cabeçalho; os
 # samples guardam os bytes crus.
@@ -325,3 +331,89 @@ def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
     assert list(df["id_cnj"]) == ["00584573120254058000", "00584573120254058001"]
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
     assert df.iloc[1]["processo"] == "0058457-31.2025.4.05.8000"
+
+
+# Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta).
+# Os samples de erro são o que o TRF5 devolveu com HTTP 200 em 28/11/2026
+# (``tests/fixtures/capture/trf5.py``): o redirecionamento Ajax para o login
+# numa sessão sem o cookie do formulário e o "Acesso negado!" do detalhe com
+# um token ``ca`` que não é de nenhuma busca.
+
+# O processo do detalhe paginado (24 movimentações, 2 páginas de 15).
+CNJ_PAGINADO = "08102157820254058300"
+
+
+def _registrar_ate_o_detalhe(detalhe: str) -> None:
+    """Formulário, busca com um resultado e o detalhe ``detalhe`` do TRF5."""
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", f"cpopg/{detalhe}"), content_type=HTML_LATIN1
+    )
+
+
+def _motivo_do_cpopg(cnj: str) -> str | None:
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(cnj)
+    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    motivo: str | None = df.iloc[0]["motivo_falha"]
+    return motivo
+
+
+@responses.activate
+def test_cpopg_busca_com_sessao_expirada_nao_vira_processo_ausente() -> None:
+    """O redirecionamento Ajax para o login, com HTTP 200, sai ``resposta_inesperada``.
+
+    Antes, a busca sem token ``ca`` era lida como processo ausente da
+    consulta pública, com ``motivo_falha`` ``None``.
+    """
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_sessao_expirada.html"))
+    assert _motivo_do_cpopg("00584573120254058000") == "resposta_inesperada"
+    assert not any("DetalheProcesso" in url for url in urls_enviadas())
+
+
+@responses.activate
+def test_cpopg_detalhe_acesso_negado_nao_vira_linha_vazia() -> None:
+    """O "Acesso negado!" do detalhe (token ``ca`` vencido), com HTTP 200, sai ``resposta_inesperada``.
+
+    Antes, a página virava uma linha com o detalhe todo ``None`` e sem motivo.
+    """
+    _registrar_ate_o_detalhe("detail_acesso_negado.html")
+    assert _motivo_do_cpopg("00584573120254058000") == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_paginado_junta_a_pagina_2_das_movimentacoes() -> None:
+    """As 24 movimentações do detalhe paginado: 15 do detalhe e 9 da página 2 do paginador."""
+    _registrar_ate_o_detalhe("detail_paginated.html")
+    responses.add(
+        responses.POST,
+        DETAIL_URL,
+        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
+        content_type="text/xml;charset=UTF-8",
+        match=[corpo_form_parcial_matcher({"j_id146:j_id561:j_id562": "2"})],
+    )
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO)
+
+    movimentacoes = df.iloc[0]["movimentacoes"]
+    assert len(movimentacoes) == 24
+    assert len({(m["data"], m["descricao"]) for m in movimentacoes}) == 24
+    assert df.iloc[0]["motivo_falha"] is None
+
+
+@responses.activate
+def test_cpopg_pagina_2_com_sessao_expirada_nao_vira_detalhe_menor() -> None:
+    """A página 2 que volta como redirecionamento para o login derruba o processo.
+
+    Antes, o fragmento sem linhas era juntado ao detalhe, que saía com as 15
+    movimentações da página 1 das 24, sem aviso.
+    """
+    _registrar_ate_o_detalhe("detail_paginated.html")
+    responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
+    assert _motivo_do_cpopg(CNJ_PAGINADO) == "resposta_inesperada"

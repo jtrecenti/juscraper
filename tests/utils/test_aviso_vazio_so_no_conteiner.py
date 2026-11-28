@@ -40,10 +40,6 @@ EXCECOES = {
     "tjmg/cposg_parse.py": (
         "consulta por número de processo; a página não traz ementas que citem a frase"
     ),
-    "_esaj/parse.py": (
-        "_has_zero_results procura os marcadores no texto da página inteira; "
-        "pendente de AvisoVazio com sample de cada tribunal eSAJ"
-    ),
     "trf3/cjsg_download.py": (
         "_check_lista procura o aviso no texto da página inteira; "
         "pendente em outra sessão (AvisoVazio.presente)"

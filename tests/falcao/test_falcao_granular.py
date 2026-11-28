@@ -87,9 +87,10 @@ def test_parse_total_le_quantidade():
     assert parse_total(body) == body["quantidadeTotal"]
 
 
-def test_parse_total_sem_chave_levanta():
-    with pytest.raises(ValueError):
-        parse_total({"documentos": []})
+@pytest.mark.parametrize("body", [{"documentos": []}, {"quantidadeTotal": "10"}, {"quantidadeTotal": True}])
+def test_parse_total_sem_contagem_devolve_none(body):
+    """A contagem ausente vai como ``None`` para ``resolve_total_pages``, que levanta."""
+    assert parse_total(body) is None
 
 
 def test_parse_documentos_renomeia_processo_e_datas():

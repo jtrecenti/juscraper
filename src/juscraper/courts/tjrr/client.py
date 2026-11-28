@@ -126,6 +126,12 @@ class TJRRScraper(HTTPScraper):
                 juntos. A coluna ``tipo_decisao`` diz a origem de cada linha
                 (``"acordao"`` ou ``"monocratica"``).
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrr = jus.scraper("tjrr")
+            >>> df = tjrr.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJRR` — schema pydantic e a fonte da verdade dos
             filtros aceitos.

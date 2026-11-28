@@ -34,6 +34,7 @@ acórdão seguinte do mesmo processo (embargos) vem depois deste.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 import re
@@ -255,20 +256,38 @@ def parse_cursor(html: str) -> str | None:
     return str(link.get("data-cursor") or "") or None if link is not None else None
 
 
+def _exigir_movimentacoes(html: str, cnj: str, cd_processo: str, numero: int) -> None:
+    """Levanta :class:`RespostaInesperadaError` se ``html`` não é a página ``numero`` das movimentações."""
+    marca = "metaPaginaMovimentacoes" if numero > 1 else "tabelaMovimentacoesAjax"
+    # Busca no HTML bruto: a página ainda é parseada por quem a lê.
+    if not re.search(rf"""id=["']{marca}["']""", html):
+        raise RespostaInesperadaError(
+            cnj,
+            f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo}: a página {numero} veio sem #{marca}; "
+            "a resposta não é a lista de movimentações.",
+        )
+
+
 def paginas_movimentacoes(
     get: Callable[..., requests.Response], url: str, cnj: str, cd_processo: str
 ) -> Iterator[str]:
     """Cada página do ``carregarMovimentacoesAjax.do`` do TJSP, da mais nova à mais antiga.
 
     Segue o cursor até a última página. Quem só precisa do começo da lista
-    para de iterar. Página sem linhas que anuncia outra, ou cursor repetido,
-    levantam :class:`RespostaInesperadaError`: seguir o cursor não avançaria.
+    para de iterar. Cada página é conferida antes de sair: a primeira traz a
+    tabela ``#tabelaMovimentacoesAjax``, e as seguintes, a linha
+    ``#metaPaginaMovimentacoes``. A resposta sem elas (erro, sessão perdida,
+    página do processo) levanta :class:`RespostaInesperadaError`, porque lida
+    daria processo sem movimentações ou com a lista cortada. Página sem linhas
+    que anuncia outra, ou cursor repetido, também levantam: seguir o cursor
+    não avançaria.
     """
     cursor: str | None = None
     vistos: set[str] = set()
-    while True:
+    for numero in itertools.count(1):
         params = {"cdProcesso": cd_processo, **({"cursor": cursor} if cursor else {})}
         html = get(url, params=params).text
+        _exigir_movimentacoes(html, cnj, cd_processo, numero)
         yield html
         cursor = parse_cursor(html)
         if cursor is None:
@@ -478,6 +497,12 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
                 gravado (disco cheio, pasta sem permissão).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjac = jus.scraper("tjac")  # ou outro tribunal com esta rota
+            >>> cjsg = tjac.cjsg("dano moral", paginas=1)
+            >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
         return baixar_em_lote(
             cjsg,
@@ -511,10 +536,23 @@ class EsajAcordaoScraper(EsajSearchScraper):
             if cd_processo is None:
                 raise RespostaInesperadaError(cnj, "a busca do cposg não devolveu processo, listagem nem mensagem.")
             return [(cd_processo, resposta.text)]
-        return [
-            (cd, self._get_espacado(f"{self.BASE_URL}{self.CPOSG_PATH}show.do", params={"processo.codigo": cd}).text)
-            for cd in codigos
-        ]
+        return [(cd, self._abrir_incidente(cnj, cd)) for cd in codigos]
+
+    def _abrir_incidente(self, cnj: str, cd_processo: str) -> str:
+        """HTML do ``show.do`` de um incidente do modal, conferido como a página desse processo.
+
+        Raises:
+            RespostaInesperadaError: A resposta não traz o ``cdProcesso``
+                pedido (página de erro com HTTP 200, formulário de busca,
+                outro processo): lida, daria um incidente sem movimentações.
+        """
+        url = f"{self.BASE_URL}{self.CPOSG_PATH}show.do"
+        html = self._get_espacado(url, params={"processo.codigo": cd_processo}).text
+        if parse_cd_processo(html) != cd_processo:
+            raise RespostaInesperadaError(
+                cnj, f"o show.do do cdProcesso {cd_processo} não devolveu a página desse processo."
+            )
+        return html
 
     def _carregar_movimentacoes(
         self, cnj: str, cd_processo: str, html_processo: str, desde: date

@@ -6,12 +6,14 @@ de alias, página e registros recebidos; ``client.py`` preenche
 """
 import logging
 import math
+from collections.abc import Callable
 from typing import Any, NamedTuple, NoReturn, cast
 
 import pandas as pd
 
-from ...core.exceptions import ColetaParcialError
+from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
 from ...core.failures import exemplos_do_aviso
+from ...utils.pagination import ConferenciaDePaginas
 from .parse import contagem_da_resposta
 
 logger = logging.getLogger(__name__)
@@ -146,6 +148,28 @@ def _hits_da_pagina(
         causa = TypeError("Cada elemento de 'hits.hits' da resposta DataJud deve ser um objeto.")
         _falha_pagina(f"{diagnostico} Resposta inválida: cada hit deve ser um objeto.", causa)
     return hits
+
+
+def _verificar_repeticao(
+    conferencia: ConferenciaDePaginas,
+    hits: list[dict[str, Any]],
+    pagina: int,
+    diagnostico: Callable[[], str],
+) -> None:
+    """Sinaliza a página com os mesmos ``_id`` de uma anterior: o cursor ``search_after`` não avançou.
+
+    ``diagnostico`` monta o começo da mensagem, só quando a página falha.
+
+    Sem a conferência, a página entraria duplicada e, sem ``paginas``, a
+    coleta a pediria sem fim, porque o cursor dela é o da anterior. A busca
+    sem vazios nem páginas curtas não passa por :func:`_verificar_termino_prematuro`.
+    Só compara páginas diferentes: um pedaço que repete outro da mesma
+    página, depois do fallback, não é pego.
+    """
+    try:
+        conferencia.conferir(pagina, len(hits), chaves=[hit["_id"] for hit in hits if "_id" in hit])
+    except PaginaInesperadaError as causa:
+        _falha_pagina(f"{diagnostico()} {causa}", causa)
 
 
 def _verificar_termino_prematuro(

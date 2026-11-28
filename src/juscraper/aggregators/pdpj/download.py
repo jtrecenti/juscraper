@@ -25,8 +25,9 @@ import pandas as pd
 import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido
+from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
+from ...utils.pagination import ConferenciaDePaginas
 
 logger = logging.getLogger(__name__)
 
@@ -380,3 +381,37 @@ def fetch_contar(
     if total is None:
         raise _forma_invalida(response)
     return total
+
+
+def buscar_conteudo(
+    buscar: Callable[..., Any],
+    request_fn: RequestFn,
+    cnj_limpo: str,
+    id_documento: str,
+    base_url: str,
+) -> tuple[Any, str | None]:
+    """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
+
+    O 401 propaga (ver ``e_token_invalido``). Uma resposta 200 com corpo vazio
+    chega como ``""`` ou ``b""`` e não é falha.
+    """
+    try:
+        return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
+    except EXCECOES_DE_FALHA_POR_LINHA as exc:
+        if e_token_invalido(exc):
+            raise
+        return None, motivo_falha(exc)
+
+
+def conferir_pagina_da_pesquisa(
+    conferencia: ConferenciaDePaginas, pagina: int, lida: tuple[list[dict[str, Any]], Any] | None
+) -> None:
+    """Confere a página ``lida`` da ``pesquisa``: a com os mesmos ``id`` de uma anterior levanta.
+
+    Raises:
+        PaginaInesperadaError: Quando as linhas repetem as de uma página
+            anterior (o cursor ``searchAfter`` não avançou).
+    """
+    if lida is not None:
+        ids = [linha["id"] for linha in lida[0] if linha["id"] is not None]
+        conferencia.conferir(pagina, len(lida[0]), chaves=ids)

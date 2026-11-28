@@ -218,6 +218,12 @@ class TJTOScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJTO` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
@@ -338,6 +344,11 @@ class TJTOScraper(HTTPScraper):
         Returns:
             Uma linha por decisão, com as colunas de :meth:`cjsg`.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjpg("dano moral", paginas=1, tipo_documento="sentencas")
+
         See Also:
             :class:`InputCJPGTJTO`: fonte dos filtros aceitos.
         """
@@ -365,5 +376,11 @@ class TJTOScraper(HTTPScraper):
 
         Returns:
             Dicionário com o texto da ementa e o número do processo.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjsg("dano moral", paginas=1)
+            >>> ementa = tjto.cjsg_ementa(df["uuid"].iloc[0])
         """
         return _fetch_ementa(self._request_with_retry, uuid)
