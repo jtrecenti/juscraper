@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -26,7 +26,7 @@ class TJESScraper(HTTPScraper):
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
         super().__init__("TJES", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJES.
 
         Raises:
@@ -34,7 +34,7 @@ class TJESScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJES.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJES.
 
         Raises:
@@ -230,7 +230,7 @@ class TJESScraper(HTTPScraper):
 
     # --- cjpg (first instance / 1o grau) ---
 
-    def _cjpg_download_internal(self, pesquisa, paginas, kwargs, *, tamanho_pagina):
+    def _cjpg_download_internal(self, pesquisa, paginas, kwargs, *, tamanho_pagina) -> list:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
         relator = resolve_deprecated_alias(
             kwargs, "magistrado", "relator", kwargs.pop("relator", None)

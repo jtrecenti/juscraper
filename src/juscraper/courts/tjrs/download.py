@@ -136,7 +136,7 @@ def cjsg_download_manager(
             outra); ``.resultado`` traz as páginas anteriores, já lidas, em
             DataFrame.
     """
-    def _fetch_page(pagina_1based):
+    def _fetch_page(pagina_1based: int) -> dict:
         payload = build_cjsg_inner_payload(
             termo,
             pagina_1based,

@@ -152,7 +152,7 @@ def cjsg_parse(
     *,
     request_fn: RequestFn | None = None,
     incluir_corte_idh: bool = False,
-):
+) -> pd.DataFrame:
     """
     Extracts relevant data from the HTMLs returned by TJPR.
     Returns a DataFrame with the decisions.

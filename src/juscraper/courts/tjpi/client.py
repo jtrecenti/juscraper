@@ -1,7 +1,7 @@
 """Scraper for the Tribunal de Justica do Piaui (TJPI)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -41,7 +41,7 @@ class TJPIScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJPI.
 
         Raises:
@@ -49,7 +49,7 @@ class TJPIScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPI.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPI.
 
         Raises:

@@ -2,7 +2,7 @@
 Scraper for the Tribunal de Justica do Estado do Para (TJPA).
 """
 from collections.abc import Mapping
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, NoReturn
 
 import pandas as pd
 
@@ -35,7 +35,7 @@ class TJPAScraper(HTTPScraper):
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
         super().__init__("TJPA", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJPA.
 
         Raises:
@@ -43,7 +43,7 @@ class TJPAScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPA.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPA.
 
         Raises:

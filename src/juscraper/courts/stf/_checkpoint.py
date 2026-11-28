@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, TextIO
@@ -184,7 +185,7 @@ class Checkpoint:
         elif janela.attempts[-1].total_after != janela.total_after:
             raise ValueError("Janela e tentativa com contagens diferentes.")
 
-    def _completed_rows(self, window: Window):
+    def _completed_rows(self, window: Window) -> Iterator[dict]:
         if window.children:
             for child in window.children:
                 yield from self._completed_rows(child)
@@ -279,7 +280,7 @@ class Checkpoint:
             raise ValueError("Conteúdo de página inválido.")
         return rows
 
-    def rows(self, window: Window):
+    def rows(self, window: Window) -> Iterator[dict]:
         """Lê apenas a tentativa concluída de cada folha."""
         if not window.completed_at:
             raise ValueError("Coleta incompleta.")

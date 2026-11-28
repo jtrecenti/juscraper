@@ -2,6 +2,7 @@
 import logging
 import time
 from types import MappingProxyType
+from typing import cast
 
 from tqdm import tqdm
 
@@ -157,7 +158,7 @@ def cjsg_download_manager(
     # só reprova a resposta que não é de resultados e a página repetida.
     conferencia = ConferenciaDePaginas("TJAP", itens="itens")
 
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = _build_payload(pesquisa, offset=offset, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
@@ -171,7 +172,8 @@ def cjsg_download_manager(
         exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
         conferencia.conferir(pagina_1based, _n_itens(data), chaves=_ids(data), url=BASE_URL)
         time.sleep(sleep_time)
-        return data
+        # exigir_pagina já recusou o que não é a página de resultados (um dict).
+        return cast(dict, data)
 
     if paginas is None:
         first = _get_page(1)

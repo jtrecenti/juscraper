@@ -129,7 +129,7 @@ def cjsg_download_manager(
             ``data.totalElements``, ou quando uma página dentro do total vem
             sem a lista ``data.content``, sem decisão ou com as decisões de outra.
     """
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **kwargs)
         resp = post_cjsg(request_fn, payload)
         resp.encoding = "utf-8"

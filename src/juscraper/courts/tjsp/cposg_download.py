@@ -69,7 +69,9 @@ def cposg_download_html(id_cnj_list, session, u_base, download_path, sleep_time=
     return falhas
 
 
-def _cposg_download_html_single(id_cnj, session, u_base, download_path):
+def _cposg_download_html_single(
+    id_cnj: str, session: requests.Session, u_base: str, download_path: str | Path,
+) -> str | None:
     id_clean = clean_cnj(id_cnj)
     p = split_cnj(id_clean)
     id_format = format_cnj(id_clean)
@@ -122,7 +124,7 @@ def _cposg_download_html_single(id_cnj, session, u_base, download_path):
     return str(path)
 
 
-def _codigos_da_busca(soup):
+def _codigos_da_busca(soup: BeautifulSoup) -> list[str] | None:
     """``processo.codigo`` da listagem (caso 1) ou do modal de incidentes (caso 2); ``None`` fora dos dois."""
     if soup.find('div', id='listagemDeProcessos'):
         codigos = []
@@ -145,7 +147,7 @@ def _get(session: requests.Session, url: str, **kwargs: Any) -> requests.Respons
     return resposta
 
 
-def _sem_informacoes(soup, id_cnj):
+def _sem_informacoes(soup: BeautifulSoup, id_cnj: str) -> bool:
     """``True`` quando a busca diz que não há o processo; outra mensagem do eSAJ levanta ``RuntimeError``.
 
     A página de processo não traz ``#mensagemRetorno``. Sem esta checagem, a
@@ -159,7 +161,7 @@ def _sem_informacoes(soup, id_cnj):
     raise RuntimeError(f"Processo {id_cnj}: o eSAJ respondeu à busca com \"{mensagem.get_text(' ', strip=True)}\".")
 
 
-def _incluir_movimentacoes(html, session, u_base, id_cnj):
+def _incluir_movimentacoes(html: str, session: requests.Session, u_base: str, id_cnj: str) -> str:
     """Grava no HTML do processo a lista completa de movimentações.
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
