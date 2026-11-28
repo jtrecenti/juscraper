@@ -134,8 +134,8 @@ def _extract_document_uuid(href: object) -> str | None:
 def _build_documents_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """Monta o DataFrame preservando a ordem pública e os campos auxiliares."""
     if not rows:
+        # Segue adiante: o laço abaixo dá ao DataFrame vazio as colunas fixas.
         logger.info("Nenhum documento foi baixado ou processado.")
-        return pd.DataFrame()
 
     dataframe = pd.DataFrame(rows)
     final_columns = []
@@ -417,7 +417,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             Uma linha por processo encontrado (ou por CNJ, quando a consulta
                 falha ou não acha o processo), com ``processo_pesquisado`` na
                 primeira coluna, ``status_consulta``, ``motivo_falha`` e os
-                detalhes do processo. Sem nenhuma linha, um DataFrame vazio.
+                detalhes do processo. Sem nenhuma linha, um DataFrame vazio com
+                ``processo`` e ``motivo_falha``, as colunas que toda linha traz.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
@@ -465,7 +466,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
 
         if not all_process_data:
-            return pd.DataFrame()
+            # As colunas que toda linha traz, de sucesso ou de fallback.
+            return pd.DataFrame(columns=['processo', COLUNA_MOTIVO_FALHA])
         df_resultados = pd.DataFrame(all_process_data)
         if 'processo_pesquisado' in df_resultados.columns:
             cols1 = [col for col in df_resultados.columns if col != 'processo_pesquisado']
@@ -743,7 +745,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com metadados, texto limpo,
-                respostas brutas disponíveis e ``motivo_falha``.
+                respostas brutas disponíveis e ``motivo_falha``. Sem
+                documento a baixar, sai vazio com as colunas fixas da saída.
 
         Examples: Exemplo
             >>> import juscraper as jus
