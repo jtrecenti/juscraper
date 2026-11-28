@@ -42,6 +42,7 @@ from .download import (
     STATUS_SEM_REGISTRO,
     USER_AGENT,
     ProcessoAusenteError,
+    conferir_pagina_da_pesquisa,
     confirmador_de_ausencia,
     e_status,
     fetch_contar,
@@ -53,6 +54,7 @@ from .download import (
     fetch_processo_existe,
     fetch_processo_movimentos,
     fetch_processo_partes,
+    levantar_parcial_da_pesquisa,
 )
 from .params import _to_query_params
 from .parse import (
@@ -228,7 +230,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     duas requisicoes, e nao as seis tentativas do perfil. O 401
     e a falha do SSO ao renovar o token (``ErroSsoPdpj``) interrompem a
     coleta. Metodos sem linha por item (:meth:`existe` com
-    ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro.
+    ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro (na :meth:`pesquisa`,
+    depois de pagina pedida ja lida, no ``__cause__`` de um ``ColetaParcialError``).
 
     As requisicoes usam os perfis ``"listagem"`` e ``"documento"`` de
     :class:`~juscraper.core.http.RequestPolicy`, ajustaveis no construtor com
@@ -308,6 +311,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         O token passa por :func:`juscraper.core.auth.validar_jwt`, que recusa
         token malformado ou vencido antes do primeiro uso. O conteudo do JWT
         nao e logado.
+
+        Args:
+            token: JWT da PDPJ, sem o prefixo ``Bearer``.
+
+        Returns:
+            Sempre ``True``; token recusado levanta ``ValueError``.
 
         Raises:
             ValueError: Quando o token e malformado ou ja expirou. O token e o
@@ -482,6 +491,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``motivo_falha`` preenchidos e as demais colunas vazias. O processo
         ausente do data lake sai assim, com ``nao_encontrado``, e nao como lista
         sem documentos. O 401 interrompe; ver :meth:`cpopg`.
+
+        Args:
+            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+
+        Returns:
+            Uma linha por documento, com ``processo`` (CNJ pesquisado),
+                ``numero_processo`` e os metadados do documento.
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -496,6 +512,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Lista movimentos do(s) processo(s).
 
         Falha por processo como em :meth:`documentos`.
+
+        Args:
+            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+
+        Returns:
+            Uma linha por movimento, com ``processo`` (CNJ pesquisado),
+                ``numero_processo``, ``sequencia``, ``data_hora``,
+                ``descricao`` e o tipo do movimento.
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -510,6 +534,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Lista partes do(s) processo(s).
 
         Falha por processo como em :meth:`documentos`.
+
+        Args:
+            id_cnj: Número CNJ ou lista de números, com ou sem formatação.
+
+        Returns:
+            Uma linha por parte, com ``processo`` (CNJ pesquisado),
+                ``numero_processo``, ``polo``, ``tipo_parte``, ``nome`` e o
+                documento principal da parte.
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -591,15 +623,19 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido e passado ou ``paginas`` tem tipo invalido.
             ValidationError: Quando ``paginas`` (pagina < 1, vazia, ``range`` descendente) ou um filtro e invalido.
-            requests.HTTPError: Quando a requisicao de qualquer pagina falha, com status diferente de 404.
-                Pagina nao vira linha de falha, e devolver as paginas anteriores truncaria o resultado sem aviso.
-            RetryExhaustedError: Quando a requisicao de qualquer pagina falha.
-            requests.Timeout: Quando a requisicao de qualquer pagina falha.
-            requests.ConnectionError: Quando a requisicao de qualquer pagina falha.
-            InvalidJSONResponseError: Quando alguma pagina responde sem JSON valido.
+            ColetaParcialError: Quando uma pagina falha depois de linhas lidas: ``resultado`` traz
+                essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
+                pagina (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as paginas.
+                Antes de alguma linha lida, as falhas abaixo sobem como vieram.
+            requests.HTTPError: Quando a requisicao falha com status diferente de 404.
+            RetryExhaustedError: Quando a requisicao falha depois das tentativas.
+            requests.Timeout: Quando a requisicao estoura o prazo.
+            requests.ConnectionError: Quando a conexao falha.
+            InvalidJSONResponseError: Quando uma pagina vem sem JSON valido.
+            ErroSsoPdpj: Quando o SSO recusa ou nao renova o token.
             PaginaInesperadaError: Quando uma pagina traz os mesmos processos
                 (``id``) de uma anterior: o cursor ``searchAfter`` nao avancou.
-                Herda de ``ValueError``.
+                Herda de ``ValueError``; depois de linhas lidas, vem no ``ColetaParcialError``.
 
         See Also:
             :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
@@ -639,18 +675,25 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         A página com os mesmos ``id`` de uma anterior levanta
         ``PaginaInesperadaError``: é o cursor que não avançou, e sem ``paginas``
         a coleta repetiria a mesma página sem fim.
+
+        Raises:
+            ColetaParcialError: Quando uma página falha depois de linhas lidas
+                (ver :meth:`pesquisa`).
         """
         rows: list[dict[str, Any]] = []
         pagina = 1
         search_after: list[Any] | None = None
         conferencia = ConferenciaDePaginas("PDPJ", itens="processos")
         while True:
-            lida = self._pagina_da_pesquisa(base_params, search_after)
+            try:
+                lida = self._pagina_da_pesquisa(base_params, search_after)
+                conferir_pagina_da_pesquisa(conferencia, pagina, lida)
+            except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+                levantar_parcial_da_pesquisa(rows, pagina, exc)
+                raise
             if lida is None:
                 return rows
             page_rows, search_after = lida
-            ids = [linha["id"] for linha in page_rows if linha["id"] is not None]
-            conferencia.conferir(pagina, len(page_rows), chaves=ids)
             if pagina_pedida(permitidas, pagina):
                 rows.extend(page_rows)
             ultima = permitidas is not None and pagina >= maior_pagina(permitidas)

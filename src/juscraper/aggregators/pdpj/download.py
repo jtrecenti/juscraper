@@ -21,11 +21,13 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any, TypeVar
 
+import pandas as pd
 import requests
 
-from ...core.exceptions import InvalidJSONResponseError
+from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido
 from ...core.http import RequestFn
+from ...utils.pagination import ConferenciaDePaginas
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +224,25 @@ def fetch_documento_binario_url(
     return response.text.strip().strip('"')
 
 
+def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
+    """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
+
+    Sem linhas, volta sem levantar, e quem chamou relança ``exc``. O cursor não
+    conhece o total, e a página que falhou pode ser de passagem: a mensagem diz
+    só de onde faltam as pedidas.
+
+    Raises:
+        ColetaParcialError: Com ``rows``, que vão no ``resultado``.
+    """
+    if rows:
+        raise ColetaParcialError(
+            f"PDPJ: a página {pagina} da pesquisa falhou ({exc!r}), e a busca parou. As {len(rows)} linha(s) "
+            f"lidas antes estão no atributo .resultado do erro; faltam as pedidas da {pagina} em diante.",
+            resultado=pd.DataFrame(rows),
+            falhas=[(None, None, exc)],
+        ) from exc
+
+
 def fetch_pesquisa(
     request_fn: RequestFn,
     params: dict[str, Any],
@@ -360,3 +381,17 @@ def fetch_contar(
     if total is None:
         raise _forma_invalida(response)
     return total
+
+
+def conferir_pagina_da_pesquisa(
+    conferencia: ConferenciaDePaginas, pagina: int, lida: tuple[list[dict[str, Any]], Any] | None
+) -> None:
+    """Confere a página ``lida`` da ``pesquisa``: a com os mesmos ``id`` de uma anterior levanta.
+
+    Raises:
+        PaginaInesperadaError: Quando as linhas repetem as de uma página
+            anterior (o cursor ``searchAfter`` não avançou).
+    """
+    if lida is not None:
+        ids = [linha["id"] for linha in lida[0] if linha["id"] is not None]
+        conferencia.conferir(pagina, len(lida[0]), chaves=ids)

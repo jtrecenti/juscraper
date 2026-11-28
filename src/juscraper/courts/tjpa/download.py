@@ -8,6 +8,8 @@ import requests
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import baixar_paginas_pedidas
 
+from .parse import cjsg_parse_manager
+
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
 RESULTS_PER_PAGE = 25
@@ -129,5 +131,5 @@ def cjsg_download_manager(
     # isso o total corta as páginas pedidas antes da requisição.
     return baixar_paginas_pedidas(
         paginas, _get_page, lambda first: (first.get("data") or {}).get("totalPages") or 1, tribunal="TJPA",
-        sleep_time=sleep_time,
+        ler_parcial=cjsg_parse_manager, sleep_time=sleep_time,
     )

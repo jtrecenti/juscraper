@@ -28,7 +28,7 @@ from juscraper.aggregators.pdpj.parse import (
     parse_pesquisa_response,
 )
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, query_param_subset_matcher
 
 # Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
@@ -506,8 +506,9 @@ def test_pagina_que_repete_a_anterior_levanta():
         responses.add(responses.GET, f"{BASE_URL}/processos", body=sample, status=200,
                       content_type="application/json")
 
-    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1") as erro:
+    with pytest.raises(ColetaParcialError, match="repete os itens da página 1") as erro:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=[1, 2])
 
-    assert erro.value.pagina == 2
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert erro.value.__cause__.pagina == 2
     assert len(responses.calls) == 2

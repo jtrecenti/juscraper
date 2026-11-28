@@ -5,6 +5,8 @@ from urllib.parse import unquote
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto
 
+from .parse import cjsg_parse_manager
+
 BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 CLASSES_URL = f"{BASE_URL}/api/pje/classes/list"
 SEARCH_URL = f"{BASE_URL}/api/jurisprudencia/pesquisar"
@@ -118,4 +120,6 @@ def cjsg_download_manager(
         data: dict = resp.json()
         return data
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJPB", sleep_time=sleep_time, teto=teto)
+    return baixar_paginas_pedidas(
+        paginas, _get_page, _n_pags, tribunal="TJPB", ler_parcial=cjsg_parse_manager, sleep_time=sleep_time, teto=teto
+    )

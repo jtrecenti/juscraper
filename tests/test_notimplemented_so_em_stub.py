@@ -14,11 +14,10 @@ sobrescrito pelas subclasses continuam com ``NotImplementedError``.
 """
 
 import ast
-from typing import TypeGuard
 
 import pytest
 
-from tests._ast_do_pacote import Funcao, arquivos_do_pacote, nos_com_escopo
+from tests._ast_do_pacote import arquivos_do_pacote, e_stub, levanta_not_implemented, nos_com_escopo
 
 # (caminho relativo a src/juscraper, nome qualificado da função) -> motivo.
 EXCECOES = {
@@ -26,20 +25,6 @@ EXCECOES = {
         "subclasse eSAJ sem BASE_URL é erro de quem escreve o raspador, não filtro do usuário"
     ),
 }
-
-
-def _levanta_not_implemented(no: ast.AST) -> TypeGuard[ast.Raise]:
-    if not isinstance(no, ast.Raise):
-        return False
-    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
-    return isinstance(alvo, ast.Name) and alvo.id == "NotImplementedError"
-
-
-def _e_stub(funcao: Funcao) -> bool:
-    corpo = funcao.body
-    if isinstance(corpo[0], ast.Expr) and isinstance(corpo[0].value, ast.Constant):
-        corpo = corpo[1:]
-    return len(corpo) == 1 and _levanta_not_implemented(corpo[0])
 
 
 def raises_fora_de_stub(codigo: str) -> list[tuple[int, str]]:
@@ -52,7 +37,7 @@ def raises_fora_de_stub(codigo: str) -> list[tuple[int, str]]:
     return [
         (no.lineno, escopo)
         for escopo, no, funcao in nos_com_escopo(ast.parse(codigo))
-        if _levanta_not_implemented(no) and not (funcao is not None and _e_stub(funcao))
+        if levanta_not_implemented(no) and not (funcao is not None and e_stub(funcao))
     ]
 
 

@@ -57,8 +57,8 @@ class TJBAScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista dos dicionários brutos da resposta GraphQL, um por página.
@@ -202,6 +202,16 @@ class TJBAScraper(HTTPScraper):
             * ``items_per_page`` -> ``tamanho_pagina``
             * ``classes`` -> ``classe`` (refs #232)
             * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos, inclusive ``classe`` e ``classes``.
+            ValueError: Quando uma página pedida passa do teto de 10.000 resultados
+                do portal, ou quando a API GraphQL responde com erros.
+            ColetaParcialError: Quando uma requisição falha depois da divisão por
+                data de ``auto_chunk``; ``.resultado`` traz o que foi baixado.
 
         Returns:
             Resultados de jurisprudência, uma linha por decisão.

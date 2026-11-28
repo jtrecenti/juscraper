@@ -97,11 +97,24 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         self.method: Literal["html"] | None = None
 
     def set_download_path(self, path: str | None = None) -> None:
-        """Set download base dir; with ``None``, a tempdir is created on first use."""
+        """Define a pasta base dos downloads.
+
+        Args:
+            path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
+                uma pasta temporária é criada no primeiro uso.
+        """
         self._download_path = path
 
     def set_method(self, method: str) -> None:
-        """Valida e guarda o método de acesso do cpopg/cposg; só ``'html'`` é aceito."""
+        """Valida e guarda o método de acesso do cpopg/cposg; só ``'html'`` é aceito.
+
+        Args:
+            method: Método de acesso; só ``"html"``.
+
+        Raises:
+            ValueError: Quando ``method`` é ``"api"``, que foi removido, ou
+                outro valor diferente de ``"html"``.
+        """
         if method == "api":
             raise ValueError(
                 "method='api' foi removido: a API do TJSP (api.tjsp.jus.br) deixou de devolver "
@@ -279,9 +292,9 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         """Baixa as paginas HTML brutas do CJSG TJSP (sem parsear).
 
         Roda :func:`validate_pesquisa_length` antes do pydantic para que
-        ``QueryTooLongError`` propague limpo (em vez de virar
-        ``ValidationError``). Aceita os mesmos filtros de :meth:`cjsg`;
-        veja lá a lista completa.
+        ``QueryTooLongError`` propague limpo (em vez de virar ``ValidationError``).
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo livre. Default ``""`` (sem termo).
@@ -489,6 +502,14 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         :meth:`cpopg_download` nao baixou nessa pasta saem numa linha com o
         motivo, e as falhas, num ``UserWarning``.
 
+        Args:
+            path: Arquivo HTML ou diretório com os arquivos baixados por
+                :meth:`cpopg_download`.
+
+        Returns:
+            Um DataFrame por tabela, nas chaves ``basicos``, ``partes``,
+                ``movimentacoes`` e ``peticoes_diversas``.
+
         Raises:
             ValueError: Quando ``path`` e um diretorio sem falha de download
                 registrada e nenhum arquivo dele pode ser lido, ou quando
@@ -500,10 +521,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
     # --- cposg ----------------------------------------------------------
 
     def cposg(self, id_cnj: str | Iterable[str], method: Literal["html"] = "html") -> pd.DataFrame:
-        """Fetch a second-degree process by CNJ and return a DataFrame.
-
-        ``method`` aceita só ``"html"``, o default; o ``"api"`` foi removido e
-        levanta ``ValueError``.
+        """Consulta processos de segundo grau pelo número CNJ.
 
         Todo CNJ pedido, e só ele, aparece no DataFrame: o que um
         ``cposg_download`` anterior deixou em :attr:`download_path` fica de
@@ -515,6 +533,17 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         ``resposta_inesperada``), e o arquivo baixado que não pode ser lido
         sai ``resposta_inesperada``. As falhas de download e as de leitura
         saem juntas num único ``UserWarning``.
+
+        Args:
+            id_cnj: Número CNJ ou lista de números CNJ.
+            method: Só ``"html"``, o default; o ``"api"`` foi removido.
+
+        Returns:
+            Uma linha por processo pedido, com ``processo``, os dados do
+                processo e ``motivo_falha``.
+
+        Raises:
+            ValueError: Quando ``method`` é diferente de ``"html"``.
         """
         self.set_method(method)
         path = self.download_path
@@ -568,11 +597,18 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         )
 
     def cposg_parse(self, path: str) -> pd.DataFrame:
-        """Parse downloaded CPOSG files into a DataFrame.
+        """Lê os arquivos HTML baixados por :meth:`cposg_download`.
 
         Com a coluna ``motivo_falha``, como no :meth:`cposg`: o arquivo que não
         pode ser lido e o processo que :meth:`cposg_download` não baixou nessa
         pasta saem numa linha com o motivo, e as falhas, num ``UserWarning``.
+
+        Args:
+            path: Pasta do download (ou a subpasta ``cposg`` dela).
+
+        Returns:
+            Uma linha por processo, com ``processo``, os dados do processo e
+                ``motivo_falha``.
         """
         return cposg_parse_manager(path)
 

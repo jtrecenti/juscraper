@@ -8,6 +8,8 @@ from bs4 import BeautifulSoup, Tag
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import Paginas, baixar_paginas_pedidas, extract_count_with_cascade, maior_pagina
 
+from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
+
 BASE_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
 RESULTS_PER_PAGE = 10
 
@@ -263,8 +265,6 @@ _DATATABLE_ID_SELECTORS: tuple[str, ...] = (
     r"(formPesquisa:j_idt\d+:{nome})(?!\w)",
     r"(formPesquisa:[\w-]+:{nome})(?!\w)",
 )
-_ACORDAOS = "dataTablePesquisa"
-_MONOCRATICAS = "dataTablePesquisa2"
 
 
 def _extract_datatable_id(html: str, nome: str = _ACORDAOS) -> str:
@@ -461,4 +461,11 @@ def cjsg_download_manager(
         return _download_page(request_fn, form, pagina, tables, sleep_time)
 
     # A pausa vai antes de cada requisição de tabela, em ``_download_page``.
-    return baixar_paginas_pedidas(paginas, buscar, lambda _primeira: n_pags, tribunal="TJRR", pagina_1=first_html)
+    return baixar_paginas_pedidas(
+        paginas,
+        buscar,
+        lambda _primeira: n_pags,
+        tribunal="TJRR",
+        ler_parcial=cjsg_parse_manager,
+        pagina_1=first_html,
+    )

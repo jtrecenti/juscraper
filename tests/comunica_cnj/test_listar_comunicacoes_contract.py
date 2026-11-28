@@ -28,7 +28,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
@@ -40,7 +40,7 @@ LISTAR_COMUNICACOES_MIN_COLUMNS = {
 }
 
 
-def _add_page(sample_path: str, **builder_kwargs) -> None:
+def _add_page(sample_path: str, status: int = 200, **builder_kwargs) -> None:
     """Mocka uma chamada GET ao endpoint com os parametros gerados pelo builder."""
     params = build_listar_comunicacoes_params(**builder_kwargs)
     # ``responses.matchers.query_param_matcher`` espera strings — a API
@@ -50,7 +50,7 @@ def _add_page(sample_path: str, **builder_kwargs) -> None:
         responses.GET,
         BASE_URL,
         body=load_sample("comunica_cnj", sample_path),
-        status=200,
+        status=status,
         content_type="application/json",
         match=[query_param_matcher(params_str)],
     )
@@ -312,10 +312,12 @@ def test_pagina_de_erro_no_meio_levanta(mocker):
     _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
     _add_page("listar_comunicacoes/erro_api.json", pesquisa="resolucao", pagina=2, itens_por_pagina=10)
 
-    with pytest.raises(PaginaInesperadaError) as erro:
+    with pytest.raises(ColetaParcialError, match="a página 2 falhou") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=range(1, 3), itens_por_pagina=10)
 
-    assert erro.value.pagina == 2
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert erro.value.__cause__.pagina == 2
+    assert len(erro.value.resultado) == 10
 
 
 @responses.activate
@@ -331,10 +333,11 @@ def test_pagina_vazia_dentro_do_total_levanta(mocker):
     _add_page("listar_comunicacoes/single_page.json", pagina=1, **filtros)
     _add_page("listar_comunicacoes/single_page_page_02.json", pagina=2, **filtros)
 
-    with pytest.raises(PaginaInesperadaError, match="deveria trazer comunicações") as erro:
+    with pytest.raises(ColetaParcialError, match="deveria trazer comunicações") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1, 2], **filtros)
 
-    assert erro.value.pagina == 2
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert erro.value.__cause__.pagina == 2
 
 
 @responses.activate
@@ -344,5 +347,28 @@ def test_pagina_que_repete_outra_levanta(mocker):
     _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
     _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=2, itens_por_pagina=10)
 
-    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
+    with pytest.raises(ColetaParcialError, match="repete os itens da página 1") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=range(1, 3), itens_por_pagina=10)
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+
+
+@responses.activate
+def test_listar_comunicacoes_falha_no_meio_levanta_coleta_parcial(mocker):
+    """Antes, a falha da página 2 descartava a página 1 já baixada."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+    _add_page(
+        "listar_comunicacoes/results_normal_page_02.json",
+        status=500,
+        pesquisa="resolucao",
+        pagina=2,
+        itens_por_pagina=10,
+    )
+    scraper = jus.scraper("comunica_cnj")
+
+    with pytest.raises(ColetaParcialError, match=r"^ComunicaCNJ: a página 2 falhou") as erro:
+        scraper.listar_comunicacoes(pesquisa="resolucao", paginas=[1, 2], itens_por_pagina=10)
+
+    so_a_1 = scraper.listar_comunicacoes(pesquisa="resolucao", paginas=[1], itens_por_pagina=10)
+    pd.testing.assert_frame_equal(erro.value.resultado, so_a_1)
