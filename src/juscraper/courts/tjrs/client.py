@@ -14,7 +14,7 @@ from .schemas import InputCJSGTJRS
 
 
 class TJRSScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justiça do Rio Grande do Sul."""
+    """Raspador do Tribunal de Justiça do Rio Grande do Sul."""
 
     BASE_URL = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"
     DEFAULT_PARAMS: ClassVar[dict[str, str]] = {
@@ -61,11 +61,19 @@ class TJRSScraper(HTTPScraper):
         super().__init__("TJRS", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: Primeiro grau case consultation not implemented for TJRS."""
+        """Consulta processual de primeiro grau: não implementada para o TJRS.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJRS.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: Segundo grau case consultation not implemented for TJRS."""
+        """Consulta processual de segundo grau: não implementada para o TJRS.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2º grau não implementada para TJRS.")
 
     def cjsg_download(

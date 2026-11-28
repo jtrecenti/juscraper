@@ -306,7 +306,7 @@ def test_erro_de_requests_no_documento_vira_aviso_e_nao_refaz_o_processo(tmp_pat
 def _show_antigo(codigo, cd_documento):
     """Página de processo no layout com a lista inteira, com uma movimentação e um documento público."""
     return (
-        '<html><body><table><tbody id="tabelaTodasMovimentacoes">'
+        '<html><body><div class="unj-entity-header"></div><table><tbody id="tabelaTodasMovimentacoes">'
         '<tr class="containerMovimentacao"><td>01/01/2025</td><td></td><td>'
         f'<a class="linkMovVincProc" id="linkMovVincProc-{cd_documento}" '
         f'href="/cpopg/{ROTA_DOCUMENTO}?processo.codigo={codigo}&cdDocumento={cd_documento}">Sentença</a>'

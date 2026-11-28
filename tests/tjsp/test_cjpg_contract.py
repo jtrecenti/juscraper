@@ -285,6 +285,45 @@ def test_cjpg_pagina_de_erro_no_meio_da_coleta_levanta_coleta_parcial(tmp_path, 
     assert len(erro.value.resultado) == 10
 
 
+@pytest.mark.parametrize("sigla", ["tjsp", "tjms"])
+@responses.activate(registry=OrderedRegistry)
+def test_cjpg_pagina_que_repete_a_anterior_levanta_coleta_parcial(tmp_path, mocker, sigla):
+    """Página 2 com as sentenças da 1 (o portal ignorou o pedido) não entra duplicada: sobe com a 1 lida."""
+    mocker.patch("time.sleep")
+    scraper = jus.scraper(sigla, download_path=str(tmp_path))
+    base = f"{scraper.BASE_URL}cjpg"
+    primeira = load_sample_bytes(sigla, "cjpg/results_normal_page_01.html")
+    responses.add(responses.GET, f"{base}/pesquisar.do", body=primeira, content_type="text/html; charset=utf-8")
+    responses.add(responses.GET, f"{base}/trocarDePagina.do", body=primeira, content_type="text/html; charset=utf-8")
+
+    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*repete os itens da página 1") as erro:
+        scraper.cjpg("dano moral", paginas=range(1, 3))
+
+    assert len(erro.value.resultado) == 10
+
+
+@pytest.mark.parametrize("sigla", ["tjsp", "tjms"])
+@responses.activate(registry=OrderedRegistry)
+def test_cjpg_pagina_seguinte_de_outro_tipo_levanta_coleta_parcial(tmp_path, mocker, sigla):
+    """A página da busca vazia (aviso no ``div.aviso``) no lugar da página 2, dentro do total, não vira página lida."""
+    mocker.patch("time.sleep")
+    scraper = jus.scraper(sigla, download_path=str(tmp_path))
+    base = f"{scraper.BASE_URL}cjpg"
+    responses.add(
+        responses.GET, f"{base}/pesquisar.do",
+        body=load_sample_bytes(sigla, "cjpg/results_normal_page_01.html"), content_type="text/html; charset=utf-8",
+    )
+    responses.add(
+        responses.GET, f"{base}/trocarDePagina.do",
+        body=load_sample_bytes(sigla, "cjpg/no_results.html"), content_type="text/html; charset=utf-8",
+    )
+
+    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*veio sem sentenças, mas deveria") as erro:
+        scraper.cjpg("dano moral", paginas=range(1, 3))
+
+    assert len(erro.value.resultado) == 10
+
+
 @responses.activate(registry=OrderedRegistry)
 def test_cjpg_pagina_com_status_de_erro_e_pedida_de_novo(tmp_path, mocker):
     """Página 2 que volta 503 e depois 200 entra inteira: o erro passageiro não perde a página."""

@@ -1,6 +1,6 @@
 """Laço comum dos downloads em lote.
 
-Usado por ``baixar_acordaos`` e ``baixar_sentencas`` do eSAJ e por
+Usado por ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` do eSAJ e por
 ``baixar_inteiros_teores`` do TSE.
 
 Uma linha de entrada vira uma linha de saída, com o caminho do arquivo ou o

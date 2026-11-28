@@ -551,3 +551,74 @@ def test_cpopg_parse_kwarg_desconhecido_texto_canonico() -> None:
         rotulo="TRF3Scraper.cpopg_parse",
         exata=True,
     )
+
+
+# Conferência das páginas dos recursos (CONTRIBUTING > Conferência de cada
+# resposta). As páginas são as reais do cenário ``paginado`` (5 de
+# movimentações), com a mudança de cada teste feita em memória.
+
+
+def _movimentacoes_do_paginado() -> list[dict]:
+    return [carregar("cpopg", f"paginado_movimentacoes_page_{n}.json") for n in range(5)]
+
+
+def _cpopg_paginado_falha(movimentacoes: list[dict]) -> str:
+    """O ``motivo_falha`` do processo paginado com as páginas de movimentações dadas."""
+    registrar_processo(BASE_URL_1G, "cpopg", "paginado", substituir={"movimentacoes": movimentacoes})
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO)
+    motivo: str = df.iloc[0]["motivo_falha"]
+    return motivo
+
+
+@pytest.mark.parametrize("chave", ["count", "size", "last"])
+@responses.activate
+def test_cpopg_page_info_sem_a_contagem_derruba_o_processo(chave: str) -> None:
+    """``pageInfo`` sem ``count``, ``size`` ou ``last`` levanta em vez de virar página única.
+
+    Antes, ``last`` ausente dava uma página só: as movimentações saíam com as
+    15 da primeira, sem aviso. A falha é do processo, e não só do recurso,
+    como no 500 conhecido da API: não há caso conhecido de ``pageInfo`` fora
+    do formato que justifique seguir.
+    """
+    paginas = _movimentacoes_do_paginado()
+    del paginas[0]["pageInfo"][chave]
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+    assert not any("page=1" in url for url in urls_enviadas() if "movimentacoes" in url)
+
+
+@responses.activate
+def test_cpopg_last_diferente_da_contagem_derruba_o_processo() -> None:
+    """``last`` que não bate com ``count``/``size`` levanta, em vez de baixar menos páginas."""
+    paginas = _movimentacoes_do_paginado()
+    paginas[0]["pageInfo"]["last"] = 1
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_pagina_que_repete_a_anterior_derruba_o_processo() -> None:
+    """A API que ignora ``page`` e devolve a página anterior não duplica movimentações sem erro."""
+    paginas = _movimentacoes_do_paginado()
+    paginas[2] = paginas[1]
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_pagina_vazia_dentro_do_total_derruba_o_processo() -> None:
+    """Página dentro do total sem itens não vira coleta menor sem erro."""
+    paginas = _movimentacoes_do_paginado()
+    paginas[3]["result"] = []
+    assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
+
+
+@responses.activate
+def test_cpopg_busca_sem_lista_de_processos_derruba_o_processo() -> None:
+    """Envelope ``ok`` da busca sem a lista ``result`` não vira processo ausente."""
+    busca = carregar("cpopg", "paginado_busca.json")
+    del busca["result"]
+    responses.add(responses.GET, busca_url(BASE_URL_1G), json=busca)
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO)
+
+    _linha_so_com_id_cnj(df, "resposta_inesperada")

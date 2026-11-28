@@ -21,7 +21,7 @@ BuscarEmAceito = BuscarEm | bool | None
 
 
 class TJDFTScraper(HTTPScraper):
-    """Scraper for the Court of Justice of the Federal District and Territories (TJDFT)."""
+    """Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT)."""
 
     BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
@@ -33,11 +33,19 @@ class TJDFTScraper(HTTPScraper):
         super().__init__("TJDFT", politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub for compatibility with BaseScraper."""
+        """Consulta processual de primeiro grau: não implementada para o TJDFT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJDFT does not implement cpopg.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub for compatibility with BaseScraper."""
+        """Consulta processual de segundo grau: não implementada para o TJDFT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJDFT does not implement cposg.")
 
     def cjsg_download(
@@ -167,7 +175,7 @@ class TJDFTScraper(HTTPScraper):
             * ``inteiro_teor`` -> ``buscar_em``: ``inteiro_teor=True`` vira
               ``buscar_em="inteiro_teor"`` e ``inteiro_teor=False``,
               ``buscar_em="ementa"``. ``True``/``False`` em ``buscar_em``
-              (``inteiro_teor`` por posicao em ``cjsg_download``) tambem sao
+              (``inteiro_teor`` por posição em ``cjsg_download``) também são
               convertidos, com aviso
 
         Raises:

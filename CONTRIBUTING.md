@@ -560,6 +560,18 @@ O `quartodoc build` passa em todos esses casos; quem reprova é `tests/test_docs
 
 Na API publicada (as classes de `quartodoc.sections` e os métodos públicos que a página delas mostra), todo parâmetro da assinatura tem entrada em `Args:`, inclusive `*args` e `**kwargs`, e todo retorno anotado, exceto `None`, tem seção `Returns:`: sem eles, a tabela da referência sai sem a linha, e o `quartodoc build` não avisa. O método com `**kwargs` também lista `TypeError` em `Raises:`, porque o schema recusa o nome desconhecido. Ficam de fora o stub (corpo só com a docstring e `raise NotImplementedError`) e o `*_download` com método principal, que remete a ele com `:meth:` (ver "Métodos de download"): neste, o `TypeError` e os parâmetros que a docstring do principal documenta, numa entrada de `Args:` ou num bullet de `**kwargs`, ficam documentados lá. Quem reprova é `tests/test_docs_secoes_publicadas.py`, que lê o pacote pelo griffe, como o quartodoc; o helper `tests/_api_publicada.py` diz o que a referência publica.
 
+Na API publicada, a docstring é em português e com acento, inclusive a da classe (`"""Raspador do Tribunal de Justiça do Acre, ..."""`). `tests/test_docs_lingua.py` olha o texto corrido, fora de código entre crases, papel Sphinx, valor entre aspas, `Literal[...]`, nome de entrada de `Args:` e linhas `>>>`, e reprova palavra em inglês (`the`, `and`, `with`...), palavra que sem acento não existe em português (`nao`, `pagina`, `decisao`, a lista `SEM_ACENTO`, e todo final `-ao`, `-aos` e `-oes`) e alguns contextos de palavra que existe com e sem acento (`não e`, `não esta`, `API publica`). A lista é heurística: palavra nova que aparecer sem acento entra em `SEM_ACENTO`. O stub publicado diz no resumo que o endpoint não está implementado e lista o `NotImplementedError` em `Raises:`:
+
+```text
+"""Consulta processual de primeiro grau: não implementada para o TJAP.
+
+Raises:
+    NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+"""
+```
+
+As docstrings fora da API publicada (módulos internos, funções de `parse.py` e `download.py`) ainda não seguem essa regra, e o teste não as cobre (#415).
+
 ### Filtros e aliases
 
 - Listar em `**kwargs` os filtros do schema correspondente, com os mesmos nomes e tipos (ver "Tipo dos filtros em `**kwargs`" abaixo); citar o schema em `See Also:`, com A maiúsculo, porque é o nome de seção que a regra D405 do Ruff aceita e arquivo novo não tem dispensa dela. Mudanças de campos e docstring devem entrar juntas.

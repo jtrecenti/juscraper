@@ -28,6 +28,11 @@ DOC_URL = (
 # Corpo da peça: o download só grava os bytes, sem ler o conteúdo, então
 # qualquer HTML serve.
 DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
+# Detalhe do fluxo das peças. O do TRF1 (``trf1/cpopg/detail_normal.html``)
+# tem 106 movimentações e veio sem o paginador, e por isso o ``cpopg`` o
+# recusa (``resposta_inesperada``); o fluxo das peças usa o detalhe JSF da
+# família, de página única, que o código compartilhado lê do mesmo jeito.
+DETALHE_PAGINA_UNICA = ("_trf", "cpopg/detail_normal.html")
 
 
 def test_extract_documento_urls_finds_all_pecas_in_detail() -> None:
@@ -71,14 +76,14 @@ def test_cpopg_with_download_pecas_writes_files_and_adds_column(tmp_path) -> Non
     responses.add(
         responses.GET,
         DETAIL_URL,
-        body=load_sample_bytes("trf1", "cpopg/detail_normal.html"),
+        body=load_sample_bytes(*DETALHE_PAGINA_UNICA),
         content_type="text/html",
     )
     from juscraper.courts._trf.download import extract_documento_urls
 
     n_pecas = len(
         extract_documento_urls(
-            load_sample_bytes("trf1", "cpopg/detail_normal.html").decode("latin-1")
+            load_sample_bytes(*DETALHE_PAGINA_UNICA).decode("latin-1")
         )
     )
     for _ in range(n_pecas):
@@ -126,7 +131,7 @@ def test_cpopg_with_download_pecas_continues_after_peca_error(tmp_path, caplog) 
     """404 na primeira peça vai para ``pecas_falhas`` com aviso; as demais continuam sendo gravadas."""
     from juscraper.courts._trf.download import extract_documento_urls
 
-    detail = load_sample_bytes("trf1", "cpopg/detail_normal.html")
+    detail = load_sample_bytes(*DETALHE_PAGINA_UNICA)
     responses.add(
         responses.GET,
         LIST_URL,
@@ -163,7 +168,7 @@ def test_cpopg_with_download_pecas_uses_download_path_when_diretorio_omitted(tmp
     """Sem ``diretorio``, as peças vão para o ``download_path`` do construtor."""
     from juscraper.courts._trf.download import extract_documento_urls
 
-    detail = load_sample_bytes("trf1", "cpopg/detail_normal.html")
+    detail = load_sample_bytes(*DETALHE_PAGINA_UNICA)
     responses.add(
         responses.GET,
         LIST_URL,

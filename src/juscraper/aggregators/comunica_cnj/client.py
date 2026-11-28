@@ -50,7 +50,7 @@ def _exigir_pesquisa_ou_numero(pesquisa: str | None, numero_processo: str | None
 
 
 class ComunicaCNJScraper(HTTPScraper):
-    """Scraper para a API publica de Comunicacoes Processuais do CNJ."""
+    """Raspador da API pública de Comunicações Processuais do CNJ."""
 
     INPUT_LISTAR_COMUNICACOES = InputListarComunicacoesComunicaCNJ
 
@@ -79,49 +79,49 @@ class ComunicaCNJScraper(HTTPScraper):
         paginas: int | list | range | None = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Lista comunicacoes processuais publicadas pelos tribunais via PJe.
+        """Lista comunicações processuais publicadas pelos tribunais via PJe.
 
         Args:
-            pesquisa: Termo livre buscado no texto da comunicacao
-                (parametro ``texto`` da API). Opcional quando
-                ``numero_processo`` e passado.
+            pesquisa: Termo livre buscado no texto da comunicação
+                (parâmetro ``texto`` da API). Opcional quando
+                ``numero_processo`` é passado.
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` ->
                 ``range(1, 4)``), ``list``, ``range`` ou ``None``
-                (default = todas as paginas).
+                (default = todas as páginas).
             **kwargs: Filtros opcionais aceitos pelo schema
                 :class:`InputListarComunicacoesComunicaCNJ`:
 
-                * ``numero_processo`` (str | None): Numero CNJ, com ou sem
-                  formatacao; vai a API como ``numeroProcesso``, so com os
-                  digitos. Use este filtro para as comunicacoes de um
-                  processo: o termo livre nao encontra o processo pelo
-                  numero.
-                * ``data_disponibilizacao_inicio`` (str | None): Inicio do
+                * ``numero_processo`` (str | None): Número CNJ, com ou sem
+                  formatação; vai a API como ``numeroProcesso``, só com os
+                  dígitos. Use este filtro para as comunicações de um
+                  processo: o termo livre não encontra o processo pelo
+                  número.
+                * ``data_disponibilizacao_inicio`` (str | None): Início do
                   intervalo de ``dataDisponibilizacao``. Aceita ISO
                   ``YYYY-MM-DD`` ou formato brasileiro ``DD/MM/YYYY``
                   (convertido para ISO antes do schema).
                 * ``data_disponibilizacao_fim`` (str | None): Fim do intervalo de
                   ``dataDisponibilizacao``. Mesmos formatos aceitos.
-                * ``itens_por_pagina`` (int): Resultados por requisicao
+                * ``itens_por_pagina`` (int): Resultados por requisição
                   (1-100, default 100).
 
         Returns:
-            DataFrame com uma linha por comunicacao. As colunas refletem
+            DataFrame com uma linha por comunicação. As colunas refletem
                 o JSON ``items`` da API (campos como ``numero_processo``,
                 ``siglaTribunal``, ``texto``, ``link``, etc.).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando nem ``pesquisa`` nem ``numero_processo`` sao
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando nem ``pesquisa`` nem ``numero_processo`` são
                 informados.
-            ValidationError: Quando um filtro tem formato invalido.
-            ValueError: Quando o intervalo de datas e invalido (fim antes
-                de inicio, formato divergente do backend).
-            PaginaInesperadaError: Quando uma resposta nao traz a lista
-                ``items`` (resposta de erro da API, corpo que nao e JSON),
-                a primeira nao traz a contagem ``count``, uma pagina dentro
-                do total vem sem comunicacoes ou repete os ``id`` de outra.
-                Herda de ``ValueError``.
+            ValidationError: Quando um filtro tem formato inválido.
+            ValueError: Quando o intervalo de datas é inválido (fim antes
+                de início, formato divergente do backend).
+            PaginaInesperadaError: Quando uma resposta não traz a lista
+                ``items`` (resposta de erro da API, corpo que não é JSON),
+                a primeira não traz a contagem ``count``, uma página dentro
+                do total vem sem comunicações ou repete os ``id`` de outra.
+                Herda de ``ValueError``; depois de outra página lida, vem no ``ColetaParcialError``.
 
         Examples: Exemplo
             >>> import juscraper as jus

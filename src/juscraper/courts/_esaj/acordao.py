@@ -1,8 +1,12 @@
 """Inteiro teor do acórdão pela movimentação do processo no cposg do eSAJ.
 
-A rota direta do cjsg (``cjsg/getArquivo.do?cdAcordao=...``) pede login no
-TJSP e reCAPTCHA no TJAC. Esta rota, a mesma de ``tjsp_baixar_acordaos_cposg``
-no pacote R ``tjsp`` de jjesusfilho, funciona sem nenhum dos dois:
+Serve a quem tem o número do processo e a data de julgamento, mas não o
+``cd_acordao`` do cjsg. No TJAC, é a única rota: a direta do cjsg
+(``cjsg/getArquivo.do?cdAcordao=...``, em :mod:`.acordao_cjsg`) pede
+reCAPTCHA. No TJSP, a direta funciona e é a de ``baixar_acordao``; esta fica
+como ``baixar_acordao_por_processo``. Esta rota, a mesma de
+``tjsp_baixar_acordaos_cposg`` no pacote R ``tjsp`` de jjesusfilho, funciona
+sem login e sem captcha:
 
 1. ``<cposg>/search.do`` com o número CNJ devolve a página do processo ou o
    modal de incidentes (apelação e embargos têm ``cdProcesso``
@@ -30,6 +34,7 @@ acórdão seguinte do mesmo processo (embargos) vem depois deste.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 import re
@@ -63,7 +68,7 @@ from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_docume
 logger = logging.getLogger("juscraper._esaj.acordao")
 
 COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna que :meth:`EsajAcordaoScraper.baixar_acordaos` acrescenta."""
+"""Coluna que os downloads de acórdão em lote acrescentam, nas duas rotas (movimentação e ``cd_acordao``)."""
 
 _SEM_INFORMACOES = "Não existem informações disponíveis"
 
@@ -71,7 +76,7 @@ _SEM_INFORMACOES = "Não existem informações disponíveis"
 class AcordaoIndisponivelError(_RecriaSemInit):
     """Base dos casos em que a rota responde, mas não entrega o acórdão.
 
-    ``motivo`` é o valor que :meth:`EsajAcordaoScraper.baixar_acordaos`
+    ``motivo`` é o valor que :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo`
     grava na coluna ``motivo_falha``.
     """
 
@@ -118,8 +123,8 @@ class RespostaInesperadaError(AcordaoIndisponivelError):
 class EntradaInvalidaError(ValueError):
     """``processo`` ou ``data_julgamento`` da linha não servem para a consulta.
 
-    Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao`;
-    :meth:`EsajAcordaoScraper.baixar_acordaos` o converte em linha de falha. Só a
+    Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`;
+    :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo` o converte em linha de falha. Só a
     validação deste módulo o levanta, então ``ValueError`` de outra origem não vira
     motivo de linha.
     """
@@ -251,20 +256,38 @@ def parse_cursor(html: str) -> str | None:
     return str(link.get("data-cursor") or "") or None if link is not None else None
 
 
+def _exigir_movimentacoes(html: str, cnj: str, cd_processo: str, numero: int) -> None:
+    """Levanta :class:`RespostaInesperadaError` se ``html`` não é a página ``numero`` das movimentações."""
+    marca = "metaPaginaMovimentacoes" if numero > 1 else "tabelaMovimentacoesAjax"
+    # Busca no HTML bruto: a página ainda é parseada por quem a lê.
+    if not re.search(rf"""id=["']{marca}["']""", html):
+        raise RespostaInesperadaError(
+            cnj,
+            f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo}: a página {numero} veio sem #{marca}; "
+            "a resposta não é a lista de movimentações.",
+        )
+
+
 def paginas_movimentacoes(
     get: Callable[..., requests.Response], url: str, cnj: str, cd_processo: str
 ) -> Iterator[str]:
     """Cada página do ``carregarMovimentacoesAjax.do`` do TJSP, da mais nova à mais antiga.
 
     Segue o cursor até a última página. Quem só precisa do começo da lista
-    para de iterar. Página sem linhas que anuncia outra, ou cursor repetido,
-    levantam :class:`RespostaInesperadaError`: seguir o cursor não avançaria.
+    para de iterar. Cada página é conferida antes de sair: a primeira traz a
+    tabela ``#tabelaMovimentacoesAjax``, e as seguintes, a linha
+    ``#metaPaginaMovimentacoes``. A resposta sem elas (erro, sessão perdida,
+    página do processo) levanta :class:`RespostaInesperadaError`, porque lida
+    daria processo sem movimentações ou com a lista cortada. Página sem linhas
+    que anuncia outra, ou cursor repetido, também levantam: seguir o cursor
+    não avançaria.
     """
     cursor: str | None = None
     vistos: set[str] = set()
-    while True:
+    for numero in itertools.count(1):
         params = {"cdProcesso": cd_processo, **({"cursor": cursor} if cursor else {})}
         html = get(url, params=params).text
+        _exigir_movimentacoes(html, cnj, cd_processo, numero)
         yield html
         cursor = parse_cursor(html)
         if cursor is None:
@@ -368,7 +391,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
     MOVIMENTACOES_AJAX: ClassVar[bool] = False
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
-    def baixar_acordao(self, processo: str, data_julgamento: str | date, diretorio: str | None = None) -> str:
+    def baixar_acordao_por_processo(
+        self, processo: str, data_julgamento: str | date, diretorio: str | None = None
+    ) -> str:
         """Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.
 
         Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
@@ -404,7 +429,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjsp = jus.scraper("tjsp")
-            >>> caminho = tjsp.baixar_acordao("1001667-32.2025.8.26.0356", "13/10/2026")
+            >>> caminho = tjsp.baixar_acordao_por_processo("1001667-32.2025.8.26.0356", "13/10/2026")
         """
         data = _como_data(data_julgamento)
         cnj = _como_cnj(processo)
@@ -453,8 +478,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
             )
         raise AcordaoNaoEncontradoError(cnj, mensagem)
 
-    def baixar_acordaos(self, cjsg: pd.DataFrame, diretorio: str | None = None) -> pd.DataFrame:
-        """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao`.
+    def baixar_acordaos_por_processo(self, cjsg: pd.DataFrame, diretorio: str | None = None) -> pd.DataFrame:
+        """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
 
         Args:
             cjsg: Saída de ``cjsg``, ou qualquer tabela com as
@@ -475,9 +500,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
         """
         return baixar_em_lote(
             cjsg,
-            lambda linha: self.baixar_acordao(linha.processo, linha.data_julgamento, diretorio),
+            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, diretorio),
             _LOTE_ACORDAO,
-            f"{type(self).__name__}.baixar_acordaos",
+            f"{type(self).__name__}.baixar_acordaos_por_processo",
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:
@@ -505,10 +530,23 @@ class EsajAcordaoScraper(EsajSearchScraper):
             if cd_processo is None:
                 raise RespostaInesperadaError(cnj, "a busca do cposg não devolveu processo, listagem nem mensagem.")
             return [(cd_processo, resposta.text)]
-        return [
-            (cd, self._get_espacado(f"{self.BASE_URL}{self.CPOSG_PATH}show.do", params={"processo.codigo": cd}).text)
-            for cd in codigos
-        ]
+        return [(cd, self._abrir_incidente(cnj, cd)) for cd in codigos]
+
+    def _abrir_incidente(self, cnj: str, cd_processo: str) -> str:
+        """HTML do ``show.do`` de um incidente do modal, conferido como a página desse processo.
+
+        Raises:
+            RespostaInesperadaError: A resposta não traz o ``cdProcesso``
+                pedido (página de erro com HTTP 200, formulário de busca,
+                outro processo): lida, daria um incidente sem movimentações.
+        """
+        url = f"{self.BASE_URL}{self.CPOSG_PATH}show.do"
+        html = self._get_espacado(url, params={"processo.codigo": cd_processo}).text
+        if parse_cd_processo(html) != cd_processo:
+            raise RespostaInesperadaError(
+                cnj, f"o show.do do cdProcesso {cd_processo} não devolveu a página desse processo."
+            )
+        return html
 
     def _carregar_movimentacoes(
         self, cnj: str, cd_processo: str, html_processo: str, desde: date

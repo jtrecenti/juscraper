@@ -11,8 +11,10 @@ from bs4 import BeautifulSoup
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    exigir_pagina,
     extract_count_with_cascade,
     menor_pagina,
     mensagem_de_coleta_parcial,
@@ -56,6 +58,27 @@ _PAGE_NUMBER_RE = re.compile(r"\['pageNumber'\]\.value='([^']*)'")
 # ``resolve_total_pages`` levanta.
 _COUNT_SELECTORS = ("#navigator .navLeft",)
 _COUNT_PATTERNS = (re.compile(r"([\d.]+)\s*registro\(s\)\s*encontrado", re.IGNORECASE),)
+# A caixa de seleção de cada linha: ``idsSelecionados`` nas do TJ e
+# ``idsSelecionadosCidh`` nas da Corte IDH, com o id do registro no ``value``.
+_LINHA_RE = re.compile(r'<input[^>]*name="(idsSelecionados(?:Cidh)?)"[^>]*value="([^"]*)"')
+
+_RESULTADOS = PaginaEsperada(
+    "TJPR",
+    "cjsg",
+    lambda html: 'id="navigator"' in html,
+    "a página de resultados (#navigator)",
+    "o portal devolveu outra página no lugar da busca, como a da intranet ou uma página de erro",
+)
+
+
+def _linhas(html: str) -> list[tuple[str, str]]:
+    """``(fonte, id)`` de cada linha da página, do TJ e da Corte IDH."""
+    return _LINHA_RE.findall(html)
+
+
+def _n_linhas(html: str) -> int:
+    """As linhas de uma página de resultados, do TJ e da Corte IDH."""
+    return len(_linhas(html))
 
 
 def populate_session(request_fn: RequestFn, home_url: str) -> None:
@@ -223,6 +246,7 @@ def extract_total_pages(html: str, pagina: int = 1) -> int:
         resultados_por_pagina=RESULTS_PER_PAGE,
         totais_links=_last_page_links(soup, pagina),
         tribunal="TJPR",
+        n_linhas=_n_linhas(html),
     )
 
 
@@ -269,7 +293,7 @@ def cjsg_download(
             data_publicacao_fim=data_publicacao_fim or '',
         )
         resp = request_fn("POST", url, data=data, headers=headers, perfil="cjsg")
-        return resp.text
+        return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina_atual, url=url)
 
     # O total vem da menor página pedida, também com ``paginas`` explícito: a
     # pedida além do total vai para o log, sem requisição.
@@ -281,6 +305,9 @@ def cjsg_download(
         sleep_time=sleep_time,
         ler_parcial=ler_parcial,
         mensagem_parcial=_mensagem_parcial,
+        n_itens=_n_linhas,
+        chaves=_linhas,
+        itens="linhas",
     )
 
 

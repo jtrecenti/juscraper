@@ -17,7 +17,7 @@ from .schemas import InputCJSGTJBA, OrdenadoPor
 
 
 class TJBAScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Estado da Bahia."""
+    """Raspador do Tribunal de Justiça do Estado da Bahia."""
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
@@ -29,11 +29,19 @@ class TJBAScraper(HTTPScraper):
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first-instance case consultation not implemented for TJBA."""
+        """Consulta processual de primeiro grau: não implementada para o TJBA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJBA.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second-instance case consultation not implemented for TJBA."""
+        """Consulta processual de segundo grau: não implementada para o TJBA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJBA.")
 
     def cjsg_download(

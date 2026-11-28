@@ -14,10 +14,10 @@ from .schemas import InputCJSGTJPI
 
 
 class TJPIScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Piaui (TJPI).
+    """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
-    Uses the JusPI search interface at jurisprudencia.tjpi.jus.br.
-    Results are HTML-based (server-rendered) and parsed with BeautifulSoup.
+    Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
+    em HTML montado no servidor, lido com o BeautifulSoup.
     """
 
     BASE_URL = "https://jurisprudencia.tjpi.jus.br"
@@ -42,11 +42,19 @@ class TJPIScraper(HTTPScraper):
         )
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJPI."""
+        """Consulta processual de primeiro grau: não implementada para o TJPI.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPI.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJPI."""
+        """Consulta processual de segundo grau: não implementada para o TJPI.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPI.")
 
     def cjsg(

@@ -56,7 +56,10 @@ class OutputCJSGTJSP(OutputCJSGEsajBase):
 
 
 class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
-    """Colunas de :meth:`TJSPScraper.baixar_acordaos`: as do :class:`OutputCJSGTJSP`, mais as da base."""
+    """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`.
+
+    As do :class:`OutputCJSGTJSP`, mais as da base.
+    """
 
 
 InputCJPGTJSP = InputCJPGEsaj
