@@ -607,3 +607,15 @@ def test_cjsg_formulario_sem_viewstate_levanta(mocker):
         jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
 
     assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_cjsg_xhr_com_html_no_lugar_do_json_levanta(mocker):
+    """A sessão perdida devolve HTML no endpoint JSON: levanta como página inesperada, não ``JSONDecodeError``."""
+    mocker.patch("time.sleep")
+    _add_form_get()
+    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
+    responses.add(responses.POST, RESULT_URL, body=_form_html(), status=200, content_type="text/html; charset=utf-8")
+
+    with pytest.raises(PaginaInesperadaError, match="não é a página de resultados"):
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)

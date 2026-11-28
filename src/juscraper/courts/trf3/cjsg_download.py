@@ -452,9 +452,14 @@ def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
     """``(processo, contador "i/TOTAL)")`` de cada documento, para a conferência de repetição.
 
     O contador é a posição do documento na busca inteira, e o processo
-    distingue os documentos da página que perdeu o contador.
+    distingue os documentos da página que perdeu o contador. O documento sem
+    os dois fica de fora, para que o markup novo não faça páginas diferentes
+    passarem por repetidas.
     """
-    return [(_texto(documento, "div.processo > span.info"), _texto(documento, ".contagem")) for documento in documentos]
+    chaves = [
+        (_texto(documento, "div.processo > span.info"), _texto(documento, ".contagem")) for documento in documentos
+    ]
+    return [chave for chave in chaves if chave != (None, None)]
 
 
 def cjsg_n_results(html: str) -> int | None:

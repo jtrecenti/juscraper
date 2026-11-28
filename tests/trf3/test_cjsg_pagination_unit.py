@@ -15,6 +15,7 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.trf3 import cjsg_download
 from juscraper.courts.trf3.cjsg_download import (
     PAGE_URL,
+    _chaves,
     _check_lista,
     _total_de_paginas,
     build_cjsg_session,
@@ -332,3 +333,22 @@ def test_manager_arredonda_paginas_para_cima(tamanho_pagina, n_paginas):
 
     assert len(brutos) == n_paginas
     assert len(chamadas) == 2 + (n_paginas - 1)
+
+
+def test_manager_documentos_sem_processo_nem_contador_nao_passam_por_repetidos():
+    """Markup novo sem o processo e o contador: páginas diferentes não viram "repetidas".
+
+    Sem chave nenhuma, a conferência de repetição não tem o que comparar, e
+    as três páginas pedidas saem.
+    """
+    pagina = re.sub(
+        r'<div class="processo">.*?</div>',
+        "",
+        _lista_sem_total(),
+        flags=re.DOTALL,
+    )
+    assert _chaves(_check_lista(pagina, PAGE_URL)) == []
+
+    brutos, _ = _baixar(pagina, range(1, 4))
+
+    assert len(brutos) == 3

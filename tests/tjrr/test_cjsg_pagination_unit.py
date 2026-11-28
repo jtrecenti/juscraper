@@ -457,3 +457,10 @@ def test_extract_cdata_sem_o_update_da_tabela_levanta(sample, tabela):
 def test_pagination_form_sem_viewstate_levanta():
     with pytest.raises(RuntimeError, match="ViewState"):
         _pagination_form(_soup("<html><body>sem form</body></html>"))
+
+
+def test_manager_pagina_2_sozinha_que_repete_a_1_levanta(mocker):
+    """Com ``paginas=[2]``, a página 1 da busca não é pedida, mas as linhas dela contam na conferência."""
+    _manager_com_paginas(mocker, lambda _r, _f, _page, dtid: _pagina_falsa(dtid, 0))
+    with pytest.raises(PaginaInesperadaError, match="página 2 da busca repete os itens da página 1"):
+        download.cjsg_download_manager("x", selecao_de_paginas([2]), request_fn=_no_request)

@@ -297,3 +297,34 @@ def test_baixar_paginas_pedidas_chaves_sem_n_itens_e_erro_de_uso():
     with pytest.raises(TypeError, match="n_itens"):
         baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", chaves=chaves)
     assert pedidas == []
+
+
+def test_conferencia_chaves_vazias_nao_contam_como_repeticao():
+    """O identificador que sumiu do markup (``None``, ``""``) não faz páginas diferentes passarem por repetidas."""
+    conferencia = ConferenciaDePaginas("TJXX")
+    conferencia.conferir(1, 2, chaves=[None, None])
+    conferencia.conferir(2, 2, chaves=[None, ""])
+    conferencia.conferir(3, 2, chaves=["", ""])
+
+
+@pytest.mark.parametrize("paginas", [[2], range(2, 4)])
+def test_baixar_paginas_pedidas_pagina_1_fixa_nao_pedida_entra_na_conferencia(paginas):
+    """A página 1 de quem abre a busca nela é conferida mesmo sem ser pedida.
+
+    O portal que ignora o pedido de página devolve a página 1 no lugar da 2;
+    sem as chaves da 1, a repetição passava (TJRR ``paginas=[2]``).
+    """
+    buscar, contar, n_itens, chaves, pedidas = _portal({2: ["a", "b"], 3: ["c"]}, 3)
+
+    with pytest.raises(PaginaInesperadaError, match="página 2 da busca repete os itens da página 1"):
+        baixar_paginas_pedidas(
+            selecao_de_paginas(paginas),
+            buscar,
+            contar,
+            tribunal="TJXX",
+            pagina_1={"pagina": 1, "ids": ["a", "b"]},
+            n_itens=n_itens,
+            chaves=chaves,
+        )
+
+    assert pedidas == [2]

@@ -160,7 +160,10 @@ def cjsg_download_manager(
         payload = _build_payload(pesquisa, offset=offset, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
         resp.encoding = "utf-8"
-        data = resp.json()
+        try:
+            data = resp.json()
+        except ValueError:  # HTML no lugar do JSON (manutenção, página de erro)
+            data = None
         if isinstance(data, dict):
             _raise_for_error_envelope(data)
         exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)

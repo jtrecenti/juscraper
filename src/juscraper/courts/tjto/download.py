@@ -35,9 +35,10 @@ TYPE_MINUTA_MAP = {
 }
 
 
+# Vale para o ``cjsg`` e o ``cjpg``, que usam a mesma busca.
 _RESULTADOS = PaginaEsperada(
     "TJTO",
-    "cjsg",
+    "busca",
     lambda html: "panel-document" in html,
     "a lista de resultados (.panel-document)",
     "o portal devolveu outra página no lugar da busca, como manutenção ou erro",

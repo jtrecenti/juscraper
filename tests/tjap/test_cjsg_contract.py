@@ -210,3 +210,14 @@ def test_cjsg_pagina_alem_do_fim_vazia_e_aceita(mocker):
     df = jus.scraper("tjap").cjsg("dano moral", paginas=range(1, 3))
 
     assert len(df) == 20
+
+
+@responses.activate
+def test_cjsg_resposta_html_no_lugar_do_json_levanta(mocker):
+    """Uma página HTML (manutenção) no endpoint JSON levanta como página inesperada, não ``JSONDecodeError``."""
+    mocker.patch("time.sleep")
+    responses.add(responses.POST, BASE, body="<html><body>Manutenção</body></html>", status=200,
+                  content_type="text/html")
+
+    with pytest.raises(PaginaInesperadaError, match="não é a página de resultados"):
+        jus.scraper("tjap").cjsg("dano moral", paginas=1)
