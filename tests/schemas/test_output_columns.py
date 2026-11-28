@@ -65,7 +65,7 @@ from juscraper.aggregators.pdpj.parse import (
     parse_pesquisa_response,
 )
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
-from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
+from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 from tests.schemas.test_canonical_types import DEPRECATED_SYNONYMS
 
 TESTS = Path(__file__).resolve().parent.parent
@@ -337,6 +337,37 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("pdpj", "partes"): Leitura(_detalhes_jusbr, build_parte_rows),
 }
 
+
+def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
+    """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
+
+    Só o download de cada documento (``metodo`` no singular) é trocado por um
+    caminho fixo: as colunas saem do método público, com a tabela de entrada,
+    o caminho e ``motivo_falha``. Página que o ``origem`` lê sem linhas
+    (busca vazia, formulário) não tem coluna a conferir e não chega ao lote.
+    """
+    leitura = LEITURAS[(tribunal, origem)]
+
+    def baixar(*entrada: Any) -> pd.DataFrame:
+        raspador = jus.scraper(tribunal)
+        tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
+        if tabela.empty:
+            return tabela
+        setattr(raspador, metodo.removesuffix("s"), lambda *_args, **_kwargs: "documento.pdf")
+        lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
+        return lote
+
+    return Leitura(leitura.entrada, baixar, pasta=origem, ignorar=leitura.ignorar)
+
+
+# Download em lote cuja tabela de entrada sai de um endpoint lido aqui (cjsg,
+# cjpg); o de lista de códigos (TSE) fica em SEM_LEITURA.
+LEITURAS |= {
+    (sigla, endpoint): _lote(sigla, lote.origem, endpoint)
+    for sigla, endpoint in OUTPUT_SCHEMAS
+    if (lote := lote_do_endpoint(raspadores()[sigla], endpoint)) and (sigla, lote.origem) in LEITURAS
+}
+
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
     ("trf3", "cpopg"): (
@@ -350,6 +381,10 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
     ("jusbr", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "existe"): "a linha sai do client com o booleano da resposta, sem parser; colunas fixas em pdpj/client.py",
+    ("tse", "baixar_inteiros_teores"): (
+        "a tabela sai da lista de códigos, sem sample de DataFrame; colunas fixas em tse/client.py, "
+        "conferidas por test_output_parity e por tests/tse/test_inteiro_teor_contract.py"
+    ),
     ("datajud", "contar_processos"): (
         "a linha da contagem sai do client a partir de hits.total, sem parser; colunas fixas "
         "em datajud/client.py, conferidas por test_output_parity"
