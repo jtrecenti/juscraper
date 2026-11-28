@@ -254,11 +254,12 @@ def parse_cursor(html: str) -> str | None:
 
 def _exigir_movimentacoes(html: str, cnj: str, cd_processo: str, numero: int) -> None:
     """Levanta :class:`RespostaInesperadaError` se ``html`` não é a página ``numero`` das movimentações."""
-    marca = "#metaPaginaMovimentacoes" if numero > 1 else "#tabelaMovimentacoesAjax"
-    if BeautifulSoup(html, "html.parser").select_one(marca) is None:
+    marca = "metaPaginaMovimentacoes" if numero > 1 else "tabelaMovimentacoesAjax"
+    # Busca no HTML bruto: a página ainda é parseada por quem a lê.
+    if not re.search(rf"""id=["']{marca}["']""", html):
         raise RespostaInesperadaError(
             cnj,
-            f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo}: a página {numero} veio sem {marca}; "
+            f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo}: a página {numero} veio sem #{marca}; "
             "a resposta não é a lista de movimentações.",
         )
 

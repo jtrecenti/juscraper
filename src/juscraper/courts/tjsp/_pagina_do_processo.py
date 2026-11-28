@@ -8,21 +8,13 @@ traz o cabeçalho ``.unj-entity-header``; as outras, não.
 """
 from __future__ import annotations
 
-from bs4 import BeautifulSoup
+import re
 
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 
 _MOTIVO = "falta o cabeçalho do processo (.unj-entity-header), e a resposta seria gravada como processo vazio"
-
-
-def _tem_cabecalho_do_processo(html: str) -> bool:
-    return BeautifulSoup(html, "html.parser").select_one(".unj-entity-header") is not None
-
-
-_PAGINAS = {
-    grau: PaginaEsperada("TJSP", f"{grau} show.do", _tem_cabecalho_do_processo, "a página do processo", _MOTIVO)
-    for grau in ("cpopg", "cposg")
-}
+# Uma busca no HTML bruto basta para achar a classe: a página tem centenas de KB.
+_CABECALHO_DO_PROCESSO = re.compile(r"""class=["'][^"']*\bunj-entity-header\b""")
 
 
 def exigir_pagina_do_processo(html: str, grau: str, *, url: str | None = None) -> str:
@@ -38,4 +30,5 @@ def exigir_pagina_do_processo(html: str, grau: str, *, url: str | None = None) -
             processo. Herda de ``ValueError``: no ``cpopg``, a busca é
             refeita como na falha de rede.
     """
-    return exigir_pagina(html, _PAGINAS[grau], url=url)
+    esperada = PaginaEsperada("TJSP", f"{grau} show.do", _CABECALHO_DO_PROCESSO.search, "a página do processo", _MOTIVO)
+    return exigir_pagina(html, esperada, url=url)

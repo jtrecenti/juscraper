@@ -32,7 +32,7 @@ _CHAVES_CANONICAS = {
 }
 
 
-def cjpg_n_results(page_source: str | bytes, *, tribunal: str = "eSAJ") -> int:
+def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
     """Total de resultados de uma busca do cjpg, lido da primeira página.
 
     Usado pelo ``count_only=True`` de
@@ -51,7 +51,7 @@ def cjpg_n_results(page_source: str | bytes, *, tribunal: str = "eSAJ") -> int:
             vazia (formulário, página de erro, markup novo). Herda de
             ``ValueError``.
     """
-    soup = BeautifulSoup(page_source, "html.parser")
+    soup = _sopa(page_source)  # a ``Tag`` recebida perde as linhas em ``contar_pelo_texto``
     _raise_page_error(soup)
     return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJPG, aviso=AVISO_VAZIO_CJPG, tribunal=tribunal)
 
@@ -68,12 +68,10 @@ def cjpg_n_pags(page_source: str | bytes, *, tribunal: str = "eSAJ") -> int:
         PaginaInesperadaError: Numa busca de várias páginas, quando a página
             lida não traz 10 linhas, ou quando traz mais linhas que a contagem.
     """
-    n_results = cjpg_n_results(page_source, tribunal=tribunal)
-    if n_results == 0:
-        return 0
-    return paginas_da_busca(
-        n_results, cjpg_n_itens(page_source), resultados_por_pagina=_CJPG_PAGE_SIZE, tribunal=tribunal
-    )
+    soup = _sopa(page_source)
+    n_linhas = cjpg_n_itens(soup)  # antes da contagem, que pode tirar as linhas da sopa
+    n_results = cjpg_n_results(soup, tribunal=tribunal)
+    return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=_CJPG_PAGE_SIZE, tribunal=tribunal)
 
 
 def cjpg_n_itens(page_source: str | bytes | Tag) -> int | None:

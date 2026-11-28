@@ -206,7 +206,8 @@ def download_cjsg_pages(
     # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
     conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
     if 1 in validas:
-        conferencia.conferir(1, cjsg_n_itens(first_html), chaves=cjsg_chaves(first_html))
+        primeira = BeautifulSoup(first_html, "html.parser")
+        conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
     for pag in tqdm(paginas_list, desc=progress_desc, total=len(validas), initial=int(1 in validas)):
         time.sleep(sleep_time)
         resp = scraper._request_with_retry(

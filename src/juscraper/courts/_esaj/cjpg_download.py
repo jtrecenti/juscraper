@@ -232,7 +232,8 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     first_page_in_range = 1 in paginas_list
     if first_page_in_range:
         _save_page(path, 1, r0.text)
-        conferencia.conferir(1, cjpg_n_itens(r0.content), chaves=cjpg_chaves(r0.content))
+        primeira = BeautifulSoup(r0.text, "html.parser")
+        conferencia.conferir(1, cjpg_n_itens(primeira), chaves=cjpg_chaves(primeira))
 
     remaining = [p for p in paginas_list if p > 1]
     for page in tqdm(remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)):

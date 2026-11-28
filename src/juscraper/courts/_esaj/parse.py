@@ -133,7 +133,7 @@ def _total_declarado(soup: BeautifulSoup) -> int | None:
     return int(valor) if re.fullmatch(r"[0-9]+", valor) else None
 
 
-def cjsg_n_results(html_source: str, *, tribunal: str = "eSAJ") -> int:
+def cjsg_n_results(html_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
     """Extract the total number of results from a cjsg first-page HTML.
 
     Canonical implementation — used by all six eSAJ courts. Sibling of
@@ -159,8 +159,7 @@ def cjsg_n_results(html_source: str, *, tribunal: str = "eSAJ") -> int:
     Returns:
         Number of results (0 when the search returned no hits, >=1 otherwise).
     """
-    soup = BeautifulSoup(html_source, "html.parser")
-
+    soup = _sopa(html_source)  # a ``Tag`` recebida perde as linhas em :func:`contar_pelo_texto`
     _raise_page_error(soup)
     total = _total_declarado(soup)
     if total is not None:
@@ -169,7 +168,7 @@ def cjsg_n_results(html_source: str, *, tribunal: str = "eSAJ") -> int:
 
 
 def cjsg_n_pags(
-    html_source: str, *, resultados_por_pagina: int = CJSG_RESULTADOS_POR_PAGINA, tribunal: str = "eSAJ"
+    html_source: str | bytes | Tag, *, resultados_por_pagina: int = CJSG_RESULTADOS_POR_PAGINA, tribunal: str = "eSAJ"
 ) -> int:
     """Extract the total number of pages from a cjsg first-page HTML.
 
@@ -188,16 +187,14 @@ def cjsg_n_pags(
     Returns:
         Number of pages (0 when the search returned no hits, >=1 otherwise).
     """
-    n_results = cjsg_n_results(html_source, tribunal=tribunal)
-    if n_results == 0:
-        return 0
-    return paginas_da_busca(
-        n_results, cjsg_n_itens(html_source), resultados_por_pagina=resultados_por_pagina, tribunal=tribunal
-    )
+    soup = _sopa(html_source)
+    n_linhas = cjsg_n_itens(soup)  # antes da contagem, que pode tirar as linhas da sopa
+    n_results = cjsg_n_results(soup, tribunal=tribunal)
+    return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal)
 
 
 def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> int:
-    """Total de páginas de uma busca com resultados, conferido com as linhas da primeira página (cjsg e cjpg).
+    """Total de páginas da busca, conferido com as linhas da primeira página (cjsg e cjpg); ``0`` sem resultados.
 
     ``n_linhas`` é ``None`` quando a página não é de resultados.
 
@@ -208,6 +205,8 @@ def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pag
             não é ``resultados_por_pagina``, e a conta pediria páginas a mais
             (vazias) ou a menos (resultados perdidos).
     """
+    if n_results == 0:
+        return 0
     n_pags = resolve_total_pages(
         n_results, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal, n_linhas=n_linhas
     )
