@@ -67,7 +67,7 @@ from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_docume
 logger = logging.getLogger("juscraper._esaj.acordao")
 
 COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna que :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo` acrescenta."""
+"""Coluna que os downloads de acórdão em lote acrescentam, nas duas rotas (movimentação e ``cd_acordao``)."""
 
 _SEM_INFORMACOES = "Não existem informações disponíveis"
 

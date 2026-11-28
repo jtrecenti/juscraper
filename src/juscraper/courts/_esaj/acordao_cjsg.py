@@ -79,7 +79,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             EntradaInvalidaError: Código vazio ou que não é só dígitos. Herda
                 de ``ValueError``.
             DocumentoNaoPdfError: ``getArquivo.do`` respondeu sem ``%PDF``
-                (página "Arquivo não localizado", captcha ou login); nada é
+                (página "Arquivo não localizado", captcha ou desvio ao login); nada é
                 gravado.
 
         Returns:
