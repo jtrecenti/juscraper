@@ -58,15 +58,22 @@ from .download import (
 )
 from .linhas import (
     Conteudos,
+    colunas_download,
     linha_cpopg_vazia,
     linha_documentos,
     linha_processo,
     linha_sem_conteudo,
     ordenar_colunas,
     sem_arquivo,
+    tabela,
 )
 from .params import _to_query_params
 from .parse import (
+    COLUNAS_DOCUMENTO,
+    COLUNAS_MOVIMENTO,
+    COLUNAS_PARTE,
+    COLUNAS_PESQUISA,
+    COLUNAS_PROCESSO,
     _document_to_row,
     _iter_documents,
     build_documento_rows,
@@ -262,7 +269,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         buscar: Callable[..., Any],
         montar: Callable[[Any, str], list[dict[str, Any]]],
         linha_falha: Callable[[str], dict[str, Any]],
-    ) -> pd.DataFrame:
+    ) -> list[dict[str, Any]]:
         """Uma requisicao por CNJ; a que falha vira linha com ``motivo_falha``.
 
         ``montar`` transforma a resposta nas linhas do processo e
@@ -285,7 +292,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_antes_do_sso(erro_sso, falhas, _ITEM_CONSULTA)
             raise
         avisar_falhas(falhas, origem, _ITEM_CONSULTA)
-        return ordenar_colunas(rows)
+        return rows
 
     def _consultar_processo(
         self,
@@ -350,12 +357,15 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         cnjs = self._normalize_cnj_input(id_cnj)
         if isinstance(id_cnj, str):
             return fetch_processo_existe(self._request_with_retry, cnjs[0], base_url=self.BASE_URL)
-        return self._coletar_por_processo(
-            "PdpjScraper.existe",
-            cnjs,
-            fetch_processo_existe,
-            lambda existe, cnj: [{"processo": cnj, "existe": existe}],
-            lambda cnj: {"processo": cnj, "existe": None},
+        return ordenar_colunas(
+            self._coletar_por_processo(
+                "PdpjScraper.existe",
+                cnjs,
+                fetch_processo_existe,
+                lambda existe, cnj: [{"processo": cnj, "existe": existe}],
+                lambda cnj: {"processo": cnj, "existe": None},
+            ),
+            ("processo", "existe"),
         )
 
     def cpopg(self, id_cnj: str | list[str]) -> pd.DataFrame:
@@ -375,7 +385,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 uma linha com ``status_consulta`` igual a
                 :data:`juscraper.core.failures.STATUS_CONSULTA_FALHA` e o motivo.
                 O processo ausente do data lake (ver a classe) sai nessa linha,
-                com o motivo ``nao_encontrado``.
+                com o motivo ``nao_encontrado``. A lista vazia de CNJs devolve
+                DataFrame vazio com as colunas da linha encontrada.
 
         Raises:
             requests.HTTPError: No 401 (token ausente, expirado ou inválido),
@@ -397,16 +408,19 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             :class:`InputCnjPdpj` -- schema pydantic.
         """
         self._check_auth()
-        return self._coletar_por_processo(
-            "PdpjScraper.cpopg",
-            self._normalize_cnj_input(id_cnj),
-            fetch_processo_detalhes,
-            lambda detalhes, cnj: (
-                [build_processo_row(det, cnj) for det in detalhes]
-                if detalhes
-                else [linha_cpopg_vazia(cnj, "Nao encontrado")]
+        return ordenar_colunas(
+            self._coletar_por_processo(
+                "PdpjScraper.cpopg",
+                self._normalize_cnj_input(id_cnj),
+                fetch_processo_detalhes,
+                lambda detalhes, cnj: (
+                    [build_processo_row(det, cnj) for det in detalhes]
+                    if detalhes
+                    else [linha_cpopg_vazia(cnj, "Nao encontrado")]
+                ),
+                lambda cnj: linha_cpopg_vazia(cnj, STATUS_CONSULTA_FALHA),
             ),
-            lambda cnj: linha_cpopg_vazia(cnj, STATUS_CONSULTA_FALHA),
+            COLUNAS_PROCESSO,
         )
 
     def documentos(self, id_cnj: str | list[str]) -> pd.DataFrame:
@@ -422,7 +436,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com ``processo`` (CNJ pesquisado),
-                ``numero_processo`` e os metadados do documento.
+                ``numero_processo`` e os metadados do documento. Sem
+                documento, sai vazio com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -431,12 +446,15 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             >>> docs = pdpj.documentos("0000000-00.0000.0.00.0000")
         """
         self._check_auth()
-        return self._coletar_por_processo(
-            "PdpjScraper.documentos",
-            self._normalize_cnj_input(id_cnj),
-            fetch_processo_documentos,
-            build_documento_rows,
-            linha_documentos,
+        return ordenar_colunas(
+            self._coletar_por_processo(
+                "PdpjScraper.documentos",
+                self._normalize_cnj_input(id_cnj),
+                fetch_processo_documentos,
+                build_documento_rows,
+                linha_documentos,
+            ),
+            COLUNAS_DOCUMENTO,
         )
 
     def movimentos(self, id_cnj: str | list[str]) -> pd.DataFrame:
@@ -450,7 +468,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por movimento, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``sequencia``, ``data_hora``,
-                ``descricao`` e o tipo do movimento.
+                ``descricao`` e o tipo do movimento. Sem movimento, sai vazio
+                com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -459,12 +478,15 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             >>> movs = pdpj.movimentos("0000000-00.0000.0.00.0000")
         """
         self._check_auth()
-        return self._coletar_por_processo(
-            "PdpjScraper.movimentos",
-            self._normalize_cnj_input(id_cnj),
-            fetch_processo_movimentos,
-            build_movimento_rows,
-            linha_processo,
+        return ordenar_colunas(
+            self._coletar_por_processo(
+                "PdpjScraper.movimentos",
+                self._normalize_cnj_input(id_cnj),
+                fetch_processo_movimentos,
+                build_movimento_rows,
+                linha_processo,
+            ),
+            COLUNAS_MOVIMENTO,
         )
 
     def partes(self, id_cnj: str | list[str]) -> pd.DataFrame:
@@ -478,7 +500,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por parte, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``polo``, ``tipo_parte``, ``nome`` e o
-                documento principal da parte.
+                documento principal da parte. Sem parte, sai vazio com as
+                mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -487,12 +510,15 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             >>> partes = pdpj.partes("0000000-00.0000.0.00.0000")
         """
         self._check_auth()
-        return self._coletar_por_processo(
-            "PdpjScraper.partes",
-            self._normalize_cnj_input(id_cnj),
-            fetch_processo_partes,
-            build_parte_rows,
-            linha_processo,
+        return ordenar_colunas(
+            self._coletar_por_processo(
+                "PdpjScraper.partes",
+                self._normalize_cnj_input(id_cnj),
+                fetch_processo_partes,
+                build_parte_rows,
+                linha_processo,
+            ),
+            COLUNAS_PARTE,
         )
 
     def pesquisa(
@@ -561,7 +587,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             DataFrame com uma linha por processo retornado. A API responde 404
                 ("Não foram encontrados registros") a página seguinte a última com
                 dados e a busca sem resultado; o 404 encerra a coleta, e a busca
-                sem resultado devolve DataFrame vazio.
+                sem resultado devolve DataFrame vazio com as mesmas colunas.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado ou ``paginas`` tem tipo inválido.
@@ -605,7 +631,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         # parâmetro segue na querystring para não mudar a requisição de quem já
         # o passa, caso a API volte a aceitá-lo.
         base_params["maxElementsSize"] = inp.itens_por_pagina
-        return pd.DataFrame(self._paginar(base_params, inp.paginas_normalizadas))
+        rows = self._paginar(base_params, inp.paginas_normalizadas)
+        return tabela(rows, COLUNAS_PESQUISA)
 
     def _paginar(
         self,
@@ -778,7 +805,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             DataFrame com uma linha por documento. Inclui colunas
                 ``texto`` e ``binario`` (quando solicitados), ``None`` nos
-                documentos cujo download falhou, e ``motivo_falha``.
+                documentos cujo download falhou, e ``motivo_falha``. Sem
+                documento a baixar, sai vazio com as mesmas colunas.
 
         Raises:
             ValidationError: Quando ``base_df`` não é um DataFrame ou
@@ -837,7 +865,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         docs_df = self._coerce_to_documentos_df(base_df)
         if docs_df.empty:
-            return pd.DataFrame()
+            return pd.DataFrame(columns=colunas_download(docs_df.columns, conteudos))
 
         rows: list[dict[str, Any]] = []
         falhas: list[str] = []
@@ -853,7 +881,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_antes_do_sso(erro_sso, falhas, _ITEM_DOWNLOAD)
             raise
         avisar_falhas(falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD)
-        return pd.DataFrame(rows)
+        return tabela(rows, colunas_download(docs_df.columns, conteudos))
 
     def _download_process_documents(
         self,
@@ -937,10 +965,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         item de ``detalhes['tramitacoes']``, que precisamos achatar antes
         de baixar conteudo.
         """
-        if base_df.empty:
-            return pd.DataFrame()
         if "id_documento" in base_df.columns:
             return base_df
+        if base_df.empty:
+            return pd.DataFrame(columns=list(COLUNAS_DOCUMENTO))
         if "detalhes" not in base_df.columns:
             raise ValueError(
                 "base_df precisa ter coluna 'id_documento' (de PdpjScraper.documentos) "
@@ -956,4 +984,4 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 row = _document_to_row(document, cnj, detalhes.get("numeroProcesso"))
                 if row is not None:
                     rows.append(row)
-        return pd.DataFrame(rows)
+        return tabela(rows, COLUNAS_DOCUMENTO)
