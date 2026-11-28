@@ -44,7 +44,13 @@ def _extract_table_fields(container) -> dict:
     return fields
 
 
-def ids_dos_documentos(html: str) -> list[str] | None:
+def _documentos(soup: BeautifulSoup) -> list | None:
+    """Os documentos (``.container.align-self-center``) do painel ``.panel-document``; ``None`` sem o painel."""
+    panel = soup.select_one(".panel-document")
+    return None if panel is None else panel.select(".container.align-self-center")
+
+
+def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
     """O ``data-id`` de cada documento da página; ``None`` se ela não é a lista de resultados.
 
     A lista traz o painel ``.panel-document``; sem documentos, ela vale como
@@ -52,23 +58,17 @@ def ids_dos_documentos(html: str) -> list[str] | None:
     encontrado"), que o portal mostra também na página além do total.
     """
     soup = BeautifulSoup(html, "html.parser")
-    panel = soup.select_one(".panel-document")
-    if panel is None:
+    documentos = _documentos(soup)
+    if documentos is None:
         return None
-    ids = [_extract_uuid(container) for container in panel.select(".container.align-self-center")]
-    if not ids and soup.select_one("#message_result_empty") is None:
+    if not documentos and soup.select_one("#message_result_empty") is None:
         return None
-    return ids
+    return tuple(_extract_uuid(container) for container in documentos)
 
 
 def _parse_single_page(html: str) -> list[dict]:
     """Parse a single page of TJTO results into a list of dicts."""
-    soup = BeautifulSoup(html, "html.parser")
-    panel = soup.select_one(".panel-document")
-    if not panel:
-        return []
-
-    containers = panel.select(".container.align-self-center")
+    containers = _documentos(BeautifulSoup(html, "html.parser")) or []
     results = []
     for container in containers:
         fields = _extract_table_fields(container)

@@ -8,11 +8,11 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 import requests
 
-from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     PaginaEsperada,
@@ -25,7 +25,13 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
 )
 
-from .parse import cjsg_parse, levantar_se_muitos_resultados, levantar_se_sem_lista, listas_da_busca_categorizada
+from .parse import (
+    INICIO_DO_ACORDAO,
+    cjsg_parse,
+    levantar_se_muitos_resultados,
+    levantar_se_sem_lista,
+    listas_da_busca_categorizada,
+)
 
 logger = logging.getLogger("juscraper.tjmg")
 
@@ -44,7 +50,6 @@ RESULTS_PER_PAGE = 10
 
 _TOTAL_RE = re.compile(r"totalLinhas=(\d+)")
 _MUITOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
-_ACORDAO = '<div class="caixa_processo"'
 # O aviso de nenhum resultado, no lugar da lista: "Nenhum Espelho do Acórdão foi encontrado".
 _AVISO_VAZIO_RE = re.compile(r'<p class="aviso">\s*Nenhum Espelho do Ac', re.IGNORECASE)
 # Posição de cada acórdão na busca, no link dele ("numeroRegistro=11").
@@ -61,7 +66,7 @@ _FORMULARIO = PaginaEsperada(
 
 def _n_acordaos(html: str) -> int | None:
     """Acórdãos da página: ``0`` no aviso de nenhum resultado, ``None`` se ela não é a lista."""
-    n = html.count(_ACORDAO)
+    n = html.count(INICIO_DO_ACORDAO)
     if n:
         return n
     return 0 if _AVISO_VAZIO_RE.search(html) else None
@@ -259,24 +264,14 @@ def _contagem(primeira: str, linhas_por_pagina: int) -> tuple[int, int]:
     Raises:
         PaginaInesperadaError: A página não é a lista (:data:`_LISTA`), traz
             acórdãos sem o total (``totalLinhas``) ou mais acórdãos que ele.
-            Antes, o total ausente valia 0, e a lista saía como busca vazia.
     """
     exigir_pagina(primeira, _LISTA, pagina=1, url=SEARCH_URL)
     n_linhas = _n_acordaos(primeira)
     total = _extract_total(primeira)
-    if total is None:
-        if n_linhas:
-            raise PaginaInesperadaError(
-                f"TJMG: a página 1 traz {n_linhas} acórdão(s), mas não o total da busca (totalLinhas); "
-                "o total de páginas não pode ser determinado sem estimar.",
-                tribunal="TJMG",
-                etapa="contagem",
-                pagina=1,
-                url=SEARCH_URL,
-            )
+    if total is None and not n_linhas:
         total = 0  # o aviso de nenhum resultado
     n_pags = resolve_total_pages(total, resultados_por_pagina=linhas_por_pagina, tribunal="TJMG", n_linhas=n_linhas)
-    return total, n_pags
+    return cast("int", total), n_pags  # ``total`` ``None`` levanta em ``resolve_total_pages``
 
 
 def cjsg_download(

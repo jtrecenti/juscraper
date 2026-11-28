@@ -449,7 +449,8 @@ def _datatables_with_pages(html: str, soup: BeautifulSoup) -> list[tuple[str, in
 # (``formPesquisa:j_idt155:dataTablePesquisa2:10:j_idt222``), na página 1 e nas
 # respostas parciais.
 _LINHA_RE = re.compile(rf'id="formPesquisa:[\w-]+:({_ACORDAOS}|{_MONOCRATICAS}):(\d+):')
-_RESULTADO_RE = re.compile(r'<div id="resultados\d+"')
+# Como o parser, que lê os ``div`` cujo id começa com ``resultados``.
+_RESULTADO_RE = re.compile(r'<div id="resultados')
 
 
 def _n_resultados(html: str) -> int:

@@ -43,11 +43,6 @@ def _parse_date(raw: Any):
     return None
 
 
-def has_results(html: str) -> bool:
-    """Indica se a pagina traz ao menos um bloco de resultado."""
-    return _RESULT_OPEN_RE.search(html) is not None
-
-
 def n_resultados(html: str) -> int | None:
     """Blocos de resultado da página; ``None`` quando ela não é a página da busca.
 

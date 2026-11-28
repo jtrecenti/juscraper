@@ -70,7 +70,7 @@ def test_pagina_1_com_acordaos_sem_o_total_levanta(mocker):
     assert "totalLinhas" not in corpo
     _add_search(corpo, "1")
 
-    with pytest.raises(PaginaInesperadaError, match="não o total da busca"):
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem de resultados"):
         jus.scraper("tjmg").cjsg("dano moral", paginas=1)
 
 

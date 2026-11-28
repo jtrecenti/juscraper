@@ -22,6 +22,11 @@ RESULTS_PER_PAGE = 20
 NO_RESULTS_MESSAGE = "Nenhum resultado encontrado."
 
 
+def _busca_vazia(data: dict) -> bool:
+    """Diz se o envelope é o de busca sem resultados (``status`` ``ERRO`` com :data:`NO_RESULTS_MESSAGE`)."""
+    return data.get("status") == "ERRO" and (data.get("mensagem") or "").strip() == NO_RESULTS_MESSAGE
+
+
 def _raise_for_error_envelope(data: dict) -> None:
     """Levanta exceção se a resposta do Tucujuris for um envelope de erro.
 
@@ -31,11 +36,9 @@ def _raise_for_error_envelope(data: dict) -> None:
     resultados" (ver issue #279). ``"Nenhum resultado encontrado."`` é a única
     mensagem ``ERRO`` que representa sucesso (zero hits) e passa batido.
     """
-    if data.get("status") != "ERRO":
+    if data.get("status") != "ERRO" or _busca_vazia(data):
         return
     mensagem = (data.get("mensagem") or "").strip()
-    if mensagem == NO_RESULTS_MESSAGE:
-        return
     detalhe = data.get("detalhe")
     if "verificação de segurança" in mensagem.lower():
         raise TJAPSecurityCheckError(mensagem, detalhe)
@@ -93,8 +96,7 @@ def _n_itens(data: object) -> int | None:
         return None
     if isinstance(data.get("dados"), list):
         return len(data["dados"])
-    vazia = data.get("status") == "ERRO" and (data.get("mensagem") or "").strip() == NO_RESULTS_MESSAGE
-    return 0 if vazia else None
+    return 0 if _busca_vazia(data) else None
 
 
 def _ids(data: dict) -> list:

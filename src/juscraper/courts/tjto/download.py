@@ -1,6 +1,7 @@
 """
 Downloads raw pages from the TJTO jurisprudence search.
 """
+import functools
 import re
 from typing import Any
 
@@ -45,14 +46,18 @@ _RESULTADOS = PaginaEsperada(
 )
 
 
+# ``n_itens`` e ``chaves`` leem a mesma página em seguida: um parse só para os dois.
+_ids_da_pagina = functools.lru_cache(maxsize=1)(ids_dos_documentos)
+
+
 def _n_documentos(html: str) -> int | None:
     """Documentos da página: ``0`` no aviso de nenhum documento, ``None`` se ela não é a lista."""
-    ids = ids_dos_documentos(html)
+    ids = _ids_da_pagina(html)
     return None if ids is None else len(ids)
 
 
-def _ids(html: str) -> list[str]:
-    return ids_dos_documentos(html) or []
+def _ids(html: str) -> tuple[str, ...]:
+    return _ids_da_pagina(html) or ()
 
 
 _NUM_ABA_RE = re.compile(r"\(([\d.]+)\)")

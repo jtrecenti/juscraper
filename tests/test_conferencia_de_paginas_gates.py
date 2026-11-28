@@ -82,8 +82,9 @@ EXCECOES_N_ITENS = {
     ),
     "courts/trf3/cjsg_download.py": (
         1,
-        "conferência própria em buscar: uma ConferenciaDePaginas da busca, com o total de documentos "
-        "(n_resultados, que o laço comum não recebe), as chaves e a URL de cada página na mensagem",
+        "conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
+        "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
+        "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem",
     ),
     "aggregators/comunica_cnj/client.py": (1, "pendente: sessão de adoção 7 (agregadores)"),
 }

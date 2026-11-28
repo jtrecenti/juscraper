@@ -41,7 +41,7 @@ from ...utils.pagination import (
     maior_pagina,
 )
 from ._tls import montar_tls_navegador, tls_navegador_disponivel
-from .cjsg_parse import SELETOR_DOCUMENTO
+from .cjsg_parse import SELETOR_DOCUMENTO, _texto
 from .cjsg_schemas import InputCJSGTRF3
 from .download import guarda_akamai
 
@@ -443,11 +443,6 @@ def _check_lista(html: str, url: str, *, pagina: int = 1) -> list[Tag]:
     return documentos
 
 
-def _texto(documento: Tag, seletor: str) -> str | None:
-    elemento = documento.select_one(seletor)
-    return elemento.get_text(strip=True) if elemento else None
-
-
 def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
     """``(processo, contador "i/TOTAL)")`` de cada documento, para a conferência de repetição.
 
@@ -457,7 +452,8 @@ def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
     passarem por repetidas.
     """
     chaves = [
-        (_texto(documento, "div.processo > span.info"), _texto(documento, ".contagem")) for documento in documentos
+        (_texto(documento.select_one("div.processo > span.info")), _texto(documento.select_one(".contagem")))
+        for documento in documentos
     ]
     return [chave for chave in chaves if chave != (None, None)]
 
