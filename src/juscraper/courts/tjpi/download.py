@@ -13,6 +13,8 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
 )
 
+from .parse import cjsg_parse_manager
+
 BASE_URL = "https://jurisprudencia.tjpi.jus.br/jurisprudences/search"
 RESULTS_PER_PAGE = 25
 
@@ -159,4 +161,6 @@ def cjsg_download_manager(
         resp.encoding = "utf-8"
         return resp.text
 
-    return baixar_paginas_pedidas(paginas, _get_page, _get_total_pages, tribunal="TJPI", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas, _get_page, _get_total_pages, tribunal="TJPI", ler_parcial=cjsg_parse_manager, sleep_time=sleep_time
+    )

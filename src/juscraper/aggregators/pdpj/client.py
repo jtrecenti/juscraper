@@ -18,6 +18,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
+from ...core.exceptions import ColetaParcialError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
@@ -206,6 +207,25 @@ def _linha_documentos(cnj: str) -> dict[str, Any]:
     return {"processo": cnj, "id_documento": None}
 
 
+def _levantar_parcial(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
+    """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
+
+    Sem linhas, volta sem levantar, e quem chamou relança ``exc``. O cursor não
+    conhece o total, e a página que falhou pode ser de passagem: a mensagem diz
+    só de onde faltam as pedidas.
+
+    Raises:
+        ColetaParcialError: Com ``rows``, que vão no ``resultado``.
+    """
+    if rows:
+        raise ColetaParcialError(
+            f"PDPJ: a página {pagina} da pesquisa falhou ({exc!r}), e a busca parou. As {len(rows)} linha(s) "
+            f"lidas antes estão no atributo .resultado do erro; faltam as pedidas da {pagina} em diante.",
+            resultado=pd.DataFrame(rows),
+            falhas=[(None, None, exc)],
+        ) from exc
+
+
 class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     """Raspador para a API DATALAKE - Processos do PDPJ.
 
@@ -228,7 +248,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     duas requisicoes, e nao as seis tentativas do perfil. O 401
     e a falha do SSO ao renovar o token (``ErroSsoPdpj``) interrompem a
     coleta. Metodos sem linha por item (:meth:`existe` com
-    ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro.
+    ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro (na :meth:`pesquisa`,
+    depois de pagina pedida ja lida, no ``__cause__`` de um ``ColetaParcialError``).
 
     As requisicoes usam os perfis ``"listagem"`` e ``"documento"`` de
     :class:`~juscraper.core.http.RequestPolicy`, ajustaveis no construtor com
@@ -591,12 +612,16 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido e passado ou ``paginas`` tem tipo invalido.
             ValidationError: Quando ``paginas`` (pagina < 1, vazia, ``range`` descendente) ou um filtro e invalido.
-            requests.HTTPError: Quando a requisicao de qualquer pagina falha, com status diferente de 404.
-                Pagina nao vira linha de falha, e devolver as paginas anteriores truncaria o resultado sem aviso.
-            RetryExhaustedError: Quando a requisicao de qualquer pagina falha.
-            requests.Timeout: Quando a requisicao de qualquer pagina falha.
-            requests.ConnectionError: Quando a requisicao de qualquer pagina falha.
-            InvalidJSONResponseError: Quando alguma pagina responde sem JSON valido.
+            ColetaParcialError: Quando uma pagina falha depois de linhas lidas: ``resultado`` traz
+                essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
+                pagina (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as paginas.
+                Antes de alguma linha lida, as falhas abaixo sobem como vieram.
+            requests.HTTPError: Quando a requisicao falha com status diferente de 404.
+            RetryExhaustedError: Quando a requisicao falha depois das tentativas.
+            requests.Timeout: Quando a requisicao estoura o prazo.
+            requests.ConnectionError: Quando a conexao falha.
+            InvalidJSONResponseError: Quando uma pagina vem sem JSON valido.
+            ErroSsoPdpj: Quando o SSO recusa ou nao renova o token.
 
         See Also:
             :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
@@ -632,12 +657,20 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ("Não foram encontrados registros"), e a página 1 da busca sem resultado
         também: os dois encerram a coleta com o que já foi lido. Outro status
         de erro levanta.
+
+        Raises:
+            ColetaParcialError: Quando uma página falha depois de linhas lidas
+                (ver :meth:`pesquisa`).
         """
         rows: list[dict[str, Any]] = []
         pagina = 1
         search_after: list[Any] | None = None
         while True:
-            lida = self._pagina_da_pesquisa(base_params, search_after)
+            try:
+                lida = self._pagina_da_pesquisa(base_params, search_after)
+            except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+                _levantar_parcial(rows, pagina, exc)
+                raise
             if lida is None:
                 return rows
             page_rows, search_after = lida

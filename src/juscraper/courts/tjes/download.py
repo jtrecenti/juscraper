@@ -4,6 +4,7 @@ from typing import Final, get_args
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import baixar_paginas_pedidas
 
+from .parse import cjsg_parse
 from .schemas import CoreCJSG
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
@@ -119,4 +120,6 @@ def cjsg_download(
         total_pages: int = first.get("total_pages") or 1
         return total_pages
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJES", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas, _get_page, _n_pags, tribunal="TJES", ler_parcial=cjsg_parse, sleep_time=sleep_time
+    )

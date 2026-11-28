@@ -19,12 +19,15 @@ import logging
 from collections.abc import Callable
 from functools import partial
 from typing import cast
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
+import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download as tjba_download
 from juscraper.courts.tjes import download as tjes_download
 from juscraper.courts.tjpa import download as tjpa_download
@@ -199,6 +202,48 @@ def test_pausa_entre_as_paginas_e_o_sleep_time_do_construtor(tribunal, mocker):
     jus.scraper(tribunal, sleep_time=0.25).cjsg_download("dano moral", paginas=[2, 3])
 
     assert sleep.call_args_list == [mocker.call(0.25)]
+
+
+# Por portal: o registro das respostas normais, com várias páginas (TJBA, TJPB e
+# TJRO registram em ``PORTAIS`` a resposta além do total).
+REGISTRO_NORMAL: dict[str, Callable[[], None]] = {
+    tribunal: partial(_registrar_busca, tribunal) if tribunal in MODULOS_COM_TETO else registrar
+    for tribunal, (registrar, _, _) in PORTAIS.items()
+}
+
+
+def _registrar_com_falha(tribunal: str, pagina_que_falha: int) -> None:
+    """Registra a busca do portal com a ``pagina_que_falha`` respondendo 500."""
+    pagina_de = PORTAIS[tribunal][1]
+    add_callback = responses.add_callback
+
+    def com_falha(metodo, url, callback, **kwargs):
+        def responder(request):
+            return (500, {}, "") if pagina_de(request) == pagina_que_falha else callback(request)
+
+        add_callback(metodo, url, callback=responder, **kwargs)
+
+    with patch.object(responses, "add_callback", com_falha):
+        REGISTRO_NORMAL[tribunal]()
+
+
+@pytest.mark.parametrize("tribunal", list(PORTAIS))
+@responses.activate
+def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribunal, mocker):
+    """Antes, a falha da página 3 descartava a página 2 já baixada; só TJMG, TJPR, TJRS e TJTO a guardavam."""
+    mocker.patch("time.sleep")
+    _registrar_com_falha(tribunal, 3)
+    scraper = jus.scraper(tribunal)
+
+    with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
+        scraper.cjsg("dano moral", paginas=[2, 3, 4])
+
+    assert erro.value.__cause__ is not None
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    assert "faltam as páginas [3, 4]" in str(erro.value)
+    so_a_2 = scraper.cjsg("dano moral", paginas=[2])
+    assert not so_a_2.empty
+    pd.testing.assert_frame_equal(erro.value.resultado, so_a_2)
 
 
 @responses.activate

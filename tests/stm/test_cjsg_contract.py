@@ -11,7 +11,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_n_resultados
 from juscraper.courts.stm.parse import COLUNAS
 from tests._helpers import load_sample, params_enviados
@@ -93,8 +93,12 @@ def test_cjsg_pagina_seguinte_sem_documentos_levanta(mocker):
     _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
     _add_page('"corrupção ativa"', 2, "no_results.html")
 
-    with pytest.raises(ValueError, match="página 2 da busca veio sem o contador"):
+    with pytest.raises(ColetaParcialError, match="a página 2 falhou") as parcial:
         jus.scraper("stm").cjsg('"corrupção ativa"')
+
+    assert isinstance(parcial.value.__cause__, ValueError)
+    assert "página 2 da busca veio sem o contador" in str(parcial.value.__cause__)
+    assert len(parcial.value.resultado) == 100
 
 
 @responses.activate

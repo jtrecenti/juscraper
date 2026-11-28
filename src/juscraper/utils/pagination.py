@@ -655,10 +655,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     contar_paginas: Callable[[_Pagina], int],
     *,
     tribunal: str,
+    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
     sleep_time: float = 0.0,
     teto: int | None = None,
     pagina_1: _Pagina | None = None,
-    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame] | None = None,
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,
     n_itens: Callable[[_Pagina], int | None] | None = None,
     chaves: Callable[[_Pagina], Iterable[Hashable]] | None = None,
@@ -678,8 +678,8 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     :meth:`ConferenciaDePaginas.conferir` logo depois de chegar (a primeira,
     antes de qualquer outra requisição): a que não é de resultados, a que vem
     sem item dentro do total e, com ``chaves``, a que repete outra levantam,
-    em vez de virar coleta menor sem erro. Com ``ler_parcial``, a página
-    reprovada depois da primeira é uma falha como a de ``buscar``.
+    em vez de virar coleta menor sem erro. A página reprovada depois da
+    primeira é uma falha como a de ``buscar`` (``ler_parcial``).
 
     Args:
         paginas: A seleção; ``None`` baixa todas.
@@ -688,6 +688,12 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             requisição; levanta quando a contagem falta
             (:func:`resolve_total_pages`).
         tribunal: Sigla, para o log, a barra de progresso e as mensagens.
+        ler_parcial: Lê as páginas baixadas no DataFrame que o raspador
+            devolveria com elas. A falha de ``buscar`` depois de alguma página
+            pedida já baixada levanta
+            :class:`~juscraper.core.exceptions.ColetaParcialError` com esse
+            DataFrame: o trabalho feito não se perde. Obrigatório, para que
+            nenhum portal novo fique sem a coleta parcial.
         sleep_time: Segundos de espera antes de cada requisição depois da primeira.
         teto: A última página que o portal entrega. A página pedida além dela
             levanta ``ValueError`` antes de qualquer requisição
@@ -697,10 +703,6 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             TJMG, TJPE, TJRJ, TJRR e TRF3). O total é lido nela, e ``buscar``
             só é chamado para as demais páginas pedidas dentro do total: a
             menor pedida, se passa do total, vai para o log sem requisição.
-        ler_parcial: Lê as páginas baixadas num DataFrame. Com ele, a falha de
-            ``buscar`` depois de alguma página pedida já baixada levanta
-            :class:`~juscraper.core.exceptions.ColetaParcialError`. Sem ele,
-            ou sem página pedida baixada, a falha sobe como veio.
         mensagem_parcial: ``mensagem_parcial(faltando, n_baixadas, exc)``, o
             texto do ``ColetaParcialError``; o padrão é
             :func:`mensagem_de_coleta_parcial`.
@@ -710,14 +712,14 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         itens: O que ``n_itens`` conta, para a mensagem.
 
     Raises:
-        ColetaParcialError: Com ``ler_parcial``, quando uma página falha depois
-            de outra pedida já baixada. ``resultado`` traz as baixadas, lidas
+        ColetaParcialError: Quando uma página falha depois de outra pedida já
+            baixada. ``resultado`` traz as baixadas, lidas
             por ``ler_parcial`` na ordem pedida (a da primeira requisição, se
             ela vinha depois da que falhou, entra no fim); ``falhas`` tem um
             item ``(None, None, exc)``; ``__cause__`` é a falha.
         ValueError: Com ``teto``, quando a maior página pedida passa dele.
-        Exception: A falha de ``buscar``, como veio, na primeira requisição,
-            sem ``ler_parcial`` ou sem página pedida baixada.
+        Exception: A falha de ``buscar``, como veio, na primeira requisição
+            ou sem página pedida baixada.
         PaginaInesperadaError: Com ``n_itens``, nos casos de
             :meth:`ConferenciaDePaginas.conferir`.
         TypeError: ``chaves`` sem ``n_itens``.
@@ -762,7 +764,7 @@ class _Parcial(Generic[_Pagina]):
     """A coleta parcial de :func:`baixar_paginas_pedidas`: a página da primeira requisição e os ganchos."""
 
     mensagem: Callable[[list[int], int, Exception], str]
-    ler: Callable[[list[_Pagina]], pd.DataFrame] | None
+    ler: Callable[[list[_Pagina]], pd.DataFrame]
     inicial: int
     first: _Pagina
 
@@ -770,15 +772,28 @@ class _Parcial(Generic[_Pagina]):
         """Levanta o ``ColetaParcialError`` da falha da página ``restantes[0]``, se houver o que guardar.
 
         A página da primeira requisição, se ainda viria em ``restantes``, entra
-        no fim das baixadas e sai das que faltam. Sem ``ler`` ou sem página
-        baixada, volta sem levantar, e quem chamou relança ``exc``.
+        no fim das baixadas e sai das que faltam. Sem página baixada, ou
+        quando ``ler`` falha ao ler as baixadas, volta sem levantar, e quem
+        chamou relança ``exc`` (no segundo caso, com uma nota da falha da
+        leitura): a falha da página não fica escondida atrás da do parse.
+
+        Raises:
+            ColetaParcialError: Com alguma página baixada, lida por ``ler``.
         """
         baixadas = [*resultados, self.first] if self.inicial in restantes else resultados
-        if self.ler is None or not baixadas:
+        if not baixadas:
+            return
+        try:
+            resultado = self.ler(baixadas)
+        except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
+            exc.add_note(
+                f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas ({erro_de_leitura!r}); "
+                "o resultado parcial se perdeu."
+            )
             return
         faltando = [pagina for pagina in restantes if pagina != self.inicial]
         mensagem = self.mensagem(faltando, len(baixadas), exc)
-        raise ColetaParcialError(mensagem, resultado=self.ler(baixadas), falhas=[(None, None, exc)]) from exc
+        raise ColetaParcialError(mensagem, resultado=resultado, falhas=[(None, None, exc)]) from exc
 
 
 def descrever_paginas(paginas: Sequence[int]) -> str:
