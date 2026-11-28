@@ -25,7 +25,7 @@ def _validar_incluir_corte_idh(valor: object) -> None:
 
 
 class TJPRScraper(HTTPScraper):
-    """Scraper for the Court of Justice of Paraná."""
+    """Raspador do Tribunal de Justiça do Paraná."""
 
     USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -37,15 +37,17 @@ class TJPRScraper(HTTPScraper):
         "ementa": RequestPolicy(timeout=30),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         """Cria o raspador do TJPR.
 
         Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
             politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca) e
                 ``"ementa"`` (ementa completa), por exemplo
                 ``{"cjsg": {"timeout": 120}}``.
         """
-        super().__init__("TJPR", politica=politica)
+        super().__init__("TJPR", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
         """TJPR's portal applies User-Agent gating — keep the Chrome UA."""
@@ -61,34 +63,28 @@ class TJPRScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         **kwargs,
     ) -> list:
-        """Downloads raw results from the TJPR jurisprudence search (multiple pages).
+        """Baixa as páginas brutas da busca de jurisprudência do TJPR.
 
-        Returns a list of HTMLs (one per page).
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
-        Args:
-            pesquisa: Search term. ``termo`` is accepted as deprecated alias.
-            paginas: Pages to download (1-based).
-                int: paginas=3 downloads pages 1-3.
-                range: range(1, 4) downloads pages 1-3.
-                None: downloads all available pages.
-            data_julgamento_inicio: Início do intervalo
-                de julgamento, nos formatos aceitos por :meth:`cjsg`.
-            data_julgamento_fim: Fim do intervalo de
-                julgamento.
-            data_publicacao_inicio: Início do intervalo
-                de publicação.
-            data_publicacao_fim: Fim do intervalo de
-                publicação.
-            **kwargs: Aliases deprecados de :meth:`cjsg`.
+        Returns:
+            Os HTMLs das páginas baixadas, um por página, que
+                :meth:`cjsg_parse` lê.
 
         Raises:
             TypeError: Com ``incluir_corte_idh``, que não muda o download: as
                 páginas brutas sempre trazem as linhas da Corte IDH. Para
                 mantê-las, passe ``incluir_corte_idh=True`` a :meth:`cjsg_parse`.
-            ValueError: Com ``paginas=None``, quando a primeira página não
+            ValueError: Quando a primeira página baixada (a menor pedida) não
                 permite fixar o total de páginas; os casos estão em
                 :func:`juscraper.courts.tjpr.download.extract_total_pages`. O
                 scraper levanta depois da primeira página, em vez de estimar.
+            PaginaInesperadaError: A resposta não é a página de resultados
+                (a da intranet, uma página de erro), ou uma página dentro do
+                total vem sem linhas ou repete outra. Subclasse de
+                ``ValueError``; com outra página já baixada, vem dentro do
+                ``ColetaParcialError``, como a falha HTTP.
             ColetaParcialError: Uma página falhou depois de outras já
                 baixadas, como em :meth:`cjsg`; ``resultado`` traz as
                 baixadas já lidas, em DataFrame, sem as linhas da Corte IDH
@@ -144,6 +140,7 @@ class TJPRScraper(HTTPScraper):
             data_publicacao_inicio=inp.data_publicacao_inicio,
             data_publicacao_fim=inp.data_publicacao_fim,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             # Sem ``request_fn``: a leitura do parcial não faz requisição.
             ler_parcial=lambda paginas: cjsg_parse(paginas, inp.pesquisa, incluir_corte_idh=incluir_corte_idh),
         )
@@ -156,9 +153,7 @@ class TJPRScraper(HTTPScraper):
         *,
         incluir_corte_idh: bool = False,
     ) -> pd.DataFrame:
-        """Extracts relevant data from the HTMLs returned by TJPR.
-
-        Returns a DataFrame with the decisions.
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
             resultados_brutos: HTMLs devolvidos por :meth:`cjsg_download`.
@@ -168,6 +163,9 @@ class TJPRScraper(HTTPScraper):
                 ementas também vêm completas.
             incluir_corte_idh: Mantém os precedentes da Corte IDH que o
                 portal mistura à tabela, como em :meth:`cjsg`. Default ``False``.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
 
         Raises:
             TypeError: Quando ``incluir_corte_idh`` não é ``bool``.
@@ -192,9 +190,7 @@ class TJPRScraper(HTTPScraper):
         incluir_corte_idh: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Searches for TJPR jurisprudence in a simplified way (download + parse).
-
-        Returns a ready-to-analyze DataFrame.
+        """Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.
 
         O portal mistura à tabela até 10 precedentes da Corte Interamericana de
         Direitos Humanos (Corte IDH) por página. Por padrão eles ficam de fora:
@@ -225,20 +221,21 @@ class TJPRScraper(HTTPScraper):
             **kwargs: Só os aliases deprecados abaixo; os filtros aceitos são
                 os parâmetros explícitos, campos de :class:`InputCJSGTJPR`.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do
-        pydantic):
-
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos, ou
                 quando ``incluir_corte_idh`` não é ``bool``.
             ValidationError: Para os demais erros de validação do schema.
-            ValueError: Com ``paginas=None``, quando a primeira página não
+            ValueError: Quando a primeira página baixada (a menor pedida) não
                 permite fixar o total de páginas; ver :meth:`cjsg_download`.
+            PaginaInesperadaError: Uma resposta não é a página de resultados,
+                ou uma página dentro do total vem sem linhas ou repete outra;
+                ver :meth:`cjsg_download`.
             ColetaParcialError: Uma página falhou (prazo estourado, erro HTTP
                 depois das tentativas) quando outras já tinham sido baixadas.
                 A busca para ali: ``resultado`` traz as páginas anteriores, já
@@ -281,9 +278,17 @@ class TJPRScraper(HTTPScraper):
         return self.cjsg_parse(brutos, pesquisa_resolved, incluir_corte_idh=incluir_corte_idh)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: Primeiro grau case consultation not implemented for TJPR."""
+        """Consulta processual de primeiro grau: não implementada para o TJPR.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJPR.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: Segundo grau case consultation not implemented for TJPR."""
+        """Consulta processual de segundo grau: não implementada para o TJPR.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2º grau não implementada para TJPR.")

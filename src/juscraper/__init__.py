@@ -1,11 +1,9 @@
-"""
-juscraper
-~~~~~~~~~
-Public interface: jus.scraper(<sigla>, **kwargs)
+"""Interface pública do juscraper: ``jus.scraper(<sigla>, **kwargs)``.
 
-The real implementation of each scraper is in:
-- juscraper.courts.<sigla_tribunal>.client.TJ<sigla_tribunal>Scraper
-- juscraper.aggregators.<sigla_agregador>.client.<Nome>Scraper
+A implementação de cada raspador fica em:
+
+- ``juscraper.courts.<sigla_tribunal>.client.<SIGLA>Scraper``
+- ``juscraper.aggregators.<sigla_agregador>.client.<Nome>Scraper``
 """
 from __future__ import annotations
 
@@ -252,8 +250,23 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any: ...  # noqa: ANN401
 
 
 def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
-    """
-    Factory that returns the correct scraper.
+    """Devolve o raspador do tribunal ou agregador indicado pela sigla.
+
+    Args:
+        sigla: Sigla do tribunal ou agregador, como ``"tjsp"`` ou ``"datajud"``;
+            maiúsculas e minúsculas são equivalentes.
+        *args: Repassados ao construtor do raspador.
+        **kwargs: Repassados ao construtor do raspador, como ``politica``;
+            os aceitos variam de raspador para raspador.
+
+    Returns:
+        Uma instância do raspador da sigla, como
+            :class:`~juscraper.courts.tjsp.client.TJSPScraper` para ``"tjsp"``.
+
+    Raises:
+        ValueError: Quando a sigla não corresponde a nenhum raspador.
+        TypeError: Quando o construtor do raspador não aceita um dos
+            argumentos repassados.
 
     Examples: Exemplo
         >>> import juscraper as jus

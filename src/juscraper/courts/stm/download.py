@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
 import requests
@@ -12,11 +12,13 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
+    Paginas,
     baixar_paginas_pedidas,
     extract_count_with_cascade,
-    menor_pagina,
     resolve_total_pages,
 )
+
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
 # O portal oferece 25, 50 e 100 documentos por página; 100 reduz os pedidos.
@@ -193,6 +195,27 @@ def cjsg_n_resultados(html: str) -> int | None:
     )
 
 
+# Cada documento é um ``div.panel`` com ``data-id="numero_processo"`` (a regra
+# de ``cjsg_parse``) e o id do documento em ``data-id="id"``.
+_DOCUMENTO = 'data-id="numero_processo"'
+_DOCUMENTO_ID = re.compile(r'<span data-id="id"[^>]*>\s*([^<\s]+)\s*<')
+
+
+def cjsg_n_documentos(html: str) -> int | None:
+    """Documentos de uma página do STM; ``None`` quando ela não traz o contador nem o aviso de busca vazia.
+
+    Conta no HTML bruto, sem parsear a página, que passa de 1 MB.
+    """
+    if cjsg_n_resultados(html) is None:
+        return None
+    return html.count(_DOCUMENTO)
+
+
+def cjsg_ids_dos_documentos(html: str) -> list[str]:
+    """Os ids dos documentos de uma página, na ordem."""
+    return _DOCUMENTO_ID.findall(html)
+
+
 def cjsg_n_pags(html: str) -> int:
     """Lê o total de páginas de uma página de resultados do STM.
 
@@ -205,7 +228,7 @@ def cjsg_n_pags(html: str) -> int:
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas: Iterable[int] | None = None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -219,15 +242,15 @@ def cjsg_download_manager(
     Raises:
         BotChallengeBlockedError: Quando o WAF recusa a requisição.
         ValueError: Quando há filtro de data e o termo não cabe na consulta
-            avançada (ver :func:`montar_consulta_avancada`); quando a primeira página pedida não traz o contador de
-            documentos nem o aviso de busca vazia, ou quando uma das seguintes
-            vem sem documentos.
+            avançada (ver :func:`montar_consulta_avancada`).
+        PaginaInesperadaError: Quando a primeira página pedida não traz o
+            contador de documentos nem o aviso de busca vazia, ou quando uma
+            página dentro do total vem sem documento ou com os documentos de
+            outra. Herda de ``ValueError``.
 
     Returns:
         O HTML de cada página, na ordem pedida.
     """
-    primeira = menor_pagina(paginas)
-
     def buscar(pagina: int) -> str:
         resp = request_fn(
             "GET",
@@ -237,11 +260,17 @@ def cjsg_download_manager(
             on_response=conferir_bloqueio,
         )
         resp.encoding = "utf-8"
-        html = resp.text
-        # ``primeira`` é conferida por ``cjsg_n_pags``. As demais só são
-        # pedidas dentro do total: sem contador, não são de resultados.
-        if pagina != primeira and not cjsg_n_resultados(html):
-            raise ValueError(f"STM: a página {pagina} da busca veio sem o contador de documentos.")
-        return html
+        return resp.text
 
-    return baixar_paginas_pedidas(paginas, buscar, cjsg_n_pags, tribunal="STM", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        buscar,
+        cjsg_n_pags,
+        tribunal="STM",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        n_itens=cjsg_n_documentos,
+        chaves=cjsg_ids_dos_documentos,
+        itens="documentos",
+        contar_resultados=cjsg_n_resultados,
+    )

@@ -17,7 +17,7 @@ from .schemas import InputCJSGTJBA, OrdenadoPor
 
 
 class TJBAScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Estado da Bahia."""
+    """Raspador do Tribunal de Justiça do Estado da Bahia."""
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
@@ -25,15 +25,23 @@ class TJBAScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=60),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJBA", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+        super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first-instance case consultation not implemented for TJBA."""
+        """Consulta processual de primeiro grau: não implementada para o TJBA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJBA.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second-instance case consultation not implemented for TJBA."""
+        """Consulta processual de segundo grau: não implementada para o TJBA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJBA.")
 
     def cjsg_download(
@@ -57,8 +65,8 @@ class TJBAScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista dos dicionários brutos da resposta GraphQL, um por página.
@@ -115,6 +123,7 @@ class TJBAScraper(HTTPScraper):
             items_per_page=inp.tamanho_pagina,
             auto_chunk=inp.auto_chunk,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
@@ -200,6 +209,17 @@ class TJBAScraper(HTTPScraper):
             * ``query`` / ``termo`` -> ``pesquisa``
             * ``items_per_page`` -> ``tamanho_pagina``
             * ``classes`` -> ``classe`` (refs #232)
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos, inclusive ``classe`` e ``classes``.
+            ValueError: Quando uma página pedida passa do teto de 10.000 resultados
+                do portal, ou quando a API GraphQL responde com erros.
+            ColetaParcialError: Quando uma requisição falha depois da divisão por
+                data de ``auto_chunk``; ``.resultado`` traz o que foi baixado.
 
         Returns:
             Resultados de jurisprudência, uma linha por decisão.

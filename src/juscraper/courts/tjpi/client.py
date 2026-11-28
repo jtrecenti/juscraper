@@ -14,10 +14,10 @@ from .schemas import InputCJSGTJPI
 
 
 class TJPIScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Piaui (TJPI).
+    """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
-    Uses the JusPI search interface at jurisprudencia.tjpi.jus.br.
-    Results are HTML-based (server-rendered) and parsed with BeautifulSoup.
+    Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
+    em HTML montado no servidor, lido com o BeautifulSoup.
     """
 
     BASE_URL = "https://jurisprudencia.tjpi.jus.br"
@@ -42,11 +42,19 @@ class TJPIScraper(HTTPScraper):
         )
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJPI."""
+        """Consulta processual de primeiro grau: não implementada para o TJPI.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPI.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJPI."""
+        """Consulta processual de segundo grau: não implementada para o TJPI.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPI.")
 
     def cjsg(
@@ -79,10 +87,10 @@ class TJPIScraper(HTTPScraper):
                   Mapeado para ``data_min``/``data_max`` no
                   GET (refs #94).
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (inclusive
@@ -96,7 +104,7 @@ class TJPIScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
 
-        See also:
+        See Also:
             :class:`InputCJSGTJPI` — schema pydantic é a fonte da verdade dos
             filtros aceitos.
         """
@@ -122,7 +130,8 @@ class TJPIScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas do TJPI.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista do HTML bruto, uma string por página.
@@ -158,6 +167,9 @@ class TJPIScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por decisão.

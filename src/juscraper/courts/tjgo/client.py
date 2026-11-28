@@ -32,11 +32,11 @@ IdServentiaSubtipoAceito = IdServentiaSubtipo | Literal[
 
 
 class TJGOScraper(HTTPScraper):
-    """Scraper for the Court of Justice of Goiás.
+    """Raspador do Tribunal de Justiça de Goiás.
 
-    A busca de jurisprudencia do TJGO (Projudi) tem um widget Cloudflare
+    A busca de jurisprudência do TJGO (Projudi) tem um widget Cloudflare
     Turnstile. Desde 12/11/2026 (Projudi 3.194.1) o servidor valida o token, que
-    o raspador nao envia: toda busca volta vazia, e ``cjsg``/``cjsg_download``
+    o raspador não envia: toda busca volta vazia, e ``cjsg``/``cjsg_download``
     emitem ``UserWarning`` explicando o bloqueio.
     """
 
@@ -72,8 +72,8 @@ class TJGOScraper(HTTPScraper):
     ) -> list:
         """Executa a busca no TJGO e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             HTML bruto de cada página baixada.
@@ -112,7 +112,14 @@ class TJGOScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Transform raw TJGO HTML pages into a DataFrame."""
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
+
+        Args:
+            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
+        """
         return _cjsg_parse(raw_pages)
 
     def cjsg(
@@ -126,26 +133,26 @@ class TJGOScraper(HTTPScraper):
         tamanho_pagina: int = 10,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJGO (Projudi).
+        """Busca jurisprudência no TJGO (Projudi).
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Paginas 1-based; ``None`` baixa
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
             id_instancia: ``0`` todas / ``15`` Tribunal / ``151``
-                Turma de Uniformizacao e Turmas Recursais, as opcoes do
-                seletor "Instancia" do site. ``1``, ``2`` e ``3`` sao
-                deprecados (ver abaixo); o 1o grau nao esta no seletor, e
-                ``1`` vai ao portal como esta.
-            id_area: ``0`` todas / ``1`` civel / ``2`` criminal.
-                Com ``id_instancia=151``, so ``0``, como no formulario do site.
-            id_serventia_subtipo: Codigo do seletor "Orgao" do
-                site (por exemplo, ``14`` Camaras Civeis, ``20`` Camaras
-                Criminais, ``6`` Turma Recursal Civel e Criminal). ``0`` =
-                todos. Codigo fora da lista, ou que o formulario nao oferece
-                para a instancia e a area escolhidas, levanta ``ValidationError``.
-            numero_processo: Filtrar por numero CNJ especifico.
-            tamanho_pagina: Itens por pagina (default 10).
+                Turma de Uniformização e Turmas Recursais, as opções do
+                seletor "Instancia" do site. ``1``, ``2`` e ``3`` são
+                deprecados (ver abaixo); o 1o grau não está no seletor, e
+                ``1`` vai ao portal como está.
+            id_area: ``0`` todas / ``1`` cível / ``2`` criminal.
+                Com ``id_instancia=151``, só ``0``, como no formulário do site.
+            id_serventia_subtipo: Código do seletor "Orgao" do
+                site (por exemplo, ``14`` Câmaras Cíveis, ``20`` Câmaras
+                Criminais, ``6`` Turma Recursal Cível e Criminal). ``0`` =
+                todos. Código fora da lista, ou que o formulário não oferece
+                para a instância e a área escolhidas, levanta ``ValidationError``.
+            numero_processo: Filtrar por número CNJ específico.
+            tamanho_pagina: Itens por página (default 10).
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJGO`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -155,27 +162,35 @@ class TJGOScraper(HTTPScraper):
                   Backend Projudi mapeia
                   para ``DataInicial`` / ``DataFinal`` no form body.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
             * ``qtde_itens_pagina`` -> ``tamanho_pagina``
             * ``id_instancia=2`` -> ``id_instancia=151``; ``id_instancia=3`` ->
               ``id_instancia=15``; ``id_instancia=1`` sem substituto
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado, **incluindo**
+            TypeError: Quando um kwarg desconhecido é passado, **incluindo**
                 ``data_julgamento_inicio`` / ``data_julgamento_fim`` — o backend
-                Projudi nao expoe filtro de data de julgamento; use
-                ``data_publicacao_*`` (canonico para o TJGO).
-            ValidationError: Quando um filtro tem formato invalido ou a
-                combinacao de ``id_instancia``, ``id_area`` e
-                ``id_serventia_subtipo`` nao existe no formulario do Projudi.
+                Projudi não expõe filtro de data de julgamento; use
+                ``data_publicacao_*`` (canônico para o TJGO).
+            ValidationError: Quando um filtro tem formato inválido ou a
+                combinação de ``id_instancia``, ``id_area`` e
+                ``id_serventia_subtipo`` não existe no formulário do Projudi.
+            PaginaInesperadaError: Quando a página 1 traz resultados sem o
+                total ("N resultados encontrados"), por exemplo depois de uma
+                mudança de markup do portal, também com ``paginas=1``; quando
+                uma resposta não é a página da busca; ou quando uma página
+                dentro do total vem sem resultados (o bloqueio do Turnstile no
+                meio da paginação) ou repete outra. Subclasse de ``ValueError``;
+                com outra página pedida já baixada, vem dentro do
+                ``ColetaParcialError``.
 
         Returns:
-            DataFrame com as decisoes (coluna ``texto`` carrega
-                o conteudo do documento; ``ementa`` nao e preenchido).
+            DataFrame com as decisões (coluna ``texto`` carrega
+                o conteúdo do documento; ``ementa`` não é preenchido).
 
-        See also:
+        See Also:
             :class:`InputCJSGTJGO` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -191,11 +206,19 @@ class TJGOScraper(HTTPScraper):
         ))
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first degree case search not implemented for TJGO."""
+        """Consulta processual de primeiro grau: não implementada para o TJGO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJGO does not implement cpopg.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second degree case search not implemented for TJGO."""
+        """Consulta processual de segundo grau: não implementada para o TJGO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJGO does not implement cposg.")
 
 

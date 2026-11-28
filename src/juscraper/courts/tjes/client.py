@@ -15,7 +15,7 @@ from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES, OrdenacaoCJSG
 
 
 class TJESScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Espirito Santo."""
+    """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -23,15 +23,23 @@ class TJESScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJES", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+        super().__init__("TJES", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first-instance case lookup not implemented for TJES."""
+        """Consulta processual de primeiro grau: não implementada para o TJES.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJES.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second-instance case lookup not implemented for TJES."""
+        """Consulta processual de segundo grau: não implementada para o TJES.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJES.")
 
     def cjsg_download(
@@ -53,8 +61,8 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Respostas JSON brutas, uma por página.
@@ -104,6 +112,7 @@ class TJESScraper(HTTPScraper):
             ordenacao=inp.ordenacao,
             per_page=inp.tamanho_pagina,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
@@ -180,6 +189,17 @@ class TJESScraper(HTTPScraper):
             * ``magistrado`` -> ``relator``
             * ``classe_judicial`` -> ``classe``
             * ``per_page`` -> ``tamanho_pagina``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos, inclusive
+                ``data_publicacao_*``.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
+            ValueError: Quando ``core`` não é um dos cores de segundo grau (para
+                ``pje1g``, usar :meth:`cjpg`).
 
         Returns:
             Uma linha por decisão.
@@ -253,6 +273,7 @@ class TJESScraper(HTTPScraper):
             ordenacao=inp.ordenacao,
             per_page=inp.tamanho_pagina,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
         )
 
     def cjpg_download(
@@ -264,9 +285,8 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core ``pje1g``).
 
-        Aceita os mesmos parâmetros de :meth:`cjpg`, cujos filtros são os de
-        :meth:`cjsg`, exceto ``core``.
-        ``per_page`` é aceito como alias deprecado de ``tamanho_pagina``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa.
 
         Returns:
             Respostas JSON brutas, uma por página.
@@ -306,13 +326,37 @@ class TJESScraper(HTTPScraper):
             paginas: Páginas a baixar (1-based); ``None`` baixa todas.
             tamanho_pagina: Resultados por página (default 20). Aceita ``per_page``
                 como alias deprecado.
-            **kwargs: Os mesmos filtros de :meth:`cjsg`, exceto ``core``.
+            **kwargs: Filtros aceitos por :class:`InputCJPGTJES`, os mesmos de
+                :meth:`cjsg` exceto ``core``; a semântica de cada um está lá:
+
+                * ``busca_exata`` (bool): Se ``True``, faz busca exata.
+                * ``relator`` (str | None): Nome do magistrado (exato, em
+                  maiúsculas).
+                * ``orgao_julgador`` (str | None): Órgão julgador.
+                * ``classe`` (str | None): Classe judicial.
+                * ``jurisdicao`` (str | None): Jurisdição.
+                * ``assunto`` (str | None): Assunto.
+                * ``ordenacao`` (OrdenacaoCJPG | None): Ordem dos resultados:
+                  ``"dt_juntada desc"``, ``"dt_juntada asc"``,
+                  ``"nr_processo asc"`` ou ``"nr_processo desc"``; ``None``
+                  (default) ordena por relevância.
+                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
+                  (str | date | None): Intervalo de datas, que o TJES aplica a
+                  ``dt_juntada``.
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
             * ``magistrado`` -> ``relator``
             * ``classe_judicial`` -> ``classe``
             * ``per_page`` -> ``tamanho_pagina``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
 
         Returns:
             Uma linha por decisão.

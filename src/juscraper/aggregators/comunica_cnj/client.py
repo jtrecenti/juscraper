@@ -10,18 +10,16 @@ resultado e devolve um ``pandas.DataFrame``.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm.auto import tqdm
 
 from ...core.http import HTTPScraper, RequestPolicy
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import paginas_no_intervalo
+from ...utils.pagination import baixar_paginas_pedidas
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs, to_iso_date, validate_intervalo_datas
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import parse_count, parse_items
@@ -44,7 +42,7 @@ def _exigir_pesquisa_ou_numero(pesquisa: str | None, numero_processo: str | None
 
 
 class ComunicaCNJScraper(HTTPScraper):
-    """Scraper para a API publica de Comunicacoes Processuais do CNJ."""
+    """Raspador da API pública de Comunicações Processuais do CNJ."""
 
     INPUT_LISTAR_COMUNICACOES = InputListarComunicacoesComunicaCNJ
 
@@ -73,44 +71,44 @@ class ComunicaCNJScraper(HTTPScraper):
         paginas: int | list | range | None = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Lista comunicacoes processuais publicadas pelos tribunais via PJe.
+        """Lista comunicações processuais publicadas pelos tribunais via PJe.
 
         Args:
-            pesquisa: Termo livre buscado no texto da comunicacao
-                (parametro ``texto`` da API). Opcional quando
-                ``numero_processo`` e passado.
+            pesquisa: Termo livre buscado no texto da comunicação
+                (parâmetro ``texto`` da API). Opcional quando
+                ``numero_processo`` é passado.
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` ->
                 ``range(1, 4)``), ``list``, ``range`` ou ``None``
-                (default = todas as paginas).
+                (default = todas as páginas).
             **kwargs: Filtros opcionais aceitos pelo schema
                 :class:`InputListarComunicacoesComunicaCNJ`:
 
-                * ``numero_processo`` (str | None): Numero CNJ, com ou sem
-                  formatacao; vai a API como ``numeroProcesso``, so com os
-                  digitos. Use este filtro para as comunicacoes de um
-                  processo: o termo livre nao encontra o processo pelo
-                  numero.
-                * ``data_disponibilizacao_inicio`` (str | None): Inicio do
+                * ``numero_processo`` (str | None): Número CNJ, com ou sem
+                  formatação; vai a API como ``numeroProcesso``, só com os
+                  dígitos. Use este filtro para as comunicações de um
+                  processo: o termo livre não encontra o processo pelo
+                  número.
+                * ``data_disponibilizacao_inicio`` (str | None): Início do
                   intervalo de ``dataDisponibilizacao``. Aceita ISO
                   ``YYYY-MM-DD`` ou formato brasileiro ``DD/MM/YYYY``
                   (convertido para ISO antes do schema).
                 * ``data_disponibilizacao_fim`` (str | None): Fim do intervalo de
                   ``dataDisponibilizacao``. Mesmos formatos aceitos.
-                * ``itens_por_pagina`` (int): Resultados por requisicao
+                * ``itens_por_pagina`` (int): Resultados por requisição
                   (1-100, default 100).
 
         Returns:
-            DataFrame com uma linha por comunicacao. As colunas refletem
+            DataFrame com uma linha por comunicação. As colunas refletem
                 o JSON ``items`` da API (campos como ``numero_processo``,
                 ``siglaTribunal``, ``texto``, ``link``, etc.).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando nem ``pesquisa`` nem ``numero_processo`` sao
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando nem ``pesquisa`` nem ``numero_processo`` são
                 informados.
-            ValidationError: Quando um filtro tem formato invalido.
-            ValueError: Quando o intervalo de datas e invalido (fim antes
-                de inicio, formato divergente do backend).
+            ValidationError: Quando um filtro tem formato inválido.
+            ValueError: Quando o intervalo de datas é inválido (fim antes
+                de início, formato divergente do backend).
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -122,7 +120,7 @@ class ComunicaCNJScraper(HTTPScraper):
             ...     paginas=range(1, 4),
             ... )
 
-        See also:
+        See Also:
             :class:`InputListarComunicacoesComunicaCNJ` -- schema pydantic
             e a fonte da verdade dos filtros aceitos.
         """
@@ -167,28 +165,28 @@ class ComunicaCNJScraper(HTTPScraper):
                 data_disponibilizacao_fim=inp.data_disponibilizacao_fim,
             )
 
-        # Descobrir total de paginas a partir da pagina 1 quando o usuario
-        # nao especificou ``paginas`` (ou para fechar o ``range``).
-        primeira_resp = self._request_with_retry(
-            "GET", BASE_URL, params=_params_para_pagina(1), perfil="listagem"
+        def _buscar(pagina: int) -> requests.Response:
+            return self._request_with_retry("GET", BASE_URL, params=_params_para_pagina(pagina), perfil="listagem")
+
+        def _total_paginas(resp: requests.Response) -> int:
+            total = parse_count(resp)
+            total_paginas = max(1, (total + inp.itens_por_pagina - 1) // inp.itens_por_pagina)
+            if self.verbose:
+                logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, total_paginas)
+            return total_paginas
+
+        # O total vem em toda página: a menor pedida sai primeiro e o informa.
+        respostas = baixar_paginas_pedidas(
+            inp.paginas_normalizadas,
+            _buscar,
+            _total_paginas,
+            tribunal="ComunicaCNJ",
+            ler_parcial=_comunicacoes,
+            sleep_time=self.sleep_time,
         )
-        total = parse_count(primeira_resp)
-        total_paginas = max(1, (total + inp.itens_por_pagina - 1) // inp.itens_por_pagina)
-        if self.verbose:
-            logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, total_paginas)
+        return _comunicacoes(respostas)
 
-        validas = paginas_no_intervalo(inp.paginas_normalizadas, total_paginas, tribunal="ComunicaCNJ")
 
-        rows: list[dict] = []
-        for pagina in tqdm(validas, desc="ComunicaCNJ", disable=not self.verbose):
-            if pagina == 1:
-                resp = primeira_resp
-            else:
-                if self.sleep_time:
-                    time.sleep(self.sleep_time)
-                resp = self._request_with_retry(
-                    "GET", BASE_URL, params=_params_para_pagina(pagina), perfil="listagem"
-                )
-            rows.extend(parse_items(resp))
-
-        return pd.DataFrame(rows)
+def _comunicacoes(respostas: list[requests.Response]) -> pd.DataFrame:
+    """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas."""
+    return pd.DataFrame([item for resp in respostas for item in parse_items(resp)])

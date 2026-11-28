@@ -93,12 +93,28 @@ A page listed twice is downloaded once, in the position where it first
 appears. When the portal reports the total, pages beyond it are not requested
 and are reported in a single warning on the scraper's logger
 (`juscraper.<sigla>`, such as `juscraper.tjsp` or `juscraper.falcao`).
-Exceptions: TJAP, TJPR and TJRR still request an explicit page beyond the end
-from the portal; PDPJ and DataJud walk their
-cursor up to the largest requested page and stop silently at the end of the
-results; DataJud downloads a list as the contiguous range between its smallest
-and largest page (its cursor only moves forward); the STF raises `ValueError`
-for a repeated page.
+Exceptions: TJAP, which does not report the total, still requests an explicit
+page beyond the end from the portal; PDPJ and DataJud walk their cursor (it
+only moves forward) up to the largest requested page, return only the
+requested pages and stop silently at the end of the results.
+
+Portals that serve only the first results of a search (10,000 in TJBA, TJMT,
+TJPB, TJRO and Falcão) raise `ValueError` before any request when a requested
+page is beyond that cap. With `paginas=None`, the download stops at the cap with
+a `UserWarning`.
+
+When a page fails (after the retries) and another requested page was already
+downloaded, the search stops and raises
+`juscraper.core.exceptions.ColetaParcialError`: `.resultado` holds the pages
+downloaded so far, already parsed, in the format of the full return (a
+DataFrame, also in `*_download`), `__cause__` is the page's exception, and the
+message lists the missing pages as a value for `paginas=` (PDPJ `pesquisa`,
+which follows a cursor and does not know the total, gives the first missing
+page). A
+failure on the first requested page is raised as is. This holds for every
+paginated `cjsg` and `cjpg`, ComunicaCNJ `listar_comunicacoes` and PDPJ
+`pesquisa`; the eSAJ, Falcão, STF, DataJud and TJAP keep their own loops (see
+**Per-row failures**).
 
 ### Page Size
 
@@ -445,7 +461,7 @@ except ColetaParcialError as erro:
     print(erro.falhas)
 ```
 
-TJMG `cjsg` and `cjsg_download` raise it too when a result page fails with another page already downloaded. The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`.
+The paginated `cjsg` and `cjsg_download` of the other courts (and TJES and TJTO `cjpg`), ComunicaCNJ `listar_comunicacoes` and PDPJ `pesquisa` raise it too when a result page fails with another page already downloaded (see **Pagination**). The search stops at that page: `.resultado` holds the pages read before it (as a DataFrame, also in `cjsg_download`), `.falhas` holds only that failure, and the message lists the missing pages, to request again with `paginas=`. In TJRS this includes a page answered with a Solr error in place of the results (`TJRSBuscaError`), and in TJTO a search blocked by the AWS WAF. A failure on the first page requested raises the original exception.
 
 DataJud's `listar_processos` follows the same rule. When a page fails (HTTP error, malformed response, a response with `_shards.failed > 0`, or a page that ends before the exact `hits.total`), the remaining aliases are still queried and `ColetaParcialError` is raised at the end. `.resultado` holds every record received, from all aliases, and each item in `.falhas` is `(None, None, exception)`; the error message names the alias and the page that failed.
 
@@ -558,11 +574,29 @@ raw HTML.
 
 ## Full text of acórdãos (eSAJ)
 
-`cjsg` returns the ementa and `cd_acordao`, not the full decision. In TJAC
-and TJSP, `baixar_acordao(processo, data_julgamento)` downloads the PDF of
-the acórdão and returns its path; `baixar_acordaos(df)` does the same for
-each row of a `cjsg` DataFrame and adds `caminho_acordao` and
-`motivo_falha`:
+`cjsg` returns the ementa and `cd_acordao`, not the full decision. Two routes
+download the PDF of the acórdão and return its path:
+
+- `baixar_acordao(cd_acordao, cd_foro)`, in TJCE, TJMS and TJSP, takes the
+  codes of the `cjsg` row: one request per acórdão.
+- `baixar_acordao_por_processo(processo, data_julgamento)`, in TJAC and
+  TJSP, follows the process movements. It is the only route in TJAC, where
+  the direct one asks for a reCAPTCHA, and in TJSP it serves who has the
+  process number and the judgment date but not `cd_acordao`.
+
+Each has a batch version for a `cjsg` DataFrame (`baixar_acordaos` and
+`baixar_acordaos_por_processo`), which adds `caminho_acordao` and
+`motivo_falha` to the rows.
+
+TJAL and TJAM have neither route yet: `getArquivo.do` returns a reCAPTCHA
+there even with `casChecked=true`, as in TJAC.
+
+### Straight from `cd_acordao` (TJCE, TJMS and TJSP)
+
+In these courts the direct route of the `cjsg` works without login or captcha:
+`baixar_acordao(cd_acordao, cd_foro)` makes one request to
+`cjsg/getArquivo.do` and writes `<diretorio>/acordaos/<cd_acordao>.pdf`;
+`baixar_acordaos(df)` reads the `cd_acordao` and `cd_foro` columns:
 
 ```python
 import juscraper as jus
@@ -570,14 +604,37 @@ import juscraper as jus
 tjsp = jus.scraper("tjsp")
 df = tjsp.cjsg("dano moral", paginas=1)
 df = tjsp.baixar_acordaos(df)
-df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
+df[["processo", "cd_acordao", "caminho_acordao", "motivo_falha"]]
 ```
 
-The direct route of the `cjsg` (`cjsg/getArquivo.do`) asks for a login in
-TJSP and for a reCAPTCHA in TJAC. These methods follow the process
-movements in the second-degree consultation instead, as the R package
+In TJSP, the route without parameters answers with a page that sends the
+browser to the login of eSAJ's CAS and, when nobody is logged in, back to the
+same URL with `casChecked=true`, which serves the PDF anonymously. The method
+sends `casChecked=true` from the start.
+
+`cd_acordao` already identifies one acórdão, so there is no choice by date.
+When the court answers with an HTML page instead of the PDF ("Arquivo não
+localizado" for an unknown code, or a captcha or login page),
+`baixar_acordao` raises `DocumentoNaoPdfError`, from
+`juscraper.courts._esaj.pasta`, and writes nothing; in `baixar_acordaos` the
+row gets `nao_pdf`. A code that is empty or not only digits raises
+`EntradaInvalidaError` (`entrada_invalida`) before any request.
+
+### Through the process movements (TJAC and TJSP)
+
+`baixar_acordao_por_processo(processo, data_julgamento)` follows the process
+movements in the second-degree consultation, as the R package
 [`tjsp`](https://github.com/jjesusfilho/tjsp) by José de Jesus Filho does in
 `tjsp_baixar_acordaos_cposg`: no login and no captcha.
+`baixar_acordaos_por_processo(df)` reads the `processo` and
+`data_julgamento` columns:
+
+```python
+tjac = jus.scraper("tjac")
+df = tjac.cjsg("dano moral", paginas=1)
+df = tjac.baixar_acordaos_por_processo(df)
+df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
+```
 
 - **Which acórdão.** A process may have more than one (the appeal and its
   embargos de declaração, often with their own `cdProcesso`). The method
@@ -602,7 +659,7 @@ movements in the second-degree consultation instead, as the R package
   the known format. `EntradaInvalidaError`, a `ValueError`, when
   `processo` does not have 20 digits or `data_julgamento` is empty (`None`,
   `NaN`, `NaT`), in an unknown format or impossible (31/02); no request is
-  made. In `baixar_acordaos` these become the `motivo_falha` values
+  made. In `baixar_acordaos_por_processo` these become the `motivo_falha` values
   `nao_encontrado`, `sem_acordao`, `nao_pdf`, `resposta_inesperada` and
   `entrada_invalida`; a PDF that could not be written to disk becomes
   `erro_de_gravacao`. All exceptions are imported from
@@ -615,39 +672,12 @@ movements in the second-degree consultation instead, as the R package
 - **Anti-bot block.** The first row that gets `bloqueio_anti_bot` ends the
   batch, because the block holds for the whole session: the following rows
   get the same reason without a request, and the rows already downloaded
-  stay in the result. The same holds for TJCE and TJMS `baixar_acordaos` and
-  for `baixar_sentencas`. Retry only the failed rows later or from another IP.
+  stay in the result. The same holds for `baixar_acordaos` and for
+  `baixar_sentencas`. Retry only the failed rows later or from another IP.
 - **Pace.** `sleep_time` is the minimum interval between two requests to
   the court, also inside a single row: one TJSP acórdão takes the search,
   one page per incident, the movement pages and the folder of each
   candidate document.
-
-### TJCE and TJMS: straight from `cd_acordao`
-
-In TJCE and TJMS the direct route of the `cjsg` works without login or captcha, so
-the methods take the codes of the `cjsg` row instead of the process number:
-`baixar_acordao(cd_acordao, cd_foro)` makes one request to
-`cjsg/getArquivo.do` and writes `<diretorio>/acordaos/<cd_acordao>.pdf`;
-`baixar_acordaos(df)` reads the `cd_acordao` and `cd_foro` columns and adds
-`caminho_acordao` and `motivo_falha`, as above:
-
-```python
-tjce = jus.scraper("tjce")
-df = tjce.cjsg("dano moral", paginas=1)
-df = tjce.baixar_acordaos(df)
-df[["processo", "cd_acordao", "caminho_acordao", "motivo_falha"]]
-```
-
-`cd_acordao` already identifies one acórdão, so there is no choice by date.
-When the court answers with an HTML page instead of the PDF ("Arquivo não
-localizado" for an unknown code, or a captcha or login page),
-`baixar_acordao` raises `DocumentoNaoPdfError`, from
-`juscraper.courts._esaj.pasta`, and writes nothing; in `baixar_acordaos` the
-row gets `nao_pdf`. A code that is empty or not only digits raises
-`EntradaInvalidaError` (`entrada_invalida`) before any request.
-
-TJAL and TJAM do not have these methods yet: the direct route asks for a
-reCAPTCHA there, as in TJAC.
 
 ## Case documents of the first instance (TJSP)
 
@@ -745,8 +775,8 @@ The `juscraper.utils.params` module provides normalization functions used intern
 Batch methods keep one row per requested item even when the item fails, and
 say why in the `motivo_falha` column (`None` when the item was read). This
 holds for TJSP `cpopg` (table `basicos`) and `cposg`; for `cpopg` of TRF1,
-TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF3; for `baixar_acordaos` and
-`baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
+TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF3; for `baixar_acordaos`,
+`baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
 the warning, and `"<Class>: <message>"` for an error outside them, such as a
@@ -767,13 +797,14 @@ partial Elasticsearch response.
 | `bloqueio_anti_bot` | A bot manager (Akamai, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text). Wait and ask again for the failed rows. |
-| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_sentencas` and TSE `baixar_inteiros_teores`. |
+| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas` and TSE `baixar_inteiros_teores`. |
 
 An anti-bot block holds for the whole session. In the PJe `cpopg`/`cposg`
-(TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos` and
-`baixar_sentencas`, the first `bloqueio_anti_bot` ends the batch: the
+(TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos`,
+`baixar_acordaos_por_processo` and `baixar_sentencas`, the first `bloqueio_anti_bot` ends the batch: the
 following rows get the same reason without a request, and the rows already
-read stay in the result. In `baixar_acordaos`, `baixar_sentencas` and TSE
+read stay in the result. In `baixar_acordaos`, `baixar_acordaos_por_processo`,
+`baixar_sentencas` and TSE
 `baixar_inteiros_teores`, an `erro_de_gravacao` ends the batch the same way,
 because a disk error tends to repeat on the next file: fix the folder and ask
 again only for the failed rows. The JusBR and PDPJ batch methods go on with the next
@@ -795,8 +826,9 @@ not yet requested go to `pecas_falhas`, the row keeps the detail with
 Methods whose unit of work has no row to carry the reason (a page, a date
 window, an alias) raise `juscraper.core.exceptions.ColetaParcialError`
 instead of returning a partial result as if it were complete: the eSAJ
-auto-chunk, TJSP and TJMS `cjpg`, TJMG `cjsg`, TJPR `cjsg`, TJTO `cjsg` and
-`cjpg`, and DataJud `listar_processos`.
+auto-chunk, TJSP and TJMS `cjpg`, the paginated `cjsg` and `cjpg` of the
+other courts (see **Pagination**), ComunicaCNJ `listar_comunicacoes`, PDPJ
+`pesquisa` and DataJud `listar_processos`.
 `erro.resultado` has what was collected, in the same format as the full
 return, and `erro.falhas` the failed units with their exceptions (see the
 `cjpg` example in the migration guide above).

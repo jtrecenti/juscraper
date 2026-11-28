@@ -8,13 +8,12 @@ from typing import Any, ClassVar
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns
 from juscraper.schemas import BuscarEm
 from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar_em
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
 from .download import cjsg_download
-from .parse import cjsg_parse
+from .parse import cjsg_parse, cjsg_tabela
 from .schemas import InputCJSGTJDFT
 
 #: ``buscar_em`` mais o ``bool`` de ``inteiro_teor`` (convertido, com aviso) e ``None`` (default do schema).
@@ -22,7 +21,7 @@ BuscarEmAceito = BuscarEm | bool | None
 
 
 class TJDFTScraper(HTTPScraper):
-    """Scraper for the Court of Justice of the Federal District and Territories (TJDFT)."""
+    """Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT)."""
 
     BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
@@ -34,11 +33,19 @@ class TJDFTScraper(HTTPScraper):
         super().__init__("TJDFT", politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub for compatibility with BaseScraper."""
+        """Consulta processual de primeiro grau: não implementada para o TJDFT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJDFT does not implement cpopg.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub for compatibility with BaseScraper."""
+        """Consulta processual de segundo grau: não implementada para o TJDFT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJDFT does not implement cposg.")
 
     def cjsg_download(
@@ -53,8 +60,8 @@ class TJDFTScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas cruas da pesquisa de jurisprudência do TJDFT.
 
-        Aceita os mesmos filtros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo de busca livre.
@@ -161,14 +168,14 @@ class TJDFTScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
             * ``quantidade_por_pagina`` -> ``tamanho_pagina``
             * ``inteiro_teor`` -> ``buscar_em``: ``inteiro_teor=True`` vira
               ``buscar_em="inteiro_teor"`` e ``inteiro_teor=False``,
               ``buscar_em="ementa"``. ``True``/``False`` em ``buscar_em``
-              (``inteiro_teor`` por posicao em ``cjsg_download``) tambem sao
+              (``inteiro_teor`` por posição em ``cjsg_download``) também são
               convertidos, com aviso
 
         Raises:
@@ -212,9 +219,4 @@ class TJDFTScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJDFT`: fonte dos filtros aceitos.
         """
-        brutos = self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-        dados = self.cjsg_parse(brutos)
-        df = pd.DataFrame(dados)
-        # Data em UTC de proposito: e a que o filtro ``data_*`` da API usa.
-        coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="ISO8601")
-        return df
+        return cjsg_tabela(self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs))

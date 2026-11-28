@@ -77,36 +77,36 @@ class PdpjSsoMixin:
         navegador: str | None = None,
         **kwargs: Any,
     ) -> bool:
-        """Obtem o token do PDPJ pelo login no gov.br, no Chrome da maquina.
+        """Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.
 
-        Abre o portal de servicos do PDPJ no Chrome, Chromium ou Edge
-        instalado, com perfil temporario; a pessoa faz o login (CPF, senha,
-        captcha e segundo fator) e o metodo captura o token que o portal
-        recebe. Com refresh token, as requisicoes seguintes renovam o access
-        token sozinhas. Exige navegador com janela, entao nao roda em Colab
-        nem em CI; nesses ambientes, use ``auth(token)`` ou a variavel
+        Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge
+        instalado, com perfil temporário; a pessoa faz o login (CPF, senha,
+        captcha e segundo fator) e o método captura o token que o portal
+        recebe. Com refresh token, as requisições seguintes renovam o access
+        token sozinhas. Exige navegador com janela, então não roda em Colab
+        nem em CI; nesses ambientes, use ``auth(token)`` ou a variável
         ``PDPJ_JWT``.
 
         Args:
             timeout: Segundos para concluir o login. Default ``300``.
             salvar: Grava a credencial em
                 ``$XDG_CONFIG_HOME/juscraper/pdpj_token.json`` (ou
-                ``~/.config/...``), com permissao ``0600``, para as proximas
-                instancias do JusBR e do PDPJ carregarem sem novo login; as
-                renovacoes tambem sao gravadas. Default ``True``.
-            navegador: Executavel do Chrome, Chromium ou Edge.
+                ``~/.config/...``), com permissão ``0600``, para as proximas
+                instâncias do JusBR e do PDPJ carregarem sem novo login; as
+                renovações também são gravadas. Default ``True``.
+            navegador: Executável do Chrome, Chromium ou Edge.
                 ``None`` procura um instalado. Default ``None``.
-            **kwargs: Nenhum parametro adicional e aceito.
+            **kwargs: Nenhum parâmetro adicional é aceito.
 
         Returns:
             ``True`` quando o token foi aceito.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
+            TypeError: Quando um kwarg desconhecido é passado.
             ImportError: Quando falta o extra ``juscraper[govbr]``.
-            RuntimeError: Quando nao ha navegador, a janela e fechada ou o
+            RuntimeError: Quando não há navegador, a janela é fechada ou o
                 prazo acaba sem token.
-            ValueError: Quando o token capturado e invalido ou ja expirou.
+            ValueError: Quando o token capturado é inválido ou já expirou.
 
         Examples: Exemplo
             >>> import juscraper as jus

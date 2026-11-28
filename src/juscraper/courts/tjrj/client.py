@@ -23,10 +23,10 @@ logger = logging.getLogger("juscraper.tjrj")
 
 
 class TJRJScraper(HTTPScraper):
-    """Scraper for the Court of Justice of Rio de Janeiro.
+    """Raspador do Tribunal de Justiça do Rio de Janeiro.
 
-    The TJRJ search form displays a reCAPTCHA widget, but the backend does
-    not validate it — the entire flow works without solving anything.
+    O formulário de busca do TJRJ mostra um reCAPTCHA, mas o backend não o
+    valida: o fluxo inteiro funciona sem resolver nada.
     """
 
     BASE_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
@@ -60,15 +60,18 @@ class TJRJScraper(HTTPScraper):
         orgao_codigo: str | None = None,
         **kwargs,
     ) -> list:
-        """Baixa as paginas de resultado da busca de jurisprudencia do TJRJ.
+        """Baixa as páginas de resultado da busca de jurisprudência do TJRJ.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
-        Retorna a lista bruta de payloads JSON, sem parser.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
-        See also:
+        Returns:
+            A lista bruta de payloads JSON, uma por página, sem parser.
+
+        See Also:
             :class:`InputCJSGTJRJ` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
-            :meth:`cjsg` — versao high-level que ja parseia para DataFrame.
+            :meth:`cjsg` — versão high-level que já parseia para DataFrame.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRJ,
@@ -105,7 +108,14 @@ class TJRJScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Transform raw TJRJ payloads into a DataFrame."""
+        """Lê os payloads JSON baixados por :meth:`cjsg_download`.
+
+        Args:
+            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+        """
         return _cjsg_parse(raw_pages)
 
     def cjsg(
@@ -114,7 +124,7 @@ class TJRJScraper(HTTPScraper):
         paginas: int | list | range | None = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia (acordaos + monocraticas) no TJRJ.
+        """Busca jurisprudência (acórdãos + monocráticas) no TJRJ.
 
         Submete o form ASPX em ``ConsultarJurisprudencia.aspx`` e segue a
         chamada XHR para ``ProcessarConsJurisES.aspx`` que entrega os
@@ -122,64 +132,70 @@ class TJRJScraper(HTTPScraper):
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Paginas 1-based; ``None``
+            paginas: Páginas 1-based; ``None``
                 baixa todas. Default ``None``.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJRJ`
                 (todos opcionais; ``None`` = sem filtro):
 
                 * ``ano_inicio`` / ``ano_fim`` (str | int | None): Ano de
-                  julgamento. **Granularidade anual e o unico filtro de
+                  julgamento. **Granularidade anual é o único filtro de
                   data exposto pelo backend ASPX** — use estes em vez de
                   ``data_julgamento_*``. ``None`` usa o ano mais recente
                   que o form da origem oferece: o corrente, ou 1998 nos
-                  Tribunais de Alcada, que vao de 1975 a 1998. So
+                  Tribunais de Alçada, que vão de 1975 a 1998. Só
                   ``ano_fim`` informado: ``ano_inicio`` vira o ano mais
                   antigo da origem (1975). ``ano_inicio`` posterior a
                   ``ano_fim`` levanta ``ValidationError``. Backend:
                   ``cmbAnoInicio`` / ``cmbAnoFim``.
-                * ``competencia`` (CompetenciaAceita | None): ``"1"`` civel / ``"2"``
-                  criminal / ``"3"`` fazendaria (so na Turma Recursal).
-                  ``None`` (default) usa a primeira competencia do form da
-                  origem: ``"1"`` na 2a instancia, no Alcada Civel e na
-                  Turma Recursal, ``"2"`` no Alcada Criminal. O Conselho da
-                  Magistratura nao tem competencia: deixe ``None``.
+                * ``competencia`` (CompetenciaAceita | None): ``"1"`` cível / ``"2"``
+                  criminal / ``"3"`` fazendária (só na Turma Recursal).
+                  ``None`` (default) usa a primeira competência do form da
+                  origem: ``"1"`` na 2a instância, no Alçada Cível e na
+                  Turma Recursal, ``"2"`` no Alçada Criminal. O Conselho da
+                  Magistratura não tem competência: deixe ``None``.
                   Backend: ``cmbCompetencia``.
-                * ``origem`` (OrigemAceita): ``"1"`` 2a instancia (default) /
-                  ``"2"`` Tribunal de Alcada Civel / ``"3"`` Tribunal de
-                  Alcada Criminal / ``"4"`` Turma Recursal / ``"5"``
+                * ``origem`` (OrigemAceita): ``"1"`` 2a instância (default) /
+                  ``"2"`` Tribunal de Alçada Cível / ``"3"`` Tribunal de
+                  Alçada Criminal / ``"4"`` Turma Recursal / ``"5"``
                   Conselho da Magistratura. Backend: ``cmbOrigem``.
-                * ``tipo_acordao`` (bool): Inclui acordaos. Default
+                * ``tipo_acordao`` (bool): Inclui acórdãos. Default
                   ``True``. Backend: ``chkAcordao``.
-                * ``tipo_monocratica`` (bool): Inclui decisoes
-                  monocraticas. Default ``True``. Backend: ``chkDecMon``.
+                * ``tipo_monocratica`` (bool): Inclui decisões
+                  monocráticas. Default ``True``. Backend: ``chkDecMon``.
                 * ``magistrado_codigo`` (str | None): IDs internos do
-                  magistrado, separados por virgula. Backend:
+                  magistrado, separados por vírgula. Backend:
                   ``hfCodMags``.
-                * ``orgao_codigo`` (str | None): IDs internos do orgao
-                  julgador, separados por virgula. Backend:
+                * ``orgao_codigo`` (str | None): IDs internos do órgão
+                  julgador, separados por vírgula. Backend:
                   ``hfCodOrgs``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado, **incluindo**
+            TypeError: Quando um kwarg desconhecido é passado, **incluindo**
                 ``data_julgamento_inicio`` / ``data_julgamento_fim`` /
                 ``data_publicacao_inicio`` / ``data_publicacao_fim`` — o
-                backend ASPX do TJRJ nao expoe esses filtros; use
+                backend ASPX do TJRJ não expõe esses filtros; use
                 ``ano_inicio`` / ``ano_fim`` (granularidade anual apenas).
-            ValidationError: Quando um filtro tem formato invalido ou
+            ValidationError: Quando um filtro tem formato inválido ou
                 ``ano_inicio`` e posterior a ``ano_fim``, que o portal
                 responderia sem resultados.
             ValueError: Quando ``ano_inicio``, ``ano_fim`` ou ``competencia``
-                nao e opcao do form da ``origem`` pedida (ex.: ``ano_inicio=2020``
+                não é opção do form da ``origem`` pedida (ex.: ``ano_inicio=2020``
                 com ``origem="2"``, ou ``competencia="1"`` com ``origem="5"``),
                 que o portal responderia com HTTP 500.
+            PaginaInesperadaError: O formulário de busca vem sem
+                ``__VIEWSTATE``; a resposta de uma página não traz
+                ``DocumentosConsulta``; a primeira não traz ``TotalDocs``; ou
+                uma página dentro do total vem sem documentos ou repete outra.
+                Subclasse de ``ValueError``; com outra página pedida já
+                baixada, vem dentro do ``ColetaParcialError``.
 
         Returns:
             DataFrame com colunas ``processo``, ``classe``,
                 ``orgao_julgador``, ``relator``, ``data_julgamento``,
-                ``data_publicacao``, ``ementa``, alem de ``cod_documento``,
+                ``data_publicacao``, ``ementa``, além de ``cod_documento``,
                 ``numero_antigo`` e ``tipo_documento``.
 
         Examples: Exemplo
@@ -188,7 +204,7 @@ class TJRJScraper(HTTPScraper):
             >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024,
             ...                paginas=range(1, 3))
 
-        See also:
+        See Also:
             :class:`InputCJSGTJRJ` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -196,9 +212,17 @@ class TJRJScraper(HTTPScraper):
         return self.cjsg_parse(raw)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first degree case search not implemented for TJRJ."""
+        """Consulta processual de primeiro grau: não implementada para o TJRJ.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJRJ does not implement cpopg.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second degree case search not implemented for TJRJ."""
+        """Consulta processual de segundo grau: não implementada para o TJRJ.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJRJ does not implement cposg.")

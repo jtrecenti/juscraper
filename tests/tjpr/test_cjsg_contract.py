@@ -25,7 +25,7 @@ import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
 from tests._helpers import chamadas_para, load_sample, query_param_subset_matcher, url_enviada
 from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
@@ -214,7 +214,7 @@ def test_cjsg_pagina_que_falha_levanta_coleta_parcial_com_as_anteriores():
     """A página 2 estoura o prazo: a 1 não se perde, e a 3 não é pedida (como no TJMG e no TJTO)."""
     _pagina_que_estoura_o_prazo("dano moral", 2)
 
-    with pytest.raises(ColetaParcialError, match=r"a página 2 falhou.*Faltam as páginas \[2, 3\],") as info:
+    with pytest.raises(ColetaParcialError, match=r"a página 2 falhou.*faltam as páginas \[2, 3\],") as info:
         jus.scraper("tjpr").cjsg("dano moral", paginas=range(1, 4))
 
     erro = info.value
@@ -245,7 +245,7 @@ def test_cjsg_coleta_parcial_respeita_incluir_corte_idh():
 def test_cjsg_paginas_none_falha_depois_da_primeira_levanta_coleta_parcial():
     _pagina_que_estoura_o_prazo("dano moral", 2)
 
-    with pytest.raises(ColetaParcialError, match=r"Faltam as páginas range\(2, \d+\),") as info:
+    with pytest.raises(ColetaParcialError, match=r"faltam as páginas range\(2, \d+\),") as info:
         jus.scraper("tjpr").cjsg("dano moral")
 
     assert len(info.value.resultado) == 40
@@ -271,7 +271,7 @@ def test_cjsg_falha_na_primeira_pagina_levanta_a_excecao_original():
 
 @responses.activate
 def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
-    """Com ``paginas`` explícito a seleção não é cortada, mas a página pedida duas vezes sai num pedido só."""
+    """A página pedida duas vezes sai num pedido só."""
     mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
@@ -280,3 +280,69 @@ def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
 
     assert len(brutos) == 1
     assert len(chamadas_para(SEARCH_URL)) == 1
+
+
+@responses.activate
+def test_cjsg_paginas_explicitas_cortadas_ao_total(caplog):
+    """O total vem da menor página pedida também com ``paginas`` explícito: a além dele não é pedida.
+
+    A página 1 do sample tem 410.614 registros, 50 por página: 8.213 páginas.
+    """
+    add_home()
+    add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
+
+    with caplog.at_level("WARNING", logger="juscraper.tjpr"):
+        brutos = jus.scraper("tjpr").cjsg_download("dano moral", paginas=[9000, 1])
+
+    assert len(brutos) == 1
+    assert len(chamadas_para(SEARCH_URL)) == 1
+    assert "TJPR: página 9000 fora do intervalo 1-8213" in caplog.text
+
+
+# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+
+
+@pytest.mark.parametrize(
+    ("pagina_2", "mensagem"),
+    [
+        # A página da intranet no lugar da busca.
+        ("cjsg/pagina_intranet.html", "não é a página de resultados"),
+        # "0 registro(s) encontrado(s)" dentro do total de 8213 páginas.
+        ("cjsg/no_results.html", "deveria trazer linhas"),
+        # O portal ignorou ``pageNumber`` e devolveu a página 1.
+        ("cjsg/results_normal_page_01.html", "repete os itens da página 1"),
+    ],
+)
+@responses.activate
+def test_cjsg_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
+    """A página 2 que não passa na conferência é uma falha como a HTTP: a 1 fica no parcial.
+
+    Antes, as três entravam no resultado: a intranet e a vazia como páginas
+    sem linhas, a repetida como página nova.
+    """
+    mocker.patch("time.sleep")
+    add_home()
+    add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
+    add_search_page("dano moral", 2, pagina_2)
+
+    with pytest.raises(ColetaParcialError) as info:
+        jus.scraper("tjpr").cjsg_download("dano moral", paginas=range(1, 3))
+
+    causa = info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert mensagem in str(causa)
+    assert causa.pagina == 2
+    assert len(info.value.resultado) == 40
+
+
+@responses.activate
+def test_cjsg_pagina_1_que_nao_e_a_de_resultados_levanta(mocker):
+    """A página da intranet no lugar da página 1: antes, a contagem ausente levantava ``ValueError`` genérico."""
+    mocker.patch("time.sleep")
+    add_home()
+    add_search_page("dano moral", 1, "cjsg/pagina_intranet.html")
+
+    with pytest.raises(PaginaInesperadaError, match="não é a página de resultados") as info:
+        jus.scraper("tjpr").cjsg("dano moral", paginas=1)
+
+    assert info.value.pagina == 1

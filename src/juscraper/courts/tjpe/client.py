@@ -20,7 +20,7 @@ from .schemas import InputCJSGTJPE, TipoDecisao
 
 
 class TJPEScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica de Pernambuco."""
+    """Raspador do Tribunal de Justiça de Pernambuco."""
 
     BASE_URL = "https://www.tjpe.jus.br/consultajurisprudenciaweb"
     #: Schema do ``cpopg``, o mesmo da família PJe ConsultaPública dos TRFs.
@@ -31,8 +31,8 @@ class TJPEScraper(HTTPScraper):
         "cpopg": TJPEConsultaPublicaScraper.perfis_http["cpopg"],
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJPE", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+        super().__init__("TJPE", sleep_time=sleep_time, politica=politica)
         self._consulta_publica: TJPEConsultaPublicaScraper | None = None
         self._politica_cpopg = (
             {"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None
@@ -134,6 +134,8 @@ class TJPEScraper(HTTPScraper):
             diretorio: Onde gravar as peças, em
                 ``<diretorio>/<cnj>/<id>.html``. Default ``None`` (diretório
                 temporário). Só tem efeito com ``download_pecas=True``.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
 
         Returns:
             Uma linha por CNJ. Colunas: ``id_cnj``, ``processo``,
@@ -168,7 +170,7 @@ class TJPEScraper(HTTPScraper):
             >>> tjpe = jus.scraper("tjpe")
             >>> df = tjpe.cpopg("0000000-00.0000.8.17.0000")
 
-        See also:
+        See Also:
             :class:`InputCpopgTRF` — schema pydantic e a fonte da verdade dos
             parâmetros aceitos.
         """
@@ -177,7 +179,11 @@ class TJPEScraper(HTTPScraper):
         )
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJPE."""
+        """Consulta processual de segundo grau: não implementada para o TJPE.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau não implementada para TJPE.")
 
     def cjsg_download(
@@ -193,13 +199,13 @@ class TJPEScraper(HTTPScraper):
         tipo_decisao: TipoDecisao = "acordaos",
         **kwargs,
     ) -> list:
-        """Baixa as paginas brutas do cjsg do TJPE.
+        """Baixa as páginas brutas do cjsg do TJPE.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa,
-        e levanta e avisa nos mesmos casos.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Levanta e avisa nos mesmos casos.
 
         Returns:
-            Lista de strings HTML brutas, uma por pagina.
+            Lista de strings HTML brutas, uma por página.
         """
         classe = resolve_deprecated_alias(kwargs, "classe_cnj", "classe", classe)
         assunto = resolve_deprecated_alias(kwargs, "assunto_cnj", "assunto", assunto)
@@ -222,6 +228,7 @@ class TJPEScraper(HTTPScraper):
             pesquisa=inp.pesquisa,
             paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             data_julgamento_inicio=inp.data_julgamento_inicio,
             data_julgamento_fim=inp.data_julgamento_fim,
             relator=inp.relator,
@@ -232,7 +239,14 @@ class TJPEScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Parseia as paginas brutas de :meth:`cjsg_download` em DataFrame."""
+        """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
+
+        Args:
+            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+        """
         return cjsg_parse(raw_pages)
 
     def cjsg(
@@ -248,18 +262,18 @@ class TJPEScraper(HTTPScraper):
         tipo_decisao: TipoDecisao = "acordaos",
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJPE.
+        """Busca jurisprudência no TJPE.
 
         Wrapper trivial (``download → parse``) sobre :meth:`cjsg_download`.
         O backend e JSF/RichFaces: o fluxo carrega o ``ViewState`` da
-        ``consulta.xhtml`` e propaga entre requests; a paginacao usa
+        ``consulta.xhtml`` e propaga entre requests; a paginação usa
         AJAX RichFaces em ``resultado.xhtml`` retornando XML envolto em
         ``<![CDATA[HTML]]>``.
 
         Args:
             pesquisa: Termo de busca livre (ementa). Aceita os aliases
                 deprecados ``query`` / ``termo``.
-            paginas: Paginas 1-based; ``None`` baixa
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
             data_julgamento_inicio: Data inicial de julgamento
                 (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
@@ -267,38 +281,36 @@ class TJPEScraper(HTTPScraper):
             data_julgamento_fim: Data final de julgamento (mesmos
                 formatos de ``data_julgamento_inicio``).
             relator: Nome do relator (deve bater exatamente com o valor
-                do dropdown do formulario).
-            classe: Codigo CNJ da classe. Aceita o alias deprecado
+                do dropdown do formulário).
+            classe: Código CNJ da classe. Aceita o alias deprecado
                 ``classe_cnj``.
-            assunto: Codigo CNJ do assunto. Aceita o alias deprecado
+            assunto: Código CNJ do assunto. Aceita o alias deprecado
                 ``assunto_cnj``.
-            meio_tramitacao: Filtro de meio de tramitacao
+            meio_tramitacao: Filtro de meio de tramitação
                 (ex.: ``"ELETRONICO"``).
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
                 ``"todos"``. Quando ``"todos"``, o backend marca os dois
-                checkboxes e o fluxo passa pela pagina de escolha
+                checkboxes e o fluxo passa pela página de escolha
                 (``escolhaResultado.xhtml``), que traz os acórdãos; se a
                 busca não tiver acórdão, traz as decisões monocráticas.
+            **kwargs: Só os aliases deprecados listados abaixo: todos os
+                filtros de :class:`InputCJSGTJPE` são parâmetros nomeados, e
+                qualquer outro nome levanta ``TypeError``.
 
-        Todos os filtros do schema :class:`InputCJSGTJPE` estao listados
-        acima como parametros nomeados. O ``**kwargs`` so e exposto para
-        absorver aliases deprecados (listados abaixo) e qualquer kwarg
-        desconhecido vira ``TypeError`` via ``raise_on_extra_kwargs``.
-
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
             * ``classe_cnj`` -> ``classe``
             * ``assunto_cnj`` -> ``assunto``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um canonico e seu alias deprecado sao passados
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
-            ValidationError: Quando um filtro tem formato invalido (ex.: data
+            ValidationError: Quando um filtro tem formato inválido (ex.: data
                 fora dos formatos aceitos, ``tipo_decisao`` fora do enum).
-            ValueError: Quando a busca devolve uma pagina fora dos formatos
+            ValueError: Quando a busca devolve uma página fora dos formatos
                 conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
                 documento encontrado"), ou uma pagina de resultados sem o
                 cabecalho "Documentos encontrados: N".
@@ -309,7 +321,7 @@ class TJPEScraper(HTTPScraper):
                 o portal responde assim a qualquer termo.
 
         Returns:
-            Uma linha por decisao. Colunas canonicas:
+            Uma linha por decisão. Colunas canônicas:
                 ``processo``, ``classe``, ``assunto``, ``relator``,
                 ``orgao_julgador``, ``data_julgamento``, ``data_publicacao``,
                 ``ementa``, ``acordao``, ``decisao``, ``meio_tramitacao``,
@@ -326,7 +338,7 @@ class TJPEScraper(HTTPScraper):
             >>> df = tjpe.cjsg("dano moral", paginas=range(1, 3),
             ...                tipo_decisao="acordaos")
 
-        See also:
+        See Also:
             :class:`InputCJSGTJPE` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao_por_data import BuscaComTeto, RespostaInesperadaDaDivisaoError, baixar_dividindo_por_data
 
 HOJE = date(2024, 12, 31)
@@ -63,8 +63,8 @@ def _baixar(
         por_pagina=POR_PAGINA,
         piso=PISO,
         buscar=portal.buscar,
-        contar_resultados=lambda pagina: pagina["total"],
-        itens=lambda pagina: pagina["itens"],
+        contar_resultados=lambda pagina: pagina.get("total"),
+        itens=lambda pagina: pagina.get("itens"),
         chave=lambda item: item["id"],
         parse=lambda paginas: pd.DataFrame([item for pagina in paginas for item in pagina["itens"]]),
         sleep_time=sleep_time,
@@ -258,3 +258,42 @@ def test_portal_que_ignora_o_filtro_de_data_interrompe_a_coleta():
 
     assert isinstance(erro.value.__cause__, RespostaInesperadaDaDivisaoError)
     assert len(portal.pedidos) < 40
+
+
+class _PortalQueErra(_Portal):
+    """Troca a resposta de uma página (janela da busca original) por ``resposta(pagina)``."""
+
+    def __init__(self, itens, teto, trocadas):
+        super().__init__(itens, teto)
+        self.trocadas = trocadas
+
+    def buscar(self, inicio, fim, pagina):
+        resposta = super().buscar(inicio, fim, pagina)
+        return self.trocadas.get(pagina, lambda r: r)(resposta)
+
+
+def test_primeira_pagina_sem_contagem_levanta():
+    """A página de erro, sem o total, não vira busca vazia (antes, ``or 0``)."""
+    portal = _PortalQueErra(_um_por_dia(3), teto=6, trocadas={1: lambda r: {"itens": r["itens"]}})
+
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+        _baixar(portal)
+
+
+@pytest.mark.parametrize(
+    ("troca", "mensagem"),
+    [
+        (lambda r: {"total": r["total"]}, "veio sem resultados.*não é uma página de resultados"),
+        (lambda r: {"total": r["total"], "itens": []}, "veio sem resultados.*deveria trazer"),
+        (
+            lambda r: {"total": r["total"], "itens": _Portal(_um_por_dia(5), teto=6).buscar(None, None, 1)["itens"]},
+            "repete os itens da página 1",
+        ),
+    ],
+    ids=["sem a lista", "lista vazia dentro do total", "repete a página 1"],
+)
+def test_pagina_seguinte_conferida(troca, mensagem):
+    portal = _PortalQueErra(_um_por_dia(5), teto=6, trocadas={2: troca})
+
+    with pytest.raises(PaginaInesperadaError, match=mensagem):
+        _baixar(portal)

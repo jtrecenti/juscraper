@@ -6,7 +6,7 @@ from types import MappingProxyType
 from tqdm import tqdm
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import paginas_unicas
+from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
 
 from .exceptions import TJAPApiError, TJAPSecurityCheckError
 
@@ -22,6 +22,11 @@ RESULTS_PER_PAGE = 20
 NO_RESULTS_MESSAGE = "Nenhum resultado encontrado."
 
 
+def _busca_vazia(data: dict) -> bool:
+    """Diz se o envelope é o de busca sem resultados (``status`` ``ERRO`` com :data:`NO_RESULTS_MESSAGE`)."""
+    return data.get("status") == "ERRO" and (data.get("mensagem") or "").strip() == NO_RESULTS_MESSAGE
+
+
 def _raise_for_error_envelope(data: dict) -> None:
     """Levanta exceção se a resposta do Tucujuris for um envelope de erro.
 
@@ -31,11 +36,9 @@ def _raise_for_error_envelope(data: dict) -> None:
     resultados" (ver issue #279). ``"Nenhum resultado encontrado."`` é a única
     mensagem ``ERRO`` que representa sucesso (zero hits) e passa batido.
     """
-    if data.get("status") != "ERRO":
+    if data.get("status") != "ERRO" or _busca_vazia(data):
         return
     mensagem = (data.get("mensagem") or "").strip()
-    if mensagem == NO_RESULTS_MESSAGE:
-        return
     detalhe = data.get("detalhe")
     if "verificação de segurança" in mensagem.lower():
         raise TJAPSecurityCheckError(mensagem, detalhe)
@@ -87,6 +90,29 @@ def _build_payload(
     return payload
 
 
+def _n_itens(data: object) -> int | None:
+    """Itens da resposta: ``0`` no envelope de busca vazia, ``None`` se ela não é página de resultados."""
+    if not isinstance(data, dict):
+        return None
+    if isinstance(data.get("dados"), list):
+        return len(data["dados"])
+    return 0 if _busca_vazia(data) else None
+
+
+def _ids(data: dict) -> list:
+    """O ``id`` de cada item da resposta."""
+    return [item.get("id") for item in data.get("dados") or []]
+
+
+_RESULTADOS = PaginaEsperada(
+    "TJAP",
+    "cjsg",
+    lambda data: _n_itens(data) is not None,
+    "a página de resultados (envelope com 'dados')",
+    "o portal respondeu sem a lista de resultados nem o aviso de busca vazia",
+)
+
+
 _HEADERS = MappingProxyType({
     "Content-Type": "application/json",
     "Accept": "application/json",
@@ -100,6 +126,7 @@ def cjsg_download_manager(
     paginas=None,
     *,
     request_fn: RequestFn,
+    sleep_time: float = 1.0,
     **kwargs,
 ) -> list:
     """Download raw results from the TJAP jurisprudence search (multiple pages).
@@ -107,6 +134,8 @@ def cjsg_download_manager(
     Returns a list of raw JSON responses (one per page).
 
     Args:
+        sleep_time: Pausa, em segundos, depois de cada requisição; o client
+            passa ``self.sleep_time``.
         pesquisa: Search term.
         paginas (list, range, or None): Pages to download (1-based).
             None: downloads all available pages.
@@ -115,15 +144,33 @@ def cjsg_download_manager(
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
         **kwargs: Additional parameters forwarded to ``_build_payload``.
+
+    Raises:
+        TJAPSecurityCheckError: O portal pediu o token do Turnstile.
+        TJAPApiError: O envelope traz outro erro que não a busca vazia.
+        PaginaInesperadaError: A resposta não é página de resultados nem o
+            envelope de busca vazia, ou traz os mesmos itens de uma página
+            anterior (o portal ignorou o ``offset``; com ``paginas=None``, o
+            laço não terminaria).
     """
+    # Sem o total, a página vazia é aceita em qualquer posição: a conferência
+    # só reprova a resposta que não é de resultados e a página repetida.
+    conferencia = ConferenciaDePaginas("TJAP", itens="itens")
+
     def _get_page(pagina_1based):
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = _build_payload(pesquisa, offset=offset, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
         resp.encoding = "utf-8"
-        data: dict = resp.json()
-        _raise_for_error_envelope(data)
-        time.sleep(1)
+        try:
+            data = resp.json()
+        except ValueError:  # HTML no lugar do JSON (manutenção, página de erro)
+            data = None
+        if isinstance(data, dict):
+            _raise_for_error_envelope(data)
+        exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
+        conferencia.conferir(pagina_1based, _n_itens(data), chaves=_ids(data), url=BASE_URL)
+        time.sleep(sleep_time)
         return data
 
     if paginas is None:

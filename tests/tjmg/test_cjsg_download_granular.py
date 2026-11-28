@@ -36,7 +36,7 @@ from juscraper.courts.tjmg.download import (
     _fetch_page_revalidating,
     _solve_captcha,
 )
-from tests._helpers import query_param_subset_matcher
+from tests._helpers import load_sample_bytes, query_param_subset_matcher
 
 
 def _build_params_defaults(**overrides):
@@ -351,7 +351,7 @@ def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
     def request_fn(method, url, **kwargs):
         if url == SEARCH_URL:
             raise requests.HTTPError(response=resposta_401)
-        return MagicMock()
+        return MagicMock(text=load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1"))
 
     with pytest.raises(CaptchaEsgotadoError, match="after 3 attempts") as erro:
         _fetch_page_revalidating(request_fn, MagicMock(spec=requests.Session), {"numeroRegistro": "11"})

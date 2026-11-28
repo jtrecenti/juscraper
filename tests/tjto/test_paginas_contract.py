@@ -5,12 +5,13 @@ de cerca de 7 buscas seguidas. A menor página pedida sai primeiro, e a contagem
 dela (a aba ativa, como ``(9)`` em ``single_page.html``) corta as demais.
 """
 import logging
+import re
 
 import pytest
 import responses
 
 import juscraper as jus
-from tests._helpers import corpo_form_enviado
+from tests._helpers import corpo_form_enviado, load_sample
 from tests.tjto.test_cjsg_contract import _add_post
 
 
@@ -38,7 +39,7 @@ def test_paginas_alem_do_total_nao_geram_requisicao(tjto, caplog, metodo, instan
 def test_a_menor_pagina_pedida_le_o_total_e_corta_as_demais(tjto, caplog):
     """Sem a página 1 pedida, a contagem vem da menor página pedida, sem POST a mais."""
     _add_post("dano moral", start=20, sample_path="cjsg/results_normal_page_02.html")
-    _add_post("dano moral", start=40, sample_path="cjsg/results_normal_page_02.html")
+    _add_post("dano moral", start=40, sample_path="cjsg/results_normal_page_01.html")
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjto"):
         brutos = tjto.cjsg_download("dano moral", paginas=[3, 5000, 2, 3])
@@ -71,11 +72,13 @@ def test_cjpg_sentencas_le_o_total_da_aba_de_sentencas(tjto):
     """``sentencas_page_01.html`` declara 1.284 sentenças e 14 acórdãos: a página 2 é pedida.
 
     Com o total da aba de acórdãos, a busca caberia numa página e a 2 sairia no aviso.
-    A página 2 só precisa ser pedida: o corpo dela repete o da 1.
+    A página 2 só precisa ser pedida: o corpo dela é o da 1 com outros ``data-id``,
+    porque a página que repete outra levanta.
     """
-    for start in (0, 20):
+    pagina_1 = load_sample("tjto", "cjpg/sentencas_page_01.html")
+    for start, corpo in ((0, pagina_1), (20, re.sub(r'data-id="([0-9a-f]+)"', r'data-id="\1-p2"', pagina_1))):
         _add_post('"despejo"', start=start, sample_path="cjpg/sentencas_page_01.html",
-                  instancia="1", type_minuta="3")
+                  instancia="1", type_minuta="3", corpo=corpo)
 
     df = tjto.cjpg('"despejo"', paginas=range(1, 3), tipo_documento="sentencas")
 

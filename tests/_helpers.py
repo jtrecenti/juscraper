@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import pytest
 import responses
+import yaml
 from requests import PreparedRequest
 from responses import matchers
 
@@ -26,6 +27,48 @@ from juscraper import _SCRAPERS
 from juscraper.courts._esaj.acordao import parse_cursor
 
 _SAMPLES_ROOT = Path(__file__).parent
+
+
+def _opcoes_suportadas(opcoes: dict[str, Any]) -> dict[str, Any]:
+    """Recusa opção do quartodoc que mudaria os membros publicados e que os testes não reproduzem.
+
+    Os testes leem a referência pelo griffe e reproduzem só ``include_inherited``;
+    com ``members``, ``exclude`` ou ``include_private``, por exemplo, passariam a
+    conferir um conjunto de métodos diferente do que as páginas mostram.
+    """
+    outras = set(opcoes) - {"include_inherited"}
+    assert not outras, f"docs/_quarto.yml usa {sorted(outras)}, que tests/_helpers.py não reproduz"
+    return opcoes
+
+
+def entradas_publicadas() -> list[tuple[str, bool]]:
+    """``(caminho, herdados)`` de cada entrada de ``quartodoc.sections`` em ``docs/_quarto.yml``.
+
+    O caminho é o completo (``juscraper.courts.tjsp.client.TJSPScraper``).
+    ``include_inherited`` vale como no quartodoc: o da entrada, senão o das
+    ``options`` da seção, senão o das ``options`` globais.
+    """
+    config = yaml.safe_load((_SAMPLES_ROOT.parent / "docs" / "_quarto.yml").read_text(encoding="utf-8"))["quartodoc"]
+    padrao = _opcoes_suportadas(config.get("options", {})).get("include_inherited", False)
+    entradas = []
+    for secao in config["sections"]:
+        da_secao = _opcoes_suportadas(secao.get("options", {})).get("include_inherited", padrao)
+        for alvo in secao["contents"]:
+            entrada = alvo if isinstance(alvo, dict) else {"name": alvo}
+            _opcoes_suportadas({chave: valor for chave, valor in entrada.items() if chave != "name"})
+            entradas.append((f"juscraper.{entrada['name']}", bool(entrada.get("include_inherited", da_secao))))
+    return entradas
+
+
+def classes_publicadas() -> dict[type, bool]:
+    """Classes que ``docs/_quarto.yml`` manda o quartodoc documentar -> se a página traz os herdados."""
+    classes = {}
+    for caminho, herdados in entradas_publicadas():
+        modulo, _, nome = caminho.rpartition(".")
+        objeto = getattr(import_module(modulo), nome)
+        if isinstance(objeto, type):
+            classes[objeto] = herdados
+    return classes
 
 
 def classe_da_sigla(sigla: str) -> type:
@@ -73,6 +116,41 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
+
+
+# Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
+# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA) e, nos HTML, o trecho antes do
+# id de cada documento (TJSC, TJPI e STM).
+_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash"})
+_ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)([0-9a-f]+)')
+
+
+def _marcar_ids(dados: Any, pagina: int) -> Any:
+    if isinstance(dados, dict):
+        return {
+            chave: f"{valor}-p{pagina}" if chave in _CAMPOS_DE_ID and isinstance(valor, str | int)
+            else _marcar_ids(valor, pagina)
+            for chave, valor in dados.items()
+        }
+    if isinstance(dados, list):
+        return [_marcar_ids(item, pagina) for item in dados]
+    return dados
+
+
+def corpo_da_pagina(corpo: str | bytes, pagina: int) -> str | bytes:
+    """O sample com o id de cada item marcado com ``pagina``, para servir a várias páginas.
+
+    A conferência de páginas (``chaves`` de ``baixar_paginas_pedidas``) recusa
+    a página com os mesmos itens de outra, e por isso o contrato que responde o
+    mesmo sample a toda página o passa por aqui. No JSON, os campos de
+    ``_CAMPOS_DE_ID`` ganham o sufixo ``-p<pagina>``; no HTML, o id do documento
+    ganha a página na frente (continua só dígitos).
+    """
+    if isinstance(corpo, bytes):
+        return cast(str, corpo_da_pagina(corpo.decode("latin-1"), pagina)).encode("latin-1")
+    if corpo.lstrip().startswith(("{", "[")):
+        return json.dumps(_marcar_ids(json.loads(corpo), pagina), ensure_ascii=False)
+    return _ID_NO_HTML.sub(lambda m: f"{m.group(1)}{pagina}0{m.group(2)}", corpo)
 
 
 def url_enviada(request: PreparedRequest) -> str:

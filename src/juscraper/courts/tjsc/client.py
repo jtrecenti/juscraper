@@ -20,9 +20,9 @@ BuscarEmAceito = BuscarEm | Literal["E", "I"] | None
 
 
 class TJSCScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica de Santa Catarina (TJSC).
+    """Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
-    Uses the eproc jurisprudence search at eprocwebcon.tjsc.jus.br.
+    Usa a busca de jurisprudência do eproc em ``eprocwebcon.tjsc.jus.br``.
     """
 
     BASE_URL = "https://eprocwebcon.tjsc.jus.br"
@@ -48,11 +48,19 @@ class TJSCScraper(HTTPScraper):
         )
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJSC."""
+        """Consulta processual de primeiro grau: não implementada para o TJSC.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJSC.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJSC."""
+        """Consulta processual de segundo grau: não implementada para o TJSC.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJSC.")
 
     def cjsg(
@@ -63,18 +71,18 @@ class TJSCScraper(HTTPScraper):
         processo: str | None = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJSC.
+        """Busca jurisprudência no TJSC.
 
         Args:
             pesquisa: Termo de busca livre, procurado no campo indicado
                 por ``buscar_em``.
-            paginas: Paginas 1-based; ``None`` baixa
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
             buscar_em: Onde procurar ``pesquisa``: ``"ementa"``
-                (default; ``None`` tambem) ou ``"inteiro_teor"`` (texto
-                integral da decisao, que inclui a ementa). Outro valor levanta
+                (default; ``None`` também) ou ``"inteiro_teor"`` (texto
+                integral da decisão, que inclui a ementa). Outro valor levanta
                 ``ValidationError``.
-            processo: Filtro por numero do processo.
+            processo: Filtro por número do processo.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJSC`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -86,34 +94,37 @@ class TJSCScraper(HTTPScraper):
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): nos mesmos formatos.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
             * ``campo`` -> ``buscar_em``: ``campo="E"`` vira
               ``buscar_em="ementa"`` e ``campo="I"``, ``buscar_em="inteiro_teor"``.
-              ``"E"`` e ``"I"`` em ``buscar_em`` (``campo`` por posicao)
-              tambem sao convertidos, com aviso
+              ``"E"`` e ``"I"`` em ``buscar_em`` (``campo`` por posição)
+              também são convertidos, com aviso
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
-            ValueError: Quando ``campo`` e ``buscar_em`` sao passados juntos.
-            RuntimeError: Quando o portal redireciona a busca (mudanca de endereco).
-            requests.ConnectionError: Quando o portal derruba a conexao em
-                todas as tentativas do perfil HTTP ``"cjsg"`` (ajustavel com
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
+            ValueError: Quando ``campo`` e ``buscar_em`` são passados juntos,
+                ou quando a página lida não traz "N documentos encontrados",
+                por exemplo depois de uma mudança de markup do portal, também
+                com ``paginas=1``.
+            RuntimeError: Quando o portal redireciona a busca (mudança de endereço).
+            requests.ConnectionError: Quando o portal derruba a conexão em
+                todas as tentativas do perfil HTTP ``"cjsg"`` (ajustável com
                 ``politica={"cjsg": {...}}`` no construtor).
 
         Avisos:
-            ``UserWarning``: Quando algum registro sai sem numero de processo
+            ``UserWarning``: Quando algum registro sai sem número de processo
                 (nem link nem texto ``<numero>/TJSC``); a coluna ``processo``
                 fica vazia nessas linhas.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões.
 
-        See also:
+        See Also:
             :class:`InputCJSGTJSC` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -135,7 +146,8 @@ class TJSCScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas do TJSC.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista do HTML bruto, uma string por página.
@@ -165,6 +177,9 @@ class TJSCScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por decisão.

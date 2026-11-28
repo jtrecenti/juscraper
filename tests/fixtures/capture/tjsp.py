@@ -452,6 +452,22 @@ def capture_acordao() -> None:
     }, timeout=60)
     dump(samples_dir_for("tjsp", "acordao") / "verificar_acesso_nao_listado.html", r.content)
     logger.info("[tjsp] acordao: verificarAcesso sem movimentações carregadas → saved")
+    capture_getarquivo_sem_caschecked()
+
+
+def capture_getarquivo_sem_caschecked() -> None:
+    """Capture the CAS redirect page ``cjsg/getArquivo.do`` serves without ``casChecked``.
+
+    With ``casChecked=true`` the same route serves the PDF (``baixar_acordao``);
+    without it, a page that loads ``sajcas/verificarLogin.js`` and redirects in
+    JavaScript. The code is the first row of ``cjsg/single_page.html``.
+    """
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    r = session.get(
+        f"{ESAJ_BASE}cjsg/getArquivo.do", params={"cdAcordao": "20401626", "cdForo": "0"}, timeout=60
+    )
+    dump(samples_dir_for("tjsp", "acordao") / "getarquivo_sem_caschecked.html", r.content)
+    logger.info("[tjsp] acordao: getArquivo.do sem casChecked → saved")
 
 
 # ---------- documentos públicos (peças do cpopg e sentença do cjpg) -------

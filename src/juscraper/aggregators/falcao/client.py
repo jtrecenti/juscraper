@@ -31,7 +31,7 @@ from tqdm.auto import tqdm
 from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.http import HTTPScraper, RequestPolicy
-from ...utils.pagination import paginas_no_intervalo
+from ...utils.pagination import Paginas, paginas_no_intervalo, paginas_unicas, recusar_alem_do_teto
 from ...utils.params import (
     coerce_brazilian_date,
     normalize_paginas,
@@ -63,7 +63,7 @@ _FORMATO_BACKEND = "%Y-%m-%d"
 
 
 class FalcaoScraper(HTTPScraper):
-    """Scraper para a Jurisprudencia Nacional da Justica do Trabalho (CSJT)."""
+    """Raspador da Jurisprudência Nacional da Justiça do Trabalho (CSJT)."""
 
     INPUT_LISTAR_DECISOES = InputListarDecisoesFalcao
     COLECOES = COLECOES
@@ -105,7 +105,7 @@ class FalcaoScraper(HTTPScraper):
         paginas: int | list | range | None = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Consulta a Jurisprudencia Nacional da Justica do Trabalho.
+        """Consulta a Jurisprudência Nacional da Justiça do Trabalho.
 
         Baixa as páginas para um diretório próprio no temporário do sistema
         (``tempfile.gettempdir()``), sem usar ``download_path``, e o remove
@@ -136,7 +136,7 @@ class FalcaoScraper(HTTPScraper):
           páginas já gravadas são mantidas e um ``UserWarning`` avisa que
           elas podem repetir ou omitir documentos em relação às novas.
           Mudança que conserva o total (inclusive acima do teto de 10000)
-          não é detectada: conferi-la exigiria requisitar de novo as
+          não é detectada: conferi-lá exigiria requisitar de novo as
           páginas gravadas.
         * O checkpoint completo não é reaberto para documentos novos: vale
           o total registrado, e a retomada não gasta requisição. Para os
@@ -150,23 +150,23 @@ class FalcaoScraper(HTTPScraper):
           checkpoint requisitam as mesmas páginas e gastam a cota em dobro.
 
         Args:
-            pesquisa: Termo de busca livre (parametro ``texto``).
-                Obrigatorio.
-            paginas: Paginas 1-based; ``None``
-                baixa todas as disponiveis, ate o teto de 10000 resultados
+            pesquisa: Termo de busca livre (parâmetro ``texto``).
+                Obrigatório.
+            paginas: Páginas 1-based; ``None``
+                baixa todas as disponíveis, até o teto de 10000 resultados
                 do backend (acima dele, emite ``UserWarning``). Default
-                ``None``. Páginas selecionadas além do teto são ignoradas
-                sem requisição.
+                ``None``. Página selecionada além do teto levanta
+                ``ValueError`` antes de qualquer requisição.
             **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesFalcao`.
-                Listados abaixo (todos opcionais salvo indicacao):
+                Listados abaixo (todos opcionais salvo indicação):
 
-                * ``colecao`` (str): Colecao alvo. Uma de
+                * ``colecao`` (str): Coleção alvo. Uma de
                   ``acordaos``, ``sentencas``, ``decisoesmonocraticas``,
                   ``precedentes``, ``recursorevista``. Default ``"acordaos"``.
-                  ``precedentes`` devolve enunciados (sumulas, OJs), nao
-                  decisoes.
-                * ``tamanho_pagina`` (int): Documentos por pagina. So ``5`` ou
-                  ``10`` (limite do backend para usuario nao autenticado).
+                  ``precedentes`` devolve enunciados (sumulas, OJs), não
+                  decisões.
+                * ``tamanho_pagina`` (int): Documentos por página. Só ``5`` ou
+                  ``10`` (limite do backend para usuário não autenticado).
                   Default ``10``.
                 * ``tribunais`` (str | list[str] | None): Sigla(s) de tribunal
                   (``"TST"``, ``"TRT3"``, ...). Backend: ``tribunais``.
@@ -174,13 +174,13 @@ class FalcaoScraper(HTTPScraper):
                   ``nomeRelator``.
                 * ``orgao_julgador`` (str | list[str] | None): Backend: ``orgaoJulgador``.
                 * ``classe`` (str | list[str] | None): Sigla(s) da classe processual
-                  (``"ROT"``, ``"ATOrd"``), a mesma da coluna de saida
+                  (``"ROT"``, ``"ATOrd"``), a mesma da coluna de saída
                   ``classe_sigla``. O nome por extenso devolve zero
                   resultados sem erro. Backend: ``classeProcesso``.
                 * ``fase_processual`` (str | list[str] | None): Backend: ``faseProcessual``.
                 * ``prioridade`` (str | list[str] | None): Backend: ``prioridade``.
                 * ``tem_ementa`` (bool | None): Restringe a documentos com/sem ementa.
-                * ``somente_ementa`` (bool | None): Busca ``texto`` so nas ementas.
+                * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas.
                 * ``ordenacao`` (str | None): ``mais_relevante`` (default do backend),
                   ``mais_recente`` ou ``menos_recente``.
                 * ``data_juntada_inicio`` / ``data_juntada_fim`` (str | date | None):
@@ -200,33 +200,33 @@ class FalcaoScraper(HTTPScraper):
                   entre sessões, e a ordem dos valores de um filtro em
                   lista não importa. Default ``False``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
 
         Returns:
-            Uma linha por documento. Colunas canonicas
+            Uma linha por documento. Colunas canônicas
                 garantidas: ``processo``, ``colecao``, ``tribunal``, ``relator``,
-                ``classe``, ``classe_sigla`` e, quando a colecao os expoe,
+                ``classe``, ``classe_sigla`` e, quando a coleção os expõe,
                 ``ementa`` (texto sem HTML), ``data_julgamento`` e
-                ``data_juntada``. Os demais campos brutos da colecao sao
+                ``data_juntada``. Os demais campos brutos da coleção são
                 preservados, exceto os ``highlight*`` (ver
                 :class:`OutputListarDecisoesFalcao`).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (inclusive
-                ``diretorio``, que so :meth:`listar_decisoes_download` aceita).
+            TypeError: Quando um kwarg desconhecido é passado (inclusive
+                ``diretorio``, que só :meth:`listar_decisoes_download` aceita).
             ValidationError: Quando ``pesquisa`` falta ou um filtro tem valor
-                invalido (``colecao``/``tamanho_pagina``/``ordenacao`` fora do
-                dominio).
-            ValueError: Quando uma data e invalida, o intervalo esta
+                inválido (``colecao``/``tamanho_pagina``/``ordenacao`` fora do
+                domínio).
+            ValueError: Quando uma data é inválida, o intervalo está
                 invertido ou o backend recusa a busca (403 com mensagem).
-                Tambem quando ``checkpoint_dir`` esta ocupado sem
-                ``resume=True``, ou ``resume=True`` nao encontra o checkpoint
+                Também quando ``checkpoint_dir`` está ocupado sem
+                ``resume=True``, ou ``resume=True`` não encontra o checkpoint
                 da mesma busca.
             BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
-                requisicao.
+                requisição.
             requests.HTTPError: Quando o backend bloqueia o IP por excesso
-                de requisicoes (429 com espera de horas).
+                de requisições (429 com espera de horas).
             BaseException: Falhas de coleta, parsing ou interrupção manual
                 são propagadas com nota sobre as páginas preservadas, se houver.
 
@@ -238,7 +238,7 @@ class FalcaoScraper(HTTPScraper):
             ...                  ordenacao="menos_recente",
             ...                  data_juntada_fim="2024-12-31")
 
-        See also:
+        See Also:
             :class:`InputListarDecisoesFalcao` -- schema pydantic e a fonte da verdade
             dos filtros aceitos.
         """
@@ -276,12 +276,12 @@ class FalcaoScraper(HTTPScraper):
         diretorio: str | None = None,
         **kwargs,
     ) -> str:
-        """Baixa as paginas cruas (JSON) da busca para um diretorio.
+        """Baixa as páginas cruas (JSON) da busca para um diretório.
 
-        Mesma validacao e filtros de :meth:`listar_decisoes` (veja lá a lista completa de
-        ``**kwargs``). Cada chamada cria um subdiretorio proprio
-        ``falcao_{colecao}_<sufixo aleatorio>``, entao buscas diferentes
-        no mesmo ``diretorio`` nunca se misturam. Cada pagina vira um arquivo
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`listar_decisoes`;
+        veja lá a lista completa. Cada chamada cria um subdiretório próprio
+        ``falcao_{colecao}_<sufixo aleatorio>``, então buscas diferentes
+        no mesmo ``diretorio`` nunca se misturam. Cada página vira um arquivo
         ``{colecao}_{pagina:04d}.json``.
 
         Com ``checkpoint_dir``, os arquivos vão direto para esse diretório,
@@ -289,17 +289,17 @@ class FalcaoScraper(HTTPScraper):
         interrompida sem requisitar as páginas já gravadas.
 
         Args:
-            pesquisa: Termo de busca. Obrigatorio.
-            paginas: Paginas 1-based; ``None`` =
+            pesquisa: Termo de busca. Obrigatório.
+            paginas: Páginas 1-based; ``None`` =
                 todas. Default ``None``.
             diretorio: Sobrescreve ``download_path`` para esta
                 chamada. Default ``None`` (usa o ``download_path`` do scraper,
-                que sem configuracao e um diretorio temporario criado no
+                que sem configuração é um diretório temporário criado no
                 primeiro uso). Cria a pasta e seus pais quando não existem.
                 Não combina com ``checkpoint_dir``.
 
         Returns:
-            Caminho do subdiretorio com os arquivos JSON baixados; com
+            Caminho do subdiretório com os arquivos JSON baixados; com
                 ``checkpoint_dir``, o próprio diretório do checkpoint.
 
         Raises:
@@ -310,7 +310,7 @@ class FalcaoScraper(HTTPScraper):
             varia entre chamadas, ao coletar mais de uma página ou com
             ``checkpoint_dir``; veja :meth:`listar_decisoes`.
 
-        See also:
+        See Also:
             :meth:`listar_decisoes` -- lista completa de filtros aceitos.
         """
         base: str | None = diretorio
@@ -324,9 +324,9 @@ class FalcaoScraper(HTTPScraper):
     def listar_decisoes_parse(self, diretorio: str | Path) -> pd.DataFrame:
         """Le os arquivos JSON baixados por :meth:`listar_decisoes_download`.
 
-        Percorre ``diretorio`` recursivamente, entao aceita tanto o caminho
+        Percorre ``diretorio`` recursivamente, então aceita tanto o caminho
         devolvido por :meth:`listar_decisoes_download` quanto a pasta-mae que junta
-        varias buscas. A colecao de cada arquivo e inferida do prefixo do
+        várias buscas. A coleção de cada arquivo e inferida do prefixo do
         nome (``{colecao}_{pagina}.json``). O ``manifest.json`` de um
         checkpoint é ignorado.
 
@@ -335,7 +335,7 @@ class FalcaoScraper(HTTPScraper):
 
         Returns:
             Resultados concatenados (veja :meth:`listar_decisoes` para as
-                colunas canonicas).
+                colunas canônicas).
         """
         pasta = Path(diretorio)
         arquivos = sorted(a for a in pasta.rglob("*.json") if a.name != _checkpoint.MANIFESTO)
@@ -352,6 +352,9 @@ class FalcaoScraper(HTTPScraper):
     def _baixar(self, pesquisa, paginas, base, kwargs: dict, metodo: str) -> str:
         """Valida a entrada, pagina a busca e grava cada pagina em ``base`` ou no checkpoint."""
         inp = self._validar_input(pesquisa, normalize_paginas(paginas), kwargs, metodo)
+        # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
+        teto = self._total_paginas(_MAX_RESULTADOS, inp.tamanho_pagina)
+        recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
         if inp.checkpoint_dir is None:
             if inp.resume:
                 raise ValueError("resume=True exige checkpoint_dir.")
@@ -387,9 +390,8 @@ class FalcaoScraper(HTTPScraper):
         """
         gravadas = checkpoint.gravadas if checkpoint is not None else set()
         total_anterior = checkpoint.total if checkpoint is not None else None
-        # O teto é conhecido antes da consulta: a página além dele sai do pedido,
-        # com aviso, antes de qualquer requisição; a além do total real, depois de lê-lo.
-        alcancaveis = self._paginas_ate(inp.paginas_normalizadas, _MAX_RESULTADOS, inp.tamanho_pagina)
+        # A página além do teto já foi recusada em ``_baixar``; a além do total real sai depois de lê-lo.
+        alcancaveis = inp.paginas_normalizadas
         # A menor pagina pendente serve tambem para ler o total; com
         # ``paginas`` que nao inclui a 1, isso poupa uma requisicao.
         primeira = self._primeira_pendente(alcancaveis, gravadas, total_anterior, inp.tamanho_pagina)
@@ -414,7 +416,9 @@ class FalcaoScraper(HTTPScraper):
         self._avisar_teto(inp, total)
 
         pendentes = [
-            p for p in paginas_no_intervalo(alcancaveis, total_paginas, tribunal="Falcao") if p not in gravadas
+            p
+            for p in paginas_no_intervalo(alcancaveis, total_paginas, tribunal="Falcao")
+            if p not in gravadas
         ]
         if primeira not in pendentes:
             arquivo_inicial.unlink()
@@ -428,7 +432,7 @@ class FalcaoScraper(HTTPScraper):
             _checkpoint.gravar_json(destino / f"{inp.colecao}_{pagina:04d}.json", conteudo)
 
     def _avisar_sem_pendentes(
-        self, inp: InputListarDecisoesFalcao, alcancaveis: list[int] | None, total_anterior: int,
+        self, inp: InputListarDecisoesFalcao, alcancaveis: Paginas | None, total_anterior: int,
     ) -> None:
         """Retomada sem nada a requisitar: avisa das pedidas além do total registrado e do teto."""
         if alcancaveis is not None:
@@ -437,7 +441,7 @@ class FalcaoScraper(HTTPScraper):
         self._avisar_teto(inp, total_anterior)
 
     def _primeira_pendente(
-        self, alcancaveis: list[int] | None, gravadas: set[int], total_anterior: int | None, tamanho_pagina: int,
+        self, alcancaveis: Paginas | None, gravadas: set[int], total_anterior: int | None, tamanho_pagina: int,
     ) -> int | None:
         """Menor página a requisitar, ou ``None`` se nenhuma das pedidas falta.
 
@@ -449,7 +453,8 @@ class FalcaoScraper(HTTPScraper):
         não requisita nada.
         """
         ultima = self._total_paginas(_MAX_RESULTADOS if total_anterior is None else total_anterior, tamanho_pagina)
-        candidatas = range(1, ultima + 1) if alcancaveis is None else alcancaveis
+        # Pedidas dentro do teto (``_baixar``): percorrê-las custa no máximo ``ultima`` passos.
+        candidatas = range(1, ultima + 1) if alcancaveis is None else paginas_unicas(alcancaveis)
         return min((p for p in candidatas if p <= ultima and p not in gravadas), default=None)
 
     def _params(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
@@ -554,16 +559,6 @@ class FalcaoScraper(HTTPScraper):
     def _total_paginas(total: int, tamanho_pagina: int) -> int:
         alcancavel = min(total, _MAX_RESULTADOS)
         return max(1, math.ceil(alcancavel / tamanho_pagina))
-
-    @classmethod
-    def _paginas_ate(cls, paginas: list[int] | range | None, total: int, tamanho_pagina: int) -> list[int] | None:
-        """As páginas pedidas que ``total`` resultados alcançam, uma vez cada; ``None`` continua todas.
-
-        As de fora vão para o log, num aviso só (:func:`paginas_no_intervalo`).
-        """
-        if paginas is None:
-            return None
-        return paginas_no_intervalo(paginas, cls._total_paginas(total, tamanho_pagina), tribunal="Falcao")
 
 
 def _validar_data(valor, nome: str) -> None:

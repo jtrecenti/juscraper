@@ -18,10 +18,10 @@ VotacaoAceita = Votacao | Literal["Unanime"]
 
 
 class TJAPScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Amapa (TJAP).
+    """Raspador do Tribunal de Justiça do Amapá (TJAP).
 
-    The TJAP uses the Tucujuris platform with a JSON REST API.
-    Currently supports jurisprudence search (CJSG).
+    O TJAP usa a plataforma Tucujuris, com uma API REST em JSON. Só a busca de
+    jurisprudência (``cjsg``) está implementada.
     """
 
     BASE_URL = "https://tucujuris.tjap.jus.br"
@@ -30,15 +30,23 @@ class TJAPScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJAP", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+        super().__init__("TJAP", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJAP."""
+        """Consulta processual de primeiro grau: não implementada para o TJAP.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJAP.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJAP."""
+        """Consulta processual de segundo grau: não implementada para o TJAP.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJAP.")
 
     def cjsg(
@@ -75,18 +83,30 @@ class TJAPScraper(HTTPScraper):
             votacao: ``"0"`` para todas (default), ``"Unânime"`` ou ``"Maioria"``.
                 ``"Unanime"`` (sem acento) é alias deprecado de ``"Unânime"``.
             origem: Origem (comarca).
-            **kwargs: Aliases deprecados, como ``numero_cnj``.
+            **kwargs: Aliases deprecados (ver abaixo).
+
+        Aliases deprecados:
+            * ``query`` / ``termo`` -> ``pesquisa``
+            * ``numero_cnj`` -> ``numero_processo``
+            * ``votacao="Unanime"`` -> ``votacao="Unânime"``
 
         Returns:
             Uma linha por decisão.
 
         Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
             TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
                 falhou" — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile,
                 validado server-side, que o raspador HTTP não consegue produzir
                 (issue #279).
             TJAPApiError: Para qualquer outro envelope de erro (``status == "ERRO"``)
                 do Tucujuris. Busca com zero resultados devolve DataFrame vazio.
+            PaginaInesperadaError: Quando a resposta não traz ``dados`` nem o
+                envelope de busca vazia, ou quando uma página traz os mesmos
+                itens de uma anterior (o portal ignorou o ``offset``).
         """
         brutos = self.cjsg_download(
             pesquisa=pesquisa,
@@ -123,9 +143,8 @@ class TJAPScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJAP.
 
-        Aceita os mesmos parâmetros de :meth:`cjsg`. ``numero_cnj`` é aceito
-        como alias deprecado de ``numero_processo``, e ``votacao="Unanime"``,
-        como alias deprecado de ``votacao="Unânime"``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista das respostas JSON brutas, uma por página.
@@ -135,6 +154,9 @@ class TJAPScraper(HTTPScraper):
                 falhou" (CAPTCHA Cloudflare Turnstile exigido desde ~2026; issue #279).
             TJAPApiError: Para qualquer outro envelope de erro (``status == "ERRO"``)
                 do Tucujuris. Busca com zero resultados devolve lista sem registros.
+            PaginaInesperadaError: Quando a resposta não traz ``dados`` nem o
+                envelope de busca vazia, ou quando uma página traz os mesmos
+                itens de uma anterior.
         """
         numero_processo = resolve_deprecated_alias(
             kwargs, "numero_cnj", "numero_processo", numero_processo
@@ -168,6 +190,7 @@ class TJAPScraper(HTTPScraper):
             pesquisa=inp.pesquisa,
             paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             orgao=inp.orgao,
             numero_cnj=inp.numero_processo,
             numero_acordao=inp.numero_acordao,
@@ -184,7 +207,7 @@ class TJAPScraper(HTTPScraper):
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
         Args:
-            resultados_brutos: Lista das respostas JSON brutas da API do TJAP.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por decisão.

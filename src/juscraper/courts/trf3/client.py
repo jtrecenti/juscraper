@@ -400,6 +400,10 @@ class TRF3Scraper(HTTPScraper):
         ou cuja consulta falhou. As falhas entram num único ``UserWarning`` ao
         fim; :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``. Um
         bloqueio anti-bot encerra o lote, e os CNJs restantes saem ``None``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
         """
         return self._download("cpopg", "cpopg_download", id_cnj, **kwargs)
 
@@ -435,6 +439,10 @@ class TRF3Scraper(HTTPScraper):
                 ``None`` (o HTML do portal antigo, por exemplo).
             ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes,
                 ou ``brutos`` e ``htmls`` passados juntos.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
+                ``motivo_falha``.
         """
         brutos = resolve_deprecated_alias(kwargs, "htmls", "brutos", brutos)
         if kwargs:
@@ -527,6 +535,10 @@ class TRF3Scraper(HTTPScraper):
         aplicação de 2º grau. Os argumentos são os de :meth:`cposg`, mas não
         baixa peças: ``download_pecas=True`` ou um ``diretorio`` levantam
         ``TypeError``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
         """
         return self._download("cposg", "cposg_download", id_cnj, **kwargs)
 
@@ -534,6 +546,19 @@ class TRF3Scraper(HTTPScraper):
         """Transforma a saída de :meth:`cposg_download` num DataFrame, uma linha por CNJ.
 
         Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha``.
+
+        Args:
+            brutos: Lista devolvida por :meth:`cposg_download`, com um
+                dicionário de envelopes JSON ou ``None`` por CNJ.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
+                ``motivo_falha``.
+
+        Raises:
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         return self._parse(brutos, id_cnj_list, "cposg_parse")
 
@@ -680,11 +705,11 @@ class TRF3Scraper(HTTPScraper):
                 * ``tamanho_pagina`` (Literal[10, 30, 50]): 10 (default), 30 ou 50 documentos
                   por página.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
@@ -703,8 +728,12 @@ class TRF3Scraper(HTTPScraper):
                 (formulário de busca, manutenção), na primeira página ou nas
                 seguintes; ou, da página 2 em diante, com o aviso de nenhum
                 resultado quando a primeira página informou total maior que
-                zero. Busca sem resultados não é erro: devolve DataFrame
-                vazio.
+                zero, ou com os mesmos documentos de uma página anterior (o
+                portal ignorou o número da página). É
+                :class:`~juscraper.core.exceptions.PaginaInesperadaError`,
+                subclasse de ``RuntimeError``; com outra página pedida já
+                baixada, vem dentro do ``ColetaParcialError``. Busca sem resultados não é
+                erro: devolve DataFrame vazio.
 
         Returns:
             Uma linha por documento, com ``processo``,
@@ -740,7 +769,8 @@ class TRF3Scraper(HTTPScraper):
     ) -> list[str]:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             HTML de cada página baixada, na ordem pedida.
@@ -765,6 +795,9 @@ class TRF3Scraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.

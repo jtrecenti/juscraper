@@ -8,14 +8,14 @@ from juscraper.core.avisos import avisar
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
 from juscraper.utils.cnj import format_cnj
 
-from .download import _ACORDAOS, _MONOCRATICAS
-
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
 # ``dataTablePesquisa2`` (decisões monocráticas). Nas páginas 2+ o download
 # junta só as linhas (``<tr>``) das duas, sem a tabela em volta; por isso a
 # origem é lida da própria linha, no id dos botões dela
 # (``formPesquisa:j_idtNNN:dataTablePesquisa2:10:j_idt222``), presentes em
-# toda linha dos samples.
+# toda linha dos samples. O download também usa os dois nomes.
+_ACORDAOS = "dataTablePesquisa"
+_MONOCRATICAS = "dataTablePesquisa2"
 _TIPO_POR_TABELA = {_ACORDAOS: "acordao", _MONOCRATICAS: "monocratica"}
 _TABELA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):")
 

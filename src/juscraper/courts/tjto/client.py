@@ -19,7 +19,7 @@ from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
 
 class TJTOScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Tocantins."""
+    """Raspador do Tribunal de Justiça do Tocantins."""
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
@@ -72,11 +72,19 @@ class TJTOScraper(HTTPScraper):
         return super()._request_with_retry(method, url, **kwargs)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJTO."""
+        """Consulta processual de primeiro grau: não implementada para o TJTO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJTO.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJTO."""
+        """Consulta processual de segundo grau: não implementada para o TJTO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJTO.")
 
     def _download_internal(self, inp, instancia: str) -> list:
@@ -117,12 +125,13 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from the TJTO second-instance jurisprudence search.
+        """Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
-            Lista de paginas HTML cruas.
+            Lista de páginas HTML cruas.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJTO,
@@ -141,13 +150,13 @@ class TJTOScraper(HTTPScraper):
         return self._download_internal(inp, instancia="2")
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse raw HTML pages downloaded by cjsg_download.
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: List of raw HTML strings.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
-            DataFrame with parsed results.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 
@@ -163,19 +172,19 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia de 2o grau no TJTO (download + parse).
+        """Busca jurisprudência de 2o grau no TJTO (download + parse).
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Paginas 1-based; ``None`` baixa
-                todas. Default ``None``. A menor pagina pedida sai primeiro, e o
-                total dela descarta as paginas alem do fim da busca, sem pedi-las
+            paginas: Páginas 1-based; ``None`` baixa
+                todas. Default ``None``. A menor página pedida sai primeiro, e o
+                total dela descarta as páginas além do fim da busca, sem pedi-las
                 ao portal, com aviso no logger ``juscraper.tjto``.
             tipo_documento: ``"acordaos"`` (default), ``"decisoes"`` ou
                 ``"sentencas"``.
             ordenacao: ``"DESC"`` (mais recentes, default), ``"ASC"``
                 (mais antigos), ``"RELEV"`` (mais relevantes).
-            numero_processo: Filtro por numero CNJ do processo.
+            numero_processo: Filtro por número CNJ do processo.
             data_julgamento_inicio: Data inicial.
                 Aceita ``DD/MM/YYYY``, ``DD-MM-YYYY``, ``YYYY-MM-DD``,
                 ``YYYY/MM/DD``, ``date`` ou ``datetime``.
@@ -184,28 +193,32 @@ class TJTOScraper(HTTPScraper):
             soementa: Se ``True``, restringe busca ao texto da ementa.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJTO`.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um canonico e seu alias deprecado sao passados
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
-            ValidationError: Quando um filtro tem formato invalido.
+            ValidationError: Quando um filtro tem formato inválido.
             BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
                 CAPTCHA, o que acontece depois de algumas buscas seguidas do
-                mesmo IP, antes de qualquer pagina pedida.
-            ColetaParcialError: Uma pagina falhou (o bloqueio do WAF, por
-                exemplo) com outra ja baixada antes dela. A busca para nessa
-                pagina; ``.resultado`` traz as anteriores, e a mensagem lista
+                mesmo IP, antes de qualquer página pedida.
+            ColetaParcialError: Uma página falhou (o bloqueio do WAF, por
+                exemplo) com outra já baixada antes dela. A busca para nessa
+                página; ``.resultado`` traz as anteriores, e a mensagem lista
                 as que faltam.
+            PaginaInesperadaError: A resposta não é a lista de resultados, ou
+                uma página dentro do total vem sem documentos ou repete outra.
+                Com outra página já baixada, vem dentro do
+                ``ColetaParcialError``, como a falha HTTP.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões.
 
-        See also:
+        See Also:
             :class:`InputCJSGTJTO` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -236,13 +249,13 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from the TJTO first-instance jurisprudence search.
+        """Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.
 
-        Shortcut for the download with ``instancia='1'``.
-        Aceita os mesmos filtros de :meth:`cjpg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa. É o download de segundo grau com ``instancia='1'``.
 
         Returns:
-            Lista de paginas HTML cruas.
+            Lista de páginas HTML cruas.
         """
         inp = apply_input_pipeline_search(
             InputCJPGTJTO,
@@ -261,13 +274,13 @@ class TJTOScraper(HTTPScraper):
         return self._download_internal(inp, instancia="1")
 
     def cjpg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse raw HTML pages downloaded by cjpg_download.
+        """Lê as páginas HTML baixadas por :meth:`cjpg_download`.
 
         Args:
-            resultados_brutos: List of raw HTML strings.
+            resultados_brutos: Lista devolvida por :meth:`cjpg_download`.
 
         Returns:
-            DataFrame with parsed results.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjpg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 
@@ -283,15 +296,50 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia de 1o grau no TJTO (download + parse).
+        """Busca jurisprudência de 1º grau no TJTO (download e parse).
 
-        Mesmos parametros de :meth:`cjsg` — a unica diferenca interna e
-        ``instancia='1'`` em vez de ``'2'``. Veja a docstring de :meth:`cjsg`
-        para a lista completa.
+        Recebe os mesmos parâmetros de :meth:`cjsg`; a única diferença é que
+        consulta a instância 1 em vez da 2.
 
-        See also:
-            :class:`InputCJPGTJTO` — schema pydantic e a fonte da verdade dos
-            filtros aceitos.
+        Args:
+            pesquisa: Termo de busca livre.
+            paginas: Páginas 1-based; ``None`` (default) baixa todas.
+            tipo_documento: ``"acordaos"`` (default), ``"decisoes"`` ou
+                ``"sentencas"``.
+            ordenacao: ``"DESC"`` (mais recentes, default), ``"ASC"``
+                (mais antigos) ou ``"RELEV"`` (mais relevantes).
+            numero_processo: Número CNJ do processo.
+            data_julgamento_inicio: Data inicial, em ``DD/MM/YYYY``,
+                ``DD-MM-YYYY``, ``YYYY-MM-DD``, ``YYYY/MM/DD``, ``date`` ou
+                ``datetime``.
+            data_julgamento_fim: Data final, nos mesmos formatos.
+            soementa: Se ``True``, restringe a busca ao texto da ementa.
+            **kwargs: Aliases deprecados (ver abaixo).
+
+        Aliases deprecados:
+            * ``query`` / ``termo`` -> ``pesquisa``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+
+        Raises:
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
+            ValidationError: Quando um filtro tem formato inválido.
+            BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou
+                pede CAPTCHA antes de qualquer página.
+            ColetaParcialError: Quando uma página falha depois de outra já
+                baixada; ``.resultado`` traz as anteriores.
+            PaginaInesperadaError: Quando a resposta não é a lista de
+                resultados, ou uma página dentro do total vem sem documentos
+                ou repete outra; com outra página já baixada, vem dentro do
+                ``ColetaParcialError``.
+
+        Returns:
+            Uma linha por decisão, com as colunas de :meth:`cjsg`.
+
+        See Also:
+            :class:`InputCJPGTJTO`: fonte dos filtros aceitos.
         """
         brutos = self.cjpg_download(
             pesquisa=pesquisa,
@@ -309,12 +357,13 @@ class TJTOScraper(HTTPScraper):
     # --- ementa ---
 
     def cjsg_ementa(self, uuid: str) -> dict:
-        """Fetch the ementa for a specific document by UUID.
+        """Busca a ementa de um documento pelo UUID.
 
         Args:
-            uuid: The document UUID (from the 'uuid' column in cjsg/cjpg results).
+            uuid: UUID do documento, da coluna ``uuid`` do resultado de
+                :meth:`cjsg` ou :meth:`cjpg`.
 
         Returns:
-            Dict with ementa text and process number.
+            Dicionário com o texto da ementa e o número do processo.
         """
         return _fetch_ementa(self._request_with_retry, uuid)

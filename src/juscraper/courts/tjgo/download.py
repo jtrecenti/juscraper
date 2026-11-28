@@ -1,15 +1,21 @@
 """HTTP-level helpers for the TJGO jurisprudence search."""
 from __future__ import annotations
 
-import math
+import functools
 import re
-import time
 
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import extract_count_with_cascade, paginas_no_intervalo
+from juscraper.utils.pagination import (
+    PaginaEsperada,
+    Paginas,
+    baixar_paginas_pedidas,
+    exigir_pagina,
+    extract_count_with_cascade,
+    resolve_total_pages,
+)
 
-from .parse import has_results
+from .parse import cjsg_parse, ids_dos_arquivos, n_resultados
 
 SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
 RESULTS_PER_PAGE = 10
@@ -19,6 +25,14 @@ AVISO_TURNSTILE = (
     "portal exige o token Cloudflare Turnstile, que o juscraper não envia, e sem "
     "ele toda busca volta vazia, sem mensagem de erro. Se a busca deveria trazer "
     "resultados, o cjsg do TJGO está bloqueado por esse token."
+)
+
+_PAGINA_DA_BUSCA = PaginaEsperada(
+    "TJGO",
+    "cjsg",
+    lambda html: n_resultados(html) is not None,
+    "a página da busca (fieldset formLocalizar)",
+    "o portal devolveu outra página no lugar da busca, como manutenção ou erro",
 )
 
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = ("legend.formLocalizarLegenda",)
@@ -73,13 +87,13 @@ def build_cjsg_payload(
     }
 
 
-def _extract_total(html: str) -> int:
-    n = extract_count_with_cascade(
+def _extract_total(html: str) -> int | None:
+    """Lê o total do ``legend``; ``None`` sem ele, como na busca vazia ou bloqueada."""
+    return extract_count_with_cascade(
         html,
         css_selectors=_PAGINATION_CSS_SELECTORS,
         regex_patterns=_PAGINATION_REGEXES,
     )
-    return n if n is not None else 0
 
 
 def _fetch_page(
@@ -107,12 +121,12 @@ def _fetch_page(
     )
     resp = request_fn("POST", SEARCH_URL, data=payload, perfil="cjsg")
     resp.encoding = "iso-8859-1"
-    return resp.text
+    return exigir_pagina(resp.text, _PAGINA_DA_BUSCA, pagina=page, url=SEARCH_URL)
 
 
 def cjsg_download(
     pesquisa: str,
-    paginas,
+    paginas: Paginas | None,
     *,
     request_fn: RequestFn,
     id_instancia: str,
@@ -130,14 +144,20 @@ def cjsg_download(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJGOScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+
+    Raises:
+        PaginaInesperadaError: Uma resposta não é a página da busca; a página
+            1 traz resultados sem o total (markup novo) ou mais resultados que
+            ele; ou uma página dentro do total vem sem resultados (o bloqueio
+            do Turnstile no meio da paginação) ou repete outra. Herda de
+            ``ValueError``, o erro levantado antes dela.
     """
     # Prime the session (cookies) with a GET on the form.
     request_fn("GET", SEARCH_URL, perfil="formulario")
-
-    first = _fetch_page(
+    buscar_pagina = functools.partial(
+        _fetch_page,
         request_fn=request_fn,
         pesquisa=pesquisa,
-        page=1,
         id_instancia=id_instancia,
         id_area=id_area,
         id_serventia_subtipo=id_serventia_subtipo,
@@ -146,30 +166,30 @@ def cjsg_download(
         numero_processo=numero_processo,
         qtde_itens_pagina=qtde_itens_pagina,
     )
+    # A busca abre na página 1, que traz o total; ela vai ao laço comum em
+    # ``pagina_1``, e as demais saem de ``buscar``.
+    first = buscar_pagina(page=1)
     total = _extract_total(first)
-    if not total and not has_results(first):
+    n_linhas = n_resultados(first)
+    if not total and not n_linhas:
         # Com o token valido, uma busca sem resultados devolve o mesmo HTML da
-        # busca bloqueada; por isso o aviso sai em toda busca vazia.
+        # busca bloqueada; por isso o aviso sai em toda busca vazia. Esse HTML
+        # nao traz marcador proprio: a falta de resultados e o unico sinal.
         avisar(AVISO_TURNSTILE)
-    n_pags = max(1, math.ceil(total / qtde_itens_pagina)) if total else 1
-
-    results: list = []
-    for pagina in paginas_no_intervalo(paginas, n_pags, tribunal="TJGO"):
-        if pagina == 1:
-            results.append(first)
-            continue
-        time.sleep(sleep_time)
-        html = _fetch_page(
-            request_fn=request_fn,
-            pesquisa=pesquisa,
-            page=pagina,
-            id_instancia=id_instancia,
-            id_area=id_area,
-            id_serventia_subtipo=id_serventia_subtipo,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
-            numero_processo=numero_processo,
-            qtde_itens_pagina=qtde_itens_pagina,
+        n_pags = 1
+    else:
+        n_pags = resolve_total_pages(
+            total, resultados_por_pagina=qtde_itens_pagina, tribunal="TJGO", n_linhas=n_linhas
         )
-        results.append(html)
-    return results
+
+    return baixar_paginas_pedidas(
+        paginas,
+        lambda pagina: buscar_pagina(page=pagina),
+        lambda _primeira: n_pags,
+        tribunal="TJGO",
+        ler_parcial=cjsg_parse,
+        sleep_time=sleep_time,
+        pagina_1=first,
+        n_itens=n_resultados,
+        chaves=ids_dos_arquivos,
+    )

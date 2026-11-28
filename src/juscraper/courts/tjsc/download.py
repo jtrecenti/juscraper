@@ -2,7 +2,9 @@
 import re
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, extract_count_with_cascade
+from juscraper.utils.pagination import baixar_paginas_pedidas, extract_count_with_cascade, resolve_total_pages
+
+from .parse import cjsg_parse_manager
 
 # Host novo; o antigo, eproc1g.tjsc.jus.br/eproc, redireciona para cá (#495).
 CONTROLADOR_URL = "https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php"
@@ -57,17 +59,43 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 )
 
 
-def _get_total_pages(html: str, per_page: int = RESULTS_PER_PAGE) -> int:
-    """Extract total page count from the TJSC response."""
+# Cada documento é um ``div.resultadoItem`` (o seletor do parser) com
+# ``id="resultado<id do documento>"``, em qualquer ordem de atributos.
+_DOCUMENTO_ID = re.compile(r'<div\b(?=[^>]*\bclass="[^"]*\bresultadoItem\b)[^>]*\bid="resultado(\d+)"')
+
+
+def _ids_dos_documentos(html: str) -> list[str]:
+    """Os ids dos documentos da página, na ordem."""
+    return _DOCUMENTO_ID.findall(html)
+
+
+def _n_documentos(html: str) -> int | None:
+    """Documentos da página; ``None`` quando ela não traz "N documentos encontrados".
+
+    Toda página de resultados traz a contagem, inclusive a busca vazia ("0
+    documentos encontrados"); sem ela, a resposta é de outro tipo. A regex
+    roda no HTML bruto, como no ``fallback_html`` de :func:`_get_total_pages`:
+    a página passa de 900 KB, e parseá-la de novo só para conferir custaria
+    mais que a requisição.
+    """
+    if not any(regex.search(html) for regex in _PAGINATION_REGEXES):
+        return None
+    return len(_ids_dos_documentos(html))
+
+
+def _get_total_pages(html: str) -> int:
+    """Total de páginas pela contagem "N documentos encontrados".
+
+    A busca vazia traz "0 documentos encontrados" e dá 1 página; sem a
+    contagem (markup novo, página de erro), :func:`resolve_total_pages` levanta.
+    """
     total = extract_count_with_cascade(
         html,
         css_selectors=_PAGINATION_CSS_SELECTORS,
         regex_patterns=_PAGINATION_REGEXES,
         fallback_html=True,
     )
-    if total is None:
-        return 1
-    return max(1, (total + per_page - 1) // per_page)
+    return resolve_total_pages(total, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
 
 
 def cjsg_download_manager(
@@ -92,6 +120,12 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         **kwargs: Additional filter parameters.
+
+    Raises:
+        PaginaInesperadaError: Quando a página lida não traz "N documentos
+            encontrados" (markup novo, página de erro), ou quando uma página
+            dentro do total vem sem documento ou com os documentos de outra.
+            Herda de ``ValueError``.
     """
     def _get_page(pagina_1based: int) -> str:
         data = build_cjsg_form_body(pesquisa=pesquisa, page=pagina_1based, **kwargs)
@@ -113,4 +147,14 @@ def cjsg_download_manager(
         return resp.text
 
     # Toda página traz o total no cabeçalho, inclusive as da paginação AJAX.
-    return baixar_paginas_pedidas(paginas, _get_page, _get_total_pages, tribunal="TJSC", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _get_total_pages,
+        tribunal="TJSC",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        n_itens=_n_documentos,
+        chaves=_ids_dos_documentos,
+        itens="documentos",
+    )

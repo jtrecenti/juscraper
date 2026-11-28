@@ -13,7 +13,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
-from .parse import CJSG_COLUMNS, cjsg_parse, coerce_tjmt_date_columns
+from .parse import cjsg_parse, cjsg_tabela
 from .schemas import InputCJSGTJMT, TipoConsulta
 
 
@@ -27,8 +27,8 @@ class TJMTScraper(HTTPScraper):
         "busca": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJMT", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+        super().__init__("TJMT", sleep_time=sleep_time, politica=politica)
         self._api_config: dict[str, str] | None = None
 
     def _get_cached_api_config(self, *, force_refresh: bool = False) -> dict[str, str]:
@@ -43,11 +43,19 @@ class TJMTScraper(HTTPScraper):
         return self._api_config
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Consulta de processos de primeiro grau ainda não implementada no TJMT."""
+        """Consulta processual de primeiro grau: não implementada para o TJMT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJMT.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Consulta de processos de segundo grau ainda não implementada no TJMT."""
+        """Consulta processual de segundo grau: não implementada para o TJMT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJMT.")
 
     def cjsg_download(
@@ -67,9 +75,9 @@ class TJMTScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
-        Aceita os mesmos parâmetros, filtros, aliases e exceções de
-        :meth:`cjsg`; veja lá a lista completa. Cada página baixada é uma
-        resposta da API, sem parsear.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Levanta nos mesmos casos de :meth:`cjsg`. Cada página
+        baixada é uma resposta da API, sem parsear.
 
         Returns:
             Resposta JSON de cada página, na ordem pedida.
@@ -107,6 +115,7 @@ class TJMTScraper(HTTPScraper):
             thesaurus=inp.thesaurus,
             quantidade_por_pagina=inp.tamanho_pagina,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             session=self.session,
             api_config_provider=self._get_cached_api_config,
         )
@@ -144,7 +153,8 @@ class TJMTScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
 
-        Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Na primeira
+        Delega para :meth:`cjsg_download` e
+        :func:`~juscraper.courts.tjmt.parse.cjsg_tabela`. Na primeira
         busca de cada instância, lê a configuração pública do portal (URL da
         API e token) nos scripts de ``jurisprudencia.tjmt.jus.br`` e a
         reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou
@@ -206,11 +216,11 @@ class TJMTScraper(HTTPScraper):
                 inclusive ``data_julgamento_inicio``/``data_julgamento_fim``,
                 que a API não filtra, levanta ``TypeError``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
             * ``quantidade_por_pagina`` -> ``tamanho_pagina``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``,
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``,
               que o TJMT não aceita: depois do aviso, levanta ``TypeError``.
 
         Raises:
@@ -276,7 +286,4 @@ class TJMTScraper(HTTPScraper):
             classe=classe,
             **kwargs,
         )
-        dados = self.cjsg_parse(brutos, tipo_consulta=tipo_consulta)
-        df = pd.DataFrame(dados, columns=CJSG_COLUMNS)
-        coerce_tjmt_date_columns(df)
-        return df
+        return cjsg_tabela(brutos, tipo_consulta=tipo_consulta)

@@ -27,6 +27,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
+from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
@@ -38,7 +39,7 @@ LISTAR_COMUNICACOES_MIN_COLUMNS = {
 }
 
 
-def _add_page(sample_path: str, **builder_kwargs) -> None:
+def _add_page(sample_path: str, status: int = 200, **builder_kwargs) -> None:
     """Mocka uma chamada GET ao endpoint com os parametros gerados pelo builder."""
     params = build_listar_comunicacoes_params(**builder_kwargs)
     # ``responses.matchers.query_param_matcher`` espera strings — a API
@@ -48,7 +49,7 @@ def _add_page(sample_path: str, **builder_kwargs) -> None:
         responses.GET,
         BASE_URL,
         body=load_sample("comunica_cnj", sample_path),
-        status=200,
+        status=status,
         content_type="application/json",
         match=[query_param_matcher(params_str)],
     )
@@ -80,6 +81,23 @@ def test_listar_comunicacoes_typical_multi_page(mocker):
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= LISTAR_COMUNICACOES_MIN_COLUMNS
     assert len(df) == 20
+
+
+@responses.activate
+def test_listar_comunicacoes_sem_a_pagina_1_nao_a_requisita(mocker):
+    """O total vem em toda página: a menor pedida sai primeiro, e a 1, não pedida, não gasta requisição."""
+    mocker.patch("time.sleep")
+    _add_page(
+        "listar_comunicacoes/results_normal_page_02.json",
+        pesquisa="resolucao",
+        pagina=2,
+        itens_por_pagina=10,
+    )
+
+    df = jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=[2], itens_por_pagina=10)
+
+    assert len(responses.calls) == 1
+    assert len(df) == 10
 
 
 @responses.activate
@@ -236,3 +254,24 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
 
     assert len(df) == 1
     assert df.iloc[0]["numero_processo"] == "0000001-23.2024.8.26.0000"
+
+
+@responses.activate
+def test_listar_comunicacoes_falha_no_meio_levanta_coleta_parcial(mocker):
+    """Antes, a falha da página 2 descartava a página 1 já baixada."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+    _add_page(
+        "listar_comunicacoes/results_normal_page_02.json",
+        status=500,
+        pesquisa="resolucao",
+        pagina=2,
+        itens_por_pagina=10,
+    )
+    scraper = jus.scraper("comunica_cnj")
+
+    with pytest.raises(ColetaParcialError, match=r"^ComunicaCNJ: a página 2 falhou") as erro:
+        scraper.listar_comunicacoes(pesquisa="resolucao", paginas=[1, 2], itens_por_pagina=10)
+
+    so_a_1 = scraper.listar_comunicacoes(pesquisa="resolucao", paginas=[1], itens_por_pagina=10)
+    pd.testing.assert_frame_equal(erro.value.resultado, so_a_1)

@@ -1,13 +1,17 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
-import math
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
 
 from ...schemas import BuscarEm
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.tjrn.jus.br/api/pesquisar"
 RESULTS_PER_PAGE = 10
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
 
 
 def build_cjsg_payload(
@@ -82,6 +86,11 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         **kwargs: Additional filter parameters.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``hits.total``, ou quando uma página dentro do total vem sem a
+            lista ``hits.hits``, sem decisão ou com as decisões de outra.
     """
     def _get_page(pagina_1based):
         payload = build_cjsg_payload(pesquisa, page=pagina_1based, **kwargs)
@@ -90,7 +99,17 @@ def cjsg_download_manager(
         return data
 
     def _n_pags(first: dict) -> int:
-        total: int = first.get("hits", {}).get("total", 0)
-        return math.ceil(total / RESULTS_PER_PAGE) if total else 1
+        return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJRN", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _n_pags,
+        tribunal="TJRN",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="decisões",
+        contar_resultados=_RESPOSTA.n_resultados,
+    )

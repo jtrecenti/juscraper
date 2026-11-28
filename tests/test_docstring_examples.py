@@ -16,6 +16,8 @@ from pathlib import Path
 import griffe
 import pytest
 
+from tests._api_publicada import pacote as carregar_pacote
+
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 CABECALHO = "Examples: Exemplo"
 _NOS_COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
@@ -133,7 +135,7 @@ def test_griffe_nao_deixa_exemplo_fora_de_secao_de_exemplos_no_pacote():
     O griffe não carrega subpacotes sem ``__init__.py``, como
     ``juscraper.core``; esses ficam cobertos só pelo teste por ``ast``.
     """
-    pacote = griffe.load("juscraper", search_paths=[str(RAIZ_PACOTE.parent)], docstring_parser="google")
+    pacote = carregar_pacote()
     violacoes = []
     pendentes = [pacote]
     while pendentes:

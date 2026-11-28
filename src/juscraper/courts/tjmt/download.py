@@ -1,7 +1,6 @@
 """
 Baixa resultados brutos da pesquisa de jurisprudência do TJMT.
 """
-import math
 import re
 import unicodedata
 from collections import deque
@@ -12,8 +11,10 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, contador_com_teto
+from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto, resolve_total_pages
 from juscraper.utils.params import coerce_brazilian_date
+
+from .parse import cjsg_tabela
 
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 PORTAL_HOST = "jurisprudencia.tjmt.jus.br"
@@ -417,6 +418,11 @@ def _request_api_page(
         return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
 
 
+def _n_resultados(resposta: tuple[dict, int]) -> int:
+    """Os resultados de uma página já validada por ``_validate_response``."""
+    return len(resposta[0]["value"]["resultados"])
+
+
 def cjsg_download(
     pesquisa: str,
     paginas=None,
@@ -433,10 +439,13 @@ def cjsg_download(
     request_fn: RequestFn,
     session: requests.Session,
     api_config_provider: Callable[..., dict[str, str]] | None = None,
+    sleep_time: float = 1.0,
 ) -> list:
     """Baixa resultados JSON brutos da API de jurisprudência do TJMT.
 
     Args:
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
         pesquisa: Termo de pesquisa.
         paginas: Páginas a baixar, 1-based, como ``range`` ou ``list``. ``None``
             baixa todas, até o teto de ``MAX_RESULTS`` resultados. Chega já
@@ -473,15 +482,25 @@ def cjsg_download(
 
     Returns:
         Lista de dicionários JSON brutos, um por página.
+
+    Raises:
+        TJMTResponseError: Quando uma resposta não traz ``value.resultados``
+            nem a contagem do tipo de consulta (``_validate_response``).
+        PaginaInesperadaError: Quando uma página dentro do total vem sem
+            resultado ou com os resultados de outra, ou quando a primeira
+            traz mais resultados que a contagem.
     """
     _validate_download_inputs(quantidade_por_pagina, tipo_consulta)
 
-    def _n_pags(total: int) -> int:
-        return math.ceil(total / quantidade_por_pagina) if total else 1
+    def _n_pags(resposta: tuple[dict, int]) -> int:
+        return resolve_total_pages(
+            resposta[1], resultados_por_pagina=quantidade_por_pagina, tribunal="TJMT", n_linhas=_n_resultados(resposta)
+        )
 
     # A API responde HTTP 500 além do teto; a página pedida além dele é
     # recusada aqui, antes de qualquer requisição.
-    contar_paginas = contador_com_teto(paginas, MAX_RESULTS // quantidade_por_pagina, _n_pags, tribunal="TJMT")
+    teto = MAX_RESULTS // quantidade_por_pagina
+    recusar_alem_do_teto(paginas, teto, tribunal="TJMT")
     data_publicacao_inicio = _to_tjmt_date(data_publicacao_inicio)
     data_publicacao_fim = _to_end_of_day(data_publicacao_fim)
     relator = _normalize_nome_unico(relator, "relator")
@@ -516,8 +535,18 @@ def cjsg_download(
     pages = baixar_paginas_pedidas(
         paginas,
         lambda pagina: _fetch_page(pagina - 1),  # a API conta as páginas a partir de 0
-        lambda resposta: contar_paginas(resposta[1]),
+        _n_pags,
         tribunal="TJMT",
-        sleep_time=1,
+        ler_parcial=lambda baixadas: cjsg_tabela(_corpos(baixadas), tipo_consulta),
+        sleep_time=sleep_time,
+        teto=teto,
+        n_itens=_n_resultados,
+        chaves=lambda resposta: [item.get("id") for item in resposta[0]["value"]["resultados"]],
+        contar_resultados=lambda resposta: resposta[1],
     )
+    return _corpos(pages)
+
+
+def _corpos(pages: list[tuple]) -> list:
+    """O corpo de cada resposta ``(corpo, _)`` do laço, na ordem das páginas."""
     return [page for page, _ in pages]

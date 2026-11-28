@@ -2,11 +2,17 @@
 Functions for downloading specific to TJDFT
 """
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, resolve_total_pages
+from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
+
+from .parse import cjsg_tabela
 
 BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 # Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
 MAX_TAMANHO_PAGINA = 40
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("hits", "value"), ("registros",), "uuid")
 
 
 def build_cjsg_payload(
@@ -69,6 +75,11 @@ def cjsg_download(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJDFTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``hits.value``, ou quando uma página dentro do total vem sem a
+            lista ``registros``, sem registro ou com os registros de outra.
     """
     headers = {"Content-Type": "application/json"}
 
@@ -97,12 +108,23 @@ def cjsg_download(
         resp = request_fn("POST", base_url, json=payload, headers=headers, perfil="cjsg")
         return resp.json()
 
-    def _n_pags(data):
-        return resolve_total_pages(
-            (data.get("hits") or {}).get("value"),
-            resultados_por_pagina=quantidade_por_pagina,
-            tribunal="TJDFT",
-        )
+    def _n_pags(data: dict) -> int:
+        return _RESPOSTA.n_pags(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
 
-    pages = baixar_paginas_pedidas(paginas, _fetch_page, _n_pags, tribunal="TJDFT")
+    pages = baixar_paginas_pedidas(
+        paginas,
+        _fetch_page,
+        _n_pags,
+        tribunal="TJDFT",
+        ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="registros",
+        contar_resultados=_RESPOSTA.n_resultados,
+    )
+    return _registros(pages)
+
+
+def _registros(pages: list[dict]) -> list:
+    """Os registros das respostas da API, na ordem das páginas."""
     return [registro for data in pages for registro in data.get("registros", [])]

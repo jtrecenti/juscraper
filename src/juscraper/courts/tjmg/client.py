@@ -24,19 +24,19 @@ from .schemas import InputCJSGTJMG, InputCPOSGTJMG
 
 
 class TJMGScraper(HTTPScraper):
-    """Scraper for the Court of Justice of Minas Gerais.
+    """Raspador do Tribunal de Justiça de Minas Gerais.
 
-    The TJMG jurisprudence search uses a 5-digit numeric image captcha
-    that is decoded with
-    `txtcaptcha <https://github.com/jtrecenti/txtcaptcha>`_. Captcha
-    validation is flagged once per session, so pagination reuses the
-    same HTTP session after the first successful decoding.
+    A busca de jurisprudência do TJMG pede um captcha de imagem com 5 dígitos,
+    que o raspador resolve com o
+    `txtcaptcha <https://github.com/jtrecenti/txtcaptcha>`_. O portal marca o
+    captcha como validado uma vez por sessão, então a paginação reaproveita a
+    mesma sessão HTTP depois da primeira resolução.
 
-    Os dois portais derrubam conexoes e travam respostas de forma
+    Os dois portais derrubam conexões e travam respostas de forma
     intermitente (#440). Os perfis HTTP ``"cjsg"`` e ``"cposg"`` repetem a
-    requisicao em timeout, conexao derrubada (``ConnectionResetError``,
-    ``ChunkedEncodingError``) e status 403, 429, 500, 502, 503 e 504, e sao
-    ajustaveis com
+    requisição em timeout, conexão derrubada (``ConnectionResetError``,
+    ``ChunkedEncodingError``) e status 403, 429, 500, 502, 503 e 504, e são
+    ajustáveis com
     ``politica=`` no construtor.
     """
 
@@ -97,9 +97,9 @@ class TJMGScraper(HTTPScraper):
     ) -> list:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai
-        como DataFrame).
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai como
+        DataFrame).
 
         Returns:
             HTML bruto de cada página baixada.
@@ -139,11 +139,17 @@ class TJMGScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Transform raw TJMG HTML pages into a DataFrame.
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         A página "muitos resultados" levanta ``ValueError``, como no
         :meth:`cjsg`; a página com erro de busca ou com a busca categorizada
         levanta :class:`~juscraper.courts.tjmg.parse.TJMGBuscaSemListaError`.
+
+        Args:
+            raw_pages: Páginas devolvidas por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por acórdão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return _cjsg_parse(raw_pages)
 
@@ -156,22 +162,22 @@ class TJMGScraper(HTTPScraper):
         tamanho_pagina: Literal[10, 20, 50] = 10,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJMG (acordaos com captcha numerico).
+        """Busca jurisprudência no TJMG (acórdãos com captcha numérico).
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Paginas 1-based; ``None`` baixa
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``. A busca comum com resultados demais
                 levanta ``ValueError`` ("muitos resultados").
-                Quando ha acordaos de repetitivos no resultado, o portal
+                Quando há acórdãos de repetitivos no resultado, o portal
                 responde com a busca categorizada, uma lista por categoria
-                (repetitivos e demais acordaos), sem esse limite; o ``cjsg``
+                (repetitivos e demais acórdãos), sem esse limite; o ``cjsg``
                 segue cada lista, e ``paginas`` vale para cada uma delas.
             pesquisar_por: Campo onde buscar.
                 ``"acordao"`` busca no inteiro teor. Default ``"ementa"``.
-            order_by: Ordenacao: ``2`` data julgamento,
-                ``1`` data publicacao, ``0`` precisao. Default ``2``.
-            tamanho_pagina: Resultados por pagina (10, 20 ou 50).
+            order_by: Ordenação: ``2`` data julgamento,
+                ``1`` data publicação, ``0`` precisão. Default ``2``.
+            tamanho_pagina: Resultados por página (10, 20 ou 50).
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJMG`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -185,34 +191,40 @@ class TJMGScraper(HTTPScraper):
                   ``dataPublicacaoInicial`` /
                   ``dataPublicacaoFinal``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
             * ``linhas_por_pagina`` -> ``tamanho_pagina``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             ValueError: A busca comum teve resultados demais ("muitos
                 resultados"); restrinja as datas ou os termos.
-            ColetaParcialError: Uma pagina falhou depois das tentativas do
-                perfil ``"cjsg"``, com outra ja baixada antes dela. A busca
-                para nessa pagina; ``.resultado`` traz as anteriores, e a
+            ColetaParcialError: Uma página falhou depois das tentativas do
+                perfil ``"cjsg"``, com outra já baixada antes dela. A busca
+                para nessa página; ``.resultado`` traz as anteriores, e a
                 mensagem lista as que faltam (e, na busca categorizada, a
-                lista da pagina e as seguintes). Sem pagina baixada antes, sobe
-                a excecao original (``requests.ConnectionError``, por exemplo).
-            TJMGBuscaSemListaError: O portal respondeu a pagina 1 com o erro
+                lista da página e as seguintes). Sem página baixada antes, sobe
+                a exceção original (``requests.ConnectionError``, por exemplo).
+            TJMGBuscaSemListaError: O portal respondeu a página 1 com o erro
                 do banco (``ORA-20000 ... DRG-10599``), visto sem filtro de
                 data e em faixas longas.
             CaptchaEsgotadoError: O portal recusou o captcha em todas as
                 tentativas.
+            PaginaInesperadaError: O formulário que abre a sessão do captcha
+                não veio; a página 1 não é a lista de acórdãos nem o aviso de
+                nenhum resultado, ou traz acórdãos sem o total; ou uma página
+                seguinte não é a lista, vem sem acórdãos dentro do total ou
+                repete outra. Com outra página já baixada, vem dentro do
+                ``ColetaParcialError``, como a falha HTTP.
 
         Returns:
-            DataFrame com os acordaos.
+            DataFrame com os acórdãos.
 
-        See also:
+        See Also:
             :class:`InputCJSGTJMG` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -226,7 +238,11 @@ class TJMGScraper(HTTPScraper):
         ))
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first degree case search not implemented for TJMG."""
+        """Consulta processual de primeiro grau: não implementada para o TJMG.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("TJMG does not implement cpopg.")
 
     def _coerce_id_cnj(self, id_cnj: str | list[str], **kwargs: Any) -> list[str]:
@@ -264,57 +280,74 @@ class TJMGScraper(HTTPScraper):
     def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict]:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
-        Retorna uma lista alinhada com ``id_cnj``. Veja :meth:`cposg` para
-        os formatos de numero aceitos e o ``UserWarning`` emitido quando
-        alguma consulta falha; aqui a falha aparece como ``None`` no HTML
-        correspondente.
+        Veja :meth:`cposg` para os formatos de número aceitos e o
+        ``UserWarning`` emitido quando alguma consulta falha; aqui a falha
+        aparece como ``None`` no HTML correspondente.
+
+        Args:
+            id_cnj: CNJ ou número TJMG, ou lista deles, como em :meth:`cposg`.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
+
+        Returns:
+            Lista alinhada com ``id_cnj``, com um dicionário por processo,
+                que :meth:`cposg_parse` lê.
         """
         return self._download_cposg(id_cnj, kwargs)
 
     def cposg_parse(self, raw: list[dict]) -> pd.DataFrame:
-        """Converte a saida de :meth:`cposg_download` em DataFrame."""
+        """Converte a saída de :meth:`cposg_download` em DataFrame.
+
+        Args:
+            raw: Lista devolvida por :meth:`cposg_download`.
+
+        Returns:
+            Uma linha por recurso, com as colunas descritas em :meth:`cposg`.
+        """
         return _cposg_parse(raw)
 
     def cposg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos de 2o grau do TJMG, com partes e advogados.
 
-        Usa a consulta processual publica de 2a instancia
-        (``www4.tjmg.jus.br/juridico/sf``), que nao tem captcha. Um CNJ pode
-        ter varios recursos (apelacao, embargos, agravo...); cada recurso vira
+        Usa a consulta processual pública de 2a instância
+        (``www4.tjmg.jus.br/juridico/sf``), que não tem captcha. Um CNJ pode
+        ter vários recursos (apelação, embargos, agravo...); cada recurso vira
         uma linha.
 
         Args:
-            id_cnj: CNJ (20 digitos) ou numero TJMG
-                (17 digitos, ex.: ``"1.0000.26.408376-7/001"`` — a coluna
-                ``processo_interno`` do :meth:`cjsg`). Mascara opcional.
-                Com CNJ, vem todos os recursos vinculados; com numero TJMG,
-                so aquele recurso.
+            id_cnj: CNJ (20 dígitos) ou número TJMG
+                (17 dígitos, ex.: ``"1.0000.26.408376-7/001"`` — a coluna
+                ``processo_interno`` do :meth:`cjsg`). Máscara opcional.
+                Com CNJ, vem todos os recursos vinculados; com número TJMG,
+                só aquele recurso.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um numero nao tem 17 nem 20 digitos.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um número não tem 17 nem 20 dígitos.
 
         Returns:
             Uma linha por recurso, com ``id_cnj``, ``processo``,
                 ``processo_interno``, ``segredo_justica``, ``situacao``,
                 ``secretaria``, ``classe``, ``assunto``, ``orgao_julgador``,
                 ``data_cadastramento``, ``data_distribuicao`` e ``partes``.
-                ``partes`` e uma lista de dicts ``{"tipo", "nome", "baixa",
+                ``partes`` é uma lista de dicts ``{"tipo", "nome", "baixa",
                 "advogados"}``, com ``advogados`` = lista de ``{"oab", "nome"}``
                 (``oab`` como publicada, ou ``None`` quando ausente).
-                Numeros nao encontrados geram uma linha so com ``id_cnj``.
+                Números não encontrados geram uma linha só com ``id_cnj``.
                 ``partes`` fica ``None`` em dois casos, separados pela coluna
-                ``segredo_justica``: recurso em segredo de justica
-                (``segredo_justica=True``) ou falha ao baixar a pagina de partes
+                ``segredo_justica``: recurso em segredo de justiça
+                (``segredo_justica=True``) ou falha ao baixar a página de partes
                 (``segredo_justica=False``).
 
         Avisos:
             ``UserWarning``: Quando alguma consulta falha: timeout, erro de
-            conexao ou status retryable (403, 429, 5xx) que persistem
-            apos as retentativas, ou outro erro HTTP, que nao e repetido.
-            A mensagem lista os numeros afetados. Falha na
-            pagina de resultado gera a linha so com ``id_cnj``, igual a
-            um numero nao encontrado; falha na de partes deixa
+            conexão ou status retryable (403, 429, 5xx) que persistem
+            após as retentativas, ou outro erro HTTP, que não é repetido.
+            A mensagem lista os números afetados. Falha na
+            página de resultado gera a linha só com ``id_cnj``, igual a
+            um número não encontrado; falha na de partes deixa
             ``partes=None``.
 
         Examples: Exemplo
@@ -323,7 +356,7 @@ class TJMGScraper(HTTPScraper):
             >>> df = tjmg.cposg("5000344-57.2025.8.13.0461")
             >>> advs = df.explode("partes").dropna(subset=["partes"])
 
-        See also:
+        See Also:
             :class:`InputCPOSGTJMG` / :class:`OutputCPOSGTJMG`.
         """
         return self.cposg_parse(self._download_cposg(id_cnj, kwargs))

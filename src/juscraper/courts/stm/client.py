@@ -102,11 +102,11 @@ class STMScraper(HTTPScraper):
                 curinga, fora de aspas, emite ``UserWarning``. Informado só um lado do intervalo, o
                 outro é preenchido (01/01/1990 ou hoje), com ``UserWarning``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
             * ``campo`` -> ``buscar_em``, com os mesmos valores
 
         Raises:
@@ -118,7 +118,10 @@ class STMScraper(HTTPScraper):
                 quando há filtro de data e ``pesquisa`` tem aspas no
                 meio ou barra invertida, ou, em ``buscar_em="numero"``, algo além
                 do número do processo; quando a página devolvida não traz o
-                contador de documentos nem o aviso de busca vazia.
+                contador de documentos nem o aviso de busca vazia, ou uma
+                página dentro do total vem sem documentos
+                (:class:`~juscraper.core.exceptions.PaginaInesperadaError`,
+                subclasse de ``ValueError``).
             BotChallengeBlockedError: Quando o WAF do portal recusa a
                 requisição.
 
@@ -155,7 +158,8 @@ class STMScraper(HTTPScraper):
     ) -> list[str]:
         """Baixa as páginas de resultados da busca de jurisprudência do STM.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             O HTML de cada página, na ordem pedida.
@@ -188,6 +192,9 @@ class STMScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
         """Extrai os documentos das páginas baixadas por :meth:`cjsg_download`.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             O DataFrame descrito em :meth:`cjsg`.

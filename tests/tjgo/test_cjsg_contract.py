@@ -15,6 +15,7 @@ import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjgo.download import SEARCH_URL, _extract_total, build_cjsg_payload
 from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
 from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
@@ -116,16 +117,21 @@ def test_cjsg_colunas_sao_as_do_output():
 
 
 @responses.activate
-def test_cjsg_com_resultados_sem_contagem_nao_avisa(mocker):
-    """Results on page 1 with an unreadable count are not a Turnstile block."""
+@pytest.mark.parametrize("paginas", [None, 1])
+def test_cjsg_com_resultados_sem_contagem_levanta_sem_avisar(mocker, paginas):
+    """Results without the count ``legend`` are new markup: ValueError, no Turnstile warning, no page 2.
+
+    HTML derived from the real ``results_normal_page_01.html``.
+    """
     mocker.patch("time.sleep")
-    mocker.patch("juscraper.courts.tjgo.download._extract_total", return_value=0)
+    html = load_sample_bytes("tjgo", "cjsg/results_normal_page_01.html")
+    sem_legend = html.replace(b'class="formLocalizarLegenda"', b'class="outra-classe"')
+    assert sem_legend != html
     _add_get_prime()
-    _add_post("dano moral", page=1, sample_path="cjsg/results_normal_page_01.html")
+    _add_post("dano moral", page=1, sample_path="", body=sem_legend)
 
-    df = jus.scraper("tjgo").cjsg("dano moral", paginas=1)  # filterwarnings=error
-
-    assert not df.empty
+    with pytest.raises(ValueError, match="TJGO: a página lida não traz a contagem"):  # filterwarnings=error
+        jus.scraper("tjgo").cjsg("dano moral", paginas=paginas)
 
 
 @responses.activate
@@ -216,3 +222,53 @@ def test_cjsg_payload_carries_empty_turnstile_token(mocker):
     assert len(post_calls) == 1
     body = corpo_enviado(post_calls[0].request)
     assert "cf-turnstile-response=" in body
+
+
+# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+
+
+@pytest.mark.parametrize(
+    ("pagina_2", "mensagem"),
+    [
+        # O bloqueio do Turnstile no meio da paginação: a busca vazia dentro do total.
+        ("cjsg/blocked_turnstile.html", "deveria trazer resultados"),
+        # O portal ignorou ``PosicaoPaginaAtual`` e devolveu a página 1.
+        ("cjsg/results_normal_page_01.html", "repete os itens da página 1"),
+    ],
+)
+@responses.activate
+def test_cjsg_pagina_2_reprovada_levanta(mocker, pagina_2, mensagem):
+    """Antes, a página 2 bloqueada saía vazia e a repetida entrava como nova, sem erro."""
+    mocker.patch("time.sleep")
+    _add_get_prime()
+    _add_post("dano moral", page=1, sample_path="cjsg/results_normal_page_01.html")
+    _add_post("dano moral", page=2, sample_path=pagina_2)
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
+
+    causa = exc_info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert mensagem in str(causa)
+    assert causa.pagina == 2
+
+
+@pytest.mark.parametrize("pagina", [1, 2])
+@responses.activate
+def test_cjsg_resposta_que_nao_e_a_pagina_da_busca_levanta(mocker, pagina):
+    """Uma página de manutenção no lugar da busca levanta, em vez de virar busca vazia."""
+    mocker.patch("time.sleep")
+    manutencao = b"<html><body><h1>Sistema em manuten\xe7\xe3o</h1></body></html>"
+    _add_get_prime()
+    if pagina == 2:
+        _add_post("dano moral", page=1, sample_path="cjsg/results_normal_page_01.html")
+    _add_post("dano moral", page=pagina, sample_path="", body=manutencao)
+
+    with pytest.raises((PaginaInesperadaError, ColetaParcialError)) as exc_info:
+        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
+
+    # Depois da página 1 baixada, a falha vem dentro do ``ColetaParcialError``.
+    erro = exc_info.value.__cause__ if isinstance(exc_info.value, ColetaParcialError) else exc_info.value
+    assert isinstance(erro, PaginaInesperadaError)
+    assert "não é a página da busca" in str(erro)
+    assert erro.pagina == pagina
