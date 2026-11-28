@@ -111,7 +111,7 @@ DOC_HTML_PATH = (
 _CA_TOKEN_RE = re.compile(r"ca=([0-9a-f]+)")
 
 # O que o PJe devolve com HTTP 200 no lugar da página pedida, observado no
-# TRF5 em 28/11/2026 (samples ``*_sessao_expirada.html`` e
+# TRF5 e no TJPE em 28/11/2026 (samples ``*_sessao_expirada.html`` e
 # ``detail_acesso_negado.html``).
 _MOTIVO_PAGINA_DE_ERRO = (
     'o PJe responde com HTTP 200 também a página "Acesso negado!" (token ca vencido) e a manutenção'

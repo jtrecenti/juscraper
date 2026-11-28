@@ -26,7 +26,6 @@ import logging
 from collections.abc import Callable
 from urllib.parse import parse_qsl
 
-from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._trf.download import (
     DETAIL_PATH,
     LISTVIEW_PATH,
@@ -40,7 +39,7 @@ from juscraper.courts._trf.download import (
 )
 from juscraper.courts.trf5.client import TRF5Scraper
 
-from ._util import dump, respostas_da_sessao, respostas_do_cpopg, rotas, samples_dir_for
+from ._util import dump, resposta_recusada, respostas_do_cpopg, rotas, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -103,25 +102,6 @@ def capturar_consulta() -> dict[str, bytes]:
     return arquivos
 
 
-def _resposta_recusada(
-    scraper: TRF5Scraper,
-    nome: str,
-    chamar: Callable[[], object],
-    erro: type[PaginaInesperadaError] = PaginaInesperadaError,
-) -> bytes:
-    """A resposta que ``chamar`` recebe, que o raspador precisa recusar com ``erro``."""
-    with respostas_da_sessao(scraper.session) as respostas:
-        try:
-            chamar()
-        except erro:
-            pass
-        else:
-            raise RuntimeError(f"[trf5] {nome}: o raspador aceitou a resposta, que devia ser recusada")
-    if len(respostas) != 1 or respostas[0].status_code != 200:
-        raise RuntimeError(f"[trf5] {nome}: esperava uma resposta HTTP 200, veio {[r.status_code for r in respostas]}")
-    return respostas[0].content
-
-
 def capturar_paginas_de_erro(detail_paginated: str) -> dict[str, bytes]:
     """O que o PJe responde com HTTP 200 no lugar da busca, do detalhe e da página 2 das movimentações."""
     com_sessao = TRF5Scraper(sleep_time=0.5)
@@ -135,20 +115,20 @@ def capturar_paginas_de_erro(detail_paginated: str) -> dict[str, bytes]:
     if paginador is None:
         raise RuntimeError(f"[trf5] {PAGINATED_CNJ}: o detalhe veio sem o paginador das movimentações")
     return {
-        "search_sessao_expirada.html": _resposta_recusada(
-            sem_sessao,
-            "busca sem sessão",
+        "search_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            "[trf5] busca sem sessão",
             lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, payload),
             SessaoExpiradaError,
         ),
-        "detail_acesso_negado.html": _resposta_recusada(
-            com_sessao,
-            "detalhe com ca inexistente",
+        "detail_acesso_negado.html": resposta_recusada(
+            com_sessao.session,
+            "[trf5] detalhe com ca inexistente",
             lambda: fetch_detail(com_sessao, com_sessao.BASE_URL, CA_INEXISTENTE),
         ),
-        "movs_page_sessao_expirada.html": _resposta_recusada(
-            sem_sessao,
-            "página 2 sem sessão",
+        "movs_page_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            "[trf5] página 2 sem sessão",
             lambda: conferir(
                 fetch_movs_page(sem_sessao, sem_sessao.BASE_URL, paginador, 2, CA_INEXISTENTE),
                 MOVIMENTACOES.pagina,

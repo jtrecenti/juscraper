@@ -63,32 +63,47 @@ def test_paginas_de_cada_etapa_sao_reconhecidas(tribunal: str) -> None:
     assert DETALHE.reconhece(_detalhe(tribunal, "detail_normal.html"))
 
 
-@pytest.mark.parametrize(
-    "pagina",
-    ["search_sessao_expirada.html", "movs_page_sessao_expirada.html", "detail_acesso_negado.html"],
-)
-def test_paginas_de_erro_com_http_200_nao_passam_por_nenhuma_etapa(pagina: str) -> None:
-    """O redirecionamento para o login e o "Acesso negado!" do TRF5 não são formulário, busca nem detalhe."""
-    html = _detalhe("trf5", pagina)
+# As páginas de erro com HTTP 200 capturadas em cada tribunal da família; o
+# TJPE não tem a página 2 (o processo do sample cabe numa página).
+PAGINAS_DE_ERRO = [
+    ("trf5", "search_sessao_expirada.html"),
+    ("trf5", "movs_page_sessao_expirada.html"),
+    ("trf5", "detail_acesso_negado.html"),
+    ("tjpe", "search_sessao_expirada.html"),
+    ("tjpe", "detail_acesso_negado.html"),
+]
+
+
+@pytest.mark.parametrize(("tribunal", "pagina"), PAGINAS_DE_ERRO)
+def test_paginas_de_erro_com_http_200_nao_passam_por_nenhuma_etapa(tribunal: str, pagina: str) -> None:
+    """O redirecionamento para o login e o "Acesso negado!" não são formulário, busca nem detalhe."""
+    html = _detalhe(tribunal, pagina)
     assert not any(esperada.reconhece(html) for esperada in (FORMULARIO, BUSCA, DETALHE))
 
 
 @pytest.mark.parametrize(
-    ("pagina", "esperada"),
-    [("search_sessao_expirada.html", BUSCA), ("movs_page_sessao_expirada.html", MOVIMENTACOES.pagina)],
+    ("tribunal", "pagina", "esperada"),
+    [
+        ("trf5", "search_sessao_expirada.html", BUSCA),
+        ("trf5", "movs_page_sessao_expirada.html", MOVIMENTACOES.pagina),
+        ("tjpe", "search_sessao_expirada.html", BUSCA),
+    ],
 )
-def test_redirecionamento_ao_login_e_sessao_expirada(pagina: str, esperada) -> None:
+def test_redirecionamento_ao_login_e_sessao_expirada(tribunal: str, pagina: str, esperada) -> None:
     """O redirecionamento Ajax para o login levanta ``SessaoExpiradaError``, que pede a renovação da sessão."""
-    with pytest.raises(SessaoExpiradaError, match=r"TRF5 .*redireciona para o login") as exc_info:
-        conferir(_fragmento("trf5", pagina), esperada, "TRF5", pagina=2)
-    assert exc_info.value.tribunal == "TRF5"
+    sigla = tribunal.upper()
+    with pytest.raises(SessaoExpiradaError, match=rf"{sigla} .*redireciona para o login") as exc_info:
+        conferir(_fragmento(tribunal, pagina), esperada, sigla, pagina=2)
+    assert exc_info.value.tribunal == sigla
     assert exc_info.value.pagina == 2
 
 
-def test_acesso_negado_nao_e_sessao_expirada() -> None:
+@pytest.mark.parametrize("tribunal", ["trf5", "tjpe"])
+def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
     """O "Acesso negado!" do detalhe (token ``ca`` vencido) é página inesperada, sem renovação da sessão."""
-    with pytest.raises(PaginaInesperadaError, match="TRF5 detalhe") as exc_info:
-        conferir(_detalhe("trf5", "detail_acesso_negado.html"), DETALHE, "TRF5")
+    sigla = tribunal.upper()
+    with pytest.raises(PaginaInesperadaError, match=f"{sigla} detalhe") as exc_info:
+        conferir(_detalhe(tribunal, "detail_acesso_negado.html"), DETALHE, sigla)
     assert not isinstance(exc_info.value, SessaoExpiradaError)
 
 
