@@ -4,6 +4,8 @@ Functions for downloading specific to TJDFT
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import baixar_paginas_pedidas, resolve_total_pages
 
+from .parse import cjsg_tabela
+
 BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 # Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
 MAX_TAMANHO_PAGINA = 40
@@ -104,5 +106,12 @@ def cjsg_download(
             tribunal="TJDFT",
         )
 
-    pages = baixar_paginas_pedidas(paginas, _fetch_page, _n_pags, tribunal="TJDFT")
+    pages = baixar_paginas_pedidas(
+        paginas, _fetch_page, _n_pags, tribunal="TJDFT", ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas))
+    )
+    return _registros(pages)
+
+
+def _registros(pages: list[dict]) -> list:
+    """Os registros das respostas da API, na ordem das páginas."""
     return [registro for data in pages for registro in data.get("registros", [])]

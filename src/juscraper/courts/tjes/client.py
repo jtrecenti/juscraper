@@ -53,8 +53,8 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá
-        a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Respostas JSON brutas, uma por página.
@@ -184,6 +184,15 @@ class TJESScraper(HTTPScraper):
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos, inclusive
+                ``data_publicacao_*``.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
+            ValueError: Quando ``core`` não é um dos cores de segundo grau (para
+                ``pje1g``, usar :meth:`cjpg`).
+
         Returns:
             Uma linha por decisão.
         """
@@ -268,9 +277,8 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core ``pje1g``).
 
-        Aceita os mesmos parâmetros de :meth:`cjpg`, cujos filtros são os de
-        :meth:`cjsg`, exceto ``core``.
-        ``per_page`` é aceito como alias deprecado de ``tamanho_pagina``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa.
 
         Returns:
             Respostas JSON brutas, uma por página.
@@ -335,6 +343,12 @@ class TJESScraper(HTTPScraper):
             * ``per_page`` -> ``tamanho_pagina``
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
 
         Returns:
             Uma linha por decisão.

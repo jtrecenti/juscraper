@@ -344,8 +344,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
         CJPG admite busca aberta com ``pesquisa=""``). Roda o hook
         ``_validate_pesquisa`` sobre o valor ja resolvido (apos
         consumir ``query``/``termo``), para que o ``QueryTooLongError`` do
-        TJSP propague mesmo quando o alias trouxe a string longa. Aceita os
-        mesmos filtros de :meth:`cjpg`; veja lá a lista completa.
+        TJSP propague mesmo quando o alias trouxe a string longa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo livre. Default ``""``. No TJSP, limite
@@ -409,9 +410,17 @@ class EsajCjpgScraper(EsajSentencaScraper):
         return path
 
     def cjpg_parse(self, path: str) -> pd.DataFrame:
-        """Parse downloaded CJPG HTML files into a DataFrame.
+        """Lê os arquivos HTML baixados por :meth:`cjpg_download`.
 
         Pagina que falha num diretorio levanta ``ColetaParcialError``, com as
         demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
+
+        Args:
+            path: Arquivo HTML ou diretório com os arquivos baixados,
+                percorrido de forma recursiva.
+
+        Returns:
+            Uma linha por processo; vazio quando o diretório não tem arquivo
+                HTML ou nenhuma página traz resultados.
         """
         return cjpg_parse_manager(path)

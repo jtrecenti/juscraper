@@ -122,7 +122,8 @@ class TJPIScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas do TJPI.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             Lista do HTML bruto, uma string por página.
@@ -158,6 +159,9 @@ class TJPIScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por decisão.

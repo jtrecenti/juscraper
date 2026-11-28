@@ -19,7 +19,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
-from juscraper.core.exceptions import RetryExhaustedError
+from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.core.failures import MOTIVOS_FALHA
 from tests._helpers import chamadas_para, load_sample, url_enviada
 
@@ -92,8 +92,12 @@ def test_pesquisa_outro_status_na_pagina_2_continua_levantando(status, erro):
     _pagina_1()
     _mock(PESQUISA, status=status)
 
-    with pytest.raises(erro):
+    with pytest.raises(ColetaParcialError) as parcial:
         _mk_scraper().pesquisa(tribunal="TRF1")
+
+    assert isinstance(parcial.value.__cause__, erro)
+    assert len(parcial.value.resultado) == 1
+    assert "faltam as pedidas da 2 em diante" in str(parcial.value)
 
 
 @responses.activate
@@ -101,10 +105,12 @@ def test_pesquisa_401_na_pagina_2_propaga():
     _pagina_1()
     _mock(PESQUISA, status=401)
 
-    with pytest.raises(requests.HTTPError) as erro:
+    with pytest.raises(ColetaParcialError) as parcial:
         _mk_scraper().pesquisa(tribunal="TRF1")
 
-    assert erro.value.response.status_code == 401
+    erro = parcial.value.__cause__
+    assert isinstance(erro, requests.HTTPError)
+    assert erro.response.status_code == 401
 
 
 # Os 404 dos endpoints por processo estão em test_pdpj_failure_contract.py,

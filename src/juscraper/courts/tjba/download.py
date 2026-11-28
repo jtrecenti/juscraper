@@ -228,6 +228,7 @@ def cjsg_download(
         lambda pagina: _fetch_page(pagina - 1, data_publicacao_inicio, data_publicacao_fim),
         _n_pags,
         tribunal="TJBA",
+        ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         teto=MAX_RESULTS // items_per_page,
     )

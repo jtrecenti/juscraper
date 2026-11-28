@@ -158,7 +158,8 @@ class STMScraper(HTTPScraper):
     ) -> list[str]:
         """Baixa as páginas de resultados da busca de jurisprudência do STM.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             O HTML de cada página, na ordem pedida.
@@ -191,6 +192,9 @@ class STMScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
         """Extrai os documentos das páginas baixadas por :meth:`cjsg_download`.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             O DataFrame descrito em :meth:`cjsg`.

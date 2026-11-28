@@ -86,8 +86,8 @@ class TJRSScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas brutas da pesquisa de jurisprudência do TJRS.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`;
-        veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Raises:
             TJRSBuscaError: Erro do Solr na primeira página pedida, como em :meth:`cjsg`.
@@ -136,10 +136,16 @@ class TJRSScraper(HTTPScraper):
     def cjsg_parse(self, resultados_brutos: list) -> 'pd.DataFrame':
         """Lê as páginas brutas de :meth:`cjsg_download` num DataFrame, uma linha por decisão.
 
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
         Raises:
             TJRSBuscaError: Quando uma página é o envelope de erro do Solr, e
                 não resultados; uma nota do erro diz a posição dela na lista.
                 A busca sem resultados devolve DataFrame vazio.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 

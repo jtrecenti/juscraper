@@ -41,7 +41,7 @@ from ...utils.pagination import (
     maior_pagina,
 )
 from ._tls import montar_tls_navegador, tls_navegador_disponivel
-from .cjsg_parse import SELETOR_DOCUMENTO
+from .cjsg_parse import SELETOR_DOCUMENTO, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
 from .download import guarda_akamai
 
@@ -592,6 +592,7 @@ def cjsg_download_manager(
         buscar,
         lambda _primeira: n_paginas,
         tribunal="TRF3",
+        ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         pagina_1=primeira,
     )

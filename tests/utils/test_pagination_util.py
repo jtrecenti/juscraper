@@ -390,7 +390,7 @@ def test_paginas_unicas_devolve_range_sem_percorrer():
     assert paginas_unicas(P(paginas)) is paginas
 
 
-def _baixar_com(paginas, n_pags, falhas=(), **kwargs):
+def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
     """``baixar_paginas_pedidas`` sobre páginas que são o próprio número; ``falhas`` levantam."""
     pedidas: list[int] = []
 
@@ -400,7 +400,9 @@ def _baixar_com(paginas, n_pags, falhas=(), **kwargs):
             raise ConnectionError(f"página {pagina}")
         return pagina
 
-    return pedidas, baixar_paginas_pedidas(P(paginas), buscar, lambda _first: n_pags, tribunal="TJXX", **kwargs)
+    return pedidas, baixar_paginas_pedidas(
+        P(paginas), buscar, lambda _first: n_pags, tribunal="TJXX", ler_parcial=ler_parcial, **kwargs
+    )
 
 
 class TestBaixarPaginasPedidas:
@@ -445,7 +447,9 @@ class TestTeto:
         pedidas: list[int] = []
         mensagem = r"TJXX: o portal só entrega as 3 primeiras páginas.*página (4|999999999)\."
         with pytest.raises(ValueError, match=mensagem):
-            baixar_paginas_pedidas(P(paginas), pedidas.append, lambda _first: 5, tribunal="TJXX", teto=3)
+            baixar_paginas_pedidas(
+                P(paginas), pedidas.append, lambda _first: 5, tribunal="TJXX", ler_parcial=pd.DataFrame, teto=3
+            )
         assert pedidas == []
 
     @pytest.mark.parametrize(
@@ -484,20 +488,35 @@ class TestColetaParcial:
         assert erro.value.resultado["pagina"].tolist() == [4, 2]
         assert "faltam as páginas [5, 3]" in str(erro.value)
 
+    def test_pagina_1_ja_baixada_entra_no_parcial(self):
+        with pytest.raises(ColetaParcialError) as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, pagina_1=1, ler_parcial=lambda brutos: pd.DataFrame({"p": brutos}))
+        assert erro.value.resultado["p"].tolist() == [1, 2]
+        assert "faltam as páginas [3]" in str(erro.value)
+
+    def test_leitura_do_parcial_que_falha_nao_esconde_a_falha_da_pagina(self):
+        def ler_quebrado(_brutos):
+            raise TypeError("item inesperado")
+
+        with pytest.raises(ConnectionError, match="página 3") as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
+        assert "não puderam ser lidas (TypeError('item inesperado'))" in erro.value.__notes__[0]
+
     def test_falha_na_primeira_requisicao_sobe_como_veio(self):
         with pytest.raises(ConnectionError):
-            _baixar_com([1, 2], 5, falhas={1}, ler_parcial=pd.DataFrame)
+            _baixar_com([1, 2], 5, falhas={1})
 
-    def test_sem_ler_parcial_a_falha_sobe_como_veio(self):
+    def test_sem_pagina_pedida_baixada_a_falha_sobe_como_veio(self):
+        # A página 1 veio pronta e não foi pedida; a 2 é a primeira pedida e falha: nada a guardar.
         with pytest.raises(ConnectionError):
-            _baixar_com([1, 2], 5, falhas={2})
+            _baixar_com([2, 3], 3, falhas={2}, pagina_1=1)
 
     def test_mensagem_propria(self):
         def mensagem(faltando, n_baixadas, exc):
             return f"{faltando} {n_baixadas} {type(exc).__name__}"
 
         with pytest.raises(ColetaParcialError, match=r"^\[2, 3\] 1 ConnectionError$"):
-            _baixar_com([1, 2, 3], 3, falhas={2}, ler_parcial=pd.DataFrame, mensagem_parcial=mensagem)
+            _baixar_com([1, 2, 3], 3, falhas={2}, mensagem_parcial=mensagem)
 
 
 class TestPaginasOpaca:
