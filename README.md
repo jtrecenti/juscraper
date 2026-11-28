@@ -57,7 +57,7 @@ dados.head()
 | STF      | contar_decisoes, listar_decisoes |
 | TSE      | baixar_inteiro_teor, baixar_inteiros_teores |
 | STM      | cjsg |
-| TJAC     | cjsg, baixar_acordao, baixar_acordaos |
+| TJAC     | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cjsg |
 | TJAM     | cjsg |
 | TJAP     | cjsg ⚠️ |
@@ -80,7 +80,7 @@ dados.head()
 | TJRR     | cjsg |
 | TJRS     | cjsg |
 | TJSC     | cjsg |
-| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
+| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas |
 | TJTO     | cjsg, cjpg, cjsg_ementa |
 | TRF1     | cpopg |
 | TRF3     | cpopg, cposg, cjsg |

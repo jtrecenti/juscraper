@@ -341,8 +341,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
 
-    Só o download de cada documento (``metodo`` no singular) é trocado por um
-    caminho fixo: as colunas saem do método público, com a tabela de entrada,
+    Só o download de cada documento (``metodo`` com o substantivo no singular:
+    ``baixar_acordaos_por_processo`` vira ``baixar_acordao_por_processo``) é
+    trocado por um caminho fixo: as colunas saem do método público, com a tabela de entrada,
     o caminho e ``motivo_falha``. Página que o ``origem`` lê sem linhas
     (busca vazia, formulário) não tem coluna a conferir e não chega ao lote.
     """
@@ -353,7 +354,9 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
         tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
         if tabela.empty:
             return tabela
-        setattr(raspador, metodo.removesuffix("s"), lambda *_args, **_kwargs: "documento.pdf")
+        verbo, plural, *resto = metodo.split("_")
+        singular = "_".join([verbo, plural.removesuffix("s"), *resto])
+        setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
 

@@ -383,9 +383,9 @@ def capture_acordao_samples(
     tribunal: str,
     casos: Iterable[tuple[str, str, str]],
 ) -> None:
-    """Capture the movimentação route of ``baixar_acordao`` for each case.
+    """Capture the movimentação route of ``baixar_acordao_por_processo`` for each case.
 
-    Runs the real ``jus.scraper(tribunal).baixar_acordao`` with a response
+    Runs the real ``jus.scraper(tribunal).baixar_acordao_por_processo`` with a response
     hook that dumps every page to ``tests/<tribunal>/samples/acordao/<cenario>/``
     under a deterministic name, so the contract tests can register the same
     URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)``. The PDF
@@ -429,7 +429,7 @@ def capture_acordao_samples(
         scraper = jus.scraper(tribunal)
         scraper.session.hooks["response"].append(_gravar)
         try:
-            caminho = scraper.baixar_acordao(cnj, data_julgamento)
+            caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
             logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
         except AcordaoIndisponivelError as erro:
             logger.info(
