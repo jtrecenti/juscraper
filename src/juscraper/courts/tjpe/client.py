@@ -197,8 +197,8 @@ class TJPEScraper(HTTPScraper):
     ) -> list:
         """Baixa as paginas brutas do cjsg do TJPE.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa,
-        e levanta e avisa nos mesmos casos.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Levanta e avisa nos mesmos casos.
 
         Returns:
             Lista de strings HTML brutas, uma por pagina.

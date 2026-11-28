@@ -292,9 +292,9 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         """Baixa as paginas HTML brutas do CJSG TJSP (sem parsear).
 
         Roda :func:`validate_pesquisa_length` antes do pydantic para que
-        ``QueryTooLongError`` propague limpo (em vez de virar
-        ``ValidationError``). Aceita os mesmos filtros de :meth:`cjsg`;
-        veja lá a lista completa.
+        ``QueryTooLongError`` propague limpo (em vez de virar ``ValidationError``).
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo livre. Default ``""`` (sem termo).

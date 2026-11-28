@@ -18,6 +18,7 @@ import re
 import types
 import typing
 from datetime import date
+from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -291,37 +292,70 @@ def test_docstring_declares_schema_types(
     )
 
 
-def _pares_download() -> list[tuple[str, str, str]]:
-    """Pares ``*_download`` públicos cujo método principal recebe ``**kwargs``.
+@cache
+def _metodos_publicos_do_pacote() -> tuple[tuple[str, str, type, str], ...]:
+    """``(módulo, nome da classe, classe, método)`` de cada método público do pacote.
 
-    Percorre os módulos do pacote e devolve ``(módulo, classe, método)`` só
-    para o método definido na própria classe: o herdado já é coberto pela
-    classe que o define.
+    Só o método definido na própria classe: o herdado já é coberto pela classe
+    que o define.
     """
-    pares = set()
-    for mod in modulos():
-        for class_name, klass in vars(mod).items():
-            if not inspect.isclass(klass) or klass.__module__ != mod.__name__:
-                continue
-            for name, attr in vars(klass).items():
-                if name.startswith("_") or not name.endswith("_download") or not callable(attr):
-                    continue
-                principal = getattr(klass, name.removesuffix("_download"), None)
-                if principal is not None and aceita_kwargs(principal):
-                    pares.add((mod.__name__, class_name, name))
-    return sorted(pares)
-
-
-# Pares que remetem ao método principal via ``:meth:``, achados no pacote.
-# CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos
-# de download define o contrato.
-DOWNLOAD_REFERENCE_CASES = [
-    pytest.param(
-        module_path, class_name, download_method, download_method.removesuffix("_download"),
-        id=f"{module_path.removeprefix('juscraper.')}.{class_name}.{download_method}",
+    return tuple(
+        (mod.__name__, class_name, klass, name)
+        for mod in modulos()
+        for class_name, klass in vars(mod).items()
+        if inspect.isclass(klass) and klass.__module__ == mod.__name__
+        for name, attr in vars(klass).items()
+        if not name.startswith("_") and callable(attr)
     )
-    for module_path, class_name, download_method in _pares_download()
-]
+
+
+def _casos_irmaos(sufixo: str, irmao: str, condicao) -> list:
+    """``pytest.param(módulo, classe, método, irmão)`` de cada método com ``sufixo`` cujo irmão satisfaz ``condicao``.
+
+    O irmão é o nome sem ``sufixo`` mais ``irmao`` (``cjsg_download`` -> ``cjsg``;
+    ``cjsg_parse`` -> ``cjsg_download``).
+    """
+    return [
+        pytest.param(
+            modulo, class_name, name, nome_irmao, id=f"{modulo.removeprefix('juscraper.')}.{class_name}.{name}"
+        )
+        for modulo, class_name, klass, name in sorted(_metodos_publicos_do_pacote(), key=lambda m: (m[0], m[1], m[3]))
+        if name.endswith(sufixo)
+        and condicao(getattr(klass, nome_irmao := name.removesuffix(sufixo) + irmao, None))
+    ]
+
+
+# Pares ``*_download`` públicos cujo método principal recebe ``**kwargs``, achados no pacote.
+# CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download define o contrato.
+DOWNLOAD_REFERENCE_CASES = _casos_irmaos(
+    "_download", "", lambda principal: principal is not None and aceita_kwargs(principal)
+)
+
+#: Remissão do download ao principal, numa redação só (CONTRIBUTING > Métodos de download).
+FRASE_DE_REMISSAO = "Aceita os mesmos parâmetros e aliases deprecados de :meth:`{principal}`; veja lá a lista completa."
+
+#: Download que cita o principal só com ``:meth:``, sem a frase, com o motivo.
+_MOTIVO_PJE = (
+    "o download recusa ``download_pecas=True`` e ``diretorio`` do principal, que não tem lista de "
+    "aliases nem de filtros; a frase seria falsa, e os parâmetros ficam no Args: do próprio download"
+)
+DOWNLOAD_SEM_FRASE = {
+    ("juscraper.courts._trf.base", "TRFConsultaScraper", "cpopg_download"): _MOTIVO_PJE,
+    ("juscraper.courts.tjpe.client", "TJPEScraper", "cpopg_download"): _MOTIVO_PJE,
+    ("juscraper.courts.trf3.client", "TRF3Scraper", "cpopg_download"): _MOTIVO_PJE,
+    ("juscraper.courts.trf3.client", "TRF3Scraper", "cposg_download"): _MOTIVO_PJE,
+    ("juscraper.courts.trf6.client", "TRF6Scraper", "cpopg_download"): (
+        "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
+    ),
+    ("juscraper.courts.tjmg.client", "TJMGScraper", "cposg_download"): (
+        "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
+    ),
+}
+
+
+def _texto_corrido(method) -> str:
+    """Docstring com as quebras de linha e o recuo trocados por um espaço, para achar frase embrulhada."""
+    return " ".join((inspect.getdoc(method) or "").split())
 
 
 @pytest.mark.parametrize(
@@ -331,16 +365,31 @@ DOWNLOAD_REFERENCE_CASES = [
 def test_download_docstring_references_toplevel(
     module_path, class_name, download_method, toplevel_method,
 ):
-    """Exige a referência ao principal conforme o padrão do CONTRIBUTING.md."""
-    mod = importlib.import_module(module_path)
-    method = getattr(getattr(mod, class_name), download_method)
-    doc = inspect.getdoc(method) or ""
-    needle = f":meth:`{toplevel_method}`"
-    assert needle in doc, (
-        f"{class_name}.{download_method} deve referenciar {needle} "
-        f"para a lista de filtros em vez de duplicar bullets.\n"
-        "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > "
-        "Métodos de download."
+    """Exige a frase de remissão ao principal; nos de ``DOWNLOAD_SEM_FRASE``, só o ``:meth:``."""
+    method = getattr(getattr(importlib.import_module(module_path), class_name), download_method)
+    sem_frase = (module_path, class_name, download_method) in DOWNLOAD_SEM_FRASE
+    esperado = f":meth:`{toplevel_method}`" if sem_frase else FRASE_DE_REMISSAO.format(principal=toplevel_method)
+    assert esperado in _texto_corrido(method), (
+        f"{class_name}.{download_method} deve remeter ao principal com\n  {esperado}\n"
+        "em vez de duplicar bullets ou usar outra redação.\n"
+        "  Ver CONTRIBUTING.md > Docstrings de métodos públicos com kwargs > Métodos de download."
+    )
+
+
+def test_download_sem_frase_nao_tem_entrada_obsoleta():
+    pares = {tuple(caso.values[:3]) for caso in DOWNLOAD_REFERENCE_CASES}
+    assert set(DOWNLOAD_SEM_FRASE) <= pares, f"entradas que não são mais pares: {set(DOWNLOAD_SEM_FRASE) - pares}"
+
+
+@pytest.mark.parametrize(
+    ("module_path", "class_name", "parse_method", "download_method"),
+    _casos_irmaos("_parse", "_download", callable),
+)
+def test_parse_cita_o_download(module_path, class_name, parse_method, download_method):
+    """Todo ``*_parse`` diz de onde vem a entrada, com ``:meth:`` para o ``*_download`` irmão."""
+    method = getattr(getattr(importlib.import_module(module_path), class_name), parse_method)
+    assert f":meth:`{download_method}`" in _texto_corrido(method), (
+        f"{class_name}.{parse_method} deve citar :meth:`{download_method}`, que produz a entrada dele."
     )
 
 
