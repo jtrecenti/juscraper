@@ -142,6 +142,12 @@ class EsajSentencaScraper(EsajSearchScraper):
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
                 gravado (disco cheio, pasta sem permissão).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> cjpg = tjsp.cjpg("dano moral", paginas=1)
+            >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """
         return baixar_em_lote(
             cjpg,

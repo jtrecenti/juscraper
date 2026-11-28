@@ -148,6 +148,11 @@ class TSEScraper(HTTPScraper):
             Coluna ``relator``, com o nome como o portal o devolve. Nos Três
                 a lista traz também textos que não são nomes, digitados no
                 campo do relator.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tse = jus.scraper("tse")
+            >>> relatores = tse.listar_relatores(tribunal="tre-sp")
         """
         return parse_lista(self._catalogo("relatorias", tribunal), "relatorias", "relator")
 
@@ -159,6 +164,11 @@ class TSEScraper(HTTPScraper):
 
         Returns:
             Coluna ``eleicao``, com o ano em texto, como o portal o devolve.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tse = jus.scraper("tse")
+            >>> eleicoes = tse.listar_eleicoes()
         """
         return parse_lista(self._catalogo("eleicoes", tribunal), "eleicoes", "eleicao")
 
@@ -171,6 +181,11 @@ class TSEScraper(HTTPScraper):
         Returns:
             Colunas ``sigla``, ``tipo``, ``numero``, ``ano`` e ``norma`` (a
                 ementa ou o nome da norma), como o portal as devolve.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tse = jus.scraper("tse")
+            >>> normas = tse.listar_normas()
         """
         return parse_registros(self._catalogo("normas", tribunal), "normas", COLUNAS_NORMAS)
 

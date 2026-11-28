@@ -223,6 +223,12 @@ class TJBAScraper(HTTPScraper):
 
         Returns:
             Resultados de jurisprudência, uma linha por decisão.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjba = jus.scraper("tjba")
+            >>> df = tjba.cjsg("dano moral", paginas=1,
+            ...                data_publicacao_inicio="2024-01-01")
         """
         brutos = self.cjsg_download(
             pesquisa=pesquisa,

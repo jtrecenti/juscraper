@@ -803,6 +803,11 @@ class EsajSearchScraper(HTTPScraper):
             Árvore de assuntos (mesmas colunas de
                 :meth:`listar_classes`). Só as linhas com ``selecionavel=True``
                 valem como filtro.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjac = jus.scraper("tjac")
+            >>> assuntos = tjac.listar_assuntos(grau="2")
         """
         return self._listar_arvore(f"assuntos_{grau}")
 
@@ -821,6 +826,11 @@ class EsajSearchScraper(HTTPScraper):
         Returns:
             Árvore de órgãos julgadores (mesmas colunas de
                 :meth:`listar_classes`).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjac = jus.scraper("tjac")
+            >>> orgaos = tjac.listar_orgaos(grau="2")
         """
         return self._listar_arvore(f"orgaos_{grau}")
 

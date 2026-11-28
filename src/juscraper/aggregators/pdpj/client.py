@@ -9,7 +9,6 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
 from functools import partial
 from typing import Any, ClassVar, cast
 
@@ -28,7 +27,7 @@ from ...core.failures import (
     e_token_invalido,
     motivo_falha,
 )
-from ...core.http import HTTPScraper, RequestFn, RequestPolicy
+from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import clean_document_text
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import Paginas, maior_pagina, pagina_pedida
@@ -54,6 +53,16 @@ from .download import (
     fetch_processo_movimentos,
     fetch_processo_partes,
     levantar_parcial_da_pesquisa,
+)
+from .linhas import (
+    _buscar_conteudo,
+    _Conteudos,
+    _linha_cpopg_vazia,
+    _linha_documentos,
+    _linha_processo,
+    _linha_sem_conteudo,
+    _ordenar_colunas,
+    _sem_arquivo,
 )
 from .params import _to_query_params
 from .parse import (
@@ -104,107 +113,6 @@ _PERFIS_HTTP: dict[str, RequestPolicy] = {
         retry_on_timeout=True,
     ),
 }
-
-
-def _buscar_conteudo(
-    buscar: Callable[..., Any],
-    request_fn: RequestFn,
-    cnj_limpo: str,
-    id_documento: str,
-    base_url: str,
-) -> tuple[Any, str | None]:
-    """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
-
-    O 401 propaga (ver ``e_token_invalido``). Uma resposta 200 com corpo vazio
-    chega como ``""`` ou ``b""`` e não é falha.
-    """
-    try:
-        return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
-    except EXCECOES_DE_FALHA_POR_LINHA as exc:
-        if e_token_invalido(exc):
-            raise
-        return None, motivo_falha(exc)
-
-
-_COLUNAS_CPOPG_VAZIA = (
-    "numero_processo",
-    "id",
-    "sigla_tribunal",
-    "segmento_justica",
-    "nivel_sigilo",
-    "data_atualizacao",
-    "detalhes",
-)
-
-
-def _linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
-    """Linha de ``cpopg`` sem tramitacao: processo ausente ou consulta que falhou."""
-    return {"processo": cnj, **dict.fromkeys(_COLUNAS_CPOPG_VAZIA), "status_consulta": status_consulta}
-
-
-def _linha_processo(cnj: str) -> dict[str, Any]:
-    """Linha de falha de movimentos e partes: so o processo, o motivo entra depois."""
-    return {"processo": cnj}
-
-
-def _sem_arquivo(row: dict[str, Any]) -> bool:
-    """Diz se a linha declara que o documento não tem arquivo no data lake.
-
-    A API omite ``arquivo`` no documento sem conteúdo e responde 404 ao pedido
-    de texto dele. Só a linha com a coluna ``arquivo_id`` (de
-    :meth:`PdpjScraper.documentos` ou de ``detalhes`` do :meth:`PdpjScraper.cpopg`)
-    diz isso; uma base montada sem a coluna não informa, e o download segue.
-    """
-    return "arquivo_id" in row and bool(pd.isna(row["arquivo_id"]))
-
-
-@dataclass(frozen=True)
-class _Conteudos:
-    """Conteúdos que :meth:`PdpjScraper.download_documents` baixa de cada documento."""
-
-    texto: bool
-    binario: bool
-
-
-def _linha_sem_conteudo(row: dict[str, Any], conteudos: _Conteudos) -> dict[str, Any]:
-    """Linha do documento sem arquivo: as colunas pedidas vazias e sem motivo de falha."""
-    if conteudos.texto:
-        row["texto"] = row["_raw_texto"] = None
-    if conteudos.binario:
-        row["binario"] = None
-    row[COLUNA_MOTIVO_FALHA] = None
-    return row
-
-
-def _ordenar_colunas(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame com as colunas das linhas de sucesso primeiro e o motivo por último.
-
-    O pandas ordena as colunas pela chegada, e a linha de falha tem menos
-    colunas que a de sucesso: se ela viesse primeiro, as colunas dela
-    (``id_documento``, o motivo) passariam na frente das de conteúdo, e a
-    ordem dependeria de qual processo falhou. As linhas de sucesso dão a
-    ordem, as colunas só da linha de falha vêm depois e o motivo por último.
-    """
-    df = pd.DataFrame(rows)
-    ordem = list(dict.fromkeys(
-        coluna
-        for row in rows if row[COLUNA_MOTIVO_FALHA] is None
-        for coluna in row if coluna != COLUNA_MOTIVO_FALHA
-    ))
-    ordem += [c for c in df.columns if c not in ordem and c != COLUNA_MOTIVO_FALHA]
-    if COLUNA_MOTIVO_FALHA in df.columns:
-        ordem.append(COLUNA_MOTIVO_FALHA)
-    return df[ordem]
-
-
-def _linha_documentos(cnj: str) -> dict[str, Any]:
-    """Linha de falha de :meth:`PdpjScraper.documentos`.
-
-    Leva ``id_documento`` vazio para que o DataFrame continue aceito por
-    ``download_documents`` mesmo quando todos os processos falharam; a linha
-    sem id é pulada lá.
-    """
-    return {"processo": cnj, "id_documento": None}
 
 
 class PdpjScraper(PdpjSsoMixin, HTTPScraper):
@@ -320,6 +228,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             ValueError: Quando o token e malformado ou já expirou. O token e o
                 header anteriores ficam como estavam.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth("eyJhbGciOi...")
         """
         InputAuthPdpj(token=token)
         validar_jwt(token)
@@ -423,6 +336,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             requests.ConnectionError: Com ``str``, quando a consulta falha.
             InvalidJSONResponseError: Com ``str``, quando a consulta falha ou a resposta não traz ``true``/``false``.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> pdpj.existe("0000000-00.0000.0.00.0000")
+
         See Also:
             :class:`InputCnjPdpj` -- schema pydantic.
         """
@@ -467,6 +386,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Avisos:
             ``UserWarning``: Quando pelo menos uma consulta falhou.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> df = pdpj.cpopg(["0000000-00.0000.0.00.0000"])
+
         See Also:
             :class:`InputCnjPdpj` -- schema pydantic.
         """
@@ -497,6 +422,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por documento, com ``processo`` (CNJ pesquisado),
                 ``numero_processo`` e os metadados do documento.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> docs = pdpj.documentos("0000000-00.0000.0.00.0000")
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -519,6 +450,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             Uma linha por movimento, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``sequencia``, ``data_hora``,
                 ``descricao`` e o tipo do movimento.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> movs = pdpj.movimentos("0000000-00.0000.0.00.0000")
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -541,6 +478,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             Uma linha por parte, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``polo``, ``tipo_parte``, ``nome`` e o
                 documento principal da parte.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> partes = pdpj.partes("0000000-00.0000.0.00.0000")
         """
         self._check_auth()
         return self._coletar_por_processo(
@@ -632,6 +575,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             requests.ConnectionError: Quando a conexão falha.
             InvalidJSONResponseError: Quando uma página vem sem JSON válido.
             ErroSsoPdpj: Quando o SSO recusa ou não renova o token.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> df = pdpj.pesquisa(paginas=1, numero_processo="0000000-00.0000.0.00.0000")
 
         See Also:
             :class:`InputPesquisaPdpj` -- schema pydantic e a fonte da
@@ -742,6 +691,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             requests.ConnectionError: Quando a requisição falha.
             InvalidJSONResponseError: Quando a resposta não traz um inteiro.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> pdpj.contar(numero_processo="0000000-00.0000.0.00.0000")
+
         See Also:
             :class:`InputContarPdpj` -- schema pydantic e a fonte da
             verdade dos filtros aceitos.
@@ -834,6 +789,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             ``UserWarning``: Quando pelo menos um download de documento falhou.
             Um aviso por chamada, com a contagem e alguns exemplos,
             emitido só quando a coleta termina.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr()
+            >>> docs = pdpj.documentos("0000000-00.0000.0.00.0000")
+            >>> textos = pdpj.download_documents(docs, max_docs_per_process=5)
 
         See Also:
             :class:`InputDownloadDocumentsPdpj`: schema pydantic e fonte

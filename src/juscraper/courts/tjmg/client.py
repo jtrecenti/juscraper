@@ -224,6 +224,12 @@ class TJMGScraper(HTTPScraper):
         Returns:
             DataFrame com os acórdãos.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjmg = jus.scraper("tjmg")
+            >>> df = tjmg.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJMG` — schema pydantic e a fonte da verdade dos
             filtros aceitos.

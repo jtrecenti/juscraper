@@ -140,6 +140,12 @@ class TJROScraper(HTTPScraper):
                 igual: as linhas saem iguais em todas as outras colunas, e
                 nenhuma é removida.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjro = jus.scraper("tjro")
+            >>> df = tjro.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJRO` — schema pydantic e a fonte da verdade dos
             filtros aceitos.

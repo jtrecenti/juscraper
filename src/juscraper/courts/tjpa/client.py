@@ -204,6 +204,12 @@ class TJPAScraper(HTTPScraper):
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão
                 monocrática, que o portal manda sem ementa.
 
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpa = jus.scraper("tjpa")
+            >>> df = tjpa.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
         See Also:
             :class:`InputCJSGTJPA` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
