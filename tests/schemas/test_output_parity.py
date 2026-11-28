@@ -15,11 +15,11 @@ Campo proprio e o que o Output declara sem herdar de uma base contratual
 bases que estao no MRO do Output: um Output que declara ``relator`` por conta
 propria, sem o mixin, tem ``relator`` conferido.
 
-Tambem nao contam os campos herdados de outro Output mapeado: sao conferidos no
-endpoint dele. E o caso dos downloads em lote, cujo Output herda o do
-``cjsg``/``cjpg`` de entrada; as colunas que o lote acrescenta (o caminho e
-``motivo_falha``) saem do :class:`~juscraper.core.lote.DownloadEmLote` do modulo
-que define o metodo, e nao de string literal no parser.
+Nos downloads em lote, cujo Output herda o do ``cjsg``/``cjpg`` de entrada,
+tambem nao contam os campos herdados de outro Output mapeado: sao conferidos no
+endpoint dele. As colunas que o lote acrescenta (o caminho e ``motivo_falha``)
+saem do :class:`~juscraper.core.lote.DownloadEmLote` que o metodo usa, e nao de
+string literal no parser.
 
 Endpoints sem campo proprio ficam fora da parametrizacao; endpoints cujo
 parser nao nomeia as colunas no source ficam em :data:`SKIP_REASONS`, e um
@@ -33,6 +33,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import inspect
+import re
 import sys
 import typing
 
@@ -66,11 +67,17 @@ OUTPUTS_MAPEADOS = frozenset(resolve(*entrada) for entrada in OUTPUT_SCHEMAS.val
 def _colunas_do_lote(par: SchemaMapeado) -> set[str]:
     """Colunas que :func:`~juscraper.core.lote.baixar_em_lote` acrescenta, se o endpoint e download em lote.
 
-    O :class:`~juscraper.core.lote.DownloadEmLote` fica no modulo que define o
-    metodo publico; sem ele, o endpoint nao e lote e a resposta e vazia.
+    O endpoint e lote quando o metodo publico cita pelo nome um
+    :class:`~juscraper.core.lote.DownloadEmLote` do modulo que o define; senao,
+    a resposta e vazia.
     """
-    modulo = sys.modules[getattr(par.raspador, par.endpoint).__module__]
-    caminhos = {obj.coluna_caminho for obj in vars(modulo).values() if isinstance(obj, DownloadEmLote)}
+    metodo = getattr(par.raspador, par.endpoint)
+    fonte = inspect.getsource(metodo)
+    caminhos = {
+        obj.coluna_caminho
+        for nome, obj in vars(sys.modules[metodo.__module__]).items()
+        if isinstance(obj, DownloadEmLote) and re.search(rf"\b{nome}\b", fonte)
+    }
     return caminhos | {COLUNA_MOTIVO_FALHA} if caminhos else set()
 
 
@@ -117,15 +124,11 @@ def _parser_sources(par: SchemaMapeado) -> str:
     )
 
 
-def _own_fields(output_cls: type[BaseModel]) -> set[str]:
-    """Campos do Output menos os das bases contratuais e dos outros Outputs mapeados no seu MRO."""
-    herdados = {
-        nome
-        for base in output_cls.__mro__[1:]
-        if base in BASES_CONTRATUAIS or base in OUTPUTS_MAPEADOS
-        for nome in base.model_fields
-    }
-    return set(output_cls.model_fields) - herdados
+def _own_fields(par: SchemaMapeado) -> set[str]:
+    """Campos do Output menos os das bases contratuais no seu MRO e, no lote, os do Output da tabela de entrada."""
+    descontadas = BASES_CONTRATUAIS + (tuple(OUTPUTS_MAPEADOS) if _colunas_do_lote(par) else ())
+    herdados = {nome for base in par.schema.__mro__[1:] if base in descontadas for nome in base.model_fields}
+    return set(par.schema.model_fields) - herdados
 
 
 def _faltando(par: SchemaMapeado) -> list[str]:
@@ -133,13 +136,13 @@ def _faltando(par: SchemaMapeado) -> list[str]:
     assert source, f"nenhum modulo de parser encontrado para {par.id}"
     do_lote = _colunas_do_lote(par)
     return sorted(
-        campo for campo in _own_fields(par.schema)
+        campo for campo in _own_fields(par)
         if campo not in do_lote and f'"{campo}"' not in source and f"'{campo}'" not in source
     )
 
 
 # Outputs sem campos proprios nao tem o que conferir no parser.
-CASOS = [pytest.param(par, id=par.id) for par in PARES if _own_fields(par.schema)]
+CASOS = [pytest.param(par, id=par.id) for par in PARES if _own_fields(par)]
 
 
 @pytest.mark.parametrize("par", CASOS)

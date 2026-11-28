@@ -162,17 +162,23 @@ class InputBaixarAcordaosEsaj(BaseModel):
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
 
-class OutputBaixarAcordaosEsaj(OutputCJSGEsaj):
-    """Colunas de ``baixar_acordaos``: as do ``cjsg`` de entrada, mais o caminho do PDF e o motivo da falha.
+class OutputBaixarAcordaosBase(BaseModel):
+    """Colunas que ``baixar_acordaos`` acrescenta ao ``cjsg``: o caminho do PDF e o motivo da falha.
 
-    As colunas do ``cjsg`` vêm herdadas de :class:`OutputCJSGEsaj`; a do TJSP
-    (:class:`~juscraper.courts.tjsp.schemas.OutputCJSGTJSP`) é a mesma, sem
-    ``classe``. A tabela de entrada pode ser outra, com as colunas que o
-    download lê; as colunas dela seguem por ``extra='allow'``.
+    Os Output de ``baixar_acordaos`` herdam desta base e do Output do ``cjsg``
+    do tribunal. Descrevem o retorno quando a entrada é o DataFrame do
+    ``cjsg``; com outra tabela, as colunas dela seguem por ``extra='allow'``,
+    e as obrigatórias do ``cjsg`` podem faltar.
     """
 
     caminho_acordao: str | None = None
     motivo_falha: str | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
+    """Colunas de ``baixar_acordaos`` no TJAC, TJCE e TJMS: as do :class:`OutputCJSGEsaj`, mais as da base."""
 
 
 class InputBaixarSentencasEsaj(BaseModel):
@@ -189,11 +195,11 @@ class InputBaixarSentencasEsaj(BaseModel):
 
 
 class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
-    """Colunas de ``baixar_sentencas``: as do ``cjpg`` de entrada, mais o caminho do PDF e o motivo da falha.
+    """Colunas de ``baixar_sentencas``: as do :class:`OutputCJPGEsaj`, mais o caminho do PDF e o motivo da falha.
 
-    As colunas do ``cjpg`` vêm herdadas de :class:`OutputCJPGEsaj`. A tabela
-    de entrada pode ser outra, com as colunas que o download lê; as colunas
-    dela seguem por ``extra='allow'``.
+    Descreve o retorno quando a entrada é o DataFrame do ``cjpg``; com outra
+    tabela, as colunas dela seguem por ``extra='allow'``, e as obrigatórias do
+    ``cjpg`` podem faltar.
     """
 
     caminho_sentenca: str | None = None

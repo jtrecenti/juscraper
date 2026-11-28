@@ -338,7 +338,6 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 }
 
 
-
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
 
@@ -351,7 +350,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
 
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
-        tabela = pd.DataFrame(getattr(raspador, f"{origem}_parse")(*entrada))
+        tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
         if tabela.empty:
             return tabela
         setattr(raspador, metodo.removesuffix("s"), lambda *_args, **_kwargs: "documento.pdf")

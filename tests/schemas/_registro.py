@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterator
 from datetime import date
 from functools import cache
 from types import ModuleType
-from typing import Any, NamedTuple, get_args
+from typing import Any, NamedTuple, get_args, get_origin
 
 import pandas as pd
 from pydantic import BaseModel
@@ -226,9 +226,10 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # Downloads em lote: as colunas da tabela de entrada (herdadas do Output do
     # cjsg/cjpg), mais a do caminho e ``motivo_falha``.
     **dict.fromkeys(
-        [(sigla, "baixar_acordaos") for sigla in ("tjac", "tjce", "tjms", "tjsp")],
+        [(sigla, "baixar_acordaos") for sigla in ("tjac", "tjce", "tjms")],
         ("juscraper.courts._esaj.schemas", "OutputBaixarAcordaosEsaj"),
     ),
+    ("tjsp", "baixar_acordaos"): ("juscraper.courts.tjsp.schemas", "OutputBaixarAcordaosTJSP"),
     **dict.fromkeys(
         [(sigla, "baixar_sentencas") for sigla in ("tjms", "tjsp")],
         ("juscraper.courts._esaj.schemas", "OutputBaixarSentencasEsaj"),
@@ -442,6 +443,8 @@ _VALORES_POR_NOME: dict[str, Any] = {
 
 
 def _valor_neutro(anotacao: object) -> Any:
+    if get_origin(anotacao) is list:
+        return []
     tipos = get_args(anotacao) or (anotacao,)
     for tipo, valor in ((pd.DataFrame, pd.DataFrame()), (int, 0), (float, 0.0), (date, date(2024, 1, 1))):
         if tipo in tipos and str not in tipos:
