@@ -27,6 +27,11 @@ def _baixar(*respostas, paginas):
         )
 
 
+def _sem_documentos(dados):
+    dados["d"]["DocumentosConsulta"] = []
+    return dados
+
+
 _PAGINA_1 = json_do_sample("tjrj", "cjsg/xhr_page_01.json")
 
 CASOS = (
@@ -36,5 +41,12 @@ CASOS = (
         json_do_sample("tjrj", "cjsg/xhr_page_02.json"),
         sem_chave("d", "DocumentosConsulta"),
         lambda r: _baixar(_PAGINA_1(), r, paginas=[1, 2]),
+    ),
+    # A página única com a contagem positiva e sem itens (resposta de erro, markup novo) não vira busca vazia.
+    CasoDeConferencia(
+        "página única com TotalDocs 2 e DocumentosConsulta vazia",
+        json_do_sample("tjrj", "cjsg/xhr_single_page.json"),
+        _sem_documentos,
+        lambda r: _baixar(r, paginas=None),
     ),
 )

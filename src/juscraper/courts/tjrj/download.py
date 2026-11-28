@@ -355,8 +355,9 @@ def cjsg_download(
     # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
     first = _fetch_page(request_fn, 0, page_seq)
     # ``TotalDocs`` ausente levanta, em vez de virar busca vazia.
+    total = contagem_json(first, "TotalDocs")
     n_pags = resolve_total_pages(
-        contagem_json(first, "TotalDocs"),
+        total,
         resultados_por_pagina=RESULTS_PER_PAGE,
         tribunal="TJRJ",
         n_linhas=_n_documentos(first),
@@ -373,4 +374,5 @@ def cjsg_download(
         n_itens=_n_documentos,
         chaves=_codigos,
         itens="documentos",
+        contar_resultados=lambda _primeira: total,
     )

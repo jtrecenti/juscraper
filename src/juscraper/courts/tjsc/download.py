@@ -83,19 +83,23 @@ def _n_documentos(html: str) -> int | None:
     return len(_ids_dos_documentos(html))
 
 
+def _total_de_documentos(html: str) -> int | None:
+    """A contagem "N documentos encontrados"; ``None`` sem ela (markup novo, página de erro)."""
+    return extract_count_with_cascade(
+        html,
+        css_selectors=_PAGINATION_CSS_SELECTORS,
+        regex_patterns=_PAGINATION_REGEXES,
+        fallback_html=True,
+    )
+
+
 def _get_total_pages(html: str) -> int:
     """Total de páginas pela contagem "N documentos encontrados".
 
     A busca vazia traz "0 documentos encontrados" e dá 1 página; sem a
     contagem (markup novo, página de erro), :func:`resolve_total_pages` levanta.
     """
-    total = extract_count_with_cascade(
-        html,
-        css_selectors=_PAGINATION_CSS_SELECTORS,
-        regex_patterns=_PAGINATION_REGEXES,
-        fallback_html=True,
-    )
-    return resolve_total_pages(total, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
+    return resolve_total_pages(_total_de_documentos(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
 
 
 def cjsg_download_manager(
@@ -157,4 +161,5 @@ def cjsg_download_manager(
         n_itens=_n_documentos,
         chaves=_ids_dos_documentos,
         itens="documentos",
+        contar_resultados=_total_de_documentos,
     )

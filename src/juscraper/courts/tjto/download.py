@@ -211,6 +211,7 @@ def cjsg_download_manager(
         n_itens=_n_documentos,
         chaves=_ids,
         itens="documentos",
+        contar_resultados=lambda html: _get_total_results(html, type_minuta),
     )
 
 
