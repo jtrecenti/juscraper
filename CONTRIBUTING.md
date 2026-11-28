@@ -556,6 +556,8 @@ Em `Args:`, o parâmetro anotado na assinatura leva só o nome e a descrição, 
 
 O `quartodoc build` passa em todos esses casos; quem reprova é `tests/test_docstring_griffe.py`.
 
+Na API publicada (as classes de `quartodoc.sections` e os métodos públicos que a página delas mostra), todo parâmetro da assinatura tem entrada em `Args:`, inclusive `*args` e `**kwargs`, e todo retorno anotado, exceto `None`, tem seção `Returns:`: sem eles, a tabela da referência sai sem a linha, e o `quartodoc build` não avisa. O método com `**kwargs` também lista `TypeError` em `Raises:`, porque o schema recusa o nome desconhecido. Ficam de fora o stub (corpo só com a docstring e `raise NotImplementedError`) e o `*_download` com método principal, que remete a ele com `:meth:` (ver "Métodos de download"): neste, o `TypeError` e os parâmetros que a docstring do principal documenta, numa entrada de `Args:` ou num bullet de `**kwargs`, ficam documentados lá. Quem reprova é `tests/test_docs_secoes_publicadas.py`, que lê o pacote pelo griffe, como o quartodoc; o helper `tests/_api_publicada.py` diz o que a referência publica.
+
 ### Filtros e aliases
 
 - Listar em `**kwargs` os filtros do schema correspondente, com os mesmos nomes e tipos (ver "Tipo dos filtros em `**kwargs`" abaixo); citar o schema em `See Also:`, com A maiúsculo, porque é o nome de seção que a regra D405 do Ruff aceita e arquivo novo não tem dispensa dela. Mudanças de campos e docstring devem entrar juntas.

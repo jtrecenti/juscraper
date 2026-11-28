@@ -192,6 +192,9 @@ class STMScraper(HTTPScraper):
     def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
         """Extrai os documentos das páginas baixadas por :meth:`cjsg_download`.
 
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
         Returns:
             O DataFrame descrito em :meth:`cjsg`.
         """

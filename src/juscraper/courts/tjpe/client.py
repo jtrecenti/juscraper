@@ -134,6 +134,8 @@ class TJPEScraper(HTTPScraper):
             diretorio: Onde gravar as peças, em
                 ``<diretorio>/<cnj>/<id>.html``. Default ``None`` (diretório
                 temporário). Só tem efeito com ``download_pecas=True``.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
 
         Returns:
             Uma linha por CNJ. Colunas: ``id_cnj``, ``processo``,
@@ -233,7 +235,14 @@ class TJPEScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
-        """Parseia as paginas brutas de :meth:`cjsg_download` em DataFrame."""
+        """Parseia as paginas brutas de :meth:`cjsg_download` em DataFrame.
+
+        Args:
+            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+        """
         return cjsg_parse(raw_pages)
 
     def cjsg(
@@ -280,11 +289,9 @@ class TJPEScraper(HTTPScraper):
                 checkboxes e o fluxo passa pela pagina de escolha
                 (``escolhaResultado.xhtml``), que traz os acórdãos; se a
                 busca não tiver acórdão, traz as decisões monocráticas.
-
-        Todos os filtros do schema :class:`InputCJSGTJPE` estao listados
-        acima como parametros nomeados. O ``**kwargs`` so e exposto para
-        absorver aliases deprecados (listados abaixo) e qualquer kwarg
-        desconhecido vira ``TypeError`` via ``raise_on_extra_kwargs``.
+            **kwargs: Só os aliases deprecados listados abaixo: todos os
+                filtros de :class:`InputCJSGTJPE` são parâmetros nomeados, e
+                qualquer outro nome levanta ``TypeError``.
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
