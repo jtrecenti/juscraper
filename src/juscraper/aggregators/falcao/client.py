@@ -424,7 +424,7 @@ class FalcaoScraper(HTTPScraper):
                 self._avisar_sem_pendentes(inp, alcancaveis, total_anterior)
             return
         arquivo_inicial = destino / f"{inp.colecao}_{primeira:04d}.json"
-        total, total_paginas, conferencia = self._abrir_coleta(inp, primeira, arquivo_inicial)
+        total, total_paginas, conferencia = self._abrir_coleta(inp, primeira, arquivo_inicial, gravadas)
         if checkpoint is not None:
             checkpoint.observar(total)
         if self.verbose:
@@ -454,18 +454,21 @@ class FalcaoScraper(HTTPScraper):
             _checkpoint.gravar_json(destino / f"{inp.colecao}_{pagina:04d}.json", conteudo)
 
     def _abrir_coleta(
-        self, inp: InputListarDecisoesFalcao, primeira: int, arquivo: Path,
+        self, inp: InputListarDecisoesFalcao, primeira: int, arquivo: Path, gravadas: set[int],
     ) -> tuple[int, int, ConferenciaDePaginas]:
         """Requisita e grava a primeira página pendente e lê nela o total da busca.
 
         Devolve o total, as páginas alcançáveis e a conferência das demais
-        páginas da coleta, que já conferiu esta quando ela está no total.
+        páginas da coleta, que já conferiu esta quando ela está no total. Na
+        retomada, a conferência conhece antes as páginas ``gravadas`` no
+        checkpoint, e a página que repete uma delas é recusada.
         """
         dados = self._buscar_pagina(inp, primeira)
         # O total ou um aviso convertido em erro não pode apagar a resposta recebida.
         _checkpoint.gravar_json(arquivo, dados)
         total, total_paginas = self._total_da_resposta(dados, inp.tamanho_pagina)
         conferencia = ConferenciaDePaginas("Falcao", n_pags=total_paginas, n_resultados=total, itens="documentos")
+        _conhecer_gravadas(conferencia, arquivo.parent, inp.colecao, gravadas)
         if primeira <= total_paginas:
             try:
                 _conferir(conferencia, primeira, dados)
@@ -619,6 +622,13 @@ class FalcaoScraper(HTTPScraper):
     def _total_paginas(total: int, tamanho_pagina: int) -> int:
         alcancavel = min(total, _MAX_RESULTADOS)
         return max(1, math.ceil(alcancavel / tamanho_pagina))
+
+
+def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao: str, gravadas: set[int]) -> None:
+    """Passa as páginas do checkpoint pela conferência, para a retomada recusar a página que repete uma delas."""
+    for pagina in sorted(gravadas):
+        dados = json.loads((destino / f"{colecao}_{pagina:04d}.json").read_text(encoding="utf-8"))
+        conferencia.conferir(pagina, len(dados["documentos"]), chaves=chaves_dos_documentos(dados))
 
 
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:

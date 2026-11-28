@@ -372,3 +372,19 @@ def test_listar_comunicacoes_falha_no_meio_levanta_coleta_parcial(mocker):
 
     so_a_1 = scraper.listar_comunicacoes(pesquisa="resolucao", paginas=[1], itens_por_pagina=10)
     pd.testing.assert_frame_equal(erro.value.resultado, so_a_1)
+
+
+@responses.activate
+def test_pagina_unica_vazia_com_contagem_positiva_levanta(mocker):
+    """``count`` 40 com ``items`` vazio (sample real) numa busca de página única não vira busca vazia."""
+    mocker.patch("time.sleep")
+    filtros: dict[str, Any] = {
+        "pesquisa": "embargos infringentes",
+        "itens_por_pagina": 100,
+        "data_disponibilizacao_inicio": "2024-06-03",
+        "data_disponibilizacao_fim": "2024-06-03",
+    }
+    _add_page("listar_comunicacoes/single_page_page_02.json", pagina=1, **filtros)
+
+    with pytest.raises(PaginaInesperadaError, match="deveria trazer comunicações"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1], **filtros)

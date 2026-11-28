@@ -15,7 +15,15 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
-from tests.falcao.test_falcao_contract import AVISO_DE_ORDEM, _paginas_pedidas, _register, _sample, ordem_padrao_avisa
+from tests._helpers import query_param_subset_matcher
+from tests.falcao.test_falcao_contract import (
+    AVISO_DE_ORDEM,
+    _documentos_da_pagina,
+    _paginas_pedidas,
+    _register,
+    _sample,
+    ordem_padrao_avisa,
+)
 
 _POR_PAGINA = len(_sample("acordaos")["documentos"])
 
@@ -371,3 +379,49 @@ def test_primeira_pagina_reprovada_nao_fica_no_checkpoint(falcao, tmp_path):
         falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
 
     assert _paginas_em_disco(checkpoint) == []
+
+
+def _registrar_corpo(corpo: dict, pagina: int) -> None:
+    responses.add(
+        responses.GET, SEARCH_URL, json=corpo, match=[query_param_subset_matcher({"page": str(pagina - 1)})]
+    )
+
+
+@responses.activate
+def test_primeira_pagina_sem_contagem_e_requisitada_na_retomada(falcao, tmp_path):
+    """A página 1 sem ``quantidadeTotal`` levanta; gravada, não passa por página concluída do checkpoint."""
+    checkpoint = tmp_path / "coleta"
+    corpo = _sample("acordaos")
+    del corpo["quantidadeTotal"]
+    _registrar_corpo(corpo, 1)
+
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
+    responses.reset()
+
+    # A resposta fica gravada para diagnóstico, mas não conta como concluída: a retomada a pede de novo.
+    _register("acordaos", pagina=1)
+    falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True)
+
+    assert _paginas_pedidas() == [1]
+
+
+@responses.activate
+def test_retomada_recusa_pagina_que_repete_uma_do_checkpoint(falcao, tmp_path):
+    """A página 2 que repete a 1 é recusada também na retomada, quando a 1 só está no checkpoint."""
+    checkpoint = tmp_path / "coleta"
+    corpo = _sample("acordaos")
+    # 20 resultados em páginas de 10: duas páginas.
+    pagina_1 = {**corpo, "quantidadeTotal": 20, "documentos": _documentos_da_pagina(corpo["documentos"], 1)}
+    _registrar_corpo(pagina_1, 1)
+    _registrar_corpo(pagina_1, 2)
+    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
+    assert _paginas_em_disco(checkpoint) == ["acordaos_0001.json"]
+    responses.reset()
+
+    _registrar_corpo(pagina_1, 2)
+    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True)
+
+    assert _paginas_em_disco(checkpoint) == ["acordaos_0001.json"]

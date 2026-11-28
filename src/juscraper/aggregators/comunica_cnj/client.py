@@ -201,6 +201,7 @@ class ComunicaCNJScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             n_itens=contar_itens,
             chaves=ids_das_comunicacoes,
+            contar_resultados=parse_count,
             itens="comunicações",
         )
         return _comunicacoes(respostas)
