@@ -20,6 +20,7 @@ from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, gra
 from .._esaj.prazos import TENTATIVAS as _TENTATIVAS
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
+from ._pagina_do_processo import exigir_pagina_do_processo
 
 logger = logging.getLogger('juscraper.cpopg_download')
 
@@ -364,7 +365,8 @@ def _salvar_resultados_html(
     # não é a página dele: o show.do ainda precisa ser pedido.
     if len(links) == 1 and listagem_de_processos(BeautifulSoup(resposta.text, 'html.parser')) is None:
         documentos[codigos_processo[0]] = _completar_documento(
-            resposta.text, sessao, url_base, codigos_processo[0], caminho, id_limpo,
+            exigir_pagina_do_processo(resposta.text, "cpopg", url=resposta.url),
+            sessao, url_base, codigos_processo[0], caminho, id_limpo,
             baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
         )
     else:
@@ -380,7 +382,8 @@ def _salvar_resultados_html(
             # As movimentações de cada documento saem logo depois do show.do
             # dele, enquanto a sessão está nesse processo.
             documentos[codigos_processo[indice]] = _completar_documento(
-                resposta_documento.text, sessao, url_base, codigos_processo[indice], caminho, id_limpo,
+                exigir_pagina_do_processo(resposta_documento.text, "cpopg", url=resposta_documento.url),
+                sessao, url_base, codigos_processo[indice], caminho, id_limpo,
                 baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
             )
     # .tmp, e não .html.tmp: o glob do parse ('*.[hj][st]*') pegaria o segundo.

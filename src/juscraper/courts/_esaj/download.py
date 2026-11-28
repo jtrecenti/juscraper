@@ -30,9 +30,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from bs4 import BeautifulSoup
 from tqdm import tqdm
 
-from ...utils.pagination import Paginas, paginas_no_intervalo
+from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
+from .parse import _raise_page_error, cjsg_chaves, cjsg_n_itens
 
 if TYPE_CHECKING:
     from ...core.http import HTTPScraper
@@ -153,6 +155,13 @@ def download_cjsg_pages(
 
     Returns:
         Path to the directory containing the downloaded files.
+
+    Raises:
+        PaginaInesperadaError: Quando uma página a gravar não é página de
+            resultados (formulário, sessão expirada), vem sem linhas dentro
+            do total ou repete os acórdãos de outra. Como a falha HTTP de uma
+            página, interrompe o download.
+        ValueError: Página seguinte com marcador de erro ou captcha.
     """
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
     timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
@@ -193,6 +202,11 @@ def download_cjsg_pages(
     if not paginas_list:
         return str(path)
 
+    # Cada página gravada tem de ser de resultados, com linhas dentro do total
+    # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+    conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
+    if 1 in validas:
+        conferencia.conferir(1, cjsg_n_itens(first_html), chaves=cjsg_chaves(first_html))
     for pag in tqdm(paginas_list, desc=progress_desc, total=len(validas), initial=int(1 in validas)):
         time.sleep(sleep_time)
         resp = scraper._request_with_retry(
@@ -203,6 +217,9 @@ def download_cjsg_pages(
             headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
         )
         resp.encoding = "latin1"
+        soup = BeautifulSoup(resp.text, "html.parser")
+        _raise_page_error(soup)
+        conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
         with (path / f"cjsg_{pag:05d}.html").open("w", encoding="latin1") as fp:
             fp.write(resp.text)
 

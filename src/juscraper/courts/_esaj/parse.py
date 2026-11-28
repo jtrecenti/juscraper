@@ -2,20 +2,19 @@
 
 Absorbs the 6 near-identical ``cjsg_parse.py`` modules from the courts.
 ``cjsg_n_results`` le o total do ``input#totalResultadoAbaRetornoFiltro-*``
-quando ele existe. The TJSP version is the canonical reference for the
-fallback cascade of ``cjsg_n_pags`` (see ``CONTRIBUTING.md`` > **Contagem de
-páginas e resultados em HTML**) because its cascade of selectors/regex tolerates both the
-legacy ``bgcolor=#EEEEEE`` layout and the newer ``td Resultados…``
-wording. The parser treats latin-1 as the expected server encoding
-(falls back to utf-8 for test samples that were re-saved).
+quando ele existe; sem ele, o resumo "Resultados X a Y de N" ou o aviso de
+busca vazia no contêiner dele (:func:`contar_pelo_texto`, comum ao cjpg). Sem
+nenhum dos três, a contagem levanta em vez de ser estimada (``CONTRIBUTING.md``
+> **Contagem de páginas e resultados em HTML**). The parser treats latin-1 as
+the expected server encoding (falls back to utf-8 for test samples that were
+re-saved).
 """
 from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import NoReturn, cast
 
 import pandas as pd
 import unidecode
@@ -23,15 +22,11 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 from tqdm import tqdm
 
+from ...core.exceptions import PaginaInesperadaError
 from ...core.parse_utils import normalizar_texto
+from ...utils.pagination import AvisoVazio, extract_count_with_cascade, resolve_total_pages
 
 logger = logging.getLogger("juscraper._esaj.parse")
-
-_ZERO_RESULT_MARKERS = (
-    "nenhum resultado",
-    "não foram encontrados",
-    "sem resultados",
-)
 
 _TYPO_FIXES = {
     # latin-1 → utf-8 mangling occasionally seen on the TJSP cjsg page.
@@ -52,18 +47,19 @@ _C1_PARA_CP1252 = {
 
 _ERROR_CLASS_RE = re.compile(r"error|erro|mensagem.*erro", re.I)
 _FORM_ID_RE = re.compile(r"form|consulta", re.I)
-_PAGINATION_CLASS_RE = re.compile(r".*pag.*", re.I)
-_RESULT_TABLE_CLASS_RE = re.compile(r"fundocinza|resultado", re.I)
 # Célula acima e abaixo das linhas: "Resultados 1 a 10 de 3565472".
 _RESUMO_RE = re.compile(r"Resultados?\s+\d+\s+a\s+\d+\s+de\s+(\d+)", re.IGNORECASE)
-_PAGINATION_COUNT_PATTERNS = (
-    re.compile(r"\d+$"),
-    re.compile(r"(?<=de )\d+"),
-    re.compile(r"\d+(?=\s*(?:resultado|registro|página))", re.I),
-)
+# Linhas de resultado do cjsg.
+SELETOR_LINHAS_CJSG = "tr.fundocinza1"
+# Busca vazia: o cjsg põe o aviso num ``div.ementaClass`` fora das linhas. As
+# ementas citam a frase do aviso, e por isso ela só vale dentro do contêiner.
+AVISO_VAZIO_CJSG = AvisoVazio(("div.ementaClass",), ("nenhum resultado",))
+# Resultados por página do cjsg na maioria dos tribunais; TJAM e TJMS servem
+# outro tamanho (``EsajSearchScraper.CJSG_RESULTADOS_POR_PAGINA``).
+CJSG_RESULTADOS_POR_PAGINA = 20
 
 
-def _raise_page_error(soup: BeautifulSoup) -> None:
+def _raise_page_error(soup: Tag) -> None:
     error_divs = soup.find_all(["div", "span", "p"], class_=_ERROR_CLASS_RE)
     if not error_divs:
         return
@@ -79,64 +75,16 @@ def _raise_page_error(soup: BeautifulSoup) -> None:
         raise ValueError(f"Erro detectado na página: {error_msg[:200]}")
 
 
-def _has_zero_results(soup: BeautifulSoup) -> bool:
-    page_text = soup.get_text().lower()
-    return any(marker in page_text for marker in _ZERO_RESULT_MARKERS)
-
-
-def _find_short_results_cell(soup: BeautifulSoup) -> Tag | None:
-    for cell in soup.find_all("td"):
-        text = cell.get_text()
-        if "resultados" in text.lower() and len(text.strip()) < 400:
-            return cell
-    return None
-
-
-def _find_page_summary_cell(soup: BeautifulSoup) -> Tag | None:
-    for cell in soup.find_all("td"):
-        text = cell.get_text().lower()
-        if "página" in text and ("de" in text or "total" in text):
-            return cell
-    return None
-
-
-def _find_pagination_element(soup: BeautifulSoup) -> Tag | None:
-    return (
-        _find_short_results_cell(soup)
-        or soup.find("td", bgcolor="#EEEEEE")
-        or soup.find("td", class_=_PAGINATION_CLASS_RE)
-        or _find_page_summary_cell(soup)
-    )
-
-
-def _count_result_rows_or_raise(soup: BeautifulSoup, n_rows: int) -> int:
-    results_table = soup.find("table", class_=_RESULT_TABLE_CLASS_RE)
-    if results_table is not None:
-        return max(n_rows, 1)
-
+def _levantar_sem_contagem(soup: BeautifulSoup, tribunal: str) -> NoReturn:
     if soup.find("form", id=_FORM_ID_RE):
-        raise ValueError(
-            "Ainda na página de consulta. "
-            "O formulário pode não ter sido submetido corretamente."
-        )
-    raise ValueError(
-        "Não foi possível encontrar o seletor de número de páginas "
-        "na resposta HTML. Verifique se a busca retornou resultados "
-        "ou se a estrutura da página mudou."
+        motivo = "ainda é a página de consulta; o formulário pode não ter sido submetido corretamente"
+    else:
+        motivo = "não traz a contagem de resultados nem o aviso de busca vazia"
+    raise PaginaInesperadaError(
+        f"{tribunal}: a página de resultados {motivo}; o total não pode ser determinado sem estimar.",
+        tribunal=tribunal,
+        etapa="contagem",
     )
-
-
-def _extract_pagination_count(text: str) -> int | None:
-    stripped_text = text.strip()
-    for pattern in _PAGINATION_COUNT_PATTERNS:
-        match = pattern.search(stripped_text)
-        if match is not None:
-            return int(match.group())
-
-    all_numbers = re.findall(r"\d+", text)
-    if all_numbers:
-        return max(int(number) for number in all_numbers)
-    return None
 
 
 def _total_do_resumo(soup: BeautifulSoup) -> int | None:
@@ -150,40 +98,29 @@ def _total_do_resumo(soup: BeautifulSoup) -> int | None:
     return None
 
 
-def _contar_pelo_texto(
-    soup: BeautifulSoup,
-    *,
-    seletor_linhas: str,
-    contar_linhas: Callable[[BeautifulSoup, int], int],
-) -> int:
+def contar_pelo_texto(soup: BeautifulSoup, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
     """Total de resultados lido do texto da página, comum ao ``cjsg`` e ao ``cjpg``.
 
     As ementas e sentenças ficam nas linhas de ``seletor_linhas`` e citam
-    "resultados" ou "não foram encontrados"; os marcadores de contagem ficam
-    fora delas, e por isso as linhas saem antes da procura. Lê o resumo
-    "Resultados X a Y de N"; sem ele, os marcadores de busca vazia e a
-    cascata de seletores e regex. Sem marcador nenhum, ``contar_linhas``
-    recebe o número de linhas e decide entre contá-las e levantar erro.
+    "resultados" ou "nenhum resultado"; os marcadores de contagem ficam fora
+    delas, e por isso as linhas saem antes da procura. Lê o resumo
+    "Resultados X a Y de N", numa célula só com ele; sem o resumo, ``0`` se a
+    página traz o ``aviso`` de busca vazia no contêiner dele.
+
+    Raises:
+        PaginaInesperadaError: A página não traz o resumo nem o aviso (página
+            de consulta, de erro ou markup novo): estimar o total pelas
+            linhas ou pelos números soltos da página faria o download parar
+            antes do fim sem aviso.
     """
-    n_linhas = len([linha.extract() for linha in soup.select(seletor_linhas)])
+    for linha in soup.select(seletor_linhas):
+        linha.extract()
     total = _total_do_resumo(soup)
     if total is not None:
         return total
-    if _has_zero_results(soup):
+    if extract_count_with_cascade(soup, aviso_vazio=aviso) == 0:
         return 0
-
-    pagination_element = _find_pagination_element(soup)
-    if pagination_element is None:
-        return contar_linhas(soup, n_linhas)
-
-    pagination_text = pagination_element.get_text()
-    count = _extract_pagination_count(pagination_text)
-    if count is None:
-        raise ValueError(
-            "Não foi possível extrair o número de resultados da paginação. "
-            f"Formato inesperado encontrado. Texto: {pagination_text.strip()[:100]}"
-        )
-    return count
+    _levantar_sem_contagem(soup, tribunal)
 
 
 def _total_declarado(soup: BeautifulSoup) -> int | None:
@@ -196,12 +133,11 @@ def _total_declarado(soup: BeautifulSoup) -> int | None:
     return int(valor) if re.fullmatch(r"[0-9]+", valor) else None
 
 
-def cjsg_n_results(html_source: str) -> int:
+def cjsg_n_results(html_source: str, *, tribunal: str = "eSAJ") -> int:
     """Extract the total number of results from a cjsg first-page HTML.
 
     Canonical implementation — used by all six eSAJ courts. Sibling of
-    :func:`cjsg_n_pags`, which is now a thin wrapper that divides by the
-    20-hits-per-page constant.
+    :func:`cjsg_n_pags`, which divides it by the page size.
 
     Used by the ``count_only=True`` short-circuit in
     :meth:`EsajSearchScraper.cjsg` (issue #92) and by
@@ -210,22 +146,15 @@ def cjsg_n_results(html_source: str) -> int:
 
     Le primeiro o ``input#totalResultadoAbaRetornoFiltro-*`` oculto que o eSAJ
     poe na pagina de resultados; o valor nao depende do texto da pagina, entao
-    uma ementa que cite "resultados" nao muda a contagem.
-
-    Sem esse input, ou com valor vazio ou nao numerico, cai numa cascata de
-    seletores e regex, que tolera mudancas de layout. See
-    ``CONTRIBUTING.md`` > **Contagem de páginas e resultados em HTML** for the
-    rationale.
-
-    Fallback for the "results table present but pagination marker missing"
-    edge case: counts ``tr.fundocinza1`` rows on the page (the row class used
-    by the eSAJ results table). Ensures ``count_only`` returns a meaningful
-    estimate instead of a hardcoded ``1``.
+    uma ementa que cite "resultados" nao muda a contagem. Sem esse input, ou
+    com valor vazio ou nao numerico, le o resumo "Resultados X a Y de N" ou o
+    aviso de busca vazia (:func:`contar_pelo_texto`).
 
     Raises:
-        ValueError: If the HTML contains a captcha/error marker, if it still
-            looks like the search form (POST did not submit), or if no
-            pagination marker can be found.
+        ValueError: If the HTML contains a captcha/error marker.
+        PaginaInesperadaError: Quando a página não traz o input, o resumo nem
+            o aviso de busca vazia (formulário de consulta, página de erro,
+            markup novo). Herda de ``ValueError``.
 
     Returns:
         Number of results (0 when the search returned no hits, >=1 otherwise).
@@ -236,27 +165,92 @@ def cjsg_n_results(html_source: str) -> int:
     total = _total_declarado(soup)
     if total is not None:
         return total
-    return _contar_pelo_texto(
-        soup, seletor_linhas="tr.fundocinza1", contar_linhas=_count_result_rows_or_raise
-    )
+    return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJSG, aviso=AVISO_VAZIO_CJSG, tribunal=tribunal)
 
 
-def cjsg_n_pags(html_source: str) -> int:
+def cjsg_n_pags(
+    html_source: str, *, resultados_por_pagina: int = CJSG_RESULTADOS_POR_PAGINA, tribunal: str = "eSAJ"
+) -> int:
     """Extract the total number of pages from a cjsg first-page HTML.
 
-    Thin wrapper over :func:`cjsg_n_results` that converts result count into
-    page count via ``ceil(n_results / 20)`` (eSAJ serves 20 hits per page).
+    Divide :func:`cjsg_n_results` por ``resultados_por_pagina`` (20 na
+    maioria dos tribunais; 10 no TJAM e 100 no TJMS). Numa busca de mais de
+    uma página, a página lida tem de vir cheia: com outro número de linhas, o
+    tamanho de página do portal não é o esperado, e a conta pediria páginas a
+    mais (vazias) ou a menos (resultados perdidos).
 
     Raises:
         ValueError: Same conditions as :func:`cjsg_n_results`.
+        PaginaInesperadaError: Numa busca de várias páginas, quando a página
+            lida não traz ``resultados_por_pagina`` linhas, ou quando traz
+            mais linhas que a contagem.
 
     Returns:
         Number of pages (0 when the search returned no hits, >=1 otherwise).
     """
-    n_results = cjsg_n_results(html_source)
+    n_results = cjsg_n_results(html_source, tribunal=tribunal)
     if n_results == 0:
         return 0
-    return (n_results + 19) // 20
+    return paginas_da_busca(
+        n_results, cjsg_n_itens(html_source), resultados_por_pagina=resultados_por_pagina, tribunal=tribunal
+    )
+
+
+def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> int:
+    """Total de páginas de uma busca com resultados, conferido com as linhas da primeira página (cjsg e cjpg).
+
+    ``n_linhas`` é ``None`` quando a página não é de resultados.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página não é de resultados,
+            vem sem linhas, traz mais linhas que a contagem ou, numa busca de
+            várias páginas, não vem cheia: aí o tamanho de página do portal
+            não é ``resultados_por_pagina``, e a conta pediria páginas a mais
+            (vazias) ou a menos (resultados perdidos).
+    """
+    n_pags = resolve_total_pages(
+        n_results, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal, n_linhas=n_linhas
+    )
+    if n_linhas is None:
+        problema = "não é a página de resultados"
+    elif n_linhas == 0 or (n_pags > 1 and n_linhas != resultados_por_pagina):
+        problema = (
+            f"traz {n_linhas} linha(s), e o raspador conta {resultados_por_pagina} por página; "
+            "o portal mudou o tamanho da página ou a página veio incompleta"
+        )
+    else:
+        return n_pags
+    raise PaginaInesperadaError(
+        f"{tribunal}: a contagem diz {n_results} resultado(s), mas a primeira página {problema}.",
+        tribunal=tribunal,
+        etapa="contagem",
+    )
+
+
+def _sopa(pagina: str | bytes | Tag) -> Tag:
+    return pagina if isinstance(pagina, Tag) else BeautifulSoup(pagina, "html.parser")
+
+
+def cjsg_n_itens(pagina: str | bytes | Tag) -> int | None:
+    """Linhas de resultado de uma página do cjsg; ``None`` se ela não é página de resultados.
+
+    A página de resultados, com ou sem linhas, traz o input oculto
+    ``totalResultadoAbaRetornoFiltro-*`` (ver :func:`_total_declarado`);
+    o formulário, a página de erro e a sessão expirada, não.
+    """
+    soup = _sopa(pagina)
+    if not soup.select("input[id^=totalResultadoAbaRetornoFiltro-]"):
+        return None
+    return len(soup.select(SELETOR_LINHAS_CJSG))
+
+
+def cjsg_chaves(pagina: str | bytes | Tag) -> list[str]:
+    """``cdacordao`` de cada linha de uma página do cjsg, para conferir a repetição de páginas.
+
+    A linha traz o link da ementa duas vezes; vale o primeiro.
+    """
+    links = (linha.select_one("a.downloadEmenta[cdacordao]") for linha in _sopa(pagina).select(SELETOR_LINHAS_CJSG))
+    return [str(link["cdacordao"]) for link in links if link is not None]
 
 
 def _normalize_key(label: str) -> str:

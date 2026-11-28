@@ -619,3 +619,24 @@ def test_download_devolve_chave_str_para_entrada_que_nao_e_texto(tmp_path, metod
         falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo)([np.int64(123), None])
 
     assert falhas == {"123": "entrada_invalida", "None": "entrada_invalida"}
+
+
+@responses.activate
+def test_cpopg_show_do_com_pagina_de_erro_nao_vira_processo(tmp_path, mocker):
+    """O ``show.do`` que responde 200 com a página de erro do eSAJ sai como falha depois das tentativas, sem arquivo."""
+    mocker.patch("time.sleep")
+    _registrar_busca_por_cnj(
+        CNJ, body=load_sample_bytes("tjsp", "cpopg/search_lista.html"), content_type="text/html; charset=utf-8",
+    )
+    responses.add(
+        responses.GET,
+        f"{ESAJ}/cpopg/show.do",
+        body=load_sample_bytes("tjsp", "cposg/show.html"),
+        content_type="text/html; charset=utf-8",
+    )
+
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ, baixar_movimentacoes=False)
+
+    assert falhas == {CNJ: "resposta_inesperada"}
+    assert not list(tmp_path.rglob("*.html"))

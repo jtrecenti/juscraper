@@ -7,3 +7,5 @@ class TJAMScraper(EsajSearchScraper):
 
     BASE_URL = "https://consultasaj.tjam.jus.br/"
     TRIBUNAL_NAME = "TJAM"
+    # O cjsg do TJAM serve 10 acórdãos por página (medido em 28/11/2026).
+    CJSG_RESULTADOS_POR_PAGINA = 10

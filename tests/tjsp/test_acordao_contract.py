@@ -272,3 +272,43 @@ def test_sleep_time_separa_cada_pedido_da_linha(tmp_path, mocker):
     esperas = [c.args[0] for c in dormir.call_args_list]
     assert len(esperas) == len(responses.calls) - 1
     assert esperas == pytest.approx([0.4] * len(esperas))
+
+
+@responses.activate
+def test_show_do_do_incidente_com_pagina_de_erro_para_em_vez_de_ler_incidente_vazio(tmp_path, mocker):
+    """O ``show.do`` que responde 200 com a página de erro do eSAJ não vira incidente sem movimentações."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.GET, f"{BASE}cposg/search.do",
+        body=load_sample("tjsp", "acordao/modal_incidentes/search.html"), content_type="text/html;charset=UTF-8",
+    )
+    responses.add(
+        responses.GET, f"{BASE}cposg/show.do",
+        body=load_sample("tjsp", "cposg/show.html"), content_type="text/html;charset=UTF-8",
+    )
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with pytest.raises(RespostaInesperadaError, match="não devolveu a página desse processo") as erro:
+        tjsp.baixar_acordao(CNJ, "01/01/2000")
+
+    assert erro.value.motivo == "resposta_inesperada"
+    assert rotas_enviadas() == ["search.do", "show.do"]
+
+
+@responses.activate
+def test_primeira_pagina_de_movimentacoes_de_outro_tipo_para(tmp_path, mocker):
+    """A página de erro no lugar da primeira página de movimentações não vira processo sem movimentações."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.GET, f"{BASE}cposg/search.do",
+        body=load_sample("tjsp", f"acordao/modal_incidentes/show_{APELACAO}.html"),
+        content_type="text/html;charset=UTF-8",
+    )
+    responses.add(
+        responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do",
+        body=load_sample("tjsp", "cposg/show.html"), content_type="text/html;charset=UTF-8",
+    )
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with pytest.raises(RespostaInesperadaError, match="a página 1 veio sem #tabelaMovimentacoesAjax"):
+        tjsp.baixar_acordao(CNJ, "01/01/2000")

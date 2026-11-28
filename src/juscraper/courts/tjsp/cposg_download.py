@@ -18,6 +18,7 @@ from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from .._esaj.acordao import RespostaInesperadaError, busca_sem_informacoes, paginas_movimentacoes, parse_cd_processo
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
+from ._pagina_do_processo import exigir_pagina_do_processo
 
 logger = logging.getLogger('juscraper.cposg_download')
 
@@ -98,14 +99,16 @@ def _cposg_download_html_single(id_cnj, session, u_base, download_path):
     if codigos is None:
         # Caso 3: resposta simples — o id vem do input[name=cdProcesso] (nao
         # de processo.codigo como nos casos 1/2), dai field="cdProcesso".
+        pagina = exigir_pagina_do_processo(r.text, "cposg", url=r.url)
         documentos = {
-            parse_cd_processo(r.text) or "simples": _incluir_movimentacoes(r.text, session, u_base, id_format),
+            parse_cd_processo(pagina) or "simples": _incluir_movimentacoes(pagina, session, u_base, id_format),
         }
     else:
         documentos = {}
         for codigo in codigos:
             safe_codigo = safe_path_component(codigo, field="processo.codigo")
-            pagina = _get(session, f"{u_base}cposg/show.do?processo.codigo={codigo}").text
+            resposta = _get(session, f"{u_base}cposg/show.do?processo.codigo={codigo}")
+            pagina = exigir_pagina_do_processo(resposta.text, "cposg", url=resposta.url)
             documentos[safe_codigo] = _incluir_movimentacoes(pagina, session, u_base, id_format)
     if not documentos:
         raise RuntimeError(f"Processo {id_format}: a busca não listou nenhum processo.")
@@ -162,8 +165,10 @@ def _incluir_movimentacoes(html, session, u_base, id_cnj):
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
     e de "Mais" até a última página, e o parser lê só o arquivo. Página sem o
     container vazio (formato antigo, com ``tabelaTodasMovimentacoes``, ou
-    resposta sem processo) sai como veio. Página fora do formato levanta
-    ``ValueError``: gravada, ela leria como processo sem movimentações, ou
+    resposta sem processo) sai como veio. Página sem o ``cdProcesso`` levanta
+    ``ValueError``, e página de movimentações fora do formato,
+    ``RespostaInesperadaError`` (``paginas_movimentacoes``): gravada, ela leria
+    como processo sem movimentações, ou
     com a lista cortada.
     """
     if not _CONTAINER_VAZIO.search(html):
@@ -180,16 +185,12 @@ def _incluir_movimentacoes(html, session, u_base, id_cnj):
     paginas = paginas_movimentacoes(
         get, f"{u_base}cposg/carregarMovimentacoesAjax.do", id_cnj, cd_processo.group(1),
     )
+    # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
+    # as seguintes com a linha de metadados) antes de entregá-la.
     bloco = BeautifulSoup(next(paginas), 'html.parser')
     tabela = bloco.find('tbody', id='tabelaMovimentacoesAjax')
-    if tabela is None:
-        raise ValueError(f"Movimentações do processo {id_cnj}: a primeira página veio fora do formato conhecido.")
-    for numero, pagina in enumerate(paginas, start=2):
+    for pagina in paginas:
         linhas = BeautifulSoup(f"<table><tbody>{pagina}</tbody></table>", 'html.parser')
-        # Página seguinte sem a linha de metadados (erro, sessão perdida)
-        # encerraria a paginação em silêncio, com a lista cortada.
-        if linhas.find('tr', id='metaPaginaMovimentacoes') is None:
-            raise ValueError(f"Movimentações do processo {id_cnj}: a página {numero} veio fora do formato conhecido.")
         tabela.extend(linhas.find_all('tr', class_='movimentacaoProcesso'))
     links_paginacao = bloco.find('div', id='divLinksMovimentacoesPaginadas')
     if links_paginacao is not None:
