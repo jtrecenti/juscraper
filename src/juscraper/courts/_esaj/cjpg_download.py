@@ -16,6 +16,7 @@ import requests
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
+from ...core.exceptions import PaginaInesperadaError
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
 from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_chaves, cjpg_n_itens, cjpg_n_pags
@@ -47,9 +48,11 @@ def _extract_page_count(response: requests.Response, download_path: str, tribuna
         return cjpg_n_pags(response.content, tribunal=tribunal)
     except Exception as error:
         debug_file = _save_debug_html(response, download_path, error)
-        raise ValueError(
-            f"Erro ao extrair número de páginas: {error}. HTML salvo em: {debug_file}"
-        ) from error
+        mensagem = f"Erro ao extrair número de páginas: {error}. HTML salvo em: {debug_file}"
+        if isinstance(error, PaginaInesperadaError):
+            # Mantém o tipo: quem captura ``PaginaInesperadaError`` em volta do ``cjpg`` a recebe.
+            raise PaginaInesperadaError(mensagem, tribunal=error.tribunal, etapa=error.etapa) from error
+        raise ValueError(mensagem) from error
 
 
 def _sigla(u_base: str, tribunal: str | None) -> str:

@@ -108,6 +108,7 @@ def test_ca_da_busca_linha_sem_o_link_do_detalhe_levanta() -> None:
 def test_paginacao_da_tabela_le_a_contagem_do_painel(tribunal, nome, tabela, n_pags, n_resultados) -> None:
     """A contagem ``N resultados encontrados`` de cada painel dá o total, que bate com o slider."""
     paginacao = paginacao_da_tabela(_detalhe(tribunal, nome), tabela, tribunal)
+    assert paginacao is not None
     assert paginacao.n_pags == n_pags
     assert paginacao.conferencia.n_resultados == n_resultados
     assert (paginacao.paginador is None) == (n_pags == 1)
@@ -123,6 +124,13 @@ def test_paginacao_sem_paginador_com_mais_de_uma_pagina_levanta() -> None:
     assert extract_movs_pagination(detalhe) is None
     with pytest.raises(PaginaInesperadaError, match=r"106 linhas, 8 páginas de 15, mas o paginador .* não aparece"):
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF1")
+
+
+@pytest.mark.parametrize("tribunal", FAMILIA)
+def test_detalhe_sem_o_painel_de_documentos_nao_tem_o_que_paginar(tribunal: str) -> None:
+    """Sem o painel da tabela, o detalhe (já conferido como detalhe) sai como veio, sem pedido nem erro."""
+    detalhe = _detalhe(tribunal, "detail_normal.html").replace(DOCUMENTOS.painel, "outroPainel")
+    assert paginacao_da_tabela(detalhe, DOCUMENTOS, tribunal) is None
 
 
 def test_paginacao_sem_a_contagem_levanta() -> None:

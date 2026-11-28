@@ -473,6 +473,23 @@ class TestCJPGDownload1Based:
         )
 
 
+    def test_pagina_sem_contagem_mantem_o_tipo_do_erro(self, tmp_path):
+        """O formulário (sample real sem o aviso) no lugar da 1a página sobe como ``PaginaInesperadaError``."""
+        zero_notice = "Não foi encontrado nenhum resultado correspondente à busca realizada."
+        mock_session = MagicMock()
+        mock_session.get.return_value = self._make_mock_response(
+            load_sample("tjsp", "cjpg/no_results.html").replace(zero_notice, "")
+        )
+
+        with pytest.raises(PaginaInesperadaError, match=r"não traz a contagem.*HTML salvo em") as exc_info:
+            cjpg_download(
+                pesquisa="teste", session=mock_session, u_base="https://esaj.tjsp.jus.br/", download_path=str(tmp_path)
+            )
+
+        assert exc_info.value.tribunal == "TJSP"
+        assert isinstance(exc_info.value.__cause__, PaginaInesperadaError)
+
+
 class TestCJPGDateRangeValidation:
     """Pre-request date-range validation for the eSAJ 1-year limit (#91)."""
 

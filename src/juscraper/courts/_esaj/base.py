@@ -254,9 +254,10 @@ class EsajSearchScraper(HTTPScraper):
             :class:`InputCJSGEsajPuro`. TJSP overrides with its own model.
         CJSG_CHROME_UA: TJSP only — sends the Chrome-flavoured UA that the
             eSAJ form expects from browsers.
-        CJSG_RESULTADOS_POR_PAGINA: Acórdãos por página do cjsg do tribunal,
+        CJSG_RESULTADOS_POR_PAGINA: Decisões por página do cjsg do tribunal,
             que dividem a contagem no total de páginas: 20 na maioria, 10 no
-            TJAM e 100 no TJMS (medido em 28/11/2026). A primeira página de
+            TJAM e 100 no TJMS, iguais nas abas de acórdãos e de monocráticas
+            (medido em 28/11/2026). A primeira página de
             uma busca de várias páginas que não vem com esse número de linhas
             levanta ``PaginaInesperadaError`` (:func:`~juscraper.courts._esaj.parse.paginas_da_busca`).
 

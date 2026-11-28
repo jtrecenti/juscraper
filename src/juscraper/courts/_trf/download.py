@@ -707,8 +707,11 @@ class Paginacao(NamedTuple):
     conferencia: ConferenciaDePaginas
 
 
-def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str) -> Paginacao:
+def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str) -> Paginacao | None:
     """As páginas da tabela pela contagem do painel, conferida com o slider e com a página 1.
+
+    ``None`` quando o detalhe não traz o painel da tabela: não há o que
+    paginar, e o tipo da página já foi conferido (``DETALHE``).
 
     A contagem (``N resultados encontrados``) é a fonte do total, e não o
     slider: o PJe omite o slider quando a tabela cabe numa página, e o
@@ -723,6 +726,8 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
             de uma página.
     """
     regiao = _regiao(detail_html, tabela.painel, tabela.fim)
+    if regiao is None:
+        return None
     linhas = linhas_da_tabela(detail_html, tabela)
     n_resultados = _contagem_do_painel(regiao)
     n_pags = resolve_total_pages(
@@ -731,7 +736,7 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
         tribunal=tribunal,
         n_linhas=None if linhas is None else len(linhas),
     )
-    paginador = None if regiao is None else _paginador(regiao, detail_html, tribunal)
+    paginador = _paginador(regiao, detail_html, tribunal)
     if (paginador.max_pages if paginador else 1) != n_pags:
         slider = f"aponta {paginador.max_pages}" if paginador else "não aparece"
         raise PaginaInesperadaError(
@@ -773,7 +778,7 @@ def com_paginas_extras(
     """
     tribunal = scraper.TRIBUNAL_NAME
     paginacao = paginacao_da_tabela(detail_html, tabela, tribunal)
-    if paginacao.paginador is None:
+    if paginacao is None or paginacao.paginador is None:
         return detail_html
     esperada = pagina_da_tabela(tabela, tribunal)
     extras: list[str] = []
