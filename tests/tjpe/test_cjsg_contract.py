@@ -422,5 +422,5 @@ def test_cjsg_todos_com_linha_de_acordaos_fora_do_formato_levanta_erro(mocker):
     assert escolha.count("953 documentos encontrados") == 1
     _add_post_consulta_html(escolha.replace("953 documentos encontrados", "953 Documentos encontrados"))
 
-    with pytest.raises(ValueError, match="Could not find escolha button for 'Acórdãos'"):
+    with pytest.raises(PaginaInesperadaError, match="não traz o link de documentos de 'Acórdãos'"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")

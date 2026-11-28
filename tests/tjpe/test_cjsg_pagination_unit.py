@@ -5,7 +5,13 @@ import re
 
 import pytest
 
-from juscraper.courts.tjpe.download import extract_total_docs, is_escolha_page, is_results_page, is_sem_resultados_page
+from juscraper.courts.tjpe.download import (
+    _INDICE_DO_DOCUMENTO,
+    extract_total_docs,
+    is_escolha_page,
+    is_results_page,
+    is_sem_resultados_page,
+)
 from tests._helpers import load_sample
 
 
@@ -111,10 +117,31 @@ def test_is_results_page_exige_a_tabela_e_nao_o_texto():
     assert is_results_page(html) is False
 
 
-def test_is_escolha_page_case_insensitive():
-    html = "<html><body>5 DOCUMENTOS ENCONTRADOS</body></html>"
-    assert is_escolha_page(html) is True
-    assert is_results_page(html) is False
+@pytest.mark.parametrize(
+    ("sample", "esperado"),
+    [
+        ("step_02_escolha.html", True),
+        ("no_results_todos.html", False),
+        ("step_03_resultado.html", False),
+        ("step_01_consulta.html", False),
+    ],
+)
+def test_is_escolha_page_reconhece_a_tabela_de_escolha(sample, esperado):
+    assert is_escolha_page(_sample(sample)) is esperado
+
+
+def test_is_escolha_page_exige_a_tabela_e_nao_o_texto():
+    """O texto "N documentos encontrados" sem a tabela de escolha não é a escolha."""
+    assert is_escolha_page("<html><body>5 DOCUMENTOS ENCONTRADOS</body></html>") is False
+
+
+def test_indice_do_documento_independe_da_ordem_dos_atributos():
+    """O índice de cada documento vale com os atributos do ``input`` em qualquer ordem."""
+    original = '<input type="hidden" value="1" class="resultadoIndexHid" />'
+    html = _sample("simples_resultado.html")
+    assert original in html
+    html = html.replace(original, '<input class="resultadoIndexHid" type="hidden" value="1" />')
+    assert _INDICE_DO_DOCUMENTO.findall(html) == ["1", "2", "3", "4", "5"]
 
 
 @pytest.mark.parametrize(

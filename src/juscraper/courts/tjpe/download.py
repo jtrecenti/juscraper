@@ -17,6 +17,7 @@ import time
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
@@ -70,7 +71,7 @@ _AVISO_VAZIO = AvisoVazio((f"{_TABELA_DA_ESCOLHA} td",), ("nenhum documento enco
 # e em cada resposta AJAX. Cada documento traz o seu índice na busca inteira
 # num ``input.resultadoIndexHid`` (1 a 5 na página 1, 6 a 10 na página 2).
 _TABELA_DA_LISTA = re.compile(r'id="[\w-]+:resultadoDataTable"')
-_INDICE_DO_DOCUMENTO = re.compile(r'value="(\d+)" class="resultadoIndexHid"')
+_INDICE_DO_DOCUMENTO = re.compile(r'<input(?=[^>]*\bclass="resultadoIndexHid")[^>]*\bvalue="(\d+)"')
 
 
 def extract_viewstate(html: str) -> str:
@@ -116,14 +117,13 @@ def is_results_page(html: str) -> bool:
 
 
 def is_escolha_page(html: str) -> bool:
-    """Check if we got the 'escolha' page (choose result type).
+    """Diz se a resposta é a escolha do tipo com algum tipo com documentos.
 
-    Case-insensitive: a pagina de escolha traz ``N documentos encontrados``
-    (sem dois pontos) e nao tem o cabecalho ``Documento 1`` da pagina de
-    resultados.
+    É a tabela ``div.escolha-resultado-table`` com ao menos um link ``N
+    documentos encontrados``. Antes, bastava o texto "documentos encontrados"
+    sem "Documento 1" em qualquer lugar da página.
     """
-    html_lower = html.lower()
-    return "documentos encontrados" in html_lower and "documento 1" not in html_lower
+    return 'class="escolha-resultado-table"' in html and "documentos encontrados" in html.lower()
 
 
 def is_sem_resultados_page(html: str) -> bool:
@@ -197,7 +197,11 @@ def extract_escolha_button_id(html: str, tipo: str = "Acórdãos") -> str:
         match = re.search(r"'([^']+)':'[^']+'", onclick)
         if match:
             return match.group(1)
-    raise ValueError(f"Could not find escolha button for '{tipo}'")
+    raise PaginaInesperadaError(
+        f"TJPE passo 3: escolha do tipo: a escolha não traz o link de documentos de {tipo!r}.",
+        tribunal="TJPE",
+        etapa="passo 3: escolha do tipo",
+    )
 
 
 def tipo_zerado_na_escolha(html: str, tipo: str) -> bool:

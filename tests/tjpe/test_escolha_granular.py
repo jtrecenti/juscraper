@@ -11,6 +11,7 @@ import re
 
 import pytest
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpe.download import extract_escolha_button_id
 from tests._helpers import load_sample
 
@@ -103,15 +104,15 @@ def test_escolha_tipo_padrao():
     ["acórdãos", "Acórdãos ", "Acórdão", "Acordaos", "Decisões", "Monocráticas", "Sentenças"],
 )
 def test_escolha_exige_rotulo_exato(tipo):
-    mensagem = f"Could not find escolha button for '{tipo}'"
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
+    mensagem = f"TJPE passo 3: escolha do tipo: a escolha não traz o link de documentos de '{tipo}'."
+    with pytest.raises(PaginaInesperadaError, match=f"^{re.escape(mensagem)}$"):
         extract_escolha_button_id(_pagina(), tipo)
 
 
 @pytest.mark.parametrize("trocas", PARAMETROS_INVALIDAS)
 def test_escolha_linha_invalida_nao_serve(trocas):
     html = _pagina_com(_linha_alterada(trocas))
-    with pytest.raises(ValueError, match="Could not find escolha button for 'Acórdãos'"):
+    with pytest.raises(PaginaInesperadaError, match="não traz o link de documentos de 'Acórdãos'"):
         extract_escolha_button_id(html)
 
 
@@ -182,5 +183,5 @@ def test_escolha_tipo_vazio_aceita_linha_sem_label():
     ],
 )
 def test_escolha_estrutura_incompleta(html):
-    with pytest.raises(ValueError, match="Could not find escolha button for 'Acórdãos'"):
+    with pytest.raises(PaginaInesperadaError, match="não traz o link de documentos de 'Acórdãos'"):
         extract_escolha_button_id(html)
