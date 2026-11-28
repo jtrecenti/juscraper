@@ -234,6 +234,9 @@ class TJPBScraper(HTTPScraper):
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Parse downloaded CJSG JSON responses.
 
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
         Returns:
             DataFrame com as decisoes.
         """

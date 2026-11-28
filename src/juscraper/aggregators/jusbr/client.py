@@ -282,6 +282,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             token: JWT da PDPJ, como o que ``auth_govbr()`` obtém.
             **kwargs: Nenhum parâmetro adicional é aceito.
 
+        Returns:
+            Sempre ``True``; token recusado levanta ``ValueError``.
+
         Raises:
             TypeError: Quando um kwarg desconhecido e passado (schema
                 :class:`InputAuthJusBR`, ``extra="forbid"``).
@@ -399,6 +402,12 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             id_cnj: Número CNJ, com ou sem máscara, ou lista de números.
             **kwargs: Nenhum parâmetro adicional é aceito.
+
+        Returns:
+            Uma linha por processo encontrado (ou por CNJ, quando a consulta
+                falha ou não acha o processo), com ``processo_pesquisado`` na
+                primeira coluna, ``status_consulta``, ``motivo_falha`` e os
+                detalhes do processo. Sem nenhuma linha, um DataFrame vazio.
 
         Raises:
             TypeError: Quando um kwarg desconhecido e passado (schema

@@ -111,9 +111,13 @@ class TJPAScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """
-        Extracts relevant data from the raw results returned by TJPA.
-        Returns a DataFrame with the decisions.
+        """Lê as respostas brutas baixadas por :meth:`cjsg_download`.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 
