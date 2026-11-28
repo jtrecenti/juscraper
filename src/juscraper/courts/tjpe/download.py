@@ -233,15 +233,13 @@ def extract_pagination_ids(html: str) -> tuple[str, str]:
     return form_id, scroller_id
 
 
-def extract_submit_id(search_html: str | None) -> str:
+def extract_submit_id(search_html: str) -> str:
     """Extract the form submit button ID from the consulta.xhtml HTML.
 
     The ID comes from a ``jsfcljs(..., {'<form>:<id>':'...'}...)>Pesquisar``
     JavaScript call. Falls back to :data:`DEFAULT_SUBMIT_ID` quando o regex
     nao casa (defensivo — historicamente estavel).
     """
-    if not search_html:
-        return DEFAULT_SUBMIT_ID
     match = re.search(
         r"jsfcljs\([^)]+\{'(formPesquisaJurisprudencia:[^']+)'"
         r"[^)]*\)[^>]*>Pesquisar",
@@ -314,6 +312,7 @@ def step2_post_search(
     request_fn: RequestFn,
     viewstate: str,
     pesquisa: str,
+    search_html: str,
     data_julgamento_inicio: str | None = None,
     data_julgamento_fim: str | None = None,
     relator: str | None = None,
@@ -321,7 +320,6 @@ def step2_post_search(
     assunto: str | None = None,
     meio_tramitacao: str | None = None,
     tipo_decisao: str = "acordaos",
-    search_html: str | None = None,
 ) -> tuple[str, str]:
     """POST the search form; return (response HTML, ViewState).
 
@@ -439,7 +437,7 @@ def cjsg_download(
 
     # Step 2 - POST search form
     response_html, vs = step2_post_search(
-        request_fn, vs, pesquisa,
+        request_fn, vs, pesquisa, search_html,
         data_julgamento_inicio=data_julgamento_inicio,
         data_julgamento_fim=data_julgamento_fim,
         relator=relator,
@@ -447,7 +445,6 @@ def cjsg_download(
         assunto=assunto,
         meio_tramitacao=meio_tramitacao,
         tipo_decisao=tipo_decisao,
-        search_html=search_html,
     )
     time.sleep(sleep_time)
 

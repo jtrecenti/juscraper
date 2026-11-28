@@ -7,10 +7,11 @@ resultados como busca vazia, e o download para na primeira página sem aviso
 restringe a frase ao contêiner do aviso; :meth:`AvisoVazio.presente` faz a
 checagem fora da contagem.
 
-O gate procura em ``src/juscraper/courts/`` as frases de busca vazia em
+O gate procura em ``src/juscraper/courts/`` e ``aggregators/`` as frases de busca vazia em
 literais de string ou bytes fora de ``AvisoVazio(...)``, e o acesso a ``.marcadores``,
-que levaria a frase para um check feito à mão. Não contam docstrings, nem as
-mensagens de ``raise``, ``avisar`` e dos métodos de ``logger``,
+que levaria a frase para um check feito à mão. Não contam docstrings (também
+as de atributo, a string solta depois da atribuição), nem as mensagens de
+``raise``, ``avisar``, ``PaginaEsperada`` e dos métodos de ``logger``,
 ``logging`` e ``warnings``.
 """
 
@@ -19,12 +20,13 @@ import re
 
 import pytest
 
-from tests.test_docstring_examples import _NOS_COM_DOCSTRING, RAIZ_PACOTE
+from tests.test_docstring_examples import RAIZ_PACOTE
 
-RAIZ_TRIBUNAIS = RAIZ_PACOTE / "courts"
+PASTAS = ("courts", "aggregators")
 
 _FRASE_DE_BUSCA_VAZIA = re.compile(
     r"nenhuma?\s+\w+\s+(foi\s+)?encontrad"
+    r"|nenhuma?\s+resultados?\b"
     r"|n[aã]o\s+foram\s+encontrad"
     r"|n[aã]o\s+h[aá]\s+resultados"
     r"|sem\s+resultados?\s+para",
@@ -33,14 +35,14 @@ _FRASE_DE_BUSCA_VAZIA = re.compile(
 # Mensagens: ``avisar(...)`` e os métodos de ``logger``, ``logging`` e ``warnings``.
 _MODULOS_DE_MENSAGEM = frozenset({"logger", "logging", "warnings"})
 
-# Caminho relativo a ``src/juscraper/courts`` -> motivo. Cada entrada precisa
+# Caminho relativo a ``src/juscraper`` -> motivo. Cada entrada precisa
 # continuar com achado; a que fica sem sai da lista.
 EXCECOES = {
-    "tjap/download.py": "compara a mensagem do envelope JSON da API, não HTML",
-    "tjmg/cposg_parse.py": (
+    "courts/tjap/download.py": "compara a mensagem do envelope JSON da API, não HTML",
+    "courts/tjmg/cposg_parse.py": (
         "consulta por número de processo; a página não traz ementas que citem a frase"
     ),
-    "trf3/cjsg_download.py": (
+    "courts/trf3/cjsg_download.py": (
         "_check_lista procura o aviso no texto da página inteira; "
         "pendente em outra sessão (AvisoVazio.presente)"
     ),
@@ -50,7 +52,7 @@ EXCECOES = {
 def _e_aviso_vazio_ou_mensagem(no: ast.Call) -> bool:
     funcao = no.func
     if isinstance(funcao, ast.Name):
-        return funcao.id in {"AvisoVazio", "avisar"}
+        return funcao.id in {"AvisoVazio", "PaginaEsperada", "avisar"}
     return (
         isinstance(funcao, ast.Attribute)
         and isinstance(funcao.value, ast.Name)
@@ -65,13 +67,8 @@ def _texto(no: ast.Constant) -> str | None:
 
 
 def _docstrings(arvore: ast.Module) -> set[int]:
-    ids: set[int] = set()
-    for no in ast.walk(arvore):
-        if isinstance(no, _NOS_COM_DOCSTRING):
-            primeiro = no.body[0] if no.body else None
-            if isinstance(primeiro, ast.Expr) and isinstance(primeiro.value, ast.Constant):
-                ids.add(id(primeiro.value))
-    return ids
+    """A string solta como instrução: docstring de módulo, classe, função ou atributo."""
+    return {id(no.value) for no in ast.walk(arvore) if isinstance(no, ast.Expr) and isinstance(no.value, ast.Constant)}
 
 
 def checks_fora_do_aviso(codigo: str) -> list[tuple[int, str]]:
@@ -103,9 +100,9 @@ def checks_fora_do_aviso(codigo: str) -> list[tuple[int, str]]:
 
 def _achados_dos_tribunais() -> dict[str, list[tuple[int, str]]]:
     achados: dict[str, list[tuple[int, str]]] = {}
-    for arquivo in sorted(RAIZ_TRIBUNAIS.rglob("*.py")):
+    for arquivo in sorted(caminho for pasta in PASTAS for caminho in (RAIZ_PACOTE / pasta).rglob("*.py")):
         if encontrados := checks_fora_do_aviso(arquivo.read_text(encoding="utf-8")):
-            achados[arquivo.relative_to(RAIZ_TRIBUNAIS).as_posix()] = encontrados
+            achados[arquivo.relative_to(RAIZ_PACOTE).as_posix()] = encontrados
     return achados
 
 
@@ -134,6 +131,9 @@ def test_excecoes_ainda_tem_achado():
         ('ok = "Não há resultados" in texto\n', [(1, "Não há resultados")]),
         ('ok = resultado.info("Nenhum documento encontrado")\n', [(1, "Nenhum documento encontrad")]),
         ('ok = any(m in t for m in _AVISO.marcadores)\n', [(1, ".marcadores")]),
+        ('ok = "Nenhum resultado" in texto\n', [(1, "Nenhum resultado")]),
+        ('X = 1\n"""Nenhum resultado na busca."""\n', []),
+        ('_P = PaginaEsperada("T", "cjsg", bool, "a lista", "sem o aviso de nenhum resultado")\n', []),
         ('msg = "nenhum documento de acórdão acessível"\n', []),
         ('_A = AvisoVazio(("td",), ("Nenhum documento encontrado",))\n', []),
         ('def f():\n    """Nenhum documento encontrado."""\n', []),
