@@ -26,6 +26,7 @@ from pydantic import BaseModel
 import juscraper
 import juscraper.aggregators
 import juscraper.courts
+from juscraper.core.lote import DownloadEmLote
 from juscraper.utils.params import DATE_ALIASES, SEARCH_ALIASES
 
 _LOOKUP = (
@@ -54,6 +55,10 @@ FORA_DO_REGISTRO: dict[str, str] = {
     "TJSPScraper.set_method": _CONFIGURACAO,
     "TJSPScraper.set_download_path": _CONFIGURACAO,
 }
+
+#: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.
+_COM_BAIXAR_ACORDAOS = ("tjac", "tjce", "tjms", "tjsp")
+_COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
 
 #: Aliases deprecados de busca e data, resolvidos antes do pydantic.
 ALIASES_DEPRECADOS = frozenset(SEARCH_ALIASES) | frozenset(DATE_ALIASES)
@@ -125,11 +130,11 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # TJSP pela movimentacao (``_esaj/acordao.py``), TJCE e TJMS pelo
     # ``cd_acordao`` (``_esaj/acordao_cjsg.py``), com a mesma assinatura.
     **dict.fromkeys(
-        [(sigla, "baixar_acordaos") for sigla in ("tjac", "tjce", "tjms", "tjsp")],
+        [(sigla, "baixar_acordaos") for sigla in _COM_BAIXAR_ACORDAOS],
         ("juscraper.courts._esaj.schemas", "InputBaixarAcordaosEsaj"),
     ),
     **dict.fromkeys(
-        [(sigla, "baixar_sentencas") for sigla in ("tjms", "tjsp")],
+        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS],
         ("juscraper.courts._esaj.schemas", "InputBaixarSentencasEsaj"),
     ),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "InputBaixarInteirosTeoresTSE"),
@@ -226,12 +231,12 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # Downloads em lote: as colunas da tabela de entrada (herdadas do Output do
     # cjsg/cjpg), mais a do caminho e ``motivo_falha``.
     **dict.fromkeys(
-        [(sigla, "baixar_acordaos") for sigla in ("tjac", "tjce", "tjms")],
+        [(sigla, "baixar_acordaos") for sigla in _COM_BAIXAR_ACORDAOS if sigla != "tjsp"],
         ("juscraper.courts._esaj.schemas", "OutputBaixarAcordaosEsaj"),
     ),
     ("tjsp", "baixar_acordaos"): ("juscraper.courts.tjsp.schemas", "OutputBaixarAcordaosTJSP"),
     **dict.fromkeys(
-        [(sigla, "baixar_sentencas") for sigla in ("tjms", "tjsp")],
+        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS],
         ("juscraper.courts._esaj.schemas", "OutputBaixarSentencasEsaj"),
     ),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "OutputBaixarInteirosTeoresTSE"),
@@ -340,6 +345,21 @@ def metodos_publicos(cls: type) -> dict[str, str]:
         if not dono.__module__.startswith("juscraper.core") and not is_stub(atributo):
             metodos[nome] = f"{dono.__qualname__}.{nome}"
     return metodos
+
+
+@cache
+def lote_do_endpoint(raspador: type, endpoint: str) -> DownloadEmLote | None:
+    """O :class:`~juscraper.core.lote.DownloadEmLote` que o metodo usa, se o endpoint e download em lote.
+
+    Le os nomes globais que o codigo do metodo carrega (``co_names``), e nao o
+    texto: o nome citado so em docstring ou comentario nao conta.
+    """
+    metodo = inspect.unwrap(getattr(raspador, endpoint))
+    lotes = [
+        obj for nome in metodo.__code__.co_names if isinstance(obj := metodo.__globals__.get(nome), DownloadEmLote)
+    ]
+    assert len(lotes) <= 1, f"{raspador.__name__}.{endpoint} usa {len(lotes)} DownloadEmLote"
+    return lotes[0] if lotes else None
 
 
 def endpoints_publicos(cls: type) -> list[str]:

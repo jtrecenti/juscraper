@@ -174,8 +174,6 @@ class OutputBaixarAcordaosBase(BaseModel):
     caminho_acordao: str | None = None
     motivo_falha: str | None = None
 
-    model_config = ConfigDict(extra="allow")
-
 
 class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
     """Colunas de ``baixar_acordaos`` no TJAC, TJCE e TJMS: as do :class:`OutputCJSGEsaj`, mais as da base."""

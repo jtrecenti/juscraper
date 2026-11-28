@@ -65,7 +65,7 @@ from juscraper.aggregators.pdpj.parse import (
     parse_pesquisa_response,
 )
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
-from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
+from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 from tests.schemas.test_canonical_types import DEPRECATED_SYNONYMS
 
 TESTS = Path(__file__).resolve().parent.parent
@@ -360,16 +360,12 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     return Leitura(leitura.entrada, baixar, pasta=origem, ignorar=leitura.ignorar)
 
 
+# Download em lote cuja tabela de entrada sai de um endpoint lido aqui (cjsg,
+# cjpg); o de lista de códigos (TSE) fica em SEM_LEITURA.
 LEITURAS |= {
-    (tribunal, metodo): _lote(tribunal, origem, metodo)
-    for tribunal, origem, metodo in (
-        ("tjac", "cjsg", "baixar_acordaos"),
-        ("tjce", "cjsg", "baixar_acordaos"),
-        ("tjms", "cjsg", "baixar_acordaos"),
-        ("tjsp", "cjsg", "baixar_acordaos"),
-        ("tjms", "cjpg", "baixar_sentencas"),
-        ("tjsp", "cjpg", "baixar_sentencas"),
-    )
+    (sigla, endpoint): _lote(sigla, lote.origem, endpoint)
+    for sigla, endpoint in OUTPUT_SCHEMAS
+    if (lote := lote_do_endpoint(raspadores()[sigla], endpoint)) and (sigla, lote.origem) in LEITURAS
 }
 
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.

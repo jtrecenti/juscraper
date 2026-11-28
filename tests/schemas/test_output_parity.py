@@ -33,8 +33,6 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import inspect
-import re
-import sys
 import typing
 
 import pandas as pd
@@ -42,12 +40,18 @@ import pytest
 from pydantic import BaseModel
 
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
-from juscraper.core.lote import DownloadEmLote
 from juscraper.courts._esaj.schemas import OutputCJPGEsaj, OutputCJSGEsajBase
 from juscraper.schemas.cjsg import OutputCJSGBase
 from juscraper.schemas.consulta import OutputCnjConsultaBase
 from juscraper.schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
-from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, SchemaMapeado, resolve, schemas_mapeados
+from tests.schemas._registro import (
+    INPUT_SCHEMAS,
+    OUTPUT_SCHEMAS,
+    SchemaMapeado,
+    lote_do_endpoint,
+    resolve,
+    schemas_mapeados,
+)
 
 #: Bases cujos campos sao contrato universal: o parser concreto nao precisa
 #: nomea-los (a garantia e estrutural). Os mixins foram promovidos por
@@ -61,24 +65,13 @@ BASES_CONTRATUAIS: tuple[type[BaseModel], ...] = (
 
 PARES = schemas_mapeados(OUTPUT_SCHEMAS)
 PARES_POR_CHAVE = {(par.sigla, par.endpoint): par for par in PARES}
-OUTPUTS_MAPEADOS = frozenset(resolve(*entrada) for entrada in OUTPUT_SCHEMAS.values())
+OUTPUTS_MAPEADOS = tuple(dict.fromkeys(resolve(*entrada) for entrada in OUTPUT_SCHEMAS.values()))
 
 
 def _colunas_do_lote(par: SchemaMapeado) -> set[str]:
-    """Colunas que :func:`~juscraper.core.lote.baixar_em_lote` acrescenta, se o endpoint e download em lote.
-
-    O endpoint e lote quando o metodo publico cita pelo nome um
-    :class:`~juscraper.core.lote.DownloadEmLote` do modulo que o define; senao,
-    a resposta e vazia.
-    """
-    metodo = getattr(par.raspador, par.endpoint)
-    fonte = inspect.getsource(metodo)
-    caminhos = {
-        obj.coluna_caminho
-        for nome, obj in vars(sys.modules[metodo.__module__]).items()
-        if isinstance(obj, DownloadEmLote) and re.search(rf"\b{nome}\b", fonte)
-    }
-    return caminhos | {COLUNA_MOTIVO_FALHA} if caminhos else set()
+    """Colunas que :func:`~juscraper.core.lote.baixar_em_lote` acrescenta; vazio fora do download em lote."""
+    lote = lote_do_endpoint(par.raspador, par.endpoint)
+    return {lote.coluna_caminho, COLUNA_MOTIVO_FALHA} if lote else set()
 
 
 # Parser dinamico (label-based) ou passthrough: nao da para detectar campos
@@ -126,7 +119,7 @@ def _parser_sources(par: SchemaMapeado) -> str:
 
 def _own_fields(par: SchemaMapeado) -> set[str]:
     """Campos do Output menos os das bases contratuais no seu MRO e, no lote, os do Output da tabela de entrada."""
-    descontadas = BASES_CONTRATUAIS + (tuple(OUTPUTS_MAPEADOS) if _colunas_do_lote(par) else ())
+    descontadas = BASES_CONTRATUAIS + (OUTPUTS_MAPEADOS if _colunas_do_lote(par) else ())
     herdados = {nome for base in par.schema.__mro__[1:] if base in descontadas for nome in base.model_fields}
     return set(par.schema.model_fields) - herdados
 
