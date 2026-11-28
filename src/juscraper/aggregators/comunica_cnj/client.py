@@ -19,13 +19,21 @@ from pydantic import ValidationError
 
 from ...core.http import HTTPScraper, RequestPolicy
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import baixar_paginas_pedidas
+from ...utils.pagination import PaginaEsperada, baixar_paginas_pedidas, exigir_pagina, resolve_total_pages
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs, to_iso_date, validate_intervalo_datas
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
-from .parse import parse_count, parse_items
+from .parse import contar_itens, eh_lista_de_comunicacoes, ids_das_comunicacoes, parse_count, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ
 
 logger = logging.getLogger(__name__)
+
+_LISTA = PaginaEsperada(
+    "ComunicaCNJ",
+    "listar_comunicacoes",
+    eh_lista_de_comunicacoes,
+    descricao="a lista de comunicações (JSON com 'items')",
+    motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
+)
 
 
 def _exigir_pesquisa_ou_numero(pesquisa: str | None, numero_processo: str | None) -> None:
@@ -109,6 +117,11 @@ class ComunicaCNJScraper(HTTPScraper):
             ValidationError: Quando um filtro tem formato invalido.
             ValueError: Quando o intervalo de datas e invalido (fim antes
                 de inicio, formato divergente do backend).
+            PaginaInesperadaError: Quando uma resposta nao traz a lista
+                ``items`` (resposta de erro da API, corpo que nao e JSON),
+                a primeira nao traz a contagem ``count``, uma pagina dentro
+                do total vem sem comunicacoes ou repete os ``id`` de outra.
+                Herda de ``ValueError``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -166,17 +179,27 @@ class ComunicaCNJScraper(HTTPScraper):
             )
 
         def _buscar(pagina: int) -> requests.Response:
-            return self._request_with_retry("GET", BASE_URL, params=_params_para_pagina(pagina), perfil="listagem")
+            resp = self._request_with_retry("GET", BASE_URL, params=_params_para_pagina(pagina), perfil="listagem")
+            return exigir_pagina(resp, _LISTA, pagina=pagina, url=resp.url)
 
         def _total_paginas(resp: requests.Response) -> int:
             total = parse_count(resp)
-            total_paginas = max(1, (total + inp.itens_por_pagina - 1) // inp.itens_por_pagina)
+            total_paginas = resolve_total_pages(
+                total, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ", n_linhas=contar_itens(resp)
+            )
             if self.verbose:
                 logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, total_paginas)
             return total_paginas
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
         respostas = baixar_paginas_pedidas(
-            inp.paginas_normalizadas, _buscar, _total_paginas, tribunal="ComunicaCNJ", sleep_time=self.sleep_time
+            inp.paginas_normalizadas,
+            _buscar,
+            _total_paginas,
+            tribunal="ComunicaCNJ",
+            sleep_time=self.sleep_time,
+            n_itens=contar_itens,
+            chaves=ids_das_comunicacoes,
+            itens="comunicações",
         )
         return pd.DataFrame([item for resp in respostas for item in parse_items(resp)])

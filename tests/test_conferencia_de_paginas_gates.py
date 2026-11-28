@@ -90,7 +90,6 @@ EXCECOES_N_ITENS = {
         (1, _SESSAO_PAGINAS),
     ),
     "courts/trf3/cjsg_download.py": (1, f"{_SESSAO_PJE}: _check_lista confere em buscar; faltam chaves"),
-    "aggregators/comunica_cnj/client.py": (1, "pendente: sessão de adoção 7 (agregadores)"),
 }
 
 

@@ -17,6 +17,7 @@ builders públicos").
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -27,6 +28,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
+from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
@@ -253,3 +255,94 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
 
     assert len(df) == 1
     assert df.iloc[0]["numero_processo"] == "0000001-23.2024.8.26.0000"
+
+
+# --- Conferência de cada resposta (CONTRIBUTING > Contagem de páginas e resultados em HTML) ---
+
+
+def _add_corpo(body: str, **builder_kwargs) -> None:
+    params = build_listar_comunicacoes_params(**builder_kwargs)
+    responses.add(
+        responses.GET,
+        BASE_URL,
+        body=body,
+        status=200,
+        content_type="application/json",
+        match=[query_param_matcher({k: str(v) for k, v in params.items()})],
+    )
+
+
+@responses.activate
+def test_resposta_de_erro_com_200_levanta(mocker):
+    """O corpo de erro da API (sample real, servido com 200) não vira busca vazia."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/erro_api.json", pesquisa="resolucao", pagina=1, itens_por_pagina=100)
+
+    with pytest.raises(PaginaInesperadaError, match="não é a lista de comunicações") as erro:
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao")
+
+    assert erro.value.pagina == 1
+
+
+@responses.activate
+def test_corpo_que_nao_e_json_levanta(mocker):
+    mocker.patch("time.sleep")
+    _add_corpo("<html>manutenção</html>", pesquisa="resolucao", pagina=1, itens_por_pagina=100)
+
+    with pytest.raises(PaginaInesperadaError, match="não é a lista de comunicações"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao")
+
+
+@responses.activate
+def test_contagem_ausente_levanta(mocker):
+    """Sem ``count``, o total não é estimado: antes a falta virava ``ValueError`` genérico."""
+    mocker.patch("time.sleep")
+    sample = json.loads(load_sample("comunica_cnj", "listar_comunicacoes/single_page.json"))
+    del sample["count"]
+    _add_corpo(json.dumps(sample), pesquisa="embargos infringentes", pagina=1, itens_por_pagina=100)
+
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="embargos infringentes")
+
+
+@responses.activate
+def test_pagina_de_erro_no_meio_levanta(mocker):
+    """A página 2 com o corpo de erro não encurta a coleta em silêncio."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+    _add_page("listar_comunicacoes/erro_api.json", pesquisa="resolucao", pagina=2, itens_por_pagina=10)
+
+    with pytest.raises(PaginaInesperadaError) as erro:
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=range(1, 3), itens_por_pagina=10)
+
+    assert erro.value.pagina == 2
+
+
+@responses.activate
+def test_pagina_vazia_dentro_do_total_levanta(mocker):
+    """``count`` 40 em páginas de 10: a página 2 sem itens (sample real) é falha, não fim da busca."""
+    mocker.patch("time.sleep")
+    filtros: dict[str, Any] = {
+        "pesquisa": "embargos infringentes",
+        "itens_por_pagina": 10,
+        "data_disponibilizacao_inicio": "2024-06-03",
+        "data_disponibilizacao_fim": "2024-06-03",
+    }
+    _add_page("listar_comunicacoes/single_page.json", pagina=1, **filtros)
+    _add_page("listar_comunicacoes/single_page_page_02.json", pagina=2, **filtros)
+
+    with pytest.raises(PaginaInesperadaError, match="deveria trazer comunicações") as erro:
+        jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1, 2], **filtros)
+
+    assert erro.value.pagina == 2
+
+
+@responses.activate
+def test_pagina_que_repete_outra_levanta(mocker):
+    """A API que ignora ``pagina`` e devolve a 1 de novo não duplica as linhas."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=2, itens_por_pagina=10)
+
+    with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=range(1, 3), itens_por_pagina=10)
