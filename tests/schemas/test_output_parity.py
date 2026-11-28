@@ -192,13 +192,6 @@ def test_output_mapeado_para_endpoint_que_devolve_dataframe():
     assert not sobrando, f"Output mapeado para endpoint sem Input ou que nao devolve DataFrame: {sobrando}"
 
 
-#: ``<endpoint>_parse`` de endpoint que devolve DataFrame mas que devolve outro
-#: tipo em execucao, com o motivo. Anotar DataFrame ai mentiria: a correcao e
-#: mudar o retorno, quebra de API publica (``CONTRIBUTING.md`` > **Politica de deprecação**).
-_MOTIVO_LISTA = "devolve a lista de registros; o DataFrame sai de ``cjsg_tabela``, chamado pelo ``cjsg``"
-PARSE_SEM_DATAFRAME: dict[tuple[str, str], str] = dict.fromkeys([("tjdft", "cjsg"), ("tjmt", "cjsg")], _MOTIVO_LISTA)
-
-
 def test_parse_anota_dataframe_como_o_endpoint():
     """O ``<endpoint>_parse`` publico de endpoint com Output mapeado anota DataFrame no retorno.
 
@@ -217,7 +210,4 @@ def test_parse_anota_dataframe_como_o_endpoint():
         if f"{par.endpoint}_parse" in metodos_publicos(par.raspador)
         and not _anota_dataframe(getattr(par.raspador, f"{par.endpoint}_parse"))
     }
-    sem_motivo = sorted(divergentes - PARSE_SEM_DATAFRAME.keys())
-    assert not sem_motivo, f"_parse sem DataFrame na anotacao de retorno: {sem_motivo}"
-    sobrando = sorted(PARSE_SEM_DATAFRAME.keys() - divergentes)
-    assert not sobrando, f"Remova de PARSE_SEM_DATAFRAME (o _parse ja anota DataFrame): {sobrando}"
+    assert not divergentes, f"_parse sem DataFrame na anotacao de retorno: {sorted(divergentes)}"

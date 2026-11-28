@@ -13,7 +13,7 @@ from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
 from .download import cjsg_download
-from .parse import cjsg_parse, cjsg_tabela
+from .parse import cjsg_tabela
 from .schemas import InputCJSGTJDFT
 
 #: ``buscar_em`` mais o ``bool`` de ``inteiro_teor`` (convertido, com aviso) e ``None`` (default do schema).
@@ -112,20 +112,18 @@ class TJDFTScraper(HTTPScraper):
         )
         return brutos
 
-    def cjsg_parse(self, resultados_brutos: list) -> list[dict]:
-        """Converte os registros brutos da API em linhas, uma por registro.
-
-        As colunas saem como em :meth:`cjsg`, mas as datas ficam no texto ISO
-        da API: quem as converte é :meth:`cjsg`.
+    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+        """Converte os registros brutos da API no DataFrame de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Registros devolvidos por
                 :meth:`cjsg_download`.
 
         Returns:
-            Uma linha por registro, como dicionário.
+            O mesmo DataFrame de :meth:`cjsg`, uma linha por registro, com as
+                colunas e as datas descritas lá.
         """
-        return cjsg_parse(resultados_brutos)
+        return cjsg_tabela(resultados_brutos)
 
     def cjsg(
         self,
@@ -218,4 +216,4 @@ class TJDFTScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJDFT`: fonte dos filtros aceitos.
         """
-        return cjsg_tabela(self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs))
+        return self.cjsg_parse(self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs))
