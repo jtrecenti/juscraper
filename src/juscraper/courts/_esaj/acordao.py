@@ -280,10 +280,10 @@ def paginas_movimentacoes(
     """
     cursor: str | None = None
     vistos: set[str] = set()
+    etapa = f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo}"
     for numero in itertools.count(1):
         params = {"cdProcesso": cd_processo, **({"cursor": cursor} if cursor else {})}
         resposta = get(url, params=params)
-        etapa = f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo}"
         html = _exigir_pagina(
             resposta.text, pagina_de_movimentacoes(tribunal, etapa, numero), cnj, url=resposta.url
         )
@@ -296,7 +296,7 @@ def paginas_movimentacoes(
             problema = "veio sem movimentações e com" if sem_linhas else "repetiu o"
             raise RespostaInesperadaError(
                 cnj,
-                f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo} {problema} cursor {cursor!r}; "
+                f"{etapa} {problema} cursor {cursor!r}; "
                 "a paginação não avançaria.",
             )
         vistos.add(cursor)
