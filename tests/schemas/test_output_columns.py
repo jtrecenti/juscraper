@@ -345,15 +345,13 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     ``baixar_acordaos_por_processo`` vira ``baixar_acordao_por_processo``) é
     trocado por um caminho fixo: as colunas saem do método público, com a tabela de entrada,
     o caminho e ``motivo_falha``. Página que o ``origem`` lê sem linhas
-    (busca vazia, formulário) não tem coluna a conferir e não chega ao lote.
+    (busca vazia, formulário) chega ao lote como tabela ``(0, 0)`` e sai só com essas duas colunas.
     """
     leitura = LEITURAS[(tribunal, origem)]
 
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
-        if tabela.empty:
-            return tabela
         verbo, plural, *resto = metodo.split("_")
         singular = "_".join([verbo, plural.removesuffix("s"), *resto])
         setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
