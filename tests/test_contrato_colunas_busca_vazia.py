@@ -62,7 +62,10 @@ TABELAS = {
 }
 
 _DETALHE = "detalhe de processo pedido pelo número, não busca: não há resposta sem resultado"
-_PDPJ_DETALHE = "tabela do detalhe de um processo do PDPJ, não busca"
+_PDPJ_DETALHE = (
+    "tabela do detalhe de um processo do PDPJ, não busca; o processo sem item está em "
+    "tests/pdpj/test_pdpj_resultado_vazio.py"
+)
 
 #: Endpoints de LEITURAS sem sample lido sem linhas. Motivo obrigatório.
 SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
@@ -79,7 +82,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("pdpj", "movimentos"): _PDPJ_DETALHE,
     ("pdpj", "partes"): _PDPJ_DETALHE,
     ("stf", "contar_decisoes"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
-    ("pdpj", "pesquisa"): "a captura do PDPJ pede login do Jus.br; sem sample de busca vazia",
+    ("pdpj", "pesquisa"): (
+        "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "
+        "resultado está em tests/pdpj/test_pdpj_resultado_vazio.py"
+    ),
 }
 
 
