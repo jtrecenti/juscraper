@@ -22,8 +22,9 @@ Cenarios capturados:
     single_page_page_02.json      — pagina 2 da busca de ``single_page.json``,
                                     alem do total: ``count`` 40 e ``items == []``.
     erro_api.json                 — corpo de erro da API (``status: error``,
-                                    sem ``count`` nem ``items``), da pagina alem
-                                    do teto de 10000 resultados (HTTP 500).
+                                    sem ``count`` nem ``items``), da pagina
+                                    distante alem dos 10000 resultados da
+                                    contagem (HTTP 500).
 
 A querystring e construida por
 ``juscraper.aggregators.comunica_cnj.download.build_listar_comunicacoes_params`` —
@@ -105,8 +106,11 @@ def _capture_conferencia(session: requests.Session, dest: Path) -> None:
     )
     _capture(session, params_vazia, dest, "single_page_page_02.json")
 
-    # A API para o ``count`` em 10000: a pagina 101 de 100 itens passa do teto.
-    params_erro = build_params(pesquisa="resolucao", pagina=101, itens_por_pagina=100)
+    # A API para o ``count`` em 10000. Medido em 28/11/2026: as paginas logo
+    # depois dos 10000 resultados (a 101 de 100 itens) respondem quando pedidas
+    # em sequencia, e o salto direto para uma distante, como a 150, responde o
+    # corpo de erro ("O sistema esta muito ocupado") com HTTP 500.
+    params_erro = build_params(pesquisa="resolucao", pagina=150, itens_por_pagina=100)
     response = session.get(BASE_URL, params=params_erro, timeout=60)
     body = response.json()
     if body.get("status") != "error":
