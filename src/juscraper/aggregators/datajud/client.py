@@ -51,7 +51,7 @@ from .paginacao import (
     _verificar_repeticao,
     _verificar_resposta_parcial,
 )
-from .parse import contagem_da_resposta, parse_datajud_api_response
+from .parse import COLUNAS_BUSCA_VAZIA, contagem_da_resposta, parse_datajud_api_response
 from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
 
 # Mapping inverso pra rotular o DataFrame devolvido por ``contar_processos``
@@ -734,7 +734,7 @@ class DatajudScraper(HTTPScraper):
             diagnosticos.append(_aliases_nao_consultados(nao_consultados))
 
         non_empty = [frame for frame in frames if not frame.empty]
-        resultado = pd.concat(non_empty, ignore_index=True) if non_empty else pd.DataFrame()
+        resultado = pd.concat(non_empty, ignore_index=True) if non_empty else pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
         if falhas:
             mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
             raise ColetaParcialError(mensagem, resultado=resultado, falhas=falhas) from token_recusado or falhas[0][2]

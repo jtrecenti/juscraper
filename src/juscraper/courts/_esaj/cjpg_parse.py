@@ -31,6 +31,13 @@ _CHAVES_CANONICAS = {
     'magistrado': 'relator',
 }
 
+# Colunas da busca sem resultado, as mesmas que a página com resultados traz
+# no TJSP e no TJMS. Com resultados, as colunas saem dos rótulos do HTML.
+_COLUNAS = [
+    'cd_processo', 'cd_foro', 'nm_alias', 'cd_documento', 'id_processo', 'classe', 'assunto',
+    'relator', 'comarca', 'foro', 'vara', 'data_disponibilizacao', 'decisao',
+]
+
 
 def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
     """Total de resultados de uma busca do cjpg, lido da primeira página.
@@ -153,6 +160,8 @@ def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
             tabela_dados = tr_processo.find('table')
             if tabela_dados is not None:
                 processos.append(_extrair_dados_processo(tabela_dados))
+    if not processos:
+        return pd.DataFrame(columns=_COLUNAS)
     return pd.DataFrame(processos)
 
 
@@ -174,7 +183,9 @@ def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error('Error processing %s: %s', arquivo_falho, erro_falho)
-    resultado = pd.concat(resultados, ignore_index=True) if resultados else pd.DataFrame()
+    # A página sem resultados fica fora da junção: as colunas dela não mudam a ordem das demais.
+    cheios = [tabela for tabela in resultados if not tabela.empty]
+    resultado = pd.concat(cheios, ignore_index=True) if cheios else pd.DataFrame(columns=_COLUNAS)
     if not falhas:
         return resultado
     arquivo, erro = falhas[0]

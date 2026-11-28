@@ -77,6 +77,16 @@ def _parse_result_table(table) -> dict:
     return result
 
 
+# Colunas da busca sem resultado: as dos acórdãos, o ``tipo_decisao`` padrão. A
+# página vazia não diz o tipo pedido; com resultados, as colunas saem dos
+# rótulos de cada bloco, e as monocráticas trazem ``decisao`` em vez de
+# ``orgao_julgador``, ``data_julgamento`` e ``acordao``.
+_COLUNAS_ACORDAOS = [
+    "processo", "classe", "assunto", "relator", "orgao_julgador", "data_julgamento",
+    "data_publicacao", "ementa", "acordao", "meio_tramitacao", "url_inteiro_teor",
+]
+
+
 def cjsg_parse(raw_pages: list[str]) -> pd.DataFrame:
     """
     Parse a list of raw HTML pages from cjsg_download into a DataFrame.
@@ -108,10 +118,12 @@ def cjsg_parse(raw_pages: list[str]) -> pd.DataFrame:
                     result["url_inteiro_teor"] = inteiro_teor_urls[idx]
                 all_results.append(result)
 
+    if not all_results:
+        return pd.DataFrame(columns=_COLUNAS_ACORDAOS)
     df = pd.DataFrame(all_results)
     # O texto ausente vira ``None`` no embrulho dos métodos públicos
     # (``core.base``); aqui basta a coluna ``ementa`` existir sempre.
-    if not df.empty and "ementa" not in df.columns:
+    if "ementa" not in df.columns:
         df["ementa"] = None
 
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")

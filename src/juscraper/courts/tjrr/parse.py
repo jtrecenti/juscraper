@@ -64,6 +64,14 @@ def _parse_result_div(div) -> dict:
     return result
 
 
+# Colunas da busca sem resultado, as mesmas da busca com resultados. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "classe", "relator", "orgao_julgador", "data_julgamento",
+    "data_publicacao", "ementa", "tipo_decisao",
+]
+
+
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Extract relevant data from the raw TJRR HTML responses.
 
@@ -84,9 +92,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 registro["tipo_decisao"] = _tipo_decisao(div)
                 registros.append(registro)
 
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
-    if df.empty:
-        return df
 
     sem_tipo = int(df["tipo_decisao"].isna().sum())
     if sem_tipo:

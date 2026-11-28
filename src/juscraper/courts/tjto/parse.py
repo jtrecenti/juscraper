@@ -66,6 +66,13 @@ def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
     return tuple(_extract_uuid(container) for container in documentos)
 
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
+    "relator", "data_autuacao", "data_julgamento", "processo_link",
+]
+
+
 def _parse_single_page(html: str) -> list[dict]:
     """Parse a single page of TJTO results into a list of dicts."""
     containers = _documentos(BeautifulSoup(html, "html.parser")) or []
@@ -104,7 +111,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     for html in resultados_brutos:
         all_results.extend(_parse_single_page(html))
 
-    df = pd.DataFrame(all_results)
+    df = pd.DataFrame(all_results, columns=_COLUNAS)
     if df.empty:
         return df
 

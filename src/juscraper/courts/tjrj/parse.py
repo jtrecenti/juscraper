@@ -27,6 +27,13 @@ def _parse_aspnet_date(raw: Any):
     return datetime.fromtimestamp(millis / 1000, tz=timezone.utc).date()
 
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
+    "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
+]
+
+
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
     """Transform raw JSON pages into a tidy DataFrame."""
     rows: list = []
@@ -52,4 +59,4 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
             }
             for doc in page.get("DocumentosConsulta", []) or []
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=_COLUNAS)

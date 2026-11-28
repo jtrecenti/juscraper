@@ -208,5 +208,11 @@ class ComunicaCNJScraper(HTTPScraper):
 
 
 def _comunicacoes(respostas: list[requests.Response]) -> pd.DataFrame:
-    """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas."""
-    return pd.DataFrame([item for resp in respostas for item in parse_items(resp)])
+    """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas.
+
+    Com resultados, as colunas são as chaves de cada item da API. Sem resultado,
+    não há item de onde lê-las, e sai só ``numero_processo``, a coluna garantida
+    de ``OutputListarComunicacoesComunicaCNJ``.
+    """
+    itens = [item for resp in respostas for item in parse_items(resp)]
+    return pd.DataFrame(itens) if itens else pd.DataFrame(columns=["numero_processo"])

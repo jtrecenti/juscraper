@@ -12,7 +12,7 @@ import pandas as pd
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
 from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
 from .download import MAX_REGISTROS, build_payload
-from .parse import parse_decisoes
+from .parse import parse_decisoes, tabela_decisoes
 
 FILTERS = {
     "base",
@@ -138,7 +138,7 @@ class Collection:
             self.collect(self.store.manifest.root)
             rows = list(self.store.rows(self.store.manifest.root))
             document_ids(rows, self.inp.base)
-            return pd.DataFrame(rows)
+            return tabela_decisoes(rows)
         finally:
             self.store.close()
 

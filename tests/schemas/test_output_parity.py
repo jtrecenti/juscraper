@@ -40,7 +40,6 @@ import pytest
 from pydantic import BaseModel
 
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
-from juscraper.courts._esaj.schemas import OutputCJPGEsaj, OutputCJSGEsajBase
 from juscraper.schemas.cjsg import OutputCJSGBase
 from juscraper.schemas.consulta import OutputCnjConsultaBase
 from juscraper.schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
@@ -77,17 +76,14 @@ def _colunas_do_lote(par: SchemaMapeado) -> set[str]:
 
 # Parser dinamico (label-based) ou passthrough: nao da para detectar campos
 # por substring no source.
-_MOTIVO_ESAJ = "o parser do eSAJ monta as chaves a partir dos rotulos do HTML, sem dict literal"
+_MOTIVO_ESAJ = (
+    "o parser do eSAJ monta as chaves a partir dos rotulos do HTML; o source so nomeia as "
+    "colunas da busca vazia, sem ``classe``, que vem do rotulo de alguns tribunais"
+)
 SKIP_REASONS: dict[tuple[str, str], str] = {
-    **{
-        (par.sigla, par.endpoint): _MOTIVO_ESAJ
-        for par in PARES
-        if issubclass(par.schema, (OutputCJSGEsajBase, OutputCJPGEsaj)) and not _colunas_do_lote(par)
-    },
+    **{(sigla, "cjsg"): _MOTIVO_ESAJ for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     # STF: parser renomeia 6 chaves e repassa o resto do _source da API.
     ("stf", "listar_decisoes"): "STF parser e passthrough do _source — extra=allow e o contrato",
-    # DataJud: Output e pivot + extra=allow.
-    ("datajud", "listar_processos"): "DataJud passthrough ES _source — extra=allow e o contrato",
 }
 
 

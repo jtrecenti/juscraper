@@ -343,7 +343,17 @@ def _parse_result_row(result_row: Tag) -> dict | None:
     return data
 
 
+# Colunas da busca sem resultado, as mesmas que a página com resultados traz
+# nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
+_COLUNAS_CJSG = [
+    "processo", "cd_acordao", "cd_foro", "classe_assunto", "relator", "comarca",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "ementa",
+]
+
+
 def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
+    if not processes:
+        return pd.DataFrame(columns=_COLUNAS_CJSG)
     dataframe = pd.DataFrame(processes)
     if "ementa" not in dataframe.columns:
         return dataframe
@@ -455,5 +465,5 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
             result.append(single)
 
     if not result:
-        return pd.DataFrame()
+        return pd.DataFrame(columns=_COLUNAS_CJSG)
     return pd.concat(result, ignore_index=True)
