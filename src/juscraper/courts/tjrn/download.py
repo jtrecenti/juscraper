@@ -116,4 +116,5 @@ def cjsg_download_manager(
         n_itens=lambda pagina: n_itens_json(pagina, "hits", "hits"),
         chaves=lambda pagina: [hit.get("_id") for hit in itens_json(pagina, "hits", "hits") or ()],
         itens="decisões",
+        contar_resultados=lambda first: contagem_json(first, "hits", "total"),
     )

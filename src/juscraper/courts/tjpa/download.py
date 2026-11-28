@@ -11,6 +11,7 @@ from juscraper.utils.pagination import (
     contagem_json,
     itens_json,
     n_itens_json,
+    paginas_declaradas_json,
     resolve_total_pages,
 )
 
@@ -141,6 +142,7 @@ def cjsg_download_manager(
         return resolve_total_pages(
             contagem_json(first, "data", "totalElements"),
             resultados_por_pagina=kwargs.get("size", RESULTS_PER_PAGE),
+            totais_links=paginas_declaradas_json(first, "data", "totalPages"),
             tribunal="TJPA",
             n_linhas=n_itens_json(first, "data", "content"),
         )
@@ -156,4 +158,5 @@ def cjsg_download_manager(
         n_itens=lambda pagina: n_itens_json(pagina, "data", "content"),
         chaves=lambda pagina: [item.get("id") for item in itens_json(pagina, "data", "content") or ()],
         itens="decisões",
+        contar_resultados=lambda first: contagem_json(first, "data", "totalElements"),
     )

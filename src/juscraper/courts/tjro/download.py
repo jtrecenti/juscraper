@@ -161,7 +161,7 @@ def cjsg_download_manager(
             ),
             contar_resultados=_total,
             itens=_hits,
-            chave=lambda hit: hit.get("_id"),
+            chave=lambda hit: hit["_id"],
             parse=cjsg_parse_manager,
             sleep_time=sleep_time,
         )
@@ -179,4 +179,5 @@ def cjsg_download_manager(
         n_itens=_n_hits,
         chaves=lambda pagina: [hit.get("_id") for hit in _hits(pagina) or ()],
         itens="decisões",
+        contar_resultados=_total,
     )

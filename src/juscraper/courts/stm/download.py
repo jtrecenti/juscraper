@@ -269,4 +269,5 @@ def cjsg_download_manager(
         n_itens=cjsg_n_documentos,
         chaves=cjsg_ids_dos_documentos,
         itens="documentos",
+        contar_resultados=cjsg_n_resultados,
     )

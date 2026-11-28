@@ -20,6 +20,7 @@ from juscraper.utils.pagination import (
     exigir_pagina,
     itens_json,
     n_itens_json,
+    paginas_declaradas_json,
     resolve_total_pages,
     selecao_de_paginas,
 )
@@ -310,6 +311,44 @@ def test_baixar_paginas_pedidas_primeira_reprovada_levanta_sem_coleta_parcial():
     assert pedidas == [1]
 
 
+@pytest.mark.parametrize(
+    ("dados", "esperado"),
+    [({"total_pages": 7}, [7]), ({"total_pages": 0}, []), ({}, []), ({"total_pages": "7"}, [])],
+)
+def test_paginas_declaradas_json(dados, esperado):
+    assert paginas_declaradas_json(dados, "total_pages") == esperado
+
+
+def test_paginas_declaradas_divergentes_da_conta_levantam():
+    """O portal que cortou o tamanho de página pedido (500 pedidos, 100 servidos) declara outro total."""
+    with pytest.raises(PaginaInesperadaError, match="aponta"):
+        resolve_total_pages(
+            95344, resultados_por_pagina=500, totais_links=paginas_declaradas_json({"p": 954}, "p"), tribunal="TJXX"
+        )
+
+
+def test_baixar_paginas_pedidas_com_contar_resultados_confere_a_pagina_unica():
+    """Busca de uma página só cuja contagem diz 5 resultados e a página veio vazia: levanta."""
+    buscar, contar, n_itens, _, _ = _portal({1: []}, 1)
+
+    with pytest.raises(PaginaInesperadaError, match="a busca tem 5 resultados"):
+        baixar_paginas_pedidas(
+            None, buscar, contar, tribunal="TJXX", n_itens=n_itens, contar_resultados=lambda _primeira: 5
+        )
+
+    buscar, contar, n_itens, _, _ = _portal({1: []}, 1)
+    assert baixar_paginas_pedidas(
+        None, buscar, contar, tribunal="TJXX", n_itens=n_itens, contar_resultados=lambda _primeira: 0
+    ) == [{"pagina": 1, "ids": []}]
+
+
+def test_conferencia_chave_none_nao_conta_como_repeticao():
+    """Itens sem identificador (``None``) em duas páginas não fazem a segunda repetir a primeira."""
+    conferencia = ConferenciaDePaginas("TJXX", n_pags=2)
+    conferencia.conferir(1, 2, chaves=[None, None])
+    conferencia.conferir(2, 2, chaves=[None, None])
+
+
 def test_baixar_paginas_pedidas_chaves_so_le_a_pagina_reconhecida():
     """A página de outro tipo levanta pela contagem ``None``, sem passar por ``chaves``, que leria a lista."""
     buscar, contar, n_itens, _, _ = _portal({1: ["a"], 2: None}, 2)
@@ -324,4 +363,6 @@ def test_baixar_paginas_pedidas_chaves_sem_n_itens_e_erro_de_uso():
     buscar, contar, _, chaves, pedidas = _portal({1: ["a"]}, 1)
     with pytest.raises(TypeError, match="n_itens"):
         baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", chaves=chaves)
+    with pytest.raises(TypeError, match="n_itens"):
+        baixar_paginas_pedidas(None, buscar, contar, tribunal="TJXX", contar_resultados=lambda _primeira: 1)
     assert pedidas == []

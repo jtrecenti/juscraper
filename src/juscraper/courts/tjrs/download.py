@@ -184,4 +184,5 @@ def cjsg_download_manager(
         n_itens=lambda data: n_itens_json(data, "response", "docs"),
         chaves=lambda data: [doc.get("cod_ementa") for doc in itens_json(data, "response", "docs") or ()],
         itens="ementas",
+        contar_resultados=lambda data: contagem_json(data, "response", "numFound"),
     )

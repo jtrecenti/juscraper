@@ -12,6 +12,7 @@ from juscraper.utils.pagination import (
     contagem_json,
     itens_json,
     n_itens_json,
+    paginas_declaradas_json,
     resolve_total_pages,
 )
 from juscraper.utils.params import to_iso_date
@@ -247,7 +248,11 @@ def cjsg_download(
 
     def _n_pags(first: dict) -> int:
         return resolve_total_pages(
-            _n_resultados(first), resultados_por_pagina=items_per_page, tribunal="TJBA", n_linhas=_n_decisoes(first)
+            _n_resultados(first),
+            resultados_por_pagina=items_per_page,
+            totais_links=paginas_declaradas_json(first, "data", "filter", "pageCount"),
+            tribunal="TJBA",
+            n_linhas=_n_decisoes(first),
         )
 
     return baixar_paginas_pedidas(
@@ -260,4 +265,5 @@ def cjsg_download(
         n_itens=_n_decisoes,
         chaves=_chaves,
         itens="decisões",
+        contar_resultados=_n_resultados,
     )

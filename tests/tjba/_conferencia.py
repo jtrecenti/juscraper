@@ -21,11 +21,23 @@ def _dividida_em_duas_paginas(pagina_2):
     return _baixar(pagina_1, pagina_2, paginas=None, auto_chunk=True)
 
 
+def _com_page_count_quintuplicado(dados):
+    """O ``pageCount`` que o portal declararia se cortasse o tamanho de página pedido."""
+    dados["data"]["filter"]["pageCount"] *= 5
+    return dados
+
+
 CASOS = (
     CasoDeConferencia(
         "sem itemCount",
         json_do_sample("tjba", _PAGINA_1),
         sem_chave("data", "filter", "itemCount"),
+        partial(_baixar, paginas=[1]),
+    ),
+    CasoDeConferencia(
+        "pageCount diferente da conta pelo itemCount",
+        json_do_sample("tjba", _PAGINA_1),
+        _com_page_count_quintuplicado,
         partial(_baixar, paginas=[1]),
     ),
     CasoDeConferencia(

@@ -25,4 +25,10 @@ CASOS = (
         sem_chave("data", "content"),
         lambda pagina_2: _baixar(json_do_sample("tjpa", _PAGINA_1)(), pagina_2, paginas=[1, 2]),
     ),
+    CasoDeConferencia(
+        "data.totalPages diferente da conta pelo totalElements",
+        json_do_sample("tjpa", _PAGINA_1),
+        lambda dados: {**dados, "data": {**dados["data"], "totalPages": dados["data"]["totalPages"] * 5}},
+        lambda pagina_1: _baixar(pagina_1, paginas=[1]),
+    ),
 )

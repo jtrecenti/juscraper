@@ -539,5 +539,6 @@ def cjsg_download(
         teto=teto,
         n_itens=_n_resultados,
         chaves=lambda resposta: [item.get("id") for item in resposta[0]["value"]["resultados"]],
+        contar_resultados=lambda resposta: resposta[1],
     )
     return [page for page, _ in pages]

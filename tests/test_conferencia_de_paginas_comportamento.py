@@ -86,10 +86,14 @@ def _casos() -> list[object]:
 
 
 def _cadeia(exc: BaseException | None) -> Iterator[BaseException]:
-    """A exceção e as causas dela: a conferência que falha depois da primeira página vem no ``ColetaParcialError``."""
+    """A exceção e as causas dela: a conferência que falha depois da primeira página vem no ``ColetaParcialError``.
+
+    Só ``__cause__`` (``raise ... from``): o ``__context__`` traria a conferência
+    que um ``except`` engoliu antes de levantar outra coisa.
+    """
     while exc is not None:
         yield exc
-        exc = exc.__cause__ or exc.__context__
+        exc = exc.__cause__
 
 
 def test_todo_raspador_tem_casos_ou_excecao():

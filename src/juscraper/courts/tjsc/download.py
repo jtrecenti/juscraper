@@ -57,8 +57,9 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 )
 
 
-# Cada documento é um ``div.resultadoItem`` com ``id="resultado<id do documento>"``.
-_DOCUMENTO_ID = re.compile(r'<div class="[^"]*\bresultadoItem\b[^"]*" id="resultado(\d+)"')
+# Cada documento é um ``div.resultadoItem`` (o seletor do parser) com
+# ``id="resultado<id do documento>"``, em qualquer ordem de atributos.
+_DOCUMENTO_ID = re.compile(r'<div\b(?=[^>]*\bclass="[^"]*\bresultadoItem\b)[^>]*\bid="resultado(\d+)"')
 
 
 def _ids_dos_documentos(html: str) -> list[str]:

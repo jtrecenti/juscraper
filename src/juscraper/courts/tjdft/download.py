@@ -124,5 +124,6 @@ def cjsg_download(
         n_itens=lambda data: n_itens_json(data, "registros"),
         chaves=lambda data: [registro.get("uuid") for registro in itens_json(data, "registros") or ()],
         itens="registros",
+        contar_resultados=lambda data: contagem_json(data, "hits", "value"),
     )
     return [registro for data in pages for registro in data["registros"]]

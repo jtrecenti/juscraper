@@ -220,6 +220,19 @@ def contagem_json(dados: object, *caminho: str | int) -> int | None:
     return valor
 
 
+def paginas_declaradas_json(dados: object, *caminho: str | int) -> list[int]:
+    """O total de páginas que a resposta JSON declara, para ``totais_links`` de :func:`resolve_total_pages`.
+
+    O portal que informa o total de resultados e o de páginas (``total`` e
+    ``total_pages``) tem o total de páginas calculado pela contagem e
+    conferido com o dele: se o portal cortar o tamanho de página pedido, a
+    divergência levanta, em vez de o download parar antes do fim. Vazio sem a
+    chave ou com ``0``, o da busca vazia, que dá 1 página.
+    """
+    declarado = contagem_json(dados, *caminho)
+    return [declarado] if declarado else []
+
+
 def itens_json(dados: object, *caminho: str | int) -> list | None:
     """A lista de itens no ``caminho`` de uma resposta JSON, ou ``None`` quando ela falta ou não é lista.
 
@@ -581,7 +594,9 @@ class ConferenciaDePaginas:
             chaves: Identificadores dos itens da página (número do processo,
                 id do documento). A página com o mesmo conjunto de uma já
                 conferida levanta; itens em comum, não, porque a ordem instável
-                do portal empurra item de uma página para a seguinte.
+                do portal empurra item de uma página para a seguinte. ``None``
+                (item sem o identificador) não conta: senão, toda página de
+                itens sem id repetiria ``{None}``.
             url: Endereço da resposta, para a mensagem.
 
         Raises:
@@ -605,7 +620,7 @@ class ConferenciaDePaginas:
             raise PaginaInesperadaError(
                 f"{prefixo} veio sem {self.itens}{origem}, mas deveria trazer {self.itens}, porque {dentro}.", **erro
             )
-        conjunto = frozenset(chaves)
+        conjunto = frozenset(chaves) - {None}
         if conjunto and (repetida := self._vistas.setdefault(conjunto, pagina)) != pagina:
             raise PaginaInesperadaError(
                 f"{prefixo}{origem} repete os itens da página {repetida}; o portal ignorou o pedido de página.", **erro
@@ -662,6 +677,24 @@ def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixada
     )
 
 
+def _exigir_n_itens(n_itens: object, chaves: object, contar_resultados: object) -> None:
+    """``chaves`` e ``contar_resultados`` só servem à conferência, que só existe com ``n_itens``."""
+    if n_itens is None and (chaves is not None or contar_resultados is not None):
+        raise TypeError("baixar_paginas_pedidas: 'chaves' e 'contar_resultados' exigem 'n_itens'.")
+
+
+def _conferencia_da_busca(
+    tribunal: str,
+    n_pags: int,
+    first: _Pagina,
+    contar_resultados: Callable[[_Pagina], int | None] | None,
+    itens: str,
+) -> ConferenciaDePaginas:
+    """A conferência de :func:`baixar_paginas_pedidas`, com o total de resultados lido na primeira resposta."""
+    n_resultados = None if contar_resultados is None else contar_resultados(first)
+    return ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_resultados, itens=itens)
+
+
 def _conferidor(
     conferencia: ConferenciaDePaginas,
     n_itens: Callable[[_Pagina], int | None] | None,
@@ -693,6 +726,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     n_itens: Callable[[_Pagina], int | None] | None = None,
     chaves: Callable[[_Pagina], Iterable[Hashable]] | None = None,
     itens: str = "resultados",
+    contar_resultados: Callable[[_Pagina], int | None] | None = None,
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
 
@@ -739,6 +773,11 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         chaves: Identificadores dos itens de uma página. Exige ``n_itens``, e
             só é chamado quando ``n_itens`` não devolve ``None``.
         itens: O que ``n_itens`` conta, para a mensagem.
+        contar_resultados: Lê na resposta da primeira requisição o total de
+            resultados da busca (``n_resultados`` de
+            :class:`ConferenciaDePaginas`). Com ele, também a página 1 de uma
+            busca de página única com resultados tem de trazer item. Exige
+            ``n_itens``.
 
     Raises:
         ColetaParcialError: Com ``ler_parcial``, quando uma página falha depois
@@ -751,10 +790,9 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             sem ``ler_parcial`` ou sem página pedida baixada.
         PaginaInesperadaError: Com ``n_itens``, nos casos de
             :meth:`ConferenciaDePaginas.conferir`.
-        TypeError: ``chaves`` sem ``n_itens``.
+        TypeError: ``chaves`` ou ``contar_resultados`` sem ``n_itens``.
     """
-    if chaves is not None and n_itens is None:
-        raise TypeError("baixar_paginas_pedidas: 'chaves' exige 'n_itens'.")
+    _exigir_n_itens(n_itens, chaves, contar_resultados)
     if teto is not None:
         recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
     if pagina_1 is None:
@@ -766,7 +804,8 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     if teto is not None:
         n_pags = _avisar_teto(paginas, n_pags, teto, tribunal=tribunal)
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
-    conferir = _conferidor(ConferenciaDePaginas(tribunal, n_pags=n_pags, itens=itens), n_itens, chaves)
+    conferencia = _conferencia_da_busca(tribunal, n_pags, first, contar_resultados, itens)
+    conferir = _conferidor(conferencia, n_itens, chaves)
     if inicial in validas:
         conferir(inicial, first)
     parcial = _Parcial(mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal), ler_parcial, inicial, first)
