@@ -265,6 +265,8 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
 
     Raises:
         ValueError: Quando a sigla não corresponde a nenhum raspador.
+        TypeError: Quando o construtor do raspador não aceita um dos
+            argumentos repassados.
 
     Examples: Exemplo
         >>> import juscraper as jus

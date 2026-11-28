@@ -11,32 +11,34 @@ Duas exceções, por regra e não por lista:
 
 - stub (corpo só com a docstring e ``raise NotImplementedError``): não há o que
   documentar além do aviso de que o endpoint não existe;
-- ``*_download`` que remete ao método principal com ``:meth:``: o parâmetro que
-  a docstring do principal documenta (entrada de ``Args:`` ou bullet da entrada
-  ``**kwargs``) fica documentado lá, para a lista não divergir em dois lugares.
-  O ``**kwargs`` do download vale pela entrada ``**kwargs`` do principal.
+- ``*_download`` com método principal (o mesmo nome sem ``_download``): o
+  parâmetro que a docstring do principal documenta (entrada de ``Args:`` ou
+  bullet da entrada ``**kwargs``) fica documentado lá, para a lista não divergir
+  em dois lugares. O ``**kwargs`` do download vale pela entrada ``**kwargs`` do
+  principal. A remissão ``:meth:`` ao principal é exigida por
+  ``tests/schemas/test_docstring_parity.py::test_download_docstring_references_toplevel``.
 
 O método com ``**kwargs`` valida os nomes com o schema e recusa o
 desconhecido com ``TypeError``; ``test_api_publicada_documenta_o_typeerror_dos_kwargs``
-exige a exceção em ``Raises:``. Além do stub, ficam de fora o ``*_download``
-que remete ao principal, onde a exceção está documentada, e os nomes de
-``SEM_TYPEERROR``, cada um com o motivo.
+exige a exceção em ``Raises:``. Além do stub, fica de fora o ``*_download``
+com método principal, onde a exceção está documentada.
 """
 
-import re
 import textwrap
+from functools import cache
 
 import griffe
 
-from tests._api_publicada import Publicado, e_stub, metodos_publicados, secoes
+from tests._api_publicada import e_stub, metodos_publicados, rotulo, secoes
+from tests.schemas.test_docstring_parity import docstring_bullets
 
 _PREFIXO = {griffe.ParameterKind.var_positional: "*", griffe.ParameterKind.var_keyword: "**"}
 
 
-def _entradas_de_args(funcao: griffe.Function) -> dict[str, str]:
-    """Nome sem asteriscos -> descrição, de cada entrada de ``Args:``."""
+def _nomes_em_args(funcao: griffe.Function) -> set[str]:
+    """Nomes das entradas de ``Args:``, sem os asteriscos de ``*args``/``**kwargs``."""
     return {
-        parametro.name.lstrip("*"): parametro.description
+        parametro.name.lstrip("*")
         for secao in secoes(funcao)
         if isinstance(secao, griffe.DocstringSectionParameters)
         for parametro in secao.value
@@ -44,39 +46,33 @@ def _entradas_de_args(funcao: griffe.Function) -> dict[str, str]:
 
 
 def _principal(funcao: griffe.Function) -> griffe.Function | None:
-    """O método principal de um ``*_download`` que remete a ele com ``:meth:``."""
+    """O método principal de um ``*_download``: o mesmo nome sem o sufixo, na mesma classe."""
     if not funcao.name.endswith("_download") or not isinstance(funcao.parent, griffe.Class):
         return None
-    nome = funcao.name.removesuffix("_download")
-    principal = funcao.parent.all_members.get(nome)
+    principal = funcao.parent.all_members.get(funcao.name.removesuffix("_download"))
     if isinstance(principal, griffe.Alias):
         principal = principal.final_target
-    remete = funcao.docstring is not None and re.search(rf":meth:`~?([\w.]+\.)?{nome}`", funcao.docstring.value)
-    return principal if isinstance(principal, griffe.Function) and remete else None
+    return principal if isinstance(principal, griffe.Function) else None
 
 
-def _documentado_no_principal(nome: str, principal: griffe.Function) -> bool:
-    """Entrada de ``Args:`` do principal, ou bullet com o nome na entrada ``**kwargs`` dele."""
-    entradas = _entradas_de_args(principal)
-    if nome.lstrip("*") in entradas:
-        return True
-    bullets = (linha.strip() for linha in entradas.get("kwargs", "").splitlines())
-    return any(linha.startswith("*") and f"``{nome}``" in linha for linha in bullets)
+def _documentados(funcao: griffe.Function) -> set[str]:
+    """O que a docstring documenta: entradas de ``Args:`` e, num download, também as do principal e os bullets dele."""
+    nomes = _nomes_em_args(funcao)
+    principal = _principal(funcao)
+    if principal is not None:
+        nomes |= _nomes_em_args(principal)
+        nomes |= set(docstring_bullets(principal.docstring.value if principal.docstring else ""))
+    return nomes
 
 
 def args_faltando(funcao: griffe.Function) -> list[str]:
     """Parâmetros da assinatura sem entrada em ``Args:``, com ``*``/``**`` nos variádicos."""
-    documentados = _entradas_de_args(funcao)
-    principal = _principal(funcao)
-    faltando = []
-    for parametro in funcao.parameters:
-        if parametro.name in {"self", "cls"} or parametro.name in documentados:
-            continue
-        nome = _PREFIXO.get(parametro.kind, "") + parametro.name
-        if principal is not None and _documentado_no_principal(nome, principal):
-            continue
-        faltando.append(nome)
-    return faltando
+    documentados = _documentados(funcao)
+    return [
+        _PREFIXO.get(parametro.kind, "") + parametro.name
+        for parametro in funcao.parameters
+        if parametro.name not in {"self", "cls"} and parametro.name not in documentados
+    ]
 
 
 def falta_returns(funcao: griffe.Function) -> bool:
@@ -86,14 +82,8 @@ def falta_returns(funcao: griffe.Function) -> bool:
     return not any(isinstance(secao, griffe.DocstringSectionReturns) for secao in secoes(funcao))
 
 
-# Caminho do griffe -> motivo.
-SEM_TYPEERROR = {
-    "juscraper.scraper": "repassa ``**kwargs`` ao construtor do raspador, que é quem os valida",
-}
-
-
 def falta_typeerror(funcao: griffe.Function) -> bool:
-    """Método com ``**kwargs`` sem ``TypeError`` em ``Raises:`` (fora o download que remete ao principal)."""
+    """Método com ``**kwargs`` sem ``TypeError`` em ``Raises:`` (fora o download, que remete ao principal)."""
     if not any(p.kind is griffe.ParameterKind.var_keyword for p in funcao.parameters) or _principal(funcao):
         return False
     return not any(
@@ -104,30 +94,27 @@ def falta_typeerror(funcao: griffe.Function) -> bool:
     )
 
 
-def _com_docstring_a_conferir() -> list[Publicado]:
-    return [publicado for publicado in metodos_publicados() if not e_stub(publicado.objeto)]
+@cache
+def _com_docstring_a_conferir() -> tuple[griffe.Function, ...]:
+    return tuple(funcao for funcao in metodos_publicados() if not e_stub(funcao))
 
 
 def test_api_publicada_documenta_cada_parametro_em_args():
     faltas = [
-        f"{publicado.rotulo}: {', '.join(faltando)}"
-        for publicado in _com_docstring_a_conferir()
-        if (faltando := args_faltando(publicado.objeto))
+        f"{rotulo(funcao)}: {', '.join(faltando)}"
+        for funcao in _com_docstring_a_conferir()
+        if (faltando := args_faltando(funcao))
     ]
     assert faltas == [], "parâmetros sem entrada em Args:\n" + "\n".join(faltas)
 
 
 def test_api_publicada_documenta_o_retorno_anotado():
-    faltas = [publicado.rotulo for publicado in _com_docstring_a_conferir() if falta_returns(publicado.objeto)]
+    faltas = [rotulo(funcao) for funcao in _com_docstring_a_conferir() if falta_returns(funcao)]
     assert faltas == [], "retorno anotado sem seção Returns:\n" + "\n".join(faltas)
 
 
 def test_api_publicada_documenta_o_typeerror_dos_kwargs():
-    faltas = [
-        publicado.rotulo
-        for publicado in _com_docstring_a_conferir()
-        if publicado.objeto.path not in SEM_TYPEERROR and falta_typeerror(publicado.objeto)
-    ]
+    faltas = [rotulo(funcao) for funcao in _com_docstring_a_conferir() if falta_typeerror(funcao)]
     assert faltas == [], "**kwargs sem TypeError em Raises:\n" + "\n".join(faltas)
 
 
@@ -188,10 +175,10 @@ def test_download_que_remete_ao_principal_herda_a_documentacao_dele():
     funcoes = _funcoes(AMOSTRA)
     assert args_faltando(funcoes["cjsg_download"]) == []
     assert not falta_typeerror(funcoes["cjsg_download"])
-    sem_remissao = _funcoes(AMOSTRA.replace("veja :meth:`cjsg`", "veja ``cjsg``"))
-    assert args_faltando(sem_remissao["cjsg_download"]) == ["pesquisa", "paginas", "relator", "**kwargs"]
-    so_no_alias = _funcoes(AMOSTRA.replace("* ``relator`` (str | None): Relator.", "Ver ``relator`` abaixo."))
-    assert args_faltando(so_no_alias["cjsg_download"]) == ["relator"]
+    sem_principal = _funcoes(AMOSTRA.replace("def cjsg(", "def outro("))
+    assert args_faltando(sem_principal["cjsg_download"]) == ["pesquisa", "paginas", "relator", "**kwargs"]
+    fora_do_bullet = _funcoes(AMOSTRA.replace("* ``relator`` (str | None): Relator.", "Ver ``relator`` abaixo."))
+    assert args_faltando(fora_do_bullet["cjsg_download"]) == ["relator"]
 
 
 def test_stub_fica_de_fora():

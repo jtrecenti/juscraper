@@ -72,13 +72,12 @@ _BULLET_LINE_RE = re.compile(r"^\s*\*\s+")
 _TYPE_RE = re.compile(r"\(([^)]*)\)")
 
 
-def _kwargs_bullets(method) -> list[str]:
-    """Bullets da seção ``**kwargs:``, cada um com as linhas de continuação.
+def _kwargs_bullets(doc: str) -> list[str]:
+    """Bullets da seção ``**kwargs:`` da docstring ``doc`` (já sem margem), com as linhas de continuação.
 
     A região começa em ``**kwargs:`` e termina na primeira linha sem recuo,
     que é a próxima seção (``Aliases deprecados``, ``Raises``, ``Avisos``...).
     """
-    doc = inspect.getdoc(method) or ""
     in_kwargs = False
     bullets: list[str] = []
     recuo = 0
@@ -99,8 +98,8 @@ def _kwargs_bullets(method) -> list[str]:
     return bullets
 
 
-def _docstring_bullets(method) -> dict[str, str | None]:
-    """Map filter names to declared types in the docstring's ``**kwargs`` section.
+def docstring_bullets(doc: str) -> dict[str, str | None]:
+    """Map filter names to declared types in the ``**kwargs`` section of ``doc`` (sem margem).
 
     Em cada bullet, captura apenas os nomes que aparecem **antes** do
     primeiro ``(`` (tipo) ou ``:`` (descrição), para que defaults citados em
@@ -110,7 +109,7 @@ def _docstring_bullets(method) -> dict[str, str | None]:
     ``None`` se o bullet não declara tipo.
     """
     bullets: dict[str, str | None] = {}
-    for bullet in _kwargs_bullets(method):
+    for bullet in _kwargs_bullets(doc):
         primeira, _, resto = bullet.partition("\n")
         cut = min((pos for pos in (primeira.find("("), primeira.find(":")) if pos != -1), default=len(primeira))
         # Os nomes ficam na primeira linha; o tipo pode abrir a continuação.
@@ -148,7 +147,7 @@ def test_docstring_lists_schema_fields(
     # real do schema do caso atual. Cobre colisoes onde o mesmo nome e
     # alias deprecado em outros tribunais (``query`` -> ``pesquisa``) mas
     # campo real aqui (``query`` no DataJud e o override Elasticsearch).
-    bullets = set(_docstring_bullets(method)) - EXPLICIT_PARAMS - (ALIASES_DEPRECADOS - fields)
+    bullets = set(docstring_bullets(inspect.getdoc(method) or "")) - EXPLICIT_PARAMS - (ALIASES_DEPRECADOS - fields)
 
     schema_only = fields - bullets
     docstring_only = bullets - fields
@@ -268,7 +267,7 @@ def test_docstring_declares_schema_types(
     klass = getattr(schema_mod, schema_class)
 
     wrong = {}
-    for name, declared in _docstring_bullets(method).items():
+    for name, declared in docstring_bullets(inspect.getdoc(method) or "").items():
         # Bullet fora do schema fica para test_docstring_lists_schema_fields.
         if name not in klass.model_fields or name in EXPLICIT_PARAMS:
             continue

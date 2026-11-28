@@ -1,20 +1,16 @@
 """O que a referência do quartodoc publica, lido pelo griffe como o quartodoc lê.
 
-Os testes de docstring que valem só para a API publicada (seções Args/Returns,
-língua, exemplos) partem daqui: cada entrada de ``quartodoc.sections`` em
-``docs/_quarto.yml`` e, nas classes, os métodos públicos que a página mostra,
-inclusive os herdados quando a seção declara ``include_inherited``. Como o
-quartodoc, o griffe não carrega ``juscraper.core`` (subpacote sem
-``__init__.py``), então ``set_verbose`` e ``set_download_path`` da base comum
-não aparecem nas páginas, a menos que a classe os redefina.
+Os testes de docstring que valem só para a API publicada partem daqui: cada
+entrada de ``quartodoc.sections`` em ``docs/_quarto.yml`` e, nas classes, os
+métodos públicos que a página mostra, inclusive os herdados quando a seção
+declara ``include_inherited``. Como o quartodoc, o griffe não carrega
+``juscraper.core`` (subpacote sem ``__init__.py``), então ``set_verbose`` e
+``set_download_path`` da base comum não aparecem nas páginas, a menos que a
+classe os redefina.
 """
 
 import ast
 import logging
-import textwrap
-from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
 from functools import cache
 
 import griffe
@@ -22,24 +18,6 @@ import griffe
 from tests._ast_do_pacote import RAIZ_PACOTE
 from tests._ast_do_pacote import e_stub as _e_stub
 from tests._helpers import entradas_publicadas
-
-
-@dataclass(frozen=True)
-class Publicado:
-    """Objeto que a referência publica, com as páginas em que aparece."""
-
-    objeto: griffe.Object
-    paginas: tuple[str, ...]
-
-    @property
-    def rotulo(self) -> str:
-        """``Classe.metodo`` (ou o nome da função), seguido do arquivo e da linha da definição."""
-        objeto = self.objeto
-        caminho = objeto.filepath
-        arquivo = caminho.relative_to(RAIZ_PACOTE.parents[1]) if not isinstance(caminho, list) else ""
-        dono = objeto.parent
-        nome = objeto.name if dono is None or dono.is_module else f"{dono.name}.{objeto.name}"
-        return f"{nome} ({arquivo}:{objeto.lineno})"
 
 
 @cache
@@ -50,62 +28,55 @@ def pacote() -> griffe.Module:
     return modulo
 
 
-def _membros_publicos(classe: griffe.Class, *, herdados: bool) -> list[griffe.Object]:
-    membros = classe.all_members if herdados else classe.members
-    publicos = []
-    for nome, membro in membros.items():
-        if nome.startswith("_"):
-            continue
-        alvo = membro.final_target if isinstance(membro, griffe.Alias) else membro
-        if isinstance(alvo, griffe.Function):
-            publicos.append(alvo)
-    return publicos
+def _alvo(objeto: griffe.Object | griffe.Alias) -> griffe.Object:
+    return objeto.final_target if isinstance(objeto, griffe.Alias) else objeto
 
 
 @cache
-def objetos_publicados() -> tuple[Publicado, ...]:
-    """Funções, classes e métodos publicados, um por definição (o herdado conta uma vez)."""
-    raiz = pacote()
-    por_caminho: dict[str, tuple[griffe.Object, list[str]]] = {}
+def metodos_publicados() -> tuple[griffe.Function, ...]:
+    """Funções e métodos publicados, um por definição (o herdado conta uma vez)."""
+    por_caminho: dict[str, griffe.Function] = {}
     for caminho, herdados in entradas_publicadas():
-        entrada = raiz[caminho.removeprefix("juscraper.")]
-        alvo = entrada.final_target if isinstance(entrada, griffe.Alias) else entrada
-        objetos = [alvo]
-        if isinstance(alvo, griffe.Class):
-            objetos += _membros_publicos(alvo, herdados=herdados)
-        for objeto in objetos:
-            por_caminho.setdefault(objeto.path, (objeto, []))[1].append(caminho)
-    return tuple(Publicado(objeto, tuple(paginas)) for objeto, paginas in por_caminho.values())
+        entrada = _alvo(pacote()[caminho.removeprefix("juscraper.")])
+        candidatos = [entrada]
+        if isinstance(entrada, griffe.Class):
+            membros = entrada.all_members if herdados else entrada.members
+            candidatos = [_alvo(membro) for nome, membro in membros.items() if not nome.startswith("_")]
+        for objeto in candidatos:
+            if isinstance(objeto, griffe.Function):
+                por_caminho.setdefault(objeto.path, objeto)
+    return tuple(por_caminho.values())
 
 
-def metodos_publicados() -> list[Publicado]:
-    """Só as funções e os métodos de :func:`objetos_publicados`."""
-    return [publicado for publicado in objetos_publicados() if isinstance(publicado.objeto, griffe.Function)]
+def rotulo(objeto: griffe.Object) -> str:
+    """``Classe.metodo`` (ou o nome da função), seguido do arquivo e da linha da definição."""
+    dono = objeto.parent
+    nome = objeto.name if dono is None or dono.is_module else f"{dono.name}.{objeto.name}"
+    caminho = objeto.filepath
+    arquivo = "" if isinstance(caminho, list) else caminho.relative_to(RAIZ_PACOTE.parents[1])
+    return f"{nome} ({arquivo}:{objeto.lineno})"
 
 
 def e_stub(funcao: griffe.Function) -> bool:
-    """Corpo só com a docstring e ``raise NotImplementedError``, pela regra de ``test_notimplemented_so_em_stub``."""
-    definicao = ast.parse(textwrap.dedent(funcao.source)).body[0]
+    """Corpo só com a docstring e ``raise NotImplementedError``, pela regra de ``_ast_do_pacote.e_stub``."""
+    definicao = ast.parse(funcao.source).body[0]
     assert isinstance(definicao, (ast.FunctionDef, ast.AsyncFunctionDef))
     return _e_stub(definicao)
 
 
-@contextmanager
-def _griffe_sem_avisos() -> Iterator[None]:
-    """Cala o WARNING que o griffe emite ao ler cada ``**kwargs`` sem anotação, só durante a leitura."""
+def secoes(objeto: griffe.Object) -> list[griffe.DocstringSection]:
+    """Seções da docstring como o parser Google do griffe as lê; vazio sem docstring.
+
+    O griffe avisa em WARNING cada ``**kwargs`` sem anotação ao ler as seções;
+    o aviso fica calado só durante a leitura.
+    """
+    if objeto.docstring is None:
+        return []
     registro = logging.getLogger("griffe")
     nivel = registro.level
     registro.setLevel(logging.ERROR)
     try:
-        yield
+        lidas: list[griffe.DocstringSection] = objeto.docstring.parsed
     finally:
         registro.setLevel(nivel)
-
-
-def secoes(objeto: griffe.Object) -> list[griffe.DocstringSection]:
-    """Seções da docstring como o parser Google do griffe as lê; vazio sem docstring."""
-    if objeto.docstring is None:
-        return []
-    with _griffe_sem_avisos():
-        lidas: list[griffe.DocstringSection] = objeto.docstring.parsed
     return lidas
