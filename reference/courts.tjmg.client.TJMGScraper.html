@@ -334,6 +334,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>CaptchaEsgotadoError</code></td>
 <td>O portal recusou o captcha em todas as tentativas.</td>
 </tr>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>O formulario que abre a sessao do captcha nao veio; a pagina 1 nao e a lista de acordaos nem o aviso de nenhum resultado, ou traz acordaos sem o total; ou uma pagina seguinte nao e a lista, vem sem acordaos dentro do total ou repete outra. Com outra pagina ja baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -437,7 +442,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão, com as colunas descritas em <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a>.</td>
+<td>Uma linha por acórdão, o mesmo DataFrame de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a>.</td>
 </tr>
 </tbody>
 </table>

@@ -326,6 +326,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
 <li><code>numero_cnj</code> -&gt; <code>numero_processo</code></li>
+<li><code>votacao="Unanime"</code> -&gt; <code>votacao="Unânime"</code></li>
 </ul>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
@@ -383,6 +384,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>TJAPApiError</code></td>
 <td>Para qualquer outro envelope de erro (<code>status == "ERRO"</code>) do Tucujuris. Busca com zero resultados devolve DataFrame vazio.</td>
 </tr>
+<tr class="even">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando a resposta não traz <code>dados</code> nem o envelope de busca vazia, ou quando uma página traz os mesmos itens de uma anterior (o portal ignorou o <code>offset</code>).</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -405,7 +411,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as respostas JSON brutas da CJSG do TJAP.</p>
-<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjap.client.TJAPScraper.html#juscraper.courts.tjap.client.TJAPScraper.cjsg"><code>cjsg</code></a>. <code>numero_cnj</code> é aceito como alias deprecado de <code>numero_processo</code>, e <code>votacao="Unanime"</code>, como alias deprecado de <code>votacao="Unânime"</code>.</p>
+<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjap.client.TJAPScraper.html#juscraper.courts.tjap.client.TJAPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -446,6 +452,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>TJAPApiError</code></td>
 <td>Para qualquer outro envelope de erro (<code>status == "ERRO"</code>) do Tucujuris. Busca com zero resultados devolve lista sem registros.</td>
 </tr>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando a resposta não traz <code>dados</code> nem o envelope de busca vazia, ou quando uma página traz os mesmos itens de uma anterior.</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -469,7 +480,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>resultados_brutos</td>
 <td><code>list</code></td>
-<td>Lista das respostas JSON brutas da API do TJAP.</td>
+<td>Lista devolvida por <a href="../reference/courts.tjap.client.TJAPScraper.html#juscraper.courts.tjap.client.TJAPScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>

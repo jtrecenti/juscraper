@@ -318,8 +318,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando a pagina 1 traz resultados sem o total (“N resultados encontrados”), por exemplo depois de uma mudanca de markup do portal, tambem com <code>paginas=1</code>.</td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando a pagina 1 traz resultados sem o total (“N resultados encontrados”), por exemplo depois de uma mudanca de markup do portal, tambem com <code>paginas=1</code>; quando uma resposta nao e a pagina da busca; ou quando uma pagina dentro do total vem sem resultados (o bloqueio do Turnstile no meio da paginacao) ou repete outra. Subclasse de <code>ValueError</code>; com outra pagina pedida ja baixada, vem dentro do <code>ColetaParcialError</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -423,7 +423,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão, com as colunas descritas em <a href="../reference/courts.tjgo.client.TJGOScraper.html#juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code>cjsg</code></a>.</td>
+<td>Uma linha por decisão, o mesmo DataFrame de <a href="../reference/courts.tjgo.client.TJGOScraper.html#juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code>cjsg</code></a>.</td>
 </tr>
 </tbody>
 </table>
