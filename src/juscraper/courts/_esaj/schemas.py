@@ -1,14 +1,18 @@
-"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS) e ``cjpg`` (TJSP/TJMS).
+"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS), ``cjpg`` (TJSP/TJMS) e downloads em lote.
 
 O ``cjsg`` do TJSP diverge (``baixar_sg`` em vez de ``origem``, sem
 ``data_publicacao_*``) e tem schema próprio em
 ``juscraper.courts.tjsp.schemas``. Os schemas do ``cjpg`` servem a todo
 tribunal construído sobre :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`.
+Os de ``baixar_acordaos`` e ``baixar_sentencas`` servem às bases de
+:mod:`~juscraper.courts._esaj.acordao`, :mod:`~juscraper.courts._esaj.acordao_cjsg`
+e :mod:`~juscraper.courts._esaj.sentenca`.
 """
 from __future__ import annotations
 
 from typing import Literal
 
+import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
 from ...schemas import (
@@ -141,3 +145,56 @@ class OutputCJPGEsaj(BaseModel):
     relator: str | None = None
 
     model_config = ConfigDict(extra="allow")
+
+
+class InputBaixarAcordaosEsaj(BaseModel):
+    """Assinatura pública de ``baixar_acordaos`` (TJAC e TJSP pela movimentação, TJCE e TJMS pelo ``cd_acordao``).
+
+    As duas bases (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper` e
+    :class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`) têm a
+    mesma assinatura; muda só a coluna do ``cjsg`` que cada uma lê. O schema
+    documenta a assinatura pública e ainda não está wired no client.
+    """
+
+    cjsg: pd.DataFrame
+    diretorio: str | None = None
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosEsaj(OutputCJSGEsaj):
+    """Colunas de ``baixar_acordaos``: as do ``cjsg`` de entrada, mais o caminho do PDF e o motivo da falha.
+
+    As colunas do ``cjsg`` vêm herdadas de :class:`OutputCJSGEsaj`; a do TJSP
+    (:class:`~juscraper.courts.tjsp.schemas.OutputCJSGTJSP`) é a mesma, sem
+    ``classe``. A tabela de entrada pode ser outra, com as colunas que o
+    download lê; as colunas dela seguem por ``extra='allow'``.
+    """
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None
+
+
+class InputBaixarSentencasEsaj(BaseModel):
+    """Assinatura pública de ``baixar_sentencas`` (TJSP e TJMS).
+
+    Base :class:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper`. O
+    schema documenta a assinatura pública e ainda não está wired no client.
+    """
+
+    cjpg: pd.DataFrame
+    diretorio: str | None = None
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
+    """Colunas de ``baixar_sentencas``: as do ``cjpg`` de entrada, mais o caminho do PDF e o motivo da falha.
+
+    As colunas do ``cjpg`` vêm herdadas de :class:`OutputCJPGEsaj`. A tabela
+    de entrada pode ser outra, com as colunas que o download lê; as colunas
+    dela seguem por ``extra='allow'``.
+    """
+
+    caminho_sentenca: str | None = None
+    motivo_falha: str | None = None

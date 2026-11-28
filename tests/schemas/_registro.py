@@ -33,10 +33,6 @@ _LOOKUP = (
     "(``grau``, ``tribunal``), e um ``Input*`` seria cerimonia sem validacao (refs #228)"
 )
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
-_LOTE = (
-    "baixa os documentos das linhas de um DataFrame ja coletado e o devolve com as colunas do "
-    "caminho e de ``motivo_falha``; sem filtros, e sem Output mapeado"
-)
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 
 #: Metodos publicos que nao pedem schema, por ``Classe.metodo`` da classe que os
@@ -52,13 +48,9 @@ FORA_DO_REGISTRO: dict[str, str] = {
     "TSEScraper.listar_normas": _LOOKUP,
     "TSEScraper.listar_relatores": _LOOKUP,
     "EsajAcordaoScraper.baixar_acordao": _DOCUMENTO,
-    "EsajAcordaoScraper.baixar_acordaos": _LOTE,
     "EsajAcordaoCjsgScraper.baixar_acordao": _DOCUMENTO,
-    "EsajAcordaoCjsgScraper.baixar_acordaos": _LOTE,
     "EsajSentencaScraper.baixar_sentenca": _DOCUMENTO,
-    "EsajSentencaScraper.baixar_sentencas": _LOTE,
     "TSEScraper.baixar_inteiro_teor": _DOCUMENTO,
-    "TSEScraper.baixar_inteiros_teores": _LOTE,
     "TJSPScraper.set_method": _CONFIGURACAO,
     "TJSPScraper.set_download_path": _CONFIGURACAO,
 }
@@ -129,6 +121,18 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # Busca de jurisprudencia do STF (acordaos e monocraticas).
     ("stf", "listar_decisoes"): ("juscraper.courts.stf.schemas", "InputListarDecisoesSTF"),
     ("stf", "contar_decisoes"): ("juscraper.courts.stf.schemas", "InputContarDecisoesSTF"),
+    # Downloads em lote (``juscraper.core.lote.baixar_em_lote``). Acordao: TJAC e
+    # TJSP pela movimentacao (``_esaj/acordao.py``), TJCE e TJMS pelo
+    # ``cd_acordao`` (``_esaj/acordao_cjsg.py``), com a mesma assinatura.
+    **dict.fromkeys(
+        [(sigla, "baixar_acordaos") for sigla in ("tjac", "tjce", "tjms", "tjsp")],
+        ("juscraper.courts._esaj.schemas", "InputBaixarAcordaosEsaj"),
+    ),
+    **dict.fromkeys(
+        [(sigla, "baixar_sentencas") for sigla in ("tjms", "tjsp")],
+        ("juscraper.courts._esaj.schemas", "InputBaixarSentencasEsaj"),
+    ),
+    ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "InputBaixarInteirosTeoresTSE"),
 }
 
 # Agregadores sao mapeados separadamente porque os endpoints fogem do
@@ -219,6 +223,17 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("trf6", "cpopg"): ("juscraper.courts.trf6.schemas", "OutputCpopgTRF6"),
     ("stf", "listar_decisoes"): ("juscraper.courts.stf.schemas", "OutputListarDecisoesSTF"),
     ("stf", "contar_decisoes"): ("juscraper.courts.stf.schemas", "OutputContarDecisoesSTF"),
+    # Downloads em lote: as colunas da tabela de entrada (herdadas do Output do
+    # cjsg/cjpg), mais a do caminho e ``motivo_falha``.
+    **dict.fromkeys(
+        [(sigla, "baixar_acordaos") for sigla in ("tjac", "tjce", "tjms", "tjsp")],
+        ("juscraper.courts._esaj.schemas", "OutputBaixarAcordaosEsaj"),
+    ),
+    **dict.fromkeys(
+        [(sigla, "baixar_sentencas") for sigla in ("tjms", "tjsp")],
+        ("juscraper.courts._esaj.schemas", "OutputBaixarSentencasEsaj"),
+    ),
+    ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "OutputBaixarInteirosTeoresTSE"),
 }
 
 EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {

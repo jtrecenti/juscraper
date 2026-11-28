@@ -15,6 +15,12 @@ Campo proprio e o que o Output declara sem herdar de uma base contratual
 bases que estao no MRO do Output: um Output que declara ``relator`` por conta
 propria, sem o mixin, tem ``relator`` conferido.
 
+Tambem nao contam os campos herdados de outro Output mapeado: sao conferidos no
+endpoint dele. E o caso dos downloads em lote, cujo Output herda o do
+``cjsg``/``cjpg`` de entrada; as colunas que o lote acrescenta (o caminho e
+``motivo_falha``) saem do :class:`~juscraper.core.lote.DownloadEmLote` do modulo
+que define o metodo, e nao de string literal no parser.
+
 Endpoints sem campo proprio ficam fora da parametrizacao; endpoints cujo
 parser nao nomeia as colunas no source ficam em :data:`SKIP_REASONS`, e um
 teste de orfaos cobra a remocao da entrada quando ela deixa de ser necessaria.
@@ -27,17 +33,20 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import inspect
+import sys
 import typing
 
 import pandas as pd
 import pytest
 from pydantic import BaseModel
 
+from juscraper.core.failures import COLUNA_MOTIVO_FALHA
+from juscraper.core.lote import DownloadEmLote
 from juscraper.courts._esaj.schemas import OutputCJPGEsaj, OutputCJSGEsajBase
 from juscraper.schemas.cjsg import OutputCJSGBase
 from juscraper.schemas.consulta import OutputCnjConsultaBase
 from juscraper.schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
-from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, SchemaMapeado, schemas_mapeados
+from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, SchemaMapeado, resolve, schemas_mapeados
 
 #: Bases cujos campos sao contrato universal: o parser concreto nao precisa
 #: nomea-los (a garantia e estrutural). Os mixins foram promovidos por
@@ -51,6 +60,19 @@ BASES_CONTRATUAIS: tuple[type[BaseModel], ...] = (
 
 PARES = schemas_mapeados(OUTPUT_SCHEMAS)
 PARES_POR_CHAVE = {(par.sigla, par.endpoint): par for par in PARES}
+OUTPUTS_MAPEADOS = frozenset(resolve(*entrada) for entrada in OUTPUT_SCHEMAS.values())
+
+
+def _colunas_do_lote(par: SchemaMapeado) -> set[str]:
+    """Colunas que :func:`~juscraper.core.lote.baixar_em_lote` acrescenta, se o endpoint e download em lote.
+
+    O :class:`~juscraper.core.lote.DownloadEmLote` fica no modulo que define o
+    metodo publico; sem ele, o endpoint nao e lote e a resposta e vazia.
+    """
+    modulo = sys.modules[getattr(par.raspador, par.endpoint).__module__]
+    caminhos = {obj.coluna_caminho for obj in vars(modulo).values() if isinstance(obj, DownloadEmLote)}
+    return caminhos | {COLUNA_MOTIVO_FALHA} if caminhos else set()
+
 
 # Parser dinamico (label-based) ou passthrough: nao da para detectar campos
 # por substring no source.
@@ -59,7 +81,7 @@ SKIP_REASONS: dict[tuple[str, str], str] = {
     **{
         (par.sigla, par.endpoint): _MOTIVO_ESAJ
         for par in PARES
-        if issubclass(par.schema, (OutputCJSGEsajBase, OutputCJPGEsaj))
+        if issubclass(par.schema, (OutputCJSGEsajBase, OutputCJPGEsaj)) and not _colunas_do_lote(par)
     },
     # STF: parser renomeia 6 chaves e repassa o resto do _source da API.
     ("stf", "listar_decisoes"): "STF parser e passthrough do _source — extra=allow e o contrato",
@@ -96,11 +118,11 @@ def _parser_sources(par: SchemaMapeado) -> str:
 
 
 def _own_fields(output_cls: type[BaseModel]) -> set[str]:
-    """Campos do Output menos os das bases contratuais que estao no seu MRO."""
+    """Campos do Output menos os das bases contratuais e dos outros Outputs mapeados no seu MRO."""
     herdados = {
         nome
-        for base in output_cls.__mro__
-        if base in BASES_CONTRATUAIS
+        for base in output_cls.__mro__[1:]
+        if base in BASES_CONTRATUAIS or base in OUTPUTS_MAPEADOS
         for nome in base.model_fields
     }
     return set(output_cls.model_fields) - herdados
@@ -109,9 +131,10 @@ def _own_fields(output_cls: type[BaseModel]) -> set[str]:
 def _faltando(par: SchemaMapeado) -> list[str]:
     source = _parser_sources(par)
     assert source, f"nenhum modulo de parser encontrado para {par.id}"
+    do_lote = _colunas_do_lote(par)
     return sorted(
         campo for campo in _own_fields(par.schema)
-        if f'"{campo}"' not in source and f"'{campo}'" not in source
+        if campo not in do_lote and f'"{campo}"' not in source and f"'{campo}'" not in source
     )
 
 

@@ -337,6 +337,42 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("pdpj", "partes"): Leitura(_detalhes_jusbr, build_parte_rows),
 }
 
+
+
+def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
+    """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
+
+    Só o download de cada documento (``metodo`` no singular) é trocado por um
+    caminho fixo: as colunas saem do método público, com a tabela de entrada,
+    o caminho e ``motivo_falha``. Página que o ``origem`` lê sem linhas
+    (busca vazia, formulário) não tem coluna a conferir e não chega ao lote.
+    """
+    leitura = LEITURAS[(tribunal, origem)]
+
+    def baixar(*entrada: Any) -> pd.DataFrame:
+        raspador = jus.scraper(tribunal)
+        tabela = pd.DataFrame(getattr(raspador, f"{origem}_parse")(*entrada))
+        if tabela.empty:
+            return tabela
+        setattr(raspador, metodo.removesuffix("s"), lambda *_args, **_kwargs: "documento.pdf")
+        lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
+        return lote
+
+    return Leitura(leitura.entrada, baixar, pasta=origem, ignorar=leitura.ignorar)
+
+
+LEITURAS |= {
+    (tribunal, metodo): _lote(tribunal, origem, metodo)
+    for tribunal, origem, metodo in (
+        ("tjac", "cjsg", "baixar_acordaos"),
+        ("tjce", "cjsg", "baixar_acordaos"),
+        ("tjms", "cjsg", "baixar_acordaos"),
+        ("tjsp", "cjsg", "baixar_acordaos"),
+        ("tjms", "cjpg", "baixar_sentencas"),
+        ("tjsp", "cjpg", "baixar_sentencas"),
+    )
+}
+
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
     ("trf3", "cpopg"): (
@@ -350,6 +386,10 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
     ("jusbr", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "existe"): "a linha sai do client com o booleano da resposta, sem parser; colunas fixas em pdpj/client.py",
+    ("tse", "baixar_inteiros_teores"): (
+        "a tabela sai da lista de códigos, sem sample de DataFrame; colunas fixas em tse/client.py, "
+        "conferidas por test_output_parity e por tests/tse/test_inteiro_teor_contract.py"
+    ),
     ("datajud", "contar_processos"): (
         "a linha da contagem sai do client a partir de hits.total, sem parser; colunas fixas "
         "em datajud/client.py, conferidas por test_output_parity"
