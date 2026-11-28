@@ -43,11 +43,19 @@ class TJMTScraper(HTTPScraper):
         return self._api_config
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Consulta de processos de primeiro grau ainda não implementada no TJMT."""
+        """Consulta processual de primeiro grau: não implementada para o TJMT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJMT.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Consulta de processos de segundo grau ainda não implementada no TJMT."""
+        """Consulta processual de segundo grau: não implementada para o TJMT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJMT.")
 
     def cjsg_download(

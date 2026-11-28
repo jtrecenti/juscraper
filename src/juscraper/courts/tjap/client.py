@@ -18,10 +18,10 @@ VotacaoAceita = Votacao | Literal["Unanime"]
 
 
 class TJAPScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Amapa (TJAP).
+    """Raspador do Tribunal de Justiça do Amapá (TJAP).
 
-    The TJAP uses the Tucujuris platform with a JSON REST API.
-    Currently supports jurisprudence search (CJSG).
+    O TJAP usa a plataforma Tucujuris, com uma API REST em JSON. Só a busca de
+    jurisprudência (``cjsg``) está implementada.
     """
 
     BASE_URL = "https://tucujuris.tjap.jus.br"
@@ -34,11 +34,19 @@ class TJAPScraper(HTTPScraper):
         super().__init__("TJAP", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJAP."""
+        """Consulta processual de primeiro grau: não implementada para o TJAP.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJAP.")
 
     def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJAP."""
+        """Consulta processual de segundo grau: não implementada para o TJAP.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJAP.")
 
     def cjsg(

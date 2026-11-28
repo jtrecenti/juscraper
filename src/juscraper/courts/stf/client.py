@@ -47,7 +47,7 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
 
 
 class STFScraper(HTTPScraper):
-    """Scraper for the STF jurisprudence search (acordaos e decisoes monocraticas)."""
+    """Raspador da busca de jurisprudência do STF (acórdãos e decisões monocráticas)."""
 
     BASE_URL = BASE_URL
 
@@ -116,7 +116,7 @@ class STFScraper(HTTPScraper):
         paginas: int | list | range | None = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Lista acordaos ou decisoes monocraticas da busca de jurisprudencia do STF.
+        """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.
 
         Com ``paginas=None``, divide buscas acima do teto em janelas de datas
         disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e
@@ -126,32 +126,32 @@ class STFScraper(HTTPScraper):
 
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
-                (``terceiriz$``), ``ou`` como disjuncao, ``AND``/``NOT`` e aspas do
+                (``terceiriz$``), ``ou`` como disjunção, ``AND``/``NOT`` e aspas do
                 Elasticsearch. ``None`` busca tudo o que os filtros selecionam.
-            paginas: Paginas 1-based; ``None`` baixa
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``. A página repetida sai uma vez só, e a
                 além do total vai para o log, sem requisição.
             **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesSTF`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
-                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"`` (monocraticas, default) ou
+                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"`` (monocráticas, default) ou
                   ``"acordaos"``. Backend: ``post_filter`` em ``base``.
                 * ``classe`` (str | list[str] | None): Sigla da classe processual (ex.:
                   ``"Rcl"``). Backend:
                   ``processo_classe_processual_unificada_classe_sigla.keyword``.
                 * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde procurar ``pesquisa``. ``"ementa"``
-                  (default) busca nos campos que o portal usa por padrao: a
-                  ementa e tambem o texto da decisao, a indexacao, as partes e
+                  (default) busca nos campos que o portal usa por padrão: a
+                  ementa e também o texto da decisão, a indexação, as partes e
                   outros dados do documento, sem o inteiro teor.
                   ``"inteiro_teor"`` soma a esses campos o inteiro teor, como a
-                  opcao "pesquisar no inteiro teor" do portal. Outro valor
+                  opção "pesquisar no inteiro teor" do portal. Outro valor
                   levanta ``ValidationError``.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
                   ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): nos mesmos formatos.
-                * ``tamanho_pagina`` (int): Documentos por pagina, de 1 a 250.
+                * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
                   Default ``250``.
                 * ``checkpoint_dir`` (str | Path | None): Diretório opcional de páginas
                   e manifesto. Sem ele, não grava arquivos. Diretório ocupado
@@ -168,18 +168,18 @@ class STFScraper(HTTPScraper):
               ``buscar_em="ementa"``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             ValueError: ``inteiro_teor`` e ``buscar_em`` juntos, página além do
                 teto, dia saturado, contagem inexata ou alterada, IDs inválidos
                 ou checkpoint incompatível/corrompido.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
-            ImportError: Quando o WAF desafia e o Playwright nao esta instalado.
+            ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Uma linha por documento, com ``processo``, ``classe``,
                 ``relator``, ``data_julgamento``, ``data_publicacao``, ``ementa``
-                (acordaos), ``decisao_texto`` (monocraticas), ``inteiro_teor_url`` e o
+                (acórdãos), ``decisao_texto`` (monocráticas), ``inteiro_teor_url`` e o
                 restante do ``_source`` da API.
 
         Examples: Exemplo
@@ -233,21 +233,21 @@ class STFScraper(HTTPScraper):
             * ``inteiro_teor`` -> ``buscar_em``, como em :meth:`listar_decisoes`
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
-            ValueError: Quando ``inteiro_teor`` e ``buscar_em`` sao passados juntos,
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
+            ValueError: Quando ``inteiro_teor`` e ``buscar_em`` são passados juntos,
                 ou quando um parâmetro canônico e seu alias deprecado são passados juntos.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
-            ImportError: Quando o WAF desafia e o Playwright nao esta instalado.
+            ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha e
-                ``faceta="total"``; as demais vem das agregacoes do portal (``base``,
+                ``faceta="total"``; as demais vem das agregações do portal (``base``,
                 ``ministro_facet``, ``processo_classe_processual_unificada_classe_sigla``,
                 ``procedencia_geografica_uf_sigla``, ``orgao_julgador`` e indicadores).
-                Com ``classe``, a faceta de classe ignora o proprio filtro e as outras
-                facetas o respeitam, como no portal. Uma decisao pode ter mais de um
-                ministro, entao a soma de ``ministro_facet`` pode passar do total.
+                Com ``classe``, a faceta de classe ignora o próprio filtro e as outras
+                facetas o respeitam, como no portal. Uma decisão pode ter mais de um
+                ministro, então a soma de ``ministro_facet`` pode passar do total.
         """
         resolve_buscar_em(kwargs, "inteiro_teor", valores=buscar_em_de_inteiro_teor)
         inp = search_input(

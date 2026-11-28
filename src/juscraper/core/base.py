@@ -272,15 +272,20 @@ class BaseScraper(ABC):
         return pasta
 
     def set_verbose(self, verbose: int):
-        """Set the verbosity level of the scraper.
+        """Define o nível de detalhe das mensagens do raspador.
 
         Args:
-            verbose: Verbosity level.
+            verbose: Nível de detalhe; ``0`` não registra nada.
         """
         self.verbose = verbose
 
     def set_download_path(self, path: str | None) -> None:
-        """Set the download path. If None, a temporary directory is created on first use."""
+        """Define a pasta dos downloads.
+
+        Args:
+            path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
+                uma pasta temporária é criada no primeiro uso.
+        """
         if path is None:
             self._download_path = None
             return

@@ -172,40 +172,40 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         paginas: int | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
-        """Pesquisa jurisprudencia de segundo grau do TJSP (CJSG).
+        """Pesquisa jurisprudência de segundo grau do TJSP (CJSG).
 
-        Override raso de :meth:`EsajSearchScraper.cjsg` so para ancorar a
+        Override raso de :meth:`EsajSearchScraper.cjsg` só para ancorar a
         docstring TJSP-especifica: o schema validador e
-        :class:`InputCJSGTJSP`, que difere do schema default da familia
-        (sem ``data_publicacao_*``/``origem``; com ``baixar_sg``). A logica
-        de execucao continua na base.
+        :class:`InputCJSGTJSP`, que difere do schema default da família
+        (sem ``data_publicacao_*``/``origem``; com ``baixar_sg``). A lógica
+        de execução continua na base.
 
-        Diferente da familia eSAJ pura, ``pesquisa`` aceita string vazia
-        — o usuario pode buscar so por filtros (ex.: ``classe``,
+        Diferente da família eSAJ pura, ``pesquisa`` aceita string vazia
+        — o usuário pode buscar só por filtros (ex.: ``classe``,
         ``assunto``, ``data_julgamento_*``) sem termo textual. Mesmo
         comportamento de :meth:`cjpg` (issue #229).
 
         Args:
-            pesquisa: Termo livre buscado no acordao/ementa. Default
+            pesquisa: Termo livre buscado no acórdão/ementa. Default
                 ``""`` (sem termo, busca aberta por filtros). Limite de
                 120 caracteres (raises ``QueryTooLongError``).
-            paginas: Paginas 1-based;
+            paginas: Páginas 1-based;
                 ``None`` baixa todas. Default ``None``.
             **kwargs: Filtros aceitos por :class:`InputCJSGTJSP` (todos
                 opcionais; ``None`` = sem filtro):
 
                 * ``ementa`` (str | None): Termo buscado especificamente na
                   ementa.
-                * ``numero_recurso`` (str | None): Numero do recurso (o
+                * ``numero_recurso`` (str | None): Número do recurso (o
                   ``processo`` das linhas do resultado), com ou sem
-                  mascara. Backend: ``dados.nuProcOrigem``.
+                  máscara. Backend: ``dados.nuProcOrigem``.
                 * ``classe`` (int | str | list[int | str] | None): ID(s) interno(s)
                   da classe processual.
                 * ``assunto`` (int | str | list[int | str] | None): ID(s) interno(s)
                   do assunto.
-                * ``comarca`` (int | str | None): ID interno da comarca (um so).
+                * ``comarca`` (int | str | None): ID interno da comarca (um só).
                 * ``orgao_julgador`` (int | str | list[int | str] | None): ID(s)
-                  interno(s) do orgao julgador.
+                  interno(s) do órgão julgador.
                 * ``baixar_sg`` (bool): ``True`` (default) busca em
                   segundo grau; ``False`` busca em colegio recursal.
                 * ``tipo_decisao`` (Literal["acordao", "monocratica"]):
@@ -219,8 +219,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
                   divide internamente em janelas, baixa cada uma e
                   concatena com dedup por ``cd_acordao``.
                 * ``count_only`` (bool): Default ``False``. Se ``True``,
-                  faz so a chamada inicial e retorna ``int`` com o total
-                  de resultados em vez de ``pd.DataFrame``. Util pra
+                  faz só a chamada inicial e retorna ``int`` com o total
+                  de resultados em vez de ``pd.DataFrame``. Útil pra
                   estimar wall-clock antes de coleta longa (issue #92).
                   Soma bruta cross-janela em ``auto_chunk=True``.
 
@@ -230,8 +230,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
 
         Returns:
@@ -253,7 +253,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         See Also:
             :class:`~juscraper.courts.tjsp.schemas.InputCJSGTJSP` —
             schema pydantic e a fonte da verdade dos filtros aceitos.
-            :meth:`EsajSearchScraper.cjsg` — descricao detalhada do
+            :meth:`EsajSearchScraper.cjsg` — descrição detalhada do
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
@@ -289,7 +289,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         diretorio: str | None = None,
         **kwargs: Any,
     ) -> str:
-        """Baixa as paginas HTML brutas do CJSG TJSP (sem parsear).
+        """Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).
 
         Roda :func:`validate_pesquisa_length` antes do pydantic para que
         ``QueryTooLongError`` propague limpo (em vez de virar ``ValidationError``).
@@ -299,20 +299,20 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         Args:
             pesquisa: Termo livre. Default ``""`` (sem termo).
                 Limite de 120 chars.
-            paginas: Paginas 1-based;
+            paginas: Páginas 1-based;
                 ``None`` baixa todas. Default ``None``.
             diretorio: Sobrescreve :attr:`download_path`
-                para esta unica chamada. Default ``None``.
+                para esta única chamada. Default ``None``.
             **kwargs: Mesmos filtros aceitos por :meth:`cjsg` (validados
                 por :class:`InputCJSGTJSP`).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
 
         Returns:
-            Caminho do diretorio onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos.
         """
         pesquisa = _resolve_cjsg_pesquisa(pesquisa, kwargs)
         validate_pesquisa_length(pesquisa, endpoint="CJSG")
@@ -356,55 +356,55 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         """Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraidas.
 
         Args:
-            id_cnj: Numero CNJ ou lista de numeros CNJ.
-            method: So ``"html"`` (paginas do eSAJ), o default. O
+            id_cnj: Número CNJ ou lista de números CNJ.
+            method: Só ``"html"`` (páginas do eSAJ), o default. O
                 ``"api"`` foi removido e levanta ``ValueError``.
-            baixar_movimentacoes: Com ``False``, nao baixa as
-                movimentacoes, e a tabela delas sai vazia (a pagina no formato
-                antigo ja traz a lista e sai completa). Cada processo custa uma
-                requisicao a mais por cinco movimentacoes, mais uma; desligar
-                poupa essas requisicoes. Default ``True``.
-            download_pecas: Com ``True``, baixa tambem o PDF de cada
-                documento publico das movimentacoes, sem login: dois pedidos
-                por documento, feitos na sessao que acabou de listar as
-                movimentacoes, porque o eSAJ so libera documento ja listado.
-                Documento com senha do processo fica de fora. So com
+            baixar_movimentacoes: Com ``False``, não baixa as
+                movimentações, e a tabela delas sai vazia (a página no formato
+                antigo já traz a lista e sai completa). Cada processo custa uma
+                requisição a mais por cinco movimentações, mais uma; desligar
+                poupa essas requisições. Default ``True``.
+            download_pecas: Com ``True``, baixa também o PDF de cada
+                documento público das movimentações, sem login: dois pedidos
+                por documento, feitos na sessão que acabou de listar as
+                movimentações, porque o eSAJ só libera documento já listado.
+                Documento com senha do processo fica de fora. Só com
                 ``baixar_movimentacoes=True``. Default ``False``.
             diretorio: Onde ficam os PDFs de ``download_pecas``,
                 que o exige: ``cpopg`` apaga a pasta de download ao terminar.
-                Os PDFs vao para
-                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Nao
+                Os PDFs vão para
+                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Não
                 pode ficar dentro de :attr:`download_path`. Default ``None``.
 
         Raises:
-            ValueError: Quando ``method`` nao e suportado, quando ha
+            ValueError: Quando ``method`` não é suportado, quando há
                 arquivos baixados, nenhum pode ser lido e nenhum outro
-                processo do lote falhou no download (nesse caso o diretorio
-                de download nao e apagado), ou quando
-                ``download_pecas`` e ``diretorio`` nao combinam com os demais
+                processo do lote falhou no download (nesse caso o diretório
+                de download não é apagado), ou quando
+                ``download_pecas`` e ``diretorio`` não combinam com os demais
                 argumentos.
 
         Returns:
             Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
                 ``peticoes_diversas``. ``basicos`` traz a ``situacao`` do
-                cabecalho ("Extinto", "Suspenso" etc.) e ``movimentacoes`` traz
-                a lista completa, que o download busca pagina a pagina. Em
+                cabeçalho ("Extinto", "Suspenso" etc.) e ``movimentacoes`` traz
+                a lista completa, que o download busca página a página. Em
                 ``movimentacoes``, ``cd_documento`` e ``documento_publico``
                 dizem se a linha tem documento e se ele abre sem senha;
                 ``caminho_documento`` traz o PDF baixado, ou ``None`` sem
                 ``download_pecas``, para documento com senha e para o que falhou
                 (as falhas saem num ``UserWarning``).
 
-                Todo CNJ pedido, e so ele, aparece em ``basicos``: o que um
+                Todo CNJ pedido, e só ele, aparece em ``basicos``: o que um
                 ``cpopg_download`` anterior deixou em :attr:`download_path`
                 fica de fora. A coluna ``motivo_falha``
-                e ``None`` no processo lido; o CNJ que nao foi baixado ganha uma
-                linha so com ``id_processo`` e o motivo (``nao_encontrado`` quando
-                a consulta diz nao ter o numero, ``entrada_invalida``,
+                e ``None`` no processo lido; o CNJ que não foi baixado ganha uma
+                linha só com ``id_processo`` e o motivo (``nao_encontrado`` quando
+                a consulta diz não ter o número, ``entrada_invalida``,
                 ``http_<status>``, ``conexao``, ``timeout`` ou
-                ``resposta_inesperada``), e o arquivo baixado que nao pode ser
+                ``resposta_inesperada``), e o arquivo baixado que não pode ser
                 lido sai ``resposta_inesperada``. As falhas de download e as de
-                leitura saem juntas num unico ``UserWarning``.
+                leitura saem juntas num único ``UserWarning``.
         """
         self.set_method(method)
         validar_download_pecas(baixar_movimentacoes, download_pecas)
@@ -442,28 +442,28 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         baixar_movimentacoes: bool = True,
         download_pecas: bool = False,
     ) -> dict[str, str]:
-        """Baixa as paginas HTML do CPOPG.
+        """Baixa as páginas HTML do CPOPG.
 
         Args:
-            id_cnj: Numero CNJ ou lista de numeros CNJ.
-            method: So ``"html"``, o default. Ver :meth:`cpopg`.
+            id_cnj: Número CNJ ou lista de números CNJ.
+            method: Só ``"html"``, o default. Ver :meth:`cpopg`.
             diretorio: Sobrescreve :attr:`download_path` para esta chamada.
                 Default ``None``.
-            baixar_movimentacoes: Com ``False``, nao baixa as movimentacoes.
-                Ver :meth:`cpopg`. Um download com ``True`` no mesmo diretorio
+            baixar_movimentacoes: Com ``False``, não baixa as movimentações.
+                Ver :meth:`cpopg`. Um download com ``True`` no mesmo diretório
                 baixa de novo o processo salvo sem elas.
                 Default ``True``.
-            download_pecas: Com ``True``, grava tambem o PDF de cada documento
-                publico das movimentacoes em
+            download_pecas: Com ``True``, grava também o PDF de cada documento
+                público das movimentações em
                 ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Ver
-                :meth:`cpopg`. Um download com ``True`` no mesmo diretorio
-                baixa de novo o processo salvo com documento publico sem PDF,
-                e pede so os PDFs que faltam. Default ``False``.
+                :meth:`cpopg`. Um download com ``True`` no mesmo diretório
+                baixa de novo o processo salvo com documento público sem PDF,
+                e pede só os PDFs que faltam. Default ``False``.
 
         Returns:
             ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem arquivo;
-                vazio quando todos foram baixados. Os motivos sao os de
-                :meth:`cpopg`, e as falhas tambem saem num ``UserWarning``. Elas
+                vazio quando todos foram baixados. Os motivos são os de
+                :meth:`cpopg`, e as falhas também saem num ``UserWarning``. Elas
                 ficam gravadas na pasta do download, e :meth:`cpopg_parse` as
                 devolve em ``basicos``, como o :meth:`cpopg`.
         """
@@ -498,8 +498,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         """Le os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 
         ``basicos`` traz a coluna ``motivo_falha``, como no :meth:`cpopg`:
-        o arquivo que nao pode ser lido e o processo que
-        :meth:`cpopg_download` nao baixou nessa pasta saem numa linha com o
+        o arquivo que não pode ser lido e o processo que
+        :meth:`cpopg_download` não baixou nessa pasta saem numa linha com o
         motivo, e as falhas, num ``UserWarning``.
 
         Args:
@@ -511,9 +511,9 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
                 ``movimentacoes`` e ``peticoes_diversas``.
 
         Raises:
-            ValueError: Quando ``path`` e um diretorio sem falha de download
+            ValueError: Quando ``path`` é um diretório sem falha de download
                 registrada e nenhum arquivo dele pode ser lido, ou quando
-                ``path`` e um arquivo com extensao diferente de ``.html``. Ver
+                ``path`` é um arquivo com extensão diferente de ``.html``. Ver
                 :func:`cpopg_parse_manager`.
         """
         return cpopg_parse_manager(path)
@@ -563,11 +563,11 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoScraper):
         method: Literal["html"] = "html",
         diretorio: str | None = None,
     ) -> dict[str, str]:
-        """Baixa as paginas HTML do CPOSG.
+        """Baixa as páginas HTML do CPOSG.
 
         Args:
-            id_cnj: Numero CNJ ou lista de numeros CNJ.
-            method: So ``"html"``, o default. Ver :meth:`cposg`.
+            id_cnj: Número CNJ ou lista de números CNJ.
+            method: Só ``"html"``, o default. Ver :meth:`cposg`.
             diretorio: Sobrescreve :attr:`download_path` para esta chamada.
                 Default ``None``.
 

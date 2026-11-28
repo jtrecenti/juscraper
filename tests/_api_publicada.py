@@ -33,19 +33,27 @@ def _alvo(objeto: griffe.Object | griffe.Alias) -> griffe.Object:
 
 
 @cache
-def metodos_publicados() -> tuple[griffe.Function, ...]:
-    """Funções e métodos publicados, um por definição (o herdado conta uma vez)."""
-    por_caminho: dict[str, griffe.Function] = {}
+def objetos_publicados() -> tuple[griffe.Object, ...]:
+    """Classes, funções e métodos publicados, um por definição (o herdado conta uma vez)."""
+    por_caminho: dict[str, griffe.Object] = {}
     for caminho, herdados in entradas_publicadas():
         entrada = _alvo(pacote()[caminho.removeprefix("juscraper.")])
         candidatos = [entrada]
         if isinstance(entrada, griffe.Class):
             membros = entrada.all_members if herdados else entrada.members
-            candidatos = [_alvo(membro) for nome, membro in membros.items() if not nome.startswith("_")]
+            candidatos += [
+                alvo
+                for nome, membro in membros.items()
+                if not nome.startswith("_") and isinstance(alvo := _alvo(membro), griffe.Function)
+            ]
         for objeto in candidatos:
-            if isinstance(objeto, griffe.Function):
-                por_caminho.setdefault(objeto.path, objeto)
+            por_caminho.setdefault(objeto.path, objeto)
     return tuple(por_caminho.values())
+
+
+def metodos_publicados() -> list[griffe.Function]:
+    """Só as funções e os métodos de :func:`objetos_publicados`."""
+    return [objeto for objeto in objetos_publicados() if isinstance(objeto, griffe.Function)]
 
 
 def rotulo(objeto: griffe.Object) -> str:
