@@ -51,14 +51,9 @@ _SEM_CONTAGEM = {
 
 
 @pytest.fixture(scope="module")
-def tjsp() -> TJSPScraper:
-    return juscraper.scraper('tjsp')
-
-
-@pytest.fixture(scope="module")
-def cjpg_direito_pagina_1(tjsp: TJSPScraper) -> pd.DataFrame:
-    """Página 1 de ``'direito'`` no cjpg, lida pela busca simples e pela estrutura."""
-    return tjsp.cjpg('direito', paginas=range(1, 2))
+def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura."""
+    return tjsp.cjpg('direito', paginas=range(1, 3))
 
 
 @pytest.mark.integration
@@ -70,9 +65,9 @@ class TestCJPGIntegration:
         """Set up test fixtures."""
         self.scraper = tjsp
 
-    def test_cjpg_basic_search(self, cjpg_direito_pagina_1):
+    def test_cjpg_basic_search(self, cjpg_direito):
         """Test basic CJPG search functionality."""
-        results = cjpg_direito_pagina_1
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -87,9 +82,9 @@ class TestCJPGIntegration:
 
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_pagination(self):
+    def test_cjpg_pagination(self, cjpg_direito):
         """Test CJPG pagination."""
-        results = self.scraper.cjpg('direito', paginas=range(1, 3))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -104,9 +99,9 @@ class TestCJPGIntegration:
         )
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_result_structure(self, cjpg_direito_pagina_1):
+    def test_cjpg_result_structure(self, cjpg_direito):
         """Test that CJPG results have expected structure."""
-        results = cjpg_direito_pagina_1
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
 

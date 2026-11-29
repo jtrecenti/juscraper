@@ -25,7 +25,7 @@ def scraper() -> FalcaoScraper:
 
 @pytest.fixture(scope="module")
 def acordaos_dano_moral(scraper: FalcaoScraper) -> pd.DataFrame:
-    return scraper.listar_decisoes("dano moral", paginas=1)
+    return scraper.listar_decisoes("dano moral", paginas=1, tamanho_pagina=10)
 
 
 @pytest.fixture(scope="module")
@@ -103,9 +103,8 @@ class TestFalcaoIntegration:
         datas = pd.to_datetime(df["data_juntada"], format="%d/%m/%Y")
         assert (datas <= pd.Timestamp("2020-12-31")).all()
 
-    def test_paginacao_tamanho_10(self):
-        df = self.scraper.listar_decisoes("dano moral", paginas=1, tamanho_pagina=10)
-        assert len(df) == 10
+    def test_paginacao_tamanho_10(self, acordaos_dano_moral):
+        assert len(acordaos_dano_moral) == 10
 
     def test_download_e_parse(self, tmp_path):
         pasta = self.scraper.listar_decisoes_download(

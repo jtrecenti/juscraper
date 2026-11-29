@@ -19,11 +19,6 @@ _SAMPLES = Path(__file__).parent / 'samples' / 'cpopg'
 
 
 @pytest.fixture(scope="module")
-def tjsp() -> TJSPScraper:
-    return juscraper.scraper('tjsp')
-
-
-@pytest.fixture(scope="module")
 def cpopg_um_processo(tjsp: TJSPScraper):
     """``cpopg`` de um processo, lido pelos testes de processo único e de estrutura."""
     return tjsp.cpopg('1000149-71.2024.8.26.0346', method='html')

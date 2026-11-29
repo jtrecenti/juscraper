@@ -3,9 +3,9 @@ Integration tests for TJSP CJSG functionality.
 These tests actually hit the TJSP website and may be slow.
 
 A página 1 de ``'direito'`` com os defaults (``baixar_sg=True``,
-``tipo_decisao='acordao'``) é buscada uma vez por módulo, na fixture
-``direito_pagina_1``; cada teste com outro termo, filtro ou ``paginas`` faz a
-sua busca.
+``tipo_decisao='acordao'``) e as páginas 1 a 3 são buscadas uma vez por
+módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
+teste com outro termo ou filtro faz a sua busca.
 """
 import re
 
@@ -19,14 +19,15 @@ NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
 
 
 @pytest.fixture(scope="module")
-def scraper() -> TJSPScraper:
-    return juscraper.scraper('tjsp')
+def direito_pagina_1(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Página 1 de ``'direito'``, com ``baixar_sg`` e ``tipo_decisao`` explícitos nos valores default."""
+    return tjsp.cjsg('direito', tipo_decisao='acordao', baixar_sg=True, paginas=range(1, 2))
 
 
 @pytest.fixture(scope="module")
-def direito_pagina_1(scraper: TJSPScraper) -> pd.DataFrame:
-    """Página 1 de ``'direito'``, com ``baixar_sg`` e ``tipo_decisao`` explícitos nos valores default."""
-    return scraper.cjsg('direito', tipo_decisao='acordao', baixar_sg=True, paginas=range(1, 2))
+def direito_tres_paginas(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Páginas 1 a 3 de ``'direito'``, lidas pelos dois testes de paginação."""
+    return tjsp.cjsg('direito', paginas=range(1, 4))
 
 
 @pytest.mark.integration
@@ -34,9 +35,9 @@ class TestCJSGIntegration:
     """Integration tests for CJSG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self, scraper: TJSPScraper):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = scraper
+        self.scraper = tjsp
 
     def test_cjsg_basic_search(self, direito_pagina_1):
         """Test basic CJSG search functionality."""
@@ -65,19 +66,17 @@ class TestCJSGIntegration:
         assert len(results) > 0
         assert set(results['processo']) == {NUMERO_RECURSO}
 
-    def test_cjsg_pagination(self):
+    def test_cjsg_pagination(self, direito_tres_paginas):
         """Test CJSG pagination handling."""
-        # Test downloading multiple pages
-        results = self.scraper.cjsg('direito', paginas=range(1, 3))
+        results = direito_tres_paginas
 
         assert isinstance(results, pd.DataFrame)
         # Should have results from multiple pages if available
         assert len(results) >= 0
 
-    def test_cjsg_multiple_pages(self):
+    def test_cjsg_multiple_pages(self, direito_tres_paginas):
         """Test CJSG with multiple pages to ensure pagination works correctly."""
-        # Test downloading 3 pages
-        results = self.scraper.cjsg('direito civil', paginas=range(1, 4))
+        results = direito_tres_paginas
 
         assert isinstance(results, pd.DataFrame)
         # Should have results from multiple pages
