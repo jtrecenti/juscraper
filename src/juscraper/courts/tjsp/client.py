@@ -96,7 +96,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         download_path: str | None = None,
         sleep_time: float = 0.5,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             verbose=verbose,
             download_path=download_path,

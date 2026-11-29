@@ -28,7 +28,7 @@ class TJMTScraper(HTTPScraper):
         "busca": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         super().__init__("TJMT", sleep_time=sleep_time, politica=politica)
         self._api_config: dict[str, str] | None = None
 
@@ -73,7 +73,7 @@ class TJMTScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
@@ -155,7 +155,7 @@ class TJMTScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
 

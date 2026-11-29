@@ -32,7 +32,7 @@ class TJROScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             "TJRO",
             verbose=verbose,
@@ -70,7 +70,7 @@ class TJROScraper(HTTPScraper):
         instancia: list | None = None,
         termo_exato: bool = False,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJRO.
 
@@ -182,7 +182,7 @@ class TJROScraper(HTTPScraper):
         instancia: list | None = None,
         termo_exato: bool = False,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJRO.
 

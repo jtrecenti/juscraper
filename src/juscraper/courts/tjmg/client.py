@@ -94,7 +94,7 @@ class TJMGScraper(HTTPScraper):
         data_julgamento_fim: str | date | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
@@ -161,7 +161,7 @@ class TJMGScraper(HTTPScraper):
         pesquisar_por: Literal["ementa", "acordao"] = "ementa",
         order_by: Literal[0, 1, 2, "0", "1", "2"] = 2,
         tamanho_pagina: Literal[10, 20, 50] = 10,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJMG (acórdãos com captcha numérico).
 

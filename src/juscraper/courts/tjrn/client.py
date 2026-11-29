@@ -46,7 +46,7 @@ class TJRNScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             "TJRN",
             verbose=verbose,
@@ -85,7 +85,7 @@ class TJRNScraper(HTTPScraper):
         jurisdicoes: Jurisdicoes | None = None,
         grau: Grau | None = None,
         buscar_em: BuscarEm = "ementa",
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJRN.
 
@@ -212,7 +212,7 @@ class TJRNScraper(HTTPScraper):
         jurisdicoes: Jurisdicoes | None = None,
         grau: Grau | None = None,
         buscar_em: BuscarEm = "ementa",
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJRN.
 

@@ -225,10 +225,6 @@ class TestHtmlParaTexto:
         assert html_para_texto("<p>&nbsp;</p>") == ""
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
-
-
 class TestCleanDocumentText:
     def test_remove_caracteres_de_controle_e_normaliza_quebras(self):
         txt = "abc\x00def\x1aghi\r\njkl\u2028mno\u2029pqr\rstu\xa0vwx"

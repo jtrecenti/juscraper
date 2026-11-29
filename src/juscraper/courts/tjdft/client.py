@@ -29,7 +29,7 @@ class TJDFTScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=10, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         """Configura o raspador.
 
         Args:
@@ -63,7 +63,7 @@ class TJDFTScraper(HTTPScraper):
         espelho: bool = True,
         buscar_em: BuscarEmAceito = None,
         tamanho_pagina: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas cruas da pesquisa de jurisprudência do TJDFT.
 
@@ -137,7 +137,7 @@ class TJDFTScraper(HTTPScraper):
         self,
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJDFT (download + parse).
 

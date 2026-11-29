@@ -53,7 +53,7 @@ def _recriar_sem_init(cls: type[BaseException], *args: object) -> BaseException:
 class RetryExhaustedError(_RecriaSemInit):
     """Levantada quando ``_request_with_retry`` esgota o número de tentativas."""
 
-    def __init__(self, status_code: int | None, attempts: int):
+    def __init__(self, status_code: int | None, attempts: int) -> None:
         self.status_code = status_code
         self.attempts = attempts
         super().__init__(
@@ -97,7 +97,7 @@ class PaginaInesperadaError(_RecriaSemInit, HTTPSemanticError, ValueError, Runti
         etapa: str,
         pagina: int | None = None,
         url: str | None = None,
-    ):
+    ) -> None:
         self.tribunal = tribunal
         self.etapa = etapa
         self.pagina = pagina
@@ -146,7 +146,7 @@ class BotChallengeBlockedError(_RecriaSemInit):
         *,
         bot_manager: str = "Akamai",
         mensagem: str | None = None,
-    ):
+    ) -> None:
         self.tribunal = tribunal
         self.url = url
         self.reference = reference
@@ -190,7 +190,7 @@ class WafChallengeError(BotChallengeBlockedError):
     tentar de novo a cada item relançaria o navegador.
     """
 
-    def __init__(self, tribunal: str, url: str, motivo: str | None = None):
+    def __init__(self, tribunal: str, url: str, motivo: str | None = None) -> None:
         if motivo is None:
             mensagem = (
                 f"O WAF do {tribunal} desafiou de novo logo apos a renovacao do cookie "
@@ -237,7 +237,7 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
 
     def __init__(
         self, mensagem: str, *, resultado: pd.DataFrame, falhas: list[tuple[str | None, str | None, Exception]]
-    ):
+    ) -> None:
         super().__init__(mensagem)
         self.resultado = resultado
         self.falhas = falhas
@@ -267,7 +267,7 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
         attempts: int,
         content_type: str | None = None,
         snippet: str | None = None,
-    ):
+    ) -> None:
         self.url = url
         self.status_code = status_code
         self.attempts = attempts
