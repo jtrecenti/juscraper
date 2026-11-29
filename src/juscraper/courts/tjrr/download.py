@@ -554,6 +554,7 @@ def cjsg_download_manager(
         buscar,
         lambda _primeira: n_pags,
         tribunal="TJRR",
+        sleep_time=0,
         ler_parcial=cjsg_parse_manager,
         pagina_1=first_html,
         n_itens=_n_resultados,
