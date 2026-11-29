@@ -557,8 +557,11 @@ What to expect from a split search:
   `manifest.json` the end of the windows (`data_juntada_fim`, or today), so a
   resume on another day rebuilds the same windows; documents filed after that
   end are left out. Each window keeps its pages under `janelas/`, and
-  `resume=True` reads them from disk and requests only the missing ones.
-  When the split ends, the pages, without the repetitions across windows,
+  `resume=True` reads them from disk and requests only the missing ones,
+  without repeating the split warning, which only the first session emits.
+  Page 1 of the search is not requested again with the fixed end, even
+  without `data_juntada_fim`, except when `data_juntada_inicio` is today
+  or later, a one-day window that is not split. When the split ends, the pages, without the repetitions across windows,
   move to the checkpoint root. A split checkpoint resumes only with
   `paginas=None` and `auto_chunk=True`, and a checkpoint that already holds
   pages of an unsplit collection (`auto_chunk=False`) is not split, so those
@@ -816,7 +819,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (alias resolution → date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
-- `warn_unsupported(param_name, tribunal)` — warns about unsupported parameters
+- `warn_unsupported(param_name, tribunal)` — warns about unsupported parameters; it lives in `juscraper.utils.deprecacao`, next to the deprecated-alias helpers `pop_deprecated_alias` and `resolve_deprecated_alias`, and `juscraper.utils.params` re-exports the three
 
 ## Per-row failures
 

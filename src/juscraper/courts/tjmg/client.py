@@ -11,7 +11,8 @@ from pydantic import ValidationError
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
-from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 
 from .cposg_download import PERFIL_CPOSG
 from .cposg_download import cposg_download as _cposg_download

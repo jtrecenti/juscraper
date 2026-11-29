@@ -8,7 +8,8 @@ import pandas as pd
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import FORMATO_DATA_BR, ler_data_br
-from juscraper.utils.params import apply_input_pipeline_search, coerce_brazilian_date, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search, coerce_brazilian_date
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager

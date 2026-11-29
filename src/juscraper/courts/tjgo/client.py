@@ -11,8 +11,8 @@ import requests
 
 from juscraper.core.avisos import avisar
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_deprecated_value
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias, resolve_deprecated_value
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse

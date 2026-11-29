@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, ClassVar, NamedTuple, TypeVar
 
 import pandas as pd
+import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
@@ -171,7 +172,7 @@ class TRFConsultaScraper(HTTPScraper):
         # Renovações seguidas cuja sessão nova voltou expirada, desde a última consulta que deu certo.
         self._renovacoes_falhas = 0
 
-    def _configure_session(self, session) -> None:
+    def _configure_session(self, session: requests.Session) -> None:
         """Send a browser-realistic header set (overrides the juscraper UA).
 
         The set was tuned against the Akamai bot manager of TRF3's former JSF
