@@ -47,10 +47,8 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
     """
     if resp.status_code != 403:
         return
-    try:
-        detalhe = resp.json().get("detail")
-    except (ValueError, AttributeError):
-        return
+    corpo = corpo_json(resp)
+    detalhe = corpo.get("detail") if isinstance(corpo, dict) else None
     if detalhe:
         raise ValueError(f"A API do STF recusou a busca: {detalhe}")
 

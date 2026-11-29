@@ -18,6 +18,7 @@ from juscraper.courts.tjpb.download import SEARCH_URL as TJPB_URL
 from juscraper.courts.tjrn.download import BASE_URL as TJRN_URL
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
 from juscraper.courts.tjto.download import EMENTA_URL as TJTO_EMENTA_URL
+from tests._helpers import chamadas_para
 from tests.tjpb._helpers import add_get_classes
 
 HTML = "<html><body>Sistema indisponivel</body></html>"
@@ -25,6 +26,11 @@ HTML = "<html><body>Sistema indisponivel</body></html>"
 
 def _cjsg(scraper):
     return scraper.cjsg("dano moral", paginas=1)
+
+
+def _cjsg_tjpb(scraper):
+    add_get_classes()  # o cookie XSRF vem antes da busca
+    return _cjsg(scraper)
 
 
 def _ementa(scraper):
@@ -37,7 +43,7 @@ def _ementa(scraper):
         ("tjba", responses.POST, TJBA_URL, _cjsg),
         ("tjdft", responses.POST, TJDFT_URL, _cjsg),
         ("tjpa", responses.POST, TJPA_URL, _cjsg),
-        ("tjpb", responses.POST, TJPB_URL, _cjsg),
+        ("tjpb", responses.POST, TJPB_URL, _cjsg_tjpb),
         ("tjrn", responses.POST, TJRN_URL, _cjsg),
         ("tjro", responses.POST, TJRO_URL, _cjsg),
         ("tjto", responses.GET, TJTO_EMENTA_URL, _ementa),
@@ -47,12 +53,10 @@ def _ementa(scraper):
 def test_corpo_que_nao_e_json_retenta_e_levanta_com_a_url(mocker, sigla, metodo, url, chamar):
     """Três tentativas e ``InvalidJSONResponseError`` com a URL e o início do corpo."""
     mocker.patch("time.sleep")
-    if sigla == "tjpb":
-        add_get_classes()  # o cookie XSRF vem antes da busca
     responses.add(metodo, url, body=HTML, status=200, content_type="text/html")
 
     with pytest.raises(InvalidJSONResponseError, match="Sistema indisponivel") as info:
         chamar(jus.scraper(sigla))
 
-    assert (info.value.url or "").startswith(url)
-    assert sum((call.request.url or "").startswith(url) for call in responses.calls) == 3
+    assert info.value.url.startswith(url)
+    assert len(chamadas_para(url)) == 3

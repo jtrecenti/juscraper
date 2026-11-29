@@ -27,6 +27,7 @@ import requests
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
+from ...core.parse_utils import corpo_json
 from ...utils.pagination import ConferenciaDePaginas
 
 logger = logging.getLogger(__name__)
@@ -67,10 +68,7 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     """
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
-    try:
-        corpo = exc.response.json()
-    except ValueError:
-        return False
+    corpo = corpo_json(exc.response)
     mensagem = corpo.get("message") if isinstance(corpo, dict) else None
     return isinstance(mensagem, str) and _MENSAGEM_SEM_REGISTRO in mensagem.lower()
 
@@ -350,10 +348,7 @@ def _contagem(response: requests.Response) -> int | None:
         return int(response.text.strip())
     except ValueError:
         pass
-    try:
-        data = response.json()
-    except ValueError:
-        return None
+    data = corpo_json(response)
     # ``bool`` herda de ``int``: ``true`` não é contagem.
     if isinstance(data, int) and not isinstance(data, bool):
         return data

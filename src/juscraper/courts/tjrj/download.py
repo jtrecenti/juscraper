@@ -300,7 +300,7 @@ def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict
         perfil="cjsg",
     )
     resp.encoding = "utf-8"
-    corpo = corpo_json(resp)  # ``None`` para o HTML no lugar do JSON (sessão perdida, manutenção)
+    corpo = corpo_json(resp)  # ``None`` também na sessão perdida, que volta em HTML
     dados = corpo.get("d") if isinstance(corpo, dict) else None
     return cast("dict[str, Any]", exigir_pagina(dados, _RESULTADOS, pagina=num_pagina_0 + 1, url=RESULT_URL))
 
