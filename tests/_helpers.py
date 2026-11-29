@@ -464,7 +464,7 @@ class PortalComTeto:
     def __init__(self, mocker, modulo: object, teto: int, hoje: str) -> None:
         mocker.patch("time.sleep")
         mocker.patch.object(modulo, "MAX_RESULTS", teto)
-        mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=date.fromisoformat(hoje))
+        mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=date.fromisoformat(hoje))
         self.pedidos: list = []
         self.falhar: Callable[[Any], bool] | None = None
 

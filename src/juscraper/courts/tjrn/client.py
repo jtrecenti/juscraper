@@ -7,7 +7,8 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias, to_br_date
+from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search, to_br_date
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager

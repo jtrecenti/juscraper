@@ -14,6 +14,7 @@ from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unic
 from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
 from .download import MAX_REGISTROS, build_payload
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
+from .schemas import InputListarDecisoesSTF
 
 FILTERS = {
     "base",
@@ -66,7 +67,7 @@ def _bound(value: dict) -> date:
 class Collection:
     """Exige integridade por janela antes de devolver a coleta completa."""
 
-    def __init__(self, buscar: Callable[[dict], dict], intervalo: float, entrada) -> None:
+    def __init__(self, buscar: Callable[[dict], dict], intervalo: float, entrada: InputListarDecisoesSTF) -> None:
         self.buscar = buscar
         self.intervalo = intervalo
         self.inp = entrada

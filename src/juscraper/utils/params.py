@@ -3,7 +3,7 @@ import difflib
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta
 from numbers import Integral
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar
 
 import pandas as pd
 from pydantic import BaseModel, ValidationError
@@ -13,6 +13,9 @@ from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
 from ..core.parse_utils import juntar_tabelas
+
+# Os três últimos foram para ``deprecacao``; ficam reexportados (ver ``__all__``) para quem importa daqui.
+from .deprecacao import avisar_alias_deprecado, pop_deprecated_alias, resolve_deprecated_alias, warn_unsupported
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -103,7 +106,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         TypeError: If no search term is provided at all.
     """
     deprecated_value = None
-    deprecated_name = None
+    deprecated_name = ""
 
     for name in ("query", "termo"):
         if name in kwargs:
@@ -122,10 +125,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         )
 
     if deprecated_value is not None:
-        avisar(
-            f"O parâmetro '{deprecated_name}' está deprecado. Use 'pesquisa' em vez disso.",
-            DeprecationWarning,
-        )
+        avisar_alias_deprecado(deprecated_name, "pesquisa")
         return str(deprecated_value)
 
     if pesquisa is not None:
@@ -177,10 +177,7 @@ def _materialize_normalized_dates(
             continue
         name, value = source_values[0]
         if name != canonical:
-            avisar(
-                f"O parâmetro '{name}' está deprecado. Use '{canonical}' em vez disso.",
-                DeprecationWarning,
-            )
+            avisar_alias_deprecado(name, canonical)
         result[canonical] = value
     return result
 
@@ -256,8 +253,6 @@ _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
     "%Y/%m/%d",
 )
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
-_Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
-_Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
 
 
 def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
@@ -635,36 +630,6 @@ def run_chunked_search(
     return df
 
 
-def warn_unsupported(param_name: str, tribunal: str) -> None:
-    """Emit a ``UserWarning`` for an unsupported parameter.
-
-    Args:
-        param_name: Name of the parameter.
-        tribunal: Tribunal identifier (e.g. ``"TJDFT"``).
-    """
-    avisar(
-        f"O parâmetro '{param_name}' não é suportado pelo {tribunal} e será ignorado.",
-        UserWarning,
-    )
-
-
-def pop_deprecated_alias(kwargs: dict[str, _Valor], old: str, new: str) -> _Valor | None:
-    """Pop ``old`` from ``kwargs``, emit ``DeprecationWarning``, return the value.
-
-    Returns ``None`` when the alias is absent. Used by scraper clients to
-    accept legacy parameter names for one release cycle after a canonical
-    rename (refs #93 output/input name unification).
-    """
-    if old not in kwargs:
-        return None
-    value = kwargs.pop(old)
-    avisar(
-        f"O parâmetro '{old}' está deprecado. Use '{new}' em vez disso.",
-        DeprecationWarning,
-    )
-    return value
-
-
 def raise_on_extra_kwargs(
     exc: ValidationError,
     method: str,
@@ -964,35 +929,10 @@ def apply_input_pipeline_search(
     return _validate_pipeline_schema(schema_cls, method_name, schema_sources)
 
 
-def resolve_deprecated_alias(
-    kwargs: dict[str, _Valor],
-    old: str,
-    new: str,
-    current_value: _Canonico,
-    *,
-    sentinel=None,  # pylint: disable=redefined-builtin
-) -> _Canonico | _Valor:
-    """Pop ``old`` alias from ``kwargs`` and merge with ``current_value``.
-
-    Centraliza o padrão repetido em cada raspador que deprecou um
-    parâmetro (refs #93): ``pop_deprecated_alias``, checagem de colisão e
-    reatribuição.
-
-    - Alias ausente em ``kwargs``: retorna ``current_value`` inalterado.
-    - Alias presente e ``current_value == sentinel`` (canonico nao
-      setado pelo usuario): emite ``DeprecationWarning`` e retorna o
-      valor do alias.
-    - Ambos setados: levanta ``ValueError`` explicando a colisao **sem
-      emitir o ``DeprecationWarning``** — o uso esta errado (conflito), nao
-      e o caso de uso "alias funcionando ainda" que o warning sinaliza.
-
-    ``sentinel`` descreve o "nao setado" do parametro canonico:
-    ``None`` para ``X | None``, ``""`` para ``str = ""``. Kw-only
-    pra forcar o autor a pensar sobre o default do seu metodo.
-    """
-    if old not in kwargs:
-        return current_value
-    if current_value != sentinel:
-        kwargs.pop(old)
-        raise ValueError(f"Não é possível passar '{new}' e '{old}' ao mesmo tempo. Use apenas '{new}'.")
-    return cast(_Valor, pop_deprecated_alias(kwargs, old, new))  # alias em kwargs: não devolve None
+__all__ = [
+    "DATE_ALIASES", "DATE_ALIAS_TO_CANONICAL", "DATE_CANONICAL", "OPEN_ENDED_DATE_FLOOR",
+    "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
+    "fill_open_ended_dates", "iter_date_windows", "normalize_datas", "normalize_paginas", "normalize_pesquisa",
+    "pop_deprecated_alias", "pop_normalize_aliases", "raise_on_extra_kwargs", "resolve_deprecated_alias",
+    "run_chunked_search", "to_br_date", "to_iso_date", "validate_intervalo_datas", "warn_unsupported",
+]
