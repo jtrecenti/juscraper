@@ -469,7 +469,7 @@ Medições registradas:
 | STM | `[<dia>T00:00:00.000Z TO <dia>T23:59:59.000Z]`, recorte em UTC igual ao do formulário do portal | Instantes em segundos inteiros e UTC; a data sem hora fica à meia-noite UTC e bate com a data mostrada (`montar_consulta_avancada`, #865 e 29/11/2026) |
 | TJBA | `dataInicial`/`dataFinal` em `T03:00:00.000Z`, como o portal | Guarda só a data, sempre em `T03:00:00Z`; soma dos dias exata (`_to_iso`, 29/11/2026) |
 | STF | `range` com `format: ddMMyyyy` e `lte` | O Elasticsearch completa o fim do dia; soma dos dias exata nos dois campos (`_adicionar_filtro_data`, 29/11/2026) |
-| DataJud | `range` de `dataAjuizamento` em ISO (`lte` só com a data) ou na forma compacta (`235959`) | Ver o comentário em `_build_query_amigavel` |
+| DataJud | `range` de `dataAjuizamento` em ISO (`lte` só com a data) ou na forma compacta (`235959`) | O Elasticsearch completa o fim do dia no ISO, e o compacto vai em segundos inteiros; soma dos dias exata no TJAC (os dois formatos) e no TRF4 (`_build_query_amigavel`, 29/11/2026) |
 
 Limites conhecidos:
 

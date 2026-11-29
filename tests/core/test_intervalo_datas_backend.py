@@ -25,7 +25,7 @@ _CHAVES_DE_RANGE = frozenset({"gte", "gt", "lte", "lt", "to"})
 
 # (arquivo, função) -> onde está a medição; o código da função traz "medido em <data>".
 PERMITIDOS = {
-    ("aggregators/datajud/download.py", "_build_query_amigavel"): "comentário em _build_query_amigavel",
+    ("aggregators/datajud/download.py", "_build_query_amigavel"): "comentário, medido em 29/11/2026",
     ("courts/stf/download.py", "_adicionar_filtro_data"): "comentário no lte, medido em 29/11/2026",
     ("courts/stm/download.py", "montar_consulta_avancada"): "#865 e comentário, medido em 29/11/2026",
     ("courts/tjba/download.py", "_to_iso"): "comentário, medido em 29/11/2026",

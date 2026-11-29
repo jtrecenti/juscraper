@@ -151,6 +151,14 @@ def _build_query_amigavel(
         # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
         # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
         # dois universos.
+        # Os dois lados cobrem o dia final inteiro: medido em 29/11/2026, o
+        # ``lte`` só com a data é arredondado pelo Elasticsearch para o fim do
+        # dia (no TJAC, ``2024-03-14`` a ``2024-03-14`` achou os mesmos 257
+        # processos ISO que ``T23:59:59.999``, com horas como
+        # ``2024-03-14T07:37:30.000Z``), e a forma compacta vai em segundos
+        # inteiros (``20240314083658``). Com a consulta inteira, 14/03/2024 e
+        # 15/03/2024 somam o intervalo dos dois dias: TJAC, 385 + 276 = 661
+        # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
         range_iso: dict[str, str] = {}
         range_compact: dict[str, str] = {}
         if data_ajuizamento_inicio is not None:
