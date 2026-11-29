@@ -56,6 +56,7 @@ def cjsg_download(
     paginas=None,
     *,
     request_fn: RequestFn,
+    sleep_time: float,
     sinonimos=True,
     espelho=True,
     buscar_em="ementa",
@@ -76,6 +77,8 @@ def cjsg_download(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJDFTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        sleep_time: Pausa, em segundos, antes de cada página depois da
+            primeira; o client passa ``self.sleep_time``.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida não traz
@@ -118,6 +121,7 @@ def cjsg_download(
         _n_pags,
         tribunal="TJDFT",
         ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
+        sleep_time=sleep_time,
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="registros",

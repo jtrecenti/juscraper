@@ -54,6 +54,7 @@ FORA_DO_REGISTRO: dict[str, str] = {
     "TSEScraper.baixar_inteiro_teor": _DOCUMENTO,
     "TJSPScraper.set_method": _CONFIGURACAO,
     "TJSPScraper.set_download_path": _CONFIGURACAO,
+    "TJPEScraper.set_download_path": _CONFIGURACAO,
 }
 
 #: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.
