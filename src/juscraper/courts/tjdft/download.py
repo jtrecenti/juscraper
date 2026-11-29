@@ -3,7 +3,7 @@ Functions for downloading specific to TJDFT
 """
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
 
 from .parse import cjsg_tabela
 
@@ -52,27 +52,27 @@ def build_cjsg_payload(
 
 
 def cjsg_download(
-    query,
-    paginas=None,
+    query: str,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float,
-    sinonimos=True,
-    espelho=True,
-    buscar_em="ementa",
-    quantidade_por_pagina=10,
-    base_url=BASE_URL,
-    data_julgamento_inicio=None,
-    data_julgamento_fim=None,
-    data_publicacao_inicio=None,
-    data_publicacao_fim=None,
+    sinonimos: bool = True,
+    espelho: bool = True,
+    buscar_em: str = "ementa",
+    quantidade_por_pagina: int = 10,
+    base_url: str = BASE_URL,
+    data_julgamento_inicio: str | None = None,
+    data_julgamento_fim: str | None = None,
+    data_publicacao_inicio: str | None = None,
+    data_publicacao_fim: str | None = None,
 ) -> list[dict]:
     """
     Downloads raw results from the TJDFT jurisprudence search.
     Returns a list of raw results (JSON).
 
     Args:
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJDFTScraper._request_with_retry`` (via

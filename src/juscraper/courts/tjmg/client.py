@@ -368,7 +368,7 @@ class TJMGScraper(HTTPScraper):
         return self.cposg_parse(self._download_cposg(id_cnj, kwargs))
 
 
-def _br_date(value) -> str:
+def _br_date(value: object) -> str:
     if value is None:
         return ""
     if hasattr(value, "strftime"):
