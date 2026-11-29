@@ -28,10 +28,8 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
 
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
-# capturados continuem batendo com o que ele recebe se o cliente mudar. O TJSP
-# usa o UA de Chrome (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que
-# não são de navegador, e os matchers de payload dos contratos dependem disso.
-from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
+# capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
+# TJSP (UA de Chrome) são importados direto em ``tjsp.py``.
 from juscraper.courts._esaj.download import _ESAJ_HEADERS as ESAJ_HEADERS
 from juscraper.courts._esaj.parse import _total_declarado
 

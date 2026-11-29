@@ -128,7 +128,6 @@ extend = "pyproject.toml"
 "tests/fixtures/capture/tjrr.py" = ["ARG001", "PLC0415"]
 "tests/fixtures/capture/tjsp.py" = ["BLE001", "PLC0207", "PLW0108"]
 "tests/fixtures/capture/trf3.py" = ["SLF001"]
-"tests/fixtures/capture/trf6.py" = ["PLC0415"]
 "tests/stf/_collection_helpers.py" = ["DTZ007", "FBT002", "PLC0415"]
 "tests/stf/test_checkpoint_partition_granular.py" = ["FBT003", "PT006", "SLF001"]
 "tests/stf/test_collection_contract.py" = ["ARG005", "PT011"]

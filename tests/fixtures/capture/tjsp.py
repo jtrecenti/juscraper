@@ -32,12 +32,16 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
+
+# Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
+# (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
+# navegador, e os matchers de payload dos contratos dependem disso.
+from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
 from juscraper.courts._esaj.processo import paginas_movimentacoes
 from juscraper.courts.tjsp.cpopg_parse import _split_party_cell
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
 from ._util import (
-    TJSP_CHROME_HEADERS,
     build_session,
     capture_acordao_samples,
     capture_cjsg_samples,

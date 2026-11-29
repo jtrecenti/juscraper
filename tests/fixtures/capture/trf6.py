@@ -24,6 +24,7 @@ baixa um modelo do HuggingFace na primeira chamada.
 """
 from __future__ import annotations
 
+import importlib.util
 import logging
 import time
 from urllib.parse import parse_qs, urlparse
@@ -119,10 +120,8 @@ def capturar_captcha_errado(scraper: TRF6Scraper) -> bytes:
 
 def main() -> None:
     """Grava os samples do ``cpopg`` do TRF6, só depois de conferir todas as respostas."""
-    try:
-        import txtcaptcha
-    except ImportError as exc:
-        raise SystemExit("tests/fixtures/capture/trf6.py precisa do txtcaptcha (`uv pip install txtcaptcha`).") from exc
+    if importlib.util.find_spec("txtcaptcha") is None:
+        raise SystemExit("tests/fixtures/capture/trf6.py precisa do txtcaptcha (`uv pip install txtcaptcha`).")
 
     scraper = TRF6Scraper(max_captcha_attempts=5)
     arquivos = capturar_consulta(scraper)
