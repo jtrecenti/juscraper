@@ -220,7 +220,13 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tmp_path
 
 @responses.activate
 def test_peca_com_sessao_expirada_de_novo_vai_para_pecas_falhas(tmp_path) -> None:
-    """Se a sessão renovada também volta expirada, a peça vai para ``pecas_falhas``, e não há segunda renovação."""
+    """Se a sessão renovada também volta expirada, a peça e as seguintes vão para ``pecas_falhas``.
+
+    As seguintes não são pedidas, e não há segunda renovação. Antes, cada
+    peça seguinte era pedida com o ``ca`` antigo, que não vale em sessão
+    nenhuma, e voltava redirecionada ao login: 3 pedidos certos de falhar
+    por peça.
+    """
     detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
     (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
     _formulario()
@@ -229,10 +235,8 @@ def test_peca_com_sessao_expirada_de_novo_vai_para_pecas_falhas(tmp_path) -> Non
     _peca_redirecionada_ao_login()
     _formulario()
     _busca("search_sessao_expirada.html")
-    # A peça seguinte é pedida com o ``ca`` antigo e redirecionada de novo.
-    _peca_redirecionada_ao_login()
 
-    with pytest.warns(UserWarning, match="pecas_falhas"):
+    with pytest.warns(UserWarning, match=f"peça {id_2}: resposta_inesperada"):
         df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
     row = df.iloc[0]
@@ -247,6 +251,44 @@ def test_peca_com_sessao_expirada_de_novo_vai_para_pecas_falhas(tmp_path) -> Non
         "formulario", "busca", "detalhe", "pagina",
         "peca", "login", "formulario",
         "formulario", "busca",
-        "peca", "login", "formulario",
     ]
     assert not any(tmp_path.rglob("*.html"))
+
+
+@responses.activate
+def test_peca_fora_do_detalhe_refeito_vai_para_pecas_falhas_sem_pedido(tmp_path) -> None:
+    """A peça que o detalhe da sessão renovada não traz sai sem pedido; as outras são baixadas com o ``ca`` novo.
+
+    Antes, ela era pedida de novo com o ``ca`` antigo, que não vale na sessão
+    nova.
+    """
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (ca_1, id_1), (ca_2, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    ca_novo = "f" * len(ca_2)
+    # O detalhe da sessão nova não tem o link da 1ª peça e dá outro ``ca`` à 2ª.
+    link_1 = f"documentoSemLoginHTML.seam?ca={ca_1}&amp;idProcessoDoc={id_1}".encode()
+    assert link_1 in detalhe
+    detalhe_novo = detalhe.replace(link_1, b"").replace(ca_2.encode(), ca_novo.encode())
+    assert extract_documento_urls(detalhe_novo.decode("latin-1")) == [(ca_novo, id_2)]
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca_redirecionada_ao_login()
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe_novo)
+    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+
+    with pytest.warns(UserWarning, match=f"peça {id_1}: resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert row["pecas_falhas"] == [{"id": id_1, "motivo_falha": "resposta_inesperada"}]
+    assert [Path(p).name for p in row["pecas"]] == [f"{id_2}.html"]
+    assert _pedidos() == [
+        "formulario", "busca", "detalhe", "pagina",
+        "peca", "login", "formulario",
+        "formulario", "busca", "detalhe", "pagina", "peca",
+    ]
+    assert [params_enviados(r)["ca"] for r in chamadas_para(DOC_URL)] == [ca_1, ca_novo]
