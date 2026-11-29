@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from datetime import date
 from typing import Any, ClassVar, cast
 
 import pandas as pd
@@ -20,6 +21,7 @@ from pydantic import ValidationError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
+from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from ...utils.pagination import (
     ContagemComTeto,
     PaginaEsperada,
@@ -41,6 +43,10 @@ logger = logging.getLogger(__name__)
 # além dela só responde logo depois da anterior; o salto direto até ela dá
 # HTTP 500 ("O sistema está muito ocupado").
 _TETO = ContagemComTeto("ComunicaCNJ", 10000, "data_disponibilizacao")
+# Início das janelas da busca dividida sem data inicial. Medido em 28/11/2026:
+# "resolucao" e "intimação" não têm comunicação antes de 2020 (18 no primeiro
+# semestre de 2020, milhares no último trimestre).
+PISO_DATA_DISPONIBILIZACAO = date(2020, 1, 1)
 
 # Onde a resposta decodificada por ``ler_resposta`` traz a contagem, as comunicações e o ``id`` de cada uma.
 _RESPOSTA = RespostaJson(("count",), ("items",), "id")
@@ -106,10 +112,11 @@ class ComunicaCNJScraper(HTTPScraper):
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` ->
                 ``range(1, 4)``), ``list``, ``range`` ou ``None``
                 (default = todas as páginas). A API para a contagem
-                (``count``) em 10000: quando ela chega lá, ``None`` baixa
-                só as páginas desses 10000 resultados e emite
-                ``UserWarning``, assim como a seleção que passa da última
-                delas. A página pedida além dessa última não é requisitada e
+                (``count``) em 10000: quando ela chega lá, ``None`` divide a
+                busca por data de disponibilização (ver ``auto_chunk``). Com
+                ``auto_chunk=False``, ``None`` baixa só as páginas desses 10000
+                resultados e emite ``UserWarning``, assim como a seleção que
+                passa da última delas. A página pedida além dessa última não é requisitada e
                 vai para o log; se nenhuma pedida fica dentro dela, a página 1
                 é requisitada só para ler a contagem.
             **kwargs: Filtros opcionais aceitos pelo schema
@@ -128,6 +135,20 @@ class ComunicaCNJScraper(HTTPScraper):
                   ``dataDisponibilizacao``. Mesmos formatos aceitos.
                 * ``itens_por_pagina`` (int): Resultados por requisição
                   (1-100, default 100).
+                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``
+                  e a contagem no teto de 10000, a busca é dividida ao meio
+                  por data de disponibilização até cada janela ficar abaixo
+                  do teto, e todas são baixadas, da mais recente para a mais
+                  antiga; a busca sem data começa em 01/01/2020. Como a
+                  contagem não diz o total real, a primeira divisão emite
+                  ``UserWarning`` com o mínimo de requisições, e a coleta de
+                  um termo amplo pode ser muito longa. O dia que sozinho fica
+                  no teto vem até 10000, com ``UserWarning``. A comunicação
+                  que reaparece em outra janela sai uma vez só. Se uma
+                  requisição falha depois da divisão, levanta
+                  ``ColetaParcialError`` com o que foi baixado em
+                  ``.resultado`` e, na mensagem, o intervalo que falta. Sem
+                  efeito com ``paginas`` explícito.
 
         Returns:
             DataFrame com uma linha por comunicação. As colunas refletem
@@ -146,6 +167,9 @@ class ComunicaCNJScraper(HTTPScraper):
                 a primeira não traz a contagem ``count``, uma página dentro
                 do total vem sem comunicações ou repete os ``id`` de outra.
                 Herda de ``ValueError``; depois de outra página lida, vem no ``ColetaParcialError``.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página lida, ou depois da divisão por data de ``auto_chunk``;
+                ``.resultado`` traz o que foi baixado.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -192,19 +216,46 @@ class ComunicaCNJScraper(HTTPScraper):
             formato="%Y-%m-%d",
         )
 
-        def _params_para_pagina(pagina: int) -> dict:
-            return build_listar_comunicacoes_params(
-                pesquisa=inp.pesquisa,
-                numero_processo=inp.numero_processo,
-                pagina=pagina,
-                itens_por_pagina=inp.itens_por_pagina,
-                data_disponibilizacao_inicio=inp.data_disponibilizacao_inicio,
-                data_disponibilizacao_fim=inp.data_disponibilizacao_fim,
-            )
+        if inp.paginas_normalizadas is None and inp.auto_chunk:
+            return _comunicacoes(baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp)))
+        return _comunicacoes(self._baixar_paginas(inp))
 
+    def _buscar(
+        self, inp: InputListarComunicacoesComunicaCNJ, pagina: int, inicio: str | None, fim: str | None
+    ) -> object:
+        """A página 1-based da busca de ``inp`` entre ``inicio`` e ``fim``, conferida antes da leitura."""
+        params = build_listar_comunicacoes_params(
+            pesquisa=inp.pesquisa,
+            numero_processo=inp.numero_processo,
+            pagina=pagina,
+            itens_por_pagina=inp.itens_por_pagina,
+            data_disponibilizacao_inicio=inicio,
+            data_disponibilizacao_fim=fim,
+        )
+        resp = self._request_with_retry("GET", BASE_URL, params=params, perfil="listagem")
+        return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
+
+    def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
+        """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
+        return BuscaComTeto(
+            tribunal="ComunicaCNJ",
+            rotulo="data_disponibilizacao",
+            teto=_TETO.teto,
+            por_pagina=inp.itens_por_pagina,
+            piso=PISO_DATA_DISPONIBILIZACAO,
+            buscar=lambda inicio, fim, pagina: self._buscar(inp, pagina, inicio, fim),
+            contar_resultados=_RESPOSTA.n_resultados,
+            itens=_RESPOSTA.lista,
+            chave=lambda item: item.get("id"),
+            parse=_comunicacoes,
+            sleep_time=self.sleep_time,
+            contagem_para_no_teto=True,
+        )
+
+    def _baixar_paginas(self, inp: InputListarComunicacoesComunicaCNJ) -> list[object]:
+        """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``."""
         def _buscar(pagina: int) -> object:
-            resp = self._request_with_retry("GET", BASE_URL, params=_params_para_pagina(pagina), perfil="listagem")
-            return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
+            return self._buscar(inp, pagina, *_datas(inp))
 
         def _total_paginas(dados: object) -> int:
             total_paginas = _RESPOSTA.n_pags(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
@@ -218,7 +269,7 @@ class ComunicaCNJScraper(HTTPScraper):
         # Se ela passa do teto (ver ``_TETO``), o total é lido na 1, que não entra no resultado: ela
         # só separa a contagem no teto, que avisa, da busca menor, cujas pedidas só vão para o log.
         alem_do_teto = menor_pagina(inp.paginas_normalizadas) > _TETO.ultima_pagina(inp.itens_por_pagina)
-        respostas = baixar_paginas_pedidas(
+        return baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,
             _total_paginas,
@@ -231,7 +282,11 @@ class ComunicaCNJScraper(HTTPScraper):
             contar_resultados=_RESPOSTA.n_resultados,
             itens="comunicações",
         )
-        return _comunicacoes(respostas)
+
+
+def _datas(inp: InputListarComunicacoesComunicaCNJ) -> tuple[str | None, str | None]:
+    """O intervalo de disponibilização pedido, em ISO; ``None`` no limite aberto."""
+    return inp.data_disponibilizacao_inicio, inp.data_disponibilizacao_fim
 
 
 def _comunicacoes(respostas: list[object]) -> pd.DataFrame:

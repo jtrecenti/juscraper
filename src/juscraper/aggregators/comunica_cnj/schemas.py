@@ -11,10 +11,10 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas import PaginasMixin, TamanhoPagina
+from ...schemas import AutoChunkMixin, PaginasMixin, TamanhoPagina
 
 
-class InputListarComunicacoesComunicaCNJ(PaginasMixin):
+class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin):
     """Filtros aceitos por :meth:`ComunicaCNJScraper.listar_comunicacoes`.
 
     Campos:
@@ -31,6 +31,8 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin):
             ``dataDisponibilizacao``, ISO ``YYYY-MM-DD``. Opcional.
         itens_por_pagina: Quantos resultados por requisicao (1-100). Default
             100 para minimizar round-trips.
+        auto_chunk: Com ``paginas=None``, divide por data de disponibilizacao
+            a busca cuja contagem para no teto de 10000 (default ``True``).
 
     Pelo menos um de ``pesquisa`` e ``numero_processo`` e exigido; o client
     confere antes do schema.

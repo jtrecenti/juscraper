@@ -411,8 +411,8 @@ def test_cada_resposta_e_decodificada_uma_vez(mocker):
 
 
 @responses.activate
-def test_contagem_no_teto_com_todas_as_paginas_avisa(mocker):
-    """``count`` 10000 (sample real) é o teto da API: ``paginas=None`` avisa em vez de truncar em silêncio.
+def test_contagem_no_teto_sem_auto_chunk_avisa(mocker):
+    """``count`` 10000 (sample real) é o teto da API: ``auto_chunk=False`` avisa em vez de truncar em silêncio.
 
     A página 2 traz o corpo de erro (sample real) só para encerrar a coleta de
     1000 páginas logo no começo.
@@ -425,7 +425,49 @@ def test_contagem_no_teto_com_todas_as_paginas_avisa(mocker):
         pytest.warns(UserWarning, match=r"teto de 10000 resultados.*para na página 1000"),
         pytest.raises(ColetaParcialError),
     ):
-        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10)
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10, auto_chunk=False)
+
+
+@responses.activate
+def test_contagem_no_teto_divide_a_busca_por_data(mocker):
+    """Com ``paginas=None``, a contagem no teto (sample real) divide a busca ao meio por data de disponibilização.
+
+    Medido em 28/11/2026: as janelas de data dão o mesmo conjunto de
+    comunicações que a coleta em sequência além do teto.
+    """
+    mocker.patch("time.sleep")
+    janela: dict[str, Any] = {"pesquisa": "resolucao", "pagina": 1, "itens_por_pagina": 100}
+    _add_page(
+        "listar_comunicacoes/results_normal_page_01.json",
+        **janela,
+        data_disponibilizacao_inicio="2024-06-03",
+        data_disponibilizacao_fim="2024-06-04",
+    )
+    # A mais recente sai primeiro; a mais antiga traz a página única de 40 comunicações.
+    _add_page(
+        "listar_comunicacoes/no_results.json",
+        **janela,
+        data_disponibilizacao_inicio="2024-06-04",
+        data_disponibilizacao_fim="2024-06-04",
+    )
+    _add_page(
+        "listar_comunicacoes/single_page.json",
+        **janela,
+        data_disponibilizacao_inicio="2024-06-03",
+        data_disponibilizacao_fim="2024-06-03",
+    )
+
+    # Os samples não somam 10000: o aviso de soma menor que a contagem também sai.
+    with (
+        pytest.warns(UserWarning, match="ComunicaCNJ: a busca tem pelo menos 10000 resultados"),
+        pytest.warns(UserWarning, match="janelas de data_disponibilizacao somaram 40"),
+    ):
+        df = jus.scraper("comunica_cnj").listar_comunicacoes(
+            pesquisa="resolucao", data_disponibilizacao_inicio="2024-06-03", data_disponibilizacao_fim="2024-06-04"
+        )
+
+    assert len(df) == 40
+    assert len(responses.calls) == 3
 
 
 @responses.activate
