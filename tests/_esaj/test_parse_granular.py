@@ -407,6 +407,7 @@ class TestCJSGParseSinglePage:
             "nega-se provimento.</div></td></tr>"
         )
         linha = BeautifulSoup(html, "html.parser").tr
+        assert linha is not None
 
         assert _extract_ementa(linha) == "APELAÇÃO.\nConforme a Ementa: do REsp 1.234, nega-se provimento."
 
@@ -422,8 +423,10 @@ class TestCJSGParseSinglePage:
         """Só o rótulo do ``<strong>`` sai; texto igual a um rótulo no meio do valor fica."""
         html = f'<tr class="ementaClass2"><td><strong>{rotulo}</strong> {valor}</td></tr>'
         data: dict = {}
+        linha = BeautifulSoup(html, "html.parser").tr
+        assert linha is not None
 
-        _extract_detail(BeautifulSoup(html, "html.parser").tr, data)
+        _extract_detail(linha, data)
 
         assert data == {chave: valor}
 
@@ -479,7 +482,9 @@ class TestCJSGParseSinglePage:
                 assert ementa
             else:
                 assert pd.isna(ementa)
-                sem_formatacao = linha.select_one(".mensagemSemFormatacao").get_text(" ", strip=True)
+                celula = linha.select_one(".mensagemSemFormatacao")
+                assert celula is not None
+                sem_formatacao = celula.get_text(" ", strip=True)
                 assert sem_formatacao.removeprefix("Ementa:").strip().startswith("N/A")
         assert df["ementa"].isna().sum() == sem_ementa
 
@@ -714,6 +719,7 @@ class TestLabeledValue:
     def test_remove_caractere_invisivel(self, invisivel):
         html = f'<tr class="ementaClass2"><td><strong>Comarca:</strong> Rio\xa0Bra{invisivel}nco{invisivel}</td></tr>'
         linha = BeautifulSoup(html, "html.parser").tr
+        assert linha is not None
 
         assert _extract_labeled_value(linha, "Comarca:") == ("comarca", "Rio Branco")
 

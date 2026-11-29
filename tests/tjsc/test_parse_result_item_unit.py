@@ -63,7 +63,7 @@ ITENS_COM_VARIANTES = """\
 
 def _sample_items() -> dict[str, object]:
     soup = BeautifulSoup(ITENS_COM_VARIANTES, "html.parser")
-    return {item["id"]: item for item in soup.find_all("div", class_="resultadoItem")}
+    return {str(item["id"]): item for item in soup.find_all("div", class_="resultadoItem")}
 
 
 def test_parse_result_item_keeps_later_decision():

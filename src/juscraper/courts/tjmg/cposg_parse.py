@@ -15,7 +15,7 @@ import re
 
 import pandas as pd
 from bs4 import BeautifulSoup
-from bs4.element import Tag
+from bs4.element import NavigableString, Tag
 
 from juscraper.core.parse_utils import clean_html, coerce_br_date_columns
 from juscraper.utils.cnj import CNJ_FORMATADO
@@ -113,7 +113,8 @@ def _parse_parte(label_td: Tag, content_td: Tag) -> dict:
     baixa = None
     baixa_b = content_td.find("b", string=re.compile(r"Baixa"))
     if baixa_b is not None:
-        baixa = (baixa_b.next_sibling or "").strip() or None
+        irmao = baixa_b.next_sibling
+        baixa = (irmao.strip() if isinstance(irmao, NavigableString) else "") or None
         baixa_b.extract()
     nome = content_td.get_text(" ", strip=True)
     if baixa:

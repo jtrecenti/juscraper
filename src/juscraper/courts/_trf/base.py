@@ -543,7 +543,8 @@ class TRFConsultaScraper(HTTPScraper):
         df = _detalhe_em_dataframe(rows)
         if download_pecas:
             df["pecas"] = [c.pecas for c in consultas]
-            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]
+            # Os stubs do pandas não aceitam coluna de listas.
+            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
             self._avisar_pecas(cnjs, consultas)
         return df
 

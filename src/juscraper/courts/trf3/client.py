@@ -277,7 +277,8 @@ class TRF3Scraper(HTTPScraper):
         df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
         if download_pecas:
             df["pecas"] = [c.pecas for c in consultas]
-            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]
+            # Os stubs do pandas não aceitam coluna de listas.
+            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
             self._avisar_pecas(cnjs, consultas, endpoint)
         return df
 

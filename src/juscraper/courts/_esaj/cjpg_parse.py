@@ -101,7 +101,7 @@ def cjpg_chaves(page_source: str | bytes | Tag) -> list[str]:
     return [str(link["name"]) for link in links if link is not None]
 
 
-def _codigos_inteiro_teor(nome: str | None) -> dict:
+def _codigos_inteiro_teor(nome: object) -> dict:
     """Os códigos do ``name`` do link de inteiro teor, ``cdProcesso-cdForo-nmAlias-cdDocumento``.
 
     São as colunas que :meth:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper.baixar_sentencas`

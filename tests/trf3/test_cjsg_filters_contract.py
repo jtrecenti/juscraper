@@ -270,14 +270,14 @@ def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
 @pytest.mark.parametrize("base", ["monocraticas", "monocraticas_turmas_recursais"])
 def test_cjsg_monocraticas_nao_recusam_filtro_so_com_espacos(filtro, base):
     """A whitespace-only filter counts as absent, so the monocráticas do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3(pesquisa="medicamento", base=base, **{filtro: "   "}))
+    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
 
 
 @pytest.mark.parametrize("filtro", ["numero_classe", "legislacao"])
 @pytest.mark.parametrize("base", BASES_SEM_ACORDAOS)
 def test_cjsg_outras_bases_nao_recusam_filtro_de_acordaos_so_com_espacos(filtro, base):
     """A whitespace-only acórdãos filter counts as absent, so the other bases do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3(pesquisa="medicamento", base=base, **{filtro: "   "}))
+    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
 
 
 @pytest.mark.parametrize("valor", [0, -3, True])

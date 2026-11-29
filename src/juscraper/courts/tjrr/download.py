@@ -86,9 +86,9 @@ def _collect_form_defaults(soup: BeautifulSoup, form_id: str = "menuinicial") ->
     form = soup.find("form", {"id": form_id}) or soup
     for tag in form.find_all(["input", "select", "textarea"]):
         name = tag.get("name")
-        if not name or not name.startswith(form_id):
+        if not isinstance(name, str) or not name.startswith(form_id):
             continue
-        ttype = (tag.get("type") or "").lower()
+        ttype = str(tag.get("type") or "").lower()
         if ttype in ("submit", "button", "image", "reset"):
             continue
         if ttype in ("checkbox", "radio"):
@@ -125,7 +125,7 @@ def _collect_relator_map(soup: BeautifulSoup) -> dict[str, str]:
     """
     mapping: dict[str, str] = {}
     for tag in soup.find_all("input", {"name": "menuinicial:relatorList"}):
-        value = tag.get("value") or ""
+        value = str(tag.get("value") or "")
         match = _RELATOR_NOME_RE.search(value)
         if match:
             mapping[match.group(1).strip()] = value
@@ -151,7 +151,7 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
         raise RuntimeError("Could not find TJRR pesquisa input (id=consultaAtual).")
     submit_name = None
     for btn in soup.find_all("button"):
-        name = btn.get("name", "") or ""
+        name = str(btn.get("name") or "")
         if name.startswith("menuinicial:j_idt") and not name.startswith("menuinicial:btn_"):
             submit_name = name
             break

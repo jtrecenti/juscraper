@@ -63,7 +63,10 @@ def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str) ->
         shutil.move(caminho, novo)
         novos[caminho] = str(novo)
     # ``dict.get`` e não ``Series.map``: a linha sem PDF continua ``None``, e não ``NaN``.
-    return movimentacoes.assign(caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]])
+    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
+    return movimentacoes.assign(
+        caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]]  # type: ignore[misc]
+    )
 
 
 def _lista_de_cnjs(id_cnj: str | Iterable) -> list:
@@ -277,7 +280,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
-        return super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
+        resultado: pd.DataFrame | int = super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
+        return resultado
 
     def _cjsg_count_only(
         self,

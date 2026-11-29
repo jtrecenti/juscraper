@@ -226,7 +226,7 @@ def test_raise_on_extra_kwargs_passes_through_when_other_errors_present():
 
     try:
         # Dispara extra_forbidden AND missing-required (pesquisa)
-        _S(extra="x")
+        _S.model_validate({"extra": "x"})
     except ValidationError as exc:
         # erro misto -> nao deve levantar
         raise_on_extra_kwargs(exc, "Test")
@@ -239,7 +239,7 @@ def test_raise_on_extra_kwargs_raises_typeerror_for_pure_extra_forbidden():
         model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
     with pytest.raises(ValidationError) as erro:
-        _S(pesquisa="x", extra="y")
+        _S.model_validate({"pesquisa": "x", "extra": "y"})
 
     # Sem ``schema_cls``, nenhuma sugestão: a mensagem termina no nome.
     assert_unknown_kwarg_raises(

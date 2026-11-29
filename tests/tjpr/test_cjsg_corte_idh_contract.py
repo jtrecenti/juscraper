@@ -165,7 +165,10 @@ def test_cjsg_parse_ordem_das_colunas_nao_depende_da_primeira_linha():
     html = load_sample("tjpr", "cjsg/single_page.html")
     soup = BeautifulSoup(html, "html.parser")
     tabela = soup.select_one("table.resultTable.jurisprudencia")
-    linha_corte_idh = tabela.select_one("tr.cidh").extract()
+    assert tabela is not None
+    linha_corte_idh = tabela.select_one("tr.cidh")
+    assert linha_corte_idh is not None
+    linha_corte_idh.extract()
     tabela.find_all("tr")[0].insert_after(linha_corte_idh)
 
     df = cjsg_parse([str(soup)], incluir_corte_idh=True)

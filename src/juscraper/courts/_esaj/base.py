@@ -368,10 +368,10 @@ class EsajSearchScraper(HTTPScraper):
         # count_only=True: probe leve antes do run_auto_chunk (issue #92).
         # auto_chunk soma DataFrames com dedup; count_only soma ints brutos.
         if kwargs.get("count_only", False):
-            count_probe = getattr(self, f"_{endpoint}_count_only")
+            count_probe: Callable[..., int] = getattr(self, f"_{endpoint}_count_only")
             return count_probe(pesquisa=pesquisa, paginas=paginas, **kwargs)
 
-        chunked = run_auto_chunk(
+        chunked: pd.DataFrame | None = run_auto_chunk(
             method=getattr(self, endpoint),
             method_label=f"{type(self).__name__}.{endpoint}()",
             input_cls=input_cls,
@@ -385,7 +385,7 @@ class EsajSearchScraper(HTTPScraper):
             return chunked
 
         download = getattr(self, f"{endpoint}_download")
-        parse = getattr(self, f"{endpoint}_parse")
+        parse: Callable[..., pd.DataFrame] = getattr(self, f"{endpoint}_parse")
         path = download(pesquisa=pesquisa, paginas=paginas, **kwargs)
         try:
             return parse(path)

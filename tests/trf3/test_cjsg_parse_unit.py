@@ -6,14 +6,14 @@ The ``informacoes-basicas`` fragments copy the markup of the first item of
 from __future__ import annotations
 
 import pytest
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_parse import _informacoes_basicas
 from tests.trf3._cjsg_mock import sample
 
 
-def _item(*extras: str) -> BeautifulSoup:
+def _item(*extras: str) -> Tag:
     spans = "".join(f'<span class="info">{texto}</span>' for texto in extras)
     html = (
         '<li class="acordao-retorno"><div class="informacoes-basicas">'
@@ -25,7 +25,9 @@ def _item(*extras: str) -> BeautifulSoup:
         '<span class="info">Julgamento: 30/06/2026</span>'
         "</div></li>"
     )
-    return BeautifulSoup(html, "html.parser").select_one("li")
+    item = BeautifulSoup(html, "html.parser").select_one("li")
+    assert item is not None
+    return item
 
 
 def test_relator_acordao_reconhecido_pelo_titulo_de_magistrado():
