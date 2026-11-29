@@ -33,6 +33,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjpe.download import BASE_URL
+from juscraper.courts.tjpe.parse import cjsg_parse
 from tests._helpers import load_sample, urlencoded_body_subset_matcher, urls_enviadas
 
 CONSULTA_URL = f"{BASE_URL}/consulta.xhtml"
@@ -218,6 +219,29 @@ def test_cjsg_no_results(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
+
+
+@responses.activate(registry=OrderedRegistry)
+@pytest.mark.parametrize(
+    ("tipo_decisao", "com_resultados"),
+    [
+        ("acordaos", ["cjsg/simples_resultado.html"]),
+        ("monocraticas", ["cjsg/monocraticas_resultado.html"]),
+        ("todos", ["cjsg/simples_resultado.html", "cjsg/monocraticas_resultado.html"]),
+    ],
+)
+def test_cjsg_busca_vazia_traz_as_colunas_do_tipo_pedido(mocker, tipo_decisao, com_resultados):
+    """A página vazia não diz o tipo pedido: as colunas vêm do ``tipo_decisao`` da chamada."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/no_results.html")
+
+    with pytest.warns(UserWarning, match="Nenhum documento encontrado"):
+        df = jus.scraper("tjpe").cjsg("juscraperprobeztzeroxyz", paginas=1, tipo_decisao=tipo_decisao)
+
+    cheia = cjsg_parse([load_sample("tjpe", caminho) for caminho in com_resultados])
+    assert df.empty
+    assert list(df.columns) == list(cheia.columns)
 
 
 @responses.activate(registry=OrderedRegistry)

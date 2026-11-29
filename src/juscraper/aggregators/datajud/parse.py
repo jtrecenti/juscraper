@@ -8,6 +8,11 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
+#: Colunas da busca sem resultado. Com resultados, o ``_source`` de cada
+#: processo vira a linha como vem; sem resultado, não há ``_source`` de onde
+#: ler as chaves, e sai só a coluna garantida do ``OutputListarProcessosDataJud``.
+COLUNAS_BUSCA_VAZIA = ["numeroProcesso"]
+
 
 def contagem_da_resposta(api_response: object) -> tuple[int, str]:
     """``count`` e ``relation`` de ``hits.total`` na resposta de ``contar_processos``.
@@ -49,8 +54,9 @@ def parse_datajud_api_response(
         mostrar_movs: Inclui movimentações no DataFrame quando verdadeiro.
 
     Returns:
-        Processos encontrados. Retorna um DataFrame vazio quando
-            a resposta é ``None`` ou ``hits.hits`` é uma lista vazia.
+        Processos encontrados. Retorna um DataFrame vazio, só com a coluna
+            ``numeroProcesso``, quando a resposta é ``None`` ou ``hits.hits``
+            é uma lista vazia.
 
     Raises:
         TypeError: Quando ``hits.hits`` não for uma lista.
@@ -59,14 +65,14 @@ def parse_datajud_api_response(
     """
     if api_response_json is None:
         logger.warning("Received None for API response, cannot parse.")
-        return pd.DataFrame()
+        return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
 
     hits = api_response_json.get("hits", {}).get("hits")
     if not isinstance(hits, list):
         raise TypeError("Campo 'hits.hits' da resposta DataJud deve ser uma lista.")
     if not hits:
         logger.info("No 'hits' found in API response.")
-        return pd.DataFrame()
+        return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
 
     processos = []
     for hit in hits:

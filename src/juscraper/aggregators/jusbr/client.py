@@ -138,18 +138,13 @@ def _build_documents_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
         logger.info("Nenhum documento foi baixado ou processado.")
 
     dataframe = pd.DataFrame(rows)
-    final_columns = []
-    remaining_columns = set(dataframe.columns)
-    for column in _PREFERRED_DOCUMENT_COLUMNS:
-        if column in remaining_columns:
-            final_columns.append(column)
-            remaining_columns.remove(column)
-    final_columns.extend(sorted(remaining_columns))
-    dataframe = dataframe[final_columns]
-
     for column in _PREFERRED_DOCUMENT_COLUMNS:
         if column not in dataframe.columns:
             dataframe[column] = None
+    # Ordem fixa, com ou sem linhas: as colunas preferidas na ordem declarada,
+    # depois as do metadado da peça em ordem alfabética.
+    extras = sorted(set(dataframe.columns).difference(_PREFERRED_DOCUMENT_COLUMNS))
+    dataframe = dataframe[[*_PREFERRED_DOCUMENT_COLUMNS, *extras]]
 
     logger.info(
         "Download de documentos finalizado. Total de linhas de documentos: %d.",
