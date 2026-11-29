@@ -35,8 +35,10 @@ from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import corpo_json, tabela
 from ...utils.pagination import (
     ConferenciaDePaginas,
+    ContagemComTeto,
     PaginaEsperada,
     Paginas,
+    avisar_contagem_no_teto,
     exigir_pagina,
     paginas_no_intervalo,
     paginas_unicas,
@@ -439,7 +441,7 @@ class FalcaoScraper(HTTPScraper):
                 inp.colecao, total, _MAX_RESULTADOS, total_paginas,
                 inp.tamanho_pagina,
             )
-        self._avisar_teto(inp, total)
+        self._avisar_teto(inp, total, total_paginas)
 
         pendentes = [
             p
@@ -488,10 +490,10 @@ class FalcaoScraper(HTTPScraper):
         self, inp: InputListarDecisoesFalcao, alcancaveis: Paginas | None, total_anterior: int,
     ) -> None:
         """Retomada sem nada a requisitar: avisa das pedidas além do total registrado e do teto."""
+        ultima = self._total_paginas(total_anterior, inp.tamanho_pagina)
         if alcancaveis is not None:
-            ultima = self._total_paginas(total_anterior, inp.tamanho_pagina)
             paginas_no_intervalo(alcancaveis, ultima, tribunal="Falcao")
-        self._avisar_teto(inp, total_anterior)
+        self._avisar_teto(inp, total_anterior, ultima)
 
     def _primeira_pendente(
         self, alcancaveis: Paginas | None, gravadas: set[int], total_anterior: int | None, tamanho_pagina: int,
@@ -600,14 +602,10 @@ class FalcaoScraper(HTTPScraper):
             )
 
     @staticmethod
-    def _avisar_teto(inp: InputListarDecisoesFalcao, total: int) -> None:
-        if inp.paginas_normalizadas is None and total >= _MAX_RESULTADOS:
-            avisar(
-                f"A busca atingiu o teto de {_MAX_RESULTADOS} resultados do Falcao; o "
-                "backend nao informa o total real e o resultado pode estar incompleto. "
-                "Divida a busca em janelas de data_juntada_inicio/data_juntada_fim.",
-                UserWarning,
-            )
+    def _avisar_teto(inp: InputListarDecisoesFalcao, total: int, total_paginas: int) -> None:
+        # Montado na chamada, e não no módulo: os testes reduzem ``_MAX_RESULTADOS`` para não pedir mil páginas.
+        contagem = ContagemComTeto("Falcao", _MAX_RESULTADOS, "data_juntada")
+        avisar_contagem_no_teto(contagem, inp.paginas_normalizadas, total, total_paginas)
 
     @staticmethod
     def _total_da_resposta(dados: dict, tamanho_pagina: int) -> tuple[int, int]:
