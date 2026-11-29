@@ -61,7 +61,7 @@ class TJPRScraper(HTTPScraper):
         data_julgamento_fim: str | date | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas brutas da busca de jurisprudência do TJPR.
 
@@ -189,7 +189,7 @@ class TJPRScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         *,
         incluir_corte_idh: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.
 

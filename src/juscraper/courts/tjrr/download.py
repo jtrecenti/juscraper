@@ -2,6 +2,7 @@
 import re
 import time
 import unicodedata
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
@@ -485,7 +486,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw HTML results from the TJRR jurisprudence search.
 

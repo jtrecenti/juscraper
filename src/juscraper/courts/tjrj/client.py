@@ -40,7 +40,7 @@ class TJRJScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=60),
     }
 
-    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         super().__init__("TJRJ", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -58,7 +58,7 @@ class TJRJScraper(HTTPScraper):
         tipo_monocratica: bool = True,
         magistrado_codigo: str | None = None,
         orgao_codigo: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas de resultado da busca de jurisprudência do TJRJ.
 
@@ -122,7 +122,7 @@ class TJRJScraper(HTTPScraper):
         self,
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência (acórdãos + monocráticas) no TJRJ.
 

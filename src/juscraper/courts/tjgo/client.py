@@ -51,7 +51,7 @@ class TJGOScraper(HTTPScraper):
         "formulario": RequestPolicy(timeout=60),
     }
 
-    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         super().__init__("TJGO", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -68,7 +68,7 @@ class TJGOScraper(HTTPScraper):
         tamanho_pagina: int = 10,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Executa a busca no TJGO e devolve o HTML bruto de cada página.
 
@@ -131,7 +131,7 @@ class TJGOScraper(HTTPScraper):
         id_serventia_subtipo: IdServentiaSubtipoAceito = 0,
         numero_processo: str | None = None,
         tamanho_pagina: int = 10,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJGO (Projudi).
 

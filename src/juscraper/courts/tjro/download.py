@@ -1,4 +1,6 @@
 """Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
+from typing import Any
+
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
@@ -101,7 +103,7 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     auto_chunk: bool = True,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJRO jurisprudence search.
 

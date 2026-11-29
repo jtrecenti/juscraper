@@ -90,7 +90,7 @@ def _sync_directory(path: Path) -> None:
 class Checkpoint:
     """Persiste páginas antes do manifesto, com uma única escrita por diretório."""
 
-    def __init__(self, directory, resume: bool, identity: dict):
+    def __init__(self, directory, resume: bool, identity: dict) -> None:
         if resume and directory is None:
             raise ValueError("resume=True exige checkpoint_dir.")
         self.directory = Path(directory) if directory is not None else None

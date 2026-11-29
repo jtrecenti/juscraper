@@ -38,7 +38,7 @@ class TJPEScraper(HTTPScraper):
         download_path: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         max_renovacoes_falhas_seguidas: int | None = 2,
-    ):
+    ) -> None:
         """Configura o raspador.
 
         Args:
@@ -171,7 +171,7 @@ class TJPEScraper(HTTPScraper):
         id_cnj: str | list[str],
         download_pecas: bool = False,
         diretorio: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau na consulta pública do PJe do TJPE.
 
@@ -256,7 +256,7 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas brutas do cjsg do TJPE.
 
@@ -322,7 +322,7 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPE.
 

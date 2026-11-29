@@ -234,7 +234,7 @@ class BaseScraper(ABC):
             if embrulhado is not None:
                 setattr(dono, nome, embrulhado)
 
-    def __init__(self, tribunal_name: str):
+    def __init__(self, tribunal_name: str) -> None:
         self.tribunal_name = tribunal_name
         self.verbose = 0
         self._download_path = None
