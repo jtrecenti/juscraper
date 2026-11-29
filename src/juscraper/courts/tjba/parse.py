@@ -5,6 +5,13 @@ import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "relator", "orgao_julgador", "classe", "tipo_decisao",
+    "data_publicacao", "ementa", "hash", "relator_id", "orgao_julgador_id",
+    "classe_id",
+]
+
 
 def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
     """Extrai os dados estruturados das respostas GraphQL brutas do TJBA.
@@ -43,13 +50,6 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
                 "hash": d.get("hash"),
             })
 
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame(rows, columns=_COLUNAS)
     coerce_date_columns(df, ["data_publicacao"])
-    principais = [
-        "processo", "relator", "orgao_julgador", "classe",
-        "tipo_decisao", "data_publicacao", "ementa", "hash",
-    ]
-    cols_principais = [c for c in principais if c in df.columns]
-    cols_extras = [c for c in df.columns if c not in principais]
-    df = df[cols_principais + cols_extras]
     return df

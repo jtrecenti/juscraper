@@ -163,6 +163,14 @@ def _avisar_campos_vazios(registros: list[dict]) -> None:
             )
 
 
+# Colunas da busca sem resultado, as mesmas da busca com resultados. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "classe", "orgao_julgador", "relator", "data_julgamento",
+    "data_publicacao", "ementa", "uf", "decisao",
+]
+
+
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Extract relevant data from the raw TJSC HTML responses.
 
@@ -179,9 +187,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     _avisar_campos_vazios(registros)
 
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
-    if df.empty:
-        return df
 
     for col in ["data_julgamento", "data_publicacao"]:
         if col in df.columns:

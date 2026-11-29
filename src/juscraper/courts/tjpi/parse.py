@@ -72,6 +72,14 @@ def _parse_item(item_div) -> dict:
     return result
 
 
+# Colunas da busca sem resultado, as mesmas da busca com resultados. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "tipo", "classe", "assunto", "data_publicacao", "ementa", "resumo",
+    "inteiro_teor",
+]
+
+
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Extract relevant data from the raw TJPI HTML responses.
 
@@ -89,9 +97,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             if registro:
                 registros.append(registro)
 
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
-    if df.empty:
-        return df
 
     if "data_publicacao" in df.columns:
         df["data_publicacao"] = pd.to_datetime(

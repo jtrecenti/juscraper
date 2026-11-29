@@ -89,28 +89,27 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
         Uma linha por decisão. Nos cores ``legado`` e ``turma_recursal_legado``,
             as colunas canônicas vêm dos campos próprios do core (ver
             ``_CAMPOS_POR_CORE_LEGADO``), e a data é ``data_julgamento`` (mais
-            ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``.
+            ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``. A
+            busca sem resultado traz as colunas do core consultado.
     """
     campos_padrao = dict(_FIELD_RENAMES) | {
         campo: campo for campo in _MAIN_FIELDS + _EXTRA_FIELDS if campo not in _FIELD_RENAMES.values()
     }
     linhas: list[dict] = []
+    # As colunas saem dos campos do core de cada página, e não das linhas, para
+    # a busca vazia também as trazer; sem página, valem as dos cores atuais.
+    colunas: dict[str, None] = {}
     for pagina in resultados_brutos:
         campos = _CAMPOS_POR_CORE_LEGADO.get(pagina.get("core_used"), campos_padrao)
+        colunas |= dict.fromkeys(campos.values())
         documentos = pagina.get("docs", [])
         linhas.extend(_normalizar_documento(documento, campos) for documento in documentos)
+    colunas = colunas or dict.fromkeys(campos_padrao.values())
 
-    if not linhas:
-        return pd.DataFrame()
-
-    df = pd.DataFrame(linhas)
+    principais = [coluna for coluna in _ORDEM_COLUNAS if coluna in colunas]
+    extras = [coluna for coluna in colunas if coluna not in _ORDEM_COLUNAS]
+    df = pd.DataFrame(linhas, columns=principais + extras)
 
     coerce_date_columns(df, ["dt_juntada", "data_julgamento", "data_publicacao"])
     normalizar_colunas_texto(df, ["ementa", "acordao"])
-
-    # Reorder: main fields first
-    principais = [coluna for coluna in _ORDEM_COLUNAS if coluna in df.columns]
-    extras = [coluna for coluna in df.columns if coluna not in _ORDEM_COLUNAS]
-    df = df[principais + extras]
-
     return df

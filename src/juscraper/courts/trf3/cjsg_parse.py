@@ -41,6 +41,7 @@ _TITULO_BASE = {
 #: que o parser sabe ler" não se separem.
 SELETOR_DOCUMENTO = "li.acordao-retorno"
 
+#: Colunas na ordem do DataFrame; a busca sem resultado também as traz.
 COLUNAS_PRINCIPAIS = [
     "processo", "classe", "orgao_julgador", "relator", "relator_acordao",
     "data_julgamento", "data_publicacao", "meio_publicacao", "ementa",
@@ -144,7 +145,7 @@ def cjsg_parse_manager(resultados_brutos: list[str]) -> pd.DataFrame:
             ``cjsg_download_manager``.
 
     Returns:
-        DataFrame com as colunas de :data:`COLUNAS_PRINCIPAIS` primeiro.
+        DataFrame com as colunas de :data:`COLUNAS_PRINCIPAIS`, também na busca vazia.
             ``data_julgamento`` e ``data_publicacao`` saem como ``datetime.date``;
             ``processo`` sai no formato CNJ quando tem 20 dígitos.
     """
@@ -154,11 +155,7 @@ def cjsg_parse_manager(resultados_brutos: list[str]) -> pd.DataFrame:
         base = _base_da_pagina(soup)
         registros.extend(_parse_item(item, base) for item in soup.select(SELETOR_DOCUMENTO))
 
-    df = pd.DataFrame(registros)
-    if df.empty:
-        return df
-
+    df = pd.DataFrame(registros, columns=COLUNAS_PRINCIPAIS)
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
-    principais = [c for c in COLUNAS_PRINCIPAIS if c in df.columns]
-    return df[principais + [c for c in df.columns if c not in principais]]
+    return df

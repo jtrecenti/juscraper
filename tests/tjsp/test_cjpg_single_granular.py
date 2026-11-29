@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from juscraper.courts._esaj.cjpg_parse import cjpg_parse_single
+from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_single
 
 _TESTS = Path(__file__).parents[1]
 _SAMPLES = _TESTS / "tjsp" / "samples" / "cjpg"
@@ -147,7 +147,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
 def test_ausencia_de_resultados(tmp_path, html):
     caminho = tmp_path / "vazio.html"
     caminho.write_text(html, encoding="utf-8")
-    pd.testing.assert_frame_equal(cjpg_parse_single(caminho), pd.DataFrame())
+    pd.testing.assert_frame_equal(cjpg_parse_single(caminho), pd.DataFrame(columns=_COLUNAS))
 
 
 def test_rotulo_sem_separador_continua_rejeitado(tmp_path):
