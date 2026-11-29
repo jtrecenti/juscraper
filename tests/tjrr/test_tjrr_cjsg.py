@@ -1,47 +1,17 @@
-"""Integration tests for the TJRR scraper.
-
-As buscas que os testes só leem são feitas uma vez por módulo, nas fixtures:
-a página 1 de ``"direito"`` pelo ``cjsg`` e as páginas 1 e 2 pelo
-``cjsg_download``. Cada teste com filtro ou ``paginas`` próprio faz a sua.
-"""
+"""Integration tests for the TJRR scraper."""
 import pandas as pd
 import pytest
 
-import juscraper as jus
 from juscraper.courts.tjrr.client import TJRRScraper
-
-
-@pytest.fixture(scope="module")
-def scraper() -> TJRRScraper:
-    return jus.scraper("tjrr")
-
-
-@pytest.fixture(scope="module")
-def pagina_1(scraper: TJRRScraper) -> pd.DataFrame:
-    """Primeira página de ``"direito"`` pelo ``cjsg``."""
-    return scraper.cjsg("direito", paginas=1)
-
-
-@pytest.fixture(scope="module")
-def paginas_1_e_2(scraper: TJRRScraper) -> pd.DataFrame:
-    """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download`` + ``cjsg_parse``."""
-    brutos = scraper.cjsg_download("direito", paginas=range(1, 3))
-    return scraper.cjsg_parse(brutos)
+from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.mark.integration
-class TestCJSGTJRR:
+class TestCJSGTJRR(CJSGComum):
     """Tests for cjsg of TJRR."""
 
-    def test_busca_simples(self, pagina_1):
-        """Simple search returns results."""
-        assert isinstance(pagina_1, pd.DataFrame)
-        assert len(pagina_1) > 0
-
-    def test_colunas_esperadas(self, pagina_1):
-        """Result contains minimum expected columns."""
-        colunas_minimas = {"processo", "ementa", "relator"}
-        assert colunas_minimas.issubset(set(pagina_1.columns))
+    raspador = TJRRScraper
+    colunas_minimas = ("processo", "ementa", "relator")
 
     def test_paginacao(self, pagina_1, paginas_1_e_2):
         """Pagination brings *new* results from page 2, not a re-fetch of page 1.
@@ -52,7 +22,7 @@ class TestCJSGTJRR:
         layer-2 bug (the backend ignored ``_first`` when the AJAX POST omitted
         the full results-form context); now fixed in ``_paginate``.
         """
-        assert len(paginas_1_e_2) > len(pagina_1)
+        super().test_paginacao(pagina_1, paginas_1_e_2)
         novos = set(paginas_1_e_2["processo"]) - set(pagina_1["processo"])
         assert novos, "página 2 não trouxe processos novos (paginação presa)"
 
@@ -66,22 +36,12 @@ class TestCJSGTJRR:
         assert "dataTablePesquisa2" in brutos[0]
         assert len(scraper.cjsg_parse(brutos)) == 20
 
-    def test_download_e_parse(self, paginas_1_e_2):
-        """cjsg_download + cjsg_parse returns a DataFrame with results."""
-        assert isinstance(paginas_1_e_2, pd.DataFrame)
-        assert len(paginas_1_e_2) > 0
-
-    def test_paginas_int(self, scraper: TJRRScraper, paginas_1_e_2):
-        """paginas=2 is equivalent to range(1, 3) (here, from cjsg_download)."""
-        df_int = scraper.cjsg("direito", paginas=2)
-        assert len(df_int) == len(paginas_1_e_2)
-
     @pytest.mark.usefixtures("pagina_1")
     def test_segunda_busca_na_mesma_instancia_respeita_os_filtros(self, scraper: TJRRScraper):
         """A segunda busca não devolve os resultados da primeira.
 
         Com o ``JSESSIONID`` da busca anterior, o portal ignorava a busca nova
-        e repetia os resultados antigos, sem aviso. A instância do módulo já
+        e repetia os resultados antigos, sem aviso. A instância da classe já
         buscou antes, no mínimo a página 1 de ``"direito"`` sem filtro de
         data, que traz julgamentos fora do intervalo pedido aqui.
         """

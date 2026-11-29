@@ -16,7 +16,7 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
-from ...core.parse_utils import coerce_date_columns
+from ...core.parse_utils import coerce_br_date_columns
 from ...utils.cnj import format_cnj
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
@@ -156,6 +156,6 @@ def cjsg_parse_manager(resultados_brutos: list[str]) -> pd.DataFrame:
         registros.extend(_parse_item(item, base) for item in soup.select(SELETOR_DOCUMENTO))
 
     df = pd.DataFrame(registros, columns=COLUNAS_PRINCIPAIS)
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
     return df

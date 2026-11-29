@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 import pandas as pd
 import requests
@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
-from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
+from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
 from ...utils.pagination import (
     Contagem,
     ContagemComTeto,
@@ -241,15 +241,13 @@ class ComunicaCNJScraper(HTTPScraper):
     def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
         """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
         return BuscaComTeto(
+            **leitores_json(_RESPOSTA),
             tribunal=_TETO.tribunal,
             rotulo=_TETO.rotulo,
             teto=_TETO.teto,
             por_pagina=inp.itens_por_pagina,
             piso=PISO_DATA_DISPONIBILIZACAO,
             buscar=lambda inicio, fim, pagina: self._buscar(inp, pagina, inicio, fim),
-            contar_resultados=_RESPOSTA.n_resultados,
-            itens=_RESPOSTA.lista,
-            chave=_RESPOSTA.chave_de,
             parse=_comunicacoes,
             sleep_time=self.sleep_time,
             contagem_para_no_teto=True,
@@ -261,12 +259,11 @@ class ComunicaCNJScraper(HTTPScraper):
         def _buscar(pagina: int) -> object:
             return self._buscar(inp, pagina, *_datas(inp))
 
-        def _contagem(dados: object) -> Contagem:
+        def _contagem(dados: object) -> Contagem[int]:
             contagem = _RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
-            total = cast(int, contagem.n_resultados)  # sem a contagem, ``contagem`` já levantou
             if self.verbose:
-                logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, contagem.n_pags)
-            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, total, contagem.n_pags)
+                logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
+            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
             return contagem
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.

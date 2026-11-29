@@ -3,8 +3,8 @@ from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, recusar_alem_do_teto
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
 from .parse import cjsg_parse_manager
@@ -125,12 +125,8 @@ def cjsg_download_manager(
             janela de data) não traz ``total``, ou quando uma página dentro do total vem sem a lista
             ``hits``, sem decisão ou com as decisões de outra.
     """
-    def _contagem(first: dict) -> Contagem:
-        return _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJPB")
-
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
-    teto = MAX_RESULTS // RESULTS_PER_PAGE
-    recusar_alem_do_teto(paginas, teto, tribunal="TJPB")
+    recusar_alem_do_teto(paginas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPB")
     xsrf_token = fetch_csrf_token(request_fn)
     headers = {
         "X-Requested-With": "XMLHttpRequest",
@@ -148,31 +144,16 @@ def cjsg_download_manager(
         )
         return exigir_json(resp, dict)
 
-    if paginas is None and auto_chunk:
-        busca: BuscaComTeto[dict] = BuscaComTeto(
-            tribunal="TJPB",
-            rotulo="data_julgamento",
-            teto=MAX_RESULTS,
-            por_pagina=RESULTS_PER_PAGE,
-            piso=PISO_DATA_JULGAMENTO,
-            buscar=lambda inicio, fim, pagina: _get_page(pagina, dt_inicio=inicio or "", dt_fim=fim or ""),
-            contar_resultados=_RESPOSTA.n_resultados,
-            itens=_RESPOSTA.lista,
-            chave=_RESPOSTA.chave_de,
-            parse=cjsg_parse_manager,
-            sleep_time=sleep_time,
-        )
-        return baixar_dividindo_por_data(busca, kwargs.get("dt_inicio") or None, kwargs.get("dt_fim") or None)
-
-    return baixar_paginas_pedidas(
-        paginas,
-        _get_page,
-        _contagem,
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(_RESPOSTA),
         tribunal="TJPB",
-        ler_parcial=cjsg_parse_manager,
+        rotulo="data_julgamento",
+        teto=MAX_RESULTS,
+        por_pagina=RESULTS_PER_PAGE,
+        piso=PISO_DATA_JULGAMENTO,
+        buscar=lambda inicio, fim, pagina: _get_page(pagina, dt_inicio=inicio or "", dt_fim=fim or ""),
+        parse=cjsg_parse_manager,
         sleep_time=sleep_time,
-        teto=teto,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
-        itens="decisões",
+        nome_dos_itens="decisões",
     )
+    return baixar_com_teto(busca, paginas, kwargs.get("dt_inicio"), kwargs.get("dt_fim"), auto_chunk=auto_chunk)

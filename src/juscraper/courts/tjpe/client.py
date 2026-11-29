@@ -379,7 +379,8 @@ class TJPEScraper(HTTPScraper):
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado"; o resultado sai vazio. Com a pesquisa fora do ar,
-                o portal responde assim a qualquer termo.
+                o portal responde assim a qualquer termo, às vezes só num tipo
+                de decisão (as monocráticas, com os acórdãos respondendo).
 
         Returns:
             Uma linha por decisão. Colunas canônicas:

@@ -5,7 +5,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 
 from juscraper.core.avisos import avisar
-from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
+from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 from juscraper.utils.cnj import format_cnj
 
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
@@ -103,7 +103,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             "indica se veio da tabela de acórdãos ou da de decisões monocráticas."
         )
 
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
     cols_principais = [c for c in _COLUNAS if c in df.columns]
     cols_restantes = [c for c in df.columns if c not in _COLUNAS]
