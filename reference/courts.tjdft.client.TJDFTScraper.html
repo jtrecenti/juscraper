@@ -197,7 +197,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjdft.client.TJDFTScraper.cjsg_parse">cjsg_parse</a></td>
-<td>Converte os registros brutos da API em linhas, uma por registro.</td>
+<td>Converte os registros brutos da API no DataFrame de <a href="../reference/courts.tjdft.client.TJDFTScraper.html#juscraper.courts.tjdft.client.TJDFTScraper.cjsg"><code>cjsg</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjdft.client.TJDFTScraper.cpopg">cpopg</a></td>
@@ -413,8 +413,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjdft.client.TJDFTScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjdft.client.TJDFTScraper.cjsg_parse">cjsg_parse</h3>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.tjdft.client.TJDFTScraper.cjsg_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Converte os registros brutos da API em linhas, uma por registro.</p>
-<p>As colunas saem como em <a href="../reference/courts.tjdft.client.TJDFTScraper.html#juscraper.courts.tjdft.client.TJDFTScraper.cjsg"><code>cjsg</code></a>, mas as datas ficam no texto ISO da API: quem as converte é <a href="../reference/courts.tjdft.client.TJDFTScraper.html#juscraper.courts.tjdft.client.TJDFTScraper.cjsg"><code>cjsg</code></a>.</p>
+<p>Converte os registros brutos da API no DataFrame de <a href="../reference/courts.tjdft.client.TJDFTScraper.html#juscraper.courts.tjdft.client.TJDFTScraper.cjsg"><code>cjsg</code></a>.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -449,8 +448,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code>[<code>dict</code>]</td>
-<td>Uma linha por registro, como dicionário.</td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>O mesmo DataFrame de <a href="../reference/courts.tjdft.client.TJDFTScraper.html#juscraper.courts.tjdft.client.TJDFTScraper.cjsg"><code>cjsg</code></a>, uma linha por registro, com as colunas e as datas descritas lá.</td>
 </tr>
 </tbody>
 </table>
