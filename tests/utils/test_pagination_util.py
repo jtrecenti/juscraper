@@ -431,7 +431,7 @@ def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
         lambda _first: Contagem(n_pags=n_pags, n_resultados=None),
         tribunal="TJXX",
         ler_parcial=ler_parcial,
-        **kwargs,
+        **{"sleep_time": 0, **kwargs},
     )
 
 
@@ -483,6 +483,7 @@ class TestTeto:
                 lambda _first: Contagem(n_pags=5, n_resultados=None),
                 tribunal="TJXX",
                 ler_parcial=pd.DataFrame,
+                sleep_time=0,
                 teto=3,
             )
         assert pedidas == []
