@@ -174,7 +174,6 @@ def cjsg_download_manager(
         tribunal="TJRS",
         sleep_time=sleep_time,
         ler_parcial=cjsg_parse_manager,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="ementas",
     )

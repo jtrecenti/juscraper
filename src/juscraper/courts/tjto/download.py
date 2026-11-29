@@ -1,7 +1,6 @@
 """
 Downloads raw pages from the TJTO jurisprudence search.
 """
-import functools
 import re
 from typing import Any
 
@@ -48,18 +47,13 @@ _RESULTADOS = PaginaEsperada(
 )
 
 
-# ``n_itens`` e ``chaves`` leem a mesma página em seguida: um parse só para os dois.
-_ids_da_pagina = functools.lru_cache(maxsize=1)(ids_dos_documentos)
+def _documentos(html: str) -> tuple[int, tuple[str, ...]] | None:
+    """Documentos da página e o ``data-id`` de cada um; ``None`` se ela não é a lista.
 
-
-def _n_documentos(html: str) -> int | None:
-    """Documentos da página: ``0`` no aviso de nenhum documento, ``None`` se ela não é a lista."""
-    ids = _ids_da_pagina(html)
-    return None if ids is None else len(ids)
-
-
-def _ids(html: str) -> tuple[str, ...]:
-    return _ids_da_pagina(html) or ()
+    O aviso de nenhum documento conta ``0``. Um parse só para a contagem e os ids.
+    """
+    ids = ids_dos_documentos(html)
+    return None if ids is None else (len(ids), ids)
 
 
 _NUM_ABA_RE = re.compile(r"\(([\d.]+)\)")
@@ -212,8 +206,7 @@ def cjsg_download_manager(
         sleep_time=sleep_time,
         ler_parcial=cjsg_parse_manager,
         mensagem_parcial=_mensagem_parcial,
-        n_itens=_n_documentos,
-        chaves=_ids,
+        itens_da_pagina=_documentos,
         itens="documentos",
     )
 

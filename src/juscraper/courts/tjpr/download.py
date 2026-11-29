@@ -72,14 +72,10 @@ _RESULTADOS = PaginaEsperada(
 )
 
 
-def _linhas(html: str) -> list[tuple[str, str]]:
-    """``(fonte, id)`` de cada linha da página, do TJ e da Corte IDH."""
-    return _LINHA_RE.findall(html)
-
-
-def _n_linhas(html: str) -> int:
-    """As linhas de uma página de resultados, do TJ e da Corte IDH."""
-    return len(_linhas(html))
+def _linhas(html: str) -> tuple[int, list[tuple[str, str]]]:
+    """As linhas de uma página de resultados, do TJ e da Corte IDH, e o ``(fonte, id)`` de cada uma."""
+    linhas = _LINHA_RE.findall(html)
+    return len(linhas), linhas
 
 
 def populate_session(request_fn: RequestFn, home_url: str) -> None:
@@ -244,7 +240,7 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
         resultados_por_pagina=RESULTS_PER_PAGE,
         totais_links=_last_page_links(soup, pagina),
         tribunal="TJPR",
-        n_linhas=_n_linhas(html),
+        n_linhas=_linhas(html)[0],
     )
 
 
@@ -303,8 +299,7 @@ def cjsg_download(
         sleep_time=sleep_time,
         ler_parcial=ler_parcial,
         mensagem_parcial=_mensagem_parcial,
-        n_itens=_n_linhas,
-        chaves=_linhas,
+        itens_da_pagina=_linhas,
         itens="linhas",
     )
 

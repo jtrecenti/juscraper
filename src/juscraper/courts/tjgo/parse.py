@@ -41,9 +41,10 @@ def n_resultados(html: str) -> int | None:
     return len(_RESULT_OPEN_RE.findall(html))
 
 
-def ids_dos_arquivos(html: str) -> list[str]:
-    """O id do arquivo (``abrirArquivo``) de cada resultado da página."""
-    return _ID_ARQUIVO_RE.findall(html)
+def resultados_da_pagina(html: str) -> tuple[int, list[str]] | None:
+    """Blocos de resultado da página (:func:`n_resultados`) e o id do arquivo (``abrirArquivo``) de cada um."""
+    n_itens = n_resultados(html)
+    return None if n_itens is None else (n_itens, _ID_ARQUIVO_RE.findall(html))
 
 
 def _split_blocks(html: str) -> list:

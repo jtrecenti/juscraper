@@ -600,8 +600,8 @@ def cjsg_download_manager(
         return page.text
 
     # A página 1 é a resposta do POST, que abre a busca; ela vai ao laço comum
-    # em ``pagina_1`` e só entra no retorno se foi pedida. Sem ``n_itens``, o
-    # laço não confere: a conferência da busca é a de ``buscar``.
+    # em ``pagina_1`` e só entra no retorno se foi pedida. Sem ``itens_da_pagina``,
+    # o laço não confere: a conferência da busca é a de ``buscar``.
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,
         buscar,

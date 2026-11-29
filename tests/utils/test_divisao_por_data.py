@@ -402,8 +402,9 @@ def test_leitores_json_leem_contagem_itens_e_chave_nos_caminhos_da_resposta():
         sleep_time=0.0,
     )
     assert busca.contar_resultados(pagina) == 7
-    assert busca.chaves(pagina) == ["a", "b"]
+    assert busca.itens_da_pagina(pagina) == (2, ["a", "b"])
     assert busca.n_itens({"erro": 1}) is None
+    assert busca.itens_da_pagina({"erro": 1}) is None
 
 
 def test_baixar_com_teto_com_paginas_vai_pelo_laco_comum_sem_dividir():
