@@ -168,14 +168,14 @@ def test_codigos_dos_links_le_href_relativo_e_absoluto():
         "/cpopg/show.do?localPesquisa.cdLocal=346&processo.codigo=1A0001&processo.foro=346",
         "https://esaj.tjsp.jus.br/cposg/show.do?processo.codigo=RI0002",
     ]
-    assert codigos_dos_links(hrefs, "TJSP", "cpopg search.do") == ["1A0001", "RI0002"]
+    assert codigos_dos_links(hrefs, CNJ, "TJSP", "cpopg search.do") == ["1A0001", "RI0002"]
 
 
 @pytest.mark.parametrize("href", ["/cposg/show.do?processo.codigo=", "/cposg/show.do?outro=1", "#"])
 def test_codigos_dos_links_recusa_link_sem_codigo(href):
     """O cpopg e o cposg recusam o link sem código do mesmo jeito (#846)."""
-    with pytest.raises(PaginaInesperadaError, match="sem o código") as erro:
-        codigos_dos_links(["/cposg/show.do?processo.codigo=A1", href], "TJAC", "cposg search.do", "https://x/")
+    with pytest.raises(PaginaInesperadaError, match=f"busca de {CNJ} listou processos, mas sem o código") as erro:
+        codigos_dos_links(["/cposg/show.do?processo.codigo=A1", href], CNJ, "TJAC", "cposg search.do", "https://x/")
     assert (erro.value.tribunal, erro.value.etapa, erro.value.url) == ("TJAC", "cposg search.do", "https://x/")
 
 

@@ -12,6 +12,7 @@ import requests
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
+from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, avisar_falhas
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
@@ -27,6 +28,10 @@ logger = logging.getLogger('juscraper.cpopg_download')
 
 class _InvalidProcessCodeError(ValueError):
     """Erro de validação de identificador recebido do CPOPG."""
+
+
+class _LinkSemCodigoError(PaginaInesperadaError):
+    """Link da busca sem ``processo.codigo``; como o código inválido, não muda com nova tentativa."""
 
 
 # Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas em
@@ -278,16 +283,16 @@ def cpopg_download_html_single(
                     "fornecido para extrair links do HTML."
                 )
             links = get_links_callback(r)
-            codigos_processo = _extrair_codigos_processo(links, r.url)
+            codigos_processo = _extrair_codigos_processo(links, id_clean, r.url)
             _salvar_resultados_html(
                 r, links, id_clean, path, session, u_base, codigos_processo,
                 baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
             )
             break
-        except _InvalidProcessCodeError:
-            # O código inválido veio da resposta do tribunal e não muda com
-            # nova tentativa; sai antes do except genérico, que capturaria o
-            # ValueError e repetiria a busca quatro vezes à toa.
+        except (_InvalidProcessCodeError, _LinkSemCodigoError):
+            # O código inválido ou ausente veio da resposta do tribunal e não
+            # muda com nova tentativa; sai antes do except genérico, que
+            # capturaria o ValueError e repetiria a busca quatro vezes à toa.
             raise
         except _ConsultaBloqueadaError as e:
             ultimo_erro = e
@@ -335,14 +340,17 @@ def _ja_baixado(path: str, baixar_movimentacoes, download_pecas) -> bool:
     return bool(salvos) and not _incompleto(salvos, baixar_movimentacoes, download_pecas)
 
 
-def _extrair_codigos_processo(links: list[str], url: str) -> list[str]:
+def _extrair_codigos_processo(links: list[str], id_clean: str, url: str) -> list[str]:
     """Extrai e valida códigos para uso nos nomes dos arquivos.
 
     O link sem código levanta ``PaginaInesperadaError`` (:func:`codigos_dos_links`),
-    que o retry de :func:`cpopg_download_html_single` trata como a página fora
-    do formato: refaz a busca.
+    como no cposg, e o código impróprio para nome de arquivo, ``ValueError``.
+    Nenhum dos dois repete a busca.
     """
-    codigos = codigos_dos_links(links, "TJSP", "cpopg search.do", url)
+    try:
+        codigos = codigos_dos_links(links, id_clean, "TJSP", "cpopg search.do", url)
+    except PaginaInesperadaError as exc:
+        raise _LinkSemCodigoError(str(exc), tribunal=exc.tribunal, etapa=exc.etapa, url=exc.url) from exc
     try:
         return [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
     except ValueError as exc:

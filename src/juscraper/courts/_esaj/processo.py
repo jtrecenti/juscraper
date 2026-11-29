@@ -103,10 +103,12 @@ def busca_sem_informacoes(soup: BeautifulSoup) -> bool:
 
 def listagem_de_processos(soup: BeautifulSoup) -> Tag | None:
     """``#listagemDeProcessos``, o bloco da busca que lista processos; ``None`` fora dela."""
-    return soup.select_one("#listagemDeProcessos")
+    return soup.select_one("div#listagemDeProcessos")
 
 
-def codigos_dos_links(hrefs: Iterable[str], tribunal: str, etapa: str, url: str | None = None) -> list[str]:
+def codigos_dos_links(
+    hrefs: Iterable[str], cnj: str, tribunal: str, etapa: str, url: str | None = None
+) -> list[str]:
     """``processo.codigo`` de cada link de ``show.do`` que a busca do eSAJ devolve.
 
     Serve à listagem (``a.linkProcesso`` do cposg, links de ``show.do`` do
@@ -115,6 +117,7 @@ def codigos_dos_links(hrefs: Iterable[str], tribunal: str, etapa: str, url: str 
 
     Args:
         hrefs: O ``href`` de cada link, absoluto ou relativo.
+        cnj: Número buscado, para a mensagem.
         tribunal: Sigla do tribunal, para a mensagem.
         etapa: O pedido que trouxe os links (``"cposg search.do"``).
         url: Endereço da resposta, quando conhecido.
@@ -129,7 +132,8 @@ def codigos_dos_links(hrefs: Iterable[str], tribunal: str, etapa: str, url: str 
         codigo = (parse_qs(urlparse(href).query).get("processo.codigo") or [""])[0]
         if not codigo:
             raise PaginaInesperadaError(
-                f"{tribunal} {etapa}: a busca listou processos, mas sem o código (processo.codigo) do link {href!r}.",
+                f"{tribunal} {etapa}: a busca de {cnj} listou processos, mas sem o código "
+                f"(processo.codigo) do link {href!r}.",
                 tribunal=tribunal,
                 etapa=etapa,
                 url=url,
@@ -192,7 +196,7 @@ def processos_da_busca(
     soup = BeautifulSoup(resposta.text, "html.parser")
     if busca_sem_informacoes(soup):
         return None
-    codigos = _codigos_da_busca(soup, tribunal, resposta.url)
+    codigos = _codigos_da_busca(soup, cnj, tribunal, resposta.url)
     esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
     if codigos is None and esperada.reconhece(resposta.text):
         return [_processo_aberto_pela_busca(resposta, cnj, tribunal)]
@@ -215,7 +219,7 @@ def _erro_da_busca(tribunal: str, problema: str, url: str) -> PaginaInesperadaEr
     return PaginaInesperadaError(mensagem, tribunal=tribunal, etapa=_ETAPA_DA_BUSCA, url=url)
 
 
-def _codigos_da_busca(soup: BeautifulSoup, tribunal: str, url: str) -> list[str] | None:
+def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) -> list[str] | None:
     """Códigos da listagem ou do modal de incidentes; ``None`` fora dos dois.
 
     O incidente sem valor sai ``""``; o link da listagem sem código levanta em
@@ -223,7 +227,7 @@ def _codigos_da_busca(soup: BeautifulSoup, tribunal: str, url: str) -> list[str]
     """
     if listagem_de_processos(soup) is not None:
         hrefs = (str(link.get("href") or "") for link in soup.select("a.linkProcesso"))
-        return codigos_dos_links(hrefs, tribunal, _ETAPA_DA_BUSCA, url)
+        return codigos_dos_links(hrefs, cnj, tribunal, _ETAPA_DA_BUSCA, url)
     if soup.select_one("#modalIncidentes") is not None:
         return [str(entrada.get("value") or "") for entrada in soup.select("input#processoSelecionado")]
     return None
