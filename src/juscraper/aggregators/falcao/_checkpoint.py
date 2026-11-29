@@ -23,7 +23,7 @@ from typing import cast
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
-from .parse import eh_pagina_de_documentos, parse_total
+from .parse import RESPOSTA
 
 MANIFESTO = "manifest.json"
 
@@ -101,7 +101,7 @@ def _pagina_concluida(arquivo: Path) -> dict | None:
         dados = json.loads(arquivo.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return cast(dict, dados) if eh_pagina_de_documentos(dados) and parse_total(dados) is not None else None
+    return cast(dict, dados) if RESPOSTA.tem_lista(dados) and RESPOSTA.n_resultados(dados) is not None else None
 
 
 def apagar_paginas(diretorio: Path, colecao: str) -> None:

@@ -36,14 +36,18 @@ from ...core.parse_utils import corpo_json, tabela
 
 # Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
 from ...utils import divisao_por_data
-from ...utils.divisao_por_data import BuscaComTeto, RespostaInesperadaDaDivisaoError, baixar_dividindo_por_data
+from ...utils.divisao_por_data import (
+    BuscaComTeto,
+    RespostaInesperadaDaDivisaoError,
+    baixar_dividindo_por_data,
+    leitores_json,
+)
 from ...utils.pagination import (
     ConferenciaDePaginas,
     ContagemComTeto,
     PaginaEsperada,
     Paginas,
     avisar_contagem_no_teto,
-    contagem_pelos_resultados,
     exigir_pagina,
     paginas_no_intervalo,
     paginas_unicas,
@@ -66,15 +70,7 @@ from .download import (
     identidade_da_busca,
     verificar_resposta,
 )
-from .parse import (
-    COLUNAS_GARANTIDAS,
-    chave_do_documento,
-    chaves_dos_documentos,
-    data_juntada,
-    eh_pagina_de_documentos,
-    parse_documentos,
-    parse_total,
-)
+from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
 from .schemas import COLECOES, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
@@ -95,7 +91,7 @@ _ORDEM_DE_COLETA = "menos_recente"
 _PESQUISA = PaginaEsperada(
     "Falcao",
     "pesquisa",
-    eh_pagina_de_documentos,
+    RESPOSTA.tem_lista,
     descricao="uma página da busca (JSON com 'documentos')",
     motivo="o backend devolveu outro objeto, como um envelope de erro, ou um corpo que não é JSON",
 )
@@ -636,9 +632,7 @@ class FalcaoScraper(HTTPScraper):
             # O mesmo ``dataInicio`` da busca só com o fim: as janelas cobrem o que ela cobre.
             piso=date.fromisoformat(DATA_INICIO_PISO),
             buscar=buscar,
-            contar_resultados=parse_total,
-            itens=lambda dados: dados["documentos"],  # ``_buscar_pagina`` já exigiu a lista
-            chave=chave_do_documento,
+            **leitores_json(RESPOSTA),
             parse=parse,
             sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida do disco não espera
             contagem_para_no_teto=True,
@@ -834,14 +828,10 @@ class FalcaoScraper(HTTPScraper):
         """``quantidadeTotal`` e as páginas alcançáveis até o teto; a contagem ausente levanta.
 
         A contagem que falta ou não é inteiro vai como ``None`` para
-        :func:`contagem_pelos_resultados`, que levanta ``PaginaInesperadaError``.
+        :func:`~juscraper.utils.pagination.contagem_pelos_resultados` (por ``RESPOSTA.contagem``), que levanta
+        ``PaginaInesperadaError``.
         """
-        contagem = contagem_pelos_resultados(
-            parse_total(dados),
-            resultados_por_pagina=tamanho_pagina,
-            tribunal="Falcao",
-            n_linhas=len(dados["documentos"]),
-        )
+        contagem = RESPOSTA.contagem(dados, resultados_por_pagina=tamanho_pagina, tribunal="Falcao")
         total = contagem.n_resultados
         # As páginas da contagem não valem: o portal só alcança os ``_MAX_RESULTADOS`` primeiros resultados.
         return total, FalcaoScraper._total_paginas(total, tamanho_pagina)
@@ -935,7 +925,7 @@ def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao
 
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:
     """Confere a página dentro do total: traz documento e não repete outra desta coleta."""
-    conferencia.conferir(pagina, len(dados["documentos"]), chaves=chaves_dos_documentos(dados))
+    conferencia.conferir_itens(pagina, RESPOSTA.itens_da_pagina(dados))
 
 
 def _validar_data(valor: object, nome: str) -> None:

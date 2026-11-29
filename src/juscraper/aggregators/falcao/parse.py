@@ -16,7 +16,7 @@ from datetime import date
 from typing import Any
 
 from ...core.parse_utils import html_para_texto, ler_data_br, normalizar_texto
-from ...utils.pagination import contagem_json
+from ...utils.pagination import RespostaJson
 
 logger = logging.getLogger(__name__)
 
@@ -65,24 +65,8 @@ _ORGAOS_OJ: dict[str, str] = {
 }
 
 
-def parse_total(data: dict[str, Any]) -> int | None:
-    """Le ``quantidadeTotal`` do envelope JSON.
-
-    Devolve ``None`` quando a chave falta ou nao e inteiro >= 0
-    (:func:`~juscraper.utils.pagination.contagem_json`): o client o passa a
-    :func:`~juscraper.utils.pagination.contagem_pelos_resultados`, que levanta
-    ``PaginaInesperadaError`` em vez de estimar o total.
-    """
-    return contagem_json(data, "quantidadeTotal")
-
-
-def eh_pagina_de_documentos(data: object) -> bool:
-    """Diz se a resposta é uma página da busca: objeto JSON com a lista ``documentos``."""
-    return isinstance(data, dict) and isinstance(data.get("documentos"), list)
-
-
-def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
-    """Um resumo (``blake2b``) de cada documento da página, para conferir que ela não repete outra.
+def chave_do_documento(doc: dict[str, Any]) -> str:
+    """Um resumo (``blake2b``) do documento serializado, para conferir que a página não repete outra.
 
     As coleções não têm um identificador comum (``idDocumentoAcordao``,
     ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro,
@@ -90,12 +74,13 @@ def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
     documentos, campo a campo. O resumo, e não o texto, fica na conferência
     durante a coleta inteira.
     """
-    return [chave_do_documento(doc) for doc in data["documentos"]]
-
-
-def chave_do_documento(doc: dict[str, Any]) -> str:
-    """O resumo (``blake2b``) de um documento serializado (ver :func:`chaves_dos_documentos`)."""
     return hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
+
+
+#: Onde a resposta da busca traz o total (``quantidadeTotal``), os documentos e a chave de cada um. A contagem
+#: ausente ou que não é inteiro >= 0 vale ``None``, e :func:`~juscraper.utils.pagination.contagem_pelos_resultados`
+#: levanta ``PaginaInesperadaError`` em vez de estimar o total.
+RESPOSTA = RespostaJson(("quantidadeTotal",), ("documentos",), chave_do_documento)
 
 
 def data_juntada(doc: dict[str, Any]) -> date | None:

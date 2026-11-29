@@ -21,6 +21,13 @@ regra:
   positiva vira busca vazia. O mypy já exige ``n_resultados`` na
   :class:`~juscraper.utils.pagination.Contagem`; o gate pega o ``None``
   escrito, que só vale para o portal que não publica o total.
+* **Resposta JSON lida à mão.** O portal JSON declara a ``RespostaJson`` e
+  lê contagem, itens e chaves só por ela (CONTRIBUTING > Seleção de páginas >
+  **Definição de pronto da paginação**): ``contagem_json`` e ``itens_json`` chamados no
+  raspador, e o leitor em ``lambda`` passado a ``BuscaComTeto`` (``itens``,
+  ``contar_resultados``, ``chave``) ou a ``baixar_paginas_pedidas``
+  (``itens_da_pagina``), são a leitura à mão que deixa a contagem e a
+  conferência lerem caminhos diferentes.
 
 Os achados de hoje ficam em ``EXCECOES``, com quantos são e o motivo; cada
 sessão de adoção retira os seus. Exceção com número de achados diferente
@@ -36,7 +43,9 @@ entra em ``EXCECOES``. O gate de ``itens_da_pagina`` vê só a chamada pelo nome
 literal (``itens_da_pagina=lambda _: (1, ())`` passa); laço próprio usa
 ``ConferenciaDePaginas`` e fica fora. O gate de ``n_resultados`` vê só o
 ``None`` literal na chamada pelo nome ``Contagem`` (a variável que vale
-``None`` passa, como o ``total`` do TJGO na busca vazia).
+``None`` passa, como o ``total`` do TJGO na busca vazia). O gate de leitura
+JSON vê só as duas funções e o ``lambda`` escrito na chamada: o índice à mão
+(``dados["hits"]["hits"]``) numa função com nome passa.
 O que o AST não vê é coberto pelo gate de comportamento
 (``test_conferencia_de_paginas_comportamento.py``), que roda a contagem ou o
 download de cada raspador sobre um sample real sem a contagem.
@@ -88,6 +97,23 @@ EXCECOES_N_RESULTADOS = {
         "distingue dela",
     ),
 }
+
+
+EXCECOES_LEITURA_JSON = {
+    "courts/tjro/download.py": (
+        2,
+        "a contagem vem em duas formas (o inteiro ou o objeto do Elasticsearch 7, hits.total.value), lidas por "
+        "_total; itens e chave saem da RespostaJson",
+    ),
+    "courts/trf3/download.py": (
+        2,
+        "size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "
+        "contagem nem a lista de itens; essas saem da RespostaJson",
+    ),
+}
+
+#: Os leitores que, passados como ``lambda``, são a resposta lida à mão.
+_LEITORES = {"BuscaComTeto": ("itens", "contar_resultados", "chave"), "baixar_paginas_pedidas": ("itens_da_pagina",)}
 
 
 def _zero_ou_um(no: ast.AST | None) -> bool:
@@ -172,6 +198,22 @@ def contagem_sem_resultados(codigo: str) -> list[int]:
     )
 
 
+def _leitura_a_mao(chamada: ast.Call) -> int:
+    """Quantas leituras à mão a chamada faz: 1 para ``contagem_json``/``itens_json``; os leitores em ``lambda``."""
+    nome = getattr(chamada.func, "id", None) or getattr(chamada.func, "attr", None) or ""
+    if nome in ("contagem_json", "itens_json"):
+        return 1
+    return sum(
+        isinstance(valor, ast.Lambda) for leitor in _LEITORES.get(nome, ()) for valor in _argumentos(chamada, leitor)
+    )
+
+
+def leitura_json_a_mao(codigo: str) -> list[int]:
+    """Linhas de ``contagem_json``/``itens_json`` e dos leitores em ``lambda`` de :data:`_LEITORES`, uma por leitura."""
+    chamadas = (no for no in ast.walk(ast.parse(codigo)) if isinstance(no, ast.Call))
+    return sorted(chamada.lineno for chamada in chamadas for _ in range(_leitura_a_mao(chamada)))
+
+
 def _achados(regra) -> dict[str, list]:
     achados = {}
     for pasta in PASTAS:
@@ -218,6 +260,33 @@ def test_contagem_com_n_resultados():
         "o portal que não publica o total, em EXCECOES_N_RESULTADOS com o motivo. "
         f"Divergências: {divergencias}"
     )
+
+
+def test_portal_json_le_pela_resposta():
+    divergencias = _divergencias(_achados(leitura_json_a_mao), EXCECOES_LEITURA_JSON)
+    assert not divergencias, (
+        "Resposta JSON lida à mão: declare _RESPOSTA = RespostaJson(caminho_da_contagem, caminho_dos_itens, chave) "
+        "e leia por ela (_RESPOSTA.contagem, _RESPOSTA.itens_da_pagina, BuscaComTeto(**leitores_json(_RESPOSTA)), "
+        "_RESPOSTA.lista na PaginaEsperada). Caso que ela não cobre vai para EXCECOES_LEITURA_JSON com o motivo. "
+        f"Divergências: {divergencias}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("codigo", "esperado"),
+    [
+        ("n = contagem_json(d, 'total')\n", [1]),
+        ("n = pagination.itens_json(d, 'docs')\n", [1]),
+        ("b = BuscaComTeto(itens=lambda r: r['hits'], chave=lambda i: i['id'])\n", [1, 1]),
+        ("b = BuscaComTeto(**leitores_json(_RESPOSTA), parse=lambda b: b)\n", []),
+        ("b = BuscaComTeto(contar_resultados=_total, itens=_RESPOSTA.lista)\n", []),
+        ("baixar_paginas_pedidas(p, b, c, itens_da_pagina=lambda d: (1, ()))\n", [1]),
+        ("baixar_paginas_pedidas(p, b, lambda d: c, itens_da_pagina=_RESPOSTA.itens_da_pagina)\n", []),
+        ("n = _RESPOSTA.n_resultados(d)\n", []),
+    ],
+)
+def test_leitura_json_a_mao(codigo, esperado):
+    assert leitura_json_a_mao(codigo) == esperado
 
 
 @pytest.mark.parametrize(

@@ -378,9 +378,7 @@ def _anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
 
 def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, pagina: int, conteudo: _Pagina) -> None:
     """Confere uma página da janela pelos itens e pelas chaves deles."""
-    lidos = busca.itens_da_pagina(conteudo)
-    n_itens, chaves = (None, ()) if lidos is None else lidos
-    conferencia.conferir(pagina, n_itens, chaves=chaves)
+    conferencia.conferir_itens(pagina, busca.itens_da_pagina(conteudo))
 
 
 def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: _Janela, primeira: _Pagina) -> None:
