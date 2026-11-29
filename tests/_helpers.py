@@ -24,7 +24,7 @@ from requests import PreparedRequest
 from responses import matchers
 
 from juscraper import _SCRAPERS
-from juscraper.courts._esaj.acordao import parse_cursor
+from juscraper.courts._esaj.processo import parse_cursor
 
 _SAMPLES_ROOT = Path(__file__).parent
 

@@ -32,7 +32,7 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
-from juscraper.courts._esaj.acordao import paginas_movimentacoes
+from juscraper.courts._esaj.processo import paginas_movimentacoes
 from juscraper.courts.tjsp.cpopg_parse import _split_party_cell
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
@@ -402,7 +402,7 @@ def capture_cposg_html(cnj: str) -> None:
     if cd_movimentacoes:
         paginas = paginas_movimentacoes(
             lambda url, **kw: session.get(url, timeout=60, **kw),
-            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cnj, cd_movimentacoes.group(1), tribunal="TJSP",
+            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cd_movimentacoes.group(1), "TJSP",
         )
         for numero, pagina in enumerate(paginas, start=1):
             dump(dest / f"movimentacoes_pagina_{numero}.html", pagina.encode("utf-8"))
