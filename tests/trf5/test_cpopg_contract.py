@@ -473,3 +473,70 @@ def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
     assert df.iloc[0]["motivo_falha"] is None
     assert len(df.iloc[0]["movimentacoes"]) == 24
     assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
+
+
+def _buscas(*samples: str) -> None:
+    """O formulário (em toda sessão) e as buscas, na ordem, cada uma com ``search_<sample>.html``."""
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
+    )
+    for sample in samples:
+        responses.add(responses.POST, LIST_URL, body=load_sample("trf5", f"cpopg/search_{sample}.html"))
+
+
+CNJS = ["00584573120254058000"] * 4
+
+
+@responses.activate
+def test_cpopg_encerra_o_lote_quando_a_sessao_renovada_volta_expirada_duas_vezes_seguidas() -> None:
+    """Depois de 2 renovações seguidas que voltam expiradas, os CNJs restantes saem sem pedido.
+
+    Antes, cada CNJ do lote custava dois formulários e duas buscas, e saía
+    ``resposta_inesperada`` do mesmo jeito.
+    """
+    _buscas("sessao_expirada")
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJS)
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada"] * 4
+    # O 2º CNJ vai direto à busca, na sessão aberta pela renovação do 1º.
+    assert _pedidos() == ["formulario", "busca", "formulario", "busca", "busca", "formulario", "busca"]
+
+
+@responses.activate
+def test_cpopg_renovacao_que_da_certo_zera_a_conta() -> None:
+    """Entre duas renovações que falham, uma que dá certo recomeça a conta, e o lote segue."""
+    _buscas(
+        "sessao_expirada", "sessao_expirada",  # CNJ 1: a renovação falha (1)
+        "sessao_expirada", "one_result",  # CNJ 2: a renovação dá certo (0)
+        "sessao_expirada", "sessao_expirada",  # CNJ 3: falha (1)
+        "sessao_expirada", "sessao_expirada",  # CNJ 4: falha (2), sem CNJ depois
+    )
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJS)
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada", None, "resposta_inesperada", "resposta_inesperada"]
+    assert _pedidos().count("busca") == 8
+
+
+@responses.activate
+def test_cpopg_sem_teto_de_renovacoes_consulta_todos_os_cnjs() -> None:
+    """``max_renovacoes_falhas_seguidas=None`` não encerra o lote."""
+    _buscas("sessao_expirada")
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0, max_renovacoes_falhas_seguidas=None).cpopg(CNJS)
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada"] * 4
+    assert _pedidos() == ["formulario", "busca"] * 2 + ["busca", "formulario", "busca"] * 3
+
+
+@pytest.mark.parametrize(("valor", "erro"), [(0, ValueError), ("2", TypeError), (2.0, TypeError), (True, TypeError)])
+def test_max_renovacoes_falhas_seguidas_invalido(valor: object, erro: type[Exception]) -> None:
+    with pytest.raises(erro, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("trf5", max_renovacoes_falhas_seguidas=valor)

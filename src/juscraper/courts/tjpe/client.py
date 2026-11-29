@@ -9,6 +9,7 @@ from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
+from juscraper.core.base import exigir_inteiro_positivo
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
@@ -31,8 +32,31 @@ class TJPEScraper(HTTPScraper):
         "cpopg": TJPEConsultaPublicaScraper.perfis_http["cpopg"],
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+        max_renovacoes_falhas_seguidas: int | None = 2,
+    ):
+        """Configura o raspador.
+
+        Args:
+            sleep_time: Pausa entre requisições, em segundos.
+            politica: Ajustes dos perfis HTTP ``cjsg`` e ``cpopg``.
+            max_renovacoes_falhas_seguidas: No ``cpopg``, renovações seguidas
+                da sessão do PJe que voltam expiradas e encerram o lote; os
+                CNJs restantes saem ``resposta_inesperada``, sem nova
+                consulta. ``None`` não encerra. Ver
+                :class:`juscraper.courts._trf.base.TRFConsultaScraper`.
+
+        Raises:
+            TypeError: ``max_renovacoes_falhas_seguidas`` não é ``int`` nem ``None``.
+            ValueError: ``max_renovacoes_falhas_seguidas`` menor que 1.
+        """
+        exigir_inteiro_positivo("max_renovacoes_falhas_seguidas", max_renovacoes_falhas_seguidas, aceita_none=True)
         super().__init__("TJPE", sleep_time=sleep_time, politica=politica)
+        self._max_renovacoes_falhas_seguidas = max_renovacoes_falhas_seguidas
         self._consulta_publica: TJPEConsultaPublicaScraper | None = None
         self._politica_cpopg = (
             {"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None
@@ -42,7 +66,9 @@ class TJPEScraper(HTTPScraper):
         # Sessão própria e criada na primeira consulta: o cjsg roda em outro
         # host, sem WAF, e não precisa dos cabeçalhos de navegador do PJe.
         if self._consulta_publica is None:
-            self._consulta_publica = TJPEConsultaPublicaScraper(politica=self._politica_cpopg)
+            self._consulta_publica = TJPEConsultaPublicaScraper(
+                politica=self._politica_cpopg, max_renovacoes_falhas_seguidas=self._max_renovacoes_falhas_seguidas
+            )
         return self._consulta_publica
 
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None]:

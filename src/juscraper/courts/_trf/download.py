@@ -29,11 +29,11 @@ Cada resposta é conferida como a página esperada antes de ser lida
 HTTP 200 também o que não é a página pedida: com a sessão expirada, a busca e
 as páginas do paginador voltam como um redirecionamento Ajax para
 ``login.seam``; com o token ``ca`` vencido, o detalhe volta com "Acesso
-negado!" e a peça é redirecionada ao formulário de busca. Sem a conferência,
-a busca viraria processo ausente, o detalhe uma linha vazia e a peça um
-arquivo com o formulário. O redirecionamento para o login levanta
-:class:`SessaoExpiradaError`, para que o raspador renove a sessão e tente o
-CNJ de novo.
+negado!" e a peça passa pelo ``login.seam`` e é redirecionada ao formulário
+de busca. Sem a conferência, a busca viraria processo ausente, o detalhe uma
+linha vazia e a peça um arquivo com o formulário. O redirecionamento para o
+login levanta :class:`SessaoExpiradaError`, para que o raspador renove a
+sessão e tente de novo.
 """
 # pylint: disable=protected-access
 from __future__ import annotations
@@ -145,7 +145,8 @@ DETALHE = PaginaEsperada(
 PECA = PaginaEsperada(
     "",
     "peça",
-    # Com o token ``ca`` vencido, o PJe redireciona a peça para o formulário de busca.
+    # Com a sessão expirada ou o token ``ca`` de outra sessão, o PJe redireciona
+    # a peça para o formulário de busca, passando pelo ``login.seam``.
     lambda resp: urlparse(resp.url).path.endswith(DOC_HTML_PATH),
     "o visualizador da peça",
     "o PJe redirecionou a peça para outra página (token ca vencido ou de outra sessão)",
@@ -158,12 +159,16 @@ conferência: :func:`conferir` a preenche.
 
 
 class SessaoExpiradaError(PaginaInesperadaError):
-    """A busca ou uma página do paginador voltou como o redirecionamento Ajax para o login.
+    """A resposta redireciona para o login: a sessão do PJe expirou.
 
-    O PJe responde assim, com HTTP 200, quando a sessão expirou.
+    A busca e as páginas do paginador voltam com HTTP 200 e o
+    redirecionamento Ajax para o ``login.seam``; a peça é redirecionada pelo
+    ``login.seam`` até o formulário de busca, o que acontece também com o
+    token ``ca`` de outra sessão (visto no TRF5 em 28/11/2026).
     :class:`~juscraper.courts._trf.base.TRFConsultaScraper` renova a sessão
-    (novo ``GET`` do formulário) e tenta o CNJ uma vez mais; se voltar de
-    novo, o CNJ sai ``resposta_inesperada``, como toda
+    (novo ``GET`` do formulário) e tenta o CNJ, ou as peças que faltam, uma
+    vez mais; se voltar de novo, o CNJ sai ``resposta_inesperada`` e a peça
+    vai para ``pecas_falhas``, como toda
     :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
     """
 
@@ -175,16 +180,15 @@ def conferir(
 
     Raises:
         SessaoExpiradaError: A resposta é o redirecionamento Ajax para o
-            ``login.seam``.
+            ``login.seam`` ou, na peça, passou por ele.
         PaginaInesperadaError: A resposta não é ``esperada`` por outro motivo.
     """
     esperada = esperada._replace(tribunal=tribunal)
     try:
         return exigir_pagina(resposta, esperada, pagina=pagina, url=url)
     except PaginaInesperadaError:
-        # Só a resposta reprovada é examinada; a peça chega como ``Response``
-        # e nunca é o redirecionamento Ajax.
-        if not (isinstance(resposta, str) and _REDIRECIONA_AO_LOGIN_RE.search(resposta)):
+        # Só a resposta reprovada é examinada.
+        if not _redireciona_ao_login(resposta):
             raise
     raise SessaoExpiradaError(
         f"{tribunal} {esperada.etapa}: a resposta{f' de {url}' if url else ''} redireciona para o login "
@@ -194,6 +198,17 @@ def conferir(
         pagina=pagina,
         url=url,
     )
+
+
+def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
+    """Se a resposta é o redirecionamento Ajax para o ``login.seam`` ou, já seguida, passou por ele.
+
+    A peça chega como ``Response`` depois dos redirecionamentos HTTP:
+    ``documentoSemLoginHTML.seam`` → ``login.seam?cid=...`` → ``listView.seam``.
+    """
+    if isinstance(resposta, str):
+        return _REDIRECIONA_AO_LOGIN_RE.search(resposta) is not None
+    return any(urlparse(r.headers.get("Location", "")).path.endswith("/login.seam") for r in resposta.history)
 
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:
@@ -595,7 +610,8 @@ def fetch_documento(
     inline via the PJe ProseMirror viewer — images are inline as ``data:`` URLs,
     so the returned payload is self-contained and can be persisted as a single
     ``.html`` file. Conferida como :data:`PECA`: a resposta redirecionada para
-    outra página levanta :class:`PaginaInesperadaError`.
+    outra página levanta :class:`PaginaInesperadaError`, e
+    :class:`SessaoExpiradaError` quando o redirecionamento passou pelo login.
     """
     url = base_url + DOC_HTML_PATH
     resp = scraper._request_with_retry(

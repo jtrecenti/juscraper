@@ -824,7 +824,13 @@ the documents that failed; a failed document does not change the process's
 `motivo_falha`. In TRF1, TRF5 and TJPE, an error writing a document to disk
 (disk full, no permission) stops that process's documents: it and the ones
 not yet requested go to `pecas_falhas`, the row keeps the detail with
-`motivo_falha` `resposta_inesperada`, and the batch goes on.
+`motivo_falha` `resposta_inesperada`, and the batch goes on. When the PJe
+session expires in the middle of a process's documents, the session is renewed
+once per process and the remaining documents are requested in the new one.
+In the TRF1, TRF5 and TJPE `cpopg`, renewed sessions that come back expired
+`max_renovacoes_falhas_seguidas` times in a row (constructor argument, default
+2, `None` turns it off) end the batch: the following rows get
+`resposta_inesperada` without a request.
 
 Methods whose unit of work has no row to carry the reason (a page, a date
 window, an alias) raise `juscraper.core.exceptions.ColetaParcialError`

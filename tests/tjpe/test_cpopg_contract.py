@@ -448,3 +448,23 @@ def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
 
     with pytest.raises(RuntimeError, match=r"^TJPE: could not locate"):
         extract_form_field_ids("<html></html>", tribunal="TJPE")
+
+
+@responses.activate
+def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
+    """``max_renovacoes_falhas_seguidas`` do ``TJPEScraper`` vale para a consulta pública que ele cria."""
+    mocker.patch("juscraper.courts._trf.base.time.sleep")
+    _form()
+    _busca("cpopg/search_sessao_expirada.html")
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("tjpe", max_renovacoes_falhas_seguidas=1).cpopg([CNJ, OUTRO_CNJ])
+
+    assert list(df["motivo_falha"]) == ["resposta_inesperada"] * 2
+    # A renovação do 1º CNJ volta expirada e encerra o lote: o 2º não é pedido.
+    assert [c.request.method for c in responses.calls] == ["GET", "POST", "GET", "POST"]
+
+
+def test_teto_de_renovacoes_invalido_levanta_no_construtor():
+    with pytest.raises(ValueError, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("tjpe", max_renovacoes_falhas_seguidas=0)

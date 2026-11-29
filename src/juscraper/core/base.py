@@ -10,6 +10,7 @@ import threading
 from abc import ABC
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
+from numbers import Integral
 from pathlib import Path
 from typing import Any, ClassVar, ParamSpec, TypeVar, cast
 
@@ -151,6 +152,20 @@ def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], di
     if kwargs:
         nomes = ", ".join(repr(nome) for nome in kwargs)
         raise TypeError(f"{classe.__name__}() não aceita o(s) argumento(s) {nomes}.{dica}")
+
+
+def exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
+    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
+
+    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
+    """
+    if aceita_none and valor is None:
+        return
+    esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
+    if isinstance(valor, bool) or not isinstance(valor, Integral):
+        raise TypeError(esperado)
+    if valor < 1:
+        raise ValueError(esperado)
 
 
 def mensagem_de_kwargs_inesperados(metodo: str, nomes: list[str]) -> str:
