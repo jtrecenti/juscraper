@@ -19,7 +19,7 @@ import pytest
 from juscraper.aggregators.falcao.parse import data_juntada
 from juscraper.core.parse_utils import FORMATO_DATA_BR, coerce_br_date_columns, ler_data_br
 from juscraper.utils.params import to_iso_date
-from tests._ast_do_pacote import arquivos_do_pacote, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo
 
 
 @pytest.mark.parametrize(
@@ -96,13 +96,14 @@ def test_coerce_br_date_columns_df_vazio():
     [
         ("24/09/2025", "2025-09-24"),
         ("2025-09-24", "2025-09-24"),
-        ("1/2/2024", "1/2/2024"),  # antes saía "2024-2-1"
+        ("1/2/2024", "2024-02-01"),  # antes saía "2024-2-1"
+        (date(2024, 2, 1), "2024-02-01"),  # antes levantava AttributeError
         ("31/02/2024", "31/02/2024"),  # antes saía "2024-02-31"
         (None, None),
         ("", ""),
     ],
 )
-def test_to_iso_date_converte_so_dd_mm_aaaa_estrito(entrada, esperado):
+def test_to_iso_date_converte_a_entrada_do_usuario(entrada, esperado):
     assert to_iso_date(entrada) == esperado
 
 
@@ -121,7 +122,6 @@ def test_data_juntada_do_falcao_usa_a_regra_estrita(doc, esperado):
 
 # (arquivo, escopo) que podem ler ``DD/MM/AAAA`` sem ``ler_data_br``.
 PERMITIDOS = {
-    ("core/parse_utils.py", "coerce_br_date_columns"),
     # Entrada do usuário, tolerante de propósito (aceita "1/2/2024"); sai no formato do backend.
     ("utils/params.py", "<módulo>"),
 }
@@ -155,8 +155,8 @@ def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]
 def test_data_br_do_portal_so_por_ler_data_br():
     violacoes = [
         f"src/juscraper/{caminho}:{no.lineno} em {escopo}"
-        for arquivo, caminho in arquivos_do_pacote()
-        for escopo, no, _ in nos_com_escopo(ast.parse(arquivo.read_text(encoding="utf-8")))
+        for caminho, arvore in arvores_do_pacote().items()
+        for escopo, no, _ in nos_com_escopo(arvore)
         if _le_data_br_solta(no) and (caminho, escopo) not in PERMITIDOS
     ]
     assert violacoes == [], (

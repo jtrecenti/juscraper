@@ -208,7 +208,7 @@ FORMATO_DATA_BR = "%d/%m/%Y"
 _DATA_BR_RE = re.compile(
     r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})"
     r"(?:\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?)?",
-    re.ASCII,  # ``\d`` só de 0 a 9, como o ``pd.to_datetime`` de ``coerce_br_date_columns``
+    re.ASCII,  # ``\d`` só de 0 a 9: "２４/０９/２０２５" fica de fora
 )
 
 
@@ -243,17 +243,11 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
     if achado is None or (achado["hora"] is not None and not com_hora):
         return None
     try:
-        time(int(achado["hora"] or 0), int(achado["minuto"] or 0), int(achado["segundo"] or 0))
+        if achado["hora"] is not None:
+            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
         return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
     except ValueError:
         return None
-
-
-def _texto_data_br(valor: object) -> object:
-    """A data em ``DD/MM/AAAA`` estrito para o ``pd.to_datetime``; ``None`` no texto fora do formato."""
-    if not isinstance(valor, str):
-        return valor
-    return valor.strip() if ler_data_br(valor) is not None else None
 
 
 def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
@@ -271,13 +265,10 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     Returns:
         O próprio ``df``.
     """
-    if df.empty:
-        return df
     for col in cols:
         if col in df.columns:
-            texto = df[col].map(_texto_data_br)
-            df[col] = pd.to_datetime(texto, format=FORMATO_DATA_BR, errors="coerce").dt.date
-    return df
+            df[col] = df[col].map(ler_data_br)
+    return coerce_date_columns(df, cols)
 
 
 @overload

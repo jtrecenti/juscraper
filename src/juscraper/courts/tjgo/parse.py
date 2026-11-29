@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import re
-from datetime import date
-from typing import Any
 
 import pandas as pd
 
@@ -29,10 +27,6 @@ _ID_ARQUIVO_RE = re.compile(
 _DATA_RE = re.compile(
     r"(?:Publicado|Julgado) em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?"
 )
-
-
-def _parse_date(raw: Any) -> date | None:
-    return ler_data_br(raw, com_hora=True)
 
 
 def n_resultados(html: str) -> int | None:
@@ -111,7 +105,7 @@ def _parse_block(block: str) -> dict:
         "serventia": serventia,
         "relator": relator,
         "tipo_ato": tipo,
-        "data_publicacao": _parse_date(data_raw),
+        "data_publicacao": ler_data_br(data_raw, com_hora=True),
         "texto": texto,
     }
 

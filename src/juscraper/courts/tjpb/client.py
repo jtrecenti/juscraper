@@ -23,8 +23,7 @@ def _to_date(value, fallback: date) -> date:
     input is ``None``, empty, or unparseable — used to keep ``DataFrame.between``
     open on one side when the user only supplied ``inicio`` or ``fim``.
     """
-    data = ler_data_br(coerce_brazilian_date(value, FORMATO_DATA_BR))
-    return fallback if data is None else data
+    return ler_data_br(coerce_brazilian_date(value, FORMATO_DATA_BR)) or fallback
 
 
 def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio, raw_fim) -> pd.DataFrame:

@@ -12,7 +12,7 @@ from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
-from ..core.parse_utils import juntar_tabelas, ler_data_br
+from ..core.parse_utils import juntar_tabelas
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -217,6 +217,9 @@ def normalize_datas(**kwargs) -> dict[str, Any]:
     return _materialize_normalized_dates(sources)
 
 
+_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
+
+
 def to_br_date(date_str: str | None) -> str | None:
     """Convert ``YYYY-MM-DD`` to ``DD/MM/YYYY``. Passthrough for other formats/None.
 
@@ -231,14 +234,14 @@ def to_br_date(date_str: str | None) -> str | None:
     return date_str
 
 
-def to_iso_date(date_str: str | None) -> str | None:
-    """Convert ``DD/MM/YYYY`` to ``YYYY-MM-DD``. Passthrough for other formats/None.
+def to_iso_date(date_str: _Data) -> _Data | str:
+    """Convert a user-supplied date to ``YYYY-MM-DD``; passthrough for None and unparseable input.
 
     Counterpart to :func:`to_br_date` — used by scrapers whose backends speak
-    JSON/GraphQL and expect ISO-8601 dates (TJBA, some PJe APIs).
+    JSON/GraphQL and expect ISO-8601 dates (TJBA, some PJe APIs). Accepts the
+    same inputs as :func:`coerce_brazilian_date`.
     """
-    data = ler_data_br(date_str)
-    return date_str if data is None else data.isoformat()
+    return coerce_brazilian_date(date_str, "%Y-%m-%d")
 
 
 # Date input formats accepted by ``coerce_brazilian_date``. Order matters:
@@ -252,7 +255,6 @@ _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
     "%Y-%m-%d",
     "%Y/%m/%d",
 )
-_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
 _Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
 _Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.

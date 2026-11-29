@@ -32,7 +32,7 @@ from ...utils.pagination import (
     exigir_pagina,
     menor_pagina,
 )
-from ...utils.params import coerce_brazilian_date, normalize_paginas, raise_on_extra_kwargs, validate_intervalo_datas
+from ...utils.params import normalize_paginas, raise_on_extra_kwargs, to_iso_date, validate_intervalo_datas
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import ler_resposta, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ
@@ -189,11 +189,12 @@ class ComunicaCNJScraper(HTTPScraper):
             e a fonte da verdade dos filtros aceitos.
         """
         _exigir_pesquisa_ou_numero(pesquisa, kwargs.get("numero_processo"))
-        # Aceita os formatos de ``coerce_brazilian_date`` (``DD/MM/AAAA``,
-        # ``date``...) por conveniência, mas a API espera ISO ``AAAA-MM-DD``.
+        # Aceita ``DD/MM/YYYY`` na entrada por conveniencia, mas a API
+        # espera ISO ``YYYY-MM-DD``. ``to_iso_date`` e idempotente para
+        # strings ja em ISO.
         for nome in ("data_disponibilizacao_inicio", "data_disponibilizacao_fim"):
             if kwargs.get(nome) is not None:
-                kwargs[nome] = coerce_brazilian_date(kwargs[nome], "%Y-%m-%d")
+                kwargs[nome] = to_iso_date(kwargs[nome])
 
         try:
             inp = InputListarComunicacoesComunicaCNJ(

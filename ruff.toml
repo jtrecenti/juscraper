@@ -44,7 +44,6 @@ extend = "pyproject.toml"
 "src/juscraper/courts/tjes/download.py" = ["ANN001", "FBT002", "PLR0913"]
 "src/juscraper/courts/tjgo/client.py" = ["ANN001", "ANN003", "ANN204", "D107", "PLR0913"]
 "src/juscraper/courts/tjgo/download.py" = ["D417", "PLR0913"]
-"src/juscraper/courts/tjgo/parse.py" = ["ANN401"]
 "src/juscraper/courts/tjmg/client.py" = ["ANN001", "ANN003", "PLR0913"]
 "src/juscraper/courts/tjmg/cposg_download.py" = ["ANN001"]
 "src/juscraper/courts/tjmg/download.py" = ["PLC0415", "PLR0913"]
