@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 import requests
@@ -277,7 +277,7 @@ class TJPRScraper(HTTPScraper):
         )
         return self.cjsg_parse(brutos, pesquisa_resolved, incluir_corte_idh=incluir_corte_idh)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJPR.
 
         Raises:
@@ -285,7 +285,7 @@ class TJPRScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJPR.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPR.
 
         Raises:

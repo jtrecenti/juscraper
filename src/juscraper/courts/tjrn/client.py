@@ -1,7 +1,7 @@
 """Scraper for the Tribunal de Justica do Rio Grande do Norte (TJRN)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -14,7 +14,7 @@ from .parse import cjsg_parse_manager
 from .schemas import Decisoes, Grau, InputCJSGTJRN, Jurisdicoes, Sistema
 
 
-def _to_tjrn_date(date_str):
+def _to_tjrn_date(date_str: str | None) -> str:
     """Convert BR or ISO dates to TJRN's DD-MM-YYYY format.
 
     The UI at jurisprudencia.tjrn.jus.br sends ``dt_inicio``/``dt_fim`` as
@@ -54,7 +54,7 @@ class TJRNScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJRN.
 
         Raises:
@@ -62,7 +62,7 @@ class TJRNScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRN.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJRN.
 
         Raises:

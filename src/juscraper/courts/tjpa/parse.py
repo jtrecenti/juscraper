@@ -6,14 +6,14 @@ import pandas as pd
 from juscraper.core.parse_utils import coerce_date_columns
 
 
-def _extract_nested(value, key="nome"):
+def _extract_nested(value: object, key: str = "nome") -> object:
     """Extract a value from a nested dict, or return the value as-is."""
     if isinstance(value, dict):
         return value.get(key)
     return value
 
 
-def _extract_assuntos(assuntos):
+def _extract_assuntos(assuntos: object) -> object:
     """Extract assunto names from the list of assunto dicts."""
     if not assuntos:
         return None

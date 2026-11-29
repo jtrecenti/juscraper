@@ -24,6 +24,7 @@ import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
 
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
@@ -477,6 +478,32 @@ def respostas_do_cpopg(
         warnings.filterwarnings("error", category=UserWarning)
         (html,) = scraper.cpopg_download(cnj)
     return html, [r for r in respostas if r.ok and not r.is_redirect and not descartar(r)]
+
+
+def resposta_recusada(
+    session: requests.Session,
+    rotulo: str,
+    chamar: Callable[[], object],
+    erro: type[PaginaInesperadaError] = PaginaInesperadaError,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> bytes:
+    """Os bytes da resposta HTTP 200 que ``chamar`` recebe na ``session``, que o raspador precisa recusar com ``erro``.
+
+    ``rotulo`` (``"[trf5] busca sem sessão"``) abre a mensagem quando o
+    raspador aceita a resposta ou quando ela não é uma só com HTTP 200; o que
+    ``descartar`` apontar (o desafio do WAF, no TJPE) fica de fora da conta.
+    """
+    with respostas_da_sessao(session) as respostas:
+        try:
+            chamar()
+        except erro:
+            pass
+        else:
+            raise RuntimeError(f"{rotulo}: o raspador aceitou a resposta, que devia ser recusada")
+    respostas = [r for r in respostas if not descartar(r)]
+    if len(respostas) != 1 or respostas[0].status_code != 200:
+        raise RuntimeError(f"{rotulo}: esperava uma resposta HTTP 200, veio {[r.status_code for r in respostas]}")
+    return respostas[0].content
 
 
 def rotas(respostas: list[requests.Response]) -> list[str]:

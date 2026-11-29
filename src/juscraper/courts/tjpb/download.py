@@ -115,7 +115,7 @@ def cjsg_download_manager(
         "X-XSRF-TOKEN": xsrf_token,
     }
 
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(pesquisa, page=pagina_1based, **kwargs)
         resp = request_fn(
             "POST",

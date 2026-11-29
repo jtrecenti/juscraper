@@ -153,6 +153,28 @@ def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter):
 
 
 @responses.activate
+def test_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf(tjpe, obter):
+    """A busca que volta como o redirecionamento para o login refaz o formulário e mantém o ``aws-waf-token``.
+
+    A renovação não apaga os cookies: sem o do WAF, o desafio voltaria e o
+    Playwright seria lançado de novo a cada sessão expirada.
+    """
+    _desafio()
+    _form()
+    _busca("cpopg/search_sessao_expirada.html")
+    _busca()
+    _detalhe()
+
+    df = tjpe.cpopg(CNJ)
+
+    assert df.iloc[0]["motivo_falha"] is None
+    assert df.iloc[0]["processo"] == CNJ_FORMATADO
+    obter.assert_called_once()
+    assert [c.request.method for c in responses.calls] == ["GET", "GET", "POST", "GET", "POST", "GET"]
+    assert responses.calls[3].request.headers["Cookie"] == f"{WAF_COOKIE}=token-novo"
+
+
+@responses.activate
 def test_desafio_no_meio_da_conversa_repete_o_mesmo_post(tjpe, obter):
     _form()
     _desafio(responses.POST)

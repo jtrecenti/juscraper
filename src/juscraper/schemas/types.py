@@ -37,7 +37,7 @@ from pydantic import BeforeValidator, Field
 from ..utils.pagination import Paginas
 
 
-def _coerce_id_filtro(value):
+def _coerce_id_filtro(value: object) -> str | None:
     """Coage ``int | str | list[int | str] | None`` para ``str | None``.
 
     Lista vazia vira ``None`` (semanticamente equivalente a "sem filtro"); lista
@@ -74,7 +74,7 @@ def _reject_bool(value: object) -> object:
     return value
 
 
-def _coerce_id_filtro_unico(value):
+def _coerce_id_filtro_unico(value: object) -> str | None:
     """Igual a :func:`_coerce_id_filtro` mas rejeita ``list``/``tuple``.
 
     Usado em campos single-value do backend (ex.: ``cdComarca``), onde aceitar
