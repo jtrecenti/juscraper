@@ -1,6 +1,4 @@
 """Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
-from datetime import datetime
-
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
@@ -11,7 +9,7 @@ from juscraper.utils.pagination import (
     contagem_json,
     contagem_pelos_resultados,
 )
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_parse_manager
 
@@ -26,7 +24,7 @@ MAX_RESULTS = 10_000
 # ``data_julgamento_inicio``: o mesmo piso que a biblioteca dá à busca que só
 # informa a data final. Medido em 16/11/2026: em "dano moral", os 123.585
 # resultados têm data de julgamento entre 1990 e o dia da medição.
-PISO_DATA_JULGAMENTO = datetime.strptime(OPEN_ENDED_DATE_FLOOR, "%d/%m/%Y").date()  # noqa: DTZ007 - data sem hora
+PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 
 def build_cjsg_payload(

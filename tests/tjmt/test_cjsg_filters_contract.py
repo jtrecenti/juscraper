@@ -21,7 +21,7 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         tamanho_pagina=5,
         tipo_consulta="Acordao",
         data_publicacao_inicio="2024-01-01",
-        data_publicacao_fim="2024-03-31T23:59:59",
+        data_publicacao_fim="2024-03-31T23:59:59.9999999",
         relator="Relator Teste",
         orgao_julgador="Camara Teste",
         tipo_processo="Cível",
@@ -79,7 +79,7 @@ def test_cjsg_classe_vai_como_fq_tipo_processo(mocker):
         "cjsg/filtro_classe.json",
         tamanho_pagina=2,
         data_publicacao_inicio="2025-03-10",
-        data_publicacao_fim="2025-03-10T23:59:59",
+        data_publicacao_fim="2025-03-10T23:59:59.9999999",
         classe="APELACAO CIVEL",
     )
 
@@ -222,7 +222,7 @@ def test_cjsg_data_publicacao_eh_suportada(mocker):
         1,
         "cjsg/no_results.json",
         data_publicacao_inicio="2024-01-01",
-        data_publicacao_fim="2024-03-31T23:59:59",
+        data_publicacao_fim="2024-03-31T23:59:59.9999999",
     )
 
     dataframe = jus.scraper("tjmt").cjsg(

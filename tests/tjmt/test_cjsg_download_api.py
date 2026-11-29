@@ -334,7 +334,7 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
         "thesaurus": "false",
         "exibirArquivados": "true",
         "periodoDataDe": "2024-07-19",
-        "periodoDataAte": "2024-07-19T23:59:59",
+        "periodoDataAte": "2024-07-19T23:59:59.9999999",
         "fqRelator": "JOAO D'AVILA-SILVA",
         "fqOrgaoJulgador": "CAMARA CIVEL",
         "tipoProcesso": "2",
@@ -364,7 +364,7 @@ def test_public_download_propagates_publication_date_and_filters(mocker):
     assert params["fqOrgaoJulgador"] == "PRIMEIRA CAMARA"
     assert params["tipoProcesso"] == "1"
     assert params["periodoDataDe"] == "2024-07-19"
-    assert params["periodoDataAte"] == "2024-07-19T23:59:59"
+    assert params["periodoDataAte"] == "2024-07-19T23:59:59.9999999"
 
 
 def test_reuses_api_config_across_downloads_on_same_scraper(mocker):
@@ -487,11 +487,11 @@ def test_public_rejects_numeric_filter_ids_before_network(filter_name, mocker):
     ("start", "end", "expected"),
     [
         ("2024-07-19", None, {"periodoDataDe": "2024-07-19"}),
-        (None, "2024-07-19", {"periodoDataAte": "2024-07-19T23:59:59"}),
+        (None, "2024-07-19", {"periodoDataAte": "2024-07-19T23:59:59.9999999"}),
         (
             "19/07/2024",
             "20/07/2024",
-            {"periodoDataDe": "2024-07-19", "periodoDataAte": "2024-07-20T23:59:59"},
+            {"periodoDataDe": "2024-07-19", "periodoDataAte": "2024-07-20T23:59:59.9999999"},
         ),
     ],
 )
@@ -597,7 +597,7 @@ def _api_calls(request: _RequestRecorder) -> list[tuple[str, str, dict]]:
 
 
 def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
-    """Com mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
+    """Com ``auto_chunk=False`` e mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
     mocker.patch("time.sleep")
     request = _RequestRecorder(_paginas(100, acordaos=176269))
 
@@ -605,6 +605,7 @@ def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
         pages = cjsg_download(
             "dano moral",
             paginas=None,
+            auto_chunk=False,
             quantidade_por_pagina=100,
             request_fn=request,
             session=requests.Session(),

@@ -107,7 +107,7 @@ BUSCAS = {
 }
 MODULOS_COM_TETO = {"tjba": tjba_download, "tjpb": tjpb_download, "tjro": tjro_download}
 # TJBA e TJRO dividem por data a busca acima do teto; sem a divisão, param nele, como o TJPB.
-SEM_DIVISAO_POR_DATA = {"tjba": {"auto_chunk": False}, "tjro": {"auto_chunk": False}}
+SEM_DIVISAO_POR_DATA = {"tjba": {"auto_chunk": False}, "tjpb": {"auto_chunk": False}, "tjro": {"auto_chunk": False}}
 
 
 def _sample(tribunal: str, nome: str) -> str:
