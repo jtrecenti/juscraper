@@ -24,7 +24,6 @@ import pandas as pd
 import pytest
 import requests
 import responses
-from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
