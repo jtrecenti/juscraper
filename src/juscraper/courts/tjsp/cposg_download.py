@@ -29,7 +29,13 @@ _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</d
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
-def cposg_download_html(id_cnj_list, session, u_base, download_path, sleep_time=0.5) -> dict[str, str]:
+def cposg_download_html(
+    id_cnj_list: str | list,
+    session: requests.Session,
+    u_base: str,
+    download_path: str,
+    sleep_time: float = 0.5,
+) -> dict[str, str]:
     """
     Downloads the HTML of one or more processes from the CPOSG.
 

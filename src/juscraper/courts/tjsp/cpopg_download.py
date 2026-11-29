@@ -4,6 +4,7 @@ Downloads of processes from the TJSP Consulta de Processos Originarios do Primei
 import logging
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urljoin
@@ -85,7 +86,7 @@ def caminho_do_documento(pasta_processo: str | Path, cd_documento: str) -> Path:
     return Path(pasta_processo) / PASTA_DOCUMENTOS / f"{safe_path_component(cd_documento, field='cdDocumento')}.pdf"
 
 
-def validar_download_pecas(baixar_movimentacoes, download_pecas) -> None:
+def validar_download_pecas(*, baixar_movimentacoes: bool, download_pecas: bool) -> None:
     """Recusa ``download_pecas`` onde não há links de documento para seguir."""
     if not download_pecas:
         return
@@ -156,15 +157,15 @@ def _motivo_do_documento(erro: BaseException) -> str:
 
 
 def cpopg_download_html(
-    id_cnj_list,
-    session,
-    u_base,
-    download_path,
-    sleep_time=0.5,
-    get_links_callback=None,
+    id_cnj_list: list,
+    session: requests.Session,
+    u_base: str,
+    download_path: str,
+    sleep_time: float = 0.5,
+    get_links_callback: Callable[[requests.Response], list[str]] | None = None,
     *,
-    baixar_movimentacoes=True,
-    download_pecas=False,
+    baixar_movimentacoes: bool = True,
+    download_pecas: bool = False,
 ) -> dict[str, str]:
     """
     Downloads processes in HTML from the TJSP Consulta de Processos Originários do Primeiro Grau (CPOPG).
@@ -227,15 +228,15 @@ def cpopg_download_html(
 
 
 def cpopg_download_html_single(
-    id_cnj,
-    session,
-    u_base,
-    download_path,
-    sleep_time=0.5,
-    get_links_callback=None,
+    id_cnj: str,
+    session: requests.Session,
+    u_base: str,
+    download_path: str,
+    sleep_time: float = 0.5,
+    get_links_callback: Callable[[requests.Response], list[str]] | None = None,
     *,
-    baixar_movimentacoes=True,
-    pecas=None,
+    baixar_movimentacoes: bool = True,
+    pecas: _PecasPublicas | None = None,
 ) -> str:
     """
     Downloads a process in HTML from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
@@ -253,7 +254,7 @@ def cpopg_download_html_single(
     logger.info("Salvando em %s", path)
     if not Path(path).is_dir():
         Path(path).mkdir(parents=True)
-    if _ja_baixado(path, baixar_movimentacoes, pecas is not None):
+    if _ja_baixado(path, baixar_movimentacoes=baixar_movimentacoes, download_pecas=pecas is not None):
         logger.info("O processo %s ja foi baixado.", id_clean)
         return path
     time.sleep(sleep_time)
@@ -329,7 +330,7 @@ def _esperar_desbloqueio(tentativa: int, sleep_time: float, id_clean: str) -> No
     time.sleep(espera)
 
 
-def _ja_baixado(path: str, baixar_movimentacoes, download_pecas) -> bool:
+def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) -> bool:
     """Indica se a pasta do processo já tem o download completo; ver :func:`_incompleto`."""
     # Os documentos de um processo são gravados juntos no fim
     # (_salvar_resultados_html), então um .html na pasta indica o processo
@@ -337,7 +338,9 @@ def _ja_baixado(path: str, baixar_movimentacoes, download_pecas) -> bool:
     salvos = [
         file for file in Path(path).iterdir() if file.name.endswith('.html') and file.stat().st_size > 0
     ]
-    return bool(salvos) and not _incompleto(salvos, baixar_movimentacoes, download_pecas)
+    return bool(salvos) and not _incompleto(
+        salvos, baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
+    )
 
 
 def _extrair_codigos_processo(links: list[str], id_clean: str, url: str) -> list[str]:
@@ -358,10 +361,16 @@ def _extrair_codigos_processo(links: list[str], id_clean: str, url: str) -> list
 
 
 def _salvar_resultados_html(
-    resposta, links, id_limpo, caminho, sessao, url_base, codigos_processo,
+    resposta: requests.Response,
+    links: list[str],
+    id_limpo: str,
+    caminho: str,
+    sessao: requests.Session,
+    url_base: str,
+    codigos_processo: list[str],
     *,
-    baixar_movimentacoes=True,
-    pecas=None,
+    baixar_movimentacoes: bool = True,
+    pecas: _PecasPublicas | None = None,
 ) -> None:
     """Salva a busca ou os documentos individuais.
 
@@ -441,7 +450,7 @@ def _completar_documento(
     return html
 
 
-def _incompleto(salvos: list[Path], baixar_movimentacoes, download_pecas) -> bool:
+def _incompleto(salvos: list[Path], *, baixar_movimentacoes: bool, download_pecas: bool) -> bool:
     """Processo salvo que o pedido atual manda baixar de novo.
 
     Falta o que foi pedido: as movimentações, ou o PDF de algum documento
@@ -485,7 +494,9 @@ def _incluir_movimentacoes(
     bloco = BeautifulSoup(exigir_pagina(primeira, _PRIMEIRA_PAGINA_DE_MOVIMENTACOES), 'html.parser')
     entrada_cursor = bloco.find('input', id='cursorMovimentacoesPaginado')
     if entrada_cursor is not None:
-        _anexar_paginas_seguintes(bloco, sessao, url_base, codigo_processo, entrada_cursor.get('value'))
+        _anexar_paginas_seguintes(
+            bloco, sessao, url_base, codigo_processo, str(entrada_cursor.get('value') or ''),
+        )
     paginacao = bloco.find('div', id='divLinkMovimentacoesPaginado')
     if paginacao is not None:
         paginacao.decompose()
@@ -496,7 +507,7 @@ def _incluir_movimentacoes(
 
 
 def _anexar_paginas_seguintes(
-    bloco: BeautifulSoup, sessao: requests.Session, url_base: str, codigo_processo: str, cursor,
+    bloco: BeautifulSoup, sessao: requests.Session, url_base: str, codigo_processo: str, cursor: str,
 ) -> None:
     """Segue o cursor e anexa as linhas de cada página em ``tabelaOutrasPaginasMovimentacoes``.
 
@@ -505,7 +516,7 @@ def _anexar_paginas_seguintes(
     cada chamada (#474), e seguir o cursor não terminaria.
     """
     outras_paginas = bloco.find('tbody', id='tabelaOutrasPaginasMovimentacoes')
-    vistos = set()
+    vistos: set[str] = set()
     anterior = [str(linha) for linha in bloco.find_all('tr', class_='containerMovimentacao')]
     while cursor:
         if outras_paginas is None or cursor in vistos:
@@ -531,12 +542,12 @@ def _anexar_paginas_seguintes(
         anterior = atual
         outras_paginas.extend(linhas)
         linha_cursor = pagina.find('tr', id='trCursorMovimentacoes')
-        cursor = linha_cursor.get('data-cursor') if linha_cursor else None
+        cursor = str(linha_cursor.get('data-cursor') or '') if linha_cursor else ''
     if outras_paginas is not None:
         del outras_paginas['style']
 
 
-def _pagina_movimentacoes(sessao: requests.Session, url_base: str, codigo_processo: str, cursor) -> str:
+def _pagina_movimentacoes(sessao: requests.Session, url_base: str, codigo_processo: str, cursor: str | None) -> str:
     """Uma página do carregarMovimentacoesAjax.do; ``cursor=None`` pede a primeira."""
     parametros = {'processo.codigo': codigo_processo}
     if cursor:
