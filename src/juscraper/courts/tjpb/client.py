@@ -15,12 +15,10 @@ from .schemas import IdOrigem, InputCJSGTJPB
 
 
 def _to_date(value, fallback: date) -> date:
-    """Coerce a user-supplied date to ``datetime.date`` for the local post-filter.
+    """A data do usuário como ``date``, para o pós-filtro local, por :func:`ler_data_usuario`.
 
-    Reuses :func:`ler_data_usuario` so all four canonical string formats
-    plus ``date``/``datetime`` are accepted. Returns ``fallback`` when the
-    input is ``None``, empty, or unparseable — used to keep ``DataFrame.between``
-    open on one side when the user only supplied ``inicio`` or ``fim``.
+    Devolve ``fallback`` quando a entrada é ``None``, vazia ou ilegível, para o
+    ``DataFrame.between`` ficar aberto do lado que o usuário não informou.
     """
     return ler_data_usuario(value) or fallback
 

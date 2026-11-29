@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+import pandas as pd
 import pytest
 
 from juscraper.utils.params import (
@@ -172,6 +173,7 @@ def test_normalize_datas_uses_alias_mapping_as_single_source(monkeypatch):
     "01-03-2024",
     "2024-03-01",
     "2024/03/01",
+    " 01/03/2024 ",
     date(2024, 3, 1),
     datetime(2024, 3, 1, 15, 30),
 ])
@@ -182,7 +184,7 @@ def test_ler_data_usuario_aceita_os_formatos_da_entrada(entrada):
     assert type(lida) is date
 
 
-@pytest.mark.parametrize("entrada", [None, "", "abc", "31/02/2024", "2024-03-01T10:00", 20240301])
+@pytest.mark.parametrize("entrada", [None, "", "abc", "31/02/2024", "2024-03-01T10:00", 20240301, pd.NaT])
 def test_ler_data_usuario_devolve_none_fora_dos_formatos(entrada):
     assert ler_data_usuario(entrada) is None
 

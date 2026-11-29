@@ -180,12 +180,23 @@ def test_regra_contra_parser_solto_pega_os_formatos_antigos():
     assert achados == [1, 2, 3, 4, 6]
 
 
+def _nome_chamado(no: ast.AST) -> str | None:
+    if not isinstance(no, ast.Call):
+        return None
+    return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+
+
+_CONVERSORES_DA_ENTRADA = frozenset({"coerce_brazilian_date", "to_br_date", "to_iso_date"})
+
+
 def _le_entrada_pelo_leitor_do_portal(no: ast.AST) -> TypeGuard[ast.Call]:
     """``ler_data_br(coerce_brazilian_date(...))``: a entrada do usuário lida pelo leitor estrito do portal."""
-    if not (isinstance(no, ast.Call) and getattr(no.func, "id", None) == "ler_data_br" and no.args):
-        return False
-    arg = no.args[0]
-    return isinstance(arg, ast.Call) and getattr(arg.func, "id", None) == "coerce_brazilian_date"
+    return (
+        isinstance(no, ast.Call)
+        and _nome_chamado(no) == "ler_data_br"
+        and bool(no.args)
+        and _nome_chamado(no.args[0]) in _CONVERSORES_DA_ENTRADA
+    )
 
 
 def test_data_do_usuario_so_por_ler_data_usuario():
@@ -197,4 +208,10 @@ def test_data_do_usuario_so_por_ler_data_usuario():
         if _le_entrada_pelo_leitor_do_portal(no)
     ]
     assert violacoes == []
-    assert _le_entrada_pelo_leitor_do_portal(ast.parse("ler_data_br(coerce_brazilian_date(v, F))", mode="eval").body)
+    for codigo in (
+        "ler_data_br(coerce_brazilian_date(v, F))",
+        "parse_utils.ler_data_br(params.coerce_brazilian_date(v, F))",
+        "ler_data_br(to_br_date(v))",
+        "ler_data_br(to_iso_date(v))",
+    ):
+        assert _le_entrada_pelo_leitor_do_portal(ast.parse(codigo, mode="eval").body), codigo

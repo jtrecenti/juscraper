@@ -17,11 +17,11 @@ import re
 
 from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo
 
-# Hora no limite (``T00:00``, ``T23:59:59.9999999``), forma compacta do DataJud
-# (``000000``, ``235959``) e arredondamento de data do Elasticsearch (``||/d``).
-_HORA_NO_LIMITE = re.compile(r"T\d{2}:\d{2}|(?:000000|235959)$|\|\|/")
-# Chaves de fim de ``range`` do Elasticsearch.
-_FIM_DE_RANGE = frozenset({"lte", "lt"})
+# Hora no limite (``T00:00``, `` 23:59:59``, ``T23:59:59.9999999``), forma compacta do
+# DataJud (``000000``, ``235959``) e arredondamento de data do Elasticsearch (``||/d``).
+_HORA_NO_LIMITE = re.compile(r"[T ]\d{2}:\d{2}:\d{2}|^T\d{2}:\d{2}|000000|235959|\|\|/")
+# Chaves de ``range`` do Elasticsearch, inclusive o ``to`` da sintaxe antiga (o ``from`` é também a paginação).
+_CHAVES_DE_RANGE = frozenset({"gte", "gt", "lte", "lt", "to"})
 
 # (arquivo, escopo) -> onde está a medição.
 PERMITIDOS = {
@@ -43,14 +43,19 @@ def _docstrings(arvore: ast.Module) -> set[int]:
 
 
 def _monta_limite(no: ast.AST, docstrings: set[int]) -> bool:
-    """Literal com hora de limite fora de docstring, ou ``lte``/``lt`` como chave de dicionário."""
+    """Hora de limite num literal fora de docstring, chave de ``range`` ou ``time.max``/``hour=23``."""
     if isinstance(no, ast.Constant) and isinstance(no.value, str) and id(no) not in docstrings:
         return bool(_HORA_NO_LIMITE.search(no.value))
     if isinstance(no, ast.Dict):
-        return any(isinstance(k, ast.Constant) and k.value in _FIM_DE_RANGE for k in no.keys)
+        return any(isinstance(k, ast.Constant) and k.value in _CHAVES_DE_RANGE for k in no.keys)
     if isinstance(no, ast.Subscript) and isinstance(no.ctx, ast.Store):
-        return isinstance(no.slice, ast.Constant) and no.slice.value in _FIM_DE_RANGE
-    return False
+        return isinstance(no.slice, ast.Constant) and no.slice.value in _CHAVES_DE_RANGE
+    if isinstance(no, ast.keyword):
+        return no.arg == "hour" and getattr(no.value, "value", None) == 23
+    if isinstance(no, ast.Call) and getattr(no.func, "attr", getattr(no.func, "id", None)) in {"dict", "update"}:
+        # ``dict(lte=...)``/``faixa.update(lte=...)``; o ``gt=`` do ``Field`` do pydantic não conta.
+        return any(kw.arg in _CHAVES_DE_RANGE for kw in no.keywords)
+    return isinstance(no, ast.Attribute) and no.attr == "max" and getattr(no.value, "id", None) == "time"
 
 
 def _achados(arvores: dict[str, ast.Module]) -> set[tuple[str, str]]:
@@ -84,5 +89,10 @@ def test_regra_pega_as_formas_de_montar_limite():
         'def e(faixa, d):\n    faixa["lt"] = d\n'
         'def f(d):\n    return d + "||/d"\n'
         'def g(r):\n    """Fim em T23:59:59."""\n    return r["lte"], r["relation"] == "gte", "2024-01-01"\n'
+        'def h(d):\n    return {"range": {"x": {"to": f"{d} 23:59:59"}}}\n'
+        'def i(d):\n    return datetime.combine(d, time.max)\n'
+        'def j(d):\n    return d.replace(hour=23, minute=59)\n'
+        'def k(faixa, d):\n    faixa.update(lte=d)\n'
+        'def m(d):\n    return f"{d}235959Z"\n'
     )
-    assert _achados({"x.py": ast.parse(codigo)}) == {("x.py", nome) for nome in "abcef"}
+    assert _achados({"x.py": ast.parse(codigo)}) == {("x.py", nome) for nome in "abcefhijkm"}

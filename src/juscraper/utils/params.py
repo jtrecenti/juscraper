@@ -222,12 +222,10 @@ _Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida inta
 
 
 def to_br_date(date_str: str | None) -> str | None:
-    """Convert a user-supplied date to ``DD/MM/YYYY``; passthrough for None and unparseable input.
+    """A data do usuário em ``DD/MM/AAAA``, por :func:`coerce_brazilian_date`; ``None`` e o ilegível passam intactos.
 
-    Accepts the same inputs as :func:`coerce_brazilian_date`.
-
-    Most Brazilian court search forms (eSAJ, PJe) reject ISO dates silently and
-    fall back to an unfiltered query, so normalize at the scraper boundary.
+    Formulários como os do eSAJ e do PJe ignoram a data ISO sem avisar e buscam
+    sem filtro, por isso a conversão fica na fronteira do raspador.
     """
     return coerce_brazilian_date(date_str, "%d/%m/%Y")
 
@@ -257,6 +255,8 @@ def ler_data_usuario(value: object) -> date | None:
 
     Lado tolerante; a data lida do portal passa por ``ler_data_br``, que é estrita.
     """
+    if value is pd.NaT:
+        return None
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -268,7 +268,7 @@ def ler_data_usuario(value: object) -> date | None:
 def _ler_texto_de_data(texto: str) -> datetime | None:
     for fmt in _ACCEPTED_DATE_FORMATS:
         with contextlib.suppress(ValueError):
-            return datetime.strptime(texto, fmt)
+            return datetime.strptime(texto.strip(), fmt)
     return None
 
 
@@ -278,32 +278,30 @@ _Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_d
 
 
 def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
-    """Coerce a user-supplied date into the format the backend expects.
+    """Converte a data informada pelo usuário no formato que o backend espera.
 
-    Accepted inputs:
+    Entradas aceitas:
 
-    * ``None`` / ``""`` → returned unchanged (open-ended searches).
-    * ``datetime.date`` / ``datetime.datetime`` → emitted via
-      :func:`datetime.strftime` using ``backend_format``.
-    * ``str`` matching one of :data:`_ACCEPTED_DATE_FORMATS`
-      (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``) →
-      parsed and re-emitted in ``backend_format``.
-    * Anything else (unparseable string, unsupported type) → returned
-      unchanged, never raised: :func:`validate_intervalo_datas` raises once,
-      downstream, with ``backend_format`` in the message.
+    * ``None`` / ``""`` → devolvidos intactos (busca sem limite).
+    * ``datetime.date`` / ``datetime.datetime`` → saem por ``strftime`` em ``backend_format``.
+    * ``str`` num dos formatos de :data:`_ACCEPTED_DATE_FORMATS` (``DD/MM/AAAA``,
+      ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``), com ou sem espaço nas
+      pontas → lida e reescrita em ``backend_format``.
+    * Qualquer outra coisa (texto ilegível, tipo inesperado) → devolvida intacta,
+      sem erro: :func:`validate_intervalo_datas` levanta uma vez, depois, com
+      ``backend_format`` na mensagem.
 
     Args:
-        value: Date as ``str``, :class:`datetime.date`, :class:`datetime.datetime`,
-            or ``None``.
-        backend_format: ``strptime``/``strftime`` format the backend expects
-            (e.g. ``"%d/%m/%Y"`` for eSAJ, ``"%Y-%m-%d"`` for ISO backends).
+        value: Data como ``str``, :class:`datetime.date`, :class:`datetime.datetime` ou ``None``.
+        backend_format: Formato ``strftime`` do backend (``"%d/%m/%Y"`` no eSAJ,
+            ``"%Y-%m-%d"`` nos backends ISO).
 
     Returns:
-        ``None``, an empty string, a ``str`` in ``backend_format`` or the unchanged input.
+        ``None``, ``""``, ``str`` em ``backend_format`` ou a entrada intacta.
 
     See Also:
-        :func:`apply_input_pipeline_search` — applies this coercion to the
-        four canonical date fields before pydantic validation.
+        :func:`apply_input_pipeline_search`, que aplica esta conversão aos quatro
+        campos de data canônicos antes da validação do pydantic.
     """
     if isinstance(value, date):  # ``datetime`` também
         return value.strftime(backend_format)
