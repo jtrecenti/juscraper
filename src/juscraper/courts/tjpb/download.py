@@ -126,8 +126,7 @@ def cjsg_download_manager(
             ``hits``, sem decisão ou com as decisões de outra.
     """
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
-    teto = MAX_RESULTS // RESULTS_PER_PAGE
-    recusar_alem_do_teto(paginas, teto, tribunal="TJPB")
+    recusar_alem_do_teto(paginas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPB")
     xsrf_token = fetch_csrf_token(request_fn)
     headers = {
         "X-Requested-With": "XMLHttpRequest",

@@ -363,11 +363,7 @@ class _Coleta(Generic[_Pagina]):
 
 def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, pagina: int, conteudo: _Pagina) -> None:
     """Confere uma página da janela pelos itens e pelas chaves deles."""
-    itens = busca.itens(conteudo)
-    if itens is None:
-        conferencia.conferir(pagina, None)
-    else:
-        conferencia.conferir(pagina, len(itens), chaves=(busca.chave(item) for item in itens))
+    conferencia.conferir(pagina, busca.n_itens(conteudo), chaves=busca.chaves(conteudo))
 
 
 def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: _Janela, primeira: _Pagina) -> None:

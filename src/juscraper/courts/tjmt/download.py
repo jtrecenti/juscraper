@@ -516,8 +516,7 @@ def cjsg_download(
 
     # A API responde HTTP 500 além do teto; a página pedida além dele é
     # recusada aqui, antes de qualquer requisição.
-    teto = MAX_RESULTS // quantidade_por_pagina
-    recusar_alem_do_teto(paginas, teto, tribunal="TJMT")
+    recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade_por_pagina, tribunal="TJMT")
     data_publicacao_inicio = _to_tjmt_date(data_publicacao_inicio)
     data_publicacao_fim = _to_tjmt_date(data_publicacao_fim)
     relator = _normalize_nome_unico(relator, "relator")
