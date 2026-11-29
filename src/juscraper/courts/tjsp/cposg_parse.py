@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 from bs4 import BeautifulSoup
-from bs4.element import Comment, Script, Stylesheet, Tag, TemplateString
+from bs4.element import Comment, PageElement, Script, Stylesheet, Tag, TemplateString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
@@ -153,7 +153,7 @@ def _extract_labeled_fields(soup: BeautifulSoup) -> dict:
     return fields
 
 
-def _extract_movement_text(desc_cell) -> str:
+def _extract_movement_text(desc_cell: Tag) -> str:
     """Extract a movement label without its italic description."""
     movimento_link = desc_cell.find('a', class_='linkMovVincProc')
     if movimento_link:
@@ -200,7 +200,7 @@ _NON_TEXT_STRINGS = (Comment, Script, Stylesheet, TemplateString)
 _NON_TEXT_TAGS = frozenset({'input', 'script', 'style'})
 
 
-def _party_child_text(child) -> str:
+def _party_child_text(child: PageElement) -> str:
     """Return the visible text of one direct child of a party cell."""
     if isinstance(child, Tag):
         return '' if child.name in _NON_TEXT_TAGS else str(child.get_text(' ', strip=True))
@@ -357,7 +357,7 @@ def _extract_first_instance(tables: list) -> list[dict]:
     return first_instance
 
 
-def cposg_parse_single_html(html_path) -> list[dict]:
+def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
     """Parse a single HTML document from CPOSG."""
     with Path(html_path).open('r', encoding='utf-8') as file:
         soup = BeautifulSoup(file.read(), 'html.parser')
