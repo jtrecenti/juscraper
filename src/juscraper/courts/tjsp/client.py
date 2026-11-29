@@ -280,6 +280,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
+        # Com ``**kwargs``, o mypy não escolhe a sobrecarga e o retorno viraria ``Any``.
         resultado: pd.DataFrame | int = super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
         return resultado
 

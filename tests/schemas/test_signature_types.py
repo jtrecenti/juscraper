@@ -62,7 +62,8 @@ def _regra_paginas(caso: Caso) -> object:
 def _regra_none_usa_o_padrao(caso: Caso) -> object:
     """``None`` como "usa o padrao do schema": o metodo nao repassa o ``None`` ao pydantic."""
     anotacao = caso.info.annotation
-    if caso.parametro.default is None and not caso.info.is_required() and anotacao and not _aceita_none(anotacao):
+    if caso.parametro.default is None and not caso.info.is_required() and not _aceita_none(anotacao):
+        assert anotacao is not None  # _aceita_none(None) é True
         return anotacao | None
     return None
 
@@ -74,7 +75,7 @@ def _regra_none_via_alias(caso: Caso) -> object:
     antes do pydantic; sem termo nenhum, o pipeline levanta ``TypeError``.
     """
     anotacao = caso.info.annotation
-    if caso.campo == "pesquisa" and caso.info.is_required() and caso.parametro.default is None and anotacao:
+    if caso.campo == "pesquisa" and caso.info.is_required() and caso.parametro.default is None and anotacao is not None:
         return anotacao | None
     return None
 
