@@ -10,7 +10,8 @@ from typing import Any, ClassVar, NoReturn
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
 from .parse import cjsg_tabela

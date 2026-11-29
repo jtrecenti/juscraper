@@ -25,8 +25,9 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
+from ...utils.deprecacao import pop_deprecated_alias
 from ...utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina, pagina_pedida, paginas_unicas
-from ...utils.params import normalize_paginas, pop_deprecated_alias, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,

@@ -532,7 +532,7 @@ Modelos de endpoints diferentes herdam da base apropriada e de mixins, não de o
 ### Tratamento de divergências de nome
 
 - **Output**: divergências são corrigidas no parser via renomeação. Isso é **breaking change** declarado em `CHANGELOG.md`. Output bate o nome canônico após a renomeação.
-- **Input**: divergências viram **alias deprecado** via `pop_deprecated_alias` (`src/juscraper/utils/params.py`), emitindo `DeprecationWarning`. O campo canônico não é removido do Input ao deprecar um alias.
+- **Input**: divergências viram **alias deprecado** via `pop_deprecated_alias` (`src/juscraper/utils/deprecacao.py`), emitindo `DeprecationWarning`. O campo canônico não é removido do Input ao deprecar um alias.
 
 ### Pipeline canônico (wiring)
 

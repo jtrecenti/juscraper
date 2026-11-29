@@ -1,9 +1,10 @@
-"""Valores deprecados de parametros publicos.
+"""Parametros publicos deprecados ou sem suporte.
 
-Fica fora de :mod:`juscraper.utils.params`, onde estao os aliases de nome
-(``pop_deprecated_alias``, ``resolve_deprecated_alias``), porque aquele
-modulo esta no limite de linhas do pylint. :func:`resolve_buscar_em` junta
-os dois casos: troca o nome antigo e converte o valor.
+Aliases de nome (:func:`pop_deprecated_alias`, :func:`resolve_deprecated_alias`),
+valores deprecados (:func:`resolve_deprecated_value`) e o aviso de parametro
+ignorado (:func:`warn_unsupported`). :func:`resolve_buscar_em` junta os dois
+primeiros casos: troca o nome antigo e converte o valor.
+:mod:`juscraper.utils.params` reexporta os nomes que ficavam la.
 """
 from __future__ import annotations
 
@@ -15,10 +16,83 @@ from pydantic import TypeAdapter, ValidationError
 from ..core.avisos import avisar
 
 V = TypeVar("V")
+_Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
+_Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
 
 _BOOL = TypeAdapter(bool)
 #: Conversao do valor antigo no canonico: mapa, ou funcao que devolve ``None`` para valor desconhecido.
 _Valores = Mapping[Any, str] | Callable[[object], "str | None"]
+
+
+def warn_unsupported(param_name: str, tribunal: str) -> None:
+    """Emit a ``UserWarning`` for an unsupported parameter.
+
+    Args:
+        param_name: Name of the parameter.
+        tribunal: Tribunal identifier (e.g. ``"TJDFT"``).
+    """
+    avisar(
+        f"O parâmetro '{param_name}' não é suportado pelo {tribunal} e será ignorado.",
+        UserWarning,
+    )
+
+
+def _pop_alias(kwargs: dict[str, _Valor], old: str, new: str) -> _Valor:
+    """Tira de ``kwargs`` o alias ``old``, que o chamador já sabe presente, e avisa que virou ``new``."""
+    value = kwargs.pop(old)
+    avisar(
+        f"O parâmetro '{old}' está deprecado. Use '{new}' em vez disso.",
+        DeprecationWarning,
+    )
+    return value
+
+
+def pop_deprecated_alias(kwargs: dict[str, _Valor], old: str, new: str) -> _Valor | None:
+    """Pop ``old`` from ``kwargs``, emit ``DeprecationWarning``, return the value.
+
+    Returns ``None`` when the alias is absent. Used by scraper clients to
+    accept legacy parameter names for one release cycle after a canonical
+    rename (refs #93 output/input name unification).
+    """
+    if old not in kwargs:
+        return None
+    return _pop_alias(kwargs, old, new)
+
+
+def resolve_deprecated_alias(
+    kwargs: dict[str, _Valor],
+    old: str,
+    new: str,
+    current_value: _Canonico,
+    *,
+    sentinel: object = None,  # pylint: disable=redefined-builtin
+) -> _Canonico | _Valor:
+    """Pop ``old`` alias from ``kwargs`` and merge with ``current_value``.
+
+    Centraliza o padrão repetido em cada raspador que deprecou um
+    parâmetro (refs #93): ``pop_deprecated_alias``, checagem de colisão e
+    reatribuição.
+
+    - Alias ausente em ``kwargs``: retorna ``current_value`` inalterado.
+    - Alias presente e ``current_value == sentinel`` (canonico nao
+      setado pelo usuario): emite ``DeprecationWarning`` e retorna o
+      valor do alias.
+    - Ambos setados: levanta ``ValueError`` explicando a colisao **sem
+      emitir o ``DeprecationWarning``** — o uso esta errado (conflito), nao
+      e o caso de uso "alias funcionando ainda" que o warning sinaliza.
+
+    ``sentinel`` descreve o "nao setado" do parametro canonico:
+    ``None`` para ``X | None``, ``""`` para ``str = ""``. Kw-only
+    pra forcar o autor a pensar sobre o default do seu metodo.
+    """
+    if old not in kwargs:
+        return current_value
+    if current_value != sentinel:
+        kwargs.pop(old)
+        raise ValueError(
+            f"Não é possível passar '{new}' e '{old}' ao mesmo tempo. Use apenas '{new}'."
+        )
+    return _pop_alias(kwargs, old, new)
 
 
 def resolve_deprecated_value(valor: V, substitutos: Mapping[str, V], mensagem: str) -> V:
@@ -92,7 +166,7 @@ def resolve_buscar_em(
       ``buscar_em``, com ``DeprecationWarning``. Valor que ``valores`` nao
       conhece segue igual, para o schema recusa-lo.
     - ``antigo`` e ``buscar_em`` juntos: ``ValueError``, sem aviso, como em
-      :func:`~juscraper.utils.params.resolve_deprecated_alias`.
+      :func:`resolve_deprecated_alias`.
     - Valor antigo no argumento ``buscar_em`` (o parametro antigo passado
       por posicao, como ``cjsg("dano", 1, "I")`` no TJSC): convertido, com
       ``DeprecationWarning``. ``buscar_em`` vindo de ``kwargs`` nao e
