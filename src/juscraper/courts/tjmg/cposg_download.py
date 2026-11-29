@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 
 from tqdm.auto import tqdm
 
@@ -62,7 +63,7 @@ def fetch_partes(request_fn: RequestFn, numero_tjmg: str) -> str | None:
 def cposg_download(
     numeros: list[str],
     request_fn: RequestFn,
-    extract_partes_ids,
+    extract_partes_ids: Callable[[str], list[str]],
     sleep_time: float = 1.0,
 ) -> list[dict]:
     """Baixa resultado + partes de cada numero.

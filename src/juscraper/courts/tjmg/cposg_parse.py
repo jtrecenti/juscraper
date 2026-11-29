@@ -113,7 +113,9 @@ def _parse_parte(label_td: Tag, content_td: Tag) -> dict:
     baixa = None
     baixa_b = content_td.find("b", string=re.compile(r"Baixa"))
     if baixa_b is not None:
-        baixa = (baixa_b.next_sibling or "").strip() or None
+        irmao = baixa_b.next_sibling
+        texto = irmao.get_text() if irmao is not None else ""
+        baixa = texto.strip() or None
         baixa_b.extract()
     nome = content_td.get_text(" ", strip=True)
     if baixa:

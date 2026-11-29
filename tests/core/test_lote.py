@@ -62,7 +62,7 @@ def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
     assert df["caminho"].isna().tolist() == [False, True, False]
     assert df["caminho"].iloc[2] == "/pasta/3.pdf"
     assert df["motivo_falha"].iloc[1] == "resposta_inesperada"
-    assert df["motivo_falha"].iloc[[0, 2]].isna().all()
+    assert df["motivo_falha"].take([0, 2]).isna().all()
     assert pedidos == [1, 2, 3]
 
 

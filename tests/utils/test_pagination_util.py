@@ -85,6 +85,7 @@ def test_tag_restringe_a_cascata_ao_trecho():
     )
     regex = (re.compile(r"(\d+)\s*resultados?"),)
     trecho = soup.find(id="a")
+    assert trecho is not None
 
     assert extract_count_with_cascade(trecho, css_selectors=("span.n",), regex_patterns=regex) == 45
     assert extract_count_with_cascade(

@@ -4,7 +4,7 @@ from typing import Any
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
-from juscraper.utils.pagination import RespostaJson, contagem_json
+from juscraper.utils.pagination import Paginas, RespostaJson, contagem_json
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_parse_manager
@@ -98,7 +98,7 @@ _RESPOSTA = RespostaJson(("hits", "total", "value"), ("hits", "hits"), "_id")
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -111,7 +111,7 @@ def cjsg_download_manager(
 
     Args:
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
         request_fn: HTTP callable que faz retry + raise_for_status — em uso
             normal e ``TJROScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.

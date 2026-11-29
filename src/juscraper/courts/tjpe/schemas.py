@@ -25,7 +25,7 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
     sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
     Os aliases tribunal-especificos ``classe_cnj`` / ``assunto_cnj`` sao
-    resolvidos por :func:`juscraper.utils.params.resolve_deprecated_alias`
+    resolvidos por :func:`juscraper.utils.deprecacao.resolve_deprecated_alias`
     antes deste modelo.
     """
 

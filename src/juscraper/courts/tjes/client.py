@@ -7,7 +7,8 @@ from typing import Any, ClassVar, NoReturn
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
 from .parse import cjsg_parse
@@ -230,7 +231,9 @@ class TJESScraper(HTTPScraper):
 
     # --- cjpg (first instance / 1o grau) ---
 
-    def _cjpg_download_internal(self, pesquisa, paginas, kwargs, *, tamanho_pagina) -> list[dict]:
+    def _cjpg_download_internal(
+        self, pesquisa: str | None, paginas: int | list | range | None, kwargs: dict, *, tamanho_pagina: int,
+    ) -> list[dict]:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
         relator = resolve_deprecated_alias(
             kwargs, "magistrado", "relator", kwargs.pop("relator", None)

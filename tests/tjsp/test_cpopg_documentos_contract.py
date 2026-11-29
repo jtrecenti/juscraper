@@ -115,7 +115,7 @@ def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, moc
     assert movimentacoes.loc[SOB_SENHA, "documento_publico"] is False
     assert movimentacoes.loc[SOB_SENHA, "caminho_documento"] is None
     for cd in PUBLICOS:
-        caminho = Path(movimentacoes.loc[cd, "caminho_documento"])
+        caminho = Path(movimentacoes["caminho_documento"].loc[cd])
         assert movimentacoes.loc[cd, "documento_publico"] is True
         assert caminho.is_relative_to(diretorio)
         assert caminho.parts[-2:] == ("documentos", f"{cd}.pdf")

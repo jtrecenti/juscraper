@@ -108,7 +108,7 @@ def test_coluna_numerica_continua_com_nan():
     tabela = _Raspador().tabela()
 
     assert tabela["numero"].dtype == np.float64
-    assert np.isnan(tabela.loc[1, "numero"])
+    assert np.isnan(tabela["numero"].loc[1])
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
@@ -274,7 +274,7 @@ def test_tipo_string_explicito_nao_e_tocado():
     tabela = _Raspador().tabela_string_explicita()
 
     assert isinstance(tabela["texto"].dtype, pd.StringDtype)
-    assert tabela.loc[0, "texto"] is pd.NA
+    assert tabela["texto"].loc[0] is pd.NA
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")

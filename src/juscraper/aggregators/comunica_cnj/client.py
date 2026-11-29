@@ -26,7 +26,6 @@ from ...utils.pagination import (
     Contagem,
     ContagemComTeto,
     PaginaEsperada,
-    RespostaJson,
     avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     exigir_pagina,
@@ -34,7 +33,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import coerce_brazilian_date, normalize_paginas, raise_on_extra_kwargs, validate_intervalo_datas
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
-from .parse import ler_resposta, parse_items
+from .parse import RESPOSTA, ler_resposta, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ
 
 logger = logging.getLogger(__name__)
@@ -50,13 +49,10 @@ _TETO = ContagemComTeto("ComunicaCNJ", 10000, "data_disponibilizacao")
 # folga: as janelas vazias antes de 2020 custam umas três requisições.
 PISO_DATA_DISPONIBILIZACAO = date(2000, 1, 1)
 
-# Onde a resposta decodificada por ``ler_resposta`` traz a contagem, as comunicações e o ``id`` de cada uma.
-_RESPOSTA = RespostaJson(("count",), ("items",), "id")
-
 _LISTA = PaginaEsperada(
     "ComunicaCNJ",
     "listar_comunicacoes",
-    lambda dados: _RESPOSTA.lista(dados) is not None,
+    RESPOSTA.tem_lista,
     descricao="a lista de comunicações (JSON com 'items')",
     motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
 )
@@ -241,7 +237,7 @@ class ComunicaCNJScraper(HTTPScraper):
     def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
         """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
         return BuscaComTeto(
-            **leitores_json(_RESPOSTA),
+            **leitores_json(RESPOSTA),
             tribunal=_TETO.tribunal,
             rotulo=_TETO.rotulo,
             teto=_TETO.teto,
@@ -260,7 +256,7 @@ class ComunicaCNJScraper(HTTPScraper):
             return self._buscar(inp, pagina, *_datas(inp))
 
         def _contagem(dados: object) -> Contagem[int]:
-            contagem = _RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
+            contagem = RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
             if self.verbose:
                 logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
             avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
@@ -278,7 +274,7 @@ class ComunicaCNJScraper(HTTPScraper):
             tribunal="ComunicaCNJ",
             ler_parcial=_comunicacoes,
             sleep_time=self.sleep_time,
-            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens_da_pagina=RESPOSTA.itens_da_pagina,
             itens="comunicações",
         )
 

@@ -2,7 +2,7 @@
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
@@ -20,16 +20,16 @@ _TIPO_POR_TABELA = {_ACORDAOS: "acordao", _MONOCRATICAS: "monocratica"}
 _TABELA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):")
 
 
-def _tipo_decisao(div) -> str | None:
+def _tipo_decisao(div: Tag) -> str | None:
     """Diz se a linha veio da tabela de acórdãos ou da de monocráticas."""
     for tag in div.find_all(id=True):
-        match = _TABELA_NO_ID_RE.search(tag["id"])
+        match = _TABELA_NO_ID_RE.search(str(tag["id"]))
         if match:
             return _TIPO_POR_TABELA[match.group(1)]
     return None
 
 
-def _parse_result_div(div) -> dict:
+def _parse_result_div(div: Tag) -> dict:
     """Parse a single result div from the TJRR search page."""
     result = {}
     doc_fields = div.find_all("div", class_="docParagrafo")

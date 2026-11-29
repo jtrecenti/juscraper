@@ -47,7 +47,8 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
-from ...utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, resolve_deprecated_alias
+from ...utils.deprecacao import resolve_deprecated_alias
+from ...utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 from ._tls import montar_tls_navegador
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
 from .cjsg_parse import cjsg_parse_manager
@@ -277,7 +278,8 @@ class TRF3Scraper(HTTPScraper):
         df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
         if download_pecas:
             df["pecas"] = [c.pecas for c in consultas]
-            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]
+            # Os stubs do pandas não aceitam coluna de listas.
+            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
             self._avisar_pecas(cnjs, consultas, endpoint)
         return df
 

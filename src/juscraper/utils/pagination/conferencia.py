@@ -7,6 +7,9 @@ from typing import Any, NamedTuple, TypeVar
 
 from ...core.exceptions import PaginaInesperadaError
 
+#: O que o gancho ``itens_da_pagina`` lê numa página: quantos itens ela traz e o identificador de cada um.
+ItensDaPagina = tuple[int, Iterable[Hashable]]
+
 _Resposta = TypeVar("_Resposta")
 
 
@@ -153,3 +156,12 @@ class ConferenciaDePaginas:
             raise PaginaInesperadaError(
                 f"{prefixo}{origem} repete os itens da página {repetida}; o portal ignorou o pedido de página.", **erro
             )
+
+    def conferir_itens(self, pagina: int, lidos: ItensDaPagina | None, *, url: str | None = None) -> None:
+        """:meth:`conferir` com o que o gancho ``itens_da_pagina`` leu: ``(n_itens, chaves)``, ou ``None`` sem a lista.
+
+        Raises:
+            PaginaInesperadaError: Nos casos de :meth:`conferir`.
+        """
+        n_itens, chaves = (None, ()) if lidos is None else lidos
+        self.conferir(pagina, n_itens, chaves=chaves, url=url)

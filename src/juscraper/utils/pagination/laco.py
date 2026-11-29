@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Generic, TypeVar
@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
-from .conferencia import ConferenciaDePaginas
+from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
 from .selecao import Paginas, descrever_paginas, menor_pagina, paginas_no_intervalo
 from .teto import limitar_ao_teto, recusar_alem_do_teto
@@ -19,9 +19,6 @@ if TYPE_CHECKING:
     import pandas as pd
 
 _Pagina = TypeVar("_Pagina")
-
-#: O que ``itens_da_pagina`` lê numa página: quantos itens ela traz e o identificador de cada um.
-ItensDaPagina = tuple[int, Iterable[Hashable]]
 
 
 def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixadas: int, exc: Exception) -> str:
@@ -46,9 +43,7 @@ def _conferidor(
     def conferir(pagina: int, conteudo: _Pagina) -> None:
         if itens_da_pagina is None:
             return
-        lidos = itens_da_pagina(conteudo)
-        n_itens, chaves = (None, ()) if lidos is None else lidos
-        conferencia.conferir(pagina, n_itens, chaves=chaves)
+        conferencia.conferir_itens(pagina, itens_da_pagina(conteudo))
 
     return conferir
 

@@ -250,9 +250,14 @@ def _portal(paginas: dict[int, list[str] | None], n_pags: int, n_resultados: int
 
 
 def _baixar(buscar, contar, paginas=None, **kwargs):
-    """O laço sobre o portal falso; ``ler_parcial`` devolve as páginas baixadas como vieram."""
+    """O laço sobre o portal falso; ``ler_parcial`` devolve as páginas baixadas como vieram, sem ``DataFrame``."""
     return baixar_paginas_pedidas(
-        paginas, buscar, contar, tribunal="TJXX", ler_parcial=lambda baixadas: baixadas, **{"sleep_time": 0, **kwargs}
+        paginas,
+        buscar,
+        contar,
+        tribunal="TJXX",
+        ler_parcial=lambda baixadas: baixadas,  # type: ignore[arg-type,return-value]
+        **{"sleep_time": 0, **kwargs},
     )
 
 

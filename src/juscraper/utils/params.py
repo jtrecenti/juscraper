@@ -15,6 +15,9 @@ from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 
+# Os três últimos foram para ``deprecacao``; ficam reexportados (ver ``__all__``) para quem importa daqui.
+from .deprecacao import avisar_alias_deprecado, pop_deprecated_alias, resolve_deprecated_alias, warn_unsupported
+
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
 SEARCH_ALIASES: tuple[str, ...] = ("query", "termo")
@@ -72,7 +75,7 @@ def pop_normalize_aliases(kwargs: dict, *, include_canonical: bool = False) -> N
             kwargs.pop(key, None)
 
 
-def normalize_paginas(paginas) -> list | range | None:
+def normalize_paginas(paginas: object) -> list | range | None:
     """Normaliza ``paginas`` para ``None``, ``list`` ou ``range``.
 
     ``None`` (todas as páginas), ``list`` e ``range`` passam direto; um inteiro
@@ -90,7 +93,7 @@ def normalize_paginas(paginas) -> list | range | None:
     return range(1, int(paginas) + 1)
 
 
-def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
+def normalize_pesquisa(pesquisa: str | None = None, **kwargs: Any) -> str:
     """Normalize the search-term parameter.
 
     Canonical name is ``pesquisa``.  ``query`` and ``termo`` are accepted
@@ -104,7 +107,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         TypeError: If no search term is provided at all.
     """
     deprecated_value = None
-    deprecated_name = None
+    deprecated_name = ""
 
     for name in ("query", "termo"):
         if name in kwargs:
@@ -123,10 +126,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         )
 
     if deprecated_value is not None:
-        avisar(
-            f"O parâmetro '{deprecated_name}' está deprecado. Use 'pesquisa' em vez disso.",
-            DeprecationWarning,
-        )
+        avisar_alias_deprecado(deprecated_name, "pesquisa")
         return str(deprecated_value)
 
     if pesquisa is not None:
@@ -178,15 +178,12 @@ def _materialize_normalized_dates(
             continue
         name, value = source_values[0]
         if name != canonical:
-            avisar(
-                f"O parâmetro '{name}' está deprecado. Use '{canonical}' em vez disso.",
-                DeprecationWarning,
-            )
+            avisar_alias_deprecado(name, canonical)
         result[canonical] = value
     return result
 
 
-def normalize_datas(**kwargs) -> dict[str, Any]:
+def normalize_datas(**kwargs: Any) -> dict[str, Any]:
     """Normalize date parameters to canonical names.
 
     Canonical names:
@@ -270,8 +267,6 @@ def ler_data_usuario(value: object) -> date | None:
 
 
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
-_Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
-_Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
 
 
 def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
@@ -305,14 +300,14 @@ def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
 
 
 def validate_intervalo_datas(
-    data_inicio,
-    data_fim,
+    data_inicio: object,
+    data_fim: object,
     *,
     max_dias: int | None = 366,
     max_anos: int | None = None,
-    formato="%d/%m/%Y",
-    rotulo="data",
-    origem="O eSAJ",
+    formato: str = "%d/%m/%Y",
+    rotulo: str = "data",
+    origem: str = "O eSAJ",
 ) -> None:
     """Validate a date interval before firing an HTTP request.
 
@@ -354,13 +349,13 @@ def validate_intervalo_datas(
     # tipos nao-suportados (ex.: int) e o strptime levanta TypeError em vez
     # de ValueError. Mensagem amigavel unica vale para ambos.
     try:
-        dt_inicio = datetime.strptime(data_inicio, formato)
+        dt_inicio = datetime.strptime(cast(str, data_inicio), formato)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"'{rotulo}_inicio' inválida: {data_inicio!r}. Formato esperado: {formato}."
         ) from exc
     try:
-        dt_fim = datetime.strptime(data_fim, formato)
+        dt_fim = datetime.strptime(cast(str, data_fim), formato)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"'{rotulo}_fim' inválida: {data_fim!r}. Formato esperado: {formato}."
@@ -532,7 +527,7 @@ def run_chunked_search(
     dedup_key: str,
     max_dias: int = 366,
     max_anos: int | None = None,
-    paginas=None,
+    paginas: object = None,
     rotulo: str = "data_julgamento",
     origem: str = "O servidor",
     formato: str = "%d/%m/%Y",
@@ -627,36 +622,6 @@ def run_chunked_search(
             falhas=falhas,
         ) from falhas[0][2]
     return df
-
-
-def warn_unsupported(param_name: str, tribunal: str) -> None:
-    """Emit a ``UserWarning`` for an unsupported parameter.
-
-    Args:
-        param_name: Name of the parameter.
-        tribunal: Tribunal identifier (e.g. ``"TJDFT"``).
-    """
-    avisar(
-        f"O parâmetro '{param_name}' não é suportado pelo {tribunal} e será ignorado.",
-        UserWarning,
-    )
-
-
-def pop_deprecated_alias(kwargs: dict[str, _Valor], old: str, new: str) -> _Valor | None:
-    """Pop ``old`` from ``kwargs``, emit ``DeprecationWarning``, return the value.
-
-    Returns ``None`` when the alias is absent. Used by scraper clients to
-    accept legacy parameter names for one release cycle after a canonical
-    rename (refs #93 output/input name unification).
-    """
-    if old not in kwargs:
-        return None
-    value = kwargs.pop(old)
-    avisar(
-        f"O parâmetro '{old}' está deprecado. Use '{new}' em vez disso.",
-        DeprecationWarning,
-    )
-    return value
 
 
 def raise_on_extra_kwargs(
@@ -754,18 +719,18 @@ def apply_input_pipeline_search(
     method_name: str,
     *,
     pesquisa: str | None,
-    paginas,
+    paginas: object,
     kwargs: dict,
-    data_julgamento_inicio=None,
-    data_julgamento_fim=None,
-    data_publicacao_inicio=None,
-    data_publicacao_fim=None,
+    data_julgamento_inicio: object = None,
+    data_julgamento_fim: object = None,
+    data_publicacao_inicio: object = None,
+    data_publicacao_fim: object = None,
     max_dias: int | None = None,
     max_anos: int | None = None,
     origem_mensagem: str | None = None,
     consume_pesquisa_aliases: bool = False,
     nullable_pesquisa: bool = False,
-    **canonical_filters,
+    **canonical_filters: Any,
 ) -> _Modelo:
     """Run the canonical input-validation pipeline for search endpoints (cjsg/cjpg).
 
@@ -840,13 +805,16 @@ def apply_input_pipeline_search(
         kwargs: The caller's local ``kwargs`` dict. Mutated in place: nominal
             dates are merged in, consumed aliases are popped, and what remains
             is forwarded to the schema.
-        data_julgamento_inicio, data_julgamento_fim, data_publicacao_inicio, data_publicacao_fim: Nominal date arguments
-            from the public method signature. Each accepts ``str`` in any of
-            the four supported formats (``DD/MM/AAAA``, ``DD-MM-AAAA``,
-            ``AAAA-MM-DD``, ``AAAA/MM/DD``), :class:`datetime.date`,
-            :class:`datetime.datetime`, or ``None``. Non-``None`` values are
-            merged into ``kwargs`` before normalization; a key present both
-            here and in ``kwargs`` raises :class:`ValueError` (collision).
+        data_julgamento_inicio: Nominal date argument from the public method
+            signature. Accepts ``str`` in any of the four supported formats
+            (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``),
+            :class:`datetime.date`, :class:`datetime.datetime`, or ``None``.
+            A non-``None`` value is merged into ``kwargs`` before
+            normalization; a key present both here and in ``kwargs`` raises
+            :class:`ValueError` (collision).
+        data_julgamento_fim: Como ``data_julgamento_inicio``.
+        data_publicacao_inicio: Como ``data_julgamento_inicio``.
+        data_publicacao_fim: Como ``data_julgamento_inicio``.
         max_dias: Window cap for date intervals, in days. ``None`` (default) disables the cap —
             used by tribunals whose backend has no documented limit (refs #128).
         max_anos: Teto em anos de calendário, repassado a :func:`validate_intervalo_datas` (eSAJ: ``1``).
@@ -958,35 +926,10 @@ def apply_input_pipeline_search(
     return _validate_pipeline_schema(schema_cls, method_name, schema_sources)
 
 
-def resolve_deprecated_alias(
-    kwargs: dict[str, _Valor],
-    old: str,
-    new: str,
-    current_value: _Canonico,
-    *,
-    sentinel=None,  # pylint: disable=redefined-builtin
-) -> _Canonico | _Valor:
-    """Pop ``old`` alias from ``kwargs`` and merge with ``current_value``.
-
-    Centraliza o padrão repetido em cada raspador que deprecou um
-    parâmetro (refs #93): ``pop_deprecated_alias``, checagem de colisão e
-    reatribuição.
-
-    - Alias ausente em ``kwargs``: retorna ``current_value`` inalterado.
-    - Alias presente e ``current_value == sentinel`` (canonico nao
-      setado pelo usuario): emite ``DeprecationWarning`` e retorna o
-      valor do alias.
-    - Ambos setados: levanta ``ValueError`` explicando a colisao **sem
-      emitir o ``DeprecationWarning``** — o uso esta errado (conflito), nao
-      e o caso de uso "alias funcionando ainda" que o warning sinaliza.
-
-    ``sentinel`` descreve o "nao setado" do parametro canonico:
-    ``None`` para ``X | None``, ``""`` para ``str = ""``. Kw-only
-    pra forcar o autor a pensar sobre o default do seu metodo.
-    """
-    if old not in kwargs:
-        return current_value
-    if current_value != sentinel:
-        kwargs.pop(old)
-        raise ValueError(f"Não é possível passar '{new}' e '{old}' ao mesmo tempo. Use apenas '{new}'.")
-    return cast(_Valor, pop_deprecated_alias(kwargs, old, new))  # alias em kwargs: não devolve None
+__all__ = [
+    "DATE_ALIASES", "DATE_ALIAS_TO_CANONICAL", "DATE_CANONICAL", "OPEN_ENDED_DATE_FLOOR",
+    "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
+    "fill_open_ended_dates", "iter_date_windows", "normalize_datas", "normalize_paginas", "normalize_pesquisa",
+    "pop_deprecated_alias", "pop_normalize_aliases", "raise_on_extra_kwargs", "resolve_deprecated_alias",
+    "run_chunked_search", "to_br_date", "to_iso_date", "validate_intervalo_datas", "warn_unsupported",
+]

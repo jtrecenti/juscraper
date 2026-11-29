@@ -2,7 +2,7 @@
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 
@@ -16,7 +16,7 @@ def _extract_field(text: str, field: str) -> str | None:
     return None
 
 
-def _parse_item(item_div) -> dict:
+def _parse_item(item_div: Tag) -> dict:
     """Parse a single result item from the TJPI search page."""
     result = {}
 

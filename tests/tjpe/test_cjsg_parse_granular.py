@@ -69,4 +69,4 @@ def test_so_monocraticas_tem_colunas_na_ordem_dos_acordaos():
         "ementa", "decisao", "meio_tramitacao", "url_inteiro_teor",
     ]
     assert df.loc[0, "data_publicacao"] == date(2023, 11, 1)
-    assert df.loc[0, "decisao"].startswith("À unanimidade de votos")
+    assert df["decisao"].loc[0].startswith("À unanimidade de votos")

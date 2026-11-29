@@ -9,6 +9,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
+    Paginas,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
@@ -152,7 +153,7 @@ def _contagem(html: str) -> Contagem:
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -164,7 +165,7 @@ def cjsg_download_manager(
 
     Args:
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJPIScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial

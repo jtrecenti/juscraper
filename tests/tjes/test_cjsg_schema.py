@@ -17,10 +17,10 @@ def test_tjes_cjsg_ordenacao_aceita_so_as_opcoes_do_core(core):
     aceitas = set(ORDENACOES_POR_CORE[core])
     todas = set(get_args(OrdenacaoCJSG))
     for valor in aceitas:
-        InputCJSGTJES(pesquisa="x", core=core, ordenacao=valor)
+        InputCJSGTJES.model_validate({"pesquisa": "x", "core": core, "ordenacao": valor})
     for valor in todas - aceitas:
         with pytest.raises(ValidationError, match="nao existe no core"):
-            InputCJSGTJES(pesquisa="x", core=core, ordenacao=valor)
+            InputCJSGTJES.model_validate({"pesquisa": "x", "core": core, "ordenacao": valor})
     assert InputCJSGTJES(pesquisa="x", core=core).ordenacao is None
 
 

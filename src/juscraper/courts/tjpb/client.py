@@ -7,14 +7,15 @@ import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, ler_data_usuario, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search, ler_data_usuario
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import IdOrigem, InputCJSGTJPB
 
 
-def _to_date(value, fallback: date) -> date:
+def _to_date(value: object, fallback: date) -> date:
     """A data do usuário como ``date``, para o pós-filtro local, por :func:`ler_data_usuario`.
 
     Devolve ``fallback`` quando a entrada é ``None``, vazia ou ilegível, para o
@@ -23,7 +24,7 @@ def _to_date(value, fallback: date) -> date:
     return ler_data_usuario(value) or fallback
 
 
-def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio, raw_fim) -> pd.DataFrame:
+def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: object) -> pd.DataFrame:
     """As linhas com ``data_julgamento`` na janela pedida (o pós-filtro do ``cjsg``, também no parcial).
 
     O filtro ``dt_inicio``/``dt_fim`` do backend age sobre uma data interna de

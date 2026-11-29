@@ -7,7 +7,7 @@ import requests
 
 from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import build_pesquisa_params, gerar_session_id, verificar_resposta
-from juscraper.aggregators.falcao.parse import parse_documentos, parse_total
+from juscraper.aggregators.falcao.parse import RESPOSTA, parse_documentos
 from juscraper.core.exceptions import BotChallengeBlockedError
 from tests._helpers import load_sample
 
@@ -82,15 +82,15 @@ def test_build_params_data_inicio_sozinha_nao_ganha_fim():
     assert "dataFim" not in p
 
 
-def test_parse_total_le_quantidade():
+def test_resposta_le_quantidade_total():
     body = _sample("acordaos")
-    assert parse_total(body) == body["quantidadeTotal"]
+    assert RESPOSTA.n_resultados(body) == body["quantidadeTotal"]
 
 
 @pytest.mark.parametrize("body", [{"documentos": []}, {"quantidadeTotal": "10"}, {"quantidadeTotal": True}])
-def test_parse_total_sem_contagem_devolve_none(body):
-    """A contagem ausente vai como ``None`` para ``resolve_total_pages``, que levanta."""
-    assert parse_total(body) is None
+def test_resposta_sem_contagem_devolve_none(body):
+    """A contagem ausente vai como ``None`` para ``contagem_pelos_resultados`` (``RESPOSTA.contagem``), que levanta."""
+    assert RESPOSTA.n_resultados(body) is None
 
 
 def test_parse_documentos_renomeia_processo_e_datas():

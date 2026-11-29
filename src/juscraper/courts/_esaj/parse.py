@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import NoReturn, cast
+from typing import NoReturn
 
 import pandas as pd
 import unidecode
@@ -75,7 +75,7 @@ def _raise_page_error(soup: Tag) -> None:
         raise ValueError(f"Erro detectado na página: {error_msg[:200]}")
 
 
-def _levantar_sem_contagem(soup: BeautifulSoup, tribunal: str) -> NoReturn:
+def _levantar_sem_contagem(soup: Tag, tribunal: str) -> NoReturn:
     if soup.find("form", id=_FORM_ID_RE):
         motivo = "ainda é a página de consulta; o formulário pode não ter sido submetido corretamente"
     else:
@@ -87,7 +87,7 @@ def _levantar_sem_contagem(soup: BeautifulSoup, tribunal: str) -> NoReturn:
     )
 
 
-def _total_do_resumo(soup: BeautifulSoup) -> int | None:
+def _total_do_resumo(soup: Tag) -> int | None:
     # A célula tem de ser só o resumo: a de layout, que envolve a página
     # inteira, também contém "Resultados ..." e termina nos links de
     # paginação, de onde um ``\d+$`` tiraria o "1" de uma página só.
@@ -98,7 +98,7 @@ def _total_do_resumo(soup: BeautifulSoup) -> int | None:
     return None
 
 
-def contar_pelo_texto(soup: BeautifulSoup, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
+def contar_pelo_texto(soup: Tag, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
     """Total de resultados lido do texto da página, comum ao ``cjsg`` e ao ``cjpg``.
 
     As ementas e sentenças ficam nas linhas de ``seletor_linhas`` e citam
@@ -123,7 +123,7 @@ def contar_pelo_texto(soup: BeautifulSoup, *, seletor_linhas: str, aviso: AvisoV
     _levantar_sem_contagem(soup, tribunal)
 
 
-def _total_declarado(soup: BeautifulSoup) -> int | None:
+def _total_declarado(soup: Tag) -> int | None:
     # A página de ``trocaDePagina.do`` traz um único input, o da aba pedida
     # em ``tipoDeDecisao``: ``-A`` (acórdãos) ou ``-D`` (monocráticas).
     inputs = soup.select("input[id^=totalResultadoAbaRetornoFiltro-]")
@@ -296,7 +296,7 @@ def _extract_ementa(detail_row: Tag) -> str:
     divs = detail_row.find_all("div", align="justify")
     ocultas = [div for div in divs if "display: none" in str(div.get("style", ""))]
     fonte = ocultas[0] if ocultas else divs[0] if divs else detail_row
-    text = normalizar_texto(cast(str, fonte.get_text(" ", strip=True)))
+    text = normalizar_texto(fonte.get_text(" ", strip=True))
     return text.removeprefix("Ementa:").strip()
 
 
@@ -407,7 +407,7 @@ def parse_arvore(html: str) -> pd.DataFrame:
 
     for span in soup.select("span.node"):
         node_id = span.get("value") or span.get("searchid") or ""
-        classes = span.get("class") or []
+        classes = span.get_attribute_list("class")
         # ``find_parents("li")`` devolve do mais proximo (o <li> do proprio no)
         # ao mais distante (raiz); cada nivel da arvore e exatamente um <li>.
         lis = span.find_parents("li")

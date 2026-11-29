@@ -208,7 +208,7 @@ def _extract_status(soup: BeautifulSoup) -> str | None:
     if tag is None:
         header = soup.find('div', id='containerDadosPrincipaisProcesso')
         larger_tag = header.find('span', class_='unj-larger') if header else None
-        tag = larger_tag.parent.find('span', class_='unj-tag') if larger_tag else None
+        tag = larger_tag.parent.find('span', class_='unj-tag') if larger_tag and larger_tag.parent else None
     return tag.get_text(strip=True) if tag else None
 
 
@@ -240,7 +240,7 @@ def _split_incident_header(text: str) -> tuple[str | None, str | None]:
     return (match.group(0) if match else None), (classe or None)
 
 
-def _extract_labeled_value(label_span) -> tuple[str, str] | None:
+def _extract_labeled_value(label_span: Tag) -> tuple[str, str] | None:
     """Resolve one dynamic label and its sibling value."""
     key = _normalize_field_name(label_span.get_text(strip=True))
     if not key:
@@ -289,7 +289,9 @@ def _split_party_cell(cell: Tag) -> tuple[str, list[str]]:
         if not isinstance(node, NavigableString) or isinstance(node, PreformattedString):
             continue
         parent = node.parent
-        is_label_span = parent is not None and parent.name == 'span' and 'mensagemExibindo' in parent.get('class', [])
+        is_label_span = (
+            parent is not None and parent.name == 'span' and 'mensagemExibindo' in parent.get_attribute_list('class')
+        )
         if is_label_span or _BARE_LAWYER_LABEL.fullmatch(node.strip()):
             groups.append([])
         elif node.strip():

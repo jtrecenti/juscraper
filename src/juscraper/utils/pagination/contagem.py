@@ -266,6 +266,10 @@ class RespostaJson:
         """A lista de itens; ``None`` sem ela."""
         return itens_json(dados, *self.itens)
 
+    def tem_lista(self, dados: object) -> bool:
+        """Se a resposta traz a lista de itens, mesmo vazia: o ``reconhece`` da :class:`PaginaEsperada` do portal."""
+        return self.lista(dados) is not None
+
     def n_itens(self, dados: object) -> int | None:
         """Quantos itens tem a página; ``None`` sem a lista."""
         itens = self.lista(dados)

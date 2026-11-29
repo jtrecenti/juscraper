@@ -8,7 +8,7 @@ from tqdm import tqdm
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
-from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
+from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, Paginas, exigir_pagina, paginas_unicas
 
 from .exceptions import TJAPApiError, TJAPSecurityCheckError
 
@@ -125,7 +125,7 @@ _HEADERS = MappingProxyType({
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -139,7 +139,7 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, depois de cada requisição; o client
             passa ``self.sleep_time``.
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJAPScraper._request_with_retry`` (via

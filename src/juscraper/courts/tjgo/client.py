@@ -11,8 +11,8 @@ import requests
 
 from juscraper.core.avisos import avisar
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_deprecated_value
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias, resolve_deprecated_value
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
@@ -254,7 +254,7 @@ def _resolver_id_instancia(id_instancia: int | str) -> int | str:
     )
 
 
-def _br_date(value) -> str:
+def _br_date(value: object) -> str:
     """Normalize a date-like value to TJGO's ``dd/mm/yyyy`` format."""
     if value is None:
         return ""

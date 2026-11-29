@@ -8,7 +8,7 @@ from functools import partial
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, paginas_declaradas_json
+from juscraper.utils.pagination import Paginas, RespostaJson, paginas_declaradas_json
 from juscraper.utils.params import to_iso_date
 
 from .parse import cjsg_parse
@@ -129,7 +129,7 @@ _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "de
 
 def cjsg_download(
     pesquisa: str = "",
-    paginas=None,
+    paginas: Paginas | None = None,
     numero_recurso: str | None = None,
     orgaos: list | None = None,
     relatores: list | None = None,
@@ -153,7 +153,7 @@ def cjsg_download(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
         pesquisa: Termo de busca.
-        paginas (list | range | None): Páginas a baixar (1-based). ``None``
+        paginas: Páginas a baixar (1-based). ``None``
             baixa todas as páginas disponíveis.
         numero_recurso: Número do processo/recurso.
         orgaos: Lista de IDs de órgão julgador.

@@ -7,17 +7,21 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar_em, resolve_deprecated_value
+from juscraper.utils.deprecacao import (
+    buscar_em_de_inteiro_teor,
+    pop_deprecated_alias,
+    resolve_buscar_em,
+    resolve_deprecated_alias,
+    resolve_deprecated_value,
+    warn_unsupported,
+)
 from juscraper.utils.params import (
     iter_date_windows,
     normalize_datas,
     normalize_paginas,
     normalize_pesquisa,
-    pop_deprecated_alias,
-    resolve_deprecated_alias,
     run_chunked_search,
     validate_intervalo_datas,
-    warn_unsupported,
 )
 
 # --- normalize_paginas ---
@@ -433,6 +437,14 @@ class TestResolveDeprecatedAlias:
                 kwargs, "nr_processo", "numero_processo", "", sentinel=""
             )
         assert result == "X"
+
+
+@pytest.mark.parametrize("nome", ["pop_deprecated_alias", "resolve_deprecated_alias", "warn_unsupported"])
+def test_params_reexporta_helpers_de_deprecacao(nome: str) -> None:
+    """``juscraper.utils.params`` segue expondo os helpers que foram para ``deprecacao``."""
+    from juscraper.utils import deprecacao, params
+
+    assert getattr(params, nome) is getattr(deprecacao, nome)
 
 
 # --- resolve_deprecated_value ---
