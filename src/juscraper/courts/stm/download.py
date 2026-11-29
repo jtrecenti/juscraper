@@ -117,6 +117,11 @@ def montar_consulta_avancada(pesquisa: str, buscar_em: str, datas: Mapping[str, 
         inicio, fim = datas.get(f"{filtro}_inicio"), datas.get(f"{filtro}_fim")
         if inicio or fim:
             de = f"{inicio}T00:00:00.000Z" if inicio else "*"
+            # O fim em ``.000Z`` não perde documento: medido em 29/11/2026, o
+            # índice guarda data e hora em UTC, mas em segundos inteiros (as
+            # buscas por milissegundo acharam, nos dois campos, só instantes
+            # ``.000``, como ``2024-03-14T18:02:13.000Z``), e nenhum documento
+            # de 2018 a 2026 cai no último segundo UTC de algum dia.
             ate = f"{fim}T23:59:59.000Z" if fim else "*"
             intervalos.append(f"({campo_de_data}:[{de} TO {ate}])")
     if not intervalos:
