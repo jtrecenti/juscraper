@@ -24,7 +24,7 @@ class TJTOScraper(HTTPScraper):
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "ementa": RequestPolicy(timeout=30),
+        "ementa": RequestPolicy(timeout=30, expect_json=True),
         "cjsg": RequestPolicy(timeout=60),
     }
 
@@ -376,6 +376,12 @@ class TJTOScraper(HTTPScraper):
 
         Returns:
             Dicionário com o texto da ementa e o número do processo.
+
+        Raises:
+            BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
+                CAPTCHA.
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"ementa"``.
 
         Examples: Exemplo
             >>> import juscraper as jus
