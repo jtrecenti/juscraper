@@ -250,7 +250,7 @@ def _portal(paginas: dict[int, list[str] | None], n_pags: int):
 def _baixar(buscar, contar, paginas=None, **kwargs):
     """O laço sobre o portal falso; ``ler_parcial`` devolve as páginas baixadas como vieram."""
     return baixar_paginas_pedidas(
-        paginas, buscar, contar, tribunal="TJXX", ler_parcial=lambda baixadas: baixadas, **kwargs
+        paginas, buscar, contar, tribunal="TJXX", ler_parcial=lambda baixadas: baixadas, **{"sleep_time": 0, **kwargs}
     )
 
 

@@ -84,7 +84,7 @@ class BuscaComTeto(Generic[_Pagina]):
     itens: Callable[[_Pagina], list | None]
     chave: Callable[[Any], Hashable]
     parse: Callable[[list[_Pagina]], pd.DataFrame]
-    sleep_time: float = 0.0
+    sleep_time: float
     contagem_para_no_teto: bool = False
     data_do_item: Callable[[Any], date | None] | None = None
 
