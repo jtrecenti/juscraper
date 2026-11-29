@@ -312,6 +312,8 @@ def call_datajud_api(
         try:
             data: dict[str, Any] = response.json()
         except ValueError as exc:  # ``requests.JSONDecodeError`` herda de ``ValueError``
+            # ``attempts=1`` conta as leituras do corpo, que não se repetem; as tentativas
+            # por status do perfil e o fallback de 504 ficam no log.
             raise InvalidJSONResponseError(
                 api_url, response.status_code, 1, response.headers.get("Content-Type"), response.text[:200],
             ) from exc
