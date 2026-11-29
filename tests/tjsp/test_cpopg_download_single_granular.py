@@ -5,6 +5,8 @@ from unittest.mock import Mock, call
 import pytest
 import requests
 
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.courts.tjsp._falhas import motivo_do_processo
 from juscraper.courts.tjsp.cpopg_download import _TIMEOUT, cpopg_download_html_single
 from tests._helpers import load_sample
 
@@ -89,12 +91,27 @@ def test_varios_links_baixam_html_individual_em_ordem(tmp_path, contexto):
     assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == _processo("Petição")
 
 
-@pytest.mark.parametrize("links,mensagem", [([], "Nenhum link encontrado"), (["sem-codigo"], "Link sem")])
-def test_links_invalidos_nao_repetem_busca(tmp_path, contexto, links, mensagem):
+def test_busca_sem_links_nao_repete_busca(tmp_path, contexto):
     sessao, _, extrair, pausa, diretorio = contexto
-    extrair.return_value = links
-    with pytest.raises(RuntimeError, match=mensagem):
+    extrair.return_value = []
+    with pytest.raises(RuntimeError, match="Nenhum link encontrado"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
+    assert sessao.get.call_count == 1
+    assert list(diretorio.iterdir()) == []
+    pausa.assert_called_once_with(0.2)
+
+
+def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
+    """O link sem ``processo.codigo`` sai como no cposg (``PaginaInesperadaError``) e não muda com nova busca."""
+    sessao, _, extrair, pausa, diretorio = contexto
+    extrair.return_value = ["/cpopg/show.do?processo.foro=346"]
+    with pytest.raises(PaginaInesperadaError, match="sem o código") as excinfo:
+        cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
+    erro = excinfo.value
+    assert (erro.tribunal, erro.etapa) == ("TJSP", "cpopg search.do")
+    assert f"busca de {CNJ_LIMPO} listou processos" in str(erro)
+    assert "'/cpopg/show.do?processo.foro=346'" in str(erro)
+    assert motivo_do_processo(erro) == "resposta_inesperada"
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
     pausa.assert_called_once_with(0.2)
@@ -185,7 +202,7 @@ def test_falha_parcial_repete_busca_e_sobrescreve_arquivo(tmp_path, contexto):
 def test_codigos_validados_antes_de_baixar_documentos(tmp_path, contexto):
     sessao, _, extrair, _, diretorio = contexto
     extrair.return_value = [LINKS[0], "sem-codigo"]
-    with pytest.raises(RuntimeError, match="Link sem"):
+    with pytest.raises(PaginaInesperadaError, match="sem o código"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
