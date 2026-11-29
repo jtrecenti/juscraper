@@ -100,7 +100,7 @@ def _um_por_dia(n: int) -> list[dict]:
 
 @pytest.fixture(autouse=True)
 def _hoje(mocker):
-    mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=HOJE)
+    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE)
 
 
 def test_busca_que_cabe_no_teto_sai_numa_janela_so_com_os_limites_de_quem_chamou(recwarn):

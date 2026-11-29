@@ -89,6 +89,10 @@ class BuscaComTeto(Generic[_Pagina]):
         paginas_declaradas: Lê numa página os totais de páginas que o portal
             declara, conferidos com a contagem no laço comum (``totais_links``
             de :func:`~juscraper.utils.pagination.contagem_pelos_resultados`).
+        anunciar_divisao: Se a primeira divisão emite o ``UserWarning`` com o
+            total e as requisições da coleta. ``False`` na retomada de uma coleta
+            dividida, que já o emitiu: o número seria o da busca inteira, não o
+            do que falta.
     """
 
     tribunal: str
@@ -106,6 +110,7 @@ class BuscaComTeto(Generic[_Pagina]):
     data_do_item: Callable[[Any], date | None] | None = None
     nome_dos_itens: str = "resultados"
     paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
+    anunciar_divisao: bool = True
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
@@ -337,13 +342,8 @@ class _Coleta(Generic[_Pagina]):
         filhas = _janelas_filhas(busca, janela, total)
         if filhas and not self.dividiu:
             self.total_da_busca = total
-            quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_para_no_teto else ("cerca de", "")
-            avisar(
-                f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal só entrega os "
-                f"{busca.alcance} primeiros. Ela será dividida por {busca.rotulo} e baixada inteira, em {quantas} "
-                f"{math.ceil(total / busca.por_pagina)} requisições.{sem_total} Para baixar só até o teto, passe "
-                "auto_chunk=False."
-            )
+            if busca.anunciar_divisao:
+                _anunciar_divisao(busca, total)
         # A janela vazia de uma busca dividida não tem o que devolver; a busca vazia devolve a sua página.
         if not filhas and (total or not self.dividiu):
             self.soma_das_janelas += total
@@ -363,6 +363,17 @@ class _Coleta(Generic[_Pagina]):
                 _conferir(busca, conferencia, pagina, conteudo)
                 self.janelas[-1].append(conteudo)
         return filhas
+
+
+def _anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
+    """Avisa, na primeira divisão, o total da busca e as requisições da coleta que começa."""
+    quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_para_no_teto else ("cerca de", "")
+    avisar(
+        f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal só entrega os "
+        f"{busca.alcance} primeiros. Ela será dividida por {busca.rotulo} e baixada inteira, em {quantas} "
+        f"{math.ceil(total / busca.por_pagina)} requisições.{sem_total} Para baixar só até o teto, passe "
+        "auto_chunk=False."
+    )
 
 
 def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, pagina: int, conteudo: _Pagina) -> None:
@@ -385,8 +396,12 @@ def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: _Janela, primeira: _Pa
             )
 
 
-def _hoje() -> date:
-    """A data de hoje no fuso da máquina, fim da janela quando a busca não tem data final."""
+def hoje() -> date:
+    """A data de hoje no fuso da máquina, fim da janela quando a busca não tem data final.
+
+    Fonte única da data de hoje da divisão: o raspador que fixa esse fim antes de
+    dividir (o checkpoint do Falcao) também a lê aqui, e os testes a trocam num lugar só.
+    """
     return datetime.now().astimezone().date()
 
 
@@ -407,7 +422,7 @@ def _janelas_filhas(busca: BuscaComTeto, janela: _Janela, total: int) -> list[_J
     """
     if not busca.passa_do_alcance(total):
         return []
-    fim = janela[1] or _hoje()
+    fim = janela[1] or hoje()
     # Só o fim pedido, antes do piso: a janela começa nele, em vez de inverter.
     inicio = janela[0] or min(busca.piso, fim)
     if inicio < fim:

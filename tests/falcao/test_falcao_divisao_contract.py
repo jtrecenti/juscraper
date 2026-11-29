@@ -105,7 +105,7 @@ def test_busca_no_teto_e_dividida_por_data_juntada_e_baixada_inteira(falcao):
 def test_busca_sem_data_divide_a_partir_do_piso(falcao, monkeypatch):
     """Sem data, as janelas vão de 01/01/1900, o ``dataInicio`` da busca só com o fim, até hoje."""
     hoje = date(2024, 1, 4)
-    monkeypatch.setattr("juscraper.utils.divisao_por_data._hoje", lambda: hoje)
+    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: hoje)
     meio = date(1900, 1, 1) + (hoje - date(1900, 1, 1)) // 2
     antiga = ("1900-01-01", meio.isoformat())
     recente = ((meio + timedelta(days=1)).isoformat(), hoje.isoformat())
