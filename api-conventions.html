@@ -278,6 +278,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p><strong>Generic aliases:</strong> <code>data_inicio</code> / <code>data_fim</code> map to <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code>. Cannot be used together with the specific names — raises <code>ValueError</code>. They do not apply to DataJud <code>listar_processos</code>, which filters by filing date: use <code>data_ajuizamento_inicio</code> / <code>data_ajuizamento_fim</code>.</p>
+<p>The date filters above (and the other <code>data_*_inicio</code>/<code>data_*_fim</code> date filters) are inclusive and cover whole days: <code>data_julgamento_fim="2024-03-15"</code> includes everything dated March 15. Where a scraper builds the time of a boundary itself (TJMT, STM, TJBA, STF, DataJud), the backend’s precision and time zone were measured live and recorded next to the code. STM splits days in UTC, as its own search form does. PDPJ’s <code>data_atualizacao_*</code> and <code>data_primeiro_ajuizamento_*</code> are timestamps (<code>yyyy-MM-dd'T'HH:mm:ss.SSS</code>) sent as given, so a whole day needs the end time spelled out.</p>
 <p><strong>Deprecated aliases:</strong> <code>data_julgamento_de</code> / <code>data_julgamento_ate</code>, <code>data_publicacao_de</code> / <code>data_publicacao_ate</code> — accepted with <code>DeprecationWarning</code>.</p>
 <section id="accepted-input-formats" class="level4">
 <h4 class="anchored" data-anchor-id="accepted-input-formats">Accepted input formats</h4>
