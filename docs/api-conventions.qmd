@@ -514,7 +514,8 @@ What to expect from a split search:
   for hours after a burst of requests: narrow the search before splitting a
   broad term.
 - Without `ordenacao`, Falcão requests `ordenacao="menos_recente"` for a
-  collection of every page, split or not, because its relevance order changes
+  collection of every page, split or not (except in `precedentes`, which has
+  no filing date and keeps the relevance order), because its relevance order changes
   between calls and the pages are requested one by one (measured on
   29/11/2026: the same page of `menos_recente` came back identical in
   consecutive calls, including documents filed on the same day). Page 1 of

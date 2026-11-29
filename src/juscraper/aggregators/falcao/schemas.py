@@ -73,8 +73,8 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
             ``pesquisaSomenteNasEmentas``.
         ordenacao: Ordem dos resultados. Um de :data:`ORDENACOES`. Backend:
             ``ordenacao``. Default ``None``, que o client resolve: ``menos_recente``
-            na coleta de todas as paginas e com ``checkpoint_dir``; relevancia
-            do backend nos demais casos.
+            na coleta de todas as paginas e com ``checkpoint_dir``, salvo em
+            ``precedentes``; relevancia do backend nos demais casos.
         data_juntada_inicio: Limite inferior de ``dataJuntada`` (ISO
             ``AAAA-MM-DD``). Backend: ``dataInicio``. Opcional.
         data_juntada_fim: Limite superior de ``dataJuntada`` (ISO

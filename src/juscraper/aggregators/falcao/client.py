@@ -161,11 +161,14 @@ class FalcaoScraper(HTTPScraper):
         coleta com ``checkpoint_dir`` usam ``menos_recente``, em que
         documento novo entra no fim e não desloca as páginas já lidas, e cuja
         página veio igual em chamadas seguidas (medido em 29/11/2026,
-        inclusive com documentos juntados no mesmo dia). Com ``paginas``
-        explícitas e sem ``checkpoint_dir``, vale a relevância: nela, pedida
-        ou não, a coleta de mais de uma página emite ``UserWarning``, e a
-        coleta com ``checkpoint_dir`` também. ``mais_recente`` não foi
-        medida; nela, cada documento novo desloca as páginas seguintes.
+        inclusive com documentos juntados no mesmo dia). A exceção é a
+        coleção ``precedentes``, que não tem data de juntada e segue na
+        relevância. Com ``paginas`` explícitas e sem ``checkpoint_dir``,
+        vale a relevância. Nela, a coleta de mais de uma página emite
+        ``UserWarning``, e a coleta com ``checkpoint_dir`` e
+        ``ordenacao="mais_relevante"`` (ou em ``precedentes``) também.
+        ``mais_recente`` não foi medida; nela, cada documento novo desloca
+        as páginas seguintes.
 
         Limites do checkpoint:
 
@@ -224,8 +227,8 @@ class FalcaoScraper(HTTPScraper):
                 * ``ordenacao`` (str | None): ``mais_relevante``, ``mais_recente``
                   ou ``menos_recente``. Sem ela, vale ``menos_recente`` na
                   coleta de todas as páginas (``paginas=None``) e com
-                  ``checkpoint_dir``, e a relevância do backend nos demais
-                  casos.
+                  ``checkpoint_dir``, salvo em ``precedentes``, e a
+                  relevância do backend nos demais casos.
                 * ``data_juntada_inicio`` / ``data_juntada_fim`` (str | date | None):
                   Intervalo de data de juntada. Aceita ``DD/MM/AAAA``,
                   ``AAAA-MM-DD`` ou ``date``; convertido para ISO antes do
@@ -695,7 +698,9 @@ class FalcaoScraper(HTTPScraper):
                 "o início que a busca envia quando só o limite superior é informado."
             )
         # A coleta integral e a retomável não usam a relevância, que varia (ver ``listar_decisoes``).
-        if inp.ordenacao is None and (inp.paginas_normalizadas is None or inp.checkpoint_dir is not None):
+        # ``precedentes`` não tem data de juntada, e a ordem por data não foi medida nela.
+        integral_ou_retomavel = inp.paginas_normalizadas is None or inp.checkpoint_dir is not None
+        if inp.ordenacao is None and inp.colecao != "precedentes" and integral_ou_retomavel:
             inp = inp.model_copy(update={"ordenacao": _ORDEM_DE_COLETA})
         return inp
 
