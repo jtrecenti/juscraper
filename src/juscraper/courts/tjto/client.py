@@ -88,7 +88,7 @@ class TJTOScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJTO.")
 
-    def _download_internal(self, inp, instancia: str) -> list:
+    def _download_internal(self, inp: InputCJSGTJTO | InputCJPGTJTO, instancia: str) -> list:
         """Shared download logic for cjsg and cjpg.
 
         Receives a validated pydantic instance and dispatches to the

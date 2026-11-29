@@ -3,7 +3,7 @@ from typing import Any, Final, get_args
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse
 from .schemas import CoreCJSG
@@ -30,19 +30,20 @@ _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 
 def _build_params(
-    pesquisa,
-    pagina,
-    per_page,
-    core,
-    busca_exata,
-    data_inicio,
-    data_fim,
-    magistrado,
-    orgao_julgador,
-    classe_judicial,
-    jurisdicao,
-    assunto,
-    ordenacao,
+    *,
+    pesquisa: str | None,
+    pagina: int,
+    per_page: int,
+    core: str,
+    busca_exata: bool,
+    data_inicio: str | None,
+    data_fim: str | None,
+    magistrado: str | None,
+    orgao_julgador: str | None,
+    classe_judicial: str | None,
+    jurisdicao: str | None,
+    assunto: str | None,
+    ordenacao: str | None,
 ) -> dict[str, Any]:
     """Build the query-string parameters for the search endpoint."""
     params = {
@@ -73,20 +74,20 @@ def _build_params(
 
 
 def cjsg_download(
-    pesquisa=None,
-    paginas=None,
-    core=DEFAULT_CORE,
-    busca_exata=False,
-    data_inicio=None,
-    data_fim=None,
-    magistrado=None,
-    orgao_julgador=None,
-    classe_judicial=None,
-    jurisdicao=None,
-    assunto=None,
-    ordenacao=None,
-    per_page=DEFAULT_PER_PAGE,
+    pesquisa: str | None = None,
+    paginas: Paginas | None = None,
     *,
+    core: str = DEFAULT_CORE,
+    busca_exata: bool = False,
+    data_inicio: str | None = None,
+    data_fim: str | None = None,
+    magistrado: str | None = None,
+    orgao_julgador: str | None = None,
+    classe_judicial: str | None = None,
+    jurisdicao: str | None = None,
+    assunto: str | None = None,
+    ordenacao: str | None = None,
+    per_page: int = DEFAULT_PER_PAGE,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
 ) -> list:
@@ -103,7 +104,7 @@ def cjsg_download(
             ``docs``, sem documento ou com os documentos de outra.
     """
     url = f"{BASE_URL}/search"
-    common = {
+    common: dict[str, Any] = {
         "pesquisa": pesquisa,
         "per_page": per_page,
         "core": core,

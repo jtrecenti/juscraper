@@ -6,7 +6,7 @@ import re
 import warnings
 
 import pandas as pd
-from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
+from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
 
 from juscraper.core.parse_utils import coerce_br_date_columns
 
@@ -28,7 +28,7 @@ FIELD_MAP = {
 }
 
 
-def _extract_inteiro_teor_urls(soup) -> dict[int, str]:
+def _extract_inteiro_teor_urls(soup: BeautifulSoup) -> dict[int, str]:
     """Extract 'Íntegra do Acórdão' URLs indexed by result position."""
     urls = {}
     base = "https://www.tjpe.jus.br"
@@ -40,7 +40,7 @@ def _extract_inteiro_teor_urls(soup) -> dict[int, str]:
     return urls
 
 
-def _find_result_tables(soup) -> list:
+def _find_result_tables(soup: BeautifulSoup) -> list:
     """Find all result data tables by locating 'Processo' labels."""
     tables = []
     for label in soup.find_all("label", string=lambda t: t and t.strip() == "Processo"):
@@ -50,7 +50,7 @@ def _find_result_tables(soup) -> list:
     return tables
 
 
-def _valor_da_linha(row) -> str:
+def _valor_da_linha(row: Tag) -> str:
     """Texto da célula de valor, com os espaços colapsados (``""`` sem célula)."""
     value_td = row.find("td")
     if not value_td:
@@ -58,7 +58,7 @@ def _valor_da_linha(row) -> str:
     return " ".join(value_td.get_text(separator=" ", strip=True).split())
 
 
-def _parse_result_table(table) -> dict:
+def _parse_result_table(table: Tag) -> dict:
     """Parse a single result table with alternating label/value rows.
 
     Célula vazia conta como rótulo ausente: o campo fica de fora e sai ``None``.

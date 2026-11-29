@@ -153,8 +153,8 @@ _COLUNAS_CORTE_IDH = ["fonte", "caso"]
 
 
 def cjsg_parse(
-    htmls,
-    criterio=None,
+    htmls: list[str],
+    criterio: str | None = None,
     *,
     request_fn: RequestFn | None = None,
     incluir_corte_idh: bool = False,

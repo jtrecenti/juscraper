@@ -4,18 +4,18 @@ Parse raw HTML results from the TJTO jurisprudence search.
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.parse_utils import coerce_br_date_columns
 
 
-def _extract_uuid(container) -> str:
+def _extract_uuid(container: Tag) -> str:
     """Extract the document UUID from a result container."""
     btn = container.select_one("[data-id]")
     return str(btn["data-id"]) if btn else ""
 
 
-def _extract_processo(container) -> str:
+def _extract_processo(container: Tag) -> str:
     """Extract the formatted process number."""
     btn = container.select_one(".label-processo")
     if btn:
@@ -25,13 +25,13 @@ def _extract_processo(container) -> str:
     return ""
 
 
-def _extract_processo_link(container) -> str:
+def _extract_processo_link(container: Tag) -> str:
     """Extract the link to the process page."""
     link = container.select_one('a[href*="eproc"]')
     return str(link["href"]) if link else ""
 
 
-def _extract_table_fields(container) -> dict:
+def _extract_table_fields(container: Tag) -> dict:
     """Extract key-value pairs from the result table."""
     fields: dict = {}
     table = container.select_one("table")

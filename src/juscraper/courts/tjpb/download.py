@@ -5,7 +5,7 @@ from urllib.parse import unquote
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
+from juscraper.utils.pagination import Paginas, RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
 from .parse import cjsg_parse_manager
@@ -94,7 +94,7 @@ def build_cjsg_payload(
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -109,7 +109,7 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJPBScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial

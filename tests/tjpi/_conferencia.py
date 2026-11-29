@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from juscraper.courts.tjpi.download import _contagem, cjsg_download_manager
+from juscraper.utils.pagination import selecao_de_paginas
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar
 
 CASOS = (
@@ -17,7 +18,7 @@ CASOS = (
         trocar('data-controller="clipboard reveal"', 'data-controller="outro"'),
         lambda pagina_2: cjsg_download_manager(
             "dano moral",
-            [1, 2],
+            selecao_de_paginas([1, 2]),
             request_fn=responder(texto_do_sample("tjpi", "cjsg/results_normal_page_01.html")(), pagina_2),
             sleep_time=0,
         ),
