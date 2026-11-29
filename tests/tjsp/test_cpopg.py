@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 import juscraper
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
 from tests._helpers import load_sample
 
@@ -17,21 +18,29 @@ from .test_utils import create_mock_response
 _SAMPLES = Path(__file__).parent / 'samples' / 'cpopg'
 
 
+@pytest.fixture(scope="module")
+def tjsp() -> TJSPScraper:
+    return juscraper.scraper('tjsp')
+
+
+@pytest.fixture(scope="module")
+def cpopg_um_processo(tjsp: TJSPScraper):
+    """``cpopg`` de um processo, lido pelos testes de processo único e de estrutura."""
+    return tjsp.cpopg('1000149-71.2024.8.26.0346', method='html')
+
+
 @pytest.mark.integration
 class TestCPOPGIntegration:
     """Integration tests for CPOPG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
+        self.scraper = tjsp
 
-    def test_cpopg_single_process(self):
+    def test_cpopg_single_process(self, cpopg_um_processo):
         """Test downloading a single process from CPOPG."""
-        # Use a known process ID from the notebook example
-        process_id = '1000149-71.2024.8.26.0346'
-        results = self.scraper.cpopg(process_id, method='html')
+        results = cpopg_um_processo
 
         assert isinstance(results, dict)
         assert 'basicos' in results
@@ -53,10 +62,9 @@ class TestCPOPGIntegration:
         assert 'basicos' in results
         assert isinstance(results['basicos'], pd.DataFrame)
 
-    def test_cpopg_result_structure(self):
+    def test_cpopg_result_structure(self, cpopg_um_processo):
         """Test that CPOPG results have expected structure."""
-        process_id = '1000149-71.2024.8.26.0346'
-        results = self.scraper.cpopg(process_id, method='html')
+        results = cpopg_um_processo
 
         assert isinstance(results, dict)
 
