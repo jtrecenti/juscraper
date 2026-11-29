@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 from bs4 import BeautifulSoup
-from bs4.element import Tag
+from bs4.element import AttributeValueList, Tag
 from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
@@ -101,7 +101,7 @@ def cjpg_chaves(page_source: str | bytes | Tag) -> list[str]:
     return [str(link["name"]) for link in links if link is not None]
 
 
-def _codigos_inteiro_teor(nome: str | None) -> dict:
+def _codigos_inteiro_teor(nome: str | AttributeValueList | None) -> dict:
     """Os códigos do ``name`` do link de inteiro teor, ``cdProcesso-cdForo-nmAlias-cdDocumento``.
 
     São as colunas que :meth:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper.baixar_sentencas`

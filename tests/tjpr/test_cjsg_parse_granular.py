@@ -108,8 +108,8 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
         "data_julgamento": date(2024, 4, 3),
         "ementa": TRUNCATED_WITH_ID,
     }
-    assert result.loc[2, ["processo", "orgao_julgador", "relator"]].tolist() == ["", "", ""]
-    assert pd.isna(result.loc[2, "data_julgamento"])
+    assert [result[coluna].loc[2] for coluna in ("processo", "orgao_julgador", "relator")] == ["", "", ""]
+    assert pd.isna(result["data_julgamento"].loc[2])
     assert result.loc[2, "ementa"] == "Ementa sem metadados."
     assert result.loc[3].to_dict() == {
         "processo": "0000003-33.2024.8.16.0003",
@@ -195,10 +195,10 @@ def test_cjsg_parse_recusa_resposta_que_nao_e_a_ementa(mocker, corpo):
         request_fn=request_fn,
     )
 
-    assert result.loc[1, "ementa"].startswith(f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: ")
-    assert "não trouxe o texto da ementa" in result.loc[1, "ementa"]
-    assert "Intranet" not in result.loc[1, "ementa"]
-    assert "ServletException" not in result.loc[1, "ementa"]
+    assert result["ementa"].loc[1].startswith(f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: ")
+    assert "não trouxe o texto da ementa" in result["ementa"].loc[1]
+    assert "Intranet" not in result["ementa"].loc[1]
+    assert "ServletException" not in result["ementa"].loc[1]
 
 
 def test_cjsg_parse_keeps_truncated_ementa_after_row_request_error(mocker):
@@ -238,6 +238,7 @@ def test_decisao_sem_ementa_sai_ausente():
     """
     html = load_sample("tjpr", "cjsg/results_sem_termo.html")
     tabela = BeautifulSoup(html, "html.parser").select_one("table.resultTable.jurisprudencia")
+    assert tabela is not None
     # Linhas do TJ (as da Corte IDH ficam de fora no default): células de dados e de ementa.
     celulas = [
         linha.find_all("td")[:2] for linha in tabela.find_all("tr")[1:]

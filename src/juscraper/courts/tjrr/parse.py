@@ -23,7 +23,7 @@ _TABELA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):")
 def _tipo_decisao(div: Tag) -> str | None:
     """Diz se a linha veio da tabela de acórdãos ou da de monocráticas."""
     for tag in div.find_all(id=True):
-        match = _TABELA_NO_ID_RE.search(tag["id"])
+        match = _TABELA_NO_ID_RE.search(str(tag["id"]))
         if match:
             return _TIPO_POR_TABELA[match.group(1)]
     return None

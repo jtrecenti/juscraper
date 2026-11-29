@@ -7,10 +7,10 @@ import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from tqdm import tqdm
 
 from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO
@@ -124,7 +124,8 @@ def _incluir_movimentacoes(
     # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
     # as seguintes com a linha de metadados) antes de entregá-la.
     bloco = BeautifulSoup(next(paginas), 'html.parser')
-    tabela = bloco.find('tbody', id='tabelaMovimentacoesAjax')
+    # A conferência da primeira página garante a tabela.
+    tabela = cast(Tag, bloco.find('tbody', id='tabelaMovimentacoesAjax'))
     for pagina in paginas:
         linhas = BeautifulSoup(f"<table><tbody>{pagina}</tbody></table>", 'html.parser')
         tabela.extend(linhas.find_all('tr', class_='movimentacaoProcesso'))

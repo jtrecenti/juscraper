@@ -144,6 +144,6 @@ def baixar_em_lote(
     )
     falhas = [f"{lote.rotulo(linha)}: {d.motivo}" for linha, d in zip(linhas, downloads, strict=True) if d.motivo]
     avisar_falhas(falhas, metodo, lote.descricao)
-    return tabela.assign(
-        **{lote.coluna_caminho: [d.caminho for d in downloads], COLUNA_MOTIVO_FALHA: [d.motivo for d in downloads]}
-    )
+    colunas = {lote.coluna_caminho: [d.caminho for d in downloads], COLUNA_MOTIVO_FALHA: [d.motivo for d in downloads]}
+    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
+    return tabela.assign(**colunas)  # type: ignore[arg-type]

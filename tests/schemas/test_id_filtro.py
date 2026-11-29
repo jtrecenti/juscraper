@@ -75,19 +75,19 @@ class TestWiringNosSchemas:
         assert m.orgao_julgador is None
 
     def test_cjsg_filtros_aceitam_int_e_lista(self):
-        m = InputCJSGTJSP(pesquisa="x", classe=417, assunto=[1, "2"], orgao_julgador="0-5")
+        m = InputCJSGTJSP.model_validate({"pesquisa": "x", "classe": 417, "assunto": [1, "2"], "orgao_julgador": "0-5"})
         assert (m.classe, m.assunto, m.orgao_julgador) == ("417", "1,2", "0-5")
 
     def test_cjsg_comarca_lista_rejeita(self):
         with pytest.raises(ValidationError):
-            InputCJSGTJSP(pesquisa="x", comarca=[1, 2])
+            InputCJSGTJSP.model_validate({"pesquisa": "x", "comarca": [1, 2]})
 
     def test_cjpg_classe_int(self):
-        m = InputCJPGEsaj(classe=12728)
+        m = InputCJPGEsaj.model_validate({"classe": 12728})
         assert m.classe == "12728"
 
     def test_cjpg_assunto_lista(self):
-        m = InputCJPGEsaj(assunto=[3607, 5885])
+        m = InputCJPGEsaj.model_validate({"assunto": [3607, 5885]})
         assert m.assunto == "3607,5885"
 
     def test_cjpg_vara_string_no_formato_arvore(self):
@@ -95,7 +95,7 @@ class TestWiringNosSchemas:
         assert m.vara == "1-1-1"
 
     def test_cjpg_vara_lista_string(self):
-        m = InputCJPGEsaj(vara=["1-1-1", "2-2-2"])
+        m = InputCJPGEsaj.model_validate({"vara": ["1-1-1", "2-2-2"]})
         assert m.vara == "1-1-1,2-2-2"
 
 

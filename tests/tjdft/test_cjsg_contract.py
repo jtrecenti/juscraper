@@ -180,7 +180,7 @@ def test_cjsg_datas_saem_como_date(mocker):
     df = pd.concat([scraper.cjsg("dano moral", paginas=1), scraper.cjsg("enfiteuse", paginas=1)])
 
     for col in ("data_julgamento", "data_publicacao"):
-        assert df[col].map(type).eq(date).all(), col
+        assert df[col].map(lambda valor: type(valor) is date).all(), col
     datas = df.set_index("processo")[["data_julgamento", "data_publicacao"]]
     assert tuple(datas.loc["0773607-82.2023.8.07.0016"]) == (date(2026, 11, 4), date(2026, 11, 14))
     assert tuple(datas.loc["20120111466064APC"]) == (date(2016, 10, 19), date(2016, 10, 27))

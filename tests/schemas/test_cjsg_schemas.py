@@ -69,15 +69,15 @@ class TestInputCJSGEsajPuro:
 
     def test_typo_on_known_param_rejected(self):
         with pytest.raises(ValidationError, match="extra_forbidden"):
-            InputCJSGEsajPuro(pesquisa="x", data_inicio="01/01/2024")
+            InputCJSGEsajPuro.model_validate({"pesquisa": "x", "data_inicio": "01/01/2024"})
 
     def test_origem_only_accepts_T_or_R(self):
         with pytest.raises(ValidationError):
-            InputCJSGEsajPuro(pesquisa="x", origem="X")
+            InputCJSGEsajPuro.model_validate({"pesquisa": "x", "origem": "X"})
 
     def test_tipo_decisao_literal(self):
         with pytest.raises(ValidationError):
-            InputCJSGEsajPuro(pesquisa="x", tipo_decisao="liminar")
+            InputCJSGEsajPuro.model_validate({"pesquisa": "x", "tipo_decisao": "liminar"})
 
 
 class TestInputCJSGTJSP:
@@ -109,23 +109,23 @@ class TestInputCJSGTJSP:
     def test_rejects_esaj_puro_fields_that_tjsp_doesnt_have(self):
         """TJSP doesn't expose data_publicacao_* / origem — must reject."""
         with pytest.raises(ValidationError, match="extra_forbidden"):
-            InputCJSGTJSP(pesquisa="x", data_publicacao_inicio="01/01/2024")
+            InputCJSGTJSP.model_validate({"pesquisa": "x", "data_publicacao_inicio": "01/01/2024"})
         with pytest.raises(ValidationError, match="extra_forbidden"):
-            InputCJSGTJSP(pesquisa="x", origem="T")
+            InputCJSGTJSP.model_validate({"pesquisa": "x", "origem": "T"})
 
 
 class TestInputCJPGEsaj:
     def test_all_documented_params_accepted(self):
-        model = InputCJPGEsaj(
-            pesquisa="dano",
-            paginas=range(1, 2),
-            classe=["Ação Civil Pública"],
-            assunto=["Direito do Consumidor"],
-            vara=["1ª Vara Cível"],
-            id_processo="1000123-45.2023.8.26.0100",
-            data_julgamento_inicio="01/01/2024",
-            data_julgamento_fim="31/12/2024",
-        )
+        model = InputCJPGEsaj.model_validate({
+            "pesquisa": "dano",
+            "paginas": range(1, 2),
+            "classe": ["Ação Civil Pública"],
+            "assunto": ["Direito do Consumidor"],
+            "vara": ["1ª Vara Cível"],
+            "id_processo": "1000123-45.2023.8.26.0100",
+            "data_julgamento_inicio": "01/01/2024",
+            "data_julgamento_fim": "31/12/2024",
+        })
         # IdFiltro colapsa lista para CSV; refs #232.
         assert model.classe == "Ação Civil Pública"
         assert model.id_processo == "1000123-45.2023.8.26.0100"
@@ -148,13 +148,13 @@ class TestInputCJPGEsaj:
         """
         for bad in ("ementa", "comarca", "orgao_julgador", "baixar_sg", "tipo_decisao"):
             with pytest.raises(ValidationError, match="extra_forbidden"):
-                InputCJPGEsaj(**{bad: "x"})
+                InputCJPGEsaj.model_validate({bad: "x"})
 
     def test_rejects_plural_aliases_at_schema(self):
         """Plurais sao tratados no client (deprecation); no schema sao extra_forbidden."""
         for plural in ("classes", "assuntos", "varas"):
             with pytest.raises(ValidationError, match="extra_forbidden"):
-                InputCJPGEsaj(**{plural: ["x"]})
+                InputCJPGEsaj.model_validate({plural: ["x"]})
 
 
 #: Classes ``Input*`` de ``INPUT_SCHEMAS``, sem repetir as compartilhadas.

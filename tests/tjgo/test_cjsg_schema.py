@@ -15,7 +15,7 @@ from tests._helpers import load_sample
 
 
 def test_tjgo_id_serventia_subtipo_int_vira_string():
-    assert InputCJSGTJGO(pesquisa="x", id_serventia_subtipo=14).id_serventia_subtipo == "14"
+    assert InputCJSGTJGO.model_validate({"pesquisa": "x", "id_serventia_subtipo": 14}).id_serventia_subtipo == "14"
     assert InputCJSGTJGO(pesquisa="x").id_serventia_subtipo == "0"
 
 
