@@ -116,6 +116,16 @@ def montar_consulta_avancada(pesquisa: str, buscar_em: str, datas: Mapping[str, 
     for filtro, campo_de_data in _CAMPOS_DE_DATA.items():
         inicio, fim = datas.get(f"{filtro}_inicio"), datas.get(f"{filtro}_fim")
         if inicio or fim:
+            # O dia vai recortado em UTC, como no formulário do portal
+            # (``convertDateToSolr``, em ``js/util.js``, usa ``Date.UTC``), e o
+            # recorte bate com a data que o portal mostra. Medido em 29/11/2026:
+            # a data sem hora fica guardada à meia-noite UTC (a decisão do
+            # processo 7000319-50.2023.7.00.0000, mostrada como julgada em
+            # 14/09/2023, está em ``2023-09-14T00:00:00.000Z``, e todas as 40
+            # publicações de 01 a 20/03/2024 estão em ``T00:00:00.000Z``). Nos
+            # 40 dias medidos de ``data_decisao`` (01 a 20/03/2024 e 04 a
+            # 23/09/2023), nenhum documento caiu entre 00:00:00.001 e 02:59:59
+            # UTC, o fim da noite em Brasília.
             de = f"{inicio}T00:00:00.000Z" if inicio else "*"
             # O fim em ``.000Z`` não perde documento: medido em 29/11/2026, o
             # índice guarda data e hora em UTC, mas em segundos inteiros (as

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+import pandas as pd
 import pytest
 
 from juscraper.utils.params import (
@@ -10,7 +11,9 @@ from juscraper.utils.params import (
     OPEN_ENDED_DATE_FLOOR,
     coerce_brazilian_date,
     fill_open_ended_dates,
+    ler_data_usuario,
     normalize_datas,
+    to_br_date,
 )
 
 
@@ -163,3 +166,40 @@ def test_normalize_datas_uses_alias_mapping_as_single_source(monkeypatch):
         result = normalize_datas(data_julgamento_legada="01/01/2024")
 
     assert result["data_julgamento_inicio"] == "01/01/2024"
+
+
+@pytest.mark.parametrize("entrada", [
+    "01/03/2024",
+    "01-03-2024",
+    "2024-03-01",
+    "2024/03/01",
+    " 01/03/2024 ",
+    date(2024, 3, 1),
+    datetime(2024, 3, 1, 15, 30),
+])
+def test_ler_data_usuario_aceita_os_formatos_da_entrada(entrada):
+    """Os mesmos formatos de ``coerce_brazilian_date``, lidos como ``date`` (a hora sai)."""
+    lida = ler_data_usuario(entrada)
+    assert lida == date(2024, 3, 1)
+    assert type(lida) is date
+
+
+@pytest.mark.parametrize("entrada", [None, "", "abc", "31/02/2024", "2024-03-01T10:00", 20240301, pd.NaT])
+def test_ler_data_usuario_devolve_none_fora_dos_formatos(entrada):
+    assert ler_data_usuario(entrada) is None
+
+
+@pytest.mark.parametrize(("entrada", "esperado"), [
+    ("2024-03-01", "01/03/2024"),
+    ("2024-3-1", "01/03/2024"),
+    ("01-03-2024", "01/03/2024"),
+    ("2024/03/01", "01/03/2024"),
+    ("01/03/2024", "01/03/2024"),
+    (date(2024, 3, 1), "01/03/2024"),
+    (None, None),
+    ("", ""),
+    ("abc", "abc"),
+])
+def test_to_br_date_passa_por_coerce_brazilian_date(entrada, esperado):
+    """``"2024-3-1"`` saía ``"1/3/2024"`` pelo ``split("-")``; agora sai no formato do backend."""
+    assert to_br_date(entrada) == esperado

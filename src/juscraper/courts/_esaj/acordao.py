@@ -59,10 +59,10 @@ from ...core.failures import (
     MOTIVO_SEM_ACORDAO,
 )
 from ...core.lote import DownloadEmLote, baixar_em_lote
-from ...core.parse_utils import FORMATO_DATA_BR, ler_data_br
+from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
-from ...utils.params import coerce_brazilian_date
+from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_documento
 from .processo import linhas_movimentacao, paginas_movimentacoes, processos_da_busca
@@ -224,7 +224,7 @@ def _ausente(valor: object) -> bool:
     """``None``, ``NaN``, ``NaT`` ou ``pd.NA``: a célula vazia do DataFrame do cjsg.
 
     ``NaT`` vem antes de qualquer teste de tipo porque é instância de
-    ``datetime`` e quebraria no ``strftime`` de :func:`coerce_brazilian_date`.
+    ``datetime``.
     """
     return valor is None or valor is pd.NaT or valor is pd.NA or (isinstance(valor, float) and math.isnan(valor))
 
@@ -247,8 +247,8 @@ def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem:
 
 
 def _como_data(valor: object) -> date:
-    """``data_julgamento`` do usuário nos formatos de :func:`coerce_brazilian_date`."""
-    data = None if _ausente(valor) else ler_data_br(coerce_brazilian_date(valor, FORMATO_DATA_BR))
+    """``data_julgamento`` do usuário nos formatos de :func:`ler_data_usuario`."""
+    data = ler_data_usuario(valor)
     if data is None:
         raise EntradaInvalidaError(f"data_julgamento inválida: {valor!r}. Use DD/MM/AAAA ou date.")
     return data

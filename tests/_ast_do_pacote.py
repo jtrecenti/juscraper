@@ -53,6 +53,13 @@ def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | Non
     yield from visitar(arvore, (), None)
 
 
+def nome_chamado(no: ast.AST) -> str | None:
+    """O nome da função chamada em ``no`` (``f(...)`` ou ``x.f(...)``); ``None`` quando não é chamada."""
+    if not isinstance(no, ast.Call):
+        return None
+    return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+
+
 def nome_qualificado(escopo: str, definicao: Funcao | ast.ClassDef) -> str:
     """O nome qualificado de ``definicao``, achada por :func:`nos_com_escopo` em ``escopo``."""
     return definicao.name if escopo == MODULO else f"{escopo}.{definicao.name}"

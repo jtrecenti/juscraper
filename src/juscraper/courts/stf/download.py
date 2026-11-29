@@ -68,6 +68,10 @@ def _adicionar_filtro_data(consulta_bool: dict, campo: str, data_inicio: str | N
     if data_inicio:
         faixa["from"] = data_inicio
     if data_fim:
+        # ``lte`` com data sem hora cobre o dia final inteiro: o Elasticsearch
+        # completa a hora que falta com o fim do dia. Medido em 29/11/2026, na
+        # base de decisões: julgadas em 14/03/2024, 280; em 15/03, 230; de
+        # 14/03 a 15/03, 510. Publicadas: 226, 391 e 617.
         faixa["lte"] = data_fim
     consulta_bool["filter"].append({"range": {campo: faixa}})
 

@@ -7,9 +7,8 @@ import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import FORMATO_DATA_BR, ler_data_br
 from juscraper.utils.deprecacao import resolve_deprecated_alias
-from juscraper.utils.params import apply_input_pipeline_search, coerce_brazilian_date
+from juscraper.utils.params import apply_input_pipeline_search, ler_data_usuario
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -17,14 +16,12 @@ from .schemas import IdOrigem, InputCJSGTJPB
 
 
 def _to_date(value: object, fallback: date) -> date:
-    """Coerce a user-supplied date to ``datetime.date`` for the local post-filter.
+    """A data do usuário como ``date``, para o pós-filtro local, por :func:`ler_data_usuario`.
 
-    Reuses :func:`coerce_brazilian_date` so all four canonical string formats
-    plus ``date``/``datetime`` are accepted. Returns ``fallback`` when the
-    input is ``None``, empty, or unparseable — used to keep ``DataFrame.between``
-    open on one side when the user only supplied ``inicio`` or ``fim``.
+    Devolve ``fallback`` quando a entrada é ``None``, vazia ou ilegível, para o
+    ``DataFrame.between`` ficar aberto do lado que o usuário não informou.
     """
-    return ler_data_br(coerce_brazilian_date(value, FORMATO_DATA_BR)) or fallback
+    return ler_data_usuario(value) or fallback
 
 
 def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: object) -> pd.DataFrame:

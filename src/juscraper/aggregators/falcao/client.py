@@ -75,12 +75,12 @@ from .schemas import COLECOES, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
+_FORMATO_BACKEND = InputListarDecisoesFalcao.BACKEND_DATE_FORMAT
+
 # Teto imposto pelo backend Elasticsearch: ``page*size`` acima de 10000 e
 # rejeitado, e ``quantidadeTotal`` tambem para em 10000, entao o total
 # reportado nao distingue "exatamente 10000" de "10000 ou mais".
 _MAX_RESULTADOS = 10000
-
-_FORMATO_BACKEND = "%Y-%m-%d"
 
 # A coleção sem data de juntada: não se divide por data, e a ordem por data não foi medida nela.
 _SEM_DATA_DE_JUNTADA = "precedentes"
