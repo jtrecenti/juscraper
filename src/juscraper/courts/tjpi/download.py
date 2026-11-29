@@ -88,19 +88,19 @@ _ITEM = 'data-controller="clipboard reveal"'
 _ITEM_ID = re.compile(r'href="/jurisprudences/(\d+)/public"')
 
 
-def _n_jurisprudencias(html: str) -> int | None:
-    """Jurisprudências da página; ``None`` quando ela não traz a contagem nem o aviso de busca vazia.
+def _jurisprudencias(html: str) -> tuple[int, list[str]] | None:
+    """Jurisprudências da página e os ids delas; ``None`` quando ela não traz a contagem nem o aviso de busca vazia.
 
     As regex da contagem e o marcador do aviso rodam no HTML bruto, como no
     ``fallback_html`` de :func:`_contagem`, sem parsear a página de novo.
     """
     if any(regex.search(html) for regex in _COUNT_PATTERNS):
-        return html.count(_ITEM)
-    return 0 if any(marcador in html for marcador in _AVISO_VAZIO.marcadores) else None
-
-
-def _ids_das_jurisprudencias(html: str) -> list[str]:
-    return _ITEM_ID.findall(html)
+        n_itens = html.count(_ITEM)
+    elif any(marcador in html for marcador in _AVISO_VAZIO.marcadores):
+        n_itens = 0
+    else:
+        return None
+    return n_itens, _ITEM_ID.findall(html)
 
 
 def _last_page_links(soup: BeautifulSoup) -> set[int]:
@@ -194,7 +194,6 @@ def cjsg_download_manager(
         tribunal="TJPI",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
-        n_itens=_n_jurisprudencias,
-        chaves=_ids_das_jurisprudencias,
+        itens_da_pagina=_jurisprudencias,
         itens="jurisprudências",
     )

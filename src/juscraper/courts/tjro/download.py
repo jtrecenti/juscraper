@@ -171,7 +171,6 @@ def cjsg_download_manager(
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         teto=MAX_RESULTS // RESULTS_PER_PAGE,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="decisões",
     )

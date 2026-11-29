@@ -202,19 +202,16 @@ _DOCUMENTO = 'data-id="numero_processo"'
 _DOCUMENTO_ID = re.compile(r'<span data-id="id"[^>]*>\s*([^<\s]+)\s*<')
 
 
-def cjsg_n_documentos(html: str) -> int | None:
-    """Documentos de uma página do STM; ``None`` quando ela não traz o contador nem o aviso de busca vazia.
+def cjsg_documentos(html: str) -> tuple[int, list[str]] | None:
+    """Documentos de uma página do STM e os ids deles, na ordem; ``None`` sem o contador nem o aviso de busca vazia.
 
-    Conta no HTML bruto, sem parsear a página, que passa de 1 MB.
+    Lê o HTML bruto, sem parsear a página, que passa de 1 MB: o ``div`` do
+    contador e o aviso são procurados como texto, como no TJPI, porque o
+    contador já foi lido na primeira página por :func:`cjsg_contagem`.
     """
-    if cjsg_n_resultados(html) is None:
+    if _COUNT_ANCHOR not in html and not any(marcador in html for marcador in _AVISO_VAZIO.marcadores):
         return None
-    return html.count(_DOCUMENTO)
-
-
-def cjsg_ids_dos_documentos(html: str) -> list[str]:
-    """Os ids dos documentos de uma página, na ordem."""
-    return _DOCUMENTO_ID.findall(html)
+    return html.count(_DOCUMENTO), _DOCUMENTO_ID.findall(html)
 
 
 def cjsg_contagem(html: str) -> Contagem:
@@ -270,7 +267,6 @@ def cjsg_download_manager(
         tribunal="STM",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
-        n_itens=cjsg_n_documentos,
-        chaves=cjsg_ids_dos_documentos,
+        itens_da_pagina=cjsg_documentos,
         itens="documentos",
     )

@@ -65,7 +65,7 @@ def test_contagem_json_devolve_none_sem_inteiro(dados, caminho):
 @pytest.mark.parametrize(
     ("dados", "caminho", "esperado"),
     [
-        ({"docs": [1, 2]}, ("docs",), [1, 2]),
+        ({"docs": [{"id": 1}, {"id": 2}]}, ("docs",), [{"id": 1}, {"id": 2}]),
         ({"hits": {"hits": []}}, ("hits", "hits"), []),
         ({"error": "Solr fora"}, ("docs",), None),  # resposta de erro, sem a lista
         ({"docs": None}, ("docs",), None),
@@ -75,7 +75,10 @@ def test_contagem_json_devolve_none_sem_inteiro(dados, caminho):
 )
 def test_itens_json_e_resposta_json(dados, caminho, esperado):
     assert itens_json(dados, *caminho) == esperado
-    assert RespostaJson(("total",), caminho, "id").n_itens(dados) == (None if esperado is None else len(esperado))
+    resposta = RespostaJson(("total",), caminho, "id")
+    assert resposta.n_itens(dados) == (None if esperado is None else len(esperado))
+    lidos = None if esperado is None else (len(esperado), [item["id"] for item in esperado])
+    assert resposta.itens_da_pagina(dados) == lidos
 
 
 def test_resposta_json_le_contagem_itens_e_chaves_dos_mesmos_caminhos():
@@ -84,9 +87,9 @@ def test_resposta_json_le_contagem_itens_e_chaves_dos_mesmos_caminhos():
 
     assert resposta.n_resultados(dados) == 25
     assert resposta.n_itens(dados) == 3
-    assert resposta.chaves(dados) == ["a", "b", None]
+    assert resposta.itens_da_pagina(dados) == (3, ["a", "b", None])
     assert resposta.contagem(dados, resultados_por_pagina=10, tribunal="TJXX") == Contagem(n_pags=3, n_resultados=25)
-    assert RespostaJson(("t",), ("i",), lambda item: item["n"] * 2).chaves({"i": [{"n": 1}]}) == [2]
+    assert RespostaJson(("t",), ("i",), lambda item: item["n"] * 2).itens_da_pagina({"i": [{"n": 1}]}) == (1, [2])
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
         resposta.contagem({"hits": {"hits": []}}, resultados_por_pagina=10, tribunal="TJXX")
 
@@ -224,7 +227,7 @@ def test_conferencia_mesma_pagina_conferida_de_novo_nao_e_repeticao():
 
 
 # ---------------------------------------------------------------------------
-# baixar_paginas_pedidas(n_itens=, chaves=)
+# baixar_paginas_pedidas(itens_da_pagina=)
 # ---------------------------------------------------------------------------
 
 
@@ -239,13 +242,11 @@ def _portal(paginas: dict[int, list[str] | None], n_pags: int, n_resultados: int
     def contar(_primeira) -> Contagem:
         return Contagem(n_pags=n_pags, n_resultados=n_resultados)
 
-    def n_itens(conteudo) -> int | None:
-        return None if conteudo["ids"] is None else len(conteudo["ids"])
+    def itens(conteudo) -> tuple[int, list[str]] | None:
+        ids = conteudo["ids"]
+        return None if ids is None else (len(ids), ids)
 
-    def chaves(conteudo):
-        return conteudo["ids"] or ()
-
-    return buscar, contar, n_itens, chaves, pedidas
+    return buscar, contar, itens, pedidas
 
 
 def _baixar(buscar, contar, paginas=None, **kwargs):
@@ -255,16 +256,16 @@ def _baixar(buscar, contar, paginas=None, **kwargs):
     )
 
 
-def test_baixar_paginas_pedidas_sem_n_itens_nao_confere():
-    buscar, contar, _, _, _ = _portal({1: ["a"], 2: None}, 2)
+def test_baixar_paginas_pedidas_sem_itens_da_pagina_nao_confere():
+    buscar, contar, _, _ = _portal({1: ["a"], 2: None}, 2)
     assert len(_baixar(buscar, contar)) == 2
 
 
 def test_baixar_paginas_pedidas_pagina_alheia_levanta_e_para():
-    buscar, contar, n_itens, _, pedidas = _portal({1: ["a"], 2: None, 3: ["c"]}, 3)
+    buscar, contar, itens, pedidas = _portal({1: ["a"], 2: None, 3: ["c"]}, 3)
 
     with pytest.raises(ColetaParcialError) as erro:
-        _baixar(buscar, contar, n_itens=n_itens)
+        _baixar(buscar, contar, itens_da_pagina=itens)
 
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
     assert "página 2 da busca veio sem resultados" in str(erro.value.__cause__)
@@ -272,10 +273,10 @@ def test_baixar_paginas_pedidas_pagina_alheia_levanta_e_para():
 
 
 def test_baixar_paginas_pedidas_pagina_vazia_dentro_do_total_levanta():
-    buscar, contar, n_itens, _, _ = _portal({1: ["a"], 2: [], 3: ["c"]}, 3)
+    buscar, contar, itens, _ = _portal({1: ["a"], 2: [], 3: ["c"]}, 3)
 
     with pytest.raises(ColetaParcialError) as erro:
-        _baixar(buscar, contar, n_itens=n_itens)
+        _baixar(buscar, contar, itens_da_pagina=itens)
 
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
     assert "dentro do total de 3 páginas" in str(erro.value.__cause__)
@@ -283,44 +284,44 @@ def test_baixar_paginas_pedidas_pagina_vazia_dentro_do_total_levanta():
 
 def test_baixar_paginas_pedidas_primeira_vazia_com_varias_paginas_levanta():
     """A contagem diz 3 páginas, e a primeira veio sem itens: a lista não é a desta busca."""
-    buscar, contar, n_itens, _, _ = _portal({1: [], 2: ["b"]}, 3)
+    buscar, contar, itens, _ = _portal({1: [], 2: ["b"]}, 3)
 
     with pytest.raises(PaginaInesperadaError, match="página 1 da busca veio sem resultados"):
-        _baixar(buscar, contar, n_itens=n_itens)
+        _baixar(buscar, contar, itens_da_pagina=itens)
 
 
 def test_baixar_paginas_pedidas_pagina_repetida_levanta():
-    buscar, contar, n_itens, chaves, _ = _portal({1: ["a", "b"], 2: ["a", "b"]}, 2)
+    buscar, contar, itens, _ = _portal({1: ["a", "b"], 2: ["a", "b"]}, 2)
 
     with pytest.raises(ColetaParcialError) as erro:
-        _baixar(buscar, contar, n_itens=n_itens, chaves=chaves)
+        _baixar(buscar, contar, itens_da_pagina=itens)
 
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
     assert "repete os itens da página 1" in str(erro.value.__cause__)
 
 
 def test_baixar_paginas_pedidas_busca_vazia_e_ultima_pagina_curta_passam():
-    buscar, contar, n_itens, chaves, _ = _portal({1: []}, 1)
-    assert len(_baixar(buscar, contar, n_itens=n_itens, chaves=chaves)) == 1
+    buscar, contar, itens, _ = _portal({1: []}, 1)
+    assert len(_baixar(buscar, contar, itens_da_pagina=itens)) == 1
 
-    buscar, contar, n_itens, chaves, pedidas = _portal({1: ["a", "b"], 2: ["c"]}, 2)
-    _baixar(buscar, contar, n_itens=n_itens, chaves=chaves)
+    buscar, contar, itens, pedidas = _portal({1: ["a", "b"], 2: ["c"]}, 2)
+    _baixar(buscar, contar, itens_da_pagina=itens)
     assert pedidas == [1, 2]
 
 
 def test_baixar_paginas_pedidas_primeira_alem_do_total_nao_e_conferida():
     """A página pedida além do total vai para o log, sem conferência nem segunda requisição."""
-    buscar, contar, n_itens, _, pedidas = _portal({}, 2)
-    assert _baixar(buscar, contar, selecao_de_paginas([5]), n_itens=n_itens) == []
+    buscar, contar, itens, pedidas = _portal({}, 2)
+    assert _baixar(buscar, contar, selecao_de_paginas([5]), itens_da_pagina=itens) == []
     assert pedidas == [5]
 
 
 def test_baixar_paginas_pedidas_pagina_reprovada_vira_coleta_parcial():
     """A página reprovada é uma falha como a HTTP: as anteriores ficam no erro."""
-    buscar, contar, n_itens, _, pedidas = _portal({1: ["a"], 2: ["b"], 3: None, 4: ["d"]}, 4)
+    buscar, contar, itens, pedidas = _portal({1: ["a"], 2: ["b"], 3: None, 4: ["d"]}, 4)
 
     with pytest.raises(ColetaParcialError, match=r"faltam as páginas \[3, 4\]") as erro:
-        _baixar(buscar, contar, n_itens=n_itens)
+        _baixar(buscar, contar, itens_da_pagina=itens)
 
     assert [pagina["pagina"] for pagina in erro.value.resultado] == [1, 2]
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
@@ -328,10 +329,10 @@ def test_baixar_paginas_pedidas_pagina_reprovada_vira_coleta_parcial():
 
 
 def test_baixar_paginas_pedidas_primeira_reprovada_levanta_sem_coleta_parcial():
-    buscar, contar, n_itens, _, pedidas = _portal({1: None, 2: ["b"]}, 2)
+    buscar, contar, itens, pedidas = _portal({1: None, 2: ["b"]}, 2)
 
     with pytest.raises(PaginaInesperadaError, match="página 1"):
-        _baixar(buscar, contar, n_itens=n_itens)
+        _baixar(buscar, contar, itens_da_pagina=itens)
 
     assert pedidas == [1]
 
@@ -354,21 +355,21 @@ def test_paginas_declaradas_divergentes_da_conta_levantam():
 
 def test_baixar_paginas_pedidas_com_n_resultados_confere_a_pagina_unica():
     """Busca de uma página só cuja contagem diz 5 resultados e a página veio vazia: levanta."""
-    buscar, contar, n_itens, _, _ = _portal({1: []}, 1, n_resultados=5)
+    buscar, contar, itens, _ = _portal({1: []}, 1, n_resultados=5)
 
     with pytest.raises(PaginaInesperadaError, match="a busca tem 5 resultados"):
-        _baixar(buscar, contar, n_itens=n_itens)
+        _baixar(buscar, contar, itens_da_pagina=itens)
 
-    buscar, contar, n_itens, _, _ = _portal({1: []}, 1, n_resultados=0)
-    assert _baixar(buscar, contar, n_itens=n_itens) == [{"pagina": 1, "ids": []}]
+    buscar, contar, itens, _ = _portal({1: []}, 1, n_resultados=0)
+    assert _baixar(buscar, contar, itens_da_pagina=itens) == [{"pagina": 1, "ids": []}]
 
 
 def test_baixar_paginas_pedidas_contagem_ja_lida_na_pagina_1_confere_a_pagina_unica():
     """Com ``pagina_1``, a ``Contagem`` já lida nela vale como o gancho: a página única sem itens levanta."""
-    buscar, _, n_itens, _, pedidas = _portal({}, 1)
+    buscar, _, itens, pedidas = _portal({}, 1)
 
     with pytest.raises(PaginaInesperadaError, match="a busca tem 5 resultados"):
-        _baixar(buscar, Contagem(n_pags=1, n_resultados=5), pagina_1={"pagina": 1, "ids": []}, n_itens=n_itens)
+        _baixar(buscar, Contagem(n_pags=1, n_resultados=5), pagina_1={"pagina": 1, "ids": []}, itens_da_pagina=itens)
 
     assert pedidas == []
 
@@ -380,21 +381,21 @@ def test_conferencia_chave_none_nao_conta_como_repeticao():
     conferencia.conferir(2, 2, chaves=[None, None])
 
 
-def test_baixar_paginas_pedidas_chaves_so_le_a_pagina_reconhecida():
-    """A página de outro tipo levanta pela contagem ``None``, sem passar por ``chaves``, que leria a lista."""
-    buscar, contar, n_itens, _, _ = _portal({1: ["a"], 2: None}, 2)
+def test_baixar_paginas_pedidas_le_os_itens_de_cada_pagina_uma_vez():
+    """Contagem e chaves de uma página saem de uma leitura só, sem cache no raspador."""
+    buscar, contar, itens, _ = _portal({1: ["a"], 2: ["b"], 3: ["c"]}, 3)
+    lidas: list[int] = []
 
-    with pytest.raises(ColetaParcialError) as erro:
-        _baixar(buscar, contar, n_itens=n_itens, chaves=lambda conteudo: list(conteudo["ids"]))
+    def itens_contados(conteudo):
+        lidas.append(conteudo["pagina"])
+        return itens(conteudo)
 
-    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
-    assert "página 2 da busca veio sem resultados" in str(erro.value.__cause__)
+    _baixar(buscar, contar, itens_da_pagina=itens_contados)
+    assert lidas == [1, 2, 3]
 
 
-def test_baixar_paginas_pedidas_chaves_sem_n_itens_e_erro_de_uso():
-    buscar, contar, _, chaves, pedidas = _portal({1: ["a"]}, 1)
-    with pytest.raises(TypeError, match="n_itens"):
-        _baixar(buscar, contar, chaves=chaves)
+def test_baixar_paginas_pedidas_contagem_ja_lida_sem_pagina_1_e_erro_de_uso():
+    buscar, _, _, pedidas = _portal({1: ["a"]}, 1)
     with pytest.raises(TypeError, match="pagina_1"):
         _baixar(buscar, Contagem(n_pags=1, n_resultados=1))
     assert pedidas == []
@@ -415,7 +416,7 @@ def test_baixar_paginas_pedidas_pagina_1_fixa_nao_pedida_entra_na_conferencia(pa
     O portal que ignora o pedido de página devolve a página 1 no lugar da 2;
     sem as chaves da 1, a repetição passava (TJRR ``paginas=[2]``).
     """
-    buscar, contar, n_itens, chaves, pedidas = _portal({2: ["a", "b"], 3: ["c"]}, 3)
+    buscar, contar, itens, pedidas = _portal({2: ["a", "b"], 3: ["c"]}, 3)
 
     with pytest.raises(PaginaInesperadaError, match="página 2 da busca repete os itens da página 1"):
         _baixar(
@@ -423,8 +424,7 @@ def test_baixar_paginas_pedidas_pagina_1_fixa_nao_pedida_entra_na_conferencia(pa
             contar,
             selecao_de_paginas(paginas),
             pagina_1={"pagina": 1, "ids": ["a", "b"]},
-            n_itens=n_itens,
-            chaves=chaves,
+            itens_da_pagina=itens,
         )
 
     assert pedidas == [2]

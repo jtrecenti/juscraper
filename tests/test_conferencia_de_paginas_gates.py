@@ -12,7 +12,7 @@ regra:
   o download para na primeira página sem aviso. A contagem ausente vai como
   ``None`` para :func:`~juscraper.utils.pagination.resolve_total_pages`, que
   levanta (no JSON, por :func:`~juscraper.utils.pagination.contagem_json`).
-* **``baixar_paginas_pedidas`` sem ``n_itens=``.** Sem ele, a página 2..N que
+* **``baixar_paginas_pedidas`` sem ``itens_da_pagina=``.** Sem ele, a página 2..N que
   volta de outro tipo, vazia dentro do total ou repetindo a anterior entra no
   resultado sem erro.
 * **``Contagem(..., n_resultados=None)``.** Sem o total de resultados, a página
@@ -31,9 +31,9 @@ Fragilidades conhecidas: o gate de default reconhece só a constante 0 ou 1
 literal (``or default``, ``max(n, 1)``, ``try/except: return 0`` e
 ``getattr(r, "total", 0)`` passam) e, no ``.get``, só as chaves de
 ``_CHAVES_DE_CONTAGEM``; ``or 0`` fora de contagem (soma de conferência)
-entra em ``EXCECOES``. O gate de ``n_itens`` vê só a chamada pelo nome
+entra em ``EXCECOES``. O gate de ``itens_da_pagina`` vê só a chamada pelo nome
 ``baixar_paginas_pedidas`` e só reprova o argumento ausente ou o ``None``
-literal (``n_itens=lambda _: 1`` passa); laço próprio usa
+literal (``itens_da_pagina=lambda _: (1, ())`` passa); laço próprio usa
 ``ConferenciaDePaginas`` e fica fora. O gate de ``n_resultados`` vê só o
 ``None`` literal na chamada pelo nome ``Contagem`` (a variável que vale
 ``None`` passa, como o ``total`` do TJGO na busca vazia).
@@ -56,7 +56,7 @@ _CHAVES_DE_CONTAGEM = re.compile(
     r"total|count|numFound|TotalDocs|pageCount|itemCount|totalPages|total_pages|last|value", re.IGNORECASE
 )
 
-_SESSAO_PAGINAS = "pendente: sessão de adoção 2 (baixar_paginas_pedidas com n_itens)"
+_SESSAO_PAGINAS = "pendente: sessão de adoção 2 (baixar_paginas_pedidas com itens_da_pagina)"
 
 # Caminho relativo a src/juscraper -> (achados, motivo).
 EXCECOES_DEFAULT = {
@@ -65,12 +65,12 @@ EXCECOES_DEFAULT = {
     "courts/tjpe/download.py": (1, "pendente: #807 (TJPE: contagem ausente levanta)"),
 }
 
-EXCECOES_N_ITENS = {
+EXCECOES_ITENS_DA_PAGINA = {
     **dict.fromkeys(
         (
             "courts/tjpe/download.py",
         ),
-        (1, f"{_SESSAO_PAGINAS}; com n_itens, a Contagem passa a conferir também n_resultados (#832)"),
+        (1, f"{_SESSAO_PAGINAS}; com itens_da_pagina, a Contagem passa a conferir também n_resultados (#832)"),
     ),
     "courts/trf3/cjsg_download.py": (
         1,
@@ -154,12 +154,12 @@ def _none(valor: ast.expr) -> bool:
     return isinstance(valor, ast.Constant) and valor.value is None
 
 
-def baixar_sem_n_itens(codigo: str) -> list[int]:
-    """Linhas das chamadas a ``baixar_paginas_pedidas`` sem ``n_itens=`` (ou com o ``None`` literal)."""
+def baixar_sem_itens_da_pagina(codigo: str) -> list[int]:
+    """Linhas das chamadas a ``baixar_paginas_pedidas`` sem ``itens_da_pagina=`` (ou com o ``None`` literal)."""
     return sorted(
         chamada.lineno
         for chamada in _chamadas(codigo, "baixar_paginas_pedidas")
-        if all(_none(valor) for valor in _argumentos(chamada, "n_itens"))  # ausente também
+        if all(_none(valor) for valor in _argumentos(chamada, "itens_da_pagina"))  # ausente também
     )
 
 
@@ -201,12 +201,12 @@ def test_contagem_sem_default():
     )
 
 
-def test_baixar_paginas_pedidas_com_n_itens():
-    divergencias = _divergencias(_achados(baixar_sem_n_itens), EXCECOES_N_ITENS)
+def test_baixar_paginas_pedidas_com_itens_da_pagina():
+    divergencias = _divergencias(_achados(baixar_sem_itens_da_pagina), EXCECOES_ITENS_DA_PAGINA)
     assert not divergencias, (
-        "baixar_paginas_pedidas sem n_itens=: passe n_itens (itens da página; None para página que não "
-        "é de resultados) e, com identificador por item, chaves=. Arquivo corrigido sai de "
-        f"EXCECOES_N_ITENS. Divergências: {divergencias}"
+        "baixar_paginas_pedidas sem itens_da_pagina=: passe itens_da_pagina ((n_itens, chaves) da página, "
+        "numa leitura só; None para página que não é de resultados). Arquivo corrigido sai de "
+        f"EXCECOES_ITENS_DA_PAGINA. Divergências: {divergencias}"
     )
 
 
@@ -259,10 +259,10 @@ def test_defaults_de_contagem(codigo, esperado):
     [
         ("baixar_paginas_pedidas(p, b, c, tribunal='X')\n", [1]),
         ("pagination.baixar_paginas_pedidas(p, b, c, tribunal='X')\n", [1]),
-        ("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=n)\n", []),
-        ("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=None)\n", [1]),
+        ("baixar_paginas_pedidas(p, b, c, tribunal='X', itens_da_pagina=f)\n", []),
+        ("baixar_paginas_pedidas(p, b, c, tribunal='X', itens_da_pagina=None)\n", [1]),
         ("def baixar_paginas_pedidas(p, b, c):\n    pass\n", []),
     ],
 )
-def test_baixar_sem_n_itens(codigo, esperado):
-    assert baixar_sem_n_itens(codigo) == esperado
+def test_baixar_sem_itens_da_pagina(codigo, esperado):
+    assert baixar_sem_itens_da_pagina(codigo) == esperado

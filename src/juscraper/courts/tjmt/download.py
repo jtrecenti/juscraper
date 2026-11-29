@@ -439,6 +439,12 @@ def _n_resultados(resposta: tuple[dict, int]) -> int:
     return len(resposta[0]["value"]["resultados"])
 
 
+def _resultados(resposta: tuple[dict, int]) -> tuple[int, list]:
+    """Os resultados de uma página já validada por ``_validate_response`` e o ``id`` de cada um."""
+    resultados = resposta[0]["value"]["resultados"]
+    return len(resultados), [item.get("id") for item in resultados]
+
+
 def cjsg_download(
     pesquisa: str,
     paginas=None,
@@ -587,8 +593,7 @@ def cjsg_download(
         ler_parcial=_tabela,
         sleep_time=sleep_time,
         teto=teto,
-        n_itens=_n_resultados,
-        chaves=lambda resposta: [item.get("id") for item in resposta[0]["value"]["resultados"]],
+        itens_da_pagina=_resultados,
     )
     return _corpos(pages)
 

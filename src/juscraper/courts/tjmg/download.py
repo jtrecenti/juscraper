@@ -73,9 +73,10 @@ def _n_acordaos(html: str) -> int | None:
     return 0 if _AVISO_VAZIO_RE.search(html) else None
 
 
-def _registros(html: str) -> list[str]:
-    """A posição na busca (``numeroRegistro``) de cada acórdão da página."""
-    return _NUMERO_REGISTRO_RE.findall(html)
+def _acordaos(html: str) -> tuple[int, list[str]] | None:
+    """Acórdãos da página (:func:`_n_acordaos`) e a posição na busca (``numeroRegistro``) de cada um."""
+    n_itens = _n_acordaos(html)
+    return None if n_itens is None else (n_itens, _NUMERO_REGISTRO_RE.findall(html))
 
 
 _LISTA = PaginaEsperada(
@@ -422,8 +423,7 @@ def _baixar_lista(
             mensagem_parcial=None if lista.nome is None else lambda faltando, n_baixadas, exc: _mensagem_parcial(
                 lista, faltando[0], faltando, len(results) + n_baixadas, exc
             ),
-            n_itens=_n_acordaos,
-            chaves=_registros,
+            itens_da_pagina=_acordaos,
             itens="acórdãos",
         ))
     except ColetaParcialError:

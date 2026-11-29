@@ -454,14 +454,9 @@ _LINHA_RE = re.compile(rf'id="formPesquisa:[\w-]+:({_ACORDAOS}|{_MONOCRATICAS}):
 _RESULTADO_RE = re.compile(r'<div id="resultados')
 
 
-def _n_resultados(html: str) -> int:
-    """Os resultados (``div#resultadosN``) de uma página, das duas tabelas."""
-    return len(_RESULTADO_RE.findall(html))
-
-
-def _linhas(html: str) -> set[tuple[str, str]]:
-    """``(tabela, índice da linha)`` de cada resultado da página."""
-    return set(_LINHA_RE.findall(html))
+def _resultados(html: str) -> tuple[int, set[tuple[str, str]]]:
+    """Os resultados (``div#resultadosN``) de uma página, das duas tabelas, e o ``(tabela, índice da linha)`` deles."""
+    return len(_RESULTADO_RE.findall(html)), set(_LINHA_RE.findall(html))
 
 
 def _download_page(
@@ -561,6 +556,5 @@ def cjsg_download_manager(
         sleep_time=0,
         ler_parcial=cjsg_parse_manager,
         pagina_1=first_html,
-        n_itens=_n_resultados,
-        chaves=_linhas,
+        itens_da_pagina=_resultados,
     )

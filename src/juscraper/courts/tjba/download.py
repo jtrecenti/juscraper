@@ -242,7 +242,6 @@ def cjsg_download(
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         teto=MAX_RESULTS // items_per_page,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="decisões",
     )

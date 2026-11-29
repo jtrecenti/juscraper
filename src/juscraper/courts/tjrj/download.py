@@ -311,9 +311,10 @@ def _n_documentos(pagina: dict[str, Any]) -> int:
     return len(pagina["DocumentosConsulta"])
 
 
-def _codigos(pagina: dict[str, Any]) -> list[Any]:
-    """O ``CodDoc`` de cada documento da página."""
-    return [documento.get("CodDoc") for documento in pagina["DocumentosConsulta"]]
+def _documentos(pagina: dict[str, Any]) -> tuple[int, list[Any]]:
+    """Os documentos de uma página já conferida por :data:`_RESULTADOS` e o ``CodDoc`` de cada um."""
+    documentos = pagina["DocumentosConsulta"]
+    return len(documentos), [documento.get("CodDoc") for documento in documentos]
 
 
 def _contagem(pagina: dict[str, Any]) -> Contagem:
@@ -371,7 +372,6 @@ def cjsg_download(
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=first,
-        n_itens=_n_documentos,
-        chaves=_codigos,
+        itens_da_pagina=_documentos,
         itens="documentos",
     )

@@ -122,8 +122,7 @@ def cjsg_download(
         tribunal="TJDFT",
         ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
         sleep_time=sleep_time,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="registros",
     )
     return _registros(pages)

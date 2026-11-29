@@ -281,8 +281,7 @@ class ComunicaCNJScraper(HTTPScraper):
             tribunal="ComunicaCNJ",
             ler_parcial=_comunicacoes,
             sleep_time=self.sleep_time,
-            n_itens=_RESPOSTA.n_itens,
-            chaves=_RESPOSTA.chaves,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
             itens="comunicações",
         )
 
