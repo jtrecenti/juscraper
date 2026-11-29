@@ -10,17 +10,15 @@ no lugar de 10.000) são do teste.
 import functools
 import json
 from datetime import date
-from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-import requests
 import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmt import download
-from tests._helpers import load_sample
+from tests._helpers import PortalComTeto, load_sample
 from tests.tjmt.test_cjsg_contract import API_URL, HOME_URL, _add_config
 
 TETO = 10
@@ -42,16 +40,11 @@ def portal(mocker):
 
     ``portal.falhar`` recebe um predicado dos parâmetros: a consulta que o satisfaz cai sem resposta.
     """
-    mocker.patch("time.sleep")
-    mocker.patch.object(download, "MAX_RESULTS", TETO)
-    mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=date.fromisoformat(HOJE))
-    estado = SimpleNamespace(consultas=[], falhar=None)
+    estado = PortalComTeto(mocker, download, TETO, HOJE)
 
     def responder(request):
         params = {chave: valores[0] for chave, valores in parse_qs(urlparse(request.url).query).items()}
-        if estado.falhar and estado.falhar(params):
-            raise requests.ConnectionError("portal caiu")
-        estado.consultas.append(params)
+        estado.receber(params)
         indice, tamanho = int(params["indicePagina"]), int(params["quantidadePagina"])
         if (indice + 1) * tamanho > TETO:
             return (500, {}, "")
@@ -84,10 +77,10 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao_e_vem_inteira(por
     assert df["uuid"].is_unique
     assert len(avisos) == 1
     # A busca original vai sem data; a divisão vai do piso até hoje, com o fim no último segundo do dia.
-    assert "periodoDataDe" not in portal.consultas[0]
-    assert portal.consultas[1]["periodoDataAte"] == f"{HOJE}T23:59:59.9999999"
-    assert min(consulta["periodoDataDe"] for consulta in portal.consultas[1:]) == "1990-01-01"
-    assert all(consulta["termoDeBusca"] == "dano moral" for consulta in portal.consultas)
+    assert "periodoDataDe" not in portal.pedidos[0]
+    assert portal.pedidos[1]["periodoDataAte"] == f"{HOJE}T23:59:59.9999999"
+    assert min(consulta["periodoDataDe"] for consulta in portal.pedidos[1:]) == "1990-01-01"
+    assert all(consulta["termoDeBusca"] == "dano moral" for consulta in portal.pedidos)
     # A configuração da API (home e scripts) é lida uma vez, não por janela.
     assert sum(chamada.request.url == HOME_URL for chamada in responses.calls) == 1
 
@@ -100,9 +93,9 @@ def test_datas_de_quem_chamou_limitam_a_divisao(portal):
     assert len(df) == 16
     assert all(
         consulta["periodoDataDe"] >= "2025-03-13" and consulta["periodoDataAte"] <= "2025-03-18T23:59:59.9999999"
-        for consulta in portal.consultas
+        for consulta in portal.pedidos
     )
-    assert {consulta["quantidadePagina"] for consulta in portal.consultas} == {"5"}
+    assert {consulta["quantidadePagina"] for consulta in portal.pedidos} == {"5"}
 
 
 def test_auto_chunk_false_para_no_teto_com_aviso(portal):
@@ -110,7 +103,7 @@ def test_auto_chunk_false_para_no_teto_com_aviso(portal):
         df = jus.scraper("tjmt").cjsg("dano moral", auto_chunk=False)
 
     assert len(df) == 10
-    assert len(portal.consultas) == 1
+    assert len(portal.pedidos) == 1
 
 
 def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
