@@ -14,6 +14,12 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
 * ``html_para_texto`` converte HTML de texto longo (ementa, inteiro teor) em
   texto com um parágrafo por linha, para os campos em que ``clean_html``, que
   põe tudo numa linha só, perderia a estrutura.
+* ``corpo_json`` decodifica o corpo JSON de uma resposta, com ``None`` no
+  lugar do que não é JSON, para a conferência do tipo da página
+  (``exigir_pagina``) levantar com página e URL.
+* ``tabela`` monta o DataFrame das linhas e, sem linha, a busca vazia com as
+  colunas dadas; ``juntar_tabelas`` junta as tabelas de várias páginas ou
+  janelas de data, deixando de fora as da busca vazia.
 
 Uso (a partir das Fases 1-4 do refactor #194)::
 
@@ -26,9 +32,12 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from typing import overload
+from typing import TYPE_CHECKING, overload
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    import requests
 
 # Caracteres invisíveis que separam letras de uma mesma palavra: ``"MANDADO\u200c
 # \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
@@ -251,3 +260,38 @@ def clean_document_text(text: str | None) -> str | None:
     cleaned = normalizar_texto(text.replace("\x00", "").replace("\x1a", ""))
     cleaned = cleaned.replace("\u2028", "\n").replace("\u2029", "\n")
     return cleaned.strip() or None
+
+
+def tabela(linhas: list[dict], colunas: Iterable[str]) -> pd.DataFrame:
+    """DataFrame das linhas; sem linha, vazio com ``colunas``.
+
+    Para o parser cujas colunas saem das chaves de cada linha (as do backend ou
+    dos rótulos do portal): sem linha, não há de onde lê-las, e ``colunas`` são
+    as que a busca vazia traz.
+    """
+    return pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=list(colunas))
+
+
+def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.DataFrame:
+    """Junta as tabelas com linhas; sem nenhuma, devolve ``vazia``.
+
+    A tabela sem linhas, a da busca vazia, fica de fora: as colunas dela, todas
+    ``object`` e numa ordem fixa, mudariam o tipo e a ordem das colunas das demais.
+    """
+    cheias = [tabela for tabela in tabelas if not tabela.empty]
+    return pd.concat(cheias, ignore_index=True) if cheias else vazia
+
+
+def corpo_json(resposta: requests.Response) -> object:
+    """O corpo JSON decodificado da ``resposta``; ``None`` quando ele não é JSON.
+
+    Para ler a resposta uma vez só e passá-la a
+    :func:`~juscraper.utils.pagination.exigir_pagina`: o corpo que não é JSON
+    (página de manutenção, HTML do proxy ou do CloudFront) chega como ``None``,
+    que o reconhecedor da página recusa, e o erro sai com tribunal, página e
+    URL em vez do ``JSONDecodeError`` sem contexto.
+    """
+    try:
+        return resposta.json()
+    except ValueError:  # ``json.JSONDecodeError`` herda de ``ValueError``
+        return None

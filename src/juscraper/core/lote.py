@@ -28,6 +28,7 @@ from typing import Any, NamedTuple
 import pandas as pd
 
 from juscraper.core.download import ErroDeGravacaoError
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
@@ -35,8 +36,10 @@ from juscraper.core.failures import (
     MOTIVO_ERRO_DE_GRAVACAO,
     avisar_falhas,
     consultar_em_lote,
-    motivo_falha,
+    motivo_falha_ou_inesperada,
 )
+
+_FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (*EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError)
 
 
 @dataclass(frozen=True)
@@ -94,6 +97,13 @@ def baixar_em_lote(
 ) -> pd.DataFrame:
     """``tabela`` com ``lote.coluna_caminho`` e :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`.
 
+    Viram linha de falha as ``lote.erros_com_motivo``, as
+    :data:`~juscraper.core.failures.EXCECOES_DE_FALHA_POR_LINHA`, a
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError` e o
+    :class:`~juscraper.core.download.ErroDeGravacaoError`; qualquer outra
+    exceção de ``baixar`` propaga e encerra o lote. A página inesperada sai
+    :data:`~juscraper.core.failures.MOTIVO_RESPOSTA_INESPERADA`, e o lote segue.
+
     Args:
         tabela: Linhas de entrada.
         baixar: Baixa o arquivo de uma linha de ``itertuples`` e devolve o caminho.
@@ -117,8 +127,8 @@ def baixar_em_lote(
             return _Download(baixar(linha), None)
         except lote.erros_com_motivo as erro:
             motivo, mensagem = erro.motivo, str(erro)  # type: ignore[attr-defined]
-        except EXCECOES_DE_FALHA_POR_LINHA as erro:
-            motivo, mensagem = motivo_falha(erro), str(erro)
+        except _FALHAS_DA_LINHA as erro:
+            motivo, mensagem = motivo_falha_ou_inesperada(erro), str(erro)
         except ErroDeGravacaoError as erro:
             motivo, mensagem = MOTIVO_ERRO_DE_GRAVACAO, str(erro)
         if motivo in (MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ERRO_DE_GRAVACAO):

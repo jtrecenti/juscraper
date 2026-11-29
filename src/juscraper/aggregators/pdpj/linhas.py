@@ -21,11 +21,6 @@ def linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
     return {**dict.fromkeys(COLUNAS_PROCESSO), "processo": cnj, "status_consulta": status_consulta}
 
 
-def tabela(rows: list[dict[str, Any]], colunas: Iterable[str]) -> pd.DataFrame:
-    """DataFrame das linhas; sem linha, vazio com ``colunas``, as da linha montada."""
-    return pd.DataFrame(rows) if rows else pd.DataFrame(columns=list(colunas))
-
-
 def linha_processo(cnj: str) -> dict[str, Any]:
     """Linha de falha de movimentos e partes: so o processo, o motivo entra depois."""
     return {"processo": cnj}

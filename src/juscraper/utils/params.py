@@ -3,7 +3,7 @@ import difflib
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta
 from numbers import Integral
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import pandas as pd
 from pydantic import BaseModel, ValidationError
@@ -12,6 +12,7 @@ from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
+from ..core.parse_utils import juntar_tabelas
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -216,7 +217,7 @@ def normalize_datas(**kwargs) -> dict[str, Any]:
     return _materialize_normalized_dates(sources)
 
 
-def to_br_date(date_str):
+def to_br_date(date_str: str | None) -> str | None:
     """Convert ``YYYY-MM-DD`` to ``DD/MM/YYYY``. Passthrough for other formats/None.
 
     Most Brazilian court search forms (eSAJ, PJe) reject ISO dates silently and
@@ -230,7 +231,7 @@ def to_br_date(date_str):
     return date_str
 
 
-def to_iso_date(date_str):
+def to_iso_date(date_str: str | None) -> str | None:
     """Convert ``DD/MM/YYYY`` to ``YYYY-MM-DD``. Passthrough for other formats/None.
 
     Counterpart to :func:`to_br_date` — used by scrapers whose backends speak
@@ -257,6 +258,8 @@ _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
 )
 _Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
+_Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
+_Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
 
 
 def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
@@ -318,7 +321,7 @@ def validate_intervalo_datas(
     formato="%d/%m/%Y",
     rotulo="data",
     origem="O eSAJ",
-):
+) -> None:
     """Validate a date interval before firing an HTTP request.
 
     Several tribunal search endpoints reject date ranges wider than a
@@ -543,15 +546,14 @@ def run_chunked_search(
 ) -> pd.DataFrame:
     """Drive a search method across date windows and return a deduped DataFrame.
 
-    Single-window case (interval ≤ ``max_dias`` or open-ended): forwards to
-    ``fetch_window`` once and returns its result unchanged. No dedup, no
-    warning — auto-chunking is invisible when not needed.
+    Single-window case (interval ≤ ``max_dias`` or open-ended): forwards to ``fetch_window`` once and
+    returns its result unchanged. No dedup, no warning — auto-chunking is invisible when not needed.
 
     Multi-window case:
         * Rejects ``paginas != None`` (semantic ambiguity — see issue #130).
         * Calls ``fetch_window(win_inicio, win_fim)`` for each window.
         * Captura :class:`Exception` por janela (KeyboardInterrupt/SystemExit propagam) e segue.
-        * Concatena e deduplica por ``dedup_key`` se a coluna existir (``monocratica`` pode omiti-la).
+        * Junta as janelas com linhas (``juntar_tabelas``) e deduplica por ``dedup_key``, se houver a coluna.
         * Se alguma janela falhou, levanta :class:`ColetaParcialError` com esse resultado parcial;
           a janela que já levantou ``ColetaParcialError`` entra nele com o seu ``.resultado``.
 
@@ -619,7 +621,7 @@ def run_chunked_search(
             if isinstance(exc, ColetaParcialError):
                 frames.append(exc.resultado)
 
-    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=[dedup_key])
+    df = juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key]))
     if dedup_key in df.columns:
         df = df.drop_duplicates(subset=[dedup_key], keep="first").reset_index(drop=True)
     if falhas:
@@ -634,7 +636,7 @@ def run_chunked_search(
     return df
 
 
-def warn_unsupported(param_name, tribunal):
+def warn_unsupported(param_name: str, tribunal: str) -> None:
     """Emit a ``UserWarning`` for an unsupported parameter.
 
     Args:
@@ -647,7 +649,7 @@ def warn_unsupported(param_name, tribunal):
     )
 
 
-def pop_deprecated_alias(kwargs: dict, old: str, new: str):
+def pop_deprecated_alias(kwargs: dict[str, _Valor], old: str, new: str) -> _Valor | None:
     """Pop ``old`` from ``kwargs``, emit ``DeprecationWarning``, return the value.
 
     Returns ``None`` when the alias is absent. Used by scraper clients to
@@ -964,13 +966,13 @@ def apply_input_pipeline_search(
 
 
 def resolve_deprecated_alias(
-    kwargs: dict,
+    kwargs: dict[str, _Valor],
     old: str,
     new: str,
-    current_value,
+    current_value: _Canonico,
     *,
     sentinel=None,  # pylint: disable=redefined-builtin
-):
+) -> _Canonico | _Valor:
     """Pop ``old`` alias from ``kwargs`` and merge with ``current_value``.
 
     Centraliza o padrão repetido em cada raspador que deprecou um
@@ -993,8 +995,5 @@ def resolve_deprecated_alias(
         return current_value
     if current_value != sentinel:
         kwargs.pop(old)
-        raise ValueError(
-            f"Não é possível passar '{new}' e '{old}' ao mesmo tempo. "
-            f"Use apenas '{new}'."
-        )
-    return pop_deprecated_alias(kwargs, old, new)
+        raise ValueError(f"Não é possível passar '{new}' e '{old}' ao mesmo tempo. Use apenas '{new}'.")
+    return cast(_Valor, pop_deprecated_alias(kwargs, old, new))  # alias em kwargs: não devolve None

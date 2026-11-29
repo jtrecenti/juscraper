@@ -146,13 +146,19 @@ def _parse_row(
     return resultado
 
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer;
+# com ``incluir_corte_idh``, toda linha (do TJ e da Corte IDH) traz ``fonte`` e ``caso``.
+_COLUNAS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
+_COLUNAS_CORTE_IDH = ["fonte", "caso"]
+
+
 def cjsg_parse(
     htmls,
     criterio=None,
     *,
     request_fn: RequestFn | None = None,
     incluir_corte_idh: bool = False,
-):
+) -> pd.DataFrame:
     """
     Extracts relevant data from the HTMLs returned by TJPR.
     Returns a DataFrame with the decisions.
@@ -173,6 +179,6 @@ def cjsg_parse(
             result = _parse_row(row, criterio, request_fn, incluir_corte_idh=incluir_corte_idh)
             if result is not None:
                 resultados.append(result)
-    df = pd.DataFrame(resultados)
+    df = pd.DataFrame(resultados, columns=_COLUNAS + (_COLUNAS_CORTE_IDH if incluir_corte_idh else []))
     coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
     return df

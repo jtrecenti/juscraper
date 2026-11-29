@@ -15,6 +15,11 @@ _RENOMEAR = {
     "publicacao_data": "data_publicacao",
 }
 
+#: Colunas da busca sem resultado. Com resultados, as colunas são as chaves do
+#: ``_source`` de cada documento; sem resultado, não há de onde lê-las, e saem
+#: só as canônicas de :data:`_RENOMEAR`.
+COLUNAS_BUSCA_VAZIA = list(_RENOMEAR.values())
+
 
 def _normalizar_campo(chave: str, valor: object) -> object:
     r"""Normaliza os campos de texto corrido (``*_texto`` e ``acordao_ata``), que vem com ``\r\n``.

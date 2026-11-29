@@ -92,7 +92,7 @@ def cjsg_download_manager(
             ``hits.total``, ou quando uma página dentro do total vem sem a
             lista ``hits.hits``, sem decisão ou com as decisões de outra.
     """
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(pesquisa, page=pagina_1based, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
         data: dict = resp.json()

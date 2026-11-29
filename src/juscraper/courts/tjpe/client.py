@@ -5,7 +5,7 @@ Scraper for the Tribunal de Justica de Pernambuco (TJPE).
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -178,7 +178,7 @@ class TJPEScraper(HTTPScraper):
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPE.
 
         Raises:
@@ -238,16 +238,19 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=inp.tipo_decisao,
         )
 
-    def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
 
         Args:
             raw_pages: Lista devolvida por :meth:`cjsg_download`.
+            tipo_decisao: O pedido em :meth:`cjsg_download`. A página sem
+                resultado não diz o tipo, e a busca vazia traz as colunas da
+                busca com resultados desse tipo (em ``"todos"``, as dos dois).
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
-        return cjsg_parse(raw_pages)
+        return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
 
     def cjsg(
         self,
@@ -353,4 +356,4 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=tipo_decisao,
             **kwargs,
         )
-        return self.cjsg_parse(raw)
+        return self.cjsg_parse(raw, tipo_decisao=tipo_decisao)

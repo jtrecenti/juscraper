@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 import pandas as pd
@@ -12,7 +12,7 @@ from juscraper.core.parse_utils import html_para_texto
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 
 
-def _parse_aspnet_date(raw: Any):
+def _parse_aspnet_date(raw: Any) -> date | None:
     if not isinstance(raw, str):
         return None
     match = _DATE_RE.search(raw)
@@ -25,6 +25,13 @@ def _parse_aspnet_date(raw: Any):
     if millis <= 0:
         return None
     return datetime.fromtimestamp(millis / 1000, tz=timezone.utc).date()
+
+
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
+    "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
+]
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
@@ -52,4 +59,4 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
             }
             for doc in page.get("DocumentosConsulta", []) or []
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=_COLUNAS)

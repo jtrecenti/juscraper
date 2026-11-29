@@ -249,24 +249,24 @@ class TestNormalizeDatas:
 class TestValidateIntervaloDatas:
 
     def test_both_none_skips(self):
-        # No exception; returns None
-        assert validate_intervalo_datas(None, None) is None
+        # No exception
+        validate_intervalo_datas(None, None)
 
     def test_one_none_skips(self):
-        assert validate_intervalo_datas("01/01/2023", None) is None
-        assert validate_intervalo_datas(None, "31/12/2023") is None
+        validate_intervalo_datas("01/01/2023", None)
+        validate_intervalo_datas(None, "31/12/2023")
 
     def test_one_year_exact_ok(self):
         # 365-day window passes with default max_dias=366.
-        assert validate_intervalo_datas("01/01/2023", "01/01/2024") is None
+        validate_intervalo_datas("01/01/2023", "01/01/2024")
 
     def test_one_year_across_leap_day_ok(self):
         # 2024 is a leap year — 01/01/2024 -> 01/01/2025 spans 366 days, still
         # a calendar year. Must not be rejected client-side.
-        assert validate_intervalo_datas("01/01/2024", "01/01/2025") is None
+        validate_intervalo_datas("01/01/2024", "01/01/2025")
 
     def test_same_day_ok(self):
-        assert validate_intervalo_datas("15/06/2023", "15/06/2023") is None
+        validate_intervalo_datas("15/06/2023", "15/06/2023")
 
     def test_over_one_year_raises(self):
         with pytest.raises(ValueError, match="no máximo 366 dias"):
@@ -277,7 +277,7 @@ class TestValidateIntervaloDatas:
         [("01/01/2013", "31/12/2013"), ("01/03/2015", "29/02/2016"), ("29/02/2016", "27/02/2017")],
     )
     def test_max_anos_aceita_fim_antes_do_aniversario(self, inicio, fim):
-        assert validate_intervalo_datas(inicio, fim, max_anos=1) is None
+        validate_intervalo_datas(inicio, fim, max_anos=1)
 
     @pytest.mark.parametrize(
         ("inicio", "fim"),
@@ -319,9 +319,9 @@ class TestValidateIntervaloDatas:
 
     def test_custom_max_dias(self):
         # 31 days allowed, 32 not.
-        assert validate_intervalo_datas(
+        validate_intervalo_datas(
             "01/01/2023", "01/02/2023", max_dias=31
-        ) is None
+        )
         with pytest.raises(ValueError, match="no máximo 31 dias"):
             validate_intervalo_datas(
                 "01/01/2023", "02/02/2023", max_dias=31
@@ -692,6 +692,28 @@ class TestRunChunkedSearch:
         # 3 únicos por janela + 1 "shared" = 4 linhas
         assert len(df) == 4
         assert (df["cd_acordao"] == "shared").sum() == 1
+
+    def test_janela_sem_resultado_nao_muda_tipo_nem_ordem_das_colunas(self):
+        """A busca vazia traz as colunas da busca com resultados, todas ``object``; fora da junção."""
+        cheia = pd.DataFrame({"cd_acordao": ["a"], "n": [1], "data": pd.to_datetime(["2023-01-01"])})
+
+        def fetch(i, f):
+            return cheia if i == "01/01/2023" else pd.DataFrame(columns=["data", "n", "cd_acordao"])
+
+        df = run_chunked_search(
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+        )
+        pd.testing.assert_frame_equal(df, cheia)
+
+    def test_todas_as_janelas_sem_resultado_trazem_as_colunas_da_busca_vazia(self):
+        def fetch(i, f):
+            return pd.DataFrame(columns=["cd_acordao", "ementa"])
+
+        df = run_chunked_search(
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+        )
+        assert df.empty
+        assert list(df.columns) == ["cd_acordao", "ementa"]
 
     def test_multi_window_partial_failure_raises_with_partial(self):
         def fetch(i, f):

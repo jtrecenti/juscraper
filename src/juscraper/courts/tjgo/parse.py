@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 import pandas as pd
@@ -31,7 +31,7 @@ _DATA_RE = re.compile(
 )
 
 
-def _parse_date(raw: Any):
+def _parse_date(raw: Any) -> date | None:
     if not raw:
         return None
     raw = raw.strip()

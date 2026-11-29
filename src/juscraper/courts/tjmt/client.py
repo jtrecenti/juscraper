@@ -5,7 +5,7 @@ Scraper do Tribunal de Justiça do Estado de Mato Grosso (TJMT).
 from collections.abc import Mapping
 from datetime import date
 from functools import partial
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -13,7 +13,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
-from .parse import cjsg_parse, cjsg_tabela
+from .parse import cjsg_tabela
 from .schemas import InputCJSGTJMT, TipoConsulta
 
 
@@ -42,7 +42,7 @@ class TJMTScraper(HTTPScraper):
             self._api_config = _get_api_config(partial(self._request_with_retry, headers=sem_token))
         return self._api_config
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJMT.
 
         Raises:
@@ -50,7 +50,7 @@ class TJMTScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJMT.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJMT.
 
         Raises:
@@ -120,8 +120,8 @@ class TJMTScraper(HTTPScraper):
             api_config_provider=self._get_cached_api_config,
         )
 
-    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> list[dict]:
-        """Converte as respostas de :meth:`cjsg_download` em registros planos.
+    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+        """Converte as respostas de :meth:`cjsg_download` no DataFrame de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Respostas JSON brutas, uma por
@@ -131,10 +131,11 @@ class TJMTScraper(HTTPScraper):
                 tipo de cada documento.
 
         Returns:
-            Um dicionário por documento, com as colunas descritas
-                em :meth:`cjsg`.
+            O mesmo DataFrame de :meth:`cjsg`, uma linha por documento, com
+                as colunas de ``CJSG_COLUMNS`` e as datas descritas lá. Sem
+                resultados, sai vazio com as mesmas colunas.
         """
-        return cjsg_parse(resultados_brutos, tipo_consulta=tipo_consulta)
+        return cjsg_tabela(resultados_brutos, tipo_consulta=tipo_consulta)
 
     def cjsg(
         self,
@@ -153,8 +154,7 @@ class TJMTScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
 
-        Delega para :meth:`cjsg_download` e
-        :func:`~juscraper.courts.tjmt.parse.cjsg_tabela`. Na primeira
+        Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Na primeira
         busca de cada instância, lê a configuração pública do portal (URL da
         API e token) nos scripts de ``jurisprudencia.tjmt.jus.br`` e a
         reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou
@@ -286,4 +286,4 @@ class TJMTScraper(HTTPScraper):
             classe=classe,
             **kwargs,
         )
-        return cjsg_tabela(brutos, tipo_consulta=tipo_consulta)
+        return self.cjsg_parse(brutos, tipo_consulta=tipo_consulta)

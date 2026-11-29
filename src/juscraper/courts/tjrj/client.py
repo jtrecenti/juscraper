@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, NoReturn
 
 import pandas as pd
 import requests
@@ -211,7 +211,7 @@ class TJRJScraper(HTTPScraper):
         raw = self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs)
         return self.cjsg_parse(raw)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJRJ.
 
         Raises:
@@ -219,7 +219,7 @@ class TJRJScraper(HTTPScraper):
         """
         raise NotImplementedError("TJRJ does not implement cpopg.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJRJ.
 
         Raises:
