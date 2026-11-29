@@ -7,7 +7,7 @@ from functools import partial
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, paginas_declaradas_json
 from juscraper.utils.params import to_iso_date
 
@@ -208,8 +208,8 @@ def cjsg_download(
             raise ValueError(f"GraphQL errors: {data['errors']}")
         return data
 
-    busca: BuscaComTeto[dict] = BuscaComTeto.de_resposta(
-        _RESPOSTA,
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(_RESPOSTA),
         tribunal="TJBA",
         rotulo="data_publicacao",
         teto=MAX_RESULTS,

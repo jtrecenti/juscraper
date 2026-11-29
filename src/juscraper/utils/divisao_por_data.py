@@ -5,7 +5,7 @@ contagem que ele informa. O portal que limita o tamanho do intervalo de datas
 (eSAJ, 1 ano) usa janelas fixas, em :func:`juscraper.utils.params.run_chunked_search`.
 
 O raspador que informa o total inteiro declara a busca uma vez
-(:class:`BuscaComTeto`, ou :meth:`BuscaComTeto.de_resposta` no portal JSON) e
+(:class:`BuscaComTeto`, com :func:`leitores_json` no portal JSON) e
 chama :func:`baixar_com_teto`, que escolhe entre a divisão e o laço de páginas
 comum com os mesmos ganchos.
 """
@@ -15,7 +15,7 @@ import math
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypedDict, TypeVar
 
 import pandas as pd
 from tqdm import tqdm
@@ -107,16 +107,6 @@ class BuscaComTeto(Generic[_Pagina]):
     nome_dos_itens: str = "resultados"
     paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
 
-    @classmethod
-    def de_resposta(cls, resposta: RespostaJson, **campos: Any) -> BuscaComTeto[Any]:
-        """A busca do portal JSON, com ``contar_resultados``, ``itens`` e ``chave`` lidos nos caminhos de ``resposta``.
-
-        Os ``campos`` são os demais atributos; um dos três leitores em
-        ``campos`` vale no lugar do de ``resposta``.
-        """
-        leitores = {"contar_resultados": resposta.n_resultados, "itens": resposta.lista, "chave": resposta.chave_de}
-        return cls(**{**leitores, **campos})
-
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
         if self.contagem_para_no_teto and self.data_do_item is None:
@@ -163,6 +153,19 @@ class BuscaComTeto(Generic[_Pagina]):
             tribunal=self.tribunal,
             n_linhas=self.n_itens(pagina),
         )
+
+
+class LeitoresJson(TypedDict):
+    """Os leitores de :class:`BuscaComTeto` no portal JSON: ``BuscaComTeto(**leitores_json(_RESPOSTA), ...)``."""
+
+    contar_resultados: Callable[[object], int | None]
+    itens: Callable[[object], list | None]
+    chave: Callable[[dict], Hashable]
+
+
+def leitores_json(resposta: RespostaJson) -> LeitoresJson:
+    """``contar_resultados``, ``itens`` e ``chave`` lidos nos caminhos de ``resposta``, os mesmos do laço comum."""
+    return LeitoresJson(contar_resultados=resposta.n_resultados, itens=resposta.lista, chave=resposta.chave_de)
 
 
 def baixar_com_teto(

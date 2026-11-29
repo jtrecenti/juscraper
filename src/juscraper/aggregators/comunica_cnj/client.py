@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
-from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
+from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
 from ...utils.pagination import (
     Contagem,
     ContagemComTeto,
@@ -240,8 +240,8 @@ class ComunicaCNJScraper(HTTPScraper):
 
     def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
         """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
-        return BuscaComTeto.de_resposta(
-            _RESPOSTA,
+        return BuscaComTeto(
+            **leitores_json(_RESPOSTA),
             tribunal=_TETO.tribunal,
             rotulo=_TETO.rotulo,
             teto=_TETO.teto,

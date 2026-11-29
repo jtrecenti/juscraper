@@ -12,6 +12,7 @@ from juscraper.utils.divisao_por_data import (
     RespostaInesperadaDaDivisaoError,
     baixar_com_teto,
     baixar_dividindo_por_data,
+    leitores_json,
 )
 from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
 
@@ -385,20 +386,24 @@ def test_contagem_que_para_no_teto_exige_a_trava_das_datas():
         )
 
 
-def test_de_resposta_le_contagem_itens_e_chave_nos_caminhos_da_resposta():
+def test_leitores_json_leem_contagem_itens_e_chave_nos_caminhos_da_resposta():
     resposta = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
     pagina = {"hits": {"total": 7, "hits": [{"_id": "a"}, {"_id": "b"}]}}
-    comum = {
-        "tribunal": "TJXX", "rotulo": "data_julgamento", "teto": 10, "por_pagina": 2, "piso": PISO,
-        "buscar": _Portal([], teto=10).buscar, "parse": pd.DataFrame, "sleep_time": 0.0,
-    }
 
-    busca = BuscaComTeto.de_resposta(resposta, **comum)
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(resposta),
+        tribunal="TJXX",
+        rotulo="data_julgamento",
+        teto=10,
+        por_pagina=2,
+        piso=PISO,
+        buscar=_Portal([], teto=10).buscar,
+        parse=pd.DataFrame,
+        sleep_time=0.0,
+    )
     assert busca.contar_resultados(pagina) == 7
     assert busca.chaves(pagina) == ["a", "b"]
     assert busca.n_itens({"erro": 1}) is None
-    # O leitor passado em ``campos`` vale no lugar do da resposta.
-    assert BuscaComTeto.de_resposta(resposta, contar_resultados=lambda _: 3, **comum).contar_resultados(pagina) == 3
 
 
 def test_baixar_com_teto_com_paginas_vai_pelo_laco_comum_sem_dividir():

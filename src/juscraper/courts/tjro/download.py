@@ -132,8 +132,7 @@ def cjsg_download_manager(
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
         return exigir_json(resp, dict)
 
-    busca: BuscaComTeto[dict] = BuscaComTeto.de_resposta(
-        _RESPOSTA,
+    busca: BuscaComTeto[dict] = BuscaComTeto(
         tribunal="TJRO",
         rotulo="data_julgamento",
         teto=MAX_RESULTS,
@@ -143,6 +142,8 @@ def cjsg_download_manager(
             pagina, data_julgamento_inicio=inicio or "", data_julgamento_fim=fim or ""
         ),
         contar_resultados=_total,
+        itens=_RESPOSTA.lista,
+        chave=_RESPOSTA.chave_de,
         parse=cjsg_parse_manager,
         sleep_time=sleep_time,
         nome_dos_itens="decisões",

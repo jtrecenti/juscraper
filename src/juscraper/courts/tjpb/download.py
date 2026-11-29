@@ -3,7 +3,7 @@ from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
@@ -145,8 +145,8 @@ def cjsg_download_manager(
         )
         return exigir_json(resp, dict)
 
-    busca: BuscaComTeto[dict] = BuscaComTeto.de_resposta(
-        _RESPOSTA,
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(_RESPOSTA),
         tribunal="TJPB",
         rotulo="data_julgamento",
         teto=MAX_RESULTS,
