@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-512bcec74111e8715135e0dc993a0cd7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -343,20 +343,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
+<td><code>InvalidJSONResponseError</code></td>
+<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"cjsg"</code>. Não é subclasse de <code>ValueError</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
 <td><code>TypeError</code></td>
 <td>Quando um kwarg desconhecido é passado.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
 <td>Quando um canônico e seu alias deprecado são passados simultaneamente.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando uma requisição falha depois de a busca ter sido dividida por data. <code>.resultado</code> traz o DataFrame do que foi baixado, também em <code>cjsg_download</code>, e a mensagem diz o intervalo que falta.</td>
