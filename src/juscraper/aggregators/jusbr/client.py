@@ -143,7 +143,7 @@ def _build_documents_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
             dataframe[column] = None
     # Ordem fixa, com ou sem linhas: as colunas preferidas na ordem declarada,
     # depois as do metadado da peça em ordem alfabética.
-    extras = sorted(set(dataframe.columns) - set(_PREFERRED_DOCUMENT_COLUMNS))
+    extras = sorted(set(dataframe.columns).difference(_PREFERRED_DOCUMENT_COLUMNS))
     dataframe = dataframe[[*_PREFERRED_DOCUMENT_COLUMNS, *extras]]
 
     logger.info(

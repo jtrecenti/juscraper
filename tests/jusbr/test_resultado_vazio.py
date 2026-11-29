@@ -55,10 +55,10 @@ def test_download_sem_documento_tem_as_colunas_da_saida_com_documento():
         s.download_documents(_base_df([documento]), max_docs_per_process=0),
     ]
 
-    # A saída com documento traz as colunas fixas, na mesma ordem da saída
-    # vazia, e depois as do metadado da peça (``arquivo``, aqui), que sem
-    # documento não existem. ``idCodex`` e ``sequencia``, ausentes do
-    # documento, não vão para o fim.
+    # A saída com documento traz as colunas fixas na mesma ordem da saída
+    # vazia (inclusive ``idCodex`` e ``sequencia``, ausentes do documento) e,
+    # depois, as do metadado da peça (``arquivo``, aqui), que sem documento
+    # não existem.
     for vazio in vazios:
         assert vazio.empty
         assert cheio.columns.tolist() == [*vazio.columns, "arquivo"]
