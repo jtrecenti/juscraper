@@ -5,13 +5,10 @@ estourada a janela, bloqueia por horas (429 com
 ``x-rate-limit-retry-after-seconds``); so libera paginas de tamanho 5 ou 10
 para usuario nao autenticado. Por isso estes testes usam ``paginas=1`` e
 ``sleep_time`` folgado, numa instância só por módulo, e as buscas repetidas
-entre testes saem do cache da fixture ``listar``. O marker ``anti_bot``
+entre testes saem de fixtures de módulo. O marker ``anti_bot``
 converte o bloqueio do WAF (CloudFront) em xfail, porque ele depende do IP do
 cliente.
 """
-import functools
-from collections.abc import Callable
-
 import pandas as pd
 import pytest
 
@@ -27,32 +24,35 @@ def scraper() -> FalcaoScraper:
 
 
 @pytest.fixture(scope="module")
-def listar(scraper: FalcaoScraper) -> Callable[..., pd.DataFrame]:
-    """``listar_decisoes`` de uma página, com cache: cada busca roda uma vez por módulo."""
+def acordaos_dano_moral(scraper: FalcaoScraper) -> pd.DataFrame:
+    return scraper.listar_decisoes("dano moral", paginas=1)
 
-    @functools.cache
-    def _listar(pesquisa: str, **filtros: str) -> pd.DataFrame:
-        return scraper.listar_decisoes(pesquisa, paginas=1, **filtros)
 
-    return _listar
+@pytest.fixture(scope="module")
+def sentencas_horas_extras(scraper: FalcaoScraper) -> pd.DataFrame:
+    return scraper.listar_decisoes("horas extras", paginas=1, colecao="sentencas")
+
+
+@pytest.fixture(scope="module")
+def decisoesmonocraticas_horas_extras(scraper: FalcaoScraper) -> pd.DataFrame:
+    return scraper.listar_decisoes("horas extras", paginas=1, colecao="decisoesmonocraticas")
 
 
 class TestFalcaoIntegration:
     @pytest.fixture(autouse=True)
-    def setup(self, scraper: FalcaoScraper, listar: Callable[..., pd.DataFrame]):
+    def setup(self, scraper: FalcaoScraper):
         self.scraper = scraper
-        self.listar = listar
 
-    def test_busca_simples(self):
-        df = self.listar("dano moral")
+    def test_busca_simples(self, acordaos_dano_moral):
+        df = acordaos_dano_moral
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
         assert {"processo", "colecao", "tribunal", "classe_sigla"}.issubset(df.columns)
         assert (df["colecao"] == "acordaos").all()
         assert not [c for c in df.columns if c.startswith("highlight")]
 
-    def test_ementa_presente_e_sem_html_em_acordaos(self):
-        df = self.listar("dano moral")
+    def test_ementa_presente_e_sem_html_em_acordaos(self, acordaos_dano_moral):
+        df = acordaos_dano_moral
         ementas = df["ementa"].dropna()
         assert len(ementas) > 0
         assert not ementas.str.contains(r"<\w+[^>]*>", regex=True).any()
@@ -70,13 +70,13 @@ class TestFalcaoIntegration:
         assert df["processo"].is_unique
 
     @pytest.mark.parametrize("colecao", ["sentencas", "decisoesmonocraticas"])
-    def test_relator_preenchido_em_juiz_singular(self, colecao):
-        df = self.listar("horas extras", colecao=colecao)
+    def test_relator_preenchido_em_juiz_singular(self, request, colecao):
+        df = request.getfixturevalue(f"{colecao}_horas_extras")
         assert df["relator"].notna().all()
         assert (df["relator"] != "").all()
 
-    def test_classe_sigla_serve_de_filtro(self):
-        df = self.listar("horas extras", colecao="sentencas")
+    def test_classe_sigla_serve_de_filtro(self, sentencas_horas_extras):
+        df = sentencas_horas_extras
         sigla = df["classe_sigla"].dropna().iloc[0]
         filtrado = self.scraper.listar_decisoes("horas extras", paginas=1, colecao="sentencas", classe=sigla)
         assert len(filtrado) > 0

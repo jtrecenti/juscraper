@@ -70,6 +70,30 @@ def test_cjsg_all_filters_land_in_body(mocker):
 
 
 @responses.activate
+def test_cjsg_tipo_documento_decisoes_le_a_pagina_de_decisoes(mocker):
+    """``tipo_documento="decisoes"`` pede ``type_minuta`` 2 e lê a página real de decisões.
+
+    Fica offline porque a integração do TJTO cabe em 4 POSTs (ver ``test_cjsg.py``).
+    """
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.POST,
+        BASE_URL,
+        body=load_sample("tjto", "cjsg/decisoes_single_page.html"),
+        status=200,
+        content_type="text/html; charset=utf-8",
+        match=[urlencoded_params_matcher(
+            build_cjsg_payload("direito", start=0, type_minuta="2", tip_criterio_inst="2"), allow_blank=True,
+        )],
+    )
+
+    df = jus.scraper("tjto").cjsg("direito", paginas=1, tipo_documento="decisoes")
+
+    assert len(df) == 3
+    assert df["processo"].notna().all()
+
+
+@responses.activate
 def test_cjsg_query_alias_emits_deprecation_warning(mocker):
     """The deprecated ``query`` alias is normalized to ``pesquisa``."""
     mocker.patch("time.sleep")

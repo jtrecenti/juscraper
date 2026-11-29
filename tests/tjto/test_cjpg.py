@@ -3,8 +3,9 @@ import pytest
 
 from juscraper.courts.tjto.client import TJTOScraper
 
+pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
-@pytest.mark.integration
+
 def test_cjpg_primeira_pagina():
     scraper = TJTOScraper()
     brutos = scraper.cjpg_download("dano moral", paginas=1)

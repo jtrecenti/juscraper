@@ -6,13 +6,15 @@ entre as buscas (sonda de 29/11/2026: quatro buscas de uma página, uma por
 minuto, e a quinta bloqueada). Requisições recusadas, como um ``curl`` com
 user agent que não é de navegador, também contam. Por isso a suíte do TJTO,
 com ``test_cjpg.py``, faz 4 POSTs: as colunas, a paginação e o parse vêm de
-uma única busca de 2 páginas; os filtros de data e de ``tipo_documento`` vão
-juntos numa busca de uma página; e o cjpg baixa uma página (a paginação dele
-é o mesmo laço do cjsg, coberto offline em ``test_cjpg_contract.py``). O resto
-do contrato (filtros no payload, ``paginas`` inteiro, aliases) fica nos
-testes offline. Rodar a suíte duas vezes em menos de 10 minutos cai no
+uma única busca de 2 páginas; o filtro de data, numa busca de uma página; e
+o cjpg baixa uma página (a paginação dele é o mesmo laço do cjsg, coberto
+offline em ``test_cjpg_contract.py``). ``tipo_documento="decisoes"`` e o
+resto do contrato (filtros no payload, ``paginas`` inteiro, aliases) ficam
+nos testes offline. Rodar a suíte duas vezes em menos de 10 minutos cai no
 bloqueio: ``BotChallengeBlockedError`` na primeira página, ou
-``ColetaParcialError`` com ele em ``__cause__`` numa página seguinte.
+``ColetaParcialError`` com ele em ``__cause__`` numa página seguinte. Sem
+folga no limite, uma nova tentativa por timeout já bloqueia: o marker
+``anti_bot`` converte o bloqueio em xfail, porque ele depende do IP.
 """
 from datetime import date
 
@@ -28,8 +30,9 @@ COLUNAS = {
     "processo_link",
 }
 
+pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
-@pytest.mark.integration
+
 def test_cjsg_duas_paginas_com_as_colunas_esperadas():
     """2 POSTs: as duas primeiras páginas de ``"direito"``, cruas e lidas."""
     scraper = jus.scraper("tjto")
@@ -43,14 +46,11 @@ def test_cjsg_duas_paginas_com_as_colunas_esperadas():
     assert df["uuid"].is_unique
 
 
-@pytest.mark.integration
-def test_cjsg_filtro_data_e_tipo_documento_decisoes():
-    """1 POST: o intervalo de julgamento e as decisões monocráticas na mesma busca."""
+def test_cjsg_filtro_data():
     df = TJTOScraper().cjsg(
         "direito",
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="30/06/2024",
-        tipo_documento="decisoes",
         paginas=1,
     )
     assert not df.empty

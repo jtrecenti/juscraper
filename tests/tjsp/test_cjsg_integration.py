@@ -25,8 +25,8 @@ def scraper() -> TJSPScraper:
 
 @pytest.fixture(scope="module")
 def direito_pagina_1(scraper: TJSPScraper) -> pd.DataFrame:
-    """``cjsg('direito', paginas=range(1, 2))``, com ``baixar_sg`` e ``tipo_decisao`` no default."""
-    return scraper.cjsg('direito', paginas=range(1, 2))
+    """Página 1 de ``'direito'``, com ``baixar_sg`` e ``tipo_decisao`` explícitos nos valores default."""
+    return scraper.cjsg('direito', tipo_decisao='acordao', baixar_sg=True, paginas=range(1, 2))
 
 
 @pytest.mark.integration
