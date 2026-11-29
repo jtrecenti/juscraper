@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 import pandas as pd
 import requests
@@ -261,12 +261,11 @@ class ComunicaCNJScraper(HTTPScraper):
         def _buscar(pagina: int) -> object:
             return self._buscar(inp, pagina, *_datas(inp))
 
-        def _contagem(dados: object) -> Contagem:
+        def _contagem(dados: object) -> Contagem[int]:
             contagem = _RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
-            total = cast(int, contagem.n_resultados)  # sem a contagem, ``contagem`` já levantou
             if self.verbose:
-                logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, contagem.n_pags)
-            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, total, contagem.n_pags)
+                logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
+            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
             return contagem
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
