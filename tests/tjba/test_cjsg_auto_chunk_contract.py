@@ -8,16 +8,14 @@ no lugar de 10.000) são do teste. O dia 29 sozinho passa desse teto.
 """
 import json
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
-import requests
 import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
-from tests._helpers import load_sample
+from tests._helpers import PortalComTeto, load_sample
 
 TETO = 15
 POR_PAGINA = 5
@@ -41,16 +39,11 @@ def portal(mocker):
 
     ``portal.falhar`` recebe um predicado do ``decisaoFilter``: o pedido que o satisfaz cai sem resposta.
     """
-    mocker.patch("time.sleep")
-    mocker.patch.object(download, "MAX_RESULTS", TETO)
-    mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=date.fromisoformat(HOJE))
-    estado = SimpleNamespace(pedidos=[], falhar=None)
+    estado = PortalComTeto(mocker, download, TETO, HOJE)
 
     def responder(request):
         variaveis = json.loads(request.body)["variables"]
-        if estado.falhar and estado.falhar(variaveis["decisaoFilter"]):
-            raise requests.ConnectionError("portal caiu")
-        estado.pedidos.append(variaveis)
+        estado.receber(variaveis, variaveis["decisaoFilter"])
         if (variaveis["pageNumber"] + 1) * variaveis["itemsPerPage"] > TETO:
             return (200, {}, json.dumps({"data": None, "errors": [{"message": "Internal Server Error(s)"}]}))
         filtro = variaveis["decisaoFilter"]
