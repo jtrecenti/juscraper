@@ -141,7 +141,8 @@ class AutoChunkMixin(BaseModel):
     mixin — ``extra='forbid'`` da classe concreta rejeita o flag e o usuario
     entende que a busca nao tem teto a contornar. Usam a familia eSAJ
     (cjsg em TJSP/TJAC/TJAL/TJAM/TJCE/TJMS, cjpg em TJSP e TJMS) e, com outro
-    teto, o cjsg do TJBA e do TJRO e o listar_comunicacoes do ComunicaCNJ: la o
+    teto, o cjsg do TJBA e do TJRO, o listar_comunicacoes do ComunicaCNJ e o
+    listar_decisoes do Falcao: la o
     portal corta a busca (ou a contagem) em 10.000
     resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
     busca que passa disso (``juscraper.utils.divisao_por_data``);
