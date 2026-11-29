@@ -7,8 +7,8 @@ from typing import Any
 import requests
 
 from ...core.avisos import avisar
-from ...core.exceptions import InvalidJSONResponseError
 from ...core.http import RequestFn
+from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
 
@@ -307,15 +307,8 @@ def call_datajud_api(
 
     def _do_post() -> dict[str, Any]:
         response = requisitar("POST", api_url, json=query_payload, headers=headers, on_response=_registrar)
-        try:
-            data: dict[str, Any] = response.json()
-        except ValueError as exc:  # ``requests.JSONDecodeError`` herda de ``ValueError``
-            # ``attempts=1`` conta as leituras do corpo, que não se repetem; as tentativas
-            # por status do perfil e o fallback de 504 ficam no log.
-            raise InvalidJSONResponseError(
-                api_url, response.status_code, 1, response.headers.get("Content-Type"), response.text[:200],
-            ) from exc
-        return data
+        # O corpo não é relido; as tentativas por status do perfil e o fallback de 504 ficam no log.
+        return exigir_json(response, dict, url=api_url)
 
     try:
         return _do_post()

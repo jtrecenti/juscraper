@@ -381,7 +381,9 @@ class TJTOScraper(HTTPScraper):
             BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
                 CAPTCHA.
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
-                vazio ou HTML) depois das tentativas do perfil ``"ementa"``.
+                vazio ou HTML) depois das tentativas do perfil ``"ementa"``, ou
+                traz JSON fora da forma ``{"response": {"docs": [...]}}``.
+                Subclasse de ``ValueError``.
 
         Examples: Exemplo
             >>> import juscraper as jus
