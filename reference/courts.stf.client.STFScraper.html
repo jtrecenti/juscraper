@@ -225,7 +225,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>**kwargs</td>
-<td></td>
+<td><code>Any</code></td>
 <td>Filtros aceitos pelo schema <code>InputContarDecisoesSTF</code>, com a semântica descrita em <a href="../reference/courts.stf.client.STFScraper.html#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code>listar_decisoes</code></a>: * <code>base</code> (Literal[“decisoes”, “acordaos”]): <code>"decisoes"</code> (monocráticas, default) ou <code>"acordaos"</code>. * <code>classe</code> (str | list[str] | None): Sigla da classe processual (<code>"Rcl"</code>). * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”]): Onde procurar <code>pesquisa</code>; <code>"ementa"</code> é o default. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de data de julgamento. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): Intervalo de data de publicação.</td>
 <td><code>{}</code></td>
 </tr>
@@ -347,7 +347,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
-<td></td>
+<td><code>Any</code></td>
 <td>Filtros aceitos pelo schema <code>InputListarDecisoesSTF</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>base</code> (Literal[“decisoes”, “acordaos”]): <code>"decisoes"</code> (monocráticas, default) ou <code>"acordaos"</code>. Backend: <code>post_filter</code> em <code>base</code>. * <code>classe</code> (str | list[str] | None): Sigla da classe processual (ex.: <code>"Rcl"</code>). Backend: <code>processo_classe_processual_unificada_classe_sigla.keyword</code>. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”]): Onde procurar <code>pesquisa</code>. <code>"ementa"</code> (default) busca nos campos que o portal usa por padrão: a ementa e também o texto da decisão, a indexação, as partes e outros dados do documento, sem o inteiro teor. <code>"inteiro_teor"</code> soma a esses campos o inteiro teor, como a opção “pesquisar no inteiro teor” do portal. Outro valor levanta <code>ValidationError</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos. * <code>tamanho_pagina</code> (int): Documentos por página, de 1 a 250. Default <code>250</code>. * <code>checkpoint_dir</code> (str | Path | None): Diretório opcional de páginas e manifesto. Sem ele, não grava arquivos. Diretório ocupado exige retomada compatível, nunca é sobrescrito por coleta nova. * <code>resume</code> (bool): Retoma o checkpoint compatível. Default <code>False</code>.</td>
 <td><code>{}</code></td>
 </tr>

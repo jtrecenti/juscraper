@@ -293,7 +293,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>**kwargs</td>
-<td></td>
+<td><code>Any</code></td>
 <td>Filtros aceitos pelo schema <code>InputCJSGTJPB</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Convertido para <code>DD/MM/YYYY</code> antes do envio ao backend. O backend filtra por uma data interna de disponibilização (não por <code>dt_ementa</code>); o cliente aplica um post-filter local sobre <code>data_julgamento</code> para garantir que a janela pedida bate com o que é devolvido (refs #195).</td>
 <td><code>{}</code></td>
 </tr>
