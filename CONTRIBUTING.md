@@ -449,6 +449,31 @@ O raspador recebe a seleção de `PaginasMixin.paginas_normalizadas` como `Pagin
 
 Caso novo que os helpers não cobrem entra no módulo do assunto em `utils/pagination/` (`contagem`, `selecao`, `conferencia`, `teto` ou `laco`), com teste em `tests/utils/test_pagination_util.py`, e não no raspador; gancho novo no laço comum só com duas ocorrências concretas (**Regra de generalização**). O contrato de cada portal fica em `tests/test_contrato_paginas_explicitas.py`, quando a busca é de uma URL só, ou no `test_cjsg_contract.py` do tribunal.
 
+### Divisão por data e checkpoint do Falcão
+
+Área fechada em 29/11/2026, depois de #406, #845, #856, #697 e #867. Mudança nela confere a lista abaixo; cada item tem a guarda em `tests/falcao/` (`test_falcao_divisao_contract.py`, `test_falcao_divisao_checkpoint_contract.py`, `test_falcao_checkpoint_contract.py` e `test_falcao_contract.py`). Item novo entra aqui com o seu contrato.
+
+Estado-alvo (definição de pronto):
+
+- [x] Com `paginas=None` e `auto_chunk=True`, a busca cuja contagem chega ao teto de 10000 é dividida por `data_juntada` pelo helper comum (`baixar_dividindo_por_data`, com `contagem_para_no_teto`), da janela mais recente para a mais antiga, a partir de `DATA_INICIO_PISO` (01/01/1900) quando a busca não tem data. `precedentes`, sem data de juntada, não divide (`test_busca_no_teto_e_dividida_por_data_juntada_e_baixada_inteira`, `test_busca_sem_data_divide_a_partir_do_piso`, `test_precedentes_nao_divide`).
+- [x] Sem `ordenacao`, a coleta integral e a com `checkpoint_dir` pedem `menos_recente`, salvo em `precedentes`, que segue na relevância com o aviso de ordem instável (`test_precedentes_sem_ordenacao_segue_a_relevancia_e_avisa`, `test_retomada_sem_ordenacao_e_a_mesma_busca_de_menos_recente`).
+- [x] A página 1 da busca, que diz que ela passa do teto, não é pedida duas vezes: sem checkpoint ela sai do disco na divisão, e com checkpoint vai para a pasta da primeira janela, também sem `data_juntada_fim` (a divisão só lê nela a contagem). A exceção é a janela de um dia só (`data_juntada_inicio` igual a hoje, ou depois), que não é partida e baixaria o conteúdo da página pedida sem o fim (`test_checkpoint_divide_a_busca_no_teto_e_baixa_inteira`, `test_retomada_em_outro_dia_refaz_as_mesmas_janelas`, `test_checkpoint_sem_fim_de_um_dia_so_pede_a_pagina_1_com_o_fim`).
+- [x] O checkpoint dividido fixa o fim das janelas em `divisao` no `manifest.json`, fora da identidade da busca; a retomada, em qualquer dia, refaz as mesmas janelas de `janelas/{inicio}_{fim}/` e só requisita o que falta, e a página lida do disco não espera `sleep_time` (`test_retomada_da_divisao_requisita_so_o_que_falta`, `test_retomada_em_outro_dia_refaz_as_mesmas_janelas`, `test_so_a_requisicao_espera_o_sleep_time`).
+- [x] O `UserWarning` da divisão sai uma vez por coleta: a retomada de checkpoint dividido não o repete (`BuscaComTeto.anunciar_divisao=False`), porque o número seria o da busca inteira (`test_retomada_da_divisao_requisita_so_o_que_falta`).
+- [x] A data de hoje e o fechamento da janela têm fonte única, `utils.divisao_por_data` (`hoje` e `fechar_janela`): o checkpoint fixa o fim e decide se a página 1 serve à primeira janela pela mesma regra com que a divisão parte as janelas, e os testes trocam `hoje` num lugar só.
+- [x] A página reprovada na divisão com checkpoint (documento de fora da janela, contagem desatualizada) apaga a janela inteira, e a retomada a baixa de novo (`test_pagina_reprovada_na_divisao_e_requisitada_de_novo_na_retomada`, `test_janela_com_contagem_desatualizada_e_baixada_de_novo`).
+- [x] O checkpoint dividido só retoma com `paginas=None` e `auto_chunk=True`, e o que tem páginas de coleta sem divisão segue sem dividir (`test_checkpoint_dividido_so_retoma_dividindo`, `test_checkpoint_com_paginas_de_coleta_sem_divisao_segue_sem_dividir`).
+- [x] A falha depois da divisão levanta `ColetaParcialError` com o resultado e preserva as páginas recebidas (`test_falha_depois_da_divisao_preserva_as_paginas_baixadas`, `test_interrupcao_na_divisao_preserva_as_paginas_recebidas`).
+- [x] A docstring de `listar_decisoes` e `docs/api-conventions.qmd` > "Result caps" descrevem esses comportamentos.
+
+Limites conhecidos (não são defeito a corrigir sem fato novo):
+
+- `menos_recente` em `precedentes` não foi medida: em 29/11/2026 o IP estava bloqueado pelo backend (429), e a coleção segue na relevância. Para tirar a exceção (`_SEM_DATA_DE_JUNTADA` em `client.py`), pedir a mesma página de `precedentes` em `menos_recente` duas vezes, com espera entre elas, comparar os ids e registrar a mudança no CHANGELOG. `mais_recente` também não foi medida.
+- A contagem para no teto: o aviso da divisão dá o mínimo de requisições, e a retomada não diz quantas faltam, porque a contagem de cada janela só se conhece ao visitá-la.
+- O que foi juntado depois do fim fixado no manifesto fica de fora; o registro sem data de juntada, ou fora de 01/01/1900 a esse fim, não entra em janela nenhuma, e como as janelas quase sempre somam mais que a contagem no teto, sai sem o aviso de diferença.
+- Mudança do índice entre sessões que conserva a contagem não é detectada, e não há trava contra duas execuções no mesmo `checkpoint_dir`.
+- O dia que sozinho fica no teto vem até 10000 documentos, com `UserWarning`.
+
 ## Contagem de páginas e resultados em HTML
 
 Ao alterar contagens, usar seleção e extração em cascata para os formatos observados nos samples. Consultar `src/juscraper/courts/_esaj/parse.py::cjsg_n_results` para eSAJ e `src/juscraper/utils/pagination/contagem.py::extract_count_with_cascade` para o helper compartilhado. Cada formato suportado precisa de sample e teste.
