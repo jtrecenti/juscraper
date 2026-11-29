@@ -3,12 +3,14 @@
 import copy
 import datetime
 import json
+from functools import cache
 
 import pandas as pd
 import pytest
 
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.courts.tjes.parse import cjsg_parse
+from tests._helpers import load_sample
 
 # Páginas mínimas com as bordas do parser que as respostas reais gravadas não
 # reproduzem: campo canônico e campo desconhecido na entrada, listas e escalares
@@ -111,9 +113,23 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
     assert paginas == original
 
 
+@cache
+def _colunas_do_sample(caminho: str) -> list[str]:
+    return list(cjsg_parse([json.loads(load_sample("tjes", caminho))]).columns)
+
+
 @pytest.mark.parametrize("paginas", [[], [{}], [{"docs": []}], [{}, {"docs": []}]])
-def test_parse_sem_documentos_retorna_dataframe_sem_colunas(paginas):
-    pd.testing.assert_frame_equal(cjsg_parse(paginas), pd.DataFrame())
+def test_parse_sem_documentos_traz_as_colunas_do_core_atual(paginas):
+    resultado = cjsg_parse(paginas)
+    assert resultado.empty
+    assert list(resultado.columns) == _colunas_do_sample("cjsg/results_normal_page_01.json")
+
+
+@pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
+def test_parse_sem_documentos_traz_as_colunas_do_core_legado(core):
+    resultado = cjsg_parse([{"core_used": core, "docs": []}])
+    assert resultado.empty
+    assert list(resultado.columns) == _colunas_do_sample(f"cjsg/results_{core}_page_01.json")
 
 
 @pytest.mark.parametrize(
