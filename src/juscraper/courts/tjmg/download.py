@@ -8,7 +8,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
 import requests
 
@@ -19,11 +19,11 @@ from juscraper.utils.pagination import (
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     descrever_paginas,
     exigir_pagina,
     menor_pagina,
     pagina_pedida,
-    resolve_total_pages,
 )
 
 from .parse import (
@@ -259,8 +259,8 @@ def _extract_total(html: str) -> int | None:
     return None
 
 
-def _contagem(primeira: str, linhas_por_pagina: int) -> tuple[int, int]:
-    """``(total de acórdãos, total de páginas)`` de uma lista, lidos na página 1 dela.
+def _contagem(primeira: str, linhas_por_pagina: int) -> Contagem[int]:
+    """Os totais de acórdãos e de páginas de uma lista, lidos na página 1 dela.
 
     Raises:
         PaginaInesperadaError: A página não é a lista (:data:`_LISTA`), traz
@@ -271,8 +271,9 @@ def _contagem(primeira: str, linhas_por_pagina: int) -> tuple[int, int]:
     total = _extract_total(primeira)
     if total is None and not n_linhas:
         total = 0  # o aviso de nenhum resultado
-    n_pags = resolve_total_pages(total, resultados_por_pagina=linhas_por_pagina, tribunal="TJMG", n_linhas=n_linhas)
-    return cast("int", total), n_pags  # ``total`` ``None`` levanta em ``resolve_total_pages``
+    return contagem_pelos_resultados(
+        total, resultados_por_pagina=linhas_por_pagina, tribunal="TJMG", n_linhas=n_linhas
+    )
 
 
 def cjsg_download(
@@ -402,7 +403,8 @@ def _baixar_lista(
     primeira = _primeira_da_lista(results, buscar, lista, sleep_time)
     pagina = 1
     try:
-        total, n_pags = _contagem(primeira, linhas_por_pagina)
+        contagem = _contagem(primeira, linhas_por_pagina)
+        total = contagem.n_resultados
         if total == 0:
             logger.info("TJMG: nenhum resultado para a pesquisa.")
             if pagina_pedida(paginas, 1):
@@ -413,7 +415,7 @@ def _baixar_lista(
         results.extend(baixar_paginas_pedidas(
             paginas,
             lambda pagina: buscar(pagina, total),
-            Contagem(n_pags=n_pags, n_resultados=total),
+            contagem,
             tribunal="TJMG",
             sleep_time=sleep_time,
             pagina_1=primeira,
