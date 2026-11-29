@@ -15,7 +15,7 @@ def test_tamanho_pagina_acima_de_250_e_rejeitado():
 
 def test_base_fora_do_dominio_e_rejeitada():
     with pytest.raises(ValidationError):
-        InputContarDecisoesSTF(pesquisa="*", base="informativos")
+        InputContarDecisoesSTF.model_validate({"pesquisa": "*", "base": "informativos"})
 
 
 def test_defaults():
@@ -25,7 +25,7 @@ def test_defaults():
 
 def test_contar_nao_aceita_tamanho_pagina():
     with pytest.raises(ValidationError):
-        InputContarDecisoesSTF(pesquisa="*", tamanho_pagina=10)
+        InputContarDecisoesSTF.model_validate({"pesquisa": "*", "tamanho_pagina": 10})
 
 
 def test_sem_playwright_orienta_a_instalar_o_extra(mocker):

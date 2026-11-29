@@ -105,7 +105,7 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
     ]
     assert resultado.loc[1, "localizacao"] == {"codigo": 7}
     assert resultado.loc[1, "competencia"] == ""
-    assert resultado.loc[1, "lista_assunto"] is None
+    assert resultado["lista_assunto"].loc[1] is None
     assert resultado.loc[1:, "dt_juntada"].isna().all()
     assert resultado.loc[2].isna().all()
     assert resultado["dt_juntada"].dtype == object

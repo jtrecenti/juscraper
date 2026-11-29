@@ -125,7 +125,7 @@ def run_auto_chunk(
     paginas: Any,
     kwargs: dict,
     validate_pesquisa: Callable[[str | None], None] = _skip_pesquisa_validation,
-) -> Any:
+) -> pd.DataFrame | None:
     """Orquestra a busca auto-chunked pelo limite de janela do eSAJ (#130).
 
     Consolida o boilerplate compartilhado entre :meth:`EsajSearchScraper.cjsg`
@@ -368,7 +368,7 @@ class EsajSearchScraper(HTTPScraper):
         # count_only=True: probe leve antes do run_auto_chunk (issue #92).
         # auto_chunk soma DataFrames com dedup; count_only soma ints brutos.
         if kwargs.get("count_only", False):
-            count_probe = getattr(self, f"_{endpoint}_count_only")
+            count_probe: Callable[..., int] = getattr(self, f"_{endpoint}_count_only")
             return count_probe(pesquisa=pesquisa, paginas=paginas, **kwargs)
 
         chunked = run_auto_chunk(
@@ -385,7 +385,7 @@ class EsajSearchScraper(HTTPScraper):
             return chunked
 
         download = getattr(self, f"{endpoint}_download")
-        parse = getattr(self, f"{endpoint}_parse")
+        parse: Callable[..., pd.DataFrame] = getattr(self, f"{endpoint}_parse")
         path = download(pesquisa=pesquisa, paginas=paginas, **kwargs)
         try:
             return parse(path)

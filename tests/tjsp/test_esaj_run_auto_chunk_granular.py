@@ -105,6 +105,7 @@ def test_long_window_removes_dates_from_kwargs_and_reinjects_filters():
 
     assert kwargs == {"origem": "R"}
     assert fetch.call_count == 3
+    assert result is not None
     assert result.to_dict("records") == [{"cd_acordao": "shared"}]
     for call in fetch.call_args_list:
         assert call.kwargs["pesquisa"] == "dano moral"
@@ -135,6 +136,7 @@ def test_empty_search_is_valid_for_cjpg_long_window():
 
     assert kwargs == {"classe": "12728"}
     assert fetch.call_count == 3
+    assert result is not None
     assert result.to_dict("records") == [{"id_processo": "shared"}]
     assert {call.kwargs["pesquisa"] for call in fetch.call_args_list} == {""}
 
@@ -166,6 +168,7 @@ def test_search_alias_supplies_every_long_window_and_warns_once(alias):
     ]
     assert kwargs == {}
     assert fetch.call_count == 3
+    assert result is not None
     assert result.to_dict("records") == [{"id_processo": "shared"}]
     assert {
         call.kwargs["pesquisa"] for call in fetch.call_args_list
@@ -232,6 +235,7 @@ def test_long_window_date_aliases_warn_once_and_are_not_repropagated(
     assert all(sum(f"'{alias}'" in message for message in messages) == 1 for alias in aliases)
     assert kwargs == {}
     assert fetch.call_count == 3
+    assert result is not None
     assert result.to_dict("records") == [{dedup_key: "shared"}]
 
 

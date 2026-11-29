@@ -395,7 +395,7 @@ def test_checkpoint_schema_is_forbid_and_accepts_path(tmp_path):
     inp = InputListarDecisoesSTF(pesquisa="*", checkpoint_dir=tmp_path, resume=True)
     assert inp.checkpoint_dir == tmp_path
     with pytest.raises(ValidationError):
-        InputListarDecisoesSTF(pesquisa="*", checkpoint=tmp_path)
+        InputListarDecisoesSTF.model_validate({"pesquisa": "*", "checkpoint": tmp_path})
 
 
 def test_bounds_payload_applies_post_filter_and_exact_format():

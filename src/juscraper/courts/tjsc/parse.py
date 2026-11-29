@@ -50,13 +50,13 @@ def _valor_do_rotulo(rotulo: Tag) -> Tag | None:
     """
     valores: list[Tag] = []
     for irmao in rotulo.find_next_siblings("div"):
-        classes = irmao.get("class") or []
+        classes = irmao.get_attribute_list("class")
         if "resLabel" in classes:
             break
         if "resValue" in classes:
             valores.append(irmao)
-    completos = [valor for valor in valores if "completo" in (valor.get("class") or [])]
-    return (completos or valores or [None])[0]
+    completos = [valor for valor in valores if "completo" in valor.get_attribute_list("class")]
+    return next(iter(completos or valores), None)
 
 
 def _resolve_field(label: str) -> str | None:
