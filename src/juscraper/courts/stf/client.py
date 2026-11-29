@@ -25,7 +25,8 @@ from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 # O perfil ``cjsg`` não exige JSON (``expect_json``): o desafio do WAF chega
 # como HTTP 202 com HTML e é reconhecido depois da resposta, em ``_buscar``.
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
-    "STF", "busca", lambda dados: isinstance(dados, dict), "o objeto JSON da busca",
+    "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
+    "o objeto JSON da busca",
     "o portal respondeu outra coisa (manutenção, página do proxy); tente de novo mais tarde",
 )
 
@@ -182,7 +183,8 @@ class STFScraper(HTTPScraper):
                 teto, dia saturado, contagem inexata ou alterada, IDs inválidos
                 ou checkpoint incompatível/corrompido.
             PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
-                (página de manutenção ou do proxy). Subclasse de ``ValueError``.
+                com ``result`` (página de manutenção ou do proxy, corpo de erro).
+                Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
@@ -248,7 +250,8 @@ class STFScraper(HTTPScraper):
             ValueError: Quando ``inteiro_teor`` e ``buscar_em`` são passados juntos,
                 ou quando um parâmetro canônico e seu alias deprecado são passados juntos.
             PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
-                (página de manutenção ou do proxy). Subclasse de ``ValueError``.
+                com ``result`` (página de manutenção ou do proxy, corpo de erro).
+                Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 

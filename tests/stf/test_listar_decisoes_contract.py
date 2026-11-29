@@ -121,11 +121,18 @@ def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker):
 
 
 @pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
+@pytest.mark.parametrize(
+    ("corpo", "content_type"),
+    [("<html><body>Manutenção</body></html>", "text/html"), ('{"message": "erro"}', "application/json")],
+    ids=["html", "json_sem_result"],
+)
 @responses.activate
-def test_corpo_que_nao_e_json_levanta_com_a_url(stf, metodo):
-    """HTML num 200 (manutenção, proxy) levanta ``PaginaInesperadaError`` com a URL, não ``JSONDecodeError``."""
-    responses.add(responses.POST, BASE_URL, body="<html><body>Manutenção</body></html>", status=200,
-                  content_type="text/html")
+def test_resposta_que_nao_e_a_da_busca_levanta_com_a_url(stf, metodo, corpo, content_type):
+    """HTML (manutenção, proxy) ou JSON sem ``result`` levanta ``PaginaInesperadaError`` com a URL.
+
+    Antes, o HTML subia como ``JSONDecodeError`` e o JSON sem ``result`` como ``KeyError``, sem a URL.
+    """
+    responses.add(responses.POST, BASE_URL, body=corpo, status=200, content_type=content_type)
 
     with pytest.raises(PaginaInesperadaError, match="não é o objeto JSON da busca") as info:
         getattr(stf, metodo)("pejotização")

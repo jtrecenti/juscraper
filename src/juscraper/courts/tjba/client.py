@@ -212,6 +212,9 @@ class TJBAScraper(HTTPScraper):
             * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
 
         Raises:
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``. Não é
+                subclasse de ``ValueError``.
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros de validação do schema.
             ValueError: Quando um parâmetro canônico e seu alias deprecado são

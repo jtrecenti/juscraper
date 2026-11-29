@@ -377,6 +377,12 @@ class TJTOScraper(HTTPScraper):
         Returns:
             Dicionário com o texto da ementa e o número do processo.
 
+        Raises:
+            BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
+                CAPTCHA.
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"ementa"``.
+
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjto = jus.scraper("tjto")

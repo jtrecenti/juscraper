@@ -124,6 +124,9 @@ class TJROScraper(HTTPScraper):
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``. Não é
+                subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
