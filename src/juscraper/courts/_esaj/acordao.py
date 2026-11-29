@@ -187,10 +187,9 @@ def parse_movimentacoes(html: str, cd_processo: str, *, inicio: int = 0) -> list
 def _resposta_inesperada(cnj: str) -> Iterator[None]:
     """Troca o ``PaginaInesperadaError`` pelo erro do acórdão por processo, :class:`RespostaInesperadaError`.
 
-    O ``PaginaInesperadaError`` não tem ``motivo``, e o lote de
-    :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo` só converte em
-    linha de falha os erros com ``motivo``: sem a troca, a página de erro de um
-    processo encerraria o lote.
+    É o erro que :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`
+    documenta para a página fora do formato conhecido, ao lado dos outros
+    :class:`AcordaoIndisponivelError`.
     """
     try:
         yield
