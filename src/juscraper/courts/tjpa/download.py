@@ -8,7 +8,7 @@ import requests
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse_manager
 
@@ -105,7 +105,7 @@ def post_cjsg(request_fn: RequestFn, payload: dict) -> requests.Response:
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -119,7 +119,7 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPAScraper._request_with_retry`` (via

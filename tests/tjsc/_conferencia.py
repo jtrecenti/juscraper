@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from juscraper.courts.tjsc.download import _contagem, cjsg_download_manager
+from juscraper.utils.pagination import selecao_de_paginas
 from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar
 
 _PAGINA_1 = "cjsg/results_normal_page_01.html"
@@ -19,7 +20,10 @@ CASOS = (
         bytes_do_sample("tjsc", "cjsg/results_normal_page_02.html"),
         trocar(b"resultadoItem", b"outroItem"),
         lambda pagina_2: cjsg_download_manager(
-            "dano moral", [1, 2], request_fn=responder(bytes_do_sample("tjsc", _PAGINA_1)(), pagina_2), sleep_time=0
+            "dano moral",
+            selecao_de_paginas([1, 2]),
+            request_fn=responder(bytes_do_sample("tjsc", _PAGINA_1)(), pagina_2),
+            sleep_time=0,
         ),
     ),
     # A página única com a contagem positiva e sem itens (resposta de erro, markup novo) não vira busca vazia.

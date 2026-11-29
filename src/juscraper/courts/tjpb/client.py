@@ -16,7 +16,7 @@ from .parse import cjsg_parse_manager
 from .schemas import IdOrigem, InputCJSGTJPB
 
 
-def _to_date(value, fallback: date) -> date:
+def _to_date(value: object, fallback: date) -> date:
     """Coerce a user-supplied date to ``datetime.date`` for the local post-filter.
 
     Reuses :func:`coerce_brazilian_date` so all four canonical string formats
@@ -27,7 +27,7 @@ def _to_date(value, fallback: date) -> date:
     return ler_data_br(coerce_brazilian_date(value, FORMATO_DATA_BR)) or fallback
 
 
-def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio, raw_fim) -> pd.DataFrame:
+def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: object) -> pd.DataFrame:
     """As linhas com ``data_julgamento`` na janela pedida (o pós-filtro do ``cjsg``, também no parcial).
 
     O filtro ``dt_inicio``/``dt_fim`` do backend age sobre uma data interna de

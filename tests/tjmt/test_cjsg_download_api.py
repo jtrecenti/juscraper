@@ -16,6 +16,7 @@ from juscraper.courts.tjmt.download import (
     TJMTResponseError,
     cjsg_download,
 )
+from juscraper.utils.pagination import selecao_de_paginas
 
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 MAIN_URL = f"{PORTAL_URL}assets/main.js"
@@ -154,7 +155,7 @@ def test_explicit_non_consecutive_pages_are_converted_to_zero_based(mocker):
 
     cjsg_download(
         "dano moral",
-        paginas=[1, 3],
+        paginas=selecao_de_paginas([1, 3]),
         request_fn=request,
         session=requests.Session(),
     )
@@ -183,7 +184,7 @@ def test_single_explicit_page_does_not_expand_integer_page(mocker):
 
     cjsg_download(
         "dano moral",
-        paginas=[3],
+        paginas=selecao_de_paginas([3]),
         request_fn=request,
         session=requests.Session(),
     )
@@ -255,7 +256,7 @@ def test_explicit_pages_are_one_based_and_empty_results_are_valid(mocker):
 
     pages = cjsg_download(
         "termo inexistente",
-        paginas=range(1, 2),
+        paginas=selecao_de_paginas(range(1, 2)),
         request_fn=request,
         session=requests.Session(),
     )
@@ -282,7 +283,7 @@ def test_rejects_invalid_api_envelopes(response):
     with pytest.raises(TJMTResponseError):
         cjsg_download(
             "dano moral",
-            paginas=range(1, 2),
+            paginas=selecao_de_paginas(range(1, 2)),
             request_fn=request,
             session=requests.Session(),
         )
@@ -294,7 +295,7 @@ def test_rejects_invalid_json_response():
     with pytest.raises(TJMTResponseError, match="JSON válido"):
         cjsg_download(
             "dano moral",
-            paginas=range(1, 2),
+            paginas=selecao_de_paginas(range(1, 2)),
             request_fn=request,
             session=requests.Session(),
         )
@@ -311,7 +312,7 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
 
     cjsg_download(
         "dano moral",
-        paginas=range(1, 2),
+        paginas=selecao_de_paginas(range(1, 2)),
         relator="  João   D'Ávila-Silva ",
         orgao_julgador=" Câmara   Cível ",
         tipo_processo="Cível",
@@ -461,7 +462,7 @@ def test_normalizacao_preserva_indicador_ordinal(mocker):
 
     cjsg_download(
         "dano moral",
-        paginas=range(1, 2),
+        paginas=selecao_de_paginas(range(1, 2)),
         orgao_julgador="Regime de Cooperação da 2ª Câmara de Direito Público",
         request_fn=request,
         session=requests.Session(),
@@ -501,7 +502,7 @@ def test_publication_date_bounds_are_optional_and_inclusive(start, end, expected
 
     cjsg_download(
         "dano moral",
-        paginas=range(1, 2),
+        paginas=selecao_de_paginas(range(1, 2)),
         data_publicacao_inicio=start,
         data_publicacao_fim=end,
         request_fn=request,
@@ -523,7 +524,7 @@ def test_maps_tipo_processo(tipo_processo, expected, mocker):
 
     cjsg_download(
         "dano moral",
-        paginas=range(1, 2),
+        paginas=selecao_de_paginas(range(1, 2)),
         tipo_processo=tipo_processo,
         request_fn=request,
         session=requests.Session(),
@@ -555,7 +556,7 @@ def test_rejects_invalid_supported_filters_before_network(filter_name, value, ex
     with pytest.raises(exception):
         cjsg_download(
             "dano moral",
-            paginas=range(1, 2),
+            paginas=selecao_de_paginas(range(1, 2)),
             request_fn=_NoNetwork(),
             session=requests.Session(),
             **{filter_name: value},
@@ -567,7 +568,7 @@ def test_accepts_empty_filter_values():
 
     pages = cjsg_download(
         "dano moral",
-        paginas=range(1, 2),
+        paginas=selecao_de_paginas(range(1, 2)),
         relator="",
         orgao_julgador="",
         tipo_processo="",
@@ -586,7 +587,7 @@ def test_rejects_boolean_count(count):
     with pytest.raises(TJMTResponseError, match="countAcordaoDocumento válido"):
         cjsg_download(
             "dano moral",
-            paginas=range(1, 2),
+            paginas=selecao_de_paginas(range(1, 2)),
             request_fn=request,
             session=requests.Session(),
         )
@@ -637,7 +638,7 @@ def test_tamanho_pagina_acima_do_teto_falha_antes_da_rede():
     with pytest.raises(ValueError, match="tamanho_pagina deve ser no máximo 10000"):
         cjsg_download(
             "dano moral",
-            paginas=[1],
+            paginas=selecao_de_paginas([1]),
             quantidade_por_pagina=MAX_RESULTS + 1,
             request_fn=_NoNetwork(),
             session=requests.Session(),
@@ -666,7 +667,7 @@ def test_ultima_pagina_dentro_do_teto_e_baixada(mocker):
 
     cjsg_download(
         "dano moral",
-        paginas=[1000],
+        paginas=selecao_de_paginas([1000]),
         quantidade_por_pagina=10,
         request_fn=request,
         session=requests.Session(),

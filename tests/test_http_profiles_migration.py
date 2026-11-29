@@ -9,6 +9,7 @@ from juscraper.courts.tjes.client import TJESScraper
 from juscraper.courts.tjes.download import cjsg_download
 from juscraper.courts.tjpe.client import TJPEScraper
 from juscraper.courts.tjpr.client import TJPRScraper
+from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample_bytes
 
 
@@ -78,7 +79,7 @@ def test_tjes_requisicao_usa_timeout_ajustado(mocker):
 
     # O downloader recebe o método HTTP efetivo do scraper.
     request_fn = scraper._request_with_retry  # noqa: SLF001
-    assert cjsg_download("teste", paginas=[1], request_fn=request_fn) == [response.json()]
+    assert cjsg_download("teste", paginas=selecao_de_paginas([1]), request_fn=request_fn) == [response.json()]
     assert request.call_args.kwargs["timeout"] == 7
 
 

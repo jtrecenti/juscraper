@@ -15,7 +15,7 @@ from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
-from juscraper.utils.pagination import recusar_alem_do_teto
+from juscraper.utils.pagination import Paginas, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, coerce_brazilian_date
 
 from .parse import cjsg_tabela
@@ -324,7 +324,7 @@ def _normalize_tipo_processo(value: str | None) -> str | None:
         raise ValueError(f"tipo_processo desconhecido: {value}.") from exc
 
 
-def _to_tjmt_date(value) -> str | None:
+def _to_tjmt_date(value: object) -> str | None:
     """Converte uma data aceita pelo projeto para ISO e valida seu valor."""
     normalized = coerce_brazilian_date(value, "%Y-%m-%d")
     if normalized is None:
@@ -339,7 +339,7 @@ def _to_tjmt_date(value) -> str | None:
         raise ValueError(f"Data inválida para o TJMT: {value!r}.") from exc
 
 
-def _to_end_of_day(value) -> str | None:
+def _to_end_of_day(value: object) -> str | None:
     """Converte a data final inclusiva no último instante desse dia.
 
     A API compara ``periodoDataAte`` com o instante informado, inclusive, e lê
@@ -436,7 +436,7 @@ def _request_api_page(
 
 def cjsg_download(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     tipo_consulta: str = "Acordao",
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,

@@ -89,7 +89,7 @@ def _extract_class(value: Tag) -> str | None:
     return texto.partition(" - ")[2] or texto or None
 
 
-def _raw_process_number(value) -> str | None:
+def _raw_process_number(value: Tag) -> str | None:
     """Return the process number without the ``/TJSC`` or ``/SC`` suffix, or ``None``.
 
     O número costuma vir no link ``a.numero-processo``, com o sufixo ``/TJSC``
@@ -107,7 +107,7 @@ def _raw_process_number(value) -> str | None:
     return None
 
 
-def _extract_process_fields(value) -> dict[str, str]:
+def _extract_process_fields(value: Tag) -> dict[str, str]:
     """Extract the linked process number and the adjacent class description."""
     fields = {}
     raw_process = _raw_process_number(value)
@@ -119,7 +119,7 @@ def _extract_process_fields(value) -> dict[str, str]:
     return fields
 
 
-def _parse_result_item(item) -> dict:
+def _parse_result_item(item: Tag) -> dict:
     """Parse a single resultadoItem div from the TJSC search page."""
     result = {}
     for label in item.find_all("div", class_="resLabel"):
