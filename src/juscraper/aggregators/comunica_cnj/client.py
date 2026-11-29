@@ -18,6 +18,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
 from ...utils.divisao_por_data import ContagemComTeto, avisar_contagem_no_teto
 from ...utils.pagination import PaginaEsperada, RespostaJson, baixar_paginas_pedidas, exigir_pagina, menor_pagina
@@ -227,5 +228,13 @@ class ComunicaCNJScraper(HTTPScraper):
 
 
 def _comunicacoes(respostas: list[object]) -> pd.DataFrame:
-    """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas."""
-    return pd.DataFrame([item for dados in respostas for item in parse_items(dados)])
+    """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas.
+
+    Com resultados, as colunas são as chaves de cada item da API; sem resultado,
+    as de :data:`COLUNAS_BUSCA_VAZIA`.
+    """
+    return tabela([item for dados in respostas for item in parse_items(dados)], COLUNAS_BUSCA_VAZIA)
+
+
+#: Colunas da busca sem resultado: a coluna garantida de ``OutputListarComunicacoesComunicaCNJ``.
+COLUNAS_BUSCA_VAZIA = ["numero_processo"]
