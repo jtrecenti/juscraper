@@ -15,7 +15,7 @@ from __future__ import annotations
 import ast
 import re
 
-from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo
+from tests._ast_do_pacote import RAIZ_PACOTE, arvores_do_pacote, nome_chamado, nos_com_escopo
 
 # Hora no limite (``T00:00``, `` 23:59:59``, ``T23:59:59.9999999``), forma compacta do
 # DataJud (``000000``, ``235959``) e arredondamento de data do Elasticsearch (``||/d``).
@@ -23,7 +23,7 @@ _HORA_NO_LIMITE = re.compile(r"[T ]\d{2}:\d{2}:\d{2}|^T\d{2}:\d{2}|000000|235959
 # Chaves de ``range`` do Elasticsearch, inclusive o ``to`` da sintaxe antiga (o ``from`` é também a paginação).
 _CHAVES_DE_RANGE = frozenset({"gte", "gt", "lte", "lt", "to"})
 
-# (arquivo, escopo) -> onde está a medição.
+# (arquivo, função) -> onde está a medição; o código da função traz "medido em <data>".
 PERMITIDOS = {
     ("aggregators/datajud/download.py", "_build_query_amigavel"): "comentário em _build_query_amigavel",
     ("courts/stf/download.py", "_adicionar_filtro_data"): "comentário no lte, medido em 29/11/2026",
@@ -52,7 +52,7 @@ def _monta_limite(no: ast.AST, docstrings: set[int]) -> bool:
         return isinstance(no.slice, ast.Constant) and no.slice.value in _CHAVES_DE_RANGE
     if isinstance(no, ast.keyword):
         return no.arg == "hour" and getattr(no.value, "value", None) == 23
-    if isinstance(no, ast.Call) and getattr(no.func, "attr", getattr(no.func, "id", None)) in {"dict", "update"}:
+    if isinstance(no, ast.Call) and nome_chamado(no) in {"dict", "update"}:
         # ``dict(lte=...)``/``faixa.update(lte=...)``; o ``gt=`` do ``Field`` do pydantic não conta.
         return any(kw.arg in _CHAVES_DE_RANGE for kw in no.keywords)
     return isinstance(no, ast.Attribute) and no.attr == "max" and getattr(no.value, "id", None) == "time"
@@ -79,6 +79,19 @@ def test_limite_de_data_montado_no_codigo_tem_medicao_registrada():
     )
     # Ponto que deixou de montar limite sai da lista, para ela não guardar medição de código que não existe.
     assert sorted(PERMITIDOS.keys() - achados) == []
+
+
+def test_ponto_permitido_traz_a_medicao_ao_lado():
+    sem_medicao = []
+    for caminho, funcao in PERMITIDOS:
+        fonte = (RAIZ_PACOTE / caminho).read_text(encoding="utf-8")
+        definicao = next(
+            no for no in ast.walk(arvores_do_pacote()[caminho])
+            if isinstance(no, ast.FunctionDef) and no.name == funcao
+        )
+        if not re.search(r"medido em \d{2}/\d{2}/\d{4}", ast.get_source_segment(fonte, definicao) or "", re.I):
+            sem_medicao.append(f"{caminho}: {funcao}")
+    assert sem_medicao == [], "Ponto de PERMITIDOS sem 'medido em DD/MM/AAAA' no código:\n" + "\n".join(sem_medicao)
 
 
 def test_regra_pega_as_formas_de_montar_limite():

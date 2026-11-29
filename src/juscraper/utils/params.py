@@ -13,7 +13,7 @@ from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
-from ..core.parse_utils import juntar_tabelas
+from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -227,7 +227,7 @@ def to_br_date(date_str: str | None) -> str | None:
     Formulários como os do eSAJ e do PJe ignoram a data ISO sem avisar e buscam
     sem filtro, por isso a conversão fica na fronteira do raspador.
     """
-    return coerce_brazilian_date(date_str, "%d/%m/%Y")
+    return coerce_brazilian_date(date_str, FORMATO_DATA_BR)
 
 
 def to_iso_date(date_str: _Data) -> _Data | str:
@@ -261,14 +261,11 @@ def ler_data_usuario(value: object) -> date | None:
         return value.date()
     if isinstance(value, date):
         return value
-    lida = _ler_texto_de_data(value) if isinstance(value, str) else None
-    return lida.date() if lida else None
-
-
-def _ler_texto_de_data(texto: str) -> datetime | None:
-    for fmt in _ACCEPTED_DATE_FORMATS:
-        with contextlib.suppress(ValueError):
-            return datetime.strptime(texto.strip(), fmt)
+    if isinstance(value, str):
+        texto = value.strip()
+        for fmt in _ACCEPTED_DATE_FORMATS:
+            with contextlib.suppress(ValueError):
+                return datetime.strptime(texto, fmt).date()
     return None
 
 
@@ -303,10 +300,8 @@ def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
         :func:`apply_input_pipeline_search`, que aplica esta conversão aos quatro
         campos de data canônicos antes da validação do pydantic.
     """
-    if isinstance(value, date):  # ``datetime`` também
-        return value.strftime(backend_format)
-    parsed = _ler_texto_de_data(value) if isinstance(value, str) else None
-    return parsed.strftime(backend_format) if parsed else value
+    lida = ler_data_usuario(value)
+    return lida.strftime(backend_format) if lida else value
 
 
 def validate_intervalo_datas(

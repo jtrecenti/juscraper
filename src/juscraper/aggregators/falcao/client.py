@@ -76,6 +76,8 @@ from .schemas import COLECOES, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
+_FORMATO_BACKEND = InputListarDecisoesFalcao.BACKEND_DATE_FORMAT
+
 # Teto imposto pelo backend Elasticsearch: ``page*size`` acima de 10000 e
 # rejeitado, e ``quantidadeTotal`` tambem para em 10000, entao o total
 # reportado nao distingue "exatamente 10000" de "10000 ou mais".
@@ -735,7 +737,7 @@ class FalcaoScraper(HTTPScraper):
             pesquisa = normalize_pesquisa(pesquisa, **aliases)
         for nome in ("data_juntada_inicio", "data_juntada_fim"):
             if kwargs.get(nome) is not None:
-                kwargs[nome] = coerce_brazilian_date(kwargs[nome], InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
+                kwargs[nome] = coerce_brazilian_date(kwargs[nome], _FORMATO_BACKEND)
                 _validar_data(kwargs[nome], nome)
         try:
             # ``model_validate`` porque ``pesquisa`` chega como ``str | None``:
@@ -752,7 +754,7 @@ class FalcaoScraper(HTTPScraper):
             rotulo="data_juntada",
             max_dias=None,
             origem="O Falcao",
-            formato=InputListarDecisoesFalcao.BACKEND_DATE_FORMAT,
+            formato=_FORMATO_BACKEND,
         )
         # Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
         # As duas datas já estão validadas em ISO, que ordena como texto.
@@ -916,7 +918,7 @@ def _validar_data(valor, nome: str) -> None:
     ``"31/02/2024"``) ia para o backend e voltava como HTTP 400 generico.
     """
     try:
-        datetime.strptime(valor, InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
+        datetime.strptime(valor, _FORMATO_BACKEND)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"'{nome}' inválida: {valor!r}. Use DD/MM/AAAA, AAAA-MM-DD ou datetime.date."

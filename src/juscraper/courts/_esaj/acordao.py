@@ -224,7 +224,7 @@ def _ausente(valor: object) -> bool:
     """``None``, ``NaN``, ``NaT`` ou ``pd.NA``: a célula vazia do DataFrame do cjsg.
 
     ``NaT`` vem antes de qualquer teste de tipo porque é instância de
-    ``datetime``, e :func:`ler_data_usuario` o devolveria como data.
+    ``datetime``.
     """
     return valor is None or valor is pd.NaT or valor is pd.NA or (isinstance(valor, float) and math.isnan(valor))
 
@@ -248,7 +248,7 @@ def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem:
 
 def _como_data(valor: object) -> date:
     """``data_julgamento`` do usuário nos formatos de :func:`ler_data_usuario`."""
-    data = None if _ausente(valor) else ler_data_usuario(valor)
+    data = ler_data_usuario(valor)
     if data is None:
         raise EntradaInvalidaError(f"data_julgamento inválida: {valor!r}. Use DD/MM/AAAA ou date.")
     return data

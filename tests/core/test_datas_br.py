@@ -19,7 +19,7 @@ import pytest
 from juscraper.aggregators.falcao.parse import data_juntada
 from juscraper.core.parse_utils import FORMATO_DATA_BR, coerce_br_date_columns, ler_data_br
 from juscraper.utils.params import to_iso_date
-from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
 
 
 @pytest.mark.parametrize(
@@ -146,8 +146,7 @@ def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]
         return False
     if any(kw.arg == "dayfirst" and getattr(kw.value, "value", None) is True for kw in no.keywords):
         return True
-    nome = no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", "")
-    if nome == "strptime" and len(no.args) >= 2 and _e_formato_br(no.args[1]):
+    if nome_chamado(no) == "strptime" and len(no.args) >= 2 and _e_formato_br(no.args[1]):
         return True
     return any(kw.arg in {"format", "date_format"} and _e_formato_br(kw.value) for kw in no.keywords)
 
@@ -180,12 +179,6 @@ def test_regra_contra_parser_solto_pega_os_formatos_antigos():
     assert achados == [1, 2, 3, 4, 6]
 
 
-def _nome_chamado(no: ast.AST) -> str | None:
-    if not isinstance(no, ast.Call):
-        return None
-    return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
-
-
 _CONVERSORES_DA_ENTRADA = frozenset({"coerce_brazilian_date", "to_br_date", "to_iso_date"})
 
 
@@ -193,9 +186,9 @@ def _le_entrada_pelo_leitor_do_portal(no: ast.AST) -> TypeGuard[ast.Call]:
     """``ler_data_br(coerce_brazilian_date(...))``: a entrada do usuário lida pelo leitor estrito do portal."""
     return (
         isinstance(no, ast.Call)
-        and _nome_chamado(no) == "ler_data_br"
+        and nome_chamado(no) == "ler_data_br"
         and bool(no.args)
-        and _nome_chamado(no.args[0]) in _CONVERSORES_DA_ENTRADA
+        and nome_chamado(no.args[0]) in _CONVERSORES_DA_ENTRADA
     )
 
 
