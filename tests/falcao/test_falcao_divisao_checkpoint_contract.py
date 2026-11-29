@@ -106,8 +106,8 @@ def test_retomada_da_divisao_requisita_so_o_que_falta(falcao, tmp_path, bloquead
 
     responses.reset()
     _registrar(_metades())
-    with pytest.warns(UserWarning, match=_DIVIDIDA):
-        df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
+    # Sem o aviso da divisão: a primeira sessão já o emitiu, e o número seria o da busca inteira.
+    df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
 
     assert _pedidas() == na_retomada
     assert len(df) == 20
@@ -132,20 +132,23 @@ def test_checkpoint_dividido_completo_nao_requisita(falcao, tmp_path):
 def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(falcao, tmp_path, monkeypatch):
     """Sem ``data_juntada_fim``, a primeira sessão fixa no manifesto o fim das janelas, fora da identidade da busca."""
     hoje = date(2024, 1, 4)
-    monkeypatch.setattr(falcao_client, "_hoje", lambda: hoje)
+    # A mesma fonte da data de hoje da divisão sem checkpoint (``test_busca_sem_data_divide_a_partir_do_piso``).
+    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: hoje)
     meio = date(1900, 1, 1) + (hoje - date(1900, 1, 1)) // 2
     antiga = (DATA_INICIO_PISO, meio.isoformat())
     recente = ((meio + timedelta(days=1)).isoformat(), hoje.isoformat())
-    totais = {(None, None): _TETO, (DATA_INICIO_PISO, hoje.isoformat()): _TETO, antiga: 0, recente: 5}
+    totais = {(None, None): _TETO, antiga: 0, recente: 5}
     checkpoint = tmp_path / "coleta"
-    _bloquear_na(_registrar(totais), 3)  # a cota acaba na primeira janela criada pela divisão
+    _bloquear_na(_registrar(totais), 2)  # a cota acaba na primeira janela criada pela divisão
     with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(requests.HTTPError):
         falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, tamanho_pagina=_POR_PAGINA)
+    # A página 1 da busca sem fim diz que ela passa do teto: a divisão a lê do disco, sem pedi-la com o fim.
+    assert _pedidas() == [(None, None, 1), (*recente, 1)]
 
-    monkeypatch.setattr(falcao_client, "_hoje", lambda: hoje + timedelta(days=1))
+    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: hoje + timedelta(days=1))
     responses.reset()
     _registrar(totais)
-    with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.warns(UserWarning, match="somaram 5"):
+    with pytest.warns(UserWarning, match="somaram 5"):
         df = falcao.listar_decisoes(
             "dano moral", checkpoint_dir=checkpoint, resume=True, tamanho_pagina=_POR_PAGINA,
         )
@@ -182,8 +185,7 @@ def test_pagina_reprovada_na_divisao_e_requisitada_de_novo_na_retomada(falcao, t
 
     responses.reset()
     _registrar(_metades())
-    with pytest.warns(UserWarning, match=_DIVIDIDA):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
+    falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
 
     assert _pedidas() == [(*_RECENTE, 1), (*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]
 
@@ -199,13 +201,13 @@ def test_janela_com_contagem_desatualizada_e_baixada_de_novo(falcao, tmp_path):
     encolhida = {**_metades(), _RECENTE: 5}  # a página 2 da janela vem vazia, dentro da contagem antiga
     responses.reset()
     _registrar(encolhida)
-    with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(ColetaParcialError, match="parou na janela"):
+    with pytest.raises(ColetaParcialError, match="parou na janela"):
         falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
     assert not (checkpoint / "janelas" / "_".join(_RECENTE)).exists()
 
     responses.reset()
     _registrar(encolhida)
-    with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.warns(UserWarning, match="somaram 15"):
+    with pytest.warns(UserWarning, match="somaram 15"):
         df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
 
     assert _pedidas() == [(*_RECENTE, 1), (*_ANTIGA, 1), (*_ANTIGA, 2)]
@@ -255,3 +257,18 @@ def test_so_a_requisicao_espera_o_sleep_time(falcao, tmp_path, mocker):
     falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
     assert not responses.calls
     assert not dormir.called
+
+
+@responses.activate
+@pytest.mark.parametrize("inicio", ["2024-01-04", "2024-01-05"])
+def test_checkpoint_sem_fim_de_um_dia_so_pede_a_pagina_1_com_o_fim(falcao, tmp_path, monkeypatch, inicio):
+    """A janela de um dia (ou com início depois de hoje) não é partida: a página 1 pedida sem o fim não entra nela."""
+    hoje = date(2024, 1, 4)
+    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: hoje)
+    janela = (inicio, hoje.isoformat())
+    _registrar({(inicio, None): _TETO, janela: _TETO})
+    with pytest.warns(UserWarning, match=f"o dia {inicio}"):
+        falcao.listar_decisoes_download(
+            "dano moral", checkpoint_dir=tmp_path / "coleta", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=inicio,
+        )
+    assert _pedidas()[:2] == [(inicio, None, 1), (*janela, 1)]

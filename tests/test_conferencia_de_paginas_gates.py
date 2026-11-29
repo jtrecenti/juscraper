@@ -23,7 +23,7 @@ regra:
   escrito, que só vale para o portal que não publica o total.
 * **Resposta JSON lida à mão.** O portal JSON declara a ``RespostaJson`` e
   lê contagem, itens e chaves só por ela (CONTRIBUTING > Seleção de páginas >
-  **Definição de pronto**): ``contagem_json`` e ``itens_json`` chamados no
+  **Definição de pronto da paginação**): ``contagem_json`` e ``itens_json`` chamados no
   raspador, e o leitor em ``lambda`` passado a ``BuscaComTeto`` (``itens``,
   ``contar_resultados``, ``chave``) ou a ``baixar_paginas_pedidas``
   (``itens_da_pagina``), são a leitura à mão que deixa a contagem e a

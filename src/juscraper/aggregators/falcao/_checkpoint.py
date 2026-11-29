@@ -161,13 +161,16 @@ class Checkpoint:
     def _gravar(self) -> None:
         _gravar_manifesto(self.diretorio, self.identidade, self.total, self.divisao)
 
-    def dividir(self, fim: str, inicio_da_busca: str | None = None) -> None:
+    def dividir(self, fim: str, inicio_da_busca: str | None) -> None:
         """Registra que a busca será dividida por data até ``fim`` e tira as páginas da raiz.
 
         O fim fica no manifesto, e não na identidade da busca: a retomada em
-        outro dia refaz as mesmas janelas. Com ``inicio_da_busca``, a busca já
-        terminava em ``fim``, e a página 1 gravada na raiz é a da primeira
-        janela da divisão: vai para a pasta dela, sem nova requisição.
+        outro dia refaz as mesmas janelas. Com ``inicio_da_busca``, a página 1
+        gravada na raiz vai para a pasta da primeira janela da divisão
+        (``inicio_da_busca`` a ``fim``), sem nova requisição, mesmo quando a
+        busca não tinha esse fim: a divisão só lê nela a contagem, que, no
+        teto, parte a janela antes de baixá-la. Sem ele (janela de um dia só,
+        que não é partida), a página é pedida de novo com o fim.
         """
         self.divisao = {"fim": fim, "concluida": False}
         self._gravar()

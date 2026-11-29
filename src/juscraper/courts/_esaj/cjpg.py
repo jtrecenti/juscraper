@@ -13,7 +13,8 @@ from typing import Any, ClassVar, Literal, overload
 import pandas as pd
 
 from ...core.avisos import avisar
-from ...utils.params import apply_input_pipeline_search, pop_deprecated_alias, validate_intervalo_datas
+from ...utils.deprecacao import pop_deprecated_alias
+from ...utils.params import apply_input_pipeline_search, validate_intervalo_datas
 from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
