@@ -143,6 +143,31 @@ def test_cjsg_single_page(mocker):
     assert len(df) > 0
 
 
+@pytest.mark.parametrize(
+    ("pesquisa", "sample"),
+    [
+        ("dano moral", "cjsg/results_normal_page_01.json"),
+        ("juscraper_probe_zero_hits_xyzqwe", "cjsg/no_results.json"),
+    ],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_parse_devolve_o_dataframe_do_cjsg(mocker, pesquisa, sample):
+    """``cjsg_parse`` sobre o bruto de ``cjsg_download`` dá o mesmo DataFrame do ``cjsg``.
+
+    Com as colunas de ``CJSG_COLUMNS`` e as datas em ``date``, também na busca vazia.
+    """
+    mocker.patch("time.sleep")
+    _add_config()
+    _add_page(pesquisa, 1, sample)
+    _add_page(pesquisa, 1, sample)
+    scraper = jus.scraper("tjmt")
+
+    df = scraper.cjsg_parse(scraper.cjsg_download(pesquisa, paginas=1))
+
+    assert isinstance(df, pd.DataFrame)
+    pd.testing.assert_frame_equal(df, scraper.cjsg(pesquisa, paginas=1))
+
+
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_esfera_processual_nao_vira_sigla_de_classe(mocker):
     """A API não expõe sigla de classe; ``nomeClasseEsferaProcessual`` não a substitui."""

@@ -3,10 +3,12 @@
 Os samples ficam nas pastas dos tribunais: o cpopg e o cposg do TJSP e o
 acórdão por processo do TJAC e do TJSP.
 """
+from types import SimpleNamespace
+
 import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts._esaj.processo import pagina_de_movimentacoes, pagina_do_processo
+from juscraper.courts._esaj.processo import pagina_de_movimentacoes, pagina_do_processo, processos_da_busca
 from juscraper.utils.pagination import exigir_pagina
 from tests._helpers import load_sample
 
@@ -86,3 +88,75 @@ def test_pagina_de_movimentacoes_pela_marca_de_cada_pagina(numero, sample, aceit
     else:
         with pytest.raises(PaginaInesperadaError, match=f"a página {numero} veio sem #"):
             exigir_pagina(html, esperada)
+
+
+# ---------- processos_da_busca ----------------------------------------------
+
+CNJ = "1502870-48.2020.8.26.0161"
+URL_CPOSG = "https://esaj.tjsp.jus.br/cposg/"
+APELACAO = "RI009HVDD0000"
+
+
+def _buscar(busca: str, show: dict[str, str] | None = None, pedidos: list | None = None):
+    """``processos_da_busca`` com ``busca`` no ``search.do`` e ``show[codigo]`` no ``show.do``.
+
+    Cada pedido entra em ``pedidos`` como ``(rota, processo.codigo)``.
+    """
+    pedidos = [] if pedidos is None else pedidos
+
+    def get(url, params):
+        pedidos.append((url.removeprefix(URL_CPOSG), params.get("processo.codigo")))
+        texto = busca if url.endswith("search.do") else (show or {})[params["processo.codigo"]]
+        return SimpleNamespace(text=texto, url=url)
+
+    return processos_da_busca(get, URL_CPOSG, CNJ, "TJSP"), pedidos
+
+
+def _listagem(*hrefs: str) -> str:
+    links = "".join(f'<a class="linkProcesso" href="{href}">p</a>' for href in hrefs)
+    return f'<html><body><div id="listagemDeProcessos">{links}</div></body></html>'
+
+
+def test_processos_da_busca_aceita_a_pagina_do_processo_com_aviso_do_esaj():
+    """O ``#mensagemRetorno`` só recusa a busca quando ela não abre o processo."""
+    pagina = load_sample("tjsp", f"acordao/modal_incidentes/show_{APELACAO}.html")
+    com_aviso = pagina.replace("<body", '<body><td id="mensagemRetorno">Aviso do tribunal</td', 1)
+    assert com_aviso != pagina
+
+    processos, pedidos = _buscar(com_aviso)
+
+    assert processos == [(APELACAO, com_aviso)]
+    assert pedidos == [("search.do", None)]
+
+
+def test_processos_da_busca_abre_uma_vez_o_codigo_repetido_na_listagem():
+    pagina = load_sample("tjsp", f"acordao/modal_incidentes/show_{APELACAO}.html")
+    href = f"/cposg/show.do?processo.codigo={APELACAO}"
+
+    processos, pedidos = _buscar(_listagem(href, href), {APELACAO: pagina})
+
+    assert processos == [(APELACAO, pagina)]
+    assert pedidos == [("search.do", None), ("show.do", APELACAO)]
+
+
+@pytest.mark.parametrize(
+    "busca",
+    [
+        _listagem(f"/cposg/show.do?processo.codigo={APELACAO}", "/cposg/show.do?outro=1"),
+        '<html><body><div id="modalIncidentes"><input id="processoSelecionado"/></div></body></html>',
+        '<html><body><div id="modalIncidentes"></div></body></html>',
+    ],
+    ids=["link-sem-codigo", "incidente-sem-valor", "modal-vazio"],
+)
+def test_processos_da_busca_recusa_listagem_ou_modal_sem_codigo_antes_do_show_do(busca):
+    """Sem o código, a página é recusada como fora do formato, e nenhum ``show.do`` sai."""
+    pedidos: list = []
+
+    with pytest.raises(PaginaInesperadaError, match="sem o código de algum deles"):
+        _buscar(busca, pedidos=pedidos)
+    assert pedidos == [("search.do", None)]
+
+
+def test_processos_da_busca_cita_a_mensagem_do_esaj():
+    with pytest.raises(PaginaInesperadaError, match="Não foi possível executar esta operação"):
+        _buscar(load_sample("tjsp", "cposg/show.html"))
