@@ -81,8 +81,6 @@ logger = logging.getLogger(__name__)
 # reportado nao distingue "exatamente 10000" de "10000 ou mais".
 _MAX_RESULTADOS = 10000
 
-_FORMATO_BACKEND = "%Y-%m-%d"
-
 # A coleção sem data de juntada: não se divide por data, e a ordem por data não foi medida nela.
 _SEM_DATA_DE_JUNTADA = "precedentes"
 
@@ -737,7 +735,7 @@ class FalcaoScraper(HTTPScraper):
             pesquisa = normalize_pesquisa(pesquisa, **aliases)
         for nome in ("data_juntada_inicio", "data_juntada_fim"):
             if kwargs.get(nome) is not None:
-                kwargs[nome] = coerce_brazilian_date(kwargs[nome], _FORMATO_BACKEND)
+                kwargs[nome] = coerce_brazilian_date(kwargs[nome], InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
                 _validar_data(kwargs[nome], nome)
         try:
             # ``model_validate`` porque ``pesquisa`` chega como ``str | None``:
@@ -754,7 +752,7 @@ class FalcaoScraper(HTTPScraper):
             rotulo="data_juntada",
             max_dias=None,
             origem="O Falcao",
-            formato=_FORMATO_BACKEND,
+            formato=InputListarDecisoesFalcao.BACKEND_DATE_FORMAT,
         )
         # Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
         # As duas datas já estão validadas em ISO, que ordena como texto.
@@ -918,7 +916,7 @@ def _validar_data(valor, nome: str) -> None:
     ``"31/02/2024"``) ia para o backend e voltava como HTTP 400 generico.
     """
     try:
-        datetime.strptime(valor, _FORMATO_BACKEND)
+        datetime.strptime(valor, InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"'{nome}' inválida: {valor!r}. Use DD/MM/AAAA, AAAA-MM-DD ou datetime.date."

@@ -178,3 +178,23 @@ def test_regra_contra_parser_solto_pega_os_formatos_antigos():
     )
     achados = [no.lineno for _, no, _ in nos_com_escopo(ast.parse(codigo)) if _le_data_br_solta(no)]
     assert achados == [1, 2, 3, 4, 6]
+
+
+def _le_entrada_pelo_leitor_do_portal(no: ast.AST) -> TypeGuard[ast.Call]:
+    """``ler_data_br(coerce_brazilian_date(...))``: a entrada do usuário lida pelo leitor estrito do portal."""
+    if not (isinstance(no, ast.Call) and getattr(no.func, "id", None) == "ler_data_br" and no.args):
+        return False
+    arg = no.args[0]
+    return isinstance(arg, ast.Call) and getattr(arg.func, "id", None) == "coerce_brazilian_date"
+
+
+def test_data_do_usuario_so_por_ler_data_usuario():
+    """A data do usuário vira ``date`` por ``ler_data_usuario`` (``utils/params.py``), não pelo leitor do portal."""
+    violacoes = [
+        f"src/juscraper/{caminho}:{no.lineno} em {escopo}"
+        for caminho, arvore in arvores_do_pacote().items()
+        for escopo, no, _ in nos_com_escopo(arvore)
+        if _le_entrada_pelo_leitor_do_portal(no)
+    ]
+    assert violacoes == []
+    assert _le_entrada_pelo_leitor_do_portal(ast.parse("ler_data_br(coerce_brazilian_date(v, F))", mode="eval").body)

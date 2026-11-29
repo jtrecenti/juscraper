@@ -1,4 +1,5 @@
 """Utility functions for normalizing public API parameters across all scrapers."""
+import contextlib
 import difflib
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta
@@ -221,17 +222,14 @@ _Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida inta
 
 
 def to_br_date(date_str: str | None) -> str | None:
-    """Convert ``YYYY-MM-DD`` to ``DD/MM/YYYY``. Passthrough for other formats/None.
+    """Convert a user-supplied date to ``DD/MM/YYYY``; passthrough for None and unparseable input.
+
+    Accepts the same inputs as :func:`coerce_brazilian_date`.
 
     Most Brazilian court search forms (eSAJ, PJe) reject ISO dates silently and
     fall back to an unfiltered query, so normalize at the scraper boundary.
     """
-    if not date_str:
-        return date_str
-    parts = date_str.split("-")
-    if len(parts) == 3 and len(parts[0]) == 4:
-        return f"{parts[2]}/{parts[1]}/{parts[0]}"
-    return date_str
+    return coerce_brazilian_date(date_str, "%d/%m/%Y")
 
 
 def to_iso_date(date_str: _Data) -> _Data | str:
@@ -244,17 +242,36 @@ def to_iso_date(date_str: _Data) -> _Data | str:
     return coerce_brazilian_date(date_str, "%Y-%m-%d")
 
 
-# Date input formats accepted by ``coerce_brazilian_date``. Order matters:
-# parsing tries them sequentially, so the most specific patterns come first.
-# The four string formats cover the combinations of separator (``/`` vs ``-``)
-# and component order (DMY vs YMD) commonly seen in Brazilian web forms and
-# REST/GraphQL backends.
+# Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
+# (``/`` vs ``-``) times component order (DMY vs YMD).
 _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
     "%d/%m/%Y",
     "%d-%m-%Y",
     "%Y-%m-%d",
     "%Y/%m/%d",
 )
+
+
+def ler_data_usuario(value: object) -> date | None:
+    """A data do usuário (os valores de :func:`coerce_brazilian_date`) como ``date``; ``None`` fora deles.
+
+    Lado tolerante; a data lida do portal passa por ``ler_data_br``, que é estrita.
+    """
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    lida = _ler_texto_de_data(value) if isinstance(value, str) else None
+    return lida.date() if lida else None
+
+
+def _ler_texto_de_data(texto: str) -> datetime | None:
+    for fmt in _ACCEPTED_DATE_FORMATS:
+        with contextlib.suppress(ValueError):
+            return datetime.strptime(texto, fmt)
+    return None
+
+
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
 _Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
 _Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
@@ -272,13 +289,8 @@ def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
       (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``) →
       parsed and re-emitted in ``backend_format``.
     * Anything else (unparseable string, unsupported type) → returned
-      unchanged. :func:`validate_intervalo_datas` is the single point of
-      truth for "is this date valid?", so we hand the value through and
-      let it raise with a precise ``strptime`` error message.
-
-    The function never raises: passthrough is intentional so the validation
-    error happens once, downstream, with the canonical ``backend_format``
-    in the message.
+      unchanged, never raised: :func:`validate_intervalo_datas` raises once,
+      downstream, with ``backend_format`` in the message.
 
     Args:
         value: Date as ``str``, :class:`datetime.date`, :class:`datetime.datetime`,
@@ -293,21 +305,10 @@ def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
         :func:`apply_input_pipeline_search` — applies this coercion to the
         four canonical date fields before pydantic validation.
     """
-    if value is None or value == "":
-        return value
-    if isinstance(value, datetime):
+    if isinstance(value, date):  # ``datetime`` também
         return value.strftime(backend_format)
-    if isinstance(value, date):
-        return value.strftime(backend_format)
-    if isinstance(value, str):
-        for fmt in _ACCEPTED_DATE_FORMATS:
-            try:
-                parsed = datetime.strptime(value, fmt)
-            except ValueError:
-                continue
-            return parsed.strftime(backend_format)
-        return value
-    return value
+    parsed = _ler_texto_de_data(value) if isinstance(value, str) else None
+    return parsed.strftime(backend_format) if parsed else value
 
 
 def validate_intervalo_datas(
