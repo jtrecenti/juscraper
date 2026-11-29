@@ -254,10 +254,9 @@ def parse_cursor(html: str) -> str | None:
 def _exigir_pagina(html: str, esperada: PaginaEsperada, cnj: str, url: str | None = None) -> str:
     """:func:`exigir_pagina` com o erro do acórdão por processo, :class:`RespostaInesperadaError`.
 
-    O ``PaginaInesperadaError`` não tem ``motivo``, e o lote de
-    :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo` só converte em
-    linha de falha os erros com ``motivo``: sem a troca, a página de erro de um
-    processo encerraria o lote.
+    É o erro que :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`
+    documenta para a página fora do formato conhecido, ao lado dos outros
+    :class:`AcordaoIndisponivelError`.
     """
     try:
         return exigir_pagina(html, esperada, url=url)

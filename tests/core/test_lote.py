@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
 
 LOTE = DownloadEmLote(
@@ -28,21 +29,41 @@ def _baixar(erros: dict[int, Exception], pedidos: list[int]):
     return baixar
 
 
-def test_erro_de_gravacao_vira_linha_e_encerra_o_lote():
+@pytest.mark.parametrize(
+    ("erro", "motivo"),
+    [
+        (ErroDeGravacaoError(28, "No space left on device", "/pasta/2.pdf"), "erro_de_gravacao"),
+        (BotChallengeBlockedError("TJSP", "https://esaj.tjsp.jus.br/cposg/show.do"), "bloqueio_anti_bot"),
+    ],
+)
+def test_falha_que_se_repete_vira_linha_e_encerra_o_lote(erro, motivo):
     pedidos: list[int] = []
     tabela = pd.DataFrame({"codigo": [1, 2, 3]})
-    erro = ErroDeGravacaoError(28, "No space left on device", "/pasta/2.pdf")
 
-    with pytest.warns(UserWarning, match=r"2 download\(s\) falharam.*2: erro_de_gravacao"):
+    with pytest.warns(UserWarning, match=rf"2 download\(s\) falharam.*2: {motivo}"):
         df = baixar_em_lote(tabela, _baixar({2: erro}, pedidos), LOTE, "Raspador.baixar")
 
-    # O que já foi baixado fica; a linha depois do erro de disco não é pedida.
+    # O que já foi baixado fica; a linha depois da falha não é pedida.
     # Sem o embrulho do método público, o ausente da coluna de texto fica como o pandas o põe.
     assert df["caminho"].iloc[0] == "/pasta/1.pdf"
     assert df["caminho"].iloc[1:].isna().all()
     assert pd.isna(df["motivo_falha"].iloc[0])
-    assert df["motivo_falha"].iloc[1:].tolist() == ["erro_de_gravacao"] * 2
+    assert df["motivo_falha"].iloc[1:].tolist() == [motivo] * 2
     assert pedidos == [1, 2]
+
+
+def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
+    pedidos: list[int] = []
+    erro = PaginaInesperadaError("show.do devolveu a página de erro", tribunal="TJSP", etapa="show.do")
+
+    with pytest.warns(UserWarning, match=r"1 download\(s\) falharam.*2: resposta_inesperada"):
+        df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: erro}, pedidos), LOTE, "Raspador.baixar")
+
+    assert df["caminho"].isna().tolist() == [False, True, False]
+    assert df["caminho"].iloc[2] == "/pasta/3.pdf"
+    assert df["motivo_falha"].iloc[1] == "resposta_inesperada"
+    assert df["motivo_falha"].iloc[[0, 2]].isna().all()
+    assert pedidos == [1, 2, 3]
 
 
 @pytest.mark.parametrize("erro", [OSError("Could not find a suitable TLS CA certificate bundle"), ValueError("x")])
