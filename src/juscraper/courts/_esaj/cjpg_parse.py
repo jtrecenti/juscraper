@@ -10,7 +10,7 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
-from ...core.parse_utils import normalizar_texto
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
 
@@ -30,6 +30,13 @@ _CHAVES_CANONICAS = {
     'data_de_disponibilização': 'data_disponibilizacao',
     'magistrado': 'relator',
 }
+
+# Colunas da busca sem resultado, as mesmas que a página com resultados traz
+# no TJSP e no TJMS. Com resultados, as colunas saem dos rótulos do HTML.
+_COLUNAS = [
+    'cd_processo', 'cd_foro', 'nm_alias', 'cd_documento', 'id_processo', 'classe', 'assunto',
+    'relator', 'comarca', 'foro', 'vara', 'data_disponibilizacao', 'decisao',
+]
 
 
 def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
@@ -153,6 +160,8 @@ def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
             tabela_dados = tr_processo.find('table')
             if tabela_dados is not None:
                 processos.append(_extrair_dados_processo(tabela_dados))
+    if not processos:
+        return pd.DataFrame(columns=_COLUNAS)
     return pd.DataFrame(processos)
 
 
@@ -174,7 +183,7 @@ def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error('Error processing %s: %s', arquivo_falho, erro_falho)
-    resultado = pd.concat(resultados, ignore_index=True) if resultados else pd.DataFrame()
+    resultado = juntar_tabelas(resultados, pd.DataFrame(columns=_COLUNAS))
     if not falhas:
         return resultado
     arquivo, erro = falhas[0]

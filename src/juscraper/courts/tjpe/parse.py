@@ -10,6 +10,8 @@ from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 
 from juscraper.core.parse_utils import coerce_date_columns
 
+from .schemas import TipoDecisao
+
 FIELD_MAP = {
     "Processo": "processo",
     "Classe CNJ": "classe",
@@ -77,7 +79,26 @@ def _parse_result_table(table) -> dict:
     return result
 
 
-def cjsg_parse(raw_pages: list[str]) -> pd.DataFrame:
+# Ordem das colunas. Com resultados, as colunas saem dos rótulos de cada bloco:
+# as monocráticas trazem ``decisao`` em vez de ``orgao_julgador``,
+# ``data_julgamento`` e ``acordao``.
+_ORDEM = [
+    "processo", "classe", "assunto", "relator", "orgao_julgador", "data_julgamento",
+    "data_publicacao", "ementa", "acordao", "decisao", "meio_tramitacao", "url_inteiro_teor",
+]
+_SO_MONOCRATICAS = {"decisao"}
+_SO_ACORDAOS = {"orgao_julgador", "data_julgamento", "acordao"}
+
+# Colunas da busca sem resultado, pelo ``tipo_decisao`` pedido, que a página
+# vazia não diz: as da busca com resultados do mesmo tipo; em ``todos``, as dos dois.
+_COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
+    "acordaos": [coluna for coluna in _ORDEM if coluna not in _SO_MONOCRATICAS],
+    "monocraticas": [coluna for coluna in _ORDEM if coluna not in _SO_ACORDAOS],
+    "todos": _ORDEM,
+}
+
+
+def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
     """
     Parse a list of raw HTML pages from cjsg_download into a DataFrame.
 
@@ -90,6 +111,10 @@ def cjsg_parse(raw_pages: list[str]) -> pd.DataFrame:
     ``decisao``, que só existe quando alguma linha é monocrática e fica
     ausente nos acórdãos; o rótulo ``Data da Publicação`` (sem "/Fonte") sai
     em ``data_publicacao``. Célula vazia conta como rótulo ausente.
+
+    A página sem resultado não diz o tipo de decisão pedido: a busca vazia
+    traz as colunas da busca com resultados do ``tipo_decisao`` (as dos dois
+    tipos em ``"todos"``).
     """
     all_results = []
 
@@ -108,22 +133,18 @@ def cjsg_parse(raw_pages: list[str]) -> pd.DataFrame:
                     result["url_inteiro_teor"] = inteiro_teor_urls[idx]
                 all_results.append(result)
 
+    if not all_results:
+        return pd.DataFrame(columns=_COLUNAS_BUSCA_VAZIA[tipo_decisao])
     df = pd.DataFrame(all_results)
     # O texto ausente vira ``None`` no embrulho dos métodos públicos
     # (``core.base``); aqui basta a coluna ``ementa`` existir sempre.
-    if not df.empty and "ementa" not in df.columns:
+    if "ementa" not in df.columns:
         df["ementa"] = None
 
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
 
-    # Order columns
-    preferred = [
-        "processo", "classe", "assunto", "relator",
-        "orgao_julgador", "data_julgamento", "data_publicacao",
-        "ementa", "acordao", "decisao", "meio_tramitacao", "url_inteiro_teor",
-    ]
-    cols = [c for c in preferred if c in df.columns]
-    cols += [c for c in df.columns if c not in preferred]
+    cols = [c for c in _ORDEM if c in df.columns]
+    cols += [c for c in df.columns if c not in _ORDEM]
     df = df[cols]
 
     return df
