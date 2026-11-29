@@ -7,7 +7,7 @@ the ``<span>`` lock fixes: they fail against the parser that predates them.
 import datetime
 
 import pytest
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from juscraper.courts.tjsc.parse import _parse_result_item, cjsg_parse_manager
 from tests._helpers import load_sample
@@ -61,7 +61,7 @@ ITENS_COM_VARIANTES = """\
 """
 
 
-def _sample_items() -> dict[str, object]:
+def _sample_items() -> dict[str, Tag]:
     soup = BeautifulSoup(ITENS_COM_VARIANTES, "html.parser")
     return {str(item["id"]): item for item in soup.find_all("div", class_="resultadoItem")}
 
@@ -223,6 +223,7 @@ def test_parse_result_item_keeps_span_text_without_separator():
     </div>
     """
     item = BeautifulSoup(html, "html.parser").find("div", class_="resultadoItem")
+    assert item is not None
 
     assert _parse_result_item(item)["classe"] == "Apelação"
 

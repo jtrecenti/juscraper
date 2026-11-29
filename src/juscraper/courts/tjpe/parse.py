@@ -33,7 +33,7 @@ def _extract_inteiro_teor_urls(soup: BeautifulSoup) -> dict[int, str]:
     urls = {}
     base = "https://www.tjpe.jus.br"
     for i, link in enumerate(soup.find_all("a", href=re.compile(r"downloadInteiroTeor"))):
-        href = link["href"]
+        href = str(link["href"])
         if href.startswith("/"):
             href = base + href
         urls[i] = href
