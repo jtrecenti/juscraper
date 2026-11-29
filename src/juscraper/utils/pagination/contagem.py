@@ -12,7 +12,7 @@ import math
 import re
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Generic, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -370,7 +370,14 @@ def resolve_total_pages(
     return total
 
 
-_N_co = TypeVar("_N_co", bound=int | None, covariant=True)
+if TYPE_CHECKING:
+    # ``default`` (PEP 696) só chega ao ``typing`` no 3.13: o mypy o lê nos stubs de ``typing_extensions``, sem
+    # depender do pacote em tempo de execução. Com ele, ``Contagem`` sem parâmetro é ``Contagem[int | None]``.
+    from typing_extensions import TypeVar as _TypeVarComDefault
+
+    _N_co = _TypeVarComDefault("_N_co", bound=int | None, covariant=True, default=int | None)
+else:
+    _N_co = TypeVar("_N_co", bound=int | None, covariant=True)
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)

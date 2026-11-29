@@ -732,6 +732,7 @@ class FalcaoScraper(HTTPScraper):
             n_linhas=len(dados["documentos"]),
         )
         total = contagem.n_resultados
+        # As páginas da contagem não valem: o portal só alcança os ``_MAX_RESULTADOS`` primeiros resultados.
         return total, FalcaoScraper._total_paginas(total, tamanho_pagina)
 
     @staticmethod

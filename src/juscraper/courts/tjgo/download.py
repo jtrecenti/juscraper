@@ -177,7 +177,7 @@ def cjsg_download(
         # busca bloqueada; por isso o aviso sai em toda busca vazia. Esse HTML
         # nao traz marcador proprio: a falta de resultados e o unico sinal.
         avisar(AVISO_TURNSTILE)
-        contagem: Contagem[int | None] = Contagem(n_pags=1, n_resultados=total)
+        contagem: Contagem = Contagem(n_pags=1, n_resultados=total)
     else:
         contagem = contagem_pelos_resultados(
             total, resultados_por_pagina=qtde_itens_pagina, tribunal="TJGO", n_linhas=n_linhas
