@@ -10,7 +10,9 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
+from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto, resolve_total_pages
 from juscraper.utils.params import coerce_brazilian_date
 
@@ -527,8 +529,8 @@ def cjsg_download(
         )
         resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
         try:
-            data = resp.json()
-        except ValueError as exc:
+            data = exigir_json(resp)
+        except InvalidJSONResponseError as exc:
             raise TJMTResponseError("Resposta da API do TJMT não contém JSON válido.") from exc
         return _validate_response(data, tipo_consulta)
 

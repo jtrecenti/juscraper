@@ -6,11 +6,11 @@ from juscraper.utils.pagination import selecao_de_paginas
 from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar
 
 
-def _baixar(pagina_1):
+def _baixar(pagina_1, paginas=(1,)):
     """A busca abre na página 1; o primeiro pedido é o GET do formulário."""
     return cjsg_download(
         "dano moral",
-        selecao_de_paginas([1]),
+        selecao_de_paginas(paginas),
         request_fn=responder("", pagina_1),
         id_instancia="",
         id_area="",
@@ -30,5 +30,12 @@ CASOS = (
         bytes_do_sample("tjgo", "cjsg/results_normal_page_01.html"),
         trocar(b'class="formLocalizarLegenda"', b'class="outra-classe"'),
         _baixar,
+    ),
+    # A página única com a contagem positiva e sem itens (resposta de erro, markup novo) não vira busca vazia.
+    CasoDeConferencia(
+        "página única com 1 resultado no legend e sem resultados",
+        bytes_do_sample("tjgo", "cjsg/single_page.html"),
+        trocar(b'<div class="search-result"', b'<div class="outro-resultado"'),
+        lambda html: _baixar(html, paginas=None),
     ),
 )

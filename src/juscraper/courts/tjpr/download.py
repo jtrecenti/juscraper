@@ -219,6 +219,13 @@ def _last_page_links(soup: BeautifulSoup, pagina: int) -> set[int]:
     return totais
 
 
+def _total_de_registros(html: str | BeautifulSoup) -> int | None:
+    """A contagem "N registro(s) encontrado(s)"; ``None`` sem ela."""
+    return extract_count_with_cascade(
+        html, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS, fallback_html=True
+    )
+
+
 def extract_total_pages(html: str, pagina: int = 1) -> int:
     """Extrai o total de páginas de uma página de resultados do TJPR, a ``pagina``.
 
@@ -235,14 +242,8 @@ def extract_total_pages(html: str, pagina: int = 1) -> int:
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
     soup = BeautifulSoup(html, "html.parser")
-    n_resultados = extract_count_with_cascade(
-        soup,
-        css_selectors=_COUNT_SELECTORS,
-        regex_patterns=_COUNT_PATTERNS,
-        fallback_html=True,
-    )
     return resolve_total_pages(
-        n_resultados,
+        _total_de_registros(soup),
         resultados_por_pagina=RESULTS_PER_PAGE,
         totais_links=_last_page_links(soup, pagina),
         tribunal="TJPR",
@@ -308,6 +309,7 @@ def cjsg_download(
         n_itens=_n_linhas,
         chaves=_linhas,
         itens="linhas",
+        contar_resultados=_total_de_registros,
     )
 
 

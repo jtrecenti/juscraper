@@ -424,6 +424,7 @@ def _baixar_lista(
             n_itens=_n_acordaos,
             chaves=_registros,
             itens="acórdãos",
+            contar_resultados=lambda _resposta: total,
         ))
     except ColetaParcialError:
         raise

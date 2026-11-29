@@ -14,15 +14,16 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, ClassVar, NamedTuple
+from typing import Any, ClassVar, NamedTuple, TypeVar
 
 import pandas as pd
 from pydantic import ValidationError
 from tqdm import tqdm
 
-from ...core.base import recusar_kwargs_sem_efeito
+from ...core.base import exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
@@ -61,6 +62,8 @@ from .schemas import InputCpopgTRF
 
 logger = logging.getLogger("juscraper._trf")
 
+_T = TypeVar("_T")
+
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
@@ -84,6 +87,14 @@ class _Consulta(NamedTuple):
     pecas: list[str]
     pecas_falhas: list[dict[str, str]]
     encerradas: int = 0
+
+
+@dataclass
+class _SessaoDasPecas:
+    """Se a sessão já foi renovada nas peças de um processo, e o ``ca`` de cada peça na sessão nova."""
+
+    renovada: bool = False
+    tokens: dict[str, str] = field(default_factory=dict)
 
 
 def _encerrar_pecas(
@@ -119,8 +130,29 @@ class TRFConsultaScraper(HTTPScraper):
         verbose: int = 0,
         download_path: str | None = None,
         sleep_time: float = 1.0,
+        max_renovacoes_falhas_seguidas: int | None = 2,
         **kwargs: Any,
     ):
+        """Configura a sessão da consulta pública.
+
+        Args:
+            verbose: Nível de log.
+            download_path: Diretório de downloads.
+            sleep_time: Pausa entre requisições, em segundos.
+            max_renovacoes_falhas_seguidas: Renovações seguidas da sessão do
+                PJe que voltam expiradas e encerram o lote: o portal está
+                recusando toda sessão nova, e os CNJs restantes saem com
+                ``resposta_inesperada``, sem nova consulta. Uma consulta que
+                dá certo zera a conta. ``None`` não encerra.
+            **kwargs: ``politica=``, repassado a
+                :class:`~juscraper.core.http.HTTPScraper`.
+
+        Raises:
+            TypeError: ``max_renovacoes_falhas_seguidas`` não é ``int`` nem
+                ``None``, ou veio argumento desconhecido.
+            ValueError: ``max_renovacoes_falhas_seguidas`` menor que 1.
+        """
+        exigir_inteiro_positivo("max_renovacoes_falhas_seguidas", max_renovacoes_falhas_seguidas, aceita_none=True)
         super().__init__(
             self.TRIBUNAL_NAME,
             verbose=verbose,
@@ -128,8 +160,11 @@ class TRFConsultaScraper(HTTPScraper):
             sleep_time=sleep_time,
             **kwargs,
         )
+        self.max_renovacoes_falhas_seguidas = max_renovacoes_falhas_seguidas
         # Ids do formulário da sessão atual; ``None`` pede um novo GET do formulário.
         self._field_ids: FormFieldIds | None = None
+        # Renovações seguidas cuja sessão nova voltou expirada, desde a última consulta que deu certo.
+        self._renovacoes_falhas = 0
 
     def _configure_session(self, session) -> None:
         """Send a browser-realistic header set (overrides the juscraper UA).
@@ -182,6 +217,35 @@ class TRFConsultaScraper(HTTPScraper):
         """
         self._field_ids = None
 
+    def _em_sessao_renovada(self, refazer: Callable[[], _T]) -> _T:
+        """Renova a sessão e chama ``refazer`` nela, contando a renovação que volta expirada.
+
+        Raises:
+            SessaoExpiradaError: A sessão nova também voltou expirada.
+        """
+        self._renovar_sessao()
+        if self.sleep_time:
+            time.sleep(self.sleep_time)
+        try:
+            resultado = refazer()
+        except SessaoExpiradaError:
+            self._renovacoes_falhas += 1
+            raise
+        self._renovacoes_falhas = 0
+        return resultado
+
+    def _sessao_recusada_sempre(self, _consultas: list[_Consulta]) -> bool:
+        """Se as últimas ``max_renovacoes_falhas_seguidas`` renovações da sessão voltaram expiradas."""
+        limite = self.max_renovacoes_falhas_seguidas
+        if limite is None or self._renovacoes_falhas < limite:
+            return False
+        logger.warning(
+            "%s: a sessão renovada voltou expirada %d vezes seguidas; os CNJs restantes, se houver, saem "
+            "resposta_inesperada sem consulta.",
+            self.TRIBUNAL_NAME, self._renovacoes_falhas,
+        )
+        return True
+
     def _coerce_id_cnj(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> list[str]:
         """Valida via pydantic e devolve os CNJs limpos, com 20 dígitos.
 
@@ -217,18 +281,15 @@ class TRFConsultaScraper(HTTPScraper):
         tentado uma vez mais; se a sessão voltar expirada, o erro propaga e
         o CNJ sai ``resposta_inesperada``. Sem a renovação, todos os CNJs
         seguintes do lote sairiam assim. As peças (``download_pecas=True``)
-        ficam de fora: baixadas depois do detalhe, com os tokens ``ca``
-        dele, a peça redirecionada vai para ``pecas_falhas``, e só o CNJ
-        seguinte renova a sessão.
+        renovam a sessão por conta própria (:meth:`_pecas_do_processo`).
         """
         try:
-            return self._fetch_one_na_sessao(id_cnj_clean)
+            detalhe = self._fetch_one_na_sessao(id_cnj_clean)
         except SessaoExpiradaError as exc:
             logger.info("%s Renovando a sessão e tentando %s de novo.", exc, id_cnj_clean)
-            self._renovar_sessao()
-            if self.sleep_time:
-                time.sleep(self.sleep_time)
-            return self._fetch_one_na_sessao(id_cnj_clean)
+            return self._em_sessao_renovada(lambda: self._fetch_one_na_sessao(id_cnj_clean))
+        self._renovacoes_falhas = 0
+        return detalhe
 
     def _fetch_one_na_sessao(self, id_cnj_clean: str) -> str | None:
         """Busca, detalhe e páginas extras de um CNJ na sessão atual (abre a sessão se preciso)."""
@@ -256,13 +317,17 @@ class TRFConsultaScraper(HTTPScraper):
         consulta pública sai com ``html`` ``None`` sem motivo. Uma peça que falha fora do
         bloqueio vai para a lista de peças que falharam, com o motivo, e as
         demais seguem. ``ImportError`` (extra ``juscraper[waf]`` ausente)
-        propaga.
+        propaga. O lote também é encerrado pelo teto de renovações da sessão
+        (:meth:`_sessao_recusada_sempre`).
         """
+        self._renovacoes_falhas = 0
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} cpopg"),
             lambda cnj: self._consultar(cnj, pecas_dir),
-            lambda motivo: _Consulta(None, motivo, [], []),
+            # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
+            lambda motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
             sleep_time=self.sleep_time,
+            encerrar=self._sessao_recusada_sempre,
         )
 
     def _consultar(self, cnj: str, pecas_dir: str | None) -> _Consulta:
@@ -413,7 +478,11 @@ class TRFConsultaScraper(HTTPScraper):
                 daquele processo: a peça e as seguintes, que não são pedidas,
                 entram em ``pecas_falhas`` com ``resposta_inesperada``, a linha
                 sai com o detalhe e esse ``motivo_falha``, que, como o bloqueio,
-                sai só no aviso dos processos, e o lote segue.
+                sai só no aviso dos processos, e o lote segue. A sessão do PJe
+                que expira no meio das peças é renovada uma vez por processo, e
+                as peças que faltam são pedidas na sessão nova; se ela também
+                voltar expirada, essas peças entram em ``pecas_falhas`` com
+                ``resposta_inesperada``.
 
                 ``motivo_falha`` é ``None`` quando a consulta respondeu, inclusive
                 para processo ausente ou sob sigilo (linha só com ``id_cnj``
@@ -433,7 +502,10 @@ class TRFConsultaScraper(HTTPScraper):
                 saem com detalhe e peças, e o bloqueado nas peças sai com
                 ``bloqueio_anti_bot``, o detalhe e as peças já salvas. Aguarde
                 alguns minutos ou troque de IP e peça de novo só as linhas com
-                ``motivo_falha``.
+                ``motivo_falha``. A sessão renovada que volta expirada
+                ``max_renovacoes_falhas_seguidas`` vezes seguidas (parâmetro
+                do construtor, default 2) também encerra o lote: os CNJs
+                seguintes saem ``resposta_inesperada``, sem novos pedidos.
 
         Raises:
             TypeError: Kwarg desconhecido.
@@ -490,17 +562,21 @@ class TRFConsultaScraper(HTTPScraper):
 
         O motivo é ``bloqueio_anti_bot`` quando o download parou num bloqueio, e
         ``resposta_inesperada`` quando parou num erro ao gravar uma peça.
+
+        A sessão que expira no meio das peças é renovada uma vez por processo
+        (:meth:`_peca`).
         """
         proc_dir = Path(base_dir) / cnj
         paths: list[str] = []
         falhas: list[dict[str, str]] = []
         documentos = extract_documento_urls(html)
+        sessao = _SessaoDasPecas()
         for i, (ca, doc_id) in enumerate(documentos):
             # Pausa também antes da 1ª peça, que vem logo depois do detalhe.
             if self.sleep_time:
                 time.sleep(self.sleep_time)
             try:
-                content = fetch_documento(self, self.BASE_URL, ca, doc_id)
+                content = self._peca(cnj, ca, doc_id, sessao)
             except BotChallengeBlockedError as exc:
                 logger.warning(
                     "%s: bloqueio anti-bot na peça %s do %s; as peças param aqui: %s",
@@ -526,3 +602,29 @@ class TRFConsultaScraper(HTTPScraper):
                 return _encerrar_pecas(html, MOTIVO_RESPOSTA_INESPERADA, paths, falhas, documentos[i:])
             paths.append(str(path))
         return _Consulta(html, None, paths, falhas)
+
+    def _peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes:
+        """O conteúdo da peça ``doc_id``, renovando a sessão uma vez por processo se ela expirou.
+
+        Na renovação, a busca e o detalhe são refeitos, e o ``ca`` de cada
+        peça passa a ser o do detalhe novo, achado pelo ``idProcessoDoc``.
+
+        A renovação conta como certa (:meth:`_em_sessao_renovada`) quando a
+        sessão nova refaz busca e detalhe. A peça que volta redirecionada
+        mesmo assim não conta como renovação falha: pode ser a peça, e não a
+        sessão, e com ``max_renovacoes_falhas_seguidas=1`` encerraria o lote.
+
+        Raises:
+            SessaoExpiradaError: A peça voltou redirecionada ao login depois
+                da renovação, ou a sessão nova também voltou expirada.
+        """
+        try:
+            return fetch_documento(self, self.BASE_URL, sessao.tokens.get(doc_id, ca), doc_id)
+        except SessaoExpiradaError as exc:
+            if sessao.renovada:
+                raise
+            sessao.renovada = True  # mesmo que a renovação falhe
+            logger.info("%s Renovando a sessão e refazendo o detalhe de %s para as peças que faltam.", exc, cnj)
+            detalhe = self._em_sessao_renovada(lambda: self._fetch_one_na_sessao(cnj))
+        sessao.tokens = {d: c for c, d in extract_documento_urls(detalhe or "")}
+        return self._peca(cnj, ca, doc_id, sessao)

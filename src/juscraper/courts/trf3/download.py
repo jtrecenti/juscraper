@@ -42,6 +42,7 @@ import requests
 
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
+from ...core.parse_utils import exigir_json
 from ...utils.pagination import ConferenciaDePaginas, contagem_json, resolve_total_pages
 from .._trf.download import BROWSER_HEADERS, _check_bot_challenge
 
@@ -172,7 +173,7 @@ def _get_json(
         perfil="api",
         on_response=guarda_akamai,
     )
-    data: dict[str, Any] = resp.json()
+    data: dict[str, Any] = exigir_json(resp, dict)
     if data.get("status") != "ok":
         raise ValueError(f"{TRIBUNAL}: resposta da API com status {data.get('status')!r} em {url}: {data}")
     return data

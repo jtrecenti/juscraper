@@ -3,7 +3,7 @@
 Regra (CONTRIBUTING > Contagem de páginas e resultados em HTML): toda
 resposta é conferida como a página esperada antes de se ler algo dela;
 contagem ausente levanta; página pedida dentro do total traz ao menos um item
-e não repete outra. Os dois gates reprovam as formas mais comuns de quebrar a
+e não repete outra. Os gates reprovam as formas mais comuns de quebrar a
 regra:
 
 * **Contagem com default.** ``x or 0``, ``x or 1``, ``.get("total", 0)``,
@@ -15,6 +15,10 @@ regra:
 * **``baixar_paginas_pedidas`` sem ``n_itens=``.** Sem ele, a página 2..N que
   volta de outro tipo, vazia dentro do total ou repetindo a anterior entra no
   resultado sem erro.
+* **``baixar_paginas_pedidas`` sem ``contar_resultados=``.** Sem o total de
+  resultados, a página 1 de uma busca de página única só precisa trazer item
+  quando ``n_pags > 1``: a que volta sem itens (resposta de erro, markup novo)
+  apesar da contagem positiva vira busca vazia.
 
 Os achados de hoje ficam em ``EXCECOES``, com quantos são e o motivo; cada
 sessão de adoção retira os seus. Exceção com número de achados diferente
@@ -25,8 +29,10 @@ Fragilidades conhecidas: o gate de default reconhece só a constante 0 ou 1
 literal (``or default``, ``max(n, 1)``, ``try/except: return 0`` e
 ``getattr(r, "total", 0)`` passam) e, no ``.get``, só as chaves de
 ``_CHAVES_DE_CONTAGEM``; ``or 0`` fora de contagem (soma de conferência)
-entra em ``EXCECOES``. O gate de ``n_itens`` vê só a chamada pelo nome
-``baixar_paginas_pedidas``; laço próprio usa ``ConferenciaDePaginas`` e fica fora.
+entra em ``EXCECOES``. Os gates de ``n_itens`` e ``contar_resultados`` veem só a chamada pelo nome
+``baixar_paginas_pedidas`` e só reprovam o argumento ausente ou o ``None``
+literal (``contar_resultados=lambda _: None`` passa); laço próprio usa
+``ConferenciaDePaginas`` e fica fora.
 O que o AST não vê é coberto pelo gate de comportamento
 (``test_conferencia_de_paginas_comportamento.py``), que roda a contagem ou o
 download de cada raspador sobre um sample real sem a contagem.
@@ -35,6 +41,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -67,6 +74,21 @@ EXCECOES_N_ITENS = {
         "conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
         "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
         "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem",
+    ),
+}
+
+EXCECOES_CONTAR_RESULTADOS = {
+    "courts/tjpe/download.py": (1, "pendente: #832 (paginação: conferência no TJPE)"),
+    "courts/tjrr/download.py": (
+        1,
+        "o paginador de cada tabela (acórdãos e monocráticas) publica só o total de páginas, \"(1 of N)\", e não o "
+        "de resultados; a busca vazia também traz \"(1 of 1)\", e por isso a página única sem linhas não se "
+        "distingue dela",
+    ),
+    "courts/trf3/cjsg_download.py": (
+        1,
+        "a ConferenciaDePaginas própria de buscar já usa o total de documentos (n_resultados); ver "
+        "EXCECOES_N_ITENS",
     ),
 }
 
@@ -117,16 +139,28 @@ def defaults_de_contagem(codigo: str) -> list[tuple[int, str]]:
     return sorted((no.lineno, forma) for no in nos if (forma := _default_de_contagem(no)))
 
 
-def baixar_sem_n_itens(codigo: str) -> list[int]:
-    """Linhas das chamadas a ``baixar_paginas_pedidas`` sem ``n_itens=``."""
-    linhas = []
-    for no in ast.walk(ast.parse(codigo)):
-        if not isinstance(no, ast.Call):
-            continue
-        nome = getattr(no.func, "id", None) or getattr(no.func, "attr", None)
-        if nome == "baixar_paginas_pedidas" and not any(k.arg == "n_itens" for k in no.keywords):
-            linhas.append(no.lineno)
-    return sorted(linhas)
+def _passa(chamada: ast.Call, argumento: str) -> bool:
+    """Diz se a chamada passa ``argumento=`` com valor que não é o ``None`` literal."""
+    return any(
+        k.arg == argumento and not (isinstance(k.value, ast.Constant) and k.value.value is None)
+        for k in chamada.keywords
+    )
+
+
+def baixar_sem(argumento: str) -> Callable[[str], list[int]]:
+    """Regra que lista as linhas das chamadas a ``baixar_paginas_pedidas`` sem ``argumento=`` (ou com ``None``)."""
+
+    def regra(codigo: str) -> list[int]:
+        linhas = []
+        for no in ast.walk(ast.parse(codigo)):
+            if not isinstance(no, ast.Call):
+                continue
+            nome = getattr(no.func, "id", None) or getattr(no.func, "attr", None)
+            if nome == "baixar_paginas_pedidas" and not _passa(no, argumento):
+                linhas.append(no.lineno)
+        return sorted(linhas)
+
+    return regra
 
 
 def _achados(regra) -> dict[str, list]:
@@ -159,11 +193,21 @@ def test_contagem_sem_default():
 
 
 def test_baixar_paginas_pedidas_com_n_itens():
-    divergencias = _divergencias(_achados(baixar_sem_n_itens), EXCECOES_N_ITENS)
+    divergencias = _divergencias(_achados(baixar_sem("n_itens")), EXCECOES_N_ITENS)
     assert not divergencias, (
         "baixar_paginas_pedidas sem n_itens=: passe n_itens (itens da página; None para página que não "
         "é de resultados) e, com identificador por item, chaves=. Arquivo corrigido sai de "
         f"EXCECOES_N_ITENS. Divergências: {divergencias}"
+    )
+
+
+def test_baixar_paginas_pedidas_com_contar_resultados():
+    divergencias = _divergencias(_achados(baixar_sem("contar_resultados")), EXCECOES_CONTAR_RESULTADOS)
+    assert not divergencias, (
+        "baixar_paginas_pedidas sem contar_resultados=: passe o total de resultados da busca, lido na "
+        "primeira resposta (com pagina_1, o já lido: lambda _primeira: total; None quando falta), para que "
+        "a página única com contagem e sem itens levante. Arquivo corrigido sai de "
+        f"EXCECOES_CONTAR_RESULTADOS. Divergências: {divergencias}"
     )
 
 
@@ -189,14 +233,23 @@ def test_defaults_de_contagem(codigo, esperado):
     assert defaults_de_contagem(codigo) == esperado
 
 
+@pytest.mark.parametrize("argumento", ["n_itens", "contar_resultados"])
 @pytest.mark.parametrize(
     ("codigo", "esperado"),
     [
         ("baixar_paginas_pedidas(p, b, c, tribunal='X')\n", [1]),
         ("pagination.baixar_paginas_pedidas(p, b, c, tribunal='X')\n", [1]),
-        ("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=contar)\n", []),
+        ("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=n, contar_resultados=t)\n", []),
+        ("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=None, contar_resultados=None)\n", [1]),
         ("def baixar_paginas_pedidas(p, b, c):\n    pass\n", []),
     ],
 )
-def test_baixar_sem_n_itens(codigo, esperado):
-    assert baixar_sem_n_itens(codigo) == esperado
+def test_baixar_sem(argumento, codigo, esperado):
+    assert baixar_sem(argumento)(codigo) == esperado
+
+
+@pytest.mark.parametrize(
+    ("argumento", "esperado"), [("n_itens", []), ("contar_resultados", [1])]
+)
+def test_baixar_sem_ve_so_o_argumento_pedido(argumento, esperado):
+    assert baixar_sem(argumento)("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=n)\n") == esperado

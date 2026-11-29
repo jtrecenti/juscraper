@@ -11,7 +11,8 @@ import pytest
 import responses
 
 import juscraper as jus
-from tests._helpers import load_sample, load_sample_bytes
+from juscraper.courts._trf.download import extract_documento_urls
+from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, url_enviada
 
 # O TRF5 serve o formulário e o detalhe em latin-1, com este cabeçalho; os
 # samples guardam os bytes crus.
@@ -31,7 +32,6 @@ DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
 
 
 def test_extract_documento_urls_finds_all_pecas_in_detail() -> None:
-    from juscraper.courts._trf.download import extract_documento_urls
 
     detail = load_sample_bytes("trf5", "cpopg/detail_normal.html").decode("latin-1")
     urls = extract_documento_urls(detail)
@@ -41,7 +41,6 @@ def test_extract_documento_urls_finds_all_pecas_in_detail() -> None:
 
 
 def test_extract_documento_urls_empty_when_no_pecas() -> None:
-    from juscraper.courts._trf.download import extract_documento_urls
 
     assert extract_documento_urls("<html><body>nada</body></html>") == []
 
@@ -74,7 +73,6 @@ def test_cpopg_with_download_pecas_writes_files_and_adds_column(tmp_path) -> Non
         body=load_sample_bytes("trf5", "cpopg/detail_normal.html"),
         content_type=HTML_LATIN1,
     )
-    from juscraper.courts._trf.download import extract_documento_urls
 
     n_pecas = len(
         extract_documento_urls(
@@ -104,8 +102,6 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
     Antes, o formulário era gravado como a peça; agora a peça vai para
     ``pecas_falhas`` com ``resposta_inesperada`` e o processo segue com o detalhe.
     """
-    from juscraper.courts._trf.download import extract_documento_urls
-
     detail = load_sample_bytes("trf5", "cpopg/detail_normal.html")
     responses.add(
         responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
@@ -125,4 +121,132 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
     assert row["processo"] == "0058457-31.2025.4.05.8000"
     assert row["pecas"] == []
     assert row["pecas_falhas"] == [{"id": id_peca, "motivo_falha": "resposta_inesperada"}]
+    assert not any(tmp_path.rglob("*.html"))
+
+
+# Sessão expirada no meio das peças. Visto no TRF5 em 28/11/2026: com a sessão
+# expirada (ou o token ``ca`` de outra sessão), a peça volta 302 para
+# ``login.seam?cid=...``, que volta 302 para o formulário de busca
+# (``peca_sessao_expirada.html``, gravado por ``tests/fixtures/capture/trf5.py``).
+# Na sessão nova, o ``ca`` antigo continua redirecionado: o detalhe refeito dá
+# outro ``ca`` à mesma peça (o mesmo ``idProcessoDoc``).
+LOGIN_URL = "https://pje1g.trf5.jus.br/pjeconsulta/login.seam"
+# O processo do detalhe paginado (24 movimentações em 2 páginas, 2 peças).
+CNJ_PAGINADO = "08102157820254058300"
+
+
+def _pedidos() -> list[str]:
+    """A etapa de cada pedido enviado, na ordem, com os saltos dos redirecionamentos."""
+    etapas = {
+        ("GET", LIST_URL): "formulario",
+        ("POST", LIST_URL): "busca",
+        ("GET", DETAIL_URL): "detalhe",
+        ("POST", DETAIL_URL): "pagina",
+        ("GET", DOC_URL): "peca",
+        ("GET", LOGIN_URL): "login",
+    }
+    return [etapas[(str(c.request.method), url_enviada(c.request).split("?")[0])] for c in responses.calls]
+
+
+def _formulario() -> None:
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+
+
+def _busca(sample: str = "search_one_result.html") -> None:
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", f"cpopg/{sample}"))
+
+
+def _detalhe_paginado(detalhe: bytes) -> None:
+    """O detalhe com o paginador das movimentações e a página 2 dele."""
+    responses.add(responses.GET, DETAIL_URL, body=detalhe, content_type=HTML_LATIN1)
+    responses.add(
+        responses.POST,
+        DETAIL_URL,
+        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
+        content_type="text/xml;charset=UTF-8",
+    )
+
+
+def _peca_redirecionada_ao_login() -> None:
+    """A peça com a sessão expirada: 302 para o login, 302 para o formulário de busca."""
+    responses.add(responses.GET, DOC_URL, status=302, headers={"Location": f"{LOGIN_URL}?cid=1015723"})
+    responses.add(responses.GET, LOGIN_URL, status=302, headers={"Location": LIST_URL})
+    responses.add(
+        responses.GET,
+        LIST_URL,
+        body=load_sample_bytes("trf5", "cpopg/peca_sessao_expirada.html"),
+        content_type=HTML_LATIN1,
+    )
+
+
+@responses.activate
+def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tmp_path) -> None:
+    """A peça redirecionada ao login renova a sessão, refaz busca e detalhe e é pedida com o ``ca`` novo.
+
+    Antes, a peça redirecionada e as seguintes iam para ``pecas_falhas`` com
+    ``resposta_inesperada``, e só o CNJ seguinte renovava a sessão. A peça já
+    baixada não é pedida de novo.
+    """
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (ca_1, id_1), (ca_2, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    # O detalhe da sessão nova dá outro ``ca`` a cada peça.
+    ca_novo = "f" * len(ca_2)
+    detalhe_novo = detalhe.replace(ca_1.encode(), b"e" * len(ca_1)).replace(ca_2.encode(), ca_novo.encode())
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+    _peca_redirecionada_ao_login()
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe_novo)
+    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+
+    df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert row["pecas_falhas"] == []
+    assert [Path(p).name for p in row["pecas"]] == [f"{id_1}.html", f"{id_2}.html"]
+    assert _pedidos() == [
+        "formulario", "busca", "detalhe", "pagina", "peca",
+        "peca", "login", "formulario",
+        "formulario", "busca", "detalhe", "pagina", "peca",
+    ]
+    assert [params_enviados(r)["ca"] for r in chamadas_para(DOC_URL)] == [ca_1, ca_2, ca_novo]
+
+
+@responses.activate
+def test_peca_com_sessao_expirada_de_novo_vai_para_pecas_falhas(tmp_path) -> None:
+    """Se a sessão renovada também volta expirada, a peça vai para ``pecas_falhas``, e não há segunda renovação."""
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca_redirecionada_ao_login()
+    _formulario()
+    _busca("search_sessao_expirada.html")
+    # A peça seguinte é pedida com o ``ca`` antigo e redirecionada de novo.
+    _peca_redirecionada_ao_login()
+
+    with pytest.warns(UserWarning, match="pecas_falhas"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert len(row["movimentacoes"]) == 24
+    assert row["pecas"] == []
+    assert row["pecas_falhas"] == [
+        {"id": id_1, "motivo_falha": "resposta_inesperada"},
+        {"id": id_2, "motivo_falha": "resposta_inesperada"},
+    ]
+    assert _pedidos() == [
+        "formulario", "busca", "detalhe", "pagina",
+        "peca", "login", "formulario",
+        "formulario", "busca",
+        "peca", "login", "formulario",
+    ]
     assert not any(tmp_path.rglob("*.html"))

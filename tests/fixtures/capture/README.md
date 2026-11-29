@@ -111,6 +111,7 @@ desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
 | `cpopg/waf_challenge.html` | página de desafio do AWS WAF (HTTP 202), pedida com `curl/8.7.1` + `Accept: text/html` |
 | `cpopg/search_sessao_expirada.html` | a busca do `MISSING_CNJ` numa sessão sem o cookie do formulário: o redirecionamento Ajax para o login, com HTTP 200 |
 | `cpopg/detail_acesso_negado.html` | o detalhe com um token `ca` que não vem de nenhuma busca: "Acesso negado!", com HTTP 200 |
+| `cpopg/peca_sessao_expirada.html` | o formulário de busca, aonde a peça pedida numa sessão sem o cookie do formulário chega depois de passar pelo `login.seam` |
 
 O `jsessionid`, o nó do servidor, os tokens dos links das peças e as chaves do
 desafio mudam a cada captura; as buscas vêm idênticas. Os contratos leem esses

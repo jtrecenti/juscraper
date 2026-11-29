@@ -10,9 +10,10 @@ Grava em ``tests/trf5/samples/cpopg/`` ``form_initial.html``,
 a página 2 dele, da mesma consulta), e as páginas que o PJe devolve com HTTP
 200 no lugar da pedida: ``search_sessao_expirada.html`` e
 ``movs_page_sessao_expirada.html`` (o redirecionamento Ajax para o login,
-pedidos numa sessão sem o cookie do formulário) e
-``detail_acesso_negado.html`` (o detalhe com um token ``ca`` que não é de
-nenhuma busca).
+pedidos numa sessão sem o cookie do formulário), ``peca_sessao_expirada.html``
+(o formulário de busca, aonde a peça pedida nessa sessão chega depois de
+passar pelo ``login.seam``) e ``detail_acesso_negado.html`` (o detalhe com um
+token ``ca`` que não é de nenhuma busca).
 
 Os arquivos saem do ``cpopg_download`` de :class:`TRF5Scraper`, o fluxo de
 produção, por um hook de resposta na sessão: se o TRF5 deixar de aceitar o que
@@ -32,7 +33,9 @@ from juscraper.courts._trf.download import (
     MOVIMENTACOES,
     SessaoExpiradaError,
     conferir,
+    extract_documento_urls,
     fetch_detail,
+    fetch_documento,
     fetch_movs_page,
     paginacao_da_tabela,
     submit_search,
@@ -103,7 +106,7 @@ def capturar_consulta() -> dict[str, bytes]:
 
 
 def capturar_paginas_de_erro(detail_paginated: str) -> dict[str, bytes]:
-    """O que o PJe responde com HTTP 200 no lugar da busca, do detalhe e da página 2 das movimentações."""
+    """O que o PJe responde com HTTP 200 no lugar da busca, do detalhe, da página 2 das movimentações e da peça."""
     com_sessao = TRF5Scraper(sleep_time=0.5)
     # A busca do raspador, que na sessão dele volta sem resultado, é repetida sem a sessão.
     _, respostas = respostas_do_cpopg(com_sessao, MISSING_CNJ)
@@ -114,6 +117,10 @@ def capturar_paginas_de_erro(detail_paginated: str) -> dict[str, bytes]:
     paginador = paginacao.paginador if paginacao else None
     if paginador is None:
         raise RuntimeError(f"[trf5] {PAGINATED_CNJ}: o detalhe veio sem o paginador das movimentações")
+    pecas = extract_documento_urls(detail_paginated)
+    if not pecas:
+        raise RuntimeError(f"[trf5] {PAGINATED_CNJ}: o detalhe veio sem peças")
+    id_peca = pecas[0][1]
     return {
         "search_sessao_expirada.html": resposta_recusada(
             sem_sessao.session,
@@ -135,6 +142,15 @@ def capturar_paginas_de_erro(detail_paginated: str) -> dict[str, bytes]:
                 "TRF5",
             ),
             SessaoExpiradaError,
+        ),
+        # A peça segue os redirecionamentos HTTP (documentoSemLoginHTML.seam →
+        # login.seam?cid=... → listView.seam); grava-se a página final.
+        "peca_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            "[trf5] peça sem sessão",
+            lambda: fetch_documento(sem_sessao, sem_sessao.BASE_URL, CA_INEXISTENTE, id_peca),
+            SessaoExpiradaError,
+            descartar=lambda resp: resp.is_redirect,
         ),
     }
 

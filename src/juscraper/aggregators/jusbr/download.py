@@ -14,11 +14,12 @@ dizer que o CNJ não existe (ver :func:`fetch_process_list`).
 
 import logging
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import requests
 
 from ...core.exceptions import InvalidJSONResponseError
+from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
 
@@ -40,17 +41,6 @@ USER_AGENT = (
 # ``content`` vazio (``tests/fixtures/capture/README.md``). Nos detalhes e nos
 # documentos, o 404 não está documentado como ausência e conta como falha.
 _STATUS_CNJ_INEXISTENTE = 404
-
-
-def _forma_invalida(response: requests.Response, url: str) -> InvalidJSONResponseError:
-    """Erro para um corpo JSON válido na forma que o endpoint não usa.
-
-    O perfil ``"listagem"`` exige JSON (``expect_json``), então o corpo já é
-    JSON; o erro aqui é de forma, e sai com o mesmo motivo ``json_invalido``.
-    """
-    return InvalidJSONResponseError(
-        url, response.status_code, 1, response.headers.get("Content-Type"), response.text[:200]
-    )
 
 
 def fetch_process_list(
@@ -81,12 +71,11 @@ def fetch_process_list(
             logger.info("CNJ %s inexistente na listagem (HTTP 404).", cnj_cleaned)
             return {"content": []}
         raise
-    data = response.json()
-    content = data.get("content") if isinstance(data, dict) else None
+    data = exigir_json(response, dict, url=url)
+    content = data.get("content")
     if not isinstance(content, list) or not all(isinstance(item, dict) for item in content):
-        raise _forma_invalida(response, url)
-    # A conferência acima garante o objeto com ``content``; o mypy não estreita ``data`` por ela.
-    return cast(dict[str, Any], data)
+        raise InvalidJSONResponseError.da_resposta(response, url=url)
+    return data
 
 
 def fetch_process_details(
@@ -110,12 +99,12 @@ def fetch_process_details(
     url = f"{base_api_url}{numero_processo_oficial}"
     logger.debug("Buscando os detalhes do processo em %s", url)
     response = request_fn("GET", url, perfil="listagem")
-    data = response.json()
+    data = exigir_json(response, url=url)
     if isinstance(data, dict):
         return data
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data
-    raise _forma_invalida(response, url)
+    raise InvalidJSONResponseError.da_resposta(response, url=url)
 
 
 def fetch_document_text(

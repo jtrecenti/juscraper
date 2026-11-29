@@ -29,8 +29,9 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin):
             ``dataDisponibilizacao``, ISO ``YYYY-MM-DD``. Opcional.
         data_disponibilizacao_fim: Limite superior de
             ``dataDisponibilizacao``, ISO ``YYYY-MM-DD``. Opcional.
-        itens_por_pagina: Quantos resultados por requisicao (1-100). Default
-            100 para minimizar round-trips.
+        itens_por_pagina: Quantos resultados por requisicao (5-100). Default
+            100 para minimizar round-trips. Abaixo de 5, a API serve 5 por
+            pagina assim mesmo, e o schema recusa o valor.
         auto_chunk: Com ``paginas=None``, divide por data de disponibilizacao
             a busca cuja contagem para no teto de 10000 (default ``True``).
 
@@ -52,7 +53,13 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin):
     numero_processo: str | None = None
     data_disponibilizacao_inicio: str | None = None
     data_disponibilizacao_fim: str | None = None
-    itens_por_pagina: TamanhoPagina = Field(default=100, le=100)
+    # Medicao ao vivo em 29/11/2026 (``texto=resolucao``, disponibilizacao em
+    # 03/11/2026): com ``itensPorPagina`` de 1 a 4 a API devolve 5 itens, os mesmos
+    # do pedido de 5, e pagina com 5 itens (``itensPorPagina=2&pagina=2`` trouxe
+    # os itens 6 a 10, identicos a ``itensPorPagina=5&pagina=2``). Com 6, devolve
+    # 6. O tamanho abaixo de 5 nunca foi atendido como pedido: a contagem de
+    # paginas e o deslocamento sairiam errados, por isso o schema o recusa.
+    itens_por_pagina: TamanhoPagina = Field(default=100, ge=5, le=100)
 
     model_config = ConfigDict(
         extra="forbid",

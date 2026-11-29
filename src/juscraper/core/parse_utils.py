@@ -16,7 +16,10 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   põe tudo numa linha só, perderia a estrutura.
 * ``corpo_json`` decodifica o corpo JSON de uma resposta, com ``None`` no
   lugar do que não é JSON, para a conferência do tipo da página
-  (``exigir_pagina``) levantar com página e URL.
+  (``exigir_pagina``) levantar com página e URL; ``exigir_json`` decodifica
+  e levanta ``InvalidJSONResponseError`` com a URL e o começo do corpo.
+  Fora deles, ``.json()`` cru não é aceito em ``src/`` (ver
+  ``tests/core/test_leitura_json.py``).
 * ``tabela`` monta o DataFrame das linhas e, sem linha, a busca vazia com as
   colunas dadas; ``juntar_tabelas`` junta as tabelas de várias páginas ou
   janelas de data, deixando de fora as da busca vazia.
@@ -32,12 +35,16 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING, TypeVar, overload
 
 import pandas as pd
 
+from juscraper.core.exceptions import InvalidJSONResponseError
+
 if TYPE_CHECKING:
     import requests
+
+_Forma = TypeVar("_Forma")
 
 # Caracteres invisíveis que separam letras de uma mesma palavra: ``"MANDADO\u200c
 # \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
@@ -295,3 +302,40 @@ def corpo_json(resposta: requests.Response) -> object:
         return resposta.json()
     except ValueError:  # ``json.JSONDecodeError`` herda de ``ValueError``
         return None
+
+
+@overload
+def exigir_json(resposta: requests.Response, *, url: str | None = None) -> object: ...
+
+
+@overload
+def exigir_json(resposta: requests.Response, forma: type[_Forma], *, url: str | None = None) -> _Forma: ...
+
+
+def exigir_json(resposta: requests.Response, forma: type = object, *, url: str | None = None) -> object:
+    """O corpo JSON decodificado da ``resposta``; o que não é JSON levanta com contexto.
+
+    Para o corpo que precisa ser JSON e não ganha nova tentativa: a resposta
+    de um perfil com ``expect_json`` (já conferida, e lida aqui pela segunda
+    vez, do corpo em memória) ou a de um endpoint em que um 200 sem JSON não
+    é transitório. No lugar do ``requests.JSONDecodeError`` sem contexto, sai
+    ``InvalidJSONResponseError`` com a URL, o status, o ``Content-Type`` e o
+    começo do corpo.
+
+    Args:
+        resposta: A resposta a ler.
+        forma: Tipo exigido do topo do JSON (``dict``, ``list``). O JSON de
+            outro tipo levanta o mesmo erro: para quem consome, os dois são "o
+            corpo não é o JSON esperado". Sem ele, qualquer JSON passa.
+        url: Endereço que vai no erro. ``None`` usa ``resposta.url``.
+
+    Raises:
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou não é ``forma``.
+    """
+    try:
+        dados = resposta.json()
+    except ValueError as exc:  # ``json.JSONDecodeError`` herda de ``ValueError``
+        raise InvalidJSONResponseError.da_resposta(resposta, url=url) from exc
+    if not isinstance(dados, forma):
+        raise InvalidJSONResponseError.da_resposta(resposta, url=url)
+    return dados
