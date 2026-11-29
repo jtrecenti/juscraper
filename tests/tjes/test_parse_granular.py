@@ -5,7 +5,6 @@ import datetime
 import json
 from functools import cache
 
-import pandas as pd
 import pytest
 
 from juscraper.core.base import _texto_ausente_como_none

@@ -240,7 +240,7 @@ def _split_incident_header(text: str) -> tuple[str | None, str | None]:
     return (match.group(0) if match else None), (classe or None)
 
 
-def _extract_labeled_value(label_span) -> tuple[str, str] | None:
+def _extract_labeled_value(label_span: Tag) -> tuple[str, str] | None:
     """Resolve one dynamic label and its sibling value."""
     key = _normalize_field_name(label_span.get_text(strip=True))
     if not key:

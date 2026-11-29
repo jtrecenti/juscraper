@@ -99,7 +99,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         download_path: str | None = None,
         sleep_time: float = 0.5,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             verbose=verbose,
             download_path=download_path,
@@ -437,7 +437,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             >>> partes = tabelas["partes"]
         """
         self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes, download_pecas)
+        validar_download_pecas(baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas)
         if download_pecas != (diretorio is not None):
             raise ValueError(
                 "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
@@ -498,7 +498,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 devolve em ``basicos``, como o :meth:`cpopg`.
         """
         self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes, download_pecas)
+        validar_download_pecas(baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas)
         falhas = self._baixar_cpopg(
             _lista_de_cnjs(id_cnj), diretorio or self.download_path,
             baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,

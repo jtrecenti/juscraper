@@ -297,7 +297,7 @@ class EsajSearchScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
         if not self.BASE_URL:
             raise NotImplementedError(
                 f"{type(self).__name__} must set BASE_URL as a class attribute."

@@ -8,7 +8,6 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import juscraper
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
 from tests._helpers import load_sample
@@ -703,7 +702,3 @@ class TestCPOPGUnit:
         ]
         assert partes['advogados'].tolist() == [['Advogado do Banco'], ['PROCURADORIA DO MUNICÍPIO DE TANABI']]
         assert result['movimentacoes'].empty
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

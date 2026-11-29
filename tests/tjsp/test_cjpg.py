@@ -598,7 +598,3 @@ def test_cjpg_download_passa_a_sigla_do_tribunal_ao_download(tmp_path, mocker, t
     juscraper.scraper(tribunal, download_path=str(tmp_path)).cjpg_download(paginas=1)
 
     assert download.call_args.kwargs["tribunal"] == tribunal.upper()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

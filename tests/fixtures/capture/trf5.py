@@ -24,7 +24,6 @@ conferidas todas as respostas.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from urllib.parse import parse_qsl
 
 from juscraper.courts._trf.download import (

@@ -23,7 +23,7 @@ class TJESScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         super().__init__("TJES", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
@@ -57,7 +57,7 @@ class TJESScraper(HTTPScraper):
         tamanho_pagina: int = DEFAULT_PER_PAGE,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.
 
@@ -142,7 +142,7 @@ class TJESScraper(HTTPScraper):
         tamanho_pagina: int = DEFAULT_PER_PAGE,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJES (download + parse).
 
@@ -287,7 +287,7 @@ class TJESScraper(HTTPScraper):
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core ``pje1g``).
 
@@ -319,7 +319,7 @@ class TJESScraper(HTTPScraper):
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência de primeiro grau do TJES (download + parse).
 
