@@ -12,7 +12,6 @@ import re
 import pandas as pd
 import pytest
 
-import juscraper
 from juscraper.courts.tjsp.client import TJSPScraper
 
 NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
@@ -139,7 +138,3 @@ class TestCJSGIntegration:
             # Check that expected columns exist
             # Note: columns may vary, but 'ementa' should be present
             assert 'ementa' in results.columns or len(results.columns) > 0
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v", "-m", "integration"])

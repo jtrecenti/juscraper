@@ -30,7 +30,7 @@ class TJAPScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         super().__init__("TJAP", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
@@ -63,7 +63,7 @@ class TJAPScraper(HTTPScraper):
         classe: str | None = None,
         votacao: VotacaoAceita = "0",
         origem: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJAP.
 
@@ -144,7 +144,7 @@ class TJAPScraper(HTTPScraper):
         classe: str | None = None,
         votacao: VotacaoAceita = "0",
         origem: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJAP.
 

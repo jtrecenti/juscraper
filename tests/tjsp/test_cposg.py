@@ -8,7 +8,6 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import juscraper
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager, cposg_parse_single_html
 from tests._helpers import load_sample
@@ -638,7 +637,3 @@ class TestCPOSGUnit:
             assert isinstance(row['decisoes'], list)
         finally:
             Path(temp_path).unlink()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

@@ -2,7 +2,7 @@
 import logging
 import time
 from types import MappingProxyType
-from typing import cast
+from typing import Any, cast
 
 from tqdm import tqdm
 
@@ -129,7 +129,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJAP jurisprudence search (multiple pages).
 

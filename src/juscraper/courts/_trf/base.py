@@ -137,7 +137,7 @@ class TRFConsultaScraper(HTTPScraper):
         sleep_time: float = 1.0,
         max_renovacoes_falhas_seguidas: int | None = 2,
         **kwargs: Any,
-    ):
+    ) -> None:
         """Configura a sessão da consulta pública.
 
         Args:

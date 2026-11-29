@@ -1,5 +1,6 @@
 """Downloads raw results from the TJSC jurisprudence search (eproc PHP)."""
 import re
+from typing import Any
 
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
@@ -98,7 +99,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw HTML results from the TJSC jurisprudence search.
 
