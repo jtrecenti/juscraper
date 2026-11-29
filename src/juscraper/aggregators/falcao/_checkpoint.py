@@ -6,17 +6,28 @@ um dia. O checkpoint guarda cada página recebida em
 páginas pertencem e o último ``quantidadeTotal`` observado. A página concluída
 é o arquivo presente com a lista ``documentos``: a retomada requisita só as
 que faltam.
+
+A busca dividida por data de juntada (``auto_chunk``) guarda as páginas de
+cada janela em :data:`JANELAS` (``janelas/{inicio}_{fim}/{colecao}_{pagina:04d}.json``),
+e o manifesto registra, em ``divisao``, o fim fixado na primeira sessão: a
+retomada refaz a mesma divisão lendo do disco as páginas já recebidas, e só
+requisita as que faltam. Ao fim, as páginas, sem os documentos repetidos entre
+janelas, vão para a raiz do checkpoint, e :data:`JANELAS` é removido.
 """
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
+from typing import cast
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
 from .parse import eh_pagina_de_documentos, parse_total
 
 MANIFESTO = "manifest.json"
+
+JANELAS = "janelas"
 
 _VERSAO = 1
 
@@ -26,13 +37,27 @@ def gravar_json(arquivo: Path, conteudo: dict) -> None:
     gravar_arquivo(json.dumps(conteudo, ensure_ascii=False).encode("utf-8"), arquivo)
 
 
-def _gravar_manifesto(diretorio: Path, identidade: dict, total: int | None) -> None:
-    """Registra a busca do checkpoint e o último total observado."""
-    gravar_json(diretorio / MANIFESTO, {"version": _VERSAO, "identity": identidade, "total": total})
+def _gravar_manifesto(diretorio: Path, identidade: dict, total: int | None, divisao: dict | None = None) -> None:
+    """Registra a busca do checkpoint, o último total observado e, se dividida, o estado da divisão."""
+    manifesto = {"version": _VERSAO, "identity": identidade, "total": total}
+    if divisao is not None:
+        manifesto["divisao"] = divisao
+    gravar_json(diretorio / MANIFESTO, manifesto)
 
 
-def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> int | None:
-    """Cria o checkpoint ou valida o existente; devolve o total da sessão anterior."""
+def _divisao_valida(divisao: object) -> bool:
+    """``divisao`` ausente, ou com o fim fixado (``AAAA-MM-DD``) e se a divisão terminou."""
+    if divisao is None:
+        return True
+    return (
+        isinstance(divisao, dict)
+        and isinstance(divisao.get("fim"), str)
+        and isinstance(divisao.get("concluida"), bool)
+    )
+
+
+def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> tuple[int | None, dict | None]:
+    """Cria o checkpoint ou valida o existente; devolve o total e a divisão da sessão anterior."""
     if not resume:
         if diretorio.exists() and (not diretorio.is_dir() or any(diretorio.iterdir())):
             raise ValueError(
@@ -40,14 +65,20 @@ def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> int | None:
                 "ou outro diretório para uma coleta nova."
             )
         _gravar_manifesto(diretorio, identidade, None)
-        return None
+        return None, None
     corrompido = f"Checkpoint inexistente ou corrompido em {diretorio}"
     try:
         manifesto = json.loads((diretorio / MANIFESTO).read_text(encoding="utf-8"))
         versao, anterior, total = manifesto["version"], manifesto["identity"], manifesto["total"]
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        divisao = manifesto.get("divisao")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"{corrompido}: {exc}") from exc
-    if versao != _VERSAO or not isinstance(anterior, dict) or not isinstance(total, (int, type(None))):
+    if (
+        versao != _VERSAO
+        or not isinstance(anterior, dict)
+        or not isinstance(total, (int, type(None)))
+        or not _divisao_valida(divisao)
+    ):
         raise ValueError(f"{corrompido}: manifesto fora do formato esperado.")
     if anterior != identidade:
         diferentes = sorted(k for k in anterior.keys() | identidade.keys() if anterior.get(k) != identidade.get(k))
@@ -56,7 +87,7 @@ def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> int | None:
             f"(parâmetros do backend que diferem: {', '.join(diferentes)}). "
             "Repita os mesmos filtros ou use outro diretório."
         )
-    return total
+    return total, divisao
 
 
 def _tem_documentos(arquivo: Path) -> bool:
@@ -65,10 +96,19 @@ def _tem_documentos(arquivo: Path) -> bool:
     Sem a contagem, a resposta foi gravada para diagnóstico e reprovada
     (``PaginaInesperadaError``): não é página concluída.
     """
+    dados = _ler_pagina(arquivo)
+    return dados is not None and _pagina_concluida(dados)
+
+
+def _ler_pagina(arquivo: Path) -> dict | None:
+    """O JSON gravado, ou ``None`` se o arquivo falta ou não é JSON."""
     try:
-        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+        return cast(dict, json.loads(arquivo.read_text(encoding="utf-8")))
     except (OSError, ValueError):
-        return False
+        return None
+
+
+def _pagina_concluida(dados: dict) -> bool:
     return eh_pagina_de_documentos(dados) and parse_total(dados) is not None
 
 
@@ -105,13 +145,62 @@ class Checkpoint:
     def __init__(self, diretorio: Path, identidade: dict, *, resume: bool) -> None:
         self.diretorio = diretorio
         self.identidade = identidade
-        self.total = _abrir(diretorio, identidade, resume=resume)
-        self.gravadas = _paginas_gravadas(diretorio, identidade["colecao"])
+        self.colecao: str = identidade["colecao"]
+        self.total, self.divisao = _abrir(diretorio, identidade, resume=resume)
+        self.gravadas = _paginas_gravadas(diretorio, self.colecao)
+
+    @property
+    def fim_da_divisao(self) -> str | None:
+        """O fim (``AAAA-MM-DD``) fixado quando a busca foi dividida; ``None`` se ela não foi."""
+        return None if self.divisao is None else self.divisao["fim"]
+
+    @property
+    def divisao_concluida(self) -> bool:
+        """Se a busca foi dividida e todas as janelas já foram baixadas."""
+        return self.divisao is not None and self.divisao["concluida"]
+
+    def _gravar(self) -> None:
+        _gravar_manifesto(self.diretorio, self.identidade, self.total, self.divisao)
+
+    def dividir(self, fim: str) -> None:
+        """Registra que a busca será dividida por data até ``fim`` e apaga as páginas da raiz.
+
+        O fim fica no manifesto, e não na identidade da busca: a retomada em
+        outro dia refaz as mesmas janelas.
+        """
+        self.divisao = {"fim": fim, "concluida": False}
+        self._gravar()
+        for arquivo in self.diretorio.glob(f"{self.colecao}_*.json"):
+            arquivo.unlink()
+        self.gravadas = set()
+
+    def concluir_divisao(self) -> None:
+        """Marca a divisão como concluída e remove as páginas das janelas, já gravadas na raiz."""
+        if self.divisao is not None and not self.divisao_concluida:
+            self.divisao = {**self.divisao, "concluida": True}
+            self._gravar()
+        # Depois do manifesto: a queda entre os dois passos deixa a pasta, e a retomada completa a remoção.
+        shutil.rmtree(self.diretorio / JANELAS, ignore_errors=True)
+
+    def _arquivo_da_janela(self, inicio: str, fim: str, pagina: int) -> Path:
+        return self.diretorio / JANELAS / f"{inicio}_{fim}" / f"{self.colecao}_{pagina:04d}.json"
+
+    def pagina_da_janela(self, inicio: str, fim: str, pagina: int) -> dict | None:
+        """A página da janela recebida numa sessão anterior, ou ``None`` se falta ou não foi concluída."""
+        dados = _ler_pagina(self._arquivo_da_janela(inicio, fim, pagina))
+        return dados if dados is not None and _pagina_concluida(dados) else None
+
+    def gravar_na_janela(self, inicio: str, fim: str, pagina: int, dados: dict) -> Path:
+        """Grava a página recebida da janela e devolve o arquivo."""
+        arquivo = self._arquivo_da_janela(inicio, fim, pagina)
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        gravar_json(arquivo, dados)
+        return arquivo
 
     def observar(self, total: int) -> None:
         """Registra o total da sessão e avisa se ele mudou com páginas já gravadas."""
         anterior, self.total = self.total, total
-        _gravar_manifesto(self.diretorio, self.identidade, total)
+        self._gravar()
         if self.gravadas and anterior is not None and total != anterior:
             avisar(
                 f"O total da busca no Falcao mudou de {anterior} para {total} desde a sessão anterior. "

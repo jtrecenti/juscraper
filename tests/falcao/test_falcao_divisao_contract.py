@@ -226,17 +226,11 @@ def test_ordem_de_relevancia_explicita_divide_e_avisa(falcao):
 
 
 @responses.activate
-@pytest.mark.parametrize("extra", [{"colecao": "precedentes"}, {"checkpoint_dir": "coleta"}])
-def test_precedentes_e_checkpoint_nao_dividem(falcao, tmp_path, extra):
-    """``precedentes`` não tem data de juntada; o checkpoint segue o próprio laço, que para no teto."""
-    extra = {**extra, "ordenacao": "menos_recente"}  # a relevância avisaria da ordem
-    if "checkpoint_dir" in extra:
-        extra["checkpoint_dir"] = tmp_path / "coleta"
+def test_precedentes_nao_divide(falcao):
+    """``precedentes`` não tem data de juntada."""
     _registrar(_metades())
     with pytest.warns(UserWarning, match="teto de 20 resultados"):
-        falcao.listar_decisoes(
-            "dano moral", **_JANELA, **extra,
-        )
+        falcao.listar_decisoes("dano moral", **_JANELA, colecao="precedentes")
     assert {(c["dataInicio"], c["dataFim"]) for c in map(_consulta, urls_enviadas())} == {(_INICIO, _FIM)}
 
 
