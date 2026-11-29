@@ -17,7 +17,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 
-from juscraper.core.parse_utils import clean_html, coerce_date_columns
+from juscraper.core.parse_utils import clean_html, coerce_br_date_columns
 from juscraper.utils.cnj import CNJ_FORMATADO
 
 _BLOCK_SEP = re.compile(r'<table width="100%" class="tabela_formulario">')
@@ -153,5 +153,5 @@ def cposg_parse(raw: list[dict]) -> pd.DataFrame:
             rec["partes"] = parse_partes(partes_html) if partes_html else None
             rows.append({"id_cnj": item["id_cnj"], **rec})
     df = pd.DataFrame(rows)
-    coerce_date_columns(df, ["data_cadastramento", "data_distribuicao"], date_format="%d/%m/%Y")
+    coerce_br_date_columns(df, ["data_cadastramento", "data_distribuicao"])
     return df

@@ -4,7 +4,7 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 
 
 def _extract_field(text: str, field: str) -> str | None:
@@ -101,10 +101,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
 
-    if "data_publicacao" in df.columns:
-        df["data_publicacao"] = pd.to_datetime(
-            df["data_publicacao"], format="%d/%m/%Y", errors="coerce"
-        ).dt.date
+    coerce_br_date_columns(df, ["data_publicacao"])
 
     principais = [
         "processo", "tipo", "classe", "assunto",

@@ -6,7 +6,7 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_br_date_columns
 
 COLUNAS = [
     "processo",
@@ -72,4 +72,4 @@ def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
             if painel.find(attrs={"data-id": "numero_processo"})
         )
     df = pd.DataFrame(linhas, columns=COLUNAS)
-    return coerce_date_columns(df, _COLUNAS_DE_DATA, date_format="%d/%m/%Y")
+    return coerce_br_date_columns(df, _COLUNAS_DE_DATA)

@@ -15,7 +15,7 @@ import logging
 from datetime import date
 from typing import Any
 
-from ...core.parse_utils import html_para_texto, normalizar_texto
+from ...core.parse_utils import html_para_texto, ler_data_br, normalizar_texto
 from ...utils.pagination import contagem_json
 
 logger = logging.getLogger(__name__)
@@ -99,15 +99,12 @@ def chave_do_documento(doc: dict[str, Any]) -> str:
 
 
 def data_juntada(doc: dict[str, Any]) -> date | None:
-    """O ``dataJuntada`` (``DD/MM/AAAA``) de um documento; ``None`` sem ele ou em outro formato.
+    """O ``dataJuntada`` (``DD/MM/AAAA``, ver :func:`~juscraper.core.parse_utils.ler_data_br`) de um documento.
 
-    Os ``precedentes`` não têm data de juntada.
+    ``None`` sem ele ou fora do formato estrito. Os ``precedentes`` não têm
+    data de juntada.
     """
-    try:
-        dia, mes, ano = doc["dataJuntada"].split("/")
-        return date(int(ano), int(mes), int(dia))
-    except (AttributeError, KeyError, TypeError, ValueError):
-        return None
+    return ler_data_br(doc.get("dataJuntada")) if isinstance(doc, dict) else None
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:

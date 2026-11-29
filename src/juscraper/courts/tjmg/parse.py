@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError
-from juscraper.core.parse_utils import clean_html, coerce_date_columns, html_para_texto
+from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto
 from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
 _INTERNAL_RE = re.compile(r"(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})")
@@ -178,5 +178,5 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
         levantar_se_sem_lista(html)
         rows.extend(_parse_block(block) for block in _split_blocks(html))
     df = pd.DataFrame(rows, columns=_COLUNAS)
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
     return df
