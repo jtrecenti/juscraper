@@ -8,7 +8,12 @@ from types import SimpleNamespace
 import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts._esaj.processo import pagina_de_movimentacoes, pagina_do_processo, processos_da_busca
+from juscraper.courts._esaj.processo import (
+    codigos_dos_links,
+    pagina_de_movimentacoes,
+    pagina_do_processo,
+    processos_da_busca,
+)
 from juscraper.utils.pagination import exigir_pagina
 from tests._helpers import load_sample
 
@@ -152,9 +157,26 @@ def test_processos_da_busca_recusa_listagem_ou_modal_sem_codigo_antes_do_show_do
     """Sem o código, a página é recusada como fora do formato, e nenhum ``show.do`` sai."""
     pedidos: list = []
 
-    with pytest.raises(PaginaInesperadaError, match="sem o código de algum deles"):
+    with pytest.raises(PaginaInesperadaError, match="listou processos, mas sem o código") as erro:
         _buscar(busca, pedidos=pedidos)
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJSP", "cposg search.do")
     assert pedidos == [("search.do", None)]
+
+
+def test_codigos_dos_links_le_href_relativo_e_absoluto():
+    hrefs = [
+        "/cpopg/show.do?localPesquisa.cdLocal=346&processo.codigo=1A0001&processo.foro=346",
+        "https://esaj.tjsp.jus.br/cposg/show.do?processo.codigo=RI0002",
+    ]
+    assert codigos_dos_links(hrefs, "TJSP", "cpopg search.do") == ["1A0001", "RI0002"]
+
+
+@pytest.mark.parametrize("href", ["/cposg/show.do?processo.codigo=", "/cposg/show.do?outro=1", "#"])
+def test_codigos_dos_links_recusa_link_sem_codigo(href):
+    """O cpopg e o cposg recusam o link sem código do mesmo jeito (#846)."""
+    with pytest.raises(PaginaInesperadaError, match="sem o código") as erro:
+        codigos_dos_links(["/cposg/show.do?processo.codigo=A1", href], "TJAC", "cposg search.do", "https://x/")
+    assert (erro.value.tribunal, erro.value.etapa, erro.value.url) == ("TJAC", "cposg search.do", "https://x/")
 
 
 def test_processos_da_busca_cita_a_mensagem_do_esaj():

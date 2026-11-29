@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlparse
 
@@ -101,6 +101,43 @@ def busca_sem_informacoes(soup: BeautifulSoup) -> bool:
     return mensagem is not None and _SEM_INFORMACOES in mensagem.get_text()
 
 
+def listagem_de_processos(soup: BeautifulSoup) -> Tag | None:
+    """``#listagemDeProcessos``, o bloco da busca que lista processos; ``None`` fora dela."""
+    return soup.select_one("#listagemDeProcessos")
+
+
+def codigos_dos_links(hrefs: Iterable[str], tribunal: str, etapa: str, url: str | None = None) -> list[str]:
+    """``processo.codigo`` de cada link de ``show.do`` que a busca do eSAJ devolve.
+
+    Serve à listagem (``a.linkProcesso`` do cposg, links de ``show.do`` do
+    cpopg) e ao formulário da página do processo. O código sai sem validação:
+    quem chama o passa por :func:`~juscraper.utils.safe_path_component`.
+
+    Args:
+        hrefs: O ``href`` de cada link, absoluto ou relativo.
+        tribunal: Sigla do tribunal, para a mensagem.
+        etapa: O pedido que trouxe os links (``"cposg search.do"``).
+        url: Endereço da resposta, quando conhecido.
+
+    Raises:
+        PaginaInesperadaError: Algum link sem ``processo.codigo``. Sem ele não
+            há como abrir nem nomear o processo; a marcação do eSAJ mudou ou a
+            página não é a listagem.
+    """
+    codigos = []
+    for href in hrefs:
+        codigo = (parse_qs(urlparse(href).query).get("processo.codigo") or [""])[0]
+        if not codigo:
+            raise PaginaInesperadaError(
+                f"{tribunal} {etapa}: a busca listou processos, mas sem o código (processo.codigo) do link {href!r}.",
+                tribunal=tribunal,
+                etapa=etapa,
+                url=url,
+            )
+        codigos.append(codigo)
+    return codigos
+
+
 def processos_da_busca(
     get: Callable[..., requests.Response], url_cposg: str, cnj: str, tribunal: str
 ) -> list[tuple[str, str]] | None:
@@ -128,7 +165,7 @@ def processos_da_busca(
 
     Raises:
         PaginaInesperadaError: A busca respondeu com outra mensagem do eSAJ,
-            com modal ou listagem sem algum código, ou com uma página que não
+            com modal ou listagem sem algum código (ver :func:`codigos_dos_links`), ou com uma página que não
             é a do processo (página de erro com HTTP 200, formulário, página
             sem ``cdProcesso``, outro processo). Lida ou gravada, daria
             processo sem partes nem movimentações.
@@ -155,7 +192,7 @@ def processos_da_busca(
     soup = BeautifulSoup(resposta.text, "html.parser")
     if busca_sem_informacoes(soup):
         return None
-    codigos = _codigos_da_busca(soup)
+    codigos = _codigos_da_busca(soup, tribunal, resposta.url)
     esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
     if codigos is None and esperada.reconhece(resposta.text):
         return [_processo_aberto_pela_busca(resposta, cnj, tribunal)]
@@ -178,13 +215,15 @@ def _erro_da_busca(tribunal: str, problema: str, url: str) -> PaginaInesperadaEr
     return PaginaInesperadaError(mensagem, tribunal=tribunal, etapa=_ETAPA_DA_BUSCA, url=url)
 
 
-def _codigos_da_busca(soup: BeautifulSoup) -> list[str] | None:
-    """``processo.codigo`` da listagem ou do modal de incidentes, ``""`` onde falta; ``None`` fora dos dois."""
-    if soup.select_one("#listagemDeProcessos") is not None:
-        return [
-            (parse_qs(urlparse(str(link.get("href") or "")).query).get("processo.codigo") or [""])[0]
-            for link in soup.select("a.linkProcesso")
-        ]
+def _codigos_da_busca(soup: BeautifulSoup, tribunal: str, url: str) -> list[str] | None:
+    """Códigos da listagem ou do modal de incidentes; ``None`` fora dos dois.
+
+    O incidente sem valor sai ``""``; o link da listagem sem código levanta em
+    :func:`codigos_dos_links`.
+    """
+    if listagem_de_processos(soup) is not None:
+        hrefs = (str(link.get("href") or "") for link in soup.select("a.linkProcesso"))
+        return codigos_dos_links(hrefs, tribunal, _ETAPA_DA_BUSCA, url)
     if soup.select_one("#modalIncidentes") is not None:
         return [str(entrada.get("value") or "") for entrada in soup.select("input#processoSelecionado")]
     return None
