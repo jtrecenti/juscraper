@@ -37,7 +37,6 @@ class _Portal:
         self.ignora_datas = False
         # Como o ComunicaCNJ: a contagem para no teto, em vez de trazer o total inteiro.
         self.contagem_para_no_teto = False
-        self.confere_datas = False
 
     def buscar(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
         janela = (_data(inicio), _data(fim))
@@ -73,7 +72,7 @@ def _baixar(
         parse=lambda paginas: pd.DataFrame([item for pagina in paginas for item in pagina["itens"]]),
         sleep_time=sleep_time,
         contagem_para_no_teto=portal.contagem_para_no_teto,
-        data_do_item=(lambda item: item["data"]) if portal.confere_datas else None,
+        data_do_item=(lambda item: item["data"]) if portal.contagem_para_no_teto else None,
     )
     return baixar_dividindo_por_data(
         busca, inicio.isoformat() if inicio else None, fim.isoformat() if fim else None
@@ -333,7 +332,6 @@ def test_contagem_no_teto_sem_a_conferencia_da_soma_para_pela_data_dos_itens():
     """Sem total real, a soma não acusa o filtro ignorado; a data de um item fora da janela acusa."""
     portal = _Portal(_um_por_dia(25), teto=6)
     portal.contagem_para_no_teto = True
-    portal.confere_datas = True
     portal.ignora_datas = True
 
     with pytest.raises((ColetaParcialError, RespostaInesperadaDaDivisaoError)) as erro:
@@ -366,3 +364,13 @@ def test_item_sem_chave_nao_conta_como_repetido_entre_janelas():
     paginas = _baixar(portal)
 
     assert _ids(paginas) == [None, 5, None]
+
+
+def test_contagem_que_para_no_teto_exige_a_trava_das_datas():
+    with pytest.raises(TypeError, match="exige data_do_item"):
+        BuscaComTeto(
+            tribunal="TJXX", rotulo="data_julgamento", teto=6, por_pagina=POR_PAGINA, piso=PISO,
+            buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
+            itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame,
+            contagem_para_no_teto=True,
+        )

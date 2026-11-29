@@ -239,8 +239,8 @@ class ComunicaCNJScraper(HTTPScraper):
     def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
         """A busca de ``inp`` para a divisão por data de disponibilização (``auto_chunk``)."""
         return BuscaComTeto(
-            tribunal="ComunicaCNJ",
-            rotulo="data_disponibilizacao",
+            tribunal=_TETO.tribunal,
+            rotulo=_TETO.rotulo,
             teto=_TETO.teto,
             por_pagina=inp.itens_por_pagina,
             piso=PISO_DATA_DISPONIBILIZACAO,

@@ -88,6 +88,11 @@ class BuscaComTeto(Generic[_Pagina]):
     contagem_para_no_teto: bool = False
     data_do_item: Callable[[Any], date | None] | None = None
 
+    def __post_init__(self) -> None:
+        """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
+        if self.contagem_para_no_teto and self.data_do_item is None:
+            raise TypeError("BuscaComTeto: contagem_para_no_teto exige data_do_item.")
+
     @property
     def alcance(self) -> int:
         """Quantos resultados as páginas inteiras dentro do teto alcançam (9.990 com 30 por página).
@@ -101,7 +106,7 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def passa_do_alcance(self, total: int) -> bool:
         """Se a janela de ``total`` resultados pode ter mais do que o portal entrega, e precisa ser dividida."""
-        return total > self.alcance or (self.contagem_para_no_teto and total >= self.teto)
+        return total >= self.teto if self.contagem_para_no_teto else total > self.alcance
 
     def descrever(self, total: int) -> str:
         """``total`` para os avisos: "pelo menos 10000" quando a contagem parou no teto."""
@@ -232,12 +237,12 @@ class _Coleta(Generic[_Pagina]):
         filhas = _janelas_filhas(busca, janela, total)
         if filhas and not self.dividiu:
             self.total_da_busca = total
+            quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_para_no_teto else ("cerca de", "")
             avisar(
                 f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal só entrega os "
-                f"{busca.alcance} primeiros. Ela será dividida por {busca.rotulo} e baixada inteira, em "
-                f"{'pelo menos' if busca.contagem_para_no_teto else 'cerca de'} "
-                f"{math.ceil(total / busca.por_pagina)} requisições.{_SEM_TOTAL if busca.contagem_para_no_teto else ''}"
-                " Para baixar só até o teto, passe auto_chunk=False."
+                f"{busca.alcance} primeiros. Ela será dividida por {busca.rotulo} e baixada inteira, em {quantas} "
+                f"{math.ceil(total / busca.por_pagina)} requisições.{sem_total} Para baixar só até o teto, passe "
+                "auto_chunk=False."
             )
         # A janela vazia de uma busca dividida não tem o que devolver; a busca vazia devolve a sua página.
         if not filhas and (total or not self.dividiu):
@@ -314,9 +319,8 @@ def _janelas_filhas(busca: BuscaComTeto, janela: _Janela, total: int) -> list[_J
         return [(inicio, fim)]
     avisar(
         f"{busca.tribunal}: o dia {inicio} tem {busca.descrever(total)} resultados, e o portal só entrega os "
-        f"{busca.alcance} "
-        "primeiros de uma busca; os demais desse dia não foram baixados. Restrinja a busca por outro filtro "
-        "para alcançá-los."
+        f"{busca.alcance} primeiros de uma busca; os demais desse dia não foram baixados. Restrinja a busca por "
+        "outro filtro para alcançá-los."
     )
     return []
 
