@@ -137,7 +137,7 @@ def test_listar_comunicacoes_itens_por_pagina_acima_do_cap():
 
 
 def test_listar_comunicacoes_itens_por_pagina_zero():
-    """``itens_por_pagina < 1`` e rejeitado pelo schema (``ge=1``)."""
+    """``itens_por_pagina=0`` e rejeitado pelo schema (``ge=5``)."""
     with pytest.raises(ValidationError):
         jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",
@@ -148,9 +148,8 @@ def test_listar_comunicacoes_itens_por_pagina_zero():
 @pytest.mark.parametrize("itens", [1, 2, 3, 4])
 def test_listar_comunicacoes_itens_por_pagina_abaixo_do_minimo(itens):
     """A API serve 5 itens por pagina quando se pede de 1 a 4 (medido em
-    29/11/2026); o schema recusa antes da requisicao, com mensagem que diz o
-    minimo."""
-    with pytest.raises(ValidationError, match="pelo menos 5"):
+    29/11/2026); o schema recusa antes da requisicao."""
+    with pytest.raises(ValidationError, match="greater than or equal to 5"):
         jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",
             itens_por_pagina=itens,

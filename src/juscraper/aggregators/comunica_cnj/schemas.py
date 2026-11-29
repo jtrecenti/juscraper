@@ -9,17 +9,9 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...schemas import PaginasMixin, TamanhoPagina
-
-# Medicao ao vivo em 29/11/2026 (``texto=resolucao``, disponibilizacao em
-# 03/11/2026): com ``itensPorPagina`` de 1 a 4 a API devolve 5 itens, os mesmos
-# do pedido de 5, e pagina com 5 itens (``itensPorPagina=2&pagina=2`` trouxe
-# os itens 6 a 10, identicos a ``itensPorPagina=5&pagina=2``). Com 6, devolve
-# 6. O tamanho abaixo de 5 nunca foi atendido como pedido: a contagem de
-# paginas e o deslocamento sairiam errados, por isso o schema o recusa.
-ITENS_POR_PAGINA_MINIMO = 5
 
 
 class InputListarComunicacoesComunicaCNJ(PaginasMixin):
@@ -59,23 +51,18 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin):
     numero_processo: str | None = None
     data_disponibilizacao_inicio: str | None = None
     data_disponibilizacao_fim: str | None = None
-    itens_por_pagina: TamanhoPagina = Field(default=100, le=100)
+    # Medicao ao vivo em 29/11/2026 (``texto=resolucao``, disponibilizacao em
+    # 03/11/2026): com ``itensPorPagina`` de 1 a 4 a API devolve 5 itens, os mesmos
+    # do pedido de 5, e pagina com 5 itens (``itensPorPagina=2&pagina=2`` trouxe
+    # os itens 6 a 10, identicos a ``itensPorPagina=5&pagina=2``). Com 6, devolve
+    # 6. O tamanho abaixo de 5 nunca foi atendido como pedido: a contagem de
+    # paginas e o deslocamento sairiam errados, por isso o schema o recusa.
+    itens_por_pagina: TamanhoPagina = Field(default=100, ge=5, le=100)
 
     model_config = ConfigDict(
         extra="forbid",
         arbitrary_types_allowed=True,
     )
-
-    @field_validator("itens_por_pagina")
-    @classmethod
-    def _validar_minimo(cls, v: int) -> int:
-        if v < ITENS_POR_PAGINA_MINIMO:
-            raise ValueError(
-                f"itens_por_pagina deve ser pelo menos {ITENS_POR_PAGINA_MINIMO}: "
-                f"abaixo disso a API do ComunicaCNJ devolve {ITENS_POR_PAGINA_MINIMO} "
-                f"itens por pagina assim mesmo; recebido {v!r}."
-            )
-        return v
 
 
 class OutputListarComunicacoesComunicaCNJ(BaseModel):
