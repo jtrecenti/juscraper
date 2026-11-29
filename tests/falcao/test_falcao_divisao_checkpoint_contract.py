@@ -238,3 +238,20 @@ def test_checkpoint_dividido_na_relevancia_avisa_da_ordem_uma_vez(falcao, tmp_pa
             "dano moral", checkpoint_dir=tmp_path / "coleta", ordenacao="mais_relevante", **_JANELA,
         )
     assert len([a for a in avisos if AVISO_DE_ORDEM in str(a.message)]) == 1
+
+
+@responses.activate
+def test_so_a_requisicao_espera_o_sleep_time(falcao, tmp_path, mocker):
+    """A página lida do disco não espera: a retomada de um checkpoint grande não dorme à toa."""
+    falcao.sleep_time = 5
+    dormir = mocker.patch("juscraper.core.intervalo.time.sleep")
+    checkpoint = tmp_path / "coleta"
+    _registrar(_metades())
+    _baixar(falcao, checkpoint)
+    assert dormir.call_count == len(responses.calls) - 1  # entre as requisições, não antes da primeira
+
+    dormir.reset_mock()
+    responses.reset()  # sem backend: requisição levantaria ConnectionError
+    falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
+    assert not responses.calls
+    assert not dormir.called

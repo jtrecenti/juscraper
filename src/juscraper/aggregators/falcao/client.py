@@ -17,8 +17,7 @@ import logging
 import math
 import shutil
 import tempfile
-import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, ClassVar, cast
@@ -84,6 +83,9 @@ _MAX_RESULTADOS = 10000
 
 _FORMATO_BACKEND = "%Y-%m-%d"
 
+# A coleção sem data de juntada: não se divide por data, e a ordem por data não foi medida nela.
+_SEM_DATA_DE_JUNTADA = "precedentes"
+
 # Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.
 _ORDEM_DE_COLETA = "menos_recente"
 
@@ -124,6 +126,8 @@ class FalcaoScraper(HTTPScraper):
         # Um sessionId por instancia, reusado em todas as paginas — espelha o
         # cookie de 30 dias do frontend oficial.
         self.session_id = gerar_session_id()
+        # Toda requisição da busca passa por ele (``_buscar_pagina``): a página lida do disco não espera.
+        self._intervalo = IntervaloEntrePedidos()
         logger.info("FalcaoScraper initialized (sessionId=%s).", self.session_id)
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -441,12 +445,9 @@ class FalcaoScraper(HTTPScraper):
         """
         pasta = Path(diretorio)
         arquivos = sorted(a for a in pasta.rglob("*.json") if a.name != _checkpoint.MANIFESTO)
-        rows: list[dict] = []
-        for arquivo in arquivos:
-            colecao = arquivo.stem.rsplit("_", 1)[0]
-            data = json.loads(arquivo.read_text(encoding="utf-8"))
-            rows.extend(parse_documentos(data, colecao))
-        return tabela(rows, COLUNAS_GARANTIDAS)
+        return _tabela(
+            (json.loads(arquivo.read_text(encoding="utf-8")), arquivo.stem.rsplit("_", 1)[0]) for arquivo in arquivos
+        )
 
     # ------------------------------------------------------------------ #
     # helpers
@@ -457,8 +458,7 @@ class FalcaoScraper(HTTPScraper):
         # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
         teto = self._total_paginas(_MAX_RESULTADOS, inp.tamanho_pagina)
         recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
-        # ``precedentes`` não tem data de juntada para dividir.
-        dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != "precedentes"
+        dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != _SEM_DATA_DE_JUNTADA
         if inp.checkpoint_dir is None:
             if inp.resume:
                 raise ValueError("resume=True exige checkpoint_dir.")
@@ -567,8 +567,6 @@ class FalcaoScraper(HTTPScraper):
     ) -> None:
         """Requisita, confere e grava em ``destino`` as ``paginas``, depois da primeira da coleta."""
         for pagina in tqdm(paginas, desc=f"Falcao/{inp.colecao}", disable=not self.verbose):
-            if self.sleep_time:
-                time.sleep(self.sleep_time)
             conteudo = self._buscar_pagina(inp, pagina)
             # Antes de gravar: a página reprovada não entra no checkpoint como concluída.
             _conferir(conferencia, pagina, conteudo)
@@ -592,18 +590,16 @@ class FalcaoScraper(HTTPScraper):
         buscar: Callable[[str | None, str | None, int], dict]
         if checkpoint is None:
             self._avisar_ordem_instavel(inp)  # com checkpoint, ``_baixar`` já avisou
-            buscar, fim, sleep_time = self._buscar_gravando(inp, destino), inp.data_juntada_fim, self.sleep_time
+            buscar, fim = self._buscar_gravando(inp, destino), inp.data_juntada_fim
 
             def parse(paginas: list[dict]) -> pd.DataFrame:
                 _gravar_paginas(destino, inp.colecao, paginas)
-                return self.listar_decisoes_parse(destino)
+                return _tabela((dados, inp.colecao) for dados in paginas)
         else:
-            # A espera entre requisições fica em ``_BuscaNoCheckpoint``: a página lida do disco não espera.
-            buscar = _BuscaNoCheckpoint(self._buscar_pagina, inp, checkpoint, self.sleep_time)
-            fim, sleep_time = checkpoint.fim_da_divisao, 0
+            buscar, fim = _BuscaNoCheckpoint(self._buscar_pagina, inp, checkpoint), checkpoint.fim_da_divisao
 
             def parse(paginas: list[dict]) -> pd.DataFrame:
-                return _tabela(paginas, inp.colecao)
+                return _tabela((dados, inp.colecao) for dados in paginas)
 
         busca = BuscaComTeto(
             tribunal="Falcao",
@@ -617,7 +613,7 @@ class FalcaoScraper(HTTPScraper):
             itens=lambda dados: dados["documentos"],  # ``_buscar_pagina`` já exigiu a lista
             chave=chave_do_documento,
             parse=parse,
-            sleep_time=sleep_time,
+            sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida do disco não espera
             contagem_para_no_teto=True,
             data_do_item=data_juntada,
         )
@@ -724,9 +720,10 @@ class FalcaoScraper(HTTPScraper):
         )
 
     def _buscar_pagina(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
-        resp = self._request_with_retry(
-            "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
-        )
+        with self._intervalo.pedido(self.sleep_time):
+            resp = self._request_with_retry(
+                "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
+            )
         # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
         # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
         return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
@@ -768,9 +765,8 @@ class FalcaoScraper(HTTPScraper):
                 "o início que a busca envia quando só o limite superior é informado."
             )
         # A coleta integral e a retomável não usam a relevância, que varia (ver ``listar_decisoes``).
-        # ``precedentes`` não tem data de juntada, e a ordem por data não foi medida nela.
         integral_ou_retomavel = inp.paginas_normalizadas is None or inp.checkpoint_dir is not None
-        if inp.ordenacao is None and inp.colecao != "precedentes" and integral_ou_retomavel:
+        if inp.ordenacao is None and inp.colecao != _SEM_DATA_DE_JUNTADA and integral_ou_retomavel:
             inp = inp.model_copy(update={"ordenacao": _ORDEM_DE_COLETA})
         return inp
 
@@ -839,16 +835,10 @@ class _BuscaNoCheckpoint:
         requisitar: Callable[[InputListarDecisoesFalcao, int], dict],
         inp: InputListarDecisoesFalcao,
         checkpoint: _checkpoint.Checkpoint,
-        sleep_time: float,
     ) -> None:
         self._requisitar = requisitar
         self._inp = inp
         self._checkpoint = checkpoint
-        self._sleep_time = sleep_time
-        self._intervalo = IntervaloEntrePedidos()
-        # ``_coletar`` pode ter acabado de requisitar a página 1 da busca: a primeira requisição daqui espera.
-        with self._intervalo.pedido(0):
-            pass
         # A pasta da janela da página que a última chamada devolveu; ``None`` se a chamada falhou.
         self._janela_devolvida: Path | None = None
 
@@ -858,8 +848,7 @@ class _BuscaNoCheckpoint:
         self._janela_devolvida = None
         dados = self._checkpoint.pagina_da_janela(*chave)
         if dados is None:
-            with self._intervalo.pedido(self._sleep_time):
-                dados = self._requisitar(_janela(self._inp, inicio, fim), pagina)
+            dados = self._requisitar(_janela(self._inp, inicio, fim), pagina)
             self._checkpoint.gravar_na_janela(*chave, dados)
         self._janela_devolvida = self._checkpoint.pasta_da_janela(*chave[:2])
         return dados
@@ -883,20 +872,15 @@ def _janela(inp: InputListarDecisoesFalcao, inicio: str | None, fim: str | None)
     return cast(InputListarDecisoesFalcao, janela)
 
 
-def _tabela(paginas: list[dict], colecao: str) -> pd.DataFrame:
-    """As páginas em memória como o DataFrame de :meth:`FalcaoScraper.listar_decisoes_parse`."""
-    return tabela([linha for dados in paginas for linha in parse_documentos(dados, colecao)], COLUNAS_GARANTIDAS)
+def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
+    """O DataFrame de pares (página, coleção), com as colunas de :meth:`FalcaoScraper.listar_decisoes_parse`."""
+    return tabela([linha for dados, colecao in paginas for linha in parse_documentos(dados, colecao)],
+                  COLUNAS_GARANTIDAS)
 
 
 def _hoje() -> date:
     """A data de hoje no fuso da máquina: o fim da busca dividida sem ``data_juntada_fim``."""
     return datetime.now().astimezone().date()
-
-
-def _apagar_paginas(destino: Path, colecao: str) -> None:
-    """Apaga as páginas da coleção gravadas em ``destino``, um diretório só desta coleta."""
-    for antiga in destino.glob(f"{colecao}_*.json"):
-        antiga.unlink()
 
 
 def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
@@ -907,7 +891,7 @@ def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
     continuar a das páginas.
     """
     # ``destino`` é da coleta: saem as páginas gravadas na chegada, ainda com os repetidos entre janelas.
-    _apagar_paginas(destino, colecao)
+    _checkpoint.apagar_paginas(destino, colecao)
     largura = max(4, len(str(len(paginas))))
     for numero, dados in enumerate(paginas, start=1):
         _checkpoint.gravar_json(destino / f"{colecao}_{numero:0{largura}d}.json", dados)

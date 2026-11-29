@@ -90,26 +90,24 @@ def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> tuple[int | No
     return total, divisao
 
 
-def _tem_documentos(arquivo: Path) -> bool:
-    """A página gravada traz a lista ``documentos`` e a contagem ``quantidadeTotal``.
+def _pagina_concluida(arquivo: Path) -> dict | None:
+    """A página gravada, se traz a lista ``documentos`` e a contagem ``quantidadeTotal``; senão ``None``.
 
     Sem a contagem, a resposta foi gravada para diagnóstico e reprovada
-    (``PaginaInesperadaError``): não é página concluída.
+    (``PaginaInesperadaError``): não é página concluída. Arquivo ausente ou
+    que não é JSON também não.
     """
-    dados = _ler_pagina(arquivo)
-    return dados is not None and _pagina_concluida(dados)
-
-
-def _ler_pagina(arquivo: Path) -> dict | None:
-    """O JSON gravado, ou ``None`` se o arquivo falta ou não é JSON."""
     try:
-        return cast(dict, json.loads(arquivo.read_text(encoding="utf-8")))
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    return cast(dict, dados) if eh_pagina_de_documentos(dados) and parse_total(dados) is not None else None
 
 
-def _pagina_concluida(dados: dict) -> bool:
-    return eh_pagina_de_documentos(dados) and parse_total(dados) is not None
+def apagar_paginas(diretorio: Path, colecao: str) -> None:
+    """Apaga as páginas da coleção gravadas na raiz de ``diretorio``."""
+    for arquivo in diretorio.glob(f"{colecao}_*.json"):
+        arquivo.unlink()
 
 
 def _paginas_gravadas(diretorio: Path, colecao: str) -> set[int]:
@@ -122,7 +120,7 @@ def _paginas_gravadas(diretorio: Path, colecao: str) -> set[int]:
     gravadas = set()
     for arquivo in diretorio.glob(f"{colecao}_*.json"):
         numero = arquivo.stem.rsplit("_", 1)[1]
-        if numero.isdigit() and _tem_documentos(arquivo):
+        if numero.isdigit() and _pagina_concluida(arquivo) is not None:
             gravadas.add(int(numero))
     return gravadas
 
@@ -147,7 +145,8 @@ class Checkpoint:
         self.identidade = identidade
         self.colecao: str = identidade["colecao"]
         self.total, self.divisao = _abrir(diretorio, identidade, resume=resume)
-        self.gravadas = _paginas_gravadas(diretorio, self.colecao)
+        # As páginas da raiz de uma busca dividida não seguem a numeração da busca: não há o que pular.
+        self.gravadas = set() if self.divisao is not None else _paginas_gravadas(diretorio, self.colecao)
 
     @property
     def fim_da_divisao(self) -> str | None:
@@ -177,8 +176,7 @@ class Checkpoint:
             arquivo = self._arquivo_da_janela(inicio_da_busca, fim, 1)
             arquivo.parent.mkdir(parents=True, exist_ok=True)
             primeira.replace(arquivo)
-        for arquivo in self.diretorio.glob(f"{self.colecao}_*.json"):
-            arquivo.unlink()
+        apagar_paginas(self.diretorio, self.colecao)
         self.gravadas = set()
 
     def concluir_divisao(self) -> None:
@@ -198,8 +196,7 @@ class Checkpoint:
 
     def pagina_da_janela(self, inicio: str, fim: str, pagina: int) -> dict | None:
         """A página da janela recebida numa sessão anterior, ou ``None`` se falta ou não foi concluída."""
-        dados = _ler_pagina(self._arquivo_da_janela(inicio, fim, pagina))
-        return dados if dados is not None and _pagina_concluida(dados) else None
+        return _pagina_concluida(self._arquivo_da_janela(inicio, fim, pagina))
 
     def gravar_na_janela(self, inicio: str, fim: str, pagina: int, dados: dict) -> Path:
         """Grava a página recebida da janela e devolve o arquivo."""
