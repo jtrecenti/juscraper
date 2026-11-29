@@ -123,7 +123,8 @@ class ComunicaCNJScraper(HTTPScraper):
                 * ``data_disponibilizacao_fim`` (str | None): Fim do intervalo de
                   ``dataDisponibilizacao``. Mesmos formatos aceitos.
                 * ``itens_por_pagina`` (int): Resultados por requisição
-                  (1-100, default 100).
+                  (5-100, default 100). Abaixo de 5, a API serve 5 por
+                  página assim mesmo, e o valor é recusado.
 
         Returns:
             DataFrame com uma linha por comunicação. As colunas refletem

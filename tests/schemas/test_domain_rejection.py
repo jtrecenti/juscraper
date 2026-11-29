@@ -156,7 +156,7 @@ class TestNumericFieldRejection:
 
 # (Schema, campo, kwargs obrigatórios, valor válido) — todo campo de tamanho de
 # página tipado como ``TamanhoPagina`` ou ``InteiroSemBool`` (Falcão). O valor válido respeita o domínio
-# próprio do endpoint (DataJud: 10 a 10000; Falcão: 5 ou 10).
+# próprio do endpoint (DataJud: 10 a 10000; Falcão: 5 ou 10; ComunicaCNJ: 5 a 100).
 _TAMANHO_PAGINA_CASES = [
     (InputCJSGTJBA, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJDFT, "tamanho_pagina", {"pesquisa": "x"}, 2),
@@ -167,7 +167,7 @@ _TAMANHO_PAGINA_CASES = [
     (InputListarDecisoesSTF, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputListarDecisoesFalcao, "tamanho_pagina", {"pesquisa": "x"}, 5),
     (InputListarProcessosDataJud, "tamanho_pagina", {}, 20),
-    (InputListarComunicacoesComunicaCNJ, "itens_por_pagina", {"pesquisa": "x"}, 2),
+    (InputListarComunicacoesComunicaCNJ, "itens_por_pagina", {"pesquisa": "x"}, 5),
     (InputPesquisaPdpj, "itens_por_pagina", {}, 2),
 ]
 
