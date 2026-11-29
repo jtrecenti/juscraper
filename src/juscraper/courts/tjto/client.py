@@ -51,7 +51,8 @@ class TJTOScraper(HTTPScraper):
     def _levantar_bloqueio_waf(self, resp: requests.Response) -> None:
         """Levanta quando o AWS WAF desafia (HTTP 202 vazio) ou pede CAPTCHA (HTTP 405).
 
-        Do mesmo IP, passam cerca de 7 buscas antes do desafio. O cookie
+        Do mesmo IP, passam poucas requisições antes do desafio: cerca de 7
+        em 15/11/2026 e 4 em 29/11/2026, mesmo com 1 minuto entre elas. O cookie
         ``aws-waf-token`` obtido por um navegador não adianta: com ele, a busca
         seguinte vira CAPTCHA (prova ao vivo de 15/11/2026, também de IP
         residencial). Sem esta checagem, o 202 vazio sairia como busca sem
