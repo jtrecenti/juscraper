@@ -13,6 +13,7 @@ import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.courts.tjba.download import GRAPHQL_URL as TJBA_URL
 from juscraper.courts.tjdft.download import BASE_URL as TJDFT_URL
+from juscraper.courts.tjes.download import BASE_URL as TJES_BASE_URL
 from juscraper.courts.tjpa.download import BASE_URL as TJPA_URL
 from juscraper.courts.tjpb.download import SEARCH_URL as TJPB_URL
 from juscraper.courts.tjrn.download import BASE_URL as TJRN_URL
@@ -22,6 +23,7 @@ from tests._helpers import chamadas_para
 from tests.tjpb._helpers import add_get_classes
 
 HTML = "<html><body>Sistema indisponivel</body></html>"
+TJES_URL = f"{TJES_BASE_URL}/search"
 
 
 def _cjsg(scraper):
@@ -60,3 +62,55 @@ def test_corpo_que_nao_e_json_retenta_e_levanta_com_a_url(mocker, sigla, metodo,
 
     assert info.value.url.startswith(url)
     assert len(chamadas_para(url)) == 3
+
+
+_SEM_EXPECT_JSON = [
+    ("tjba", responses.POST, TJBA_URL, _cjsg),
+    ("tjdft", responses.POST, TJDFT_URL, _cjsg),
+    ("tjes", responses.GET, TJES_URL, _cjsg),
+    ("tjpa", responses.POST, TJPA_URL, _cjsg),
+    ("tjpb", responses.POST, TJPB_URL, _cjsg_tjpb),
+    ("tjrn", responses.POST, TJRN_URL, _cjsg),
+    ("tjro", responses.POST, TJRO_URL, _cjsg),
+    ("tjto", responses.GET, TJTO_EMENTA_URL, _ementa),
+]
+
+
+@pytest.mark.parametrize(("sigla", "metodo", "url", "chamar"), _SEM_EXPECT_JSON)
+@responses.activate
+def test_sem_expect_json_levanta_com_a_url_na_primeira(sigla, metodo, url, chamar):
+    """Com ``expect_json`` desligado, o corpo é lido por ``exigir_json``, sem ``JSONDecodeError`` cru."""
+    responses.add(metodo, url, body=HTML, status=200, content_type="text/html")
+
+    perfil = "ementa" if chamar is _ementa else "cjsg"
+    scraper = jus.scraper(sigla, politica={perfil: {"expect_json": False}})
+
+    with pytest.raises(InvalidJSONResponseError, match="Sistema indisponivel") as info:
+        chamar(scraper)
+
+    assert info.value.url.startswith(url)
+    assert len(chamadas_para(url)) == 1
+
+
+@pytest.mark.parametrize(("sigla", "metodo", "url", "chamar"), _SEM_EXPECT_JSON)
+@responses.activate
+def test_json_que_nao_e_objeto_levanta_com_a_url(sigla, metodo, url, chamar):
+    """Uma lista no lugar do objeto também é "corpo que não é o JSON esperado"."""
+    responses.add(metodo, url, json=[], status=200)
+
+    with pytest.raises(InvalidJSONResponseError) as info:
+        chamar(jus.scraper(sigla))
+
+    assert info.value.url.startswith(url)
+
+
+@pytest.mark.parametrize("corpo", [{"response": []}, {"response": {"docs": {}}}, {"response": {"docs": [1]}}])
+@responses.activate
+def test_tjto_ementa_fora_da_forma_levanta_com_a_url(corpo):
+    """O objeto sem ``response.docs`` em lista de objetos levantava ``AttributeError`` sem contexto."""
+    responses.add(responses.GET, TJTO_EMENTA_URL, json=corpo, status=200)
+
+    with pytest.raises(InvalidJSONResponseError) as info:
+        _ementa(jus.scraper("tjto"))
+
+    assert info.value.url.startswith(TJTO_EMENTA_URL)

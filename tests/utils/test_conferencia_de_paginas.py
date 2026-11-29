@@ -1,4 +1,4 @@
-"""Conferência de cada resposta antes da leitura (``utils/pagination.py``).
+"""Conferência de cada resposta antes da leitura (``utils/pagination/conferencia.py``).
 
 Regra: toda resposta é conferida como a página esperada antes de se ler algo
 dela; contagem ausente levanta; página pedida dentro do total traz ao menos

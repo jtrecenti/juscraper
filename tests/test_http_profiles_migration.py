@@ -84,7 +84,7 @@ def test_tjes_requisicao_usa_timeout_ajustado(mocker):
 
 def test_tjpe_repassa_politica_ao_cliente_cpopg(mocker):
     scraper = TJPEScraper(politica={"cpopg": {"timeout": 7}})
-    consulta = scraper._consulta()  # noqa: SLF001  # cliente delegado do metodo publico
+    consulta = scraper._consulta_publica  # noqa: SLF001  # cliente delegado do metodo publico
     response = requests.Response()
     response.status_code = 200
     request = mocker.patch.object(consulta.session, "request", return_value=response)

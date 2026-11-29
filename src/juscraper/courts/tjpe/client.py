@@ -95,6 +95,11 @@ class TJPEScraper(HTTPScraper):
             path: Pasta onde o ``cpopg`` grava as peças quando ``diretorio`` é
                 omitido; com ``None``, uma pasta temporária é criada no
                 primeiro uso.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpe = jus.scraper("tjpe")
+            >>> tjpe.set_download_path("dados/tjpe")
         """
         self._consulta_publica.set_download_path(path)
 

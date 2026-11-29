@@ -1,0 +1,155 @@
+"""Conferência de cada resposta antes da leitura: tipo da página, itens e repetição."""
+from __future__ import annotations
+
+from collections.abc import Callable, Hashable, Iterable
+from dataclasses import dataclass, field
+from typing import Any, NamedTuple, TypeVar
+
+from ...core.exceptions import PaginaInesperadaError
+
+_Resposta = TypeVar("_Resposta")
+
+
+class PaginaEsperada(NamedTuple):
+    """A página que uma etapa espera e o sinal que a reconhece, para :func:`exigir_pagina`.
+
+    Declarada uma vez no módulo do tribunal, como :class:`AvisoVazio`: o
+    reconhecimento é do tribunal, nunca de um ``if tribunal == "X"`` no
+    helper.
+
+    Attributes:
+        tribunal: Sigla do tribunal, que abre a mensagem.
+        etapa: Onde a conferência acontece (``"cjsg"``,
+            ``"passo 3: escolha do tipo"``).
+        reconhece: Diz se a resposta é a página esperada, por um sinal dela
+            (um seletor, a URL, uma chave); valor verdadeiro aceita.
+        descricao: A página esperada, para a mensagem (``"a lista de
+            resultados"``).
+        motivo: O que a resposta traz no lugar, ou o que fazer, para a
+            mensagem.
+    """
+
+    tribunal: str
+    etapa: str
+    reconhece: Callable[[Any], object]
+    descricao: str = "a página esperada"
+    motivo: str | None = None
+
+
+def exigir_pagina(
+    resposta: _Resposta, esperada: PaginaEsperada, *, pagina: int | None = None, url: str | None = None
+) -> _Resposta:
+    """Devolve ``resposta`` se ``esperada`` a reconhece; senão levanta :class:`PaginaInesperadaError`.
+
+    Toda resposta é conferida como a página esperada antes de se ler algo
+    dela: o portal responde 200 também com o formulário, a sessão expirada,
+    a manutenção ou a etapa anterior do fluxo, e o parser que lê essa página
+    não acha linha nenhuma e devolve a mesma tabela vazia de uma busca sem
+    resultados. Vale para cada etapa de um fluxo (escolha de tipo, ViewState)
+    e para a página de resultados de cada laço.
+
+    Args:
+        resposta: O que o tribunal recebeu (HTML, ``Response``, ``Tag``, JSON).
+        esperada: A página esperada e o sinal que a reconhece.
+        pagina: Página da busca, guardada no erro.
+        url: Endereço da resposta, para a mensagem e o erro (``resp.url``).
+
+    Returns:
+        A própria ``resposta``, para encadear (``html = exigir_pagina(resp.text, _LISTA)``).
+
+    Raises:
+        PaginaInesperadaError: Quando ``esperada.reconhece(resposta)`` é falso.
+    """
+    if esperada.reconhece(resposta):
+        return resposta
+    origem = f" de {url}" if url else ""
+    detalhe = f": {esperada.motivo}" if esperada.motivo else ""
+    raise PaginaInesperadaError(
+        f"{esperada.tribunal} {esperada.etapa}: a resposta{origem} não é {esperada.descricao}{detalhe}.",
+        tribunal=esperada.tribunal,
+        etapa=esperada.etapa,
+        pagina=pagina,
+        url=url,
+    )
+
+
+@dataclass
+class ConferenciaDePaginas:
+    """Confere as páginas de uma busca: de resultados, com item se estão no total, sem repetir outra.
+
+    É a conferência de :func:`baixar_paginas_pedidas`, para o raspador com
+    laço próprio: crie uma por busca, preencha o total quando o ler e chame
+    :meth:`conferir` a cada página. O laço mantém o próprio contrato de falha
+    (o ``ColetaParcialError`` com as páginas anteriores embrulha o erro daqui
+    como embrulha a falha HTTP). Exigir ao menos um item, e não a página
+    cheia, mantém válidas a última página e as tabelas que paginam em ritmos
+    diferentes.
+
+    Attributes:
+        tribunal: Sigla do tribunal, que abre a mensagem.
+        n_pags: Total de páginas da busca, quando conhecido.
+        n_resultados: Total de resultados da busca, quando conhecido. Com
+            ele, a regra vale também para a página 1 de uma busca de página
+            única: ``0`` itens só com ``n_resultados == 0``. Sem ele, a página
+            1 de uma busca de página única pode ser a busca vazia, e só
+            ``n_pags > 1`` obriga a trazer item.
+        itens: O que se conta, para a mensagem (``"documentos"``).
+    """
+
+    tribunal: str
+    n_pags: int | None = None
+    n_resultados: int | None = None
+    itens: str = "resultados"
+    _vistas: dict[frozenset[Hashable], int] = field(default_factory=dict, init=False, repr=False)
+
+    def _dentro_do_total(self, pagina: int) -> bool:
+        if self.n_pags is not None and pagina > self.n_pags:
+            return False
+        if self.n_resultados is not None:
+            return self.n_resultados > 0
+        return self.n_pags is not None and self.n_pags > 1
+
+    def conferir(
+        self, pagina: int, n_itens: int | None, *, chaves: Iterable[Hashable] = (), url: str | None = None
+    ) -> None:
+        """Levanta se a página não é de resultados, vem sem item dentro do total ou repete outra.
+
+        Args:
+            pagina: Número da página (1-based).
+            n_itens: Itens que o tribunal contou na página; ``None`` quando a
+                resposta não é página de resultados nem o aviso de busca
+                vazia, que conta ``0``.
+            chaves: Identificadores dos itens da página (número do processo,
+                id do documento). A página com o mesmo conjunto de uma já
+                conferida levanta; itens em comum, não, porque a ordem instável
+                do portal empurra item de uma página para a seguinte. ``None``
+                e ``""`` (item sem o identificador) não contam: senão, toda
+                página de itens sem id repetiria ``{None}``.
+            url: Endereço da resposta, para a mensagem.
+
+        Raises:
+            PaginaInesperadaError: ``n_itens`` é ``None``; ``n_itens`` é ``0``
+                numa página dentro do total; ou as ``chaves`` são as de uma
+                página anterior.
+        """
+        origem = f" ({url})" if url else ""
+        prefixo = f"{self.tribunal}: a página {pagina} da busca"
+        erro: dict[str, Any] = {"tribunal": self.tribunal, "etapa": "paginação", "pagina": pagina, "url": url}
+        if n_itens is None:
+            raise PaginaInesperadaError(
+                f"{prefixo} veio sem {self.itens}{origem}: a resposta não é uma página de resultados.", **erro
+            )
+        if n_itens == 0 and self._dentro_do_total(pagina):
+            dentro = (
+                f"a busca tem {self.n_resultados} resultados"
+                if self.n_resultados
+                else f"está dentro do total de {self.n_pags} páginas"
+            )
+            raise PaginaInesperadaError(
+                f"{prefixo} veio sem {self.itens}{origem}, mas deveria trazer {self.itens}, porque {dentro}.", **erro
+            )
+        conjunto = frozenset(chaves) - {None, ""}
+        if conjunto and (repetida := self._vistas.setdefault(conjunto, pagina)) != pagina:
+            raise PaginaInesperadaError(
+                f"{prefixo}{origem} repete os itens da página {repetida}; o portal ignorou o pedido de página.", **erro
+            )

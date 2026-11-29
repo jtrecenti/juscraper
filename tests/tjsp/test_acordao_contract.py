@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import pandas as pd
 import pytest
 import requests
 import responses
@@ -109,6 +110,48 @@ def test_verificar_acesso_sem_url_para_em_vez_de_pular_para_outro_acordao(tmp_pa
 
     assert erro.value.motivo == "resposta_inesperada"
     assert not list(tmp_path.rglob("*.pdf"))
+
+
+def _sem_td_na_primeira_movimentacao(html: str) -> str:
+    """A primeira linha da página (15/10/2026, sem documento) sem nenhum ``td``."""
+    soup = BeautifulSoup(html, "html.parser")
+    for celula in soup.select("tr.movimentacaoProcesso")[0].find_all("td"):
+        celula.decompose()
+    return str(soup)
+
+
+@pytest.mark.parametrize(
+    ("estragar", "mensagem"),
+    [
+        (_sem_td_na_primeira_movimentacao, "sem célula de data"),
+        (lambda html: html.replace("15/10/2026", "15/13/2026", 1), "com data fora de DD/MM/AAAA ('15/13/2026')"),
+    ],
+    ids=["sem_td", "data_malformada"],
+)
+@responses.activate
+def test_baixar_acordaos_por_processo_registra_movimentacao_fora_do_formato_e_segue(
+    tmp_path, mocker, caplog, estragar, mensagem
+):
+    """Linha da página AJAX sem data legível vira ``resposta_inesperada`` naquela linha do lote; a seguinte baixa."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do",
+        body=estragar(load_sample("tjsp", _MOVIMENTACOES.format(0))),
+        content_type="text/html;charset=UTF-8",
+        match=[responses.matchers.query_param_matcher({"cdProcesso": APELACAO})],
+    )
+    registrar_rota_acordao("tjsp", "modal_incidentes", BASE, "cposg/")
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+    cjsg = pd.DataFrame({"processo": [CNJ, CNJ], "data_julgamento": ["28/10/2026", "28/10/2026"]})
+
+    with caplog.at_level(logging.INFO, logger="juscraper._esaj.acordao"), pytest.warns(
+        UserWarning, match=f"{CNJ}: resposta_inesperada"
+    ):
+        saida = tjsp.baixar_acordaos_por_processo(cjsg)
+
+    assert saida["motivo_falha"].tolist() == ["resposta_inesperada", None]
+    assert saida["caminho_acordao"][1].endswith(f"_{EMBARGOS}_12.pdf")
+    assert f"movimentações do cdProcesso {APELACAO}: linha de movimentação {mensagem}" in caplog.text
 
 
 _MOVIMENTACOES = "acordao/modal_incidentes/movimentacoes_RI009HVDD0000_{}.html"

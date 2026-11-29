@@ -1,7 +1,7 @@
 """Andaime dos testes estruturais que leem o código de ``src/juscraper`` pela AST.
 
 Os testes que varrem o pacote (``test_notimplemented_so_em_stub.py``,
-``test_docs_interlinks.py``) precisam das mesmas duas coisas: os arquivos do
+``test_docs_interlinks.py``, ``core/test_leitura_json.py``) precisam das mesmas duas coisas: os arquivos do
 pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
 qualificado do escopo em que está.
 """

@@ -1,11 +1,34 @@
-"""Integration tests for the TJRN scraper."""
+"""Integration tests for the TJRN scraper.
+
+As buscas que os testes só leem são feitas uma vez por módulo, nas fixtures:
+a página 1 de ``"direito"`` pelo ``cjsg`` e as páginas 1 e 2 pelo
+``cjsg_download``. Cada teste com filtro ou ``paginas`` próprio faz a sua.
+"""
 
 import pandas as pd
 import pytest
 
 import juscraper as jus
-from juscraper.courts.tjrn.client import _to_tjrn_date
+from juscraper.courts.tjrn.client import TJRNScraper, _to_tjrn_date
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+
+
+@pytest.fixture(scope="module")
+def scraper() -> TJRNScraper:
+    return jus.scraper("tjrn")
+
+
+@pytest.fixture(scope="module")
+def pagina_1(scraper: TJRNScraper) -> pd.DataFrame:
+    """Primeira página de ``"direito"`` pelo ``cjsg``."""
+    return scraper.cjsg("direito", paginas=1)
+
+
+@pytest.fixture(scope="module")
+def paginas_1_e_2(scraper: TJRNScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download`` + ``cjsg_parse``."""
+    brutos = scraper.cjsg_download("direito", paginas=range(1, 3))
+    return scraper.cjsg_parse(brutos)
 
 
 @pytest.mark.integration
@@ -13,41 +36,34 @@ class TestCJSGTJRN:
     """Tests for cjsg of TJRN."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
-        self.scraper = jus.scraper("tjrn")
+    def setup(self, scraper: TJRNScraper):
+        self.scraper = scraper
 
-    def test_busca_simples(self):
+    def test_busca_simples(self, pagina_1):
         """Simple search returns results."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
+        assert isinstance(pagina_1, pd.DataFrame)
+        assert len(pagina_1) > 0
 
-    def test_colunas_esperadas(self):
+    def test_colunas_esperadas(self, pagina_1):
         """Result contains expected minimum columns, with relator and tipo_decisao filled."""
-        df = self.scraper.cjsg("direito", paginas=1)
         colunas_minimas = {"processo", "ementa", "relator", "tipo_decisao"}
-        assert colunas_minimas.issubset(set(df.columns))
-        assert df["relator"].notna().all()
-        assert set(df["tipo_decisao"]) <= {"Acórdão", "Decisão", "Sentença"}
+        assert colunas_minimas.issubset(set(pagina_1.columns))
+        assert pagina_1["relator"].notna().all()
+        assert set(pagina_1["tipo_decisao"]) <= {"Acórdão", "Decisão", "Sentença"}
 
-    def test_paginacao(self):
+    def test_paginacao(self, pagina_1, paginas_1_e_2):
         """Pagination brings results from multiple pages."""
-        df_p1 = self.scraper.cjsg("dano moral", paginas=1)
-        df_p2 = self.scraper.cjsg("dano moral", paginas=range(1, 3))
-        assert len(df_p2) > len(df_p1)
+        assert len(paginas_1_e_2) > len(pagina_1)
 
-    def test_download_e_parse(self):
-        """Download + parse produces same result as cjsg."""
-        brutos = self.scraper.cjsg_download("direito", paginas=1)
-        df = self.scraper.cjsg_parse(brutos)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
+    def test_download_e_parse(self, paginas_1_e_2):
+        """cjsg_download + cjsg_parse returns a DataFrame with results."""
+        assert isinstance(paginas_1_e_2, pd.DataFrame)
+        assert len(paginas_1_e_2) > 0
 
-    def test_paginas_int(self):
-        """paginas=2 is equivalent to range(1, 3)."""
+    def test_paginas_int(self, paginas_1_e_2):
+        """paginas=2 is equivalent to range(1, 3) (here, from cjsg_download)."""
         df_int = self.scraper.cjsg("direito", paginas=2)
-        df_range = self.scraper.cjsg("direito", paginas=range(1, 3))
-        assert len(df_int) == len(df_range)
+        assert len(df_int) == len(paginas_1_e_2)
 
     @pytest.mark.parametrize(
         ("decisoes", "pesquisa", "filtros"),
