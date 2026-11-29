@@ -23,7 +23,7 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import PaginaInesperadaError
-from ...core.parse_utils import normalizar_texto
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade, resolve_total_pages
 
 logger = logging.getLogger("juscraper._esaj.parse")
@@ -343,7 +343,17 @@ def _parse_result_row(result_row: Tag) -> dict | None:
     return data
 
 
+# Colunas da busca sem resultado, as mesmas que a página com resultados traz
+# nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
+_COLUNAS_CJSG = [
+    "processo", "cd_acordao", "cd_foro", "classe_assunto", "relator", "comarca",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "ementa",
+]
+
+
 def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
+    if not processes:
+        return pd.DataFrame(columns=_COLUNAS_CJSG)
     dataframe = pd.DataFrame(processes)
     if "ementa" not in dataframe.columns:
         return dataframe
@@ -451,9 +461,6 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
         except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
             logger.error("Erro ao processar %s: %s", file, exc)
             continue
-        if single is not None and not single.empty:
-            result.append(single)
+        result.append(single)
 
-    if not result:
-        return pd.DataFrame()
-    return pd.concat(result, ignore_index=True)
+    return juntar_tabelas(result, pd.DataFrame(columns=_COLUNAS_CJSG))

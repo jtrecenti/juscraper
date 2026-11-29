@@ -187,6 +187,11 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
     return doc
 
 
+#: Colunas que :func:`parse_documentos` garante em toda linha, as da busca sem
+#: resultado. Com resultados, entram também os campos brutos de cada coleção.
+COLUNAS_GARANTIDAS = ["processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"]
+
+
 def parse_documentos(data: dict[str, Any], colecao: str) -> list[dict[str, Any]]:
     """Extrai e normaliza a lista ``documentos`` do envelope JSON.
 
