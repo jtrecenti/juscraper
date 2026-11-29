@@ -45,7 +45,6 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -137,42 +136,41 @@ def defaults_de_contagem(codigo: str) -> list[tuple[int, str]]:
     return sorted((no.lineno, forma) for no in nos if (forma := _default_de_contagem(no)))
 
 
-def _passa(chamada: ast.Call, argumento: str) -> bool:
-    """Diz se a chamada passa ``argumento=`` com valor que não é o ``None`` literal."""
-    return any(
-        k.arg == argumento and not (isinstance(k.value, ast.Constant) and k.value.value is None)
-        for k in chamada.keywords
+def _chamadas(codigo: str, nome: str) -> list[ast.Call]:
+    """As chamadas a ``nome`` (``nome(...)`` ou ``modulo.nome(...)``) no código."""
+    return [
+        no
+        for no in ast.walk(ast.parse(codigo))
+        if isinstance(no, ast.Call) and (getattr(no.func, "id", None) or getattr(no.func, "attr", None)) == nome
+    ]
+
+
+def _argumentos(chamada: ast.Call, argumento: str) -> list[ast.expr]:
+    """Os valores passados em ``argumento=`` na chamada."""
+    return [k.value for k in chamada.keywords if k.arg == argumento]
+
+
+def _none(valor: ast.expr) -> bool:
+    return isinstance(valor, ast.Constant) and valor.value is None
+
+
+def baixar_sem_n_itens(codigo: str) -> list[int]:
+    """Linhas das chamadas a ``baixar_paginas_pedidas`` sem ``n_itens=`` (ou com o ``None`` literal)."""
+    return sorted(
+        chamada.lineno
+        for chamada in _chamadas(codigo, "baixar_paginas_pedidas")
+        if all(_none(valor) for valor in _argumentos(chamada, "n_itens"))  # ausente também
     )
-
-
-def baixar_sem(argumento: str) -> Callable[[str], list[int]]:
-    """Regra que lista as linhas das chamadas a ``baixar_paginas_pedidas`` sem ``argumento=`` (ou com ``None``)."""
-
-    def regra(codigo: str) -> list[int]:
-        linhas = []
-        for no in ast.walk(ast.parse(codigo)):
-            if not isinstance(no, ast.Call):
-                continue
-            nome = getattr(no.func, "id", None) or getattr(no.func, "attr", None)
-            if nome == "baixar_paginas_pedidas" and not _passa(no, argumento):
-                linhas.append(no.lineno)
-        return sorted(linhas)
-
-    return regra
 
 
 def contagem_sem_resultados(codigo: str) -> list[int]:
     """Linhas das chamadas a ``Contagem`` com ``n_resultados=None`` literal."""
     return sorted(
-        no.lineno
-        for no in ast.walk(ast.parse(codigo))
-        if isinstance(no, ast.Call)
-        and (getattr(no.func, "id", None) or getattr(no.func, "attr", None)) == "Contagem"
-        and any(
-            k.arg == "n_resultados" and isinstance(k.value, ast.Constant) and k.value.value is None
-            for k in no.keywords
-        )
+        chamada.lineno
+        for chamada in _chamadas(codigo, "Contagem")
+        if any(_none(valor) for valor in _argumentos(chamada, "n_resultados"))
     )
+
 
 def _achados(regra) -> dict[str, list]:
     achados = {}
@@ -204,7 +202,7 @@ def test_contagem_sem_default():
 
 
 def test_baixar_paginas_pedidas_com_n_itens():
-    divergencias = _divergencias(_achados(baixar_sem("n_itens")), EXCECOES_N_ITENS)
+    divergencias = _divergencias(_achados(baixar_sem_n_itens), EXCECOES_N_ITENS)
     assert not divergencias, (
         "baixar_paginas_pedidas sem n_itens=: passe n_itens (itens da página; None para página que não "
         "é de resultados) e, com identificador por item, chaves=. Arquivo corrigido sai de "
@@ -266,12 +264,5 @@ def test_defaults_de_contagem(codigo, esperado):
         ("def baixar_paginas_pedidas(p, b, c):\n    pass\n", []),
     ],
 )
-def test_baixar_sem(codigo, esperado):
-    assert baixar_sem("n_itens")(codigo) == esperado
-
-
-@pytest.mark.parametrize(
-    ("argumento", "esperado"), [("n_itens", []), ("chaves", [1])]
-)
-def test_baixar_sem_ve_so_o_argumento_pedido(argumento, esperado):
-    assert baixar_sem(argumento)("baixar_paginas_pedidas(p, b, c, tribunal='X', n_itens=n)\n") == esperado
+def test_baixar_sem_n_itens(codigo, esperado):
+    assert baixar_sem_n_itens(codigo) == esperado

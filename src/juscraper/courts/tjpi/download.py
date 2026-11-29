@@ -120,32 +120,29 @@ def _last_page_links(soup: BeautifulSoup) -> set[int]:
     return totais
 
 
-def _total_de_jurisprudencias(html: str | BeautifulSoup) -> int | None:
-    """A contagem "Exibindo ... jurisprudência(s)"; ``0`` no aviso de busca vazia e ``None`` sem os dois."""
-    return extract_count_with_cascade(
-        html,
-        css_selectors=_COUNT_SELECTORS,
-        regex_patterns=_COUNT_PATTERNS,
-        aviso_vazio=_AVISO_VAZIO,
-        fallback_html=True,
-    )
-
-
 def _contagem(html: str) -> Contagem:
     """Extrai os totais de jurisprudências e de páginas de uma página de resultados, num parse só.
 
     O total sai da contagem "de um total de N jurisprudência(s)" dividida por
     ``RESULTS_PER_PAGE``, e os links ``»`` da página são conferidos contra ele
     por :func:`~juscraper.utils.pagination.resolve_total_pages`. Toda página de
-    resultados traz a contagem; ``cjsg_download_manager`` a lê na menor página pedida.
+    resultados traz a contagem, e a busca vazia traz o aviso, que conta ``0``;
+    ``cjsg_download_manager`` a lê na menor página pedida.
 
     Raises:
         ValueError: Nos casos de :func:`~juscraper.utils.pagination.resolve_total_pages`
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
     soup = BeautifulSoup(html, "html.parser")
+    n_jurisprudencias = extract_count_with_cascade(
+        soup,
+        css_selectors=_COUNT_SELECTORS,
+        regex_patterns=_COUNT_PATTERNS,
+        aviso_vazio=_AVISO_VAZIO,
+        fallback_html=True,
+    )
     return contagem_pelos_resultados(
-        _total_de_jurisprudencias(soup),
+        n_jurisprudencias,
         resultados_por_pagina=RESULTS_PER_PAGE,
         totais_links=_last_page_links(soup),
         tribunal="TJPI",
