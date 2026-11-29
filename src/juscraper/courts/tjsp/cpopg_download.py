@@ -6,12 +6,13 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import urljoin
 
 import requests
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup
 from tqdm import tqdm
 
+from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, avisar_falhas
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
@@ -19,7 +20,7 @@ from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, gravar_pdf, pdf_pela_pasta
 from .._esaj.prazos import TENTATIVAS as _TENTATIVAS
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
-from .._esaj.processo import busca_sem_informacoes, pagina_do_processo
+from .._esaj.processo import busca_sem_informacoes, codigos_dos_links, listagem_de_processos, pagina_do_processo
 from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
 
 logger = logging.getLogger('juscraper.cpopg_download')
@@ -27,6 +28,10 @@ logger = logging.getLogger('juscraper.cpopg_download')
 
 class _InvalidProcessCodeError(ValueError):
     """Erro de validação de identificador recebido do CPOPG."""
+
+
+class _LinkSemCodigoError(PaginaInesperadaError):
+    """Link da busca sem ``processo.codigo``; como o código inválido, não muda com nova tentativa."""
 
 
 # Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas em
@@ -50,12 +55,6 @@ def _verificar_bloqueio(texto: str) -> None:
         raise _ConsultaBloqueadaError(
             "e-SAJ bloqueou a busca por consultas simultâneas; aumente o sleep_time."
         )
-
-
-def listagem_de_processos(soup: BeautifulSoup) -> Tag | None:
-    """Contêiner da busca que lista processos; ``None`` quando a busca já é a página do processo."""
-    lista: Tag | None = soup.find('div', {'id': 'listagemDeProcessos'})
-    return lista
 
 
 # A página do processo traz o bloco de movimentações vazio e um botão "Exibir
@@ -284,16 +283,16 @@ def cpopg_download_html_single(
                     "fornecido para extrair links do HTML."
                 )
             links = get_links_callback(r)
-            codigos_processo = _extrair_codigos_processo(links)
+            codigos_processo = _extrair_codigos_processo(links, id_clean, r.url)
             _salvar_resultados_html(
                 r, links, id_clean, path, session, u_base, codigos_processo,
                 baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
             )
             break
-        except _InvalidProcessCodeError:
-            # O código inválido veio da resposta do tribunal e não muda com
-            # nova tentativa; sai antes do except genérico, que capturaria o
-            # ValueError e repetiria a busca quatro vezes à toa.
+        except (_InvalidProcessCodeError, _LinkSemCodigoError):
+            # O código inválido ou ausente veio da resposta do tribunal e não
+            # muda com nova tentativa; sai antes do except genérico, que
+            # capturaria o ValueError e repetiria a busca quatro vezes à toa.
             raise
         except _ConsultaBloqueadaError as e:
             ultimo_erro = e
@@ -341,20 +340,21 @@ def _ja_baixado(path: str, baixar_movimentacoes, download_pecas) -> bool:
     return bool(salvos) and not _incompleto(salvos, baixar_movimentacoes, download_pecas)
 
 
-def _extrair_codigos_processo(links: list[str]) -> list[str]:
-    """Extrai e valida códigos para uso nos nomes dos arquivos."""
-    codigos_processo = []
-    for link in links:
-        parametros = parse_qs(urlparse(link).query)
-        codigos = parametros.get('processo.codigo', [])
-        if not codigos:
-            raise RuntimeError(f"Link sem 'processo.codigo': {link}")
-        try:
-            codigo_seguro = safe_path_component(codigos[0], field="processo.codigo")
-        except ValueError as exc:
-            raise _InvalidProcessCodeError(str(exc)) from exc
-        codigos_processo.append(codigo_seguro)
-    return codigos_processo
+def _extrair_codigos_processo(links: list[str], id_clean: str, url: str) -> list[str]:
+    """Extrai e valida códigos para uso nos nomes dos arquivos.
+
+    O link sem código levanta ``PaginaInesperadaError`` (:func:`codigos_dos_links`),
+    como no cposg, e o código impróprio para nome de arquivo, ``ValueError``.
+    Nenhum dos dois repete a busca.
+    """
+    try:
+        codigos = codigos_dos_links(links, id_clean, "TJSP", "cpopg search.do", url)
+    except PaginaInesperadaError as exc:
+        raise _LinkSemCodigoError(str(exc), tribunal=exc.tribunal, etapa=exc.etapa, url=exc.url) from exc
+    try:
+        return [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
+    except ValueError as exc:
+        raise _InvalidProcessCodeError(str(exc)) from exc
 
 
 def _salvar_resultados_html(
