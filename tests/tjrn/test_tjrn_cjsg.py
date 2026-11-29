@@ -9,29 +9,29 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
-from juscraper.courts.tjrn.client import _to_tjrn_date
+from juscraper.courts.tjrn.client import TJRNScraper, _to_tjrn_date
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 
 
 @pytest.fixture(scope="module")
-def scraper():
+def scraper() -> TJRNScraper:
     return jus.scraper("tjrn")
 
 
 @pytest.fixture(scope="module")
-def pagina_1(scraper):
+def pagina_1(scraper: TJRNScraper) -> pd.DataFrame:
     """Primeira página de ``"direito"`` pelo ``cjsg``."""
     return scraper.cjsg("direito", paginas=1)
 
 
 @pytest.fixture(scope="module")
-def brutos(scraper):
+def brutos(scraper: TJRNScraper):
     """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download``."""
     return scraper.cjsg_download("direito", paginas=range(1, 3))
 
 
 @pytest.fixture(scope="module")
-def paginas_1_e_2(scraper, brutos):
+def paginas_1_e_2(scraper: TJRNScraper, brutos) -> pd.DataFrame:
     return scraper.cjsg_parse(brutos)
 
 
@@ -40,7 +40,7 @@ class TestCJSGTJRN:
     """Tests for cjsg of TJRN."""
 
     @pytest.fixture(autouse=True)
-    def setup(self, scraper):
+    def setup(self, scraper: TJRNScraper):
         self.scraper = scraper
 
     def test_busca_simples(self, pagina_1):
@@ -65,7 +65,7 @@ class TestCJSGTJRN:
         assert len(paginas_1_e_2) > 0
 
     def test_paginas_int(self, paginas_1_e_2):
-        """paginas=2 is equivalent to range(1, 3)."""
+        """paginas=2 is equivalent to range(1, 3) (here, from cjsg_download)."""
         df_int = self.scraper.cjsg("direito", paginas=2)
         assert len(df_int) == len(paginas_1_e_2)
 

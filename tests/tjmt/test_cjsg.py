@@ -11,24 +11,24 @@ from juscraper.courts.tjmt.client import TJMTScraper
 
 
 @pytest.fixture(scope="module")
-def scraper():
+def scraper() -> TJMTScraper:
     return TJMTScraper()
 
 
 @pytest.fixture(scope="module")
-def pagina_1(scraper):
+def pagina_1(scraper: TJMTScraper) -> pd.DataFrame:
     """Primeira página de ``"direito"`` pelo ``cjsg``."""
     return scraper.cjsg("direito", paginas=1)
 
 
 @pytest.fixture(scope="module")
-def brutos(scraper):
+def brutos(scraper: TJMTScraper):
     """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download``."""
     return scraper.cjsg_download("direito", paginas=range(1, 3))
 
 
 @pytest.fixture(scope="module")
-def paginas_1_e_2(scraper, brutos):
+def paginas_1_e_2(scraper: TJMTScraper, brutos) -> pd.DataFrame:
     return scraper.cjsg_parse(brutos)
 
 
@@ -58,7 +58,7 @@ def test_cjsg_paginacao(pagina_1, paginas_1_e_2):
 
 
 @pytest.mark.integration
-def test_cjsg_paginas_int(scraper, paginas_1_e_2):
+def test_cjsg_paginas_int(scraper: TJMTScraper, paginas_1_e_2):
     df_int = scraper.cjsg("direito", paginas=2)
     assert len(df_int) == len(paginas_1_e_2)
 

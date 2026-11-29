@@ -8,27 +8,28 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.courts.tjpa.client import TJPAScraper
 
 
 @pytest.fixture(scope="module")
-def scraper():
+def scraper() -> TJPAScraper:
     return jus.scraper("tjpa")
 
 
 @pytest.fixture(scope="module")
-def pagina_1(scraper):
+def pagina_1(scraper: TJPAScraper) -> pd.DataFrame:
     """Primeira página de ``"direito"`` pelo ``cjsg``."""
     return scraper.cjsg("direito", paginas=1)
 
 
 @pytest.fixture(scope="module")
-def brutos(scraper):
+def brutos(scraper: TJPAScraper):
     """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download``."""
     return scraper.cjsg_download("direito", paginas=range(1, 3))
 
 
 @pytest.fixture(scope="module")
-def paginas_1_e_2(scraper, brutos):
+def paginas_1_e_2(scraper: TJPAScraper, brutos) -> pd.DataFrame:
     return scraper.cjsg_parse(brutos)
 
 
@@ -50,7 +51,7 @@ class TestCJSGTJPA:
         """Pagination brings results from multiple pages."""
         assert len(paginas_1_e_2) > len(pagina_1)
 
-    def test_filtro_data(self, scraper):
+    def test_filtro_data(self, scraper: TJPAScraper):
         """Date filter works."""
         df = scraper.cjsg(
             "direito",
@@ -66,7 +67,7 @@ class TestCJSGTJPA:
         assert isinstance(paginas_1_e_2, pd.DataFrame)
         assert len(paginas_1_e_2) > 0
 
-    def test_paginas_int(self, scraper, paginas_1_e_2):
-        """paginas=2 is equivalent to range(1, 3)."""
+    def test_paginas_int(self, scraper: TJPAScraper, paginas_1_e_2):
+        """paginas=2 is equivalent to range(1, 3) (here, from cjsg_download)."""
         df_int = scraper.cjsg("direito", paginas=2)
         assert len(df_int) == len(paginas_1_e_2)
