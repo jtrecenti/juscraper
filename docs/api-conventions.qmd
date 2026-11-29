@@ -101,8 +101,8 @@ requested pages and stop silently at the end of the results.
 Portals that serve only the first results of a search (10,000 in TJBA, TJMT,
 TJPB, TJRO and Falcão) raise `ValueError` before any request when a requested
 page is beyond that cap. With `paginas=None`, the download stops at the cap with
-a `UserWarning`, except where `auto_chunk` splits the search by date (TJBA, TJRO
-and ComunicaCNJ, see "Result caps" below). ComunicaCNJ and Falcão also stop
+a `UserWarning`, except where `auto_chunk` splits the search by date (TJBA, TJMT,
+TJPB, TJRO and ComunicaCNJ, see "Result caps" below). ComunicaCNJ and Falcão also stop
 their count at 10,000, so a count of 10,000 does not tell the real total. When
 the count reaches it and the search is not split, both emit the same
 `UserWarning`, suggesting a split by date: with `paginas=None` and, in
@@ -479,16 +479,19 @@ semantics for `paginas` are ambiguous (each window? aggregated budget?)
 and the design prefers to fail explicitly. For short intervals where
 chunking is a no-op, `paginas` works as usual.
 
-### Result caps (TJBA, TJRO, ComunicaCNJ)
+### Result caps (TJBA, TJMT, TJPB, TJRO, ComunicaCNJ)
 
-The `cjsg` of TJBA and TJRO has a different limit: the portal reports the
-full total of a search but only serves its first 10,000 results.
+The `cjsg` of TJBA, TJMT, TJPB and TJRO has a different limit: the portal
+reports the full total of a search but only serves its first 10,000 results.
 ComunicaCNJ `listar_comunicacoes` stops its count at 10,000, so a window whose
 count reaches 10,000 may hold more and is split as well. With
 `paginas=None` and `auto_chunk=True` (default), a search above that cap is
-split by date (publication date in TJBA, judgment date in TJRO, availability
-date in ComunicaCNJ) and every
-window is downloaded. The split follows the count the portal reports: a
+split by date (publication date in TJBA and TJMT, judgment date in TJRO,
+availability date in ComunicaCNJ) and every window is downloaded. In TJPB the
+split follows the date the backend filters in `data_julgamento_*`, an
+internal release date rather than the `dt_ementa` of each row, so a window can
+return rows whose `data_julgamento` falls outside it; `cjsg` still applies its
+local filter on `data_julgamento` when the caller passes dates. The split follows the count the portal reports: a
 window above the cap is halved until each part fits, so no window size has
 to be guessed. A search that fits the cap is sent exactly as before.
 
@@ -507,23 +510,25 @@ What to expect from a split search:
   minimum number of requests, and a broad term (one with 10,000 or more
   results per day) can take a very long collection. Pass `auto_chunk=False`
   to keep the first 10,000 results.
-- A search without dates is split from 01/01/1990 (TJRO), 01/02/1980
-  (TJBA) or 01/01/2000 (ComunicaCNJ) to today. Records without
-  the filter date, or dated outside that range, fall in no window: when the
-  windows add up to less than the total the portal first reported, a
-  `UserWarning` at the end gives both numbers.
+- A search without dates is split from 01/01/1990 (TJMT and TJRO),
+  01/02/1980 (TJBA), 01/01/2014 (TJPB) or 01/01/2000 (ComunicaCNJ) to today.
+  Records without the filter date, or dated outside that range, fall in no
+  window: when the windows add up to less than the total the portal first
+  reported, a `UserWarning` at the end gives both numbers. In TJMT, older
+  monocratic decisions come without a publication date (the API reports
+  0001-01-01) and are left out this way.
 - A single day above the cap cannot be split: its first 10,000 results are
   returned, with a `UserWarning`.
 - A row the portal returns in two different windows is kept once (by
-  document id in TJRO; by `hash`, case number, publication date and court
+  document id in TJMT, TJPB and TJRO; by `hash`, case number, publication date and court
   body in TJBA, where `hash` alone repeats across distinct rows). Repetitions
   inside one window are kept as the portal sends them.
 - The portal keeps indexing during a long collection, so the number of rows
   can exceed the total the first page reported.
 - It is slow and held in memory: one request per second, 10 results per page
   in TJRO (10,000 results take about 17 minutes; "dano moral", with more than
-  120,000, takes hours). In TJBA, `tamanho_pagina` reduces the number of
-  requests. Narrow the search by date when you do not need everything: a
+  120,000, takes hours). In TJBA and TJMT, `tamanho_pagina` reduces the
+  number of requests. Narrow the search by date when you do not need everything: a
   TJBA decision takes about 35 KB of memory with its full text (measured on
   1,299 decisions), so a search with a million results does not fit in RAM.
 - If a request fails after the split, the collection stops and raises

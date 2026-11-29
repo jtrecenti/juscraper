@@ -101,6 +101,7 @@ class TJPBScraper(HTTPScraper):
         id_relator: str | None = None,
         id_origem: IdOrigem = "8,2",
         decisoes: bool = False,
+        auto_chunk: bool = True,
         **kwargs,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPB.
@@ -111,8 +112,8 @@ class TJPBScraper(HTTPScraper):
                 todas. Default ``None``. O portal só entrega os 10.000
                 primeiros resultados de uma busca (1000 páginas): página
                 pedida além da 1000 levanta ``ValueError`` antes de qualquer
-                requisição, e ``None`` numa busca maior baixa as 1000
-                primeiras e emite ``UserWarning``.
+                requisição, e ``None`` numa busca maior divide a busca por
+                data (ver ``auto_chunk``).
             numero_processo: Número CNJ do processo. Aceita o alias
                 deprecado ``nr_processo``.
             id_classe: ID da classe judicial. Aceita o alias deprecado
@@ -122,13 +123,27 @@ class TJPBScraper(HTTPScraper):
             id_origem: Filtro de origem. ``"8,2"`` para todos (default),
                 ``"8"`` para Turmas Recursais, ``"2"`` para Tribunal Pleno/Câmaras.
             decisoes: Se ``True``, inclui decisões monocráticas.
+            auto_chunk: Default ``True``. Com ``paginas=None``, a busca
+                com mais de 10.000 resultados é dividida em janelas da data
+                que o backend filtra em ``data_julgamento_*`` (a de
+                disponibilização, ver abaixo), que cabem no teto do portal,
+                da mais recente para a mais antiga, e todas são baixadas: a
+                ordem por relevância vale dentro de cada janela, não entre
+                elas, e a soma pode diferir do total inicial, porque o portal
+                segue indexando. A primeira divisão emite ``UserWarning`` com
+                o total e o número aproximado de requisições (~1 s cada, 10
+                resultados por página). A busca sem data é dividida de
+                01/01/2014 até hoje. O dia que sozinho passa do teto vem até
+                o teto, com ``UserWarning``. Com ``False``, ``None`` baixa as
+                1000 primeiras páginas e emite ``UserWarning``. Sem efeito
+                com ``paginas`` explícito.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPB`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/YYYY``, ``DD-MM-YYYY``,
                   ``YYYY-MM-DD``, ``YYYY/MM/DD``, ``date`` ou ``datetime``. Convertido para
-                  ``YYYY-MM-DD`` antes do envio ao backend. O backend filtra
+                  ``DD/MM/YYYY`` antes do envio ao backend. O backend filtra
                   por uma data interna de disponibilização (não por
                   ``dt_ementa``); o cliente aplica um post-filter local sobre
                   ``data_julgamento`` para garantir que a janela pedida bate
@@ -150,8 +165,10 @@ class TJPBScraper(HTTPScraper):
                 simultaneamente.
             ValidationError: Quando um filtro tem formato inválido.
             ColetaParcialError: Quando uma página falha depois de outra pedida
-                já baixada; ``resultado`` traz as anteriores, com o mesmo
-                pós-filtro de ``data_julgamento``.
+                já baixada, ou uma requisição falha depois de a busca ter sido
+                dividida por data; ``resultado`` traz o que foi baixado, com o
+                mesmo pós-filtro de ``data_julgamento``, e a mensagem diz as
+                páginas ou o intervalo que falta.
 
         Returns:
             DataFrame com as decisões.
@@ -187,6 +204,7 @@ class TJPBScraper(HTTPScraper):
                 id_relator=id_relator,
                 id_origem=id_origem,
                 decisoes=decisoes,
+                auto_chunk=auto_chunk,
                 **kwargs,
             )
         except ColetaParcialError as exc:
@@ -204,6 +222,7 @@ class TJPBScraper(HTTPScraper):
         id_relator: str | None = None,
         id_origem: IdOrigem = "8,2",
         decisoes: bool = False,
+        auto_chunk: bool = True,
         **kwargs,
     ) -> list:
         """Baixa as respostas JSON brutas da busca de jurisprudência do TJPB.
@@ -233,12 +252,14 @@ class TJPBScraper(HTTPScraper):
             id_relator=id_relator,
             id_origem=id_origem,
             decisoes=decisoes,
+            auto_chunk=auto_chunk,
         )
         return cjsg_download_manager(
             pesquisa=inp.pesquisa,
             paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
+            auto_chunk=inp.auto_chunk,
             nr_processo=inp.numero_processo or "",
             id_classe=inp.id_classe or "",
             id_orgao_julgador=inp.id_orgao_julgador or "",

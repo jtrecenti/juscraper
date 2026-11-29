@@ -71,6 +71,7 @@ class TJMTScraper(HTTPScraper):
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
+        auto_chunk: bool = True,
         **kwargs,
     ) -> list:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
@@ -101,6 +102,7 @@ class TJMTScraper(HTTPScraper):
             classe=classe,
             thesaurus=thesaurus,
             tamanho_pagina=tamanho_pagina,
+            auto_chunk=auto_chunk,
         )
         return cjsg_download(
             pesquisa=inp.pesquisa,
@@ -118,6 +120,7 @@ class TJMTScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             session=self.session,
             api_config_provider=self._get_cached_api_config,
+            auto_chunk=inp.auto_chunk,
         )
 
     def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
@@ -150,6 +153,7 @@ class TJMTScraper(HTTPScraper):
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
+        auto_chunk: bool = True,
         **kwargs,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
@@ -162,13 +166,15 @@ class TJMTScraper(HTTPScraper):
         persistir, propaga ``requests.HTTPError`` ou ``RetryExhaustedError``.
 
         A API devolve no máximo os 10.000 primeiros resultados de uma
-        consulta; páginas além desse teto respondem HTTP 500.
+        consulta; páginas além desse teto respondem HTTP 500. Com
+        ``paginas=None``, a busca maior é dividida por data de publicação e
+        vem inteira (ver ``auto_chunk``).
 
         Args:
             pesquisa: Termo livre buscado no documento.
             paginas: Páginas 1-based; ``None``
-                baixa todas, até o teto de 10.000 resultados. Página pedida
-                além do teto levanta ``ValueError``.
+                baixa todas (ver ``auto_chunk``). Página pedida além do teto
+                de 10.000 resultados levanta ``ValueError``.
             tipo_consulta: ``"Acordao"`` (default) ou
                 ``"DecisaoMonocratica"``.
             relator: Nome do relator. A API casa só o nome
@@ -212,6 +218,21 @@ class TJMTScraper(HTTPScraper):
                 e chega à API com a vírgula trocada por U+FF0C, a forma que
                 filtrou essas classes em 16/11/2026. Lista sem nomes levanta
                 ``ValueError``. ``None`` não filtra.
+            auto_chunk: Default ``True``. Com ``paginas=None``, a busca
+                com mais de 10.000 resultados é dividida em janelas de data de
+                publicação que cabem no teto da API, da mais recente para a
+                mais antiga, e todas são baixadas: a ordem por relevância vale
+                dentro de cada janela, não entre elas, e a soma pode diferir
+                do total inicial, porque o portal segue indexando. A primeira
+                divisão emite ``UserWarning`` com o total e o número
+                aproximado de requisições (~1 s cada, ``tamanho_pagina``
+                resultados por página). A busca sem data é dividida de
+                01/01/1990 até hoje; a decisão monocrática sem data de
+                publicação fica de fora, e um ``UserWarning`` ao fim diz
+                quantos resultados as janelas não alcançaram. O dia que
+                sozinho passa do teto vem até o teto, com ``UserWarning``.
+                Com ``False``, ``None`` baixa até o teto e emite
+                ``UserWarning``. Sem efeito com ``paginas`` explícito.
             **kwargs: Só os aliases deprecados abaixo. Qualquer outro nome,
                 inclusive ``data_julgamento_inicio``/``data_julgamento_fim``,
                 que a API não filtra, levanta ``TypeError``.
@@ -240,12 +261,16 @@ class TJMTScraper(HTTPScraper):
                 encontrada ou aponta para outra API.
             TJMTResponseError: A API respondeu com erro ou num formato
                 inesperado.
+            ColetaParcialError: Quando uma requisição falha depois de a busca
+                ter sido dividida por data. ``.resultado`` traz o DataFrame
+                do que foi baixado, também em ``cjsg_download``, e a mensagem
+                diz o intervalo que falta.
 
         Avisos:
             ``UserWarning``: com ``paginas=None``, quando a consulta tem mais
-            de 10.000 resultados; baixa só os que cabem no teto, e a
-            mensagem traz o total de páginas da busca e quantas a API
-            entrega. Também quando só um dos
+            de 10.000 resultados: na primeira divisão por data ou, com
+            ``auto_chunk=False``, ao parar no teto, com o total de páginas
+            da busca e quantas a API entrega. Também quando só um dos
             lados do intervalo de publicação é informado.
 
         Returns:
@@ -284,6 +309,7 @@ class TJMTScraper(HTTPScraper):
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
             classe=classe,
+            auto_chunk=auto_chunk,
             **kwargs,
         )
         return self.cjsg_parse(brutos, tipo_consulta=tipo_consulta)

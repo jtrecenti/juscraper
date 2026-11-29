@@ -95,6 +95,10 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 - `cjsg` e `cjsg_download`: com `paginas=None`, a busca com mais de 10.000 resultados, o teto que o portal entrega, passa a vir inteira. Antes, vinham os 10.000 primeiros e um `UserWarning`. A busca é dividida em janelas de data (publicação no TJBA, julgamento no TJRO) pela contagem que o portal informa: a janela acima do teto é partida ao meio até caber, e todas são baixadas, da mais recente para a mais antiga. A ordem do portal vale dentro de cada janela, não entre elas, e a coleta pode demorar (10.000 resultados do TJRO levam cerca de 17 minutos). A primeira divisão emite um `UserWarning` com o total e o número aproximado de requisições. A busca sem data é dividida de 01/01/1990 (TJRO) ou 01/02/1980 (TJBA) até hoje; se as janelas somarem menos que o total que o portal informou (registro sem a data do filtro ou fora desse intervalo), um `UserWarning` ao fim diz os dois números. O dia que sozinho passa do teto vem até o teto, com `UserWarning`. A linha que o portal devolve em duas janelas sai uma vez só. Se uma requisição falha depois da divisão, a coleta para e levanta `ColetaParcialError`, com o DataFrame do que foi baixado em `.resultado` e, na mensagem, o intervalo que falta. O novo parâmetro `auto_chunk=False` mantém o comportamento anterior. `paginas` explícito não muda. Detalhes em "Result caps (TJBA, TJRO)" das [convenções da API](https://jtrecenti.github.io/juscraper/api-conventions.html).
 
+#### TJMT e TJPB
+
+- `cjsg` e `cjsg_download`: com `paginas=None`, a busca com mais de 10.000 resultados, o teto que o portal entrega, passa a vir inteira, como no TJBA e no TJRO. Antes, vinham os 10.000 primeiros e um `UserWarning`. A busca é dividida em janelas de data pela contagem que o portal informa: de publicação no TJMT e, no TJPB, a data que o backend filtra em `data_julgamento_*` (uma data interna de disponibilização, não a `data_julgamento` de cada linha). A busca sem data é dividida de 01/01/1990 (TJMT) ou 01/01/2014 (TJPB) até hoje; no TJMT, a decisão monocrática antiga sem data de publicação fica fora das janelas, e o `UserWarning` ao fim diz quantos resultados elas não alcançaram. A configuração da API do TJMT e o token do TJPB são lidos uma vez por busca, não por janela. O resto segue o TJBA e o TJRO: aviso na primeira divisão, a linha repetida entre janelas sai uma vez só, e a falha depois da divisão levanta `ColetaParcialError` com o que foi baixado. O novo parâmetro `auto_chunk=False` mantém o comportamento anterior. `paginas` explícito não muda. Detalhes em "Result caps" das [convenções da API](https://jtrecenti.github.io/juscraper/api-conventions.html).
+
 #### TJSP
 
 - **BREAKING:** `cjpg`, `cpopg` e `cposg`: o processo ou a página que falha no download ou na leitura deixa de sumir do resultado com registro só no log (ou num `print`, no `cpopg_parse`). Antes, um DataFrame com 980 de 1000 processos não se distinguia de uma busca que trouxe 980; só havia erro quando todas as unidades falhavam (#460).
@@ -392,6 +396,10 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 #### TJMT
 
 - `cjsg`: volta a funcionar na API atual do portal de jurisprudência; toda busca falhava com `JSONDecodeError`, porque a API antiga deixou de responder JSON (#434). A URL da API e o token são lidos da configuração pública que o portal publica nos próprios scripts (ver `Changed`), e respostas de erro da API levantam `TJMTResponseError` em vez de virar busca vazia. A migração para a API nova é do PR #457, de vihumelo.
+
+#### TJPB
+
+- `cjsg` e `cjsg_download`: o filtro `data_julgamento_inicio`/`data_julgamento_fim` voltou a funcionar. As datas iam em `AAAA-MM-DD`, e a API responde HTTP 500 a esse formato (medido em 29/11/2026), então toda busca com data falhava com `RetryExhaustedError`; agora vão em `DD/MM/AAAA`, o formato que ela aceita.
 
 #### DataJud
 

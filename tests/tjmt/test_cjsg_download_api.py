@@ -597,7 +597,7 @@ def _api_calls(request: _RequestRecorder) -> list[tuple[str, str, dict]]:
 
 
 def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
-    """Com mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
+    """Com ``auto_chunk=False`` e mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
     mocker.patch("time.sleep")
     request = _RequestRecorder(_paginas(100, acordaos=176269))
 
@@ -605,6 +605,7 @@ def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
         pages = cjsg_download(
             "dano moral",
             paginas=None,
+            auto_chunk=False,
             quantidade_por_pagina=100,
             request_fn=request,
             session=requests.Session(),

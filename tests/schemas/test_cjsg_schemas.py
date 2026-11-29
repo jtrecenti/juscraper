@@ -28,6 +28,8 @@ from pydantic import BaseModel, ValidationError
 from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT
+from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.courts.tjsp.schemas import InputCJSGTJSP
 from juscraper.schemas.mixins import AutoChunkMixin
@@ -169,13 +171,15 @@ class TestAutoChunkMixin:
     """
 
     #: eSAJ (cjsg e cjpg) e os portais que cortam a busca em 10.000 resultados
-    #: (TJBA, TJRO e ComunicaCNJ), onde ``auto_chunk`` divide a busca por data.
+    #: (TJBA, TJMT, TJPB, TJRO e ComunicaCNJ), onde ``auto_chunk`` divide a busca por data.
     ESPERADOS = frozenset(
         {
             InputCJSGEsajPuro,
             InputCJSGTJSP,
             InputCJPGEsaj,
             InputCJSGTJBA,
+            InputCJSGTJMT,
+            InputCJSGTJPB,
             InputCJSGTJRO,
             InputListarComunicacoesComunicaCNJ,
         }

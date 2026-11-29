@@ -5,16 +5,18 @@ import re
 import unicodedata
 from collections import deque
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urljoin, urlparse
 
+import pandas as pd
 import requests
 
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto, resolve_total_pages
-from juscraper.utils.params import coerce_brazilian_date
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR, coerce_brazilian_date
 
 from .parse import cjsg_tabela
 
@@ -29,6 +31,13 @@ DEFAULT_PAGE_SIZE = 10
 # (com 10 por página, o índice 999 responde e o 1000 falha; com 100, o 99
 # responde e o 100 falha).
 MAX_RESULTS = 10_000
+# Início das janelas quando a busca dividida por data não informa
+# ``data_publicacao_inicio``: o mesmo piso que a biblioteca dá à busca que só
+# informa a data final. Medido em 29/11/2026: sem termo, nenhum acórdão até
+# 31/12/1989 e 207 até 31/12/1999; em "dano moral", nenhum até 31/12/1999. As
+# decisões monocráticas sem data de publicação (2.620 sem termo) vêm com
+# ``dataPublicacao`` 0001-01-01 e não caem em janela nenhuma.
+PISO_DATA_PUBLICACAO = datetime.strptime(OPEN_ENDED_DATE_FLOOR, "%d/%m/%Y").date()  # noqa: DTZ007 - data sem hora
 
 
 class TJMTConfigError(ValueError):
@@ -442,6 +451,7 @@ def cjsg_download(
     session: requests.Session,
     api_config_provider: Callable[..., dict[str, str]] | None = None,
     sleep_time: float = 1.0,
+    auto_chunk: bool = True,
 ) -> list:
     """Baixa resultados JSON brutos da API de jurisprudência do TJMT.
 
@@ -450,7 +460,8 @@ def cjsg_download(
             o client passa ``self.sleep_time``.
         pesquisa: Termo de pesquisa.
         paginas: Páginas a baixar, 1-based, como ``range`` ou ``list``. ``None``
-            baixa todas, até o teto de ``MAX_RESULTS`` resultados. Chega já
+            baixa todas: a busca acima do teto de ``MAX_RESULTS`` resultados é
+            dividida por data de publicação (ver ``auto_chunk``). Chega já
             validado pelo método público (``normalize_paginas`` e
             ``PaginasMixin``): ``int`` vira ``range`` e ficam recusados
             ``bool``, página ``0`` ou negativa e seleção vazia.
@@ -476,11 +487,17 @@ def cjsg_download(
             requisições subsequentes via ``request_fn`` usam essa mesma sessão.
         api_config_provider: Provedor interno opcional de configuração em
             cache. Quando omitido, a função descobre a configuração como antes.
+            A configuração é lida uma vez, antes da primeira página, e vale
+            para todas as janelas da busca dividida.
+        auto_chunk: Com ``paginas=None``, divide por data de publicação a
+            busca que passa de ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
 
     Avisos:
-        ``UserWarning``: com ``paginas=None``, quando a consulta passa do teto
-        de ``MAX_RESULTS`` resultados que a API devolve; baixa só as páginas
-        que cabem no teto.
+        ``UserWarning``: com ``paginas=None`` e ``auto_chunk=False``, quando a
+        consulta passa do teto de ``MAX_RESULTS`` resultados que a API
+        devolve; baixa só as páginas que cabem no teto. Com ``auto_chunk``,
+        na primeira divisão da busca.
 
     Returns:
         Lista de dicionários JSON brutos, um por página.
@@ -491,6 +508,9 @@ def cjsg_download(
         PaginaInesperadaError: Quando uma página dentro do total vem sem
             resultado ou com os resultados de outra, ou quando a primeira
             traz mais resultados que a contagem.
+        ColetaParcialError: Quando uma requisição falha depois de a busca ter
+            sido dividida por data; ``resultado`` traz a tabela do que foi
+            baixado.
     """
     _validate_download_inputs(quantidade_por_pagina, tipo_consulta)
 
@@ -504,7 +524,7 @@ def cjsg_download(
     teto = MAX_RESULTS // quantidade_por_pagina
     recusar_alem_do_teto(paginas, teto, tribunal="TJMT")
     data_publicacao_inicio = _to_tjmt_date(data_publicacao_inicio)
-    data_publicacao_fim = _to_end_of_day(data_publicacao_fim)
+    data_publicacao_fim = _to_tjmt_date(data_publicacao_fim)
     relator = _normalize_nome_unico(relator, "relator")
     orgao_julgador = _normalize_nome_unico(orgao_julgador, "orgao_julgador")
     tipo_processo = _normalize_tipo_processo(tipo_processo)
@@ -513,15 +533,15 @@ def cjsg_download(
     api_url = cfg["api_url"]
     _apply_api_config(session, cfg)
 
-    def _fetch_page(pagina: int) -> tuple[dict, int]:
+    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> tuple[dict, int]:
         params = _build_params(
             pesquisa=pesquisa,
             pagina=pagina,
             quantidade=quantidade_por_pagina,
             tipo_consulta=tipo_consulta,
             thesaurus=thesaurus,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
+            data_publicacao_inicio=inicio,
+            data_publicacao_fim=_to_end_of_day(fim),
             relator=relator,
             orgao_julgador=orgao_julgador,
             tipo_processo=tipo_processo,
@@ -534,12 +554,33 @@ def cjsg_download(
             raise TJMTResponseError("Resposta da API do TJMT não contém JSON válido.") from exc
         return _validate_response(data, tipo_consulta)
 
+    def _tabela(baixadas: list[tuple]) -> pd.DataFrame:
+        return cjsg_tabela(_corpos(baixadas), tipo_consulta)
+
+    if paginas is None and auto_chunk:
+        busca: BuscaComTeto[tuple[dict, int]] = BuscaComTeto(
+            tribunal="TJMT",
+            rotulo="data_publicacao",
+            teto=MAX_RESULTS,
+            por_pagina=quantidade_por_pagina,
+            piso=PISO_DATA_PUBLICACAO,
+            # A API conta as páginas a partir de 0.
+            buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
+            contar_resultados=lambda resposta: resposta[1],
+            itens=lambda resposta: resposta[0]["value"]["resultados"],
+            chave=lambda item: item.get("id"),
+            parse=_tabela,
+            sleep_time=sleep_time,
+        )
+        return _corpos(baixar_dividindo_por_data(busca, data_publicacao_inicio or None, data_publicacao_fim or None))
+
     pages = baixar_paginas_pedidas(
         paginas,
-        lambda pagina: _fetch_page(pagina - 1),  # a API conta as páginas a partir de 0
+        # A API conta as páginas a partir de 0.
+        lambda pagina: _fetch_page(pagina - 1, data_publicacao_inicio, data_publicacao_fim),
         _n_pags,
         tribunal="TJMT",
-        ler_parcial=lambda baixadas: cjsg_tabela(_corpos(baixadas), tipo_consulta),
+        ler_parcial=_tabela,
         sleep_time=sleep_time,
         teto=teto,
         n_itens=_n_resultados,
