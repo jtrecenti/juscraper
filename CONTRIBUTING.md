@@ -546,6 +546,8 @@ Métodos públicos que aceitam `session: requests.Session | None = None` (caminh
 
 Cada `Input*` declara um `BACKEND_DATE_FORMAT: ClassVar[str]` (default `"%d/%m/%Y"` para eSAJ; tribunais com backend ISO declaram `"%Y-%m-%d"`). Esse formato governa **apenas** o que sai para o backend — o que o pydantic guarda no campo e o que `validate_intervalo_datas` usa para parsear. Na **entrada** (kwargs vindos do usuário), o pipeline aceita as quatro variações de string (`DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD`, `AAAA/MM/DD`) e também `datetime.date` / `datetime.datetime`, e coage para `BACKEND_DATE_FORMAT` antes da validação (refs #173). O autor de schema só precisa escolher o formato de saída e declarar; a tolerância de entrada é gratuita.
 
+Na **saída** (datas `DD/MM/AAAA` lidas do portal), a leitura é estrita e passa por `ler_data_br` (valor solto, com `com_hora=True` para `DD/MM/AAAA HH:MM[:SS]`) ou `coerce_br_date_columns` (colunas do DataFrame), de `juscraper.core.parse_utils`: dia e mês com dois dígitos, ano com quatro e data possível. `strptime` e `pd.to_datetime` com `"%d/%m/%Y"` fora deles reprovam em `tests/core/test_datas_br.py`. A trava de documento fora da janela (`data_do_item` em `utils/divisao_por_data.py`) depende dessa leitura.
+
 ### Checklist ao adicionar um tribunal novo
 
 1. Criar `courts/<xx>/schemas.py` com Input+Output para cada método **implementado**.

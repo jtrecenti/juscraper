@@ -12,7 +12,7 @@ from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
-from ..core.parse_utils import juntar_tabelas
+from ..core.parse_utils import juntar_tabelas, ler_data_br
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -237,12 +237,8 @@ def to_iso_date(date_str: str | None) -> str | None:
     Counterpart to :func:`to_br_date` — used by scrapers whose backends speak
     JSON/GraphQL and expect ISO-8601 dates (TJBA, some PJe APIs).
     """
-    if not date_str:
-        return date_str
-    parts = date_str.split("/")
-    if len(parts) == 3 and len(parts[2]) == 4:
-        return f"{parts[2]}-{parts[1]}-{parts[0]}"
-    return date_str
+    data = ler_data_br(date_str)
+    return date_str if data is None else data.isoformat()
 
 
 # Date input formats accepted by ``coerce_brazilian_date``. Order matters:
@@ -443,7 +439,7 @@ def fill_open_ended_dates(
 
     if val_inicio is None and val_fim is not None:
         # Floor pragmático: 01/01/1990 no formato canônico do backend.
-        floor = datetime.strptime(OPEN_ENDED_DATE_FLOOR, "%d/%m/%Y").strftime(formato)
+        floor = OPEN_ENDED_DATE_FLOOR_DATE.strftime(formato)
         datas[key_inicio] = floor
         avisar(
             f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "

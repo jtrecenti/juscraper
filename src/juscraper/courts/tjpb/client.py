@@ -1,12 +1,13 @@
 """Scraper for the Tribunal de Justica da Paraiba (TJPB)."""
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import date
 from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.parse_utils import FORMATO_DATA_BR, ler_data_br
 from juscraper.utils.params import apply_input_pipeline_search, coerce_brazilian_date, resolve_deprecated_alias
 
 from .download import cjsg_download_manager
@@ -22,13 +23,8 @@ def _to_date(value, fallback: date) -> date:
     input is ``None``, empty, or unparseable — used to keep ``DataFrame.between``
     open on one side when the user only supplied ``inicio`` or ``fim``.
     """
-    coerced = coerce_brazilian_date(value, "%d/%m/%Y")
-    if not coerced or not isinstance(coerced, str):
-        return fallback
-    try:
-        return datetime.strptime(coerced, "%d/%m/%Y").date()
-    except ValueError:
-        return fallback
+    data = ler_data_br(coerce_brazilian_date(value, FORMATO_DATA_BR))
+    return fallback if data is None else data
 
 
 def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio, raw_fim) -> pd.DataFrame:

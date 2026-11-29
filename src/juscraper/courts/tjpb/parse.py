@@ -1,7 +1,7 @@
 """Parse raw results from the TJPB jurisprudence search."""
 import pandas as pd
 
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -25,12 +25,4 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         )
 
     df = pd.DataFrame(registros, columns=["processo", "ementa", "data_julgamento"])
-    if df.empty:
-        return df
-
-    if "data_julgamento" in df.columns:
-        df["data_julgamento"] = pd.to_datetime(
-            df["data_julgamento"], format="%d/%m/%Y", errors="coerce"
-        ).dt.date
-
-    return df
+    return coerce_br_date_columns(df, ["data_julgamento"])
