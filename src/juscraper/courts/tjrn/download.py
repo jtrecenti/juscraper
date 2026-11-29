@@ -1,6 +1,7 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
 
 from ...schemas import BuscarEm
@@ -95,8 +96,7 @@ def cjsg_download_manager(
     def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(pesquisa, page=pagina_1based, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
     def _n_pags(first: dict) -> int:
         return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")

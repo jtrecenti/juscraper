@@ -125,8 +125,8 @@ class TJROScraper(HTTPScraper):
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
-                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``. Não é
-                subclasse de ``ValueError``.
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.

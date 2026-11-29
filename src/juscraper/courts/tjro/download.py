@@ -2,6 +2,7 @@
 from datetime import datetime
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, contagem_json, resolve_total_pages
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR
@@ -131,8 +132,7 @@ def cjsg_download_manager(
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = build_cjsg_payload(pesquisa, offset=offset, **{**kwargs, **datas})
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
     def _n_pags(first: dict) -> int:
         return resolve_total_pages(

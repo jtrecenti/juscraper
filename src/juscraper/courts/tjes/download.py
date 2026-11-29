@@ -2,6 +2,7 @@
 from typing import Any, Final, get_args
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse
@@ -123,8 +124,7 @@ def cjsg_download(
         # corpo vazio; _request_with_retry retenta e, persistindo, levanta
         # InvalidJSONResponseError com contexto em vez de JSONDecodeError opaco (#275).
         resp = request_fn("GET", url, params=params, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
     def _n_pags(first: dict) -> int:
         return _RESPOSTA.n_pags(

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     import pandas as pd
+    import requests
 
 
 class _RecriaSemInit(Exception):
@@ -242,14 +243,21 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
         self.falhas = falhas
 
 
-class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError):
-    """Resposta com status < 400 cujo corpo não é JSON válido, mesmo após retries.
+class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
+    """Resposta com status < 400 cujo corpo não é o JSON esperado.
 
     Levantada por ``HTTPScraper._request_with_retry`` quando chamado com
     ``expect_json=True`` e o backend devolve corpo vazio/não-JSON num status de
     sucesso de forma persistente (ex.: o backend Solr do TJES devolve
-    esporadicamente HTTP 200 com corpo vazio — ver #275). Substitui o
+    esporadicamente HTTP 200 com corpo vazio — ver #275), e por
+    :func:`juscraper.core.parse_utils.exigir_json`, que lê o corpo sem nova
+    tentativa. Os raspadores também a usam para o JSON válido na forma que o
+    endpoint não usa (lista no lugar de objeto). Substitui o
     ``json.JSONDecodeError`` opaco por um erro com contexto da requisição.
+
+    Herda de ``ValueError``, como o ``requests.JSONDecodeError`` que esses
+    caminhos levantavam antes dela, para que o ``except ValueError`` de quem já
+    o capturava continue valendo.
     """
 
     def __init__(
@@ -272,3 +280,25 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError):
         if snippet and snippet.strip():
             msg += f" Início do corpo: {snippet!r}"
         super().__init__(msg)
+
+    @classmethod
+    def da_resposta(
+        cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
+    ) -> InvalidJSONResponseError:
+        """O erro de ``response``, com status, ``Content-Type`` e os 200 primeiros caracteres do corpo.
+
+        Args:
+            response: A resposta cujo corpo não é o JSON esperado.
+            url: Endereço que vai na mensagem. ``None`` usa ``response.url``;
+                quem montou a URL da requisição pode passá-la, para a mensagem
+                trazer o endereço pedido mesmo depois de um redirecionamento.
+            attempts: Quantas vezes o corpo foi lido. ``1`` quando não há nova
+                tentativa.
+        """
+        return cls(
+            url if url is not None else response.url,
+            response.status_code,
+            attempts,
+            response.headers.get("Content-Type"),
+            response.text[:200],
+        )
