@@ -1,9 +1,4 @@
-"""Integration tests for the TJRR scraper.
-
-Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
-classe, vêm de ``tests/_cjsg_integracao.py``. Cada teste com filtro ou
-``paginas`` próprio faz a sua.
-"""
+"""Integration tests for the TJRR scraper."""
 import pandas as pd
 import pytest
 
@@ -12,10 +7,10 @@ from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.mark.integration
-class TestCJSGTJRR(CJSGComum[TJRRScraper]):
+class TestCJSGTJRR(CJSGComum):
     """Tests for cjsg of TJRR."""
 
-    sigla = "tjrr"
+    raspador = TJRRScraper
     colunas_minimas = ("processo", "ementa", "relator")
 
     def test_paginacao(self, pagina_1, paginas_1_e_2):
@@ -27,7 +22,7 @@ class TestCJSGTJRR(CJSGComum[TJRRScraper]):
         layer-2 bug (the backend ignored ``_first`` when the AJAX POST omitted
         the full results-form context); now fixed in ``_paginate``.
         """
-        assert len(paginas_1_e_2) > len(pagina_1)
+        super().test_paginacao(pagina_1, paginas_1_e_2)
         novos = set(paginas_1_e_2["processo"]) - set(pagina_1["processo"])
         assert novos, "página 2 não trouxe processos novos (paginação presa)"
 

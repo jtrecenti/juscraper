@@ -1,12 +1,6 @@
-"""Integration tests for the TJMS CJSG scraper.
-
-Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
-classe, vêm de ``tests/_cjsg_integracao.py``. Cada teste com filtro ou
-``paginas`` próprio faz a sua.
-"""
+"""Integration tests for the TJMS CJSG scraper."""
 from pathlib import Path
 
-import pandas as pd
 import pytest
 
 import juscraper as jus
@@ -15,22 +9,11 @@ from tests._cjsg_integracao import CJSGComumEsaj
 
 
 @pytest.mark.integration
-class TestCJSGTJMS(CJSGComumEsaj[TJMSScraper]):
+class TestCJSGTJMS(CJSGComumEsaj):
     """Tests for TJMS cjsg (jurisprudence)."""
 
-    sigla = "tjms"
+    raspador = TJMSScraper
     colunas_minimas = ("ementa", "processo")
-
-    def test_filtro_data(self, scraper: TJMSScraper):
-        """Date filter works."""
-        df = scraper.cjsg(
-            "direito",
-            data_julgamento_inicio="01/01/2024",
-            data_julgamento_fim="30/06/2024",
-            paginas=1,
-        )
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
 
     def test_baixar_acordaos_da_primeira_linha_do_cjsg(self, tmp_path, pagina_1):
         """O ``cd_acordao`` do cjsg leva ao PDF do acórdão, sem login nem captcha (#466).

@@ -1,9 +1,4 @@
-"""Integration tests for the TJRN scraper.
-
-Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
-classe, vêm de ``tests/_cjsg_integracao.py``. Cada teste com filtro ou
-``paginas`` próprio faz a sua.
-"""
+"""Integration tests for the TJRN scraper."""
 
 import pytest
 
@@ -13,10 +8,10 @@ from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.mark.integration
-class TestCJSGTJRN(CJSGComum[TJRNScraper]):
+class TestCJSGTJRN(CJSGComum):
     """Tests for cjsg of TJRN."""
 
-    sigla = "tjrn"
+    raspador = TJRNScraper
     colunas_minimas = ("processo", "ementa", "relator", "tipo_decisao")
 
     def test_colunas_esperadas(self, pagina_1):

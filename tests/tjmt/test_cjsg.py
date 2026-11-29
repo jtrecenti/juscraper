@@ -1,9 +1,4 @@
-"""Integração do ``cjsg`` do TJMT.
-
-Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
-classe, vêm de ``tests/_cjsg_integracao.py``. Cada teste com filtro ou
-``paginas`` próprio faz a sua.
-"""
+"""Integração do ``cjsg`` do TJMT."""
 import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
@@ -11,8 +6,8 @@ from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.mark.integration
-class TestCJSGTJMT(CJSGComum[TJMTScraper]):
-    sigla = "tjmt"
+class TestCJSGTJMT(CJSGComum):
+    raspador = TJMTScraper
     colunas_minimas = (
         "id", "tipo", "ementa", "processo", "classe",
         "assunto", "relator", "orgao_julgador",

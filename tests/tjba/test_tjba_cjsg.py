@@ -1,9 +1,4 @@
-"""Integration tests for the TJBA scraper.
-
-Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
-classe, vêm de ``tests/_cjsg_integracao.py``. Cada teste com filtro ou
-``paginas`` próprio faz a sua.
-"""
+"""Integration tests for the TJBA scraper."""
 import pytest
 
 from juscraper.courts.tjba.client import TJBAScraper
@@ -11,10 +6,10 @@ from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.mark.integration
-class TestCJSGTJBA(CJSGComum[TJBAScraper]):
+class TestCJSGTJBA(CJSGComum):
     """Tests for TJBA cjsg."""
 
-    sigla = "tjba"
+    raspador = TJBAScraper
     colunas_minimas = ("processo", "relator", "orgao_julgador", "ementa", "data_publicacao")
 
     def test_filtro_data(self, scraper: TJBAScraper):

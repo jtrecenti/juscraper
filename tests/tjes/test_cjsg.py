@@ -14,22 +14,22 @@ from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.fixture(scope="module")
-def scraper() -> TJESScraper:
-    """Raspador do cjpg; o cjsg usa o da classe ``CJSGComum``."""
+def scraper_cjpg() -> TJESScraper:
+    """Raspador do cjpg; o cjsg usa o ``scraper`` da classe ``CJSGComum``."""
     return jus.scraper("tjes")
 
 
 @pytest.fixture(scope="module")
-def cjpg_pagina_1(scraper: TJESScraper) -> pd.DataFrame:
+def cjpg_pagina_1(scraper_cjpg: TJESScraper) -> pd.DataFrame:
     """Primeira página de ``"direito"`` pelo ``cjpg``."""
-    return scraper.cjpg("direito", paginas=1)
+    return scraper_cjpg.cjpg("direito", paginas=1)
 
 
 @pytest.mark.integration
-class TestCJSGTJES(CJSGComum[TJESScraper]):
+class TestCJSGTJES(CJSGComum):
     """Tests for TJES cjsg."""
 
-    sigla = "tjes"
+    raspador = TJESScraper
     colunas_minimas = ("processo", "ementa", "relator", "orgao_julgador")
 
     def test_filtro_data(self, scraper: TJESScraper):
@@ -80,9 +80,9 @@ class TestCJPGTJES:
         colunas_minimas = {"processo", "ementa", "relator"}
         assert colunas_minimas.issubset(set(cjpg_pagina_1.columns))
 
-    def test_download_e_parse(self, scraper: TJESScraper):
+    def test_download_e_parse(self, scraper_cjpg: TJESScraper):
         """cjpg_download + cjpg_parse works."""
-        brutos = scraper.cjpg_download("direito", paginas=1)
-        df = scraper.cjpg_parse(brutos)
+        brutos = scraper_cjpg.cjpg_download("direito", paginas=1)
+        df = scraper_cjpg.cjpg_parse(brutos)
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
