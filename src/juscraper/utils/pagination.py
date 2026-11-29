@@ -770,10 +770,12 @@ def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixada
     )
 
 
-def _exigir_n_itens(n_itens: object, chaves: object) -> None:
-    """``chaves`` só serve à conferência, que só existe com ``n_itens``."""
+def _recusar_uso_errado(n_itens: object, chaves: object, contagem: object, pagina_1: object) -> None:
+    """``chaves`` só serve à conferência, que só existe com ``n_itens``; a ``Contagem`` já lida, à ``pagina_1``."""
     if n_itens is None and chaves is not None:
         raise TypeError("baixar_paginas_pedidas: 'chaves' exige 'n_itens'.")
+    if isinstance(contagem, Contagem) and pagina_1 is None:
+        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
 
 
 def _conferidor(
@@ -841,13 +843,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     Args:
         paginas: A seleção; ``None`` baixa todas.
         buscar: Baixa uma página (1-based).
-        contagem: Lê na resposta da primeira requisição a :class:`Contagem`
-            da busca, os totais de páginas e de resultados, e levanta quando a
-            contagem falta (:func:`contagem_pelos_resultados`). Com
-            ``pagina_1``, pode ser a ``Contagem`` já lida nela. O total de
-            resultados vai para a conferência: com ``n_itens``, também a
-            página 1 de uma busca de página única com resultados tem de
-            trazer item.
+        contagem: Lê na primeira resposta a :class:`Contagem` (totais de
+            páginas e de resultados) e levanta sem a contagem
+            (:func:`contagem_pelos_resultados`); com ``pagina_1``, pode ser a
+            ``Contagem`` já lida nela.
         tribunal: Sigla, para o log, a barra de progresso e as mensagens.
         ler_parcial: Lê as páginas baixadas no DataFrame que o raspador
             devolveria com elas. A falha de ``buscar`` depois de alguma página
@@ -886,9 +885,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             ou sem página pedida baixada.
         PaginaInesperadaError: Com ``n_itens``, nos casos de
             :meth:`ConferenciaDePaginas.conferir`.
-        TypeError: ``chaves`` sem ``n_itens``.
+        TypeError: ``chaves`` sem ``n_itens``, ou a ``Contagem`` já lida sem
+            ``pagina_1``.
     """
-    _exigir_n_itens(n_itens, chaves)
+    _recusar_uso_errado(n_itens, chaves, contagem, pagina_1)
     if teto is not None:
         recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
     if pagina_1 is None:

@@ -77,8 +77,9 @@ class TJPRScraper(HTTPScraper):
                 páginas brutas sempre trazem as linhas da Corte IDH. Para
                 mantê-las, passe ``incluir_corte_idh=True`` a :meth:`cjsg_parse`.
             ValueError: Quando a primeira página baixada (a menor pedida) não
-                permite fixar o total de páginas; os casos estão em
-                :func:`juscraper.courts.tjpr.download._contagem`. O
+                permite fixar o total de páginas: sem a contagem "N registro(s)
+                encontrado(s)", ou com o link "Última Página" divergente dela
+                (:func:`juscraper.utils.pagination.resolve_total_pages`). O
                 scraper levanta depois da primeira página, em vez de estimar.
             PaginaInesperadaError: A resposta não é a página de resultados
                 (a da intranet, uma página de erro), ou uma página dentro do

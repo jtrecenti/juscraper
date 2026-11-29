@@ -395,6 +395,8 @@ def test_baixar_paginas_pedidas_chaves_sem_n_itens_e_erro_de_uso():
     buscar, contar, _, chaves, pedidas = _portal({1: ["a"]}, 1)
     with pytest.raises(TypeError, match="n_itens"):
         _baixar(buscar, contar, chaves=chaves)
+    with pytest.raises(TypeError, match="pagina_1"):
+        _baixar(buscar, Contagem(n_pags=1, n_resultados=1))
     assert pedidas == []
 
 

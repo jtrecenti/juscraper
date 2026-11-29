@@ -15,6 +15,12 @@ regra:
 * **``baixar_paginas_pedidas`` sem ``n_itens=``.** Sem ele, a página 2..N que
   volta de outro tipo, vazia dentro do total ou repetindo a anterior entra no
   resultado sem erro.
+* **``Contagem(..., n_resultados=None)``.** Sem o total de resultados, a página
+  1 de uma busca de página única só precisa trazer item quando ``n_pags > 1``:
+  a que volta sem itens (resposta de erro, markup novo) apesar da contagem
+  positiva vira busca vazia. O mypy já exige ``n_resultados`` na
+  :class:`~juscraper.utils.pagination.Contagem`; o gate pega o ``None``
+  escrito, que só vale para o portal que não publica o total.
 
 Os achados de hoje ficam em ``EXCECOES``, com quantos são e o motivo; cada
 sessão de adoção retira os seus. Exceção com número de achados diferente
@@ -28,9 +34,9 @@ literal (``or default``, ``max(n, 1)``, ``try/except: return 0`` e
 entra em ``EXCECOES``. O gate de ``n_itens`` vê só a chamada pelo nome
 ``baixar_paginas_pedidas`` e só reprova o argumento ausente ou o ``None``
 literal (``n_itens=lambda _: 1`` passa); laço próprio usa
-``ConferenciaDePaginas`` e fica fora. O total de resultados não tem gate: a
-:class:`~juscraper.utils.pagination.Contagem` que o laço comum recebe exige
-``n_resultados``, e o mypy reprova a que não o traz.
+``ConferenciaDePaginas`` e fica fora. O gate de ``n_resultados`` vê só o
+``None`` literal na chamada pelo nome ``Contagem`` (a variável que vale
+``None`` passa, como o ``total`` do TJGO na busca vazia).
 O que o AST não vê é coberto pelo gate de comportamento
 (``test_conferencia_de_paginas_comportamento.py``), que roda a contagem ou o
 download de cada raspador sobre um sample real sem a contagem.
@@ -65,13 +71,22 @@ EXCECOES_N_ITENS = {
         (
             "courts/tjpe/download.py",
         ),
-        (1, _SESSAO_PAGINAS),
+        (1, f"{_SESSAO_PAGINAS}; com n_itens, a Contagem passa a conferir também n_resultados (#832)"),
     ),
     "courts/trf3/cjsg_download.py": (
         1,
         "conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
         "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
         "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem",
+    ),
+}
+
+EXCECOES_N_RESULTADOS = {
+    "courts/tjrr/download.py": (
+        1,
+        "o paginador de cada tabela (acórdãos e monocráticas) publica só o total de páginas, \"(1 of N)\", e não o "
+        "de resultados; a busca vazia também traz \"(1 of 1)\", e por isso a página única sem linhas não se "
+        "distingue dela",
     ),
 }
 
@@ -146,6 +161,19 @@ def baixar_sem(argumento: str) -> Callable[[str], list[int]]:
     return regra
 
 
+def contagem_sem_resultados(codigo: str) -> list[int]:
+    """Linhas das chamadas a ``Contagem`` com ``n_resultados=None`` literal."""
+    return sorted(
+        no.lineno
+        for no in ast.walk(ast.parse(codigo))
+        if isinstance(no, ast.Call)
+        and (getattr(no.func, "id", None) or getattr(no.func, "attr", None)) == "Contagem"
+        and any(
+            k.arg == "n_resultados" and isinstance(k.value, ast.Constant) and k.value.value is None
+            for k in no.keywords
+        )
+    )
+
 def _achados(regra) -> dict[str, list]:
     achados = {}
     for pasta in PASTAS:
@@ -183,6 +211,28 @@ def test_baixar_paginas_pedidas_com_n_itens():
         f"EXCECOES_N_ITENS. Divergências: {divergencias}"
     )
 
+
+def test_contagem_com_n_resultados():
+    divergencias = _divergencias(_achados(contagem_sem_resultados), EXCECOES_N_RESULTADOS)
+    assert not divergencias, (
+        "Contagem com n_resultados=None: passe o total de resultados da busca, lido na primeira resposta "
+        "(contagem_pelos_resultados), para que a página única com contagem e sem itens levante. None só para "
+        "o portal que não publica o total, em EXCECOES_N_RESULTADOS com o motivo. "
+        f"Divergências: {divergencias}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("codigo", "esperado"),
+    [
+        ("Contagem(n_pags=1, n_resultados=None)\n", [1]),
+        ("pagination.Contagem(n_pags=1, n_resultados=None)\n", [1]),
+        ("Contagem(n_pags=1, n_resultados=total)\n", []),
+        ("Contagem(n_pags=None, n_resultados=0)\n", []),
+    ],
+)
+def test_contagem_sem_resultados(codigo, esperado):
+    assert contagem_sem_resultados(codigo) == esperado
 
 @pytest.mark.parametrize(
     ("codigo", "esperado"),

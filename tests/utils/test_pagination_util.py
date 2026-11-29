@@ -424,7 +424,11 @@ def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
         return pagina
 
     return pedidas, baixar_paginas_pedidas(
-        P(paginas), buscar, Contagem(n_pags=n_pags, n_resultados=None), tribunal="TJXX", ler_parcial=ler_parcial,
+        P(paginas),
+        buscar,
+        lambda _first: Contagem(n_pags=n_pags, n_resultados=None),
+        tribunal="TJXX",
+        ler_parcial=ler_parcial,
         **kwargs,
     )
 
@@ -474,7 +478,7 @@ class TestTeto:
             baixar_paginas_pedidas(
                 P(paginas),
                 pedidas.append,
-                Contagem(n_pags=5, n_resultados=None),
+                lambda _first: Contagem(n_pags=5, n_resultados=None),
                 tribunal="TJXX",
                 ler_parcial=pd.DataFrame,
                 teto=3,
