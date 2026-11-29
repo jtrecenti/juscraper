@@ -10,7 +10,7 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
-from ...core.parse_utils import normalizar_texto
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
 
@@ -183,9 +183,7 @@ def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error('Error processing %s: %s', arquivo_falho, erro_falho)
-    # A página sem resultados fica fora da junção: as colunas dela não mudam a ordem das demais.
-    cheios = [tabela for tabela in resultados if not tabela.empty]
-    resultado = pd.concat(cheios, ignore_index=True) if cheios else pd.DataFrame(columns=_COLUNAS)
+    resultado = juntar_tabelas(resultados, pd.DataFrame(columns=_COLUNAS))
     if not falhas:
         return resultado
     arquivo, erro = falhas[0]

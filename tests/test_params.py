@@ -693,6 +693,28 @@ class TestRunChunkedSearch:
         assert len(df) == 4
         assert (df["cd_acordao"] == "shared").sum() == 1
 
+    def test_janela_sem_resultado_nao_muda_tipo_nem_ordem_das_colunas(self):
+        """A busca vazia traz as colunas da busca com resultados, todas ``object``; fora da junção."""
+        cheia = pd.DataFrame({"cd_acordao": ["a"], "n": [1], "data": pd.to_datetime(["2023-01-01"])})
+
+        def fetch(i, f):
+            return cheia if i == "01/01/2023" else pd.DataFrame(columns=["data", "n", "cd_acordao"])
+
+        df = run_chunked_search(
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+        )
+        pd.testing.assert_frame_equal(df, cheia)
+
+    def test_todas_as_janelas_sem_resultado_trazem_as_colunas_da_busca_vazia(self):
+        def fetch(i, f):
+            return pd.DataFrame(columns=["cd_acordao", "ementa"])
+
+        df = run_chunked_search(
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+        )
+        assert df.empty
+        assert list(df.columns) == ["cd_acordao", "ementa"]
+
     def test_multi_window_partial_failure_raises_with_partial(self):
         def fetch(i, f):
             if i == "01/01/2023":

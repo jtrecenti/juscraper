@@ -353,4 +353,5 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=tipo_decisao,
             **kwargs,
         )
-        return self.cjsg_parse(raw)
+        # A página vazia não diz o tipo pedido, de que dependem as colunas da busca vazia.
+        return cjsg_parse(raw, tipo_decisao=tipo_decisao)

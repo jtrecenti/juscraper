@@ -14,6 +14,8 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
 * ``html_para_texto`` converte HTML de texto longo (ementa, inteiro teor) em
   texto com um parágrafo por linha, para os campos em que ``clean_html``, que
   põe tudo numa linha só, perderia a estrutura.
+* ``juntar_tabelas`` junta as tabelas de várias páginas ou janelas de data,
+  deixando de fora as da busca vazia.
 
 Uso (a partir das Fases 1-4 do refactor #194)::
 
@@ -251,3 +253,13 @@ def clean_document_text(text: str | None) -> str | None:
     cleaned = normalizar_texto(text.replace("\x00", "").replace("\x1a", ""))
     cleaned = cleaned.replace("\u2028", "\n").replace("\u2029", "\n")
     return cleaned.strip() or None
+
+
+def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.DataFrame:
+    """Junta as tabelas com linhas; sem nenhuma, devolve ``vazia``.
+
+    A tabela sem linhas, a da busca vazia, fica de fora: as colunas dela, todas
+    ``object`` e numa ordem fixa, mudariam o tipo e a ordem das colunas das demais.
+    """
+    cheias = [tabela for tabela in tabelas if not tabela.empty]
+    return pd.concat(cheias, ignore_index=True) if cheias else vazia

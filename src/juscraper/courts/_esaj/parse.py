@@ -23,7 +23,7 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import PaginaInesperadaError
-from ...core.parse_utils import normalizar_texto
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade, resolve_total_pages
 
 logger = logging.getLogger("juscraper._esaj.parse")
@@ -461,9 +461,6 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
         except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
             logger.error("Erro ao processar %s: %s", file, exc)
             continue
-        if single is not None and not single.empty:
-            result.append(single)
+        result.append(single)
 
-    if not result:
-        return pd.DataFrame(columns=_COLUNAS_CJSG)
-    return pd.concat(result, ignore_index=True)
+    return juntar_tabelas(result, pd.DataFrame(columns=_COLUNAS_CJSG))

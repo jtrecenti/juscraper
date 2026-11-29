@@ -23,6 +23,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
+from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
 from ...utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina, pagina_pedida, paginas_unicas
 from ...utils.params import normalize_paginas, pop_deprecated_alias, raise_on_extra_kwargs
@@ -733,8 +734,7 @@ class DatajudScraper(HTTPScraper):
         if nao_consultados := aliases[len(frames):]:
             diagnosticos.append(_aliases_nao_consultados(nao_consultados))
 
-        non_empty = [frame for frame in frames if not frame.empty]
-        resultado = pd.concat(non_empty, ignore_index=True) if non_empty else pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
+        resultado = juntar_tabelas(frames, pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA))
         if falhas:
             mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
             raise ColetaParcialError(mensagem, resultado=resultado, falhas=falhas) from token_recusado or falhas[0][2]

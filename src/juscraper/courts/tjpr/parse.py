@@ -146,11 +146,10 @@ def _parse_row(
     return resultado
 
 
-# Colunas da linha do TJ (:func:`_parse_row`), que a busca sem resultado também
-# traz. A linha da Corte IDH acrescenta ``fonte`` e ``caso``.
-_COLUNAS = [
-    "processo", "orgao_julgador", "relator", "data_julgamento", "ementa",
-]
+# Colunas de :func:`_parse_row`, que a busca sem resultado também traz; com
+# ``incluir_corte_idh``, toda linha acrescenta ``fonte`` e ``caso``.
+_COLUNAS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
+_COLUNAS_CORTE_IDH = ["fonte", "caso"]
 
 
 def cjsg_parse(
@@ -181,7 +180,7 @@ def cjsg_parse(
             if result is not None:
                 resultados.append(result)
     if not resultados:
-        return pd.DataFrame(columns=_COLUNAS)
+        return pd.DataFrame(columns=_COLUNAS + (_COLUNAS_CORTE_IDH if incluir_corte_idh else []))
     df = pd.DataFrame(resultados)
     coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
     return df
