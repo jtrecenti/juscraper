@@ -49,10 +49,9 @@ def test_cjsg_download_e_parse():
     brutos = scraper.cjsg_download("direito", paginas=1)
     assert isinstance(brutos, list)
     assert len(brutos) > 0
-    dados = scraper.cjsg_parse(brutos)
-    assert isinstance(dados, list)
-    assert len(dados) > 0
-    df = pd.DataFrame(dados)
+    df = scraper.cjsg_parse(brutos)
+    assert isinstance(df, pd.DataFrame)
+    assert len(df) > 0
     assert "ementa" in df.columns
 
 
@@ -66,7 +65,7 @@ def test_cjsg_filtro_classe(tipo_consulta, total):
     scraper = TJMTScraper()
     busca = {"pesquisa": "dano moral", "paginas": 1, "tipo_consulta": tipo_consulta}
     com_filtro = scraper.cjsg_download(classe="Agravo de Instrumento", **busca)
-    classes = {linha["classe"].upper() for linha in scraper.cjsg_parse(com_filtro)}
+    classes = set(scraper.cjsg_parse(com_filtro)["classe"].str.upper())
     assert classes == {"AGRAVO DE INSTRUMENTO"}
     sem_filtro = scraper.cjsg_download(tamanho_pagina=1, **busca)
     assert 0 < com_filtro[0]["value"][total] < sem_filtro[0]["value"][total]

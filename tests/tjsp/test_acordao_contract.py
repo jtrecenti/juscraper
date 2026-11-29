@@ -277,6 +277,41 @@ def test_sleep_time_separa_cada_pedido_da_linha(tmp_path, mocker):
     assert esperas == pytest.approx([0.4] * len(esperas))
 
 
+def _trocar_busca(corpo: str) -> None:
+    responses.replace(responses.GET, f"{BASE}cposg/search.do", body=corpo, content_type="text/html;charset=UTF-8")
+
+
+@responses.activate
+def test_listagem_de_processos_abre_cada_um_pelo_show_do(tjsp):
+    """A listagem (``#listagemDeProcessos``) segue como o modal: um ``show.do`` por processo.
+
+    Antes, só o ``cposg_download`` a tratava; o acórdão parava com
+    ``resposta_inesperada``.
+    """
+    links = "".join(
+        f'<a class="linkProcesso" href="/cposg/show.do?processo.codigo={cd}">{cd}</a>'
+        for cd in (APELACAO, EMBARGOS, MONOCRATICA)
+    )
+    _trocar_busca(f'<html><body><div id="listagemDeProcessos">{links}</div></body></html>')
+
+    caminho = tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
+
+    assert caminho.endswith(f"15028704820208260161_{EMBARGOS}_12.pdf")
+    assert _consultas("show.do", "processo.codigo") == [(APELACAO,), (EMBARGOS,), (MONOCRATICA,)]
+
+
+@responses.activate
+def test_modal_sem_incidente_para_em_vez_de_dizer_que_nao_ha_acordao(tjsp):
+    """O modal sem nenhum ``cdProcesso`` não vira processo sem movimentações (antes, ``sem_acordao``)."""
+    _trocar_busca('<html><body><div id="modalIncidentes"></div></body></html>')
+
+    with pytest.raises(RespostaInesperadaError, match="sem o código de algum deles") as erro:
+        tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
+
+    assert erro.value.motivo == "resposta_inesperada"
+    assert rotas_enviadas() == ["search.do"]
+
+
 @responses.activate
 def test_show_do_do_incidente_com_pagina_de_erro_para_em_vez_de_ler_incidente_vazio(tmp_path, mocker):
     """O ``show.do`` que responde 200 com a página de erro do eSAJ não vira incidente sem movimentações."""
