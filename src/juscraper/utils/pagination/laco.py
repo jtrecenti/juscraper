@@ -11,6 +11,7 @@ from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
 from .conferencia import ConferenciaDePaginas
+from .contagem import Contagem
 from .selecao import Paginas, descrever_paginas, menor_pagina, paginas_no_intervalo
 from .teto import limitar_ao_teto, recusar_alem_do_teto
 
@@ -34,22 +35,12 @@ def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixada
     )
 
 
-def _exigir_n_itens(n_itens: object, chaves: object, contar_resultados: object) -> None:
-    """``chaves`` e ``contar_resultados`` só servem à conferência, que só existe com ``n_itens``."""
-    if n_itens is None and (chaves is not None or contar_resultados is not None):
-        raise TypeError("baixar_paginas_pedidas: 'chaves' e 'contar_resultados' exigem 'n_itens'.")
-
-
-def _conferencia_da_busca(
-    tribunal: str,
-    n_pags: int,
-    first: _Pagina,
-    contar_resultados: Callable[[_Pagina], int | None] | None,
-    itens: str,
-) -> ConferenciaDePaginas:
-    """A conferência de :func:`baixar_paginas_pedidas`, com o total de resultados lido na primeira resposta."""
-    n_resultados = None if contar_resultados is None else contar_resultados(first)
-    return ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_resultados, itens=itens)
+def _recusar_uso_errado(n_itens: object, chaves: object, contagem: object, pagina_1: object) -> None:
+    """``chaves`` só serve à conferência, que só existe com ``n_itens``; a ``Contagem`` já lida, à ``pagina_1``."""
+    if n_itens is None and chaves is not None:
+        raise TypeError("baixar_paginas_pedidas: 'chaves' exige 'n_itens'.")
+    if isinstance(contagem, Contagem) and pagina_1 is None:
+        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
 
 
 def _conferidor(
@@ -85,22 +76,21 @@ def _conferir_primeira(
 def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página fixa, teto, coleta parcial e conferência
     paginas: Paginas | None,
     buscar: Callable[[int], _Pagina],
-    contar_paginas: Callable[[_Pagina], int],
+    contagem: Contagem | Callable[[_Pagina], Contagem],
     *,
     tribunal: str,
     ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-    sleep_time: float = 0.0,
+    sleep_time: float,
     teto: int | None = None,
     pagina_1: _Pagina | None = None,
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,
     n_itens: Callable[[_Pagina], int | None] | None = None,
     chaves: Callable[[_Pagina], Iterable[Hashable]] | None = None,
     itens: str = "resultados",
-    contar_resultados: Callable[[_Pagina], int | None] | None = None,
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
 
-    A menor página pedida sai primeiro, e ``contar_paginas`` lê nela o total. As demais saem na ordem pedida, uma vez
+    A menor página pedida sai primeiro, e ``contagem`` lê nela os totais. As demais saem na ordem pedida, uma vez
     cada, com ``sleep_time`` antes de cada requisição, e as além do total vão
     para o log, sem requisição (ver :func:`paginas_no_intervalo`). O retorno
     traz só as páginas pedidas, na ordem pedida. Toda resposta, inclusive a
@@ -118,9 +108,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     Args:
         paginas: A seleção; ``None`` baixa todas.
         buscar: Baixa uma página (1-based).
-        contar_paginas: Lê o total de páginas na resposta da primeira
-            requisição; levanta quando a contagem falta
-            (:func:`resolve_total_pages`).
+        contagem: Lê na primeira resposta a :class:`Contagem` (totais de
+            páginas e de resultados) e levanta sem a contagem
+            (:func:`contagem_pelos_resultados`); com ``pagina_1``, pode ser a
+            ``Contagem`` já lida nela.
         tribunal: Sigla, para o log, a barra de progresso e as mensagens.
         ler_parcial: Lê as páginas baixadas no DataFrame que o raspador
             devolveria com elas. A falha de ``buscar`` depois de alguma página
@@ -147,11 +138,6 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         chaves: Identificadores dos itens de uma página. Exige ``n_itens``, e
             só é chamado quando ``n_itens`` não devolve ``None``.
         itens: O que ``n_itens`` conta, para a mensagem.
-        contar_resultados: Lê na resposta da primeira requisição o total de
-            resultados da busca (``n_resultados`` de
-            :class:`ConferenciaDePaginas`). Com ele, também a página 1 de uma
-            busca de página única com resultados tem de trazer item. Exige
-            ``n_itens``.
 
     Raises:
         ColetaParcialError: Quando uma página falha depois de outra pedida já
@@ -164,9 +150,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             ou sem página pedida baixada.
         PaginaInesperadaError: Com ``n_itens``, nos casos de
             :meth:`ConferenciaDePaginas.conferir`.
-        TypeError: ``chaves`` ou ``contar_resultados`` sem ``n_itens``.
+        TypeError: ``chaves`` sem ``n_itens``, ou a ``Contagem`` já lida sem
+            ``pagina_1``.
     """
-    _exigir_n_itens(n_itens, chaves, contar_resultados)
+    _recusar_uso_errado(n_itens, chaves, contagem, pagina_1)
     if teto is not None:
         recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
     if pagina_1 is None:
@@ -174,11 +161,12 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         first = buscar(inicial)
     else:
         inicial, first = 1, pagina_1
-    n_pags = contar_paginas(first)
+    lida = contagem if isinstance(contagem, Contagem) else contagem(first)
+    n_pags = lida.n_pags
     if teto is not None:
         n_pags = limitar_ao_teto(paginas, n_pags, teto, tribunal=tribunal)
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
-    conferencia = _conferencia_da_busca(tribunal, n_pags, first, contar_resultados, itens)
+    conferencia = ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=lida.n_resultados, itens=itens)
     conferir = _conferidor(conferencia, n_itens, chaves)
     _conferir_primeira(conferir, inicial, first, validas, fixa=pagina_1 is not None)
     parcial = _Parcial(mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal), ler_parcial, inicial, first)

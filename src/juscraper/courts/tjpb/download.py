@@ -4,7 +4,7 @@ from urllib.parse import unquote
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, recusar_alem_do_teto
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
 from .parse import cjsg_parse_manager
@@ -125,8 +125,8 @@ def cjsg_download_manager(
             janela de data) não traz ``total``, ou quando uma página dentro do total vem sem a lista
             ``hits``, sem decisão ou com as decisões de outra.
     """
-    def _n_pags(first: dict) -> int:
-        return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJPB")
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJPB")
 
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
     teto = MAX_RESULTS // RESULTS_PER_PAGE
@@ -167,7 +167,7 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJPB",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
@@ -175,5 +175,4 @@ def cjsg_download_manager(
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

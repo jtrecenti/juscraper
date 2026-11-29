@@ -257,3 +257,15 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
         scraper.cjsg("dano moral", paginas=[1, 2])
 
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))
+
+
+@responses.activate
+def test_pausa_entre_as_paginas_e_o_sleep_time_do_construtor(mocker):
+    """Antes, o construtor recusava ``sleep_time`` e o ``cjsg`` não pausava entre as páginas."""
+    sleep = mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+
+    jus.scraper("tjdft", sleep_time=0.25).cjsg_download("dano moral", paginas=range(1, 3))
+
+    assert sleep.call_args_list == [mocker.call(0.25)]

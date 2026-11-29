@@ -3,7 +3,7 @@ Functions for downloading specific to TJDFT
 """
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
 
 from .parse import cjsg_tabela
 
@@ -56,6 +56,7 @@ def cjsg_download(
     paginas=None,
     *,
     request_fn: RequestFn,
+    sleep_time: float,
     sinonimos=True,
     espelho=True,
     buscar_em="ementa",
@@ -76,6 +77,8 @@ def cjsg_download(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJDFTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        sleep_time: Pausa, em segundos, antes de cada página depois da
+            primeira; o client passa ``self.sleep_time``.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida não traz
@@ -109,19 +112,19 @@ def cjsg_download(
         resp = request_fn("POST", base_url, json=payload, headers=headers, perfil="cjsg")
         return exigir_json(resp, dict)
 
-    def _n_pags(data: dict) -> int:
-        return _RESPOSTA.n_pags(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
+    def _contagem(data: dict) -> Contagem:
+        return _RESPOSTA.contagem(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
 
     pages = baixar_paginas_pedidas(
         paginas,
         _fetch_page,
-        _n_pags,
+        _contagem,
         tribunal="TJDFT",
         ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
+        sleep_time=sleep_time,
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="registros",
-        contar_resultados=_RESPOSTA.n_resultados,
     )
     return _registros(pages)
 

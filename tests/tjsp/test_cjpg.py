@@ -14,6 +14,7 @@ import juscraper
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_download import _TIMEOUT, _normalize_pages, cjpg_download
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_pags, cjpg_n_results, cjpg_parse_manager, cjpg_parse_single
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample, load_sample_bytes
 
@@ -49,19 +50,24 @@ _SEM_CONTAGEM = {
 }
 
 
+@pytest.fixture(scope="module")
+def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura."""
+    return tjsp.cjpg('direito', paginas=range(1, 3))
+
+
 @pytest.mark.integration
 class TestCJPGIntegration:
     """Integration tests for CJPG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
+        self.scraper = tjsp
 
-    def test_cjpg_basic_search(self):
+    def test_cjpg_basic_search(self, cjpg_direito):
         """Test basic CJPG search functionality."""
-        results = self.scraper.cjpg('golpe do pix', paginas=range(1, 2))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -76,9 +82,9 @@ class TestCJPGIntegration:
 
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_pagination(self):
+    def test_cjpg_pagination(self, cjpg_direito):
         """Test CJPG pagination."""
-        results = self.scraper.cjpg('direito', paginas=range(1, 3))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -93,9 +99,9 @@ class TestCJPGIntegration:
         )
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_result_structure(self):
+    def test_cjpg_result_structure(self, cjpg_direito):
         """Test that CJPG results have expected structure."""
-        results = self.scraper.cjpg('direito', paginas=range(1, 2))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
 

@@ -13,13 +13,14 @@ from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
     mensagem_de_coleta_parcial,
-    resolve_total_pages,
 )
 from juscraper.utils.params import to_br_date
 
@@ -71,8 +72,6 @@ def eh_bloqueio_waf(resp: requests.Response) -> bool:
     return resp.status_code == 202 or eh_desafio_waf(resp) or resp.headers.get("x-amzn-waf-action") == "captcha"
 
 
-# ``contar_paginas`` e ``contar_resultados`` leem a mesma primeira página em seguida: um parse só para os dois.
-@functools.lru_cache(maxsize=1)
 def _get_total_results(html: str, type_minuta: str) -> int | None:
     """Total de resultados da aba do ``type_minuta`` pedido, ou ``None`` sem a contagem.
 
@@ -195,10 +194,10 @@ def cjsg_download_manager(
         resp = request_fn("POST", BASE_URL, data=payload, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina, url=BASE_URL)
 
-    def _n_pags(html: str) -> int:
+    def _contagem(html: str) -> Contagem:
         # Sem ``n_linhas``: a menor página pedida pode estar além do total, e
         # a contagem da aba é a da busca, não a desta página.
-        return resolve_total_pages(
+        return contagem_pelos_resultados(
             _get_total_results(html, type_minuta), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJTO"
         )
 
@@ -208,7 +207,7 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJTO",
         sleep_time=sleep_time,
         ler_parcial=cjsg_parse_manager,
@@ -216,7 +215,6 @@ def cjsg_download_manager(
         n_itens=_n_documentos,
         chaves=_ids,
         itens="documentos",
-        contar_resultados=lambda html: _get_total_results(html, type_minuta),
     )
 
 

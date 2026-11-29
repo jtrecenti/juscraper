@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup, Tag
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
@@ -549,11 +550,15 @@ def cjsg_download_manager(
         return _download_page(request_fn, form, pagina, tables, sleep_time)
 
     # A pausa vai antes de cada requisição de tabela, em ``_download_page``.
+    # Sem total de resultados: o paginador de cada tabela publica só o de
+    # páginas, "(1 of N)", e a busca vazia também traz "(1 of 1)"; por isso a
+    # página única sem linhas não se distingue dela.
     return baixar_paginas_pedidas(
         paginas,
         buscar,
-        lambda _primeira: n_pags,
+        Contagem(n_pags=n_pags, n_resultados=None),
         tribunal="TJRR",
+        sleep_time=0,
         ler_parcial=cjsg_parse_manager,
         pagina_1=first_html,
         n_itens=_n_resultados,

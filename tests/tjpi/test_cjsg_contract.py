@@ -56,10 +56,10 @@ def test_cjsg_single_page(mocker):
 
 @responses.activate
 def test_cjsg_paginas_none_descobre_via_html(mocker):
-    r"""``paginas=None`` exercises ``_get_total_pages`` against the HTML.
+    r"""``paginas=None`` exercises ``_contagem`` against the HTML.
 
     The ``single_page`` sample has no ``ul.pagination``, so
-    ``_get_total_pages`` returns 1. Only one request must hit the wire.
+    ``_contagem`` returns 1. Only one request must hit the wire.
     """
     mocker.patch("time.sleep")
     _add_page("mandado de seguranca usucapiao extraordinario", 1, "cjsg/single_page.html")

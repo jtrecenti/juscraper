@@ -2,7 +2,13 @@
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, contagem_json, resolve_total_pages
+from juscraper.utils.pagination import (
+    Contagem,
+    RespostaJson,
+    baixar_paginas_pedidas,
+    contagem_json,
+    contagem_pelos_resultados,
+)
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_parse_manager
@@ -132,8 +138,8 @@ def cjsg_download_manager(
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
         return exigir_json(resp, dict)
 
-    def _n_pags(first: dict) -> int:
-        return resolve_total_pages(
+    def _contagem(first: dict) -> Contagem:
+        return contagem_pelos_resultados(
             _total(first), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRO", n_linhas=_RESPOSTA.n_itens(first)
         )
 
@@ -160,7 +166,7 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJRO",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
@@ -168,5 +174,4 @@ def cjsg_download_manager(
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=_total,
     )

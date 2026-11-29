@@ -23,6 +23,7 @@ from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
 from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from ...utils.pagination import (
+    Contagem,
     ContagemComTeto,
     PaginaEsperada,
     RespostaJson,
@@ -260,13 +261,13 @@ class ComunicaCNJScraper(HTTPScraper):
         def _buscar(pagina: int) -> object:
             return self._buscar(inp, pagina, *_datas(inp))
 
-        def _total_paginas(dados: object) -> int:
-            total_paginas = _RESPOSTA.n_pags(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
-            total = cast(int, _RESPOSTA.n_resultados(dados))  # sem a contagem, ``n_pags`` já levantou
+        def _contagem(dados: object) -> Contagem:
+            contagem = _RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
+            total = cast(int, contagem.n_resultados)  # sem a contagem, ``contagem`` já levantou
             if self.verbose:
-                logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, total_paginas)
-            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, total, total_paginas)
-            return total_paginas
+                logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, contagem.n_pags)
+            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, total, contagem.n_pags)
+            return contagem
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
         # Se ela passa do teto (ver ``_TETO``), o total é lido na 1, que não entra no resultado: ela
@@ -275,14 +276,13 @@ class ComunicaCNJScraper(HTTPScraper):
         return baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,
-            _total_paginas,
+            _contagem,
             pagina_1=_buscar(1) if alem_do_teto else None,
             tribunal="ComunicaCNJ",
             ler_parcial=_comunicacoes,
             sleep_time=self.sleep_time,
             n_itens=_RESPOSTA.n_itens,
             chaves=_RESPOSTA.chaves,
-            contar_resultados=_RESPOSTA.n_resultados,
             itens="comunicações",
         )
 

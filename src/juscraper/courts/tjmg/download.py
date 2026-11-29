@@ -15,6 +15,7 @@ import requests
 from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
@@ -412,7 +413,7 @@ def _baixar_lista(
         results.extend(baixar_paginas_pedidas(
             paginas,
             lambda pagina: buscar(pagina, total),
-            lambda _resposta: n_pags,
+            Contagem(n_pags=n_pags, n_resultados=total),
             tribunal="TJMG",
             sleep_time=sleep_time,
             pagina_1=primeira,
@@ -424,7 +425,6 @@ def _baixar_lista(
             n_itens=_n_acordaos,
             chaves=_registros,
             itens="acórdãos",
-            contar_resultados=lambda _resposta: total,
         ))
     except ColetaParcialError:
         raise

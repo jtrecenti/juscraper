@@ -12,10 +12,11 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
+    Contagem,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     extract_count_with_cascade,
-    resolve_total_pages,
 )
 
 from .parse import cjsg_parse_manager
@@ -216,14 +217,14 @@ def cjsg_ids_dos_documentos(html: str) -> list[str]:
     return _DOCUMENTO_ID.findall(html)
 
 
-def cjsg_n_pags(html: str) -> int:
-    """Lê o total de páginas de uma página de resultados do STM.
+def cjsg_contagem(html: str) -> Contagem:
+    """Lê os totais de documentos e de páginas de uma página de resultados do STM.
 
     Raises:
         ValueError: Quando a página não traz o contador nem o aviso de busca
             vazia; ver :func:`~juscraper.utils.pagination.resolve_total_pages`.
     """
-    return resolve_total_pages(cjsg_n_resultados(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="STM")
+    return contagem_pelos_resultados(cjsg_n_resultados(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="STM")
 
 
 def cjsg_download_manager(
@@ -265,12 +266,11 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         buscar,
-        cjsg_n_pags,
+        cjsg_contagem,
         tribunal="STM",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=cjsg_n_documentos,
         chaves=cjsg_ids_dos_documentos,
         itens="documentos",
-        contar_resultados=cjsg_n_resultados,
     )

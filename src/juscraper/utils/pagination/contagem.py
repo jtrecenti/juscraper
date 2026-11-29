@@ -240,9 +240,8 @@ class RespostaJson:
     páginas e na conferência de cada página::
 
         baixar_paginas_pedidas(
-            paginas, buscar, partial(_RESPOSTA.n_pags, resultados_por_pagina=10, tribunal="TJXX"),
+            paginas, buscar, partial(_RESPOSTA.contagem, resultados_por_pagina=10, tribunal="TJXX"),
             tribunal="TJXX", n_itens=_RESPOSTA.n_itens, chaves=_RESPOSTA.chaves,
-            contar_resultados=_RESPOSTA.n_resultados,
         )
 
     Attributes:
@@ -277,11 +276,11 @@ class RespostaJson:
         """Os identificadores dos itens (só chamado na página com a lista, ver :func:`baixar_paginas_pedidas`)."""
         return [self.chave_de(item) for item in self.lista(dados) or ()]
 
-    def n_pags(
+    def contagem(
         self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()
-    ) -> int:
-        """O total de páginas pela contagem, conferido com os itens da página (:func:`resolve_total_pages`)."""
-        return resolve_total_pages(
+    ) -> Contagem:
+        """Os totais da busca pela contagem, conferida com os itens da página (:func:`contagem_pelos_resultados`)."""
+        return contagem_pelos_resultados(
             self.n_resultados(dados),
             resultados_por_pagina=resultados_por_pagina,
             totais_links=totais_links,
@@ -363,3 +362,45 @@ def resolve_total_pages(
             etapa="contagem",
         )
     return total
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class Contagem:
+    """Os totais de uma busca, lidos na resposta da primeira requisição: o que :func:`baixar_paginas_pedidas` recebe.
+
+    Os dois saem de uma leitura só da página; com o total de resultados, o de
+    páginas sai de :func:`contagem_pelos_resultados`.
+
+    Attributes:
+        n_pags: Total de páginas, que corta a seleção.
+        n_resultados: Total de resultados, para a conferência
+            (:class:`ConferenciaDePaginas`): com ele, também a página 1 de uma
+            busca de página única com resultados tem de trazer item. ``None``
+            só quando o portal não o publica, com o motivo num comentário no
+            raspador e em ``EXCECOES_N_RESULTADOS`` do gate.
+    """
+
+    n_pags: int
+    n_resultados: int | None
+
+
+def contagem_pelos_resultados(
+    n_resultados: int | None,
+    *,
+    resultados_por_pagina: int,
+    tribunal: str,
+    totais_links: Iterable[int] = (),
+    n_linhas: int | None = None,
+) -> Contagem:
+    """A :class:`Contagem` pelo total de resultados: o de páginas sai de :func:`resolve_total_pages`.
+
+    Os argumentos e os erros são os de :func:`resolve_total_pages`.
+    """
+    n_pags = resolve_total_pages(
+        n_resultados,
+        resultados_por_pagina=resultados_por_pagina,
+        totais_links=totais_links,
+        tribunal=tribunal,
+        n_linhas=n_linhas,
+    )
+    return Contagem(n_pags=n_pags, n_resultados=n_resultados)

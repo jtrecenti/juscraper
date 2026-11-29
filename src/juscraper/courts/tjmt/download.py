@@ -15,7 +15,7 @@ from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto, resolve_total_pages
+from juscraper.utils.pagination import Contagem, baixar_paginas_pedidas, contagem_pelos_resultados, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, coerce_brazilian_date
 
 from .parse import cjsg_tabela
@@ -519,8 +519,8 @@ def cjsg_download(
     """
     _validate_download_inputs(quantidade_por_pagina, tipo_consulta)
 
-    def _n_pags(resposta: tuple[dict, int]) -> int:
-        return resolve_total_pages(
+    def _contagem(resposta: tuple[dict, int]) -> Contagem:
+        return contagem_pelos_resultados(
             resposta[1], resultados_por_pagina=quantidade_por_pagina, tribunal="TJMT", n_linhas=_n_resultados(resposta)
         )
 
@@ -582,14 +582,13 @@ def cjsg_download(
     pages = baixar_paginas_pedidas(
         paginas,
         lambda pagina: _fetch_page(pagina, data_publicacao_inicio, data_publicacao_fim),
-        _n_pags,
+        _contagem,
         tribunal="TJMT",
         ler_parcial=_tabela,
         sleep_time=sleep_time,
         teto=teto,
         n_itens=_n_resultados,
         chaves=lambda resposta: [item.get("id") for item in resposta[0]["value"]["resultados"]],
-        contar_resultados=lambda resposta: resposta[1],
     )
     return _corpos(pages)
 

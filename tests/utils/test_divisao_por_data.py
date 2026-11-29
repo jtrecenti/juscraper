@@ -371,6 +371,6 @@ def test_contagem_que_para_no_teto_exige_a_trava_das_datas():
         BuscaComTeto(
             tribunal="TJXX", rotulo="data_julgamento", teto=6, por_pagina=POR_PAGINA, piso=PISO,
             buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
-            itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame,
+            itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
             contagem_para_no_teto=True,
         )

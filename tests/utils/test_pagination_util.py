@@ -10,13 +10,15 @@ import pandas as pd
 import pytest
 from bs4 import BeautifulSoup
 
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.schemas import PaginasMixin
 from juscraper.utils.pagination import (
     AvisoVazio,
+    Contagem,
     ContagemComTeto,
     avisar_contagem_no_teto,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     descrever_paginas,
     extract_count_with_cascade,
     maior_pagina,
@@ -299,6 +301,27 @@ def test_resolve_total_pages_link_divergente_levanta(totais_links):
         resolve_total_pages(4795, resultados_por_pagina=50, totais_links=totais_links, tribunal="TJXX")
 
 
+@pytest.mark.parametrize(("n_resultados", "n_pags"), [(0, 1), (50, 1), (51, 2), (4795, 96)])
+def test_contagem_pelos_resultados_guarda_o_total_e_deriva_as_paginas(n_resultados, n_pags):
+    contagem = contagem_pelos_resultados(
+        n_resultados, resultados_por_pagina=50, totais_links={n_pags}, tribunal="TJXX", n_linhas=0
+    )
+    assert contagem == Contagem(n_pags=n_pags, n_resultados=n_resultados)
+
+
+@pytest.mark.parametrize(
+    ("n_resultados", "argumentos", "mensagem"),
+    [
+        (None, {}, "não traz a contagem"),
+        (4795, {"totais_links": {95}}, "aponta"),
+        (3, {"n_linhas": 4}, "a contagem diz 3"),
+    ],
+)
+def test_contagem_pelos_resultados_levanta_como_resolve_total_pages(n_resultados, argumentos, mensagem):
+    with pytest.raises(PaginaInesperadaError, match=mensagem):
+        contagem_pelos_resultados(n_resultados, resultados_por_pagina=50, tribunal="TJXX", **argumentos)
+
+
 def test_resolve_total_pages_sem_contagem_levanta_mesmo_com_link():
     with pytest.raises(ValueError, match="TJXX: a página lida não traz a contagem"):
         resolve_total_pages(None, resultados_por_pagina=50, totais_links={96}, tribunal="TJXX")
@@ -403,7 +426,12 @@ def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
         return pagina
 
     return pedidas, baixar_paginas_pedidas(
-        P(paginas), buscar, lambda _first: n_pags, tribunal="TJXX", ler_parcial=ler_parcial, **kwargs
+        P(paginas),
+        buscar,
+        lambda _first: Contagem(n_pags=n_pags, n_resultados=None),
+        tribunal="TJXX",
+        ler_parcial=ler_parcial,
+        **{"sleep_time": 0, **kwargs},
     )
 
 
@@ -450,7 +478,13 @@ class TestTeto:
         mensagem = r"TJXX: o portal só entrega as 3 primeiras páginas.*página (4|999999999)\."
         with pytest.raises(ValueError, match=mensagem):
             baixar_paginas_pedidas(
-                P(paginas), pedidas.append, lambda _first: 5, tribunal="TJXX", ler_parcial=pd.DataFrame, teto=3
+                P(paginas),
+                pedidas.append,
+                lambda _first: Contagem(n_pags=5, n_resultados=None),
+                tribunal="TJXX",
+                ler_parcial=pd.DataFrame,
+                sleep_time=0,
+                teto=3,
             )
         assert pedidas == []
 

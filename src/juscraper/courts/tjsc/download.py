@@ -1,9 +1,13 @@
 """Downloads raw results from the TJSC jurisprudence search (eproc PHP)."""
-import functools
 import re
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, extract_count_with_cascade, resolve_total_pages
+from juscraper.utils.pagination import (
+    Contagem,
+    baixar_paginas_pedidas,
+    contagem_pelos_resultados,
+    extract_count_with_cascade,
+)
 
 from .parse import cjsg_parse_manager
 
@@ -75,7 +79,7 @@ def _n_documentos(html: str) -> int | None:
 
     Toda página de resultados traz a contagem, inclusive a busca vazia ("0
     documentos encontrados"); sem ela, a resposta é de outro tipo. A regex
-    roda no HTML bruto, como no ``fallback_html`` de :func:`_get_total_pages`:
+    roda no HTML bruto, como no ``fallback_html`` de :func:`_contagem`:
     a página passa de 900 KB, e parseá-la de novo só para conferir custaria
     mais que a requisição.
     """
@@ -84,26 +88,19 @@ def _n_documentos(html: str) -> int | None:
     return len(_ids_dos_documentos(html))
 
 
-# ``contar_paginas`` e ``contar_resultados`` leem a mesma primeira página, de
-# mais de 900 KB, em seguida: um parse só para os dois.
-@functools.lru_cache(maxsize=1)
-def _total_de_documentos(html: str) -> int | None:
-    """A contagem "N documentos encontrados"; ``None`` sem ela (markup novo, página de erro)."""
-    return extract_count_with_cascade(
+def _contagem(html: str) -> Contagem:
+    """Totais de documentos e de páginas pela contagem "N documentos encontrados".
+
+    A busca vazia traz "0 documentos encontrados" e dá 1 página; sem a
+    contagem (markup novo, página de erro), :func:`resolve_total_pages` levanta.
+    """
+    n_documentos = extract_count_with_cascade(
         html,
         css_selectors=_PAGINATION_CSS_SELECTORS,
         regex_patterns=_PAGINATION_REGEXES,
         fallback_html=True,
     )
-
-
-def _get_total_pages(html: str) -> int:
-    """Total de páginas pela contagem "N documentos encontrados".
-
-    A busca vazia traz "0 documentos encontrados" e dá 1 página; sem a
-    contagem (markup novo, página de erro), :func:`resolve_total_pages` levanta.
-    """
-    return resolve_total_pages(_total_de_documentos(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
+    return contagem_pelos_resultados(n_documentos, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
 
 
 def cjsg_download_manager(
@@ -158,12 +155,11 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _get_total_pages,
+        _contagem,
         tribunal="TJSC",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=_n_documentos,
         chaves=_ids_dos_documentos,
         itens="documentos",
-        contar_resultados=_total_de_documentos,
     )

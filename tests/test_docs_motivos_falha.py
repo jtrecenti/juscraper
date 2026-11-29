@@ -25,6 +25,7 @@ from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVOS_FALHA, motivo_f
 from juscraper.courts._esaj.acordao import _LOTE_ACORDAO
 from juscraper.courts._esaj.acordao_cjsg import _LOTE_ACORDAO_CJSG
 from juscraper.courts._esaj.sentenca import _LOTE_SENTENCA
+from tests._helpers import subclasses
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "api-conventions.qmd"
 SECAO = "\n## Per-row failures\n"
@@ -83,14 +84,10 @@ def test_motivo_com_status_montado_da_excecao_esta_documentado(exc):
     assert documentado(motivo_falha(exc))
 
 
-def _subclasses(classe: type[object]) -> list[type]:
-    return [classe, *(sub for direta in classe.__subclasses__() for sub in _subclasses(direta))]
-
-
 def test_motivos_das_excecoes_dos_lotes_do_esaj_estao_documentados():
     erros = {erro for lote in (_LOTE_ACORDAO, _LOTE_ACORDAO_CJSG, _LOTE_SENTENCA) for erro in lote.erros_com_motivo}
     motivos = {
-        classe.__name__: classe.motivo for erro in erros for classe in _subclasses(erro) if hasattr(classe, "motivo")
+        classe.__name__: classe.motivo for erro in erros for classe in subclasses(erro) if hasattr(classe, "motivo")
     }
     assert motivos, "nenhuma exceção com motivo nos lotes"
     assert {nome: m for nome, m in motivos.items() if not documentado(m)} == {}
