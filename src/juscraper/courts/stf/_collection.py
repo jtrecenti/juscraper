@@ -66,7 +66,7 @@ def _bound(value: dict) -> date:
 class Collection:
     """Exige integridade por janela antes de devolver a coleta completa."""
 
-    def __init__(self, buscar: Callable[[dict], dict], intervalo: float, entrada):
+    def __init__(self, buscar: Callable[[dict], dict], intervalo: float, entrada) -> None:
         self.buscar = buscar
         self.intervalo = intervalo
         self.inp = entrada

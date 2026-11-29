@@ -115,7 +115,7 @@ class FalcaoScraper(HTTPScraper):
         sleep_time: float = 1.0,
         *,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ):
+    ) -> None:
         super().__init__(
             "Falcao",
             verbose=verbose,
@@ -141,7 +141,7 @@ class FalcaoScraper(HTTPScraper):
         self,
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta a Jurisprudência Nacional da Justiça do Trabalho.
 
@@ -376,7 +376,7 @@ class FalcaoScraper(HTTPScraper):
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
         diretorio: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """Baixa as páginas cruas (JSON) da busca para um diretório.
 

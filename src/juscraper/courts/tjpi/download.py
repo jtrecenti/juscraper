@@ -1,5 +1,6 @@
 """Downloads raw results from the TJPI jurisprudence search (HTML scraping)."""
 import re
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
@@ -155,7 +156,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw HTML pages from the TJPI jurisprudence search.
 

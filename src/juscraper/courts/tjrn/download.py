@@ -1,5 +1,7 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
 
+from typing import Any
+
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
@@ -71,7 +73,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJRN jurisprudence search.
 

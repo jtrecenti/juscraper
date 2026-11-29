@@ -34,7 +34,7 @@ class TJRRScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             "TJRR",
             verbose=verbose,
@@ -66,7 +66,7 @@ class TJRRScraper(HTTPScraper):
         relator: list | None = None,
         orgao_julgador: list | None = None,
         especie: list | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJRR.
 
@@ -154,7 +154,7 @@ class TJRRScraper(HTTPScraper):
         especie: list | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas HTML brutas do TJRR.
 

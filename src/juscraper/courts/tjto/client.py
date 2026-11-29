@@ -34,7 +34,7 @@ class TJTOScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             "TJTO",
             verbose=verbose,
@@ -124,7 +124,7 @@ class TJTOScraper(HTTPScraper):
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         soementa: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.
 
@@ -171,7 +171,7 @@ class TJTOScraper(HTTPScraper):
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         soementa: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência de 2o grau no TJTO (download + parse).
 
@@ -254,7 +254,7 @@ class TJTOScraper(HTTPScraper):
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         soementa: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.
 
@@ -301,7 +301,7 @@ class TJTOScraper(HTTPScraper):
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         soementa: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência de 1º grau no TJTO (download e parse).
 
