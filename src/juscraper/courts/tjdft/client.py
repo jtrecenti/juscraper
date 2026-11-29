@@ -29,8 +29,15 @@ class TJDFTScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=10, expect_json=True),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJDFT", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+        """Configura o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página do ``cjsg``
+                depois da primeira.
+            politica: Ajustes do perfil HTTP ``cjsg``.
+        """
+        super().__init__("TJDFT", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJDFT.
@@ -100,6 +107,7 @@ class TJDFTScraper(HTTPScraper):
             query=inp.pesquisa,
             paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             sinonimos=inp.sinonimos,
             espelho=inp.espelho,
             buscar_em=inp.buscar_em,

@@ -9,7 +9,6 @@ from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
-from juscraper.core.base import exigir_inteiro_positivo
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
@@ -36,13 +35,18 @@ class TJPEScraper(HTTPScraper):
         self,
         *,
         sleep_time: float = 1.0,
+        download_path: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         max_renovacoes_falhas_seguidas: int | None = 2,
     ):
         """Configura o raspador.
 
         Args:
-            sleep_time: Pausa entre requisições, em segundos.
+            sleep_time: Pausa entre requisições, em segundos, no ``cjsg`` e no
+                ``cpopg``.
+            download_path: Diretório das peças do ``cpopg`` quando
+                ``diretorio`` é omitido. Default ``None`` (diretório
+                temporário).
             politica: Ajustes dos perfis HTTP ``cjsg`` e ``cpopg``.
             max_renovacoes_falhas_seguidas: No ``cpopg``, renovações seguidas
                 da sessão do PJe que voltam expiradas e encerram o lote
@@ -53,22 +57,15 @@ class TJPEScraper(HTTPScraper):
             TypeError: ``max_renovacoes_falhas_seguidas`` não é ``int`` nem ``None``.
             ValueError: ``max_renovacoes_falhas_seguidas`` menor que 1.
         """
-        exigir_inteiro_positivo("max_renovacoes_falhas_seguidas", max_renovacoes_falhas_seguidas, aceita_none=True)
-        super().__init__("TJPE", sleep_time=sleep_time, politica=politica)
-        self._max_renovacoes_falhas_seguidas = max_renovacoes_falhas_seguidas
-        self._consulta_publica: TJPEConsultaPublicaScraper | None = None
-        self._politica_cpopg = (
-            {"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None
+        super().__init__("TJPE", sleep_time=sleep_time, download_path=download_path, politica=politica)
+        # Sessão própria: o cjsg roda em outro host, sem WAF, e não precisa
+        # dos cabeçalhos de navegador do PJe.
+        self._consulta_publica = TJPEConsultaPublicaScraper(
+            sleep_time=sleep_time,
+            download_path=download_path,
+            politica={"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None,
+            max_renovacoes_falhas_seguidas=max_renovacoes_falhas_seguidas,
         )
-
-    def _consulta(self) -> TJPEConsultaPublicaScraper:
-        # Sessão própria e criada na primeira consulta: o cjsg roda em outro
-        # host, sem WAF, e não precisa dos cabeçalhos de navegador do PJe.
-        if self._consulta_publica is None:
-            self._consulta_publica = TJPEConsultaPublicaScraper(
-                politica=self._politica_cpopg, max_renovacoes_falhas_seguidas=self._max_renovacoes_falhas_seguidas
-            )
-        return self._consulta_publica
 
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None]:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
@@ -107,7 +104,7 @@ class TJPEScraper(HTTPScraper):
             :class:`InputCpopgTRF` — schema pydantic e a fonte da verdade dos
             parâmetros aceitos.
         """
-        return self._consulta().cpopg_download(id_cnj, **kwargs)
+        return self._consulta_publica.cpopg_download(id_cnj, **kwargs)
 
     def cpopg_parse(self, htmls: list[str | None], id_cnj_list: list[str]) -> pd.DataFrame:
         """Parseia os HTMLs de :meth:`cpopg_download` em DataFrame, uma linha por processo.
@@ -131,7 +128,7 @@ class TJPEScraper(HTTPScraper):
         Raises:
             ValueError: ``htmls`` e ``id_cnj_list`` com tamanhos diferentes.
         """
-        return self._consulta().cpopg_parse(htmls, id_cnj_list)
+        return self._consulta_publica.cpopg_parse(htmls, id_cnj_list)
 
     def cpopg(
         self,
@@ -157,8 +154,9 @@ class TJPEScraper(HTTPScraper):
             download_pecas: Se ``True``, baixa também as peças públicas
                 (HTML do visualizador do PJe). Default ``False``.
             diretorio: Onde gravar as peças, em
-                ``<diretorio>/<cnj>/<id>.html``. Default ``None`` (diretório
-                temporário). Só tem efeito com ``download_pecas=True``.
+                ``<diretorio>/<cnj>/<id>.html``. Default ``None``: usa o
+                ``download_path`` do construtor ou, sem ele, um diretório
+                temporário. Só tem efeito com ``download_pecas=True``.
             **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
                 levanta ``TypeError``.
 
@@ -199,7 +197,7 @@ class TJPEScraper(HTTPScraper):
             :class:`InputCpopgTRF` — schema pydantic e a fonte da verdade dos
             parâmetros aceitos.
         """
-        return self._consulta().cpopg(
+        return self._consulta_publica.cpopg(
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 

@@ -48,11 +48,9 @@ OUTRO_CNJ = "00000021220248170001"
 
 
 @pytest.fixture
-def tjpe(mocker):
-    """``TJPEScraper`` com a consulta pública sem pausa entre requisições."""
-    scraper = jus.scraper("tjpe")
-    mocker.patch.object(scraper, "_consulta_publica", TJPEConsultaPublicaScraper(sleep_time=0))
-    return scraper
+def tjpe():
+    """``TJPEScraper`` sem pausa entre requisições."""
+    return jus.scraper("tjpe", sleep_time=0)
 
 
 @pytest.fixture
@@ -275,7 +273,7 @@ def test_cookie_fica_restrito_ao_host_do_pje(tjpe, obter):
 
     tjpe.cpopg(CNJ)
 
-    (cookie,) = [c for c in tjpe._consulta().session.cookies if c.name == WAF_COOKIE]
+    (cookie,) = [c for c in tjpe._consulta_publica.session.cookies if c.name == WAF_COOKIE]
     assert cookie.domain == "pje.cloud.tjpe.jus.br"
 
 
@@ -284,12 +282,9 @@ def test_sessao_usa_o_user_agent_do_navegador_que_resolve_o_desafio():
     assert scraper.session.headers["User-Agent"] == USER_AGENT
 
 
-def test_cjsg_continua_em_sessao_propria():
-    # Instância sem a fixture: ela já troca a consulta pública por outra.
-    tjpe = jus.scraper("tjpe")
-    consulta = tjpe._consulta()
+def test_cjsg_continua_em_sessao_propria(tjpe):
+    consulta = tjpe._consulta_publica
     assert isinstance(consulta, TJPEConsultaPublicaScraper)
-    assert tjpe._consulta() is consulta
     assert tjpe.session is not consulta.session
     assert tjpe.session.headers["User-Agent"] != USER_AGENT
 
@@ -427,7 +422,7 @@ def test_cpopg_download_recusa_os_parametros_das_pecas(tjpe):
 
 def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, mocker, tmp_path):
     """``diretorio`` sem ``download_pecas=True`` vira aviso que cita o ``TJPEScraper``, sem baixar peças."""
-    consultar = mocker.patch.object(tjpe._consulta(), "_consultar", return_value=_Consulta(None, None, [], []))
+    consultar = mocker.patch.object(tjpe._consulta_publica, "_consultar", return_value=_Consulta(None, None, [], []))
     diretorio = tmp_path / "pecas"
     with pytest.warns(UserWarning, match=r"^TJPEScraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = tjpe.cpopg(CNJ, diretorio=str(diretorio))
@@ -464,6 +459,39 @@ def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
     assert list(df["motivo_falha"]) == ["resposta_inesperada"] * 2
     # A renovação do 1º CNJ volta expirada e encerra o lote: o 2º não é pedido.
     assert [c.request.method for c in responses.calls] == ["GET", "POST", "GET", "POST"]
+
+
+@responses.activate
+def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
+    """Antes, o ``cpopg`` pausava 1 s entre os CNJs, o default da consulta pública, qualquer que fosse o ``sleep_time``.
+
+    O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
+    """
+    sleep = mocker.patch("time.sleep")
+    for _ in range(2):
+        _form()
+        _busca()
+        _detalhe()
+
+    jus.scraper("tjpe", sleep_time=0.25).cpopg([CNJ, OUTRO_CNJ])
+
+    assert sleep.call_args_list == [mocker.call(0.25)]
+
+
+@responses.activate
+def test_download_path_do_construtor_recebe_as_pecas(obter, tmp_path):
+    """Sem ``diretorio``, as peças vão para o ``download_path`` do construtor, como nos TRFs."""
+    detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
+    ids = [d for _, d in extract_documento_urls(detalhe)]
+    _form()
+    _busca()
+    _detalhe()
+    for _ in ids:
+        responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+
+    df = jus.scraper("tjpe", sleep_time=0, download_path=str(tmp_path)).cpopg(CNJ, download_pecas=True)
+
+    assert df.iloc[0]["pecas"] == [str(tmp_path / CNJ / f"{d}.html") for d in ids]
 
 
 def test_teto_de_renovacoes_invalido_levanta_no_construtor():

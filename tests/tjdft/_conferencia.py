@@ -6,7 +6,7 @@ from tests._conferencia import casos_json, responder
 
 
 def _baixar(*respostas, paginas):
-    return cjsg_download("dano moral", paginas, request_fn=responder(*respostas))
+    return cjsg_download("dano moral", paginas, request_fn=responder(*respostas), sleep_time=0)
 
 
 CASOS = casos_json("tjdft", _RESPOSTA, _baixar)
