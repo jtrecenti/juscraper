@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-512bcec74111e8715135e0dc993a0cd7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -781,7 +781,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>apply_input_pipeline_search(schema_cls, method_name, *, ...)</code> — runs the canonical input pipeline (alias resolution → date coercion → interval validation → pydantic schema) for <code>cjsg</code>/<code>cjpg</code> endpoints</li>
 <li><code>iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)</code> — splits a date range into non-overlapping windows for auto-chunking; <code>max_anos</code> switches to calendar-year windows</li>
 <li><code>run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)</code> — drives a search across windows, concatenates and deduplicates</li>
-<li><code>warn_unsupported(param_name, tribunal)</code> — warns about unsupported parameters</li>
+<li><code>warn_unsupported(param_name, tribunal)</code> — warns about unsupported parameters; it lives in <code>juscraper.utils.deprecacao</code>, next to the deprecated-alias helpers <code>pop_deprecated_alias</code> and <code>resolve_deprecated_alias</code>, and <code>juscraper.utils.params</code> re-exports the three</li>
 </ul>
 </section>
 <section id="per-row-failures" class="level2">
