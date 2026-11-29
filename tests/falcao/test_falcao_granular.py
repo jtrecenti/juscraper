@@ -89,7 +89,7 @@ def test_resposta_le_quantidade_total():
 
 @pytest.mark.parametrize("body", [{"documentos": []}, {"quantidadeTotal": "10"}, {"quantidadeTotal": True}])
 def test_resposta_sem_contagem_devolve_none(body):
-    """A contagem ausente vai como ``None`` para ``resolve_total_pages``, que levanta."""
+    """A contagem ausente vai como ``None`` para ``contagem_pelos_resultados`` (``RESPOSTA.contagem``), que levanta."""
     assert RESPOSTA.n_resultados(body) is None
 
 

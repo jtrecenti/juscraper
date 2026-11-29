@@ -233,8 +233,7 @@ _RESPOSTA = RespostaJson(
 
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, envelope: dict[str, Any], url: str) -> None:
     """Confere a página (1-based) do recurso: lista de itens, ao menos um dentro do total, sem repetir outra."""
-    n_itens, chaves = _RESPOSTA.itens_da_pagina(envelope) or (None, ())
-    conferencia.conferir(pagina, n_itens, chaves=chaves, url=url)
+    conferencia.conferir_itens(pagina, _RESPOSTA.itens_da_pagina(envelope), url=url)
 
 
 def _paginacao(primeira: dict[str, Any], recurso: str, url: str) -> tuple[int, ConferenciaDePaginas]:

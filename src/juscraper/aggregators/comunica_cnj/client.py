@@ -52,7 +52,7 @@ PISO_DATA_DISPONIBILIZACAO = date(2000, 1, 1)
 _LISTA = PaginaEsperada(
     "ComunicaCNJ",
     "listar_comunicacoes",
-    lambda dados: RESPOSTA.lista(dados) is not None,
+    RESPOSTA.tem_lista,
     descricao="a lista de comunicações (JSON com 'items')",
     motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
 )

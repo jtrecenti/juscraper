@@ -101,7 +101,7 @@ def _pagina_concluida(arquivo: Path) -> dict | None:
         dados = json.loads(arquivo.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return cast(dict, dados) if RESPOSTA.lista(dados) is not None and RESPOSTA.n_resultados(dados) is not None else None
+    return cast(dict, dados) if RESPOSTA.tem_lista(dados) and RESPOSTA.n_resultados(dados) is not None else None
 
 
 def apagar_paginas(diretorio: Path, colecao: str) -> None:

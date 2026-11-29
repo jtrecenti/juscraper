@@ -46,7 +46,7 @@ _RESPOSTA = RespostaJson(("TotalDocs",), ("DocumentosConsulta",), "CodDoc")
 _RESULTADOS = PaginaEsperada(
     "TJRJ",
     "cjsg",
-    lambda dados: _RESPOSTA.lista(dados) is not None,
+    _RESPOSTA.tem_lista,
     "a página de resultados (DocumentosConsulta)",
     "o portal respondeu sem a lista de documentos; a busca pode ter se perdido na sessão",
 )

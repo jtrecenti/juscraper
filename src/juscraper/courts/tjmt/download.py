@@ -39,8 +39,8 @@ MAX_RESULTS = 10_000
 PISO_DATA_PUBLICACAO = OPEN_ENDED_DATE_FLOOR_DATE
 # Onde a resposta traz os resultados e o id de cada um, e a contagem, que muda com o tipo de consulta.
 _RESPOSTAS = {
-    tipo: RespostaJson(("value", contagem), ("value", "resultados"), "id")
-    for tipo, contagem in (("Acordao", "countAcordaoDocumento"), ("DecisaoMonocratica", "countDecisaoMonocratica"))
+    "Acordao": RespostaJson(("value", "countAcordaoDocumento"), ("value", "resultados"), "id"),
+    "DecisaoMonocratica": RespostaJson(("value", "countDecisaoMonocratica"), ("value", "resultados"), "id"),
 }
 
 
@@ -230,16 +230,19 @@ def _build_params(
     return params
 
 
-def _validate_response(data: object, tipo_consulta: str) -> dict:
-    """Valida o envelope da API e a lista e a contagem nos caminhos de :data:`_RESPOSTAS`, e retorna a página."""
+def _validate_response(data: object, resposta: RespostaJson) -> dict:
+    """Valida o envelope da API e a lista e a contagem nos caminhos de ``resposta`` (:data:`_RESPOSTAS`).
+
+    Returns:
+        A página, como veio.
+    """
     if not isinstance(data, dict):
         raise TJMTResponseError("Resposta da API do TJMT não é um objeto JSON.")
     if data.get("success") is not True:
         raise TJMTResponseError("API de jurisprudência do TJMT retornou erro.")
     if data.get("errorMessage") is not None:
         raise TJMTResponseError("API de jurisprudência do TJMT retornou uma mensagem de erro.")
-    resposta = _RESPOSTAS[tipo_consulta]
-    if resposta.lista(data) is None:
+    if not resposta.tem_lista(data):
         raise TJMTResponseError("Resposta da API do TJMT não contém value.resultados válido.")
     if resposta.n_resultados(data) is None:
         raise TJMTResponseError(f"Resposta da API do TJMT não contém {resposta.total[-1]} válido.")
@@ -377,7 +380,7 @@ def _validate_page_size(quantidade: int) -> None:
 def _validate_download_inputs(quantidade: int, tipo_consulta: str) -> None:
     """Valida tamanho de página e tipo antes de iniciar requisições HTTP."""
     _validate_page_size(quantidade)
-    if tipo_consulta not in {"Acordao", "DecisaoMonocratica"}:
+    if tipo_consulta not in _RESPOSTAS:
         raise ValueError(f"Tipo de consulta não suportado pelo TJMT: {tipo_consulta}.")
 
 
@@ -525,6 +528,7 @@ def cjsg_download(
     orgao_julgador = _normalize_nome_unico(orgao_julgador, "orgao_julgador")
     tipo_processo = _normalize_tipo_processo(tipo_processo)
     classe = _normalize_classe(classe)
+    resposta = _RESPOSTAS[tipo_consulta]
     cfg = _initial_api_config(request_fn, api_config_provider)
     api_url = cfg["api_url"]
     _apply_api_config(session, cfg)
@@ -549,7 +553,7 @@ def cjsg_download(
             data = exigir_json(resp)
         except InvalidJSONResponseError as exc:
             raise TJMTResponseError("Resposta da API do TJMT não contém JSON válido.") from exc
-        return _validate_response(data, tipo_consulta)
+        return _validate_response(data, resposta)
 
     busca: BuscaComTeto[dict] = BuscaComTeto(
         tribunal="TJMT",
@@ -558,7 +562,7 @@ def cjsg_download(
         por_pagina=quantidade_por_pagina,
         piso=PISO_DATA_PUBLICACAO,
         buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
-        **leitores_json(_RESPOSTAS[tipo_consulta]),
+        **leitores_json(resposta),
         parse=lambda baixadas: cjsg_tabela(baixadas, tipo_consulta),
         sleep_time=sleep_time,
     )

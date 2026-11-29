@@ -198,17 +198,20 @@ def contagem_sem_resultados(codigo: str) -> list[int]:
     )
 
 
+def _leitura_a_mao(chamada: ast.Call) -> int:
+    """Quantas leituras à mão a chamada faz: 1 para ``contagem_json``/``itens_json``; os leitores em ``lambda``."""
+    nome = getattr(chamada.func, "id", None) or getattr(chamada.func, "attr", None) or ""
+    if nome in ("contagem_json", "itens_json"):
+        return 1
+    return sum(
+        isinstance(valor, ast.Lambda) for leitor in _LEITORES.get(nome, ()) for valor in _argumentos(chamada, leitor)
+    )
+
+
 def leitura_json_a_mao(codigo: str) -> list[int]:
-    """Linhas de ``contagem_json``/``itens_json`` e dos leitores em ``lambda`` de :data:`_LEITORES`."""
-    diretas = [chamada.lineno for nome in ("contagem_json", "itens_json") for chamada in _chamadas(codigo, nome)]
-    lambdas = [
-        chamada.lineno
-        for nome, leitores in _LEITORES.items()
-        for chamada in _chamadas(codigo, nome)
-        for leitor in leitores
-        if any(isinstance(valor, ast.Lambda) for valor in _argumentos(chamada, leitor))
-    ]
-    return sorted(diretas + lambdas)
+    """Linhas de ``contagem_json``/``itens_json`` e dos leitores em ``lambda`` de :data:`_LEITORES`, uma por leitura."""
+    chamadas = (no for no in ast.walk(ast.parse(codigo)) if isinstance(no, ast.Call))
+    return sorted(chamada.lineno for chamada in chamadas for _ in range(_leitura_a_mao(chamada)))
 
 
 def _achados(regra) -> dict[str, list]:

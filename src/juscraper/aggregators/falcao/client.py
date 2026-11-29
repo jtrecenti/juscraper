@@ -88,7 +88,7 @@ _ORDEM_DE_COLETA = "menos_recente"
 _PESQUISA = PaginaEsperada(
     "Falcao",
     "pesquisa",
-    lambda dados: RESPOSTA.lista(dados) is not None,
+    RESPOSTA.tem_lista,
     descricao="uma página da busca (JSON com 'documentos')",
     motivo="o backend devolveu outro objeto, como um envelope de erro, ou um corpo que não é JSON",
 )
@@ -897,8 +897,7 @@ def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao
 
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:
     """Confere a página dentro do total: traz documento e não repete outra desta coleta."""
-    n_itens, chaves = RESPOSTA.itens_da_pagina(dados) or (None, ())
-    conferencia.conferir(pagina, n_itens, chaves=chaves)
+    conferencia.conferir_itens(pagina, RESPOSTA.itens_da_pagina(dados))
 
 
 def _validar_data(valor, nome: str) -> None:
