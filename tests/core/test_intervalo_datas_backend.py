@@ -1,0 +1,88 @@
+"""Regra contra limite de intervalo de data montado no código sem medição registrada.
+
+O intervalo pedido em dias tem de cobrir o dia inteiro no backend, e isso
+depende da precisão e do fuso de cada backend: no TJMT o fim em ``T23:59:59``
+perdia o último segundo do dia (#858); no STM o índice guarda o instante em
+UTC (#865). Quem monta no código a hora de um limite (``T23:59:59``,
+``235959``) ou o ``lte`` de um ``range`` do Elasticsearch decide a cobertura
+do dia sem que o portal decida por ele. Cada um desses pontos precisa da
+medição ao vivo num comentário ao lado e entra em ``PERMITIDOS`` com a
+referência dela (``CONTRIBUTING.md`` > **Intervalo de datas enviado ao
+backend**).
+"""
+from __future__ import annotations
+
+import ast
+import re
+
+from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo
+
+# Hora no limite (``T00:00``, ``T23:59:59.9999999``), forma compacta do DataJud
+# (``000000``, ``235959``) e arredondamento de data do Elasticsearch (``||/d``).
+_HORA_NO_LIMITE = re.compile(r"T\d{2}:\d{2}|(?:000000|235959)$|\|\|/")
+# Chaves de fim de ``range`` do Elasticsearch.
+_FIM_DE_RANGE = frozenset({"lte", "lt"})
+
+# (arquivo, escopo) -> onde está a medição.
+PERMITIDOS = {
+    ("aggregators/datajud/download.py", "_build_query_amigavel"): "comentário em _build_query_amigavel",
+    ("courts/stf/download.py", "_adicionar_filtro_data"): "comentário no lte, medido em 29/11/2026",
+    ("courts/stm/download.py", "montar_consulta_avancada"): "#865 e comentário, medido em 29/11/2026",
+    ("courts/tjba/download.py", "_to_iso"): "comentário, medido em 29/11/2026",
+    ("courts/tjmt/download.py", "_to_end_of_day"): "#858, docstring de _to_end_of_day",
+}
+
+
+def _docstrings(arvore: ast.Module) -> set[int]:
+    tipos = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return {
+        id(no.body[0].value)
+        for no in ast.walk(arvore)
+        if isinstance(no, tipos) and no.body and isinstance(no.body[0], ast.Expr)
+    }
+
+
+def _monta_limite(no: ast.AST, docstrings: set[int]) -> bool:
+    """Literal com hora de limite fora de docstring, ou ``lte``/``lt`` como chave de dicionário."""
+    if isinstance(no, ast.Constant) and isinstance(no.value, str) and id(no) not in docstrings:
+        return bool(_HORA_NO_LIMITE.search(no.value))
+    if isinstance(no, ast.Dict):
+        return any(isinstance(k, ast.Constant) and k.value in _FIM_DE_RANGE for k in no.keys)
+    if isinstance(no, ast.Subscript) and isinstance(no.ctx, ast.Store):
+        return isinstance(no.slice, ast.Constant) and no.slice.value in _FIM_DE_RANGE
+    return False
+
+
+def _achados(arvores: dict[str, ast.Module]) -> set[tuple[str, str]]:
+    achados = set()
+    for caminho, arvore in arvores.items():
+        docstrings = _docstrings(arvore)
+        for escopo, no, _ in nos_com_escopo(arvore):
+            if _monta_limite(no, docstrings):
+                achados.add((caminho, escopo))
+    return achados
+
+
+def test_limite_de_data_montado_no_codigo_tem_medicao_registrada():
+    achados = _achados(arvores_do_pacote())
+    novos = sorted(achados - PERMITIDOS.keys())
+    assert novos == [], (
+        "Limite de intervalo de data montado no código sem medição registrada. Meça ao vivo se o fim cobre "
+        "o dia inteiro e se o início começa no início do dia, na precisão e no fuso do backend; registre a "
+        "medição num comentário ao lado e inclua o ponto em PERMITIDOS (CONTRIBUTING.md > Intervalo de datas "
+        "enviado ao backend):\n" + "\n".join(f"{caminho}: {escopo}" for caminho, escopo in novos)
+    )
+    # Ponto que deixou de montar limite sai da lista, para ela não guardar medição de código que não existe.
+    assert sorted(PERMITIDOS.keys() - achados) == []
+
+
+def test_regra_pega_as_formas_de_montar_limite():
+    codigo = (
+        'def a(d):\n    return f"{d}T23:59:59.000Z"\n'
+        'def b(d):\n    return d.replace("-", "") + "235959"\n'
+        'def c(d):\n    return {"range": {"x": {"lte": d}}}\n'
+        'def e(faixa, d):\n    faixa["lt"] = d\n'
+        'def f(d):\n    return d + "||/d"\n'
+        'def g(r):\n    """Fim em T23:59:59."""\n    return r["lte"], r["relation"] == "gte", "2024-01-01"\n'
+    )
+    assert _achados({"x.py": ast.parse(codigo)}) == {("x.py", nome) for nome in "abcef"}

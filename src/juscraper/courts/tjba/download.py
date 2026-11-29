@@ -99,6 +99,11 @@ def _to_iso(date_str: str | None) -> str | None:
     if "T" in date_str:
         return date_str
     iso = to_iso_date(date_str)
+    # ``T03:00:00.000Z`` é a meia-noite de Brasília, como o portal envia, e
+    # o fim nesse instante não perde o dia final: a API guarda só a data.
+    # Medido em 29/11/2026: ``dataPublicacao`` vem sempre em ``T03:00:00Z``, e
+    # de 14/03/2024 a 14/03/2024 deu 1.020 decisões, de 15/03 a 15/03, 753, e
+    # de 14/03 a 15/03, 1.773 (a soma, sem perder nem repetir dia).
     return f"{iso}T03:00:00.000Z"
 
 

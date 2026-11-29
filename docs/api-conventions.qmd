@@ -56,6 +56,8 @@ text filter that combines with it.
 Cannot be used together with the specific names — raises `ValueError`.
 They do not apply to DataJud `listar_processos`, which filters by filing date: use `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
 
+Both ends are inclusive and cover whole days: `data_julgamento_fim="2024-03-15"` includes everything dated March 15. Where a scraper builds the time of a boundary itself (TJMT, STM, TJBA, STF, DataJud), the backend's precision and time zone were measured live and recorded next to the code. STM splits days in UTC, as its own search form does.
+
 **Deprecated aliases:** `data_julgamento_de` / `data_julgamento_ate`, `data_publicacao_de` / `data_publicacao_ate` — accepted with `DeprecationWarning`.
 
 #### Accepted input formats
