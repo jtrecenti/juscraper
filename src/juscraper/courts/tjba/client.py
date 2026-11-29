@@ -9,7 +9,8 @@ from typing import Any, ClassVar, NoReturn
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, pop_deprecated_alias, resolve_deprecated_alias
+from juscraper.utils.deprecacao import pop_deprecated_alias, resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
 from .parse import cjsg_parse
