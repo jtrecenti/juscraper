@@ -174,13 +174,20 @@ def test_resume_sem_checkpoint_dir_falha_antes_de_requisitar(falcao):
 
 
 @responses.activate
-@pytest.mark.parametrize("preparo", ["ausente", "sem_manifesto", "manifesto_invalido"])
+@pytest.mark.parametrize("preparo", ["ausente", "sem_manifesto", "manifesto_invalido", "divisao_invalida"])
 def test_retomada_sem_checkpoint_valido_falha_antes_de_requisitar(falcao, tmp_path, preparo):
     checkpoint = tmp_path / "coleta"
     if preparo != "ausente":
         checkpoint.mkdir()
     if preparo == "manifesto_invalido":
         (checkpoint / "manifest.json").write_text("{", encoding="utf-8")
+    if preparo == "divisao_invalida":
+        _register("acordaos", pagina=1)
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint / "valido")
+        manifesto = json.loads((checkpoint / "valido" / "manifest.json").read_text(encoding="utf-8"))
+        manifesto["divisao"] = {"fim": "2024-01-04"}  # sem ``concluida``
+        (checkpoint / "manifest.json").write_text(json.dumps(manifesto), encoding="utf-8")
+        responses.reset()
 
     with pytest.raises(ValueError, match="inexistente ou corrompido"):
         falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True)
@@ -248,11 +255,11 @@ def test_retomada_de_checkpoint_completo_no_teto_repete_o_aviso(falcao, tmp_path
     for pagina in (1, 2):
         _register("acordaos", total=20, pagina=pagina)
     with pytest.warns(UserWarning, match="teto"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, auto_chunk=False)
     responses.reset()
 
     with pytest.warns(UserWarning, match="teto"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True)
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, auto_chunk=False)
 
     assert len(responses.calls) == 0
 
