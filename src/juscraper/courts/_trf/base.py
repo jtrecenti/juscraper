@@ -91,10 +91,15 @@ class _Consulta(NamedTuple):
 
 @dataclass
 class _SessaoDasPecas:
-    """Se a sessão já foi renovada nas peças de um processo, e o ``ca`` de cada peça na sessão nova."""
+    """Se a sessão já foi renovada nas peças de um processo, e o ``ca`` de cada peça na sessão nova.
+
+    ``sem_ca`` diz se alguma peça já saiu sem pedido por faltar o ``ca`` na
+    sessão nova, para registrar isso no log uma vez só por processo.
+    """
 
     renovada: bool = False
     tokens: dict[str, str] = field(default_factory=dict)
+    sem_ca: bool = False
 
 
 def _encerrar_pecas(
@@ -480,9 +485,12 @@ class TRFConsultaScraper(HTTPScraper):
                 sai com o detalhe e esse ``motivo_falha``, que, como o bloqueio,
                 sai só no aviso dos processos, e o lote segue. A sessão do PJe
                 que expira no meio das peças é renovada uma vez por processo, e
-                as peças que faltam são pedidas na sessão nova; se ela também
-                voltar expirada, essas peças entram em ``pecas_falhas`` com
-                ``resposta_inesperada``.
+                as peças que faltam são pedidas na sessão nova, com o ``ca`` do
+                detalhe refeito. Se a sessão nova também voltar expirada, a peça
+                da vez e as seguintes entram em ``pecas_falhas`` com
+                ``resposta_inesperada``, e as seguintes não são pedidas; a peça
+                que o detalhe refeito não traz entra assim também, sem novo
+                pedido, já que o ``ca`` antigo não vale na sessão nova.
 
                 ``motivo_falha`` é ``None`` quando a consulta respondeu, inclusive
                 para processo ausente ou sob sigilo (linha só com ``id_cnj``
@@ -564,7 +572,9 @@ class TRFConsultaScraper(HTTPScraper):
         ``resposta_inesperada`` quando parou num erro ao gravar uma peça.
 
         A sessão que expira no meio das peças é renovada uma vez por processo
-        (:meth:`_peca`).
+        (:meth:`_peca`). A peça sem ``ca`` na sessão nova vai para as falhas
+        com ``resposta_inesperada``, sem pedido e sem a pausa de
+        ``sleep_time``.
         """
         proc_dir = Path(base_dir) / cnj
         paths: list[str] = []
@@ -572,9 +582,6 @@ class TRFConsultaScraper(HTTPScraper):
         documentos = extract_documento_urls(html)
         sessao = _SessaoDasPecas()
         for i, (ca, doc_id) in enumerate(documentos):
-            # Pausa também antes da 1ª peça, que vem logo depois do detalhe.
-            if self.sleep_time:
-                time.sleep(self.sleep_time)
             try:
                 content = self._peca(cnj, ca, doc_id, sessao)
             except BotChallengeBlockedError as exc:
@@ -588,6 +595,9 @@ class TRFConsultaScraper(HTTPScraper):
             except Exception as exc:  # noqa: BLE001 — resiliência por peça
                 logger.warning("Erro ao baixar peça %s do %s: %s", doc_id, cnj, exc)
                 falhas.append({"id": doc_id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)})
+                continue
+            if content is None:
+                falhas.append({"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
                 continue
             path = proc_dir / f"{doc_id}.html"
             try:
@@ -603,11 +613,15 @@ class TRFConsultaScraper(HTTPScraper):
             paths.append(str(path))
         return _Consulta(html, None, paths, falhas)
 
-    def _peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes:
+    def _peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes | None:
         """O conteúdo da peça ``doc_id``, renovando a sessão uma vez por processo se ela expirou.
 
         Na renovação, a busca e o detalhe são refeitos, e o ``ca`` de cada
         peça passa a ser o do detalhe novo, achado pelo ``idProcessoDoc``.
+        Depois dela, a peça só é pedida com esse ``ca``, porque o antigo não
+        vale na sessão nova. A peça sem ``ca`` novo (a renovação falhou, a
+        busca nova não achou o processo ou o detalhe refeito não traz a peça)
+        não é pedida, e o retorno é ``None``.
 
         A renovação conta como certa (:meth:`_em_sessao_renovada`) quando a
         sessão nova refaz busca e detalhe. A peça que volta redirecionada
@@ -618,8 +632,23 @@ class TRFConsultaScraper(HTTPScraper):
             SessaoExpiradaError: A peça voltou redirecionada ao login depois
                 da renovação, ou a sessão nova também voltou expirada.
         """
+        ca_na_sessao = sessao.tokens.get(doc_id) if sessao.renovada else ca
+        if ca_na_sessao is None:
+            if not sessao.sem_ca:
+                sessao.sem_ca = True
+                logger.warning(
+                    "%s: sem ca da peça %s do %s depois da tentativa de renovar a sessão (renovação falha, "
+                    "processo não achado na busca nova ou peça fora do detalhe refeito); ela e as outras peças "
+                    "sem ca na sessão nova vão para pecas_falhas sem ser pedidas.",
+                    self.TRIBUNAL_NAME, doc_id, cnj,
+                )
+            return None
+        # Pausa também antes da 1ª peça e da peça refeita na sessão nova, que
+        # vêm logo depois de um detalhe.
+        if self.sleep_time:
+            time.sleep(self.sleep_time)
         try:
-            return fetch_documento(self, self.BASE_URL, sessao.tokens.get(doc_id, ca), doc_id)
+            return fetch_documento(self, self.BASE_URL, ca_na_sessao, doc_id)
         except SessaoExpiradaError as exc:
             if sessao.renovada:
                 raise
