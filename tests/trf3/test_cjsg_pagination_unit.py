@@ -73,7 +73,7 @@ def test_cjsg_n_results_fallback_parseia_html_uma_vez(mocker):
         return BeautifulSoup(html, parser)
 
     mocker.patch.object(cjsg_download, "BeautifulSoup", side_effect=contar_parse)
-    mocker.patch.object(pagination, "BeautifulSoup", side_effect=contar_parse)
+    mocker.patch.object(pagination.contagem, "BeautifulSoup", side_effect=contar_parse)
 
     assert cjsg_n_results(_sem_resumo(_sample("results_normal_page_01.html"))) == 591
     assert len(chamadas) == 1

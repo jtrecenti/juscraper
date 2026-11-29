@@ -1,0 +1,365 @@
+"""Contagem de resultados e de páginas na resposta do portal.
+
+HTML: cascata de seletores CSS e, no texto achado, cascata de regex
+(:func:`extract_count_with_cascade`, refs #87), porque o markup dos tribunais
+muda sem aviso. JSON: o valor num caminho fixo (:func:`contagem_json`,
+:class:`RespostaJson`). Nos dois, a contagem ausente levanta em
+:func:`resolve_total_pages`, em vez de virar busca vazia.
+"""
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Callable, Hashable, Iterable, Sequence
+from dataclasses import dataclass
+from typing import Any, NamedTuple
+
+from bs4 import BeautifulSoup, Tag
+
+from ...core.exceptions import PaginaInesperadaError
+
+_NUMERO_PAGINA_RE = re.compile(r"[0-9]+")
+
+
+def _coerce_int(raw: str) -> int | None:
+    digits = raw.replace(".", "").replace(",", "")
+    return int(digits) if digits.isdigit() else None
+
+
+def _extract_from_match(match: re.Match[str]) -> int | None:
+    for group in match.groups():
+        if group is None:
+            continue
+        coerced = _coerce_int(group)
+        if coerced is not None:
+            return coerced
+    return _coerce_int(match.group(0))
+
+
+class AvisoVazio(NamedTuple):
+    """Aviso de busca vazia: os marcadores só valem no texto dos ``seletores``.
+
+    Ementas e sentenças citam as frases do aviso ("nenhum documento
+    encontrado nos autos"), e por isso o texto da página inteira não serve:
+    o marcador é procurado só nos elementos que o portal usa para o aviso
+    (``div.alert-danger`` no STM, por exemplo).
+
+    Attributes:
+        seletores: Seletores CSS do contêiner do aviso.
+        marcadores: Substrings (sem diferença de maiúsculas) procuradas no
+            texto de cada elemento que os seletores casam.
+    """
+
+    seletores: tuple[str, ...]
+    marcadores: tuple[str, ...]
+
+
+def _tem_aviso_vazio(soup: Tag, aviso: AvisoVazio | None) -> bool:
+    if aviso is None:
+        return False
+    marcadores = [marcador.lower() for marcador in aviso.marcadores]
+    textos = (
+        elemento.get_text(" ", strip=True).lower()
+        for seletor in aviso.seletores
+        for elemento in soup.select(seletor)
+    )
+    return any(marcador in texto for texto in textos for marcador in marcadores)
+
+
+def _collect_candidates(
+    soup: Tag,
+    html: str | Tag,
+    css_selectors: Sequence[str],
+    *,
+    fallback_html: bool,
+) -> list[str]:
+    candidates = [
+        content
+        for selector in css_selectors
+        for element in soup.select(selector)
+        if (content := element.get_text(" ", strip=True))
+    ]
+    # ``str(Tag)`` serializa a árvore inteira: só quando o HTML bruto é usado.
+    return candidates or ([str(html)] if fallback_html else [])
+
+
+def _extract_first(
+    candidates: Sequence[str],
+    regex_patterns: Sequence[re.Pattern[str]],
+) -> int | None:
+    for candidate in candidates:
+        for pattern in regex_patterns:
+            match = pattern.search(candidate)
+            if not match:
+                continue
+            value = _extract_from_match(match)
+            if value is not None:
+                return value
+    return None
+
+
+def extract_count_with_cascade(
+    html: str | Tag,
+    *,
+    css_selectors: Sequence[str] = (),
+    regex_patterns: Sequence[re.Pattern[str]] = (),
+    aviso_vazio: AvisoVazio | None = None,
+    fallback_html: bool = False,
+) -> int | None:
+    r"""Extrai uma contagem (resultados ou paginas) usando cascata.
+
+    O retorno ``None`` quer dizer markup não reconhecido. O caller deve
+    passá-lo a :func:`resolve_total_pages` ou levantar: assumir 1 página ou
+    0 resultados faz o download parar na primeira página sem aviso.
+
+    A ordem é: seletores e regex; ``aviso_vazio``; ``None``. O aviso de busca
+    vazia só vale quando nenhuma contagem foi achada, e só dentro dos
+    seletores dele, porque ementas e sentenças citam essas frases ("nenhum
+    documento encontrado nos autos") e uma contagem 0 faz o download parar na
+    primeira página sem aviso.
+
+    Args:
+        html: HTML bruto da primeira pagina de resultados, ou o trecho ja
+            parseado (``Tag``) onde a contagem esta, como o ``div`` de uma
+            tabela, sem parsear de novo. Com uma ``Tag``, a
+            cascata inteira (seletores, regex, ``fallback_html`` e
+            ``aviso_vazio``) olha so o trecho.
+        css_selectors: Seletores CSS tentados em ordem. Para cada um,
+            ``soup.select(selector)`` produz elementos cujo texto vira
+            candidato. Se nenhum seletor casa elemento com texto (ou se a
+            lista e vazia), a cascata nao acha contagem, salvo com
+            ``fallback_html=True``.
+        regex_patterns: Regex tentadas em ordem para cada texto candidato.
+            Se a regex tem grupos, retorna o primeiro grupo numerico
+            valido; caso contrario tenta ``group(0)``. Vence o primeiro
+            match valido na ordem da cascata (candidato, depois regex).
+        aviso_vazio: Contêiner e frases do aviso de busca vazia
+            (:class:`AvisoVazio`), consultado quando a cascata nao acha
+            contagem; se algum marcador aparece no texto de algum elemento
+            dos seletores do aviso, o util retorna ``0``. Fora desses
+            elementos o marcador nao conta. Com uma ``Tag``, os seletores
+            casam os descendentes dela, como ``css_selectors``.
+        fallback_html: Se ``True``, as regex rodam no HTML bruto quando
+            nenhum seletor casa elemento com texto. Default ``False``: o
+            HTML inteiro traz as ementas, e uma regex como ``de\\s+(\\d+)\\)``
+            casa "(fevereiro de 2009)" nelas. So quando todas as regex exigem
+            as palavras do rotulo do resumo ("Documentos encontrados: N"),
+            que tambem nao podem casar com o aviso de busca vazia, porque a
+            regex roda antes de ``aviso_vazio``.
+
+    Returns:
+        ``int`` extraido; ``0`` quando a cascata nao acha contagem e o
+            ``aviso_vazio`` aparece; ``None`` nos demais casos.
+    """
+    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
+    candidates = _collect_candidates(soup, html, css_selectors, fallback_html=fallback_html)
+    value = _extract_first(candidates, regex_patterns)
+    if value is not None:
+        return value
+    if _tem_aviso_vazio(soup, aviso_vazio):
+        return 0
+    return None
+
+
+def parse_page_number(valor: str, *, tribunal: str, origem: str) -> int:
+    """Converte o número de página lido de um link; exige dígitos ASCII e valor >= 1.
+
+    Só ``[0-9]``: ``str.isdigit`` aceita ``²``, que ``int()`` recusa com uma
+    mensagem que não diz de onde veio, e ``str.isdecimal`` aceita dígitos de
+    largura total, que nenhum portal gera. ``0`` passaria no teste de dígito
+    e viraria total 0, e o download pararia na primeira página sem erro.
+
+    Raises:
+        ValueError: Quando ``valor`` não é inteiro >= 1 em dígitos ASCII.
+    """
+    if not _NUMERO_PAGINA_RE.fullmatch(valor) or int(valor) < 1:
+        raise ValueError(f"{tribunal}: {origem} sem número de página válido (inteiro >= 1): {valor!r}")
+    return int(valor)
+
+
+def contagem_json(dados: object, *caminho: str | int) -> int | None:
+    """A contagem no ``caminho`` de uma resposta JSON, ou ``None`` quando ela falta ou não é inteiro >= 0.
+
+    Para o portal JSON que informa o total da busca: o ``None`` vai para
+    :func:`resolve_total_pages`, que levanta. ``.get("total", 0)`` e ``or 0``
+    leem a resposta de erro, que não traz a chave, como busca vazia, e o
+    download para na primeira página sem aviso. É a regra do
+    ``contagem_da_resposta`` do DataJud, que continua com contrato próprio
+    (``TypeError`` e ``relation``).
+
+    Args:
+        dados: Resposta JSON já decodificada.
+        caminho: Chaves de objeto (``str``) e índices de lista (``int`` >= 0)
+            até a contagem, como ``("hits", "total", "value")``.
+
+    Returns:
+        O inteiro no caminho; ``None`` quando alguma chave falta, quando um
+            passo não é objeto ou lista, ou quando o valor não é inteiro >= 0.
+            ``bool`` (que herda de ``int``), ``float`` e texto com dígitos não
+            contam: quem precisa converter faz isso no tribunal, com o formato
+            medido.
+    """
+    valor = _no_caminho(dados, caminho)
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:  # ``bool`` herda de ``int``
+        return None
+    return valor
+
+
+def paginas_declaradas_json(dados: object, *caminho: str | int) -> list[int]:
+    """O total de páginas que a resposta JSON declara, para ``totais_links`` de :func:`resolve_total_pages`.
+
+    O portal que informa o total de resultados e o de páginas (``total`` e
+    ``total_pages``) tem o total de páginas calculado pela contagem e
+    conferido com o dele: se o portal cortar o tamanho de página pedido, a
+    divergência levanta, em vez de o download parar antes do fim. Vazio sem a
+    chave ou com ``0``, o da busca vazia, que dá 1 página.
+    """
+    declarado = contagem_json(dados, *caminho)
+    return [declarado] if declarado else []
+
+
+def itens_json(dados: object, *caminho: str | int) -> list | None:
+    """A lista de itens no ``caminho`` de uma resposta JSON, ou ``None`` quando ela falta ou não é lista.
+
+    Para os ganchos ``n_itens`` e ``chaves`` de :func:`baixar_paginas_pedidas`
+    no portal JSON: a resposta de erro, sem a lista, conta ``None`` e levanta,
+    em vez de virar página vazia por ``.get("docs", [])``. O caminho segue as
+    regras de :func:`contagem_json`.
+    """
+    valor = _no_caminho(dados, caminho)
+    return valor if isinstance(valor, list) else None
+
+
+@dataclass(frozen=True)
+class RespostaJson:
+    """Onde a resposta JSON de um portal traz a contagem e os itens: os ganchos de :func:`baixar_paginas_pedidas`.
+
+    Declarada uma vez no módulo do tribunal, como :class:`PaginaEsperada`
+    (``_RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")``),
+    para que contagem, itens e chaves saiam dos mesmos caminhos no total de
+    páginas e na conferência de cada página::
+
+        baixar_paginas_pedidas(
+            paginas, buscar, partial(_RESPOSTA.n_pags, resultados_por_pagina=10, tribunal="TJXX"),
+            tribunal="TJXX", n_itens=_RESPOSTA.n_itens, chaves=_RESPOSTA.chaves,
+            contar_resultados=_RESPOSTA.n_resultados,
+        )
+
+    Attributes:
+        total: Caminho da contagem de resultados (:func:`contagem_json`).
+        itens: Caminho da lista de itens (:func:`itens_json`).
+        chave: Campo do identificador de cada item (lido com ``.get``) ou a
+            função que o calcula.
+    """
+
+    total: tuple[str | int, ...]
+    itens: tuple[str | int, ...]
+    chave: str | Callable[[Any], Hashable]
+
+    def n_resultados(self, dados: object) -> int | None:
+        """A contagem de resultados; ``None`` sem ela."""
+        return contagem_json(dados, *self.total)
+
+    def lista(self, dados: object) -> list | None:
+        """A lista de itens; ``None`` sem ela."""
+        return itens_json(dados, *self.itens)
+
+    def n_itens(self, dados: object) -> int | None:
+        """Quantos itens tem a página; ``None`` sem a lista."""
+        itens = self.lista(dados)
+        return None if itens is None else len(itens)
+
+    def chave_de(self, item: dict) -> Hashable:
+        """O identificador de um item."""
+        return self.chave(item) if callable(self.chave) else item.get(self.chave)
+
+    def chaves(self, dados: object) -> list[Hashable]:
+        """Os identificadores dos itens (só chamado na página com a lista, ver :func:`baixar_paginas_pedidas`)."""
+        return [self.chave_de(item) for item in self.lista(dados) or ()]
+
+    def n_pags(
+        self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()
+    ) -> int:
+        """O total de páginas pela contagem, conferido com os itens da página (:func:`resolve_total_pages`)."""
+        return resolve_total_pages(
+            self.n_resultados(dados),
+            resultados_por_pagina=resultados_por_pagina,
+            totais_links=totais_links,
+            tribunal=tribunal,
+            n_linhas=self.n_itens(dados),
+        )
+
+
+_SEM_VALOR = object()
+
+
+def _no_caminho(dados: object, caminho: tuple[str | int, ...]) -> object:
+    """O valor no ``caminho`` de :func:`contagem_json`, ou ``_SEM_VALOR`` quando ele não leva a nada."""
+    valor: Any = dados
+    for passo in caminho:
+        if isinstance(passo, int) and passo < 0:
+            return _SEM_VALOR
+        try:
+            valor = valor[passo]
+        except (KeyError, IndexError, TypeError):
+            return _SEM_VALOR
+    return valor
+
+
+def resolve_total_pages(
+    n_resultados: int | None,
+    *,
+    resultados_por_pagina: int,
+    totais_links: Iterable[int] = (),
+    tribunal: str,
+    n_linhas: int | None = None,
+) -> int:
+    """Calcula o total de páginas pela contagem de resultados e confere com os links.
+
+    A contagem publicada na página (``N registros encontrados``) é a fonte do
+    total, e não o link de última página: o link some ou muda de contêiner
+    quando o tribunal troca o tema do paginador, e o maior número visível sem
+    ele é o fim da janela de páginas, não o total. ``totais_links`` traz o
+    que os links de última página apontam (1 para link desativado); cada
+    valor precisa bater com a conta, e qualquer divergência (link com
+    ``page=1`` numa busca de várias páginas, "Última" desativada com "Próxima"
+    ativa, tamanho de página errado no payload) levanta em vez de escolher um
+    lado. Zero resultados dá 1 página: o caller já tem a primeira.
+
+    ``n_linhas`` são os resultados da página em que a contagem foi lida. Mais
+    linhas que a contagem (contagem 0 numa página com resultados, ou contagem
+    de outra busca) levanta: a contagem não é desta página. Linhas a menos
+    não levantam aqui, porque a página lida pode estar além do total; a
+    página dentro do total sem itens é conferida por :class:`ConferenciaDePaginas`.
+
+    Raises:
+        PaginaInesperadaError: Quando ``n_resultados`` é ``None`` (a página
+            não traz a contagem, por exemplo página de erro ou markup novo),
+            quando algum link aponta para total diferente do calculado ou
+            quando ``n_linhas`` passa de ``n_resultados``. Herda de
+            ``ValueError``, o erro levantado antes dela.
+    """
+    if n_resultados is None:
+        raise PaginaInesperadaError(
+            f"{tribunal}: a página lida não traz a contagem de resultados; "
+            "o total de páginas não pode ser determinado sem estimar.",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    if n_linhas is not None and n_linhas > n_resultados:
+        raise PaginaInesperadaError(
+            f"{tribunal}: a página lida traz {n_linhas} resultado(s), mas a contagem diz {n_resultados}; "
+            "a contagem não é a desta página.",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    total = max(1, math.ceil(n_resultados / resultados_por_pagina))
+    divergentes = sorted(set(totais_links) - {total})
+    if divergentes:
+        raise PaginaInesperadaError(
+            f"{tribunal}: o link de última página aponta {divergentes}, mas {n_resultados} resultados "
+            f"em páginas de {resultados_por_pagina} dão {total} página(s).",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    return total

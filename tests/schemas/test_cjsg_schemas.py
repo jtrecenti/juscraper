@@ -25,6 +25,7 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
@@ -168,8 +169,17 @@ class TestAutoChunkMixin:
     """
 
     #: eSAJ (cjsg e cjpg) e os portais que cortam a busca em 10.000 resultados
-    #: (TJBA e TJRO), onde ``auto_chunk`` divide a busca por data.
-    ESPERADOS = frozenset({InputCJSGEsajPuro, InputCJSGTJSP, InputCJPGEsaj, InputCJSGTJBA, InputCJSGTJRO})
+    #: (TJBA, TJRO e ComunicaCNJ), onde ``auto_chunk`` divide a busca por data.
+    ESPERADOS = frozenset(
+        {
+            InputCJSGEsajPuro,
+            InputCJSGTJSP,
+            InputCJPGEsaj,
+            InputCJSGTJBA,
+            InputCJSGTJRO,
+            InputListarComunicacoesComunicaCNJ,
+        }
+    )
 
     def test_so_os_schemas_com_teto_herdam_o_mixin(self):
         """Herdar ``AutoChunkMixin`` e decisao por tribunal: entrada nova passa por aqui."""
