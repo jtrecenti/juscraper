@@ -223,13 +223,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; <code>range(1, 4)</code>), <code>list</code>, <code>range</code> ou <code>None</code> (default = todas as páginas). A API para a contagem (<code>count</code>) em 10000: quando ela chega lá, <code>None</code> baixa só as páginas desses 10000 resultados e emite <code>UserWarning</code>, assim como a seleção que passa da última delas.</td>
+<td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; <code>range(1, 4)</code>), <code>list</code>, <code>range</code> ou <code>None</code> (default = todas as páginas). A API para a contagem (<code>count</code>) em 10000: quando ela chega lá, <code>None</code> divide a busca por data de disponibilização (ver <code>auto_chunk</code>). Com <code>auto_chunk=False</code>, <code>None</code> baixa só as páginas desses 10000 resultados e emite <code>UserWarning</code>, assim como a seleção que passa da última delas. A página pedida além dessa última não é requisitada e vai para o log; se nenhuma pedida fica dentro dela, a página 1 é requisitada só para ler a contagem.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td></td>
-<td>Filtros opcionais aceitos pelo schema <code>InputListarComunicacoesComunicaCNJ</code>: * <code>numero_processo</code> (str | None): Número CNJ, com ou sem formatação; vai a API como <code>numeroProcesso</code>, só com os dígitos. Use este filtro para as comunicações de um processo: o termo livre não encontra o processo pelo número. * <code>data_disponibilizacao_inicio</code> (str | None): Início do intervalo de <code>dataDisponibilizacao</code>. Aceita ISO <code>YYYY-MM-DD</code> ou formato brasileiro <code>DD/MM/YYYY</code> (convertido para ISO antes do schema). * <code>data_disponibilizacao_fim</code> (str | None): Fim do intervalo de <code>dataDisponibilizacao</code>. Mesmos formatos aceitos. * <code>itens_por_pagina</code> (int): Resultados por requisição (5-100, default 100). Abaixo de 5, a API serve 5 por página assim mesmo, e o valor é recusado.</td>
+<td>Filtros opcionais aceitos pelo schema <code>InputListarComunicacoesComunicaCNJ</code>: * <code>numero_processo</code> (str | None): Número CNJ, com ou sem formatação; vai a API como <code>numeroProcesso</code>, só com os dígitos. Use este filtro para as comunicações de um processo: o termo livre não encontra o processo pelo número. * <code>data_disponibilizacao_inicio</code> (str | None): Início do intervalo de <code>dataDisponibilizacao</code>. Aceita ISO <code>YYYY-MM-DD</code> ou formato brasileiro <code>DD/MM/YYYY</code> (convertido para ISO antes do schema). * <code>data_disponibilizacao_fim</code> (str | None): Fim do intervalo de <code>dataDisponibilizacao</code>. Mesmos formatos aceitos. * <code>itens_por_pagina</code> (int): Resultados por requisição (5-100, default 100). Abaixo de 5, a API serve 5 por página assim mesmo, e o valor é recusado. * <code>auto_chunk</code> (bool): Default <code>True</code>. Com <code>paginas=None</code> e a contagem no teto de 10000, a busca é dividida ao meio por data de disponibilização até cada janela ficar abaixo do teto, e todas são baixadas, da mais recente para a mais antiga; a busca sem data começa em 01/01/2000. Como a contagem não diz o total real, a primeira divisão emite <code>UserWarning</code> com o mínimo de requisições, e a coleta de um termo amplo pode ser muito longa. O dia que sozinho fica no teto vem até 10000, com <code>UserWarning</code>. A comunicação que reaparece em outra janela sai uma vez só. Se uma requisição falha depois da divisão, levanta <code>ColetaParcialError</code> com o que foi baixado em <code>.resultado</code> e, na mensagem, o intervalo que falta. Sem efeito com <code>paginas</code> explícito.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -289,6 +289,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>Quando uma resposta não traz a lista <code>items</code> (resposta de erro da API, corpo que não é JSON), a primeira não traz a contagem <code>count</code>, uma página dentro do total vem sem comunicações ou repete os <code>id</code> de outra. Herda de <code>ValueError</code>; depois de outra página lida, vem no <code>ColetaParcialError</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Quando uma requisição falha depois de outra página lida, ou depois da divisão por data de <code>auto_chunk</code>; <code>.resultado</code> traz o que foi baixado.</td>
 </tr>
 </tbody>
 </table>

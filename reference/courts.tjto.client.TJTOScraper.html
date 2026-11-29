@@ -744,7 +744,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"ementa"</code>.</td>
+<td>Quando a resposta continua sem JSON (corpo vazio ou HTML) depois das tentativas do perfil <code>"ementa"</code>, ou traz JSON fora da forma <code>{"response": {"docs": [...]}}</code>. Subclasse de <code>ValueError</code>.</td>
 </tr>
 </tbody>
 </table>
