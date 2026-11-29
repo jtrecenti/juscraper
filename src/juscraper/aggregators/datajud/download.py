@@ -7,6 +7,7 @@ from typing import Any
 import requests
 
 from ...core.avisos import avisar
+from ...core.exceptions import InvalidJSONResponseError
 from ...core.http import RequestFn
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
@@ -268,7 +269,12 @@ def call_datajud_api(
         requests.HTTPError: Status de erro que não se repete (401, 500, 504
             depois do fallback), com a resposta em ``.response``.
         requests.Timeout: Timeout, também depois do fallback.
-        requests.RequestException: Erro de conexão ou corpo que não é JSON.
+        requests.RequestException: Erro de conexão.
+        juscraper.core.exceptions.InvalidJSONResponseError: Resposta 200 cujo
+            corpo não é JSON (página de manutenção, gateway), com URL, status,
+            ``Content-Type`` e o começo do corpo. Não há nova tentativa: o
+            gateway sobrecarregado responde 502, 503 ou 504, que já são
+            repetidos, e uma página de manutenção não some na espera do backoff.
 
     Note:
         Em ``HTTP 504`` ou ``Timeout`` (gateway saturado), refaz a busca **uma
@@ -303,7 +309,12 @@ def call_datajud_api(
 
     def _do_post() -> dict[str, Any]:
         response = requisitar("POST", api_url, json=query_payload, headers=headers, on_response=_registrar)
-        data: dict[str, Any] = response.json()
+        try:
+            data: dict[str, Any] = response.json()
+        except ValueError as exc:  # ``requests.JSONDecodeError`` herda de ``ValueError``
+            raise InvalidJSONResponseError(
+                api_url, response.status_code, 1, response.headers.get("Content-Type"), response.text[:200],
+            ) from exc
         return data
 
     try:
