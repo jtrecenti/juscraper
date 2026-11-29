@@ -33,11 +33,12 @@ from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import corpo_json, tabela
-from ...utils.divisao_por_data import ContagemComTeto, avisar_contagem_no_teto
 from ...utils.pagination import (
     ConferenciaDePaginas,
+    ContagemComTeto,
     PaginaEsperada,
     Paginas,
+    avisar_contagem_no_teto,
     exigir_pagina,
     paginas_no_intervalo,
     paginas_unicas,

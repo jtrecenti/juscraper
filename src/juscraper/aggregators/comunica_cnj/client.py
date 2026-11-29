@@ -20,8 +20,15 @@ from pydantic import ValidationError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
-from ...utils.divisao_por_data import ContagemComTeto, avisar_contagem_no_teto
-from ...utils.pagination import PaginaEsperada, RespostaJson, baixar_paginas_pedidas, exigir_pagina, menor_pagina
+from ...utils.pagination import (
+    ContagemComTeto,
+    PaginaEsperada,
+    RespostaJson,
+    avisar_contagem_no_teto,
+    baixar_paginas_pedidas,
+    exigir_pagina,
+    menor_pagina,
+)
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs, to_iso_date, validate_intervalo_datas
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import ler_resposta, parse_items

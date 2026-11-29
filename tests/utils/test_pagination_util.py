@@ -12,9 +12,10 @@ from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.schemas import PaginasMixin
-from juscraper.utils.divisao_por_data import ContagemComTeto, avisar_contagem_no_teto
 from juscraper.utils.pagination import (
     AvisoVazio,
+    ContagemComTeto,
+    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     descrever_paginas,
     extract_count_with_cascade,
