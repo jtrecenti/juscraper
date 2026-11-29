@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from datetime import date
 from typing import Any
 
 from ...core.parse_utils import html_para_texto, normalizar_texto
@@ -89,10 +90,24 @@ def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
     documentos, campo a campo. O resumo, e não o texto, fica na conferência
     durante a coleta inteira.
     """
-    return [
-        hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
-        for doc in data["documentos"]
-    ]
+    return [chave_do_documento(doc) for doc in data["documentos"]]
+
+
+def chave_do_documento(doc: dict[str, Any]) -> str:
+    """O resumo (``blake2b``) de um documento serializado (ver :func:`chaves_dos_documentos`)."""
+    return hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
+
+
+def data_juntada(doc: dict[str, Any]) -> date | None:
+    """O ``dataJuntada`` (``DD/MM/AAAA``) de um documento; ``None`` sem ele ou em outro formato.
+
+    Os ``precedentes`` não têm data de juntada.
+    """
+    try:
+        dia, mes, ano = doc["dataJuntada"].split("/")
+        return date(int(ano), int(mes), int(dia))
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:

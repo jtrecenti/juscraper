@@ -320,20 +320,22 @@ def test_listar_decisoes_pagina_varias_paginas(falcao, tmp_path):
 
 
 @responses.activate
-@pytest.mark.parametrize("ordem", [{}, {"ordenacao": "mais_relevante"}])
+@pytest.mark.parametrize("ordem,extra", [({}, {"auto_chunk": False}), ({"ordenacao": "mais_relevante"}, {})])
 @pytest.mark.parametrize("metodo", ["listar_decisoes", "listar_decisoes_download"])
-def test_mais_de_uma_pagina_na_ordem_padrao_avisa_que_ela_varia(falcao, tmp_path, metodo, ordem):
+def test_mais_de_uma_pagina_na_ordem_padrao_avisa_que_ela_varia(falcao, tmp_path, metodo, ordem, extra):
     """Medido ao vivo: a mesma página veio em três versões em três minutos.
 
     As páginas de uma coleta saem de chamadas diferentes e podem repetir ou
-    omitir documentos; o aviso não muda o que é requisitado.
+    omitir documentos; o aviso não muda o que é requisitado. Sem ``ordenacao``,
+    só a coleta sem ``auto_chunk`` fica na relevância (ver
+    ``test_falcao_divisao_contract``).
     """
     falcao.download_path = str(tmp_path)
     for pagina in (1, 2):
         _register("acordaos", total=20, pagina=pagina, **ordem)
 
     with pytest.warns(UserWarning, match=f"{AVISO_DE_ORDEM}.*menos_recente") as avisos:
-        getattr(falcao, metodo)("dano moral", **ordem)
+        getattr(falcao, metodo)("dano moral", **ordem, **extra)
 
     assert len(avisos) == 1
     assert _paginas_pedidas() == [1, 2]
@@ -469,8 +471,9 @@ def test_listar_decisoes_avisa_quando_atinge_o_teto(falcao, monkeypatch):
     for pagina in (1, 2):
         _register("acordaos", total=20, pagina=pagina)
     with pytest.warns(UserWarning, match="teto de 20 resultados"):
-        falcao.listar_decisoes("dano moral")
+        falcao.listar_decisoes("dano moral", auto_chunk=False)
     assert _paginas_pedidas() == [1, 2]
+    assert not any("dataInicio" in url for url in urls_enviadas())
 
 
 @responses.activate
