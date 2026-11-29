@@ -52,6 +52,8 @@ _COUNT_PATTERNS = (re.compile(r"[\d.]+\s*-\s*[\d.]+\s*de\s*([\d.]+)\s*documentos
 # Busca sem resultados: o portal redireciona para ``index.php`` e mostra o
 # aviso num ``div.alert-danger``. O marcador só vale dentro desse aviso.
 _AVISO_VAZIO = AvisoVazio(("div.alert-danger",), ("Nenhum documento encontrado",))
+# Abertura desse ``div`` no HTML bruto; o aviso cabe em ``_COUNT_TRECHO``.
+_AVISO_ANCHOR = '<div class="alert alert-danger'
 # Página do WAF, servida com HTTP 200 no lugar do portal.
 _WAF_MARKER = b"<title>Request Rejected</title>"
 _WAF_SUPPORT_ID = re.compile(r"support ID is:\s*(\d+)")
@@ -183,19 +185,27 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     )
 
 
+def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
+    """A contagem de :func:`extract_count_with_cascade` só no trecho que começa em ``ancora``; ``None`` sem ela."""
+    inicio = html.find(ancora)
+    if inicio < 0:
+        return None
+    return extract_count_with_cascade(html[inicio:inicio + _COUNT_TRECHO], **cascata)
+
+
 def cjsg_n_resultados(html: str) -> int | None:
     """Lê o total de documentos de uma página do STM: o contador, ou 0 no aviso de busca vazia.
 
     ``None`` quando a página não traz nem um nem outro. A página de
-    resultados passa de 1 MB, e por isso o contador é lido primeiro só no
-    trecho que o contém; a página inteira é parseada quando ele não aparece.
+    resultados passa de 1 MB, e por isso o contador e o aviso são lidos
+    primeiro só no trecho que os contém; a página inteira é parseada quando
+    nenhum dos dois aparece ali.
     """
-    inicio = html.find(_COUNT_ANCHOR)
-    if inicio >= 0:
-        trecho = html[inicio:inicio + _COUNT_TRECHO]
-        no_trecho = extract_count_with_cascade(trecho, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS)
-        if no_trecho is not None:
-            return no_trecho
+    no_trecho = _no_trecho(html, _COUNT_ANCHOR, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS)
+    if no_trecho is None:
+        no_trecho = _no_trecho(html, _AVISO_ANCHOR, aviso_vazio=_AVISO_VAZIO)
+    if no_trecho is not None:
+        return no_trecho
     return extract_count_with_cascade(
         html, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS, aviso_vazio=_AVISO_VAZIO
     )
@@ -207,19 +217,18 @@ _DOCUMENTO = 'data-id="numero_processo"'
 _DOCUMENTO_ID = re.compile(r'<span data-id="id"[^>]*>\s*([^<\s]+)\s*<')
 
 
-def cjsg_n_documentos(html: str) -> int | None:
-    """Documentos de uma página do STM; ``None`` quando ela não traz o contador nem o aviso de busca vazia.
+def cjsg_documentos(html: str) -> tuple[int, list[str]] | None:
+    """Documentos de uma página do STM e os ids deles, na ordem; ``None`` sem o contador nem o aviso de busca vazia.
 
-    Conta no HTML bruto, sem parsear a página, que passa de 1 MB.
+    O contador e o aviso saem do trecho de :func:`cjsg_n_resultados`, e os
+    documentos são contados no HTML bruto: a página, que passa de 1 MB, não
+    é parseada. Ver o contador só pela abertura do ``div``, ou o aviso em
+    qualquer lugar da página, aceitaria a página sem contador cuja ementa
+    cita "Nenhum documento encontrado".
     """
     if cjsg_n_resultados(html) is None:
         return None
-    return html.count(_DOCUMENTO)
-
-
-def cjsg_ids_dos_documentos(html: str) -> list[str]:
-    """Os ids dos documentos de uma página, na ordem."""
-    return _DOCUMENTO_ID.findall(html)
+    return html.count(_DOCUMENTO), _DOCUMENTO_ID.findall(html)
 
 
 def cjsg_contagem(html: str) -> Contagem:
@@ -275,7 +284,6 @@ def cjsg_download_manager(
         tribunal="STM",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
-        n_itens=cjsg_n_documentos,
-        chaves=cjsg_ids_dos_documentos,
+        itens_da_pagina=cjsg_documentos,
         itens="documentos",
     )

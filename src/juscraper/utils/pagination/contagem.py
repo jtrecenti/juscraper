@@ -151,6 +151,9 @@ def extract_count_with_cascade(
         ``int`` extraido; ``0`` quando a cascata nao acha contagem e o
             ``aviso_vazio`` aparece; ``None`` nos demais casos.
     """
+    if isinstance(html, str) and not css_selectors and aviso_vazio is None:
+        # Só regex no HTML bruto: parsear a página (de quase 1 MB no TJSC) não serviria a nada.
+        return _extract_first([html] if fallback_html else [], regex_patterns)
     soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
     candidates = _collect_candidates(soup, html, css_selectors, fallback_html=fallback_html)
     value = _extract_first(candidates, regex_patterns)
@@ -221,8 +224,8 @@ def paginas_declaradas_json(dados: object, *caminho: str | int) -> list[int]:
 def itens_json(dados: object, *caminho: str | int) -> list | None:
     """A lista de itens no ``caminho`` de uma resposta JSON, ou ``None`` quando ela falta ou não é lista.
 
-    Para os ganchos ``n_itens`` e ``chaves`` de :func:`baixar_paginas_pedidas`
-    no portal JSON: a resposta de erro, sem a lista, conta ``None`` e levanta,
+    Para o gancho ``itens_da_pagina`` de :func:`baixar_paginas_pedidas` no
+    portal JSON: a resposta de erro, sem a lista, conta ``None`` e levanta,
     em vez de virar página vazia por ``.get("docs", [])``. O caminho segue as
     regras de :func:`contagem_json`.
     """
@@ -241,7 +244,7 @@ class RespostaJson:
 
         baixar_paginas_pedidas(
             paginas, buscar, partial(_RESPOSTA.contagem, resultados_por_pagina=10, tribunal="TJXX"),
-            tribunal="TJXX", n_itens=_RESPOSTA.n_itens, chaves=_RESPOSTA.chaves,
+            tribunal="TJXX", itens_da_pagina=_RESPOSTA.itens_da_pagina,
         )
 
     Attributes:
@@ -272,9 +275,13 @@ class RespostaJson:
         """O identificador de um item."""
         return self.chave(item) if callable(self.chave) else item.get(self.chave)
 
-    def chaves(self, dados: object) -> list[Hashable]:
-        """Os identificadores dos itens (só chamado na página com a lista, ver :func:`baixar_paginas_pedidas`)."""
-        return [self.chave_de(item) for item in self.lista(dados) or ()]
+    def itens_da_pagina(self, dados: object) -> tuple[int, list[Hashable]] | None:
+        """Quantos itens tem a página e o identificador de cada um, numa leitura só; ``None`` sem a lista.
+
+        É o gancho ``itens_da_pagina`` de :func:`baixar_paginas_pedidas`.
+        """
+        itens = self.lista(dados)
+        return None if itens is None else (len(itens), [self.chave_de(item) for item in itens])
 
     def contagem(
         self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()

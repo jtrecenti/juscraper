@@ -141,7 +141,6 @@ def cjsg_download(
         tribunal="TJES",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="documentos",
     )

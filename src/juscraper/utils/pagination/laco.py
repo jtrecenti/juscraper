@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 
 _Pagina = TypeVar("_Pagina")
 
+#: O que ``itens_da_pagina`` lê numa página: quantos itens ela traz e o identificador de cada um.
+ItensDaPagina = tuple[int, Iterable[Hashable]]
+
 
 def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixadas: int, exc: Exception) -> str:
     """O texto padrão do ``ColetaParcialError`` de :func:`baixar_paginas_pedidas`.
@@ -35,27 +38,17 @@ def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixada
     )
 
 
-def _recusar_uso_errado(n_itens: object, chaves: object, contagem: object, pagina_1: object) -> None:
-    """``chaves`` só serve à conferência, que só existe com ``n_itens``; a ``Contagem`` já lida, à ``pagina_1``."""
-    if n_itens is None and chaves is not None:
-        raise TypeError("baixar_paginas_pedidas: 'chaves' exige 'n_itens'.")
-    if isinstance(contagem, Contagem) and pagina_1 is None:
-        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
-
-
 def _conferidor(
-    conferencia: ConferenciaDePaginas,
-    n_itens: Callable[[_Pagina], int | None] | None,
-    chaves: Callable[[_Pagina], Iterable[Hashable]] | None,
+    conferencia: ConferenciaDePaginas, itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
 ) -> Callable[[int, _Pagina], None]:
-    """A conferência de cada página de :func:`baixar_paginas_pedidas`; sem ``n_itens``, não confere nada."""
+    """A conferência de cada página de :func:`baixar_paginas_pedidas`; sem ``itens_da_pagina``, não confere nada."""
 
     def conferir(pagina: int, conteudo: _Pagina) -> None:
-        if n_itens is None:
+        if itens_da_pagina is None:
             return
-        # ``chaves`` só lê a página reconhecida: a de outro tipo levanta pela contagem ``None``.
-        contados = n_itens(conteudo)
-        conferencia.conferir(pagina, contados, chaves=() if chaves is None or contados is None else chaves(conteudo))
+        lidos = itens_da_pagina(conteudo)
+        n_itens, chaves = (None, ()) if lidos is None else lidos
+        conferencia.conferir(pagina, n_itens, chaves=chaves)
 
     return conferir
 
@@ -84,8 +77,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     teto: int | None = None,
     pagina_1: _Pagina | None = None,
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,
-    n_itens: Callable[[_Pagina], int | None] | None = None,
-    chaves: Callable[[_Pagina], Iterable[Hashable]] | None = None,
+    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None = None,
     itens: str = "resultados",
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
@@ -98,11 +90,11 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     página (:func:`exigir_pagina`). A exceção é ``pagina_1``, a do portal
     que abre a busca na página 1.
 
-    Com ``n_itens``, cada página dentro do total passa por
+    Com ``itens_da_pagina``, cada página dentro do total passa por
     :meth:`ConferenciaDePaginas.conferir` logo depois de chegar (a primeira,
     antes de qualquer outra requisição): a que não é de resultados, a que vem
-    sem item dentro do total e, com ``chaves``, a que repete outra levantam,
-    em vez de virar coleta menor sem erro. A página reprovada depois da
+    sem item dentro do total e a que repete outra levantam, em vez de virar
+    coleta menor sem erro. A página reprovada depois da
     primeira é uma falha como a de ``buscar`` (``ler_parcial``).
 
     Args:
@@ -128,16 +120,19 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             TJMG, TJPE, TJRJ, TJRR e TRF3). O total é lido nela, e ``buscar``
             só é chamado para as demais páginas pedidas dentro do total: a
             menor pedida, se passa do total, vai para o log sem requisição.
-            Com ``n_itens``, ela é conferida mesmo quando não foi pedida,
-            para que ``chaves`` pegue a página que a repete.
+            Com ``itens_da_pagina``, ela é conferida mesmo quando não foi
+            pedida, para que as chaves dela peguem a página que a repete.
         mensagem_parcial: ``mensagem_parcial(faltando, n_baixadas, exc)``, o
             texto do ``ColetaParcialError``; o padrão é
             :func:`mensagem_de_coleta_parcial`.
-        n_itens: Itens de uma página; ``None`` quando ela não é página de
-            resultados nem o aviso de busca vazia, que conta ``0``.
-        chaves: Identificadores dos itens de uma página. Exige ``n_itens``, e
-            só é chamado quando ``n_itens`` não devolve ``None``.
-        itens: O que ``n_itens`` conta, para a mensagem.
+        itens_da_pagina: Lê numa página, numa leitura só, quantos itens ela
+            traz e o identificador de cada um (``(n_itens, chaves)``, os
+            argumentos de :meth:`ConferenciaDePaginas.conferir`); ``None``
+            quando ela não é página de resultados nem o aviso de busca vazia,
+            que conta ``0``. Chaves ``None`` e ``""`` (item sem o
+            identificador) não contam, e ``()`` dispensa a conferência de
+            repetição.
+        itens: O que ``itens_da_pagina`` conta, para a mensagem.
 
     Raises:
         ColetaParcialError: Quando uma página falha depois de outra pedida já
@@ -148,12 +143,12 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         ValueError: Com ``teto``, quando a maior página pedida passa dele.
         Exception: A falha de ``buscar``, como veio, na primeira requisição
             ou sem página pedida baixada.
-        PaginaInesperadaError: Com ``n_itens``, nos casos de
+        PaginaInesperadaError: Com ``itens_da_pagina``, nos casos de
             :meth:`ConferenciaDePaginas.conferir`.
-        TypeError: ``chaves`` sem ``n_itens``, ou a ``Contagem`` já lida sem
-            ``pagina_1``.
+        TypeError: A ``Contagem`` já lida sem ``pagina_1``.
     """
-    _recusar_uso_errado(n_itens, chaves, contagem, pagina_1)
+    if isinstance(contagem, Contagem) and pagina_1 is None:
+        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
     if teto is not None:
         recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
     if pagina_1 is None:
@@ -167,7 +162,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
         n_pags = limitar_ao_teto(paginas, n_pags, teto, tribunal=tribunal)
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
     conferencia = ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=lida.n_resultados, itens=itens)
-    conferir = _conferidor(conferencia, n_itens, chaves)
+    conferir = _conferidor(conferencia, itens_da_pagina)
     _conferir_primeira(conferir, inicial, first, validas, fixa=pagina_1 is not None)
     parcial = _Parcial(mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal), ler_parcial, inicial, first)
     resultados: list[_Pagina] = []

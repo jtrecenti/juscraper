@@ -140,9 +140,14 @@ class BuscaComTeto(Generic[_Pagina]):
         itens = self.itens(pagina)
         return None if itens is None else len(itens)
 
-    def chaves(self, pagina: _Pagina) -> list[Hashable]:
-        """Os identificadores dos itens da página."""
-        return [self.chave(item) for item in self.itens(pagina) or ()]
+    def itens_da_pagina(self, pagina: _Pagina) -> tuple[int, list[Hashable]] | None:
+        """Quantos itens tem a página e o identificador de cada um, numa leitura só.
+
+        ``None`` quando a página não é de resultados. É o gancho ``itens_da_pagina`` de
+        :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`.
+        """
+        itens = self.itens(pagina)
+        return None if itens is None else (len(itens), [self.chave(item) for item in itens])
 
     def contagem(self, pagina: _Pagina) -> Contagem:
         """Os totais da busca, lidos na primeira página do laço comum e conferidos com os itens dela."""
@@ -207,8 +212,7 @@ def baixar_com_teto(
         ler_parcial=busca.parse,
         sleep_time=busca.sleep_time,
         teto=busca.teto // busca.por_pagina,
-        n_itens=busca.n_itens,
-        chaves=busca.chaves,
+        itens_da_pagina=busca.itens_da_pagina,
         itens=busca.nome_dos_itens,
     )
 
@@ -363,7 +367,9 @@ class _Coleta(Generic[_Pagina]):
 
 def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, pagina: int, conteudo: _Pagina) -> None:
     """Confere uma página da janela pelos itens e pelas chaves deles."""
-    conferencia.conferir(pagina, busca.n_itens(conteudo), chaves=busca.chaves(conteudo))
+    lidos = busca.itens_da_pagina(conteudo)
+    n_itens, chaves = (None, ()) if lidos is None else lidos
+    conferencia.conferir(pagina, n_itens, chaves=chaves)
 
 
 def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: _Janela, primeira: _Pagina) -> None:

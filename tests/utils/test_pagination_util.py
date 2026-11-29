@@ -639,3 +639,14 @@ def test_descrever_paginas_resume_a_sequencia_sem_saltos(paginas, texto):
 def test_descrever_paginas_vale_como_paginas(paginas):
     # O texto da mensagem é o que o usuário cola em ``paginas=``.
     assert list(eval(descrever_paginas(paginas))) == paginas
+
+
+def test_extract_count_with_cascade_so_regex_no_html_bruto_nao_parseia(mocker):
+    """Sem seletor nem aviso, a regex roda no HTML bruto, sem BeautifulSoup, com o mesmo resultado."""
+    parse = mocker.patch("juscraper.utils.pagination.contagem.BeautifulSoup")
+    regex = (re.compile(r"\((\d[\d.]*) resultados\)"),)
+    html = "<p>(1.234 resultados)</p>"
+
+    assert extract_count_with_cascade(html, regex_patterns=regex, fallback_html=True) == 1234
+    assert extract_count_with_cascade(html, regex_patterns=regex) is None  # sem fallback_html, nada a ler
+    parse.assert_not_called()
