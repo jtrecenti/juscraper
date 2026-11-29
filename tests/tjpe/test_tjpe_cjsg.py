@@ -44,7 +44,13 @@ class TestCJSGTJPE:
         assert colunas_minimas.issubset(set(pagina_1.columns))
 
     def test_monocraticas_tem_coluna_ementa(self, scraper: TJPEScraper):
-        """Monocráticas saem com a coluna ``ementa``, ausente (o bloco não tem ementa)."""
+        """Monocráticas saem com a coluna ``ementa``, ausente (o bloco não tem ementa).
+
+        "dano moral" tem monocráticas. Se este teste cai no ``UserWarning`` de
+        "Nenhum documento encontrado" e os de acórdãos passam, a pesquisa de
+        monocráticas está fora do ar no portal (madrugada de 29/11/2026):
+        confira no portal e rode de novo.
+        """
         df = scraper.cjsg("dano moral", paginas=1, tipo_decisao="monocraticas")
         assert len(df) > 0
         assert df["ementa"].map(pd.isna).all()
