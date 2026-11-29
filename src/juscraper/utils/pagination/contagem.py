@@ -305,18 +305,6 @@ def _no_caminho(dados: object, caminho: tuple[str | int, ...]) -> object:
     return valor
 
 
-def _exigir_contagem(n_resultados: int | None, tribunal: str) -> int:
-    """A contagem de resultados lida; ``None`` (a página não a traz) levanta ``PaginaInesperadaError``."""
-    if n_resultados is None:
-        raise PaginaInesperadaError(
-            f"{tribunal}: a página lida não traz a contagem de resultados; "
-            "o total de páginas não pode ser determinado sem estimar.",
-            tribunal=tribunal,
-            etapa="contagem",
-        )
-    return n_resultados
-
-
 def resolve_total_pages(
     n_resultados: int | None,
     *,
@@ -350,24 +338,13 @@ def resolve_total_pages(
             quando ``n_linhas`` passa de ``n_resultados``. Herda de
             ``ValueError``, o erro levantado antes dela.
     """
-    n_resultados = _exigir_contagem(n_resultados, tribunal)
-    if n_linhas is not None and n_linhas > n_resultados:
-        raise PaginaInesperadaError(
-            f"{tribunal}: a página lida traz {n_linhas} resultado(s), mas a contagem diz {n_resultados}; "
-            "a contagem não é a desta página.",
-            tribunal=tribunal,
-            etapa="contagem",
-        )
-    total = max(1, math.ceil(n_resultados / resultados_por_pagina))
-    divergentes = sorted(set(totais_links) - {total})
-    if divergentes:
-        raise PaginaInesperadaError(
-            f"{tribunal}: o link de última página aponta {divergentes}, mas {n_resultados} resultados "
-            f"em páginas de {resultados_por_pagina} dão {total} página(s).",
-            tribunal=tribunal,
-            etapa="contagem",
-        )
-    return total
+    return contagem_pelos_resultados(
+        n_resultados,
+        resultados_por_pagina=resultados_por_pagina,
+        totais_links=totais_links,
+        tribunal=tribunal,
+        n_linhas=n_linhas,
+    ).n_pags
 
 
 if TYPE_CHECKING:
@@ -411,16 +388,32 @@ def contagem_pelos_resultados(
     totais_links: Iterable[int] = (),
     n_linhas: int | None = None,
 ) -> Contagem[int]:
-    """A :class:`Contagem` pelo total de resultados: o de páginas sai de :func:`resolve_total_pages`.
+    """A :class:`Contagem` pelo total de resultados, com o de páginas calculado e conferido.
 
-    Os argumentos e os erros são os de :func:`resolve_total_pages`.
+    Os argumentos, as regras e os erros estão em :func:`resolve_total_pages`,
+    que devolve só o total de páginas desta função.
     """
-    n_resultados = _exigir_contagem(n_resultados, tribunal)
-    n_pags = resolve_total_pages(
-        n_resultados,
-        resultados_por_pagina=resultados_por_pagina,
-        totais_links=totais_links,
-        tribunal=tribunal,
-        n_linhas=n_linhas,
-    )
+    if n_resultados is None:
+        raise PaginaInesperadaError(
+            f"{tribunal}: a página lida não traz a contagem de resultados; "
+            "o total de páginas não pode ser determinado sem estimar.",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    if n_linhas is not None and n_linhas > n_resultados:
+        raise PaginaInesperadaError(
+            f"{tribunal}: a página lida traz {n_linhas} resultado(s), mas a contagem diz {n_resultados}; "
+            "a contagem não é a desta página.",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    n_pags = max(1, math.ceil(n_resultados / resultados_por_pagina))
+    divergentes = sorted(set(totais_links) - {n_pags})
+    if divergentes:
+        raise PaginaInesperadaError(
+            f"{tribunal}: o link de última página aponta {divergentes}, mas {n_resultados} resultados "
+            f"em páginas de {resultados_por_pagina} dão {n_pags} página(s).",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
     return Contagem(n_pags=n_pags, n_resultados=n_resultados)
