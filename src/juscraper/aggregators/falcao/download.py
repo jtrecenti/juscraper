@@ -29,6 +29,7 @@ from typing import Any
 import requests
 
 from ...core.exceptions import BotChallengeBlockedError
+from ...core.parse_utils import corpo_json
 
 logger = logging.getLogger(__name__)
 
@@ -110,10 +111,8 @@ def verificar_resposta(resp: requests.Response) -> None:
     if resp.status_code == 403:
         content_type = resp.headers.get("Content-Type", "")
         if "json" in content_type:
-            try:
-                mensagem = resp.json().get("userMessage")
-            except (ValueError, AttributeError):
-                mensagem = None
+            corpo = corpo_json(resp)
+            mensagem = corpo.get("userMessage") if isinstance(corpo, dict) else None
             if mensagem:
                 raise ValueError(f"O backend do Falcao recusou a busca: {mensagem}")
             return

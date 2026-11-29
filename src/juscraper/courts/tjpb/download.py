@@ -2,6 +2,7 @@
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, recusar_alem_do_teto
 
 from .parse import cjsg_parse_manager
@@ -124,8 +125,7 @@ def cjsg_download_manager(
             headers=headers,
             perfil="cjsg",
         )
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
     return baixar_paginas_pedidas(
         paginas,

@@ -2,6 +2,7 @@
 Functions for downloading specific to TJDFT
 """
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
 
 from .parse import cjsg_tabela
@@ -106,8 +107,7 @@ def cjsg_download(
             termos_acessorios=termos_acessorios,
         )
         resp = request_fn("POST", base_url, json=payload, headers=headers, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
     def _n_pags(data: dict) -> int:
         return _RESPOSTA.n_pags(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
