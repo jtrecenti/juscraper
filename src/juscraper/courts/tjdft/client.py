@@ -177,8 +177,8 @@ class TJDFTScraper(HTTPScraper):
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
-                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``. Não é
-                subclasse de ``ValueError``.
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando ``pesquisa`` falta ou quando todos os erros são
                 kwargs desconhecidos.
             ValueError: Quando uma data é inválida, o início é posterior ao
