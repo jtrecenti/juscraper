@@ -133,7 +133,7 @@ class TJPBScraper(HTTPScraper):
                 segue indexando. A primeira divisão emite ``UserWarning`` com
                 o total e o número aproximado de requisições (~1 s cada, 10
                 resultados por página). A busca sem data é dividida de
-                01/01/2014 até hoje. O dia que sozinho passa do teto vem até
+                01/01/1990 até hoje. O dia que sozinho passa do teto vem até
                 o teto, com ``UserWarning``. Com ``False``, ``None`` baixa as
                 1000 primeiras páginas e emite ``UserWarning``. Sem efeito
                 com ``paginas`` explícito.

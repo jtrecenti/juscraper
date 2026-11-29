@@ -404,8 +404,9 @@ def validate_intervalo_datas(
 # informatização da maioria dos backends. Usada como ``data_*_inicio`` quando
 # o usuário informa apenas ``data_*_fim`` — em vez de amputar a janela, o
 # auto-chunk divide o intervalo e baixa tudo. Definida em BR; convertida para
-# o formato do backend pelo ``fill_open_ended_dates``.
-OPEN_ENDED_DATE_FLOOR = "01/01/1990"
+# o formato do backend pelo ``fill_open_ended_dates``. Em ``date``, piso da divisão por data (TJMT, TJPB, TJRO).
+OPEN_ENDED_DATE_FLOOR_DATE = date(1990, 1, 1)
+OPEN_ENDED_DATE_FLOOR = OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")
 
 
 def fill_open_ended_dates(

@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import deque
 from collections.abc import Callable, Iterator
-from datetime import date, datetime
+from datetime import date
 from urllib.parse import urljoin, urlparse
 
 import pandas as pd
@@ -16,7 +16,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import baixar_paginas_pedidas, recusar_alem_do_teto, resolve_total_pages
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR, coerce_brazilian_date
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, coerce_brazilian_date
 
 from .parse import cjsg_tabela
 
@@ -33,11 +33,11 @@ DEFAULT_PAGE_SIZE = 10
 MAX_RESULTS = 10_000
 # Início das janelas quando a busca dividida por data não informa
 # ``data_publicacao_inicio``: o mesmo piso que a biblioteca dá à busca que só
-# informa a data final. Medido em 29/11/2026: sem termo, nenhum acórdão até
+# informa a data final (``OPEN_ENDED_DATE_FLOOR``). Medido em 29/11/2026: sem termo, nenhum acórdão até
 # 31/12/1989 e 207 até 31/12/1999; em "dano moral", nenhum até 31/12/1999. As
 # decisões monocráticas sem data de publicação (2.620 sem termo) vêm com
 # ``dataPublicacao`` 0001-01-01 e não caem em janela nenhuma.
-PISO_DATA_PUBLICACAO = datetime.strptime(OPEN_ENDED_DATE_FLOOR, "%d/%m/%Y").date()  # noqa: DTZ007 - data sem hora
+PISO_DATA_PUBLICACAO = OPEN_ENDED_DATE_FLOOR_DATE
 
 
 class TJMTConfigError(ValueError):
@@ -340,18 +340,23 @@ def _to_tjmt_date(value) -> str | None:
 
 
 def _to_end_of_day(value) -> str | None:
-    """Converte a data final inclusiva no último segundo desse dia.
+    """Converte a data final inclusiva no último instante desse dia.
 
     A API compara ``periodoDataAte`` com o instante informado, inclusive, e lê
     uma data sem hora como meia-noite. Enviar só o dia perderia o que foi
     publicado nele depois da meia-noite; somar um dia traria o que foi
-    publicado à meia-noite do dia seguinte. ``T23:59:59`` cobre o dia pedido
-    inteiro e nada além dele.
+    publicado à meia-noite do dia seguinte. A comparação vai até a fração de
+    segundo (medido em 29/11/2026: ``T17:31:59.584`` deixa de fora o acórdão
+    publicado às 17:31:59.585, e ``T17:31:59.586`` o inclui), então
+    ``T23:59:59`` perderia o publicado no último segundo do dia, também entre
+    duas janelas da busca dividida por data. ``T23:59:59.9999999``, na
+    precisão de 100 ns do ``DateTime`` do .NET, cobre o dia pedido inteiro e
+    nada além dele.
     """
     normalized = _to_tjmt_date(value)
     if not normalized:
         return normalized
-    return f"{normalized}T23:59:59"
+    return f"{normalized}T23:59:59.9999999"
 
 
 def _validate_page_size(quantidade: int) -> None:
@@ -534,9 +539,10 @@ def cjsg_download(
     _apply_api_config(session, cfg)
 
     def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> tuple[dict, int]:
+        """A página 1-based da consulta; a API conta as páginas a partir de 0."""
         params = _build_params(
             pesquisa=pesquisa,
-            pagina=pagina,
+            pagina=pagina - 1,
             quantidade=quantidade_por_pagina,
             tipo_consulta=tipo_consulta,
             thesaurus=thesaurus,
@@ -564,8 +570,7 @@ def cjsg_download(
             teto=MAX_RESULTS,
             por_pagina=quantidade_por_pagina,
             piso=PISO_DATA_PUBLICACAO,
-            # A API conta as páginas a partir de 0.
-            buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
+            buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
             contar_resultados=lambda resposta: resposta[1],
             itens=lambda resposta: resposta[0]["value"]["resultados"],
             chave=lambda item: item.get("id"),
@@ -576,8 +581,7 @@ def cjsg_download(
 
     pages = baixar_paginas_pedidas(
         paginas,
-        # A API conta as páginas a partir de 0.
-        lambda pagina: _fetch_page(pagina - 1, data_publicacao_inicio, data_publicacao_fim),
+        lambda pagina: _fetch_page(pagina, data_publicacao_inicio, data_publicacao_fim),
         _n_pags,
         tribunal="TJMT",
         ler_parcial=_tabela,

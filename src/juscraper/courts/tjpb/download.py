@@ -1,12 +1,11 @@
 """Downloads raw results from the TJPB jurisprudence search (Laravel API)."""
-from datetime import date
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, recusar_alem_do_teto
-from juscraper.utils.params import to_br_date
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
 from .parse import cjsg_parse_manager
 
@@ -21,12 +20,14 @@ RESULTS_PER_PAGE = 10
 # vazio e o ``total`` da busca.
 MAX_RESULTS = 10_000
 # Início das janelas quando a busca dividida por data não informa
-# ``data_julgamento_inicio``. O filtro ``dt_inicio``/``dt_fim`` age sobre uma
-# data interna de disponibilização, não sobre ``dt_ementa``. Medido em
-# 29/11/2026: a busca sem termo não tem nada até 31/12/2013 e tem 3 resultados
-# até 31/12/2014; em "dano moral", nenhum até 31/12/2014, e os 49.220 da busca
-# caem todos entre 01/01/1900 e o dia da medição.
-PISO_DATA_JULGAMENTO = date(2014, 1, 1)
+# ``data_julgamento_inicio``: o mesmo piso que a biblioteca dá à busca que só
+# informa a data final (``OPEN_ENDED_DATE_FLOOR``). O filtro
+# ``dt_inicio``/``dt_fim`` age sobre uma data interna de disponibilização, não
+# sobre ``dt_ementa``. Medido em 29/11/2026, na busca sem termo: com
+# ``decisoes=True``, nada até 31/12/1999 e 11 resultados até 31/12/2009; com
+# ``decisoes=False``, nada até 31/12/2013, em cada ``id_origem``. Em "dano
+# moral", os 49.220 resultados caem todos entre 01/01/1900 e o dia da medição.
+PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
@@ -157,7 +158,7 @@ def cjsg_download_manager(
             buscar=lambda inicio, fim, pagina: _get_page(pagina, dt_inicio=inicio or "", dt_fim=fim or ""),
             contar_resultados=_RESPOSTA.n_resultados,
             itens=_RESPOSTA.lista,
-            chave=lambda hit: hit["_id"],
+            chave=_RESPOSTA.chave_de,
             parse=cjsg_parse_manager,
             sleep_time=sleep_time,
         )

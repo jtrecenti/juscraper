@@ -9,6 +9,7 @@ a resposta não traz; aqui ``dt_ementa`` faz o papel dela. As datas vão em
 ISO, ela responde HTTP 500), e o portal de mentira recusa as outras. Só o
 total e o teto (10 no lugar de 10.000) são do teste.
 """
+import functools
 import json
 from datetime import date, datetime
 from types import SimpleNamespace
@@ -30,6 +31,7 @@ HOJE = "2026-11-29"
 pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
 
 
+@functools.cache
 def _hits() -> list[dict]:
     amostras = ("results_normal_page_01", "results_normal_page_02", "filtro_data")
     por_id = {
@@ -87,7 +89,7 @@ def test_busca_acima_do_teto_e_dividida_por_data_e_vem_inteira(portal):
     assert portal.pedidos[0]["jurisprudencia"]["dt_inicio"] == ""
     assert portal.pedidos[1]["jurisprudencia"]["dt_fim"] == "29/11/2026"
     inicios = [_data(pedido["jurisprudencia"]["dt_inicio"]) for pedido in portal.pedidos[1:]]
-    assert min(inicios) == date(2014, 1, 1)
+    assert min(inicios) == date(1990, 1, 1)
     assert all(pedido["jurisprudencia"]["ementa"] == "dano moral" for pedido in portal.pedidos)
     # O token CSRF é pedido uma vez, não por janela.
     assert sum(chamada.request.method == "GET" for chamada in responses.calls) == 1

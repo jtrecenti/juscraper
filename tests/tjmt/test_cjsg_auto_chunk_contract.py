@@ -3,10 +3,11 @@
 O portal de mentira responde com os 20 acórdãos reais do sample
 ``janela_publicacao.json`` (publicados entre 11/03 e 21/03/2025), filtrados
 pelas datas da consulta (``periodoDataDe`` inclusivo, ``periodoDataAte`` com
-``T23:59:59``, como a API compara o instante) e paginados por
+``T23:59:59.9999999``, como a API compara o instante) e paginados por
 ``indicePagina``/``quantidadePagina``, a partir de 0. Só o total e o teto (10
 no lugar de 10.000) são do teste.
 """
+import functools
 import json
 from datetime import date
 from types import SimpleNamespace
@@ -29,6 +30,7 @@ HOJE = "2025-03-31"
 pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
 
 
+@functools.cache
 def _resultados() -> list[dict]:
     resultados: list[dict] = json.loads(load_sample("tjmt", "cjsg/janela_publicacao.json"))["value"]["resultados"]
     return resultados
@@ -83,7 +85,7 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao_e_vem_inteira(por
     assert len(avisos) == 1
     # A busca original vai sem data; a divisão vai do piso até hoje, com o fim no último segundo do dia.
     assert "periodoDataDe" not in portal.consultas[0]
-    assert portal.consultas[1]["periodoDataAte"] == f"{HOJE}T23:59:59"
+    assert portal.consultas[1]["periodoDataAte"] == f"{HOJE}T23:59:59.9999999"
     assert min(consulta["periodoDataDe"] for consulta in portal.consultas[1:]) == "1990-01-01"
     assert all(consulta["termoDeBusca"] == "dano moral" for consulta in portal.consultas)
     # A configuração da API (home e scripts) é lida uma vez, não por janela.
@@ -97,7 +99,7 @@ def test_datas_de_quem_chamou_limitam_a_divisao(portal):
 
     assert len(df) == 16
     assert all(
-        consulta["periodoDataDe"] >= "2025-03-13" and consulta["periodoDataAte"] <= "2025-03-18T23:59:59"
+        consulta["periodoDataDe"] >= "2025-03-13" and consulta["periodoDataAte"] <= "2025-03-18T23:59:59.9999999"
         for consulta in portal.consultas
     )
     assert {consulta["quantidadePagina"] for consulta in portal.consultas} == {"5"}
