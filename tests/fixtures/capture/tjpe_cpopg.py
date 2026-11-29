@@ -24,14 +24,22 @@ conferidas.
 from __future__ import annotations
 
 import logging
+from urllib.parse import parse_qsl
 
 import requests
 
 from juscraper.core.waf import eh_desafio_waf
-from juscraper.courts._trf.download import DETAIL_PATH, LISTVIEW_PATH, extract_documento_urls
+from juscraper.courts._trf.download import (
+    DETAIL_PATH,
+    LISTVIEW_PATH,
+    SessaoExpiradaError,
+    extract_documento_urls,
+    fetch_detail,
+    submit_search,
+)
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 
-from ._util import dump, respostas_do_cpopg, rotas, samples_dir_for
+from ._util import dump, resposta_recusada, respostas_do_cpopg, rotas, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +53,11 @@ FOUND_CNJ = "00147006920218172370"
 # CNJ com a forma de um processo do TJPE (segmento 8, tribunal 17) e ano 2099,
 # para passar pela máscara do formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020998170001"
+
+# Token ``ca`` no formato dos verdadeiros (48 dígitos hexadecimais) que não
+# vem de nenhuma busca: o detalhe responde "Acesso negado!", como com o token
+# vencido.
+CA_INEXISTENTE = "0" * 48
 
 # Cliente sem cara de navegador que pede HTML: o WAF desafia toda vez. Só estes
 # dois cabeçalhos; com os padrões do ``requests`` (``Accept-Encoding``,
@@ -96,12 +109,41 @@ def capturar_consulta() -> dict[str, bytes]:
     return arquivos
 
 
+def capturar_paginas_de_erro() -> dict[str, bytes]:
+    """O que o PJe do TJPE responde com HTTP 200 no lugar da busca e do detalhe.
+
+    A página 2 com a sessão expirada fica de fora: o ``FOUND_CNJ`` cabe numa
+    página, e o TRF5 a tem (``movs_page_sessao_expirada.html``).
+    """
+    com_sessao = TJPEConsultaPublicaScraper(sleep_time=0.5)
+    # A busca do raspador, que na sessão dele volta sem resultado, é repetida sem a sessão.
+    _, respostas = respostas_do_cpopg(com_sessao, MISSING_CNJ, descartar=eh_desafio_waf)
+    payload = dict(parse_qsl(str(respostas[-1].request.body)))
+    # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
+    sem_sessao = TJPEConsultaPublicaScraper(sleep_time=0.5)
+    return {
+        "search_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            "[tjpe] busca sem sessão",
+            lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, payload),
+            SessaoExpiradaError,
+            eh_desafio_waf,
+        ),
+        "detail_acesso_negado.html": resposta_recusada(
+            com_sessao.session,
+            "[tjpe] detalhe com ca inexistente",
+            lambda: fetch_detail(com_sessao, com_sessao.BASE_URL, CA_INEXISTENTE),
+            descartar=eh_desafio_waf,
+        ),
+    }
+
+
 def main() -> None:
     """Grava todos os samples do ``cpopg`` do TJPE, só depois de conferir todas as respostas."""
     # O desafio vem antes: logo depois da consulta do raspador, o WAF chegou a
     # deixar o cliente de linha de comando passar (HTTP 200, 26/11/2026).
     desafio = capturar_desafio()
-    arquivos = {**capturar_consulta(), "waf_challenge.html": desafio}
+    arquivos = {**capturar_consulta(), **capturar_paginas_de_erro(), "waf_challenge.html": desafio}
     dest = samples_dir_for("tjpe", "cpopg")
     for nome, conteudo in arquivos.items():
         dump(dest / nome, conteudo)

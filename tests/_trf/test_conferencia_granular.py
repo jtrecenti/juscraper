@@ -20,9 +20,10 @@ from juscraper.courts._trf.download import (
     DOCUMENTOS,
     FORMULARIO,
     MOVIMENTACOES,
+    SessaoExpiradaError,
     ca_da_busca,
     com_paginas_extras,
-    extract_movs_pagination,
+    conferir,
     paginacao_da_tabela,
 )
 from tests._helpers import load_sample_bytes
@@ -62,14 +63,48 @@ def test_paginas_de_cada_etapa_sao_reconhecidas(tribunal: str) -> None:
     assert DETALHE.reconhece(_detalhe(tribunal, "detail_normal.html"))
 
 
-@pytest.mark.parametrize(
-    "pagina",
-    ["search_sessao_expirada.html", "movs_page_sessao_expirada.html", "detail_acesso_negado.html"],
-)
-def test_paginas_de_erro_com_http_200_nao_passam_por_nenhuma_etapa(pagina: str) -> None:
-    """O redirecionamento para o login e o "Acesso negado!" do TRF5 não são formulário, busca nem detalhe."""
-    html = _detalhe("trf5", pagina)
+# As páginas de erro com HTTP 200 capturadas em cada tribunal da família; o
+# TJPE não tem a página 2 (o processo do sample cabe numa página).
+PAGINAS_DE_ERRO = [
+    ("trf5", "search_sessao_expirada.html"),
+    ("trf5", "movs_page_sessao_expirada.html"),
+    ("trf5", "detail_acesso_negado.html"),
+    ("tjpe", "search_sessao_expirada.html"),
+    ("tjpe", "detail_acesso_negado.html"),
+]
+
+
+@pytest.mark.parametrize(("tribunal", "pagina"), PAGINAS_DE_ERRO)
+def test_paginas_de_erro_com_http_200_nao_passam_por_nenhuma_etapa(tribunal: str, pagina: str) -> None:
+    """O redirecionamento para o login e o "Acesso negado!" não são formulário, busca nem detalhe."""
+    html = _detalhe(tribunal, pagina)
     assert not any(esperada.reconhece(html) for esperada in (FORMULARIO, BUSCA, DETALHE))
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "pagina", "esperada"),
+    [
+        ("trf5", "search_sessao_expirada.html", BUSCA),
+        ("trf5", "movs_page_sessao_expirada.html", MOVIMENTACOES.pagina),
+        ("tjpe", "search_sessao_expirada.html", BUSCA),
+    ],
+)
+def test_redirecionamento_ao_login_e_sessao_expirada(tribunal: str, pagina: str, esperada) -> None:
+    """O redirecionamento Ajax para o login levanta ``SessaoExpiradaError``, que pede a renovação da sessão."""
+    sigla = tribunal.upper()
+    with pytest.raises(SessaoExpiradaError, match=rf"{sigla} .*redireciona para o login") as exc_info:
+        conferir(_fragmento(tribunal, pagina), esperada, sigla, pagina=2)
+    assert exc_info.value.tribunal == sigla
+    assert exc_info.value.pagina == 2
+
+
+@pytest.mark.parametrize("tribunal", ["trf5", "tjpe"])
+def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
+    """O "Acesso negado!" do detalhe (token ``ca`` vencido) é página inesperada, sem renovação da sessão."""
+    sigla = tribunal.upper()
+    with pytest.raises(PaginaInesperadaError, match=f"{sigla} detalhe") as exc_info:
+        conferir(_detalhe(tribunal, "detail_acesso_negado.html"), DETALHE, sigla)
+    assert not isinstance(exc_info.value, SessaoExpiradaError)
 
 
 # --- busca --------------------------------------------------------------------
@@ -117,11 +152,11 @@ def test_paginacao_da_tabela_le_a_contagem_do_painel(tribunal, nome, tabela, n_p
 def test_paginacao_sem_paginador_com_mais_de_uma_pagina_levanta() -> None:
     """O detalhe do TRF1 com 106 movimentações e sem o slider não sai com as 15 da página 1.
 
-    Antes, :func:`extract_movs_pagination` devolvia ``None`` e o processo saía
-    com 15 das 106 movimentações, sem aviso.
+    Antes, a falta do slider virava página única e o processo saía com 15
+    das 106 movimentações, sem aviso.
     """
     detalhe = _detalhe("trf1", "detail_normal.html")
-    assert extract_movs_pagination(detalhe) is None
+    assert "new Richfaces.Slider" not in detalhe
     with pytest.raises(PaginaInesperadaError, match=r"106 linhas, 8 páginas de 15, mas o paginador .* não aparece"):
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF1")
 
@@ -151,7 +186,7 @@ def test_paginador_sem_as_coordenadas_do_post_levanta() -> None:
     """Slider sem ``containerId`` (markup novo) levanta; antes virava ``None`` e a tabela saía com uma página."""
     detalhe = _detalhe("trf5", "detail_paginated.html").replace("containerId", "outroId")
     with pytest.raises(PaginaInesperadaError, match="coordenadas do POST"):
-        extract_movs_pagination(detalhe, "TRF5")
+        paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF5")
 
 
 # --- páginas 2..N -------------------------------------------------------------
