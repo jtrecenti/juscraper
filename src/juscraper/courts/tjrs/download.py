@@ -2,6 +2,7 @@
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
 
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
@@ -159,7 +160,7 @@ def cjsg_download_manager(
             'parametros': parametros_str,
         }
         resp = request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG)
-        return exigir_resultados(resp.json())
+        return exigir_resultados(exigir_json(resp))
 
     def _contagem(data: dict) -> Contagem:
         return _RESPOSTA.contagem(data, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")

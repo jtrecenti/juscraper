@@ -411,6 +411,15 @@ O comportamento visível a quem usa a biblioteca está em `docs/api-conventions.
 - O core inclui o 403 entre os status retentáveis por causa do WAF intermitente do eSAJ. PDPJ e JusBR o retiram dos perfis porque lá o 403 pode negar acesso a um recurso.
 - `expect_json=True` só vale para resposta de sucesso que obrigatoriamente contém JSON. JusBR retenta 200 vazio ou inválido no perfil `listagem`; PDPJ valida a forma no endpoint e falha na primeira resposta inválida, preservando `InvalidJSONResponseError`, porque seus documentos podem ser texto ou binário. Os perfis que já exigem JSON aparecem numa busca por `expect_json=True` em `src/`.
 
+### Corpo JSON
+
+- Ler o corpo JSON só pelos helpers de `core/parse_utils.py`, nunca com `.json()` cru, que solta `requests.JSONDecodeError` sem URL nem corpo quando um 200 traz HTML (manutenção, proxy, WAF). `tests/core/test_leitura_json.py` reprova `.json()` e `json.loads(resp.text)` em `src/` fora deles.
+  - `exigir_json(resp, url=...)`: o corpo que precisa ser JSON. O que não é JSON levanta `InvalidJSONResponseError`, com a URL, o status, o `Content-Type` e o começo do corpo, sem nova tentativa.
+  - `corpo_json(resp)`: devolve `None` no lugar do que não é JSON. Serve à conferência da página por `exigir_pagina`, que levanta `PaginaInesperadaError` com tribunal, página e URL, e ao corpo opcional, como a mensagem de um 403 ou de um 404.
+- Escolher entre retentar e falhar na primeira: o perfil com `expect_json=True` retenta o 200 sem JSON e lê o corpo duas vezes, então convém onde a falha é transitória e o corpo é pequeno (buscas paginadas). Depois dele, ler com `exigir_json`. Onde um 200 sem JSON não é transitório, ou o corpo é grande, basta `exigir_json`.
+- O JSON válido na forma que o endpoint não usa (lista no lugar de objeto) também sai `InvalidJSONResponseError`, construído por `InvalidJSONResponseError.da_resposta(resp)`, e não com os argumentos do construtor.
+- `InvalidJSONResponseError` herda de `HTTPSemanticError` e de `ValueError`, como o `requests.JSONDecodeError` que substitui, e vira `json_invalido` em `motivo_falha`.
+
 ### Falha por linha
 
 - Nos lotes cujo contrato devolve uma linha por entrada, capturar `core.failures.EXCECOES_DE_FALHA_POR_LINHA`, preencher `motivo_falha` e emitir aviso agregado, mantendo as linhas anteriores no retorno normal. `ChunkedEncodingError` é falha de conexão; `ContentDecodingError` é resposta inesperada.

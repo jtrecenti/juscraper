@@ -8,8 +8,9 @@ from typing import Any
 import requests
 from bs4 import BeautifulSoup
 
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import (
     Contagem,
@@ -133,8 +134,10 @@ def build_cjsg_payload(
 def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
     """Fetch ementa JSON for a given document UUID."""
     resp = request_fn("GET", EMENTA_URL, params={"id": uuid}, perfil="ementa")
-    data = resp.json()
-    docs = data.get("response", {}).get("docs", [])
+    resposta = exigir_json(resp, dict).get("response", {})
+    docs = resposta.get("docs", []) if isinstance(resposta, dict) else None
+    if not isinstance(docs, list) or not all(isinstance(doc, dict) for doc in docs):
+        raise InvalidJSONResponseError.da_resposta(resp)
     doc: dict[Any, Any] = docs[0] if docs else {}
     return doc
 

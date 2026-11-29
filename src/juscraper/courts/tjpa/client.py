@@ -197,8 +197,8 @@ class TJPAScraper(HTTPScraper):
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
-                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``. Não é
-                subclasse de ``ValueError``.
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Quando ``query_scope`` e ``buscar_em`` são passados juntos.

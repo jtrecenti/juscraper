@@ -15,6 +15,7 @@ from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.parse_utils import exigir_json
 
 from .download import (
     CATALOGO_BODY,
@@ -112,7 +113,7 @@ class TSEScraper(HTTPScraper):
 
     def _catalogo(self, catalogo: str, tribunal: str) -> object:
         url = catalogo_url(catalogo, normalizar_tribunal(tribunal))
-        return self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo").json()
+        return exigir_json(self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo"))
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista as classes processuais do formulário de jurisprudência do TSE ou dos Três.

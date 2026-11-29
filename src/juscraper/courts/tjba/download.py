@@ -6,6 +6,7 @@ from datetime import date
 from functools import partial
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 from juscraper.utils.params import to_iso_date
@@ -202,7 +203,7 @@ def cjsg_download(
             "query": FILTER_QUERY,
         }
         resp = request_fn("POST", GRAPHQL_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
+        data: dict = exigir_json(resp, dict)
         if "errors" in data:
             raise ValueError(f"GraphQL errors: {data['errors']}")
         return data

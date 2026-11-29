@@ -2,6 +2,7 @@
 from datetime import datetime
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
     Contagem,
@@ -137,8 +138,7 @@ def cjsg_download_manager(
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = build_cjsg_payload(pesquisa, offset=offset, **{**kwargs, **datas})
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
     def _contagem(first: dict) -> Contagem:
         return contagem_pelos_resultados(

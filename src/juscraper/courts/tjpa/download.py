@@ -6,6 +6,7 @@ import json
 import requests
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse_manager
@@ -133,8 +134,7 @@ def cjsg_download_manager(
         payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **kwargs)
         resp = post_cjsg(request_fn, payload)
         resp.encoding = "utf-8"
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
     def _contagem(first: dict) -> Contagem:
         # ``totalElements`` já vem cortado no limite técnico de 10.000 do BFF.
