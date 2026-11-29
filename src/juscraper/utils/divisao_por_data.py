@@ -10,7 +10,7 @@ import math
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, NamedTuple, TypeVar
 
 import pandas as pd
 from tqdm import tqdm
@@ -18,7 +18,7 @@ from tqdm import tqdm
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.pagination import ConferenciaDePaginas
+from juscraper.utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina
 
 _Pagina = TypeVar("_Pagina")
 # Início e fim inclusivos; ``None`` é o limite aberto da busca original.
@@ -30,6 +30,48 @@ class RespostaInesperadaDaDivisaoError(RuntimeError):
 
     Sem esta trava, a divisão desceria até cada dia do intervalo, baixando o teto inteiro em todos.
     """
+
+
+class ContagemComTeto(NamedTuple):
+    """O portal que para a contagem num teto de resultados, para :func:`avisar_contagem_no_teto`.
+
+    No ComunicaCNJ e no Falcão, a contagem para em 10000: no teto, ela não diz
+    se a busca tem exatamente esse número ou mais, e o total de páginas lido
+    nela fecha na última página do teto. É outro caso que o do ``teto`` de
+    :func:`~juscraper.utils.pagination.baixar_paginas_pedidas` (TJBA, TJMT,
+    TJPB e TJRO), em que a contagem traz o total inteiro e o aviso sai quando
+    ele passa do teto.
+
+    Attributes:
+        tribunal: Sigla, que abre a mensagem.
+        resultados: Onde a contagem para.
+        filtro_de_data: Prefixo do par de filtros de data que divide a busca
+            (``"data_juntada"``: ``data_juntada_inicio``/``data_juntada_fim``).
+    """
+
+    tribunal: str
+    resultados: int
+    filtro_de_data: str
+
+
+def avisar_contagem_no_teto(teto: ContagemComTeto, paginas: Paginas | None, n_resultados: int, n_pags: int) -> None:
+    """``UserWarning`` quando a contagem está no teto e a coleta pode parar antes do fim da busca.
+
+    ``n_pags`` é a última página dentro do teto. O aviso sai com
+    ``paginas=None`` e com a seleção cuja maior página passa de ``n_pags``: as
+    duas pedem resultados que a contagem não alcança. A seleção dentro de
+    ``n_pags`` não avisa, porque tudo o que ela pediu está ao alcance.
+
+    Avisos:
+        ``UserWarning``: com ``n_resultados`` no teto, nos casos acima.
+    """
+    if n_resultados < teto.resultados or (paginas is not None and maior_pagina(paginas) <= n_pags):
+        return
+    avisar(
+        f"{teto.tribunal}: a contagem parou no teto de {teto.resultados} resultados, e o portal não informa o "
+        f"total real; a coleta para na página {n_pags}, e o resultado pode estar incompleto. Divida a busca em "
+        f"janelas de {teto.filtro_de_data}_inicio/{teto.filtro_de_data}_fim."
+    )
 
 
 @dataclass(frozen=True)

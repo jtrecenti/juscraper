@@ -444,6 +444,28 @@ def test_pagina_pedida_alem_do_teto_avisa(mocker):
 
 
 @responses.activate
+@pytest.mark.parametrize("paginas", [[1001, 1002], range(1500, 1503)])
+def test_selecao_toda_alem_do_teto_le_a_contagem_na_pagina_1(mocker, caplog, paginas):
+    """O salto direto além dos 10000 resultados dá HTTP 500 (medido em 28/11/2026): só a 1 é requisitada.
+
+    Antes, a menor página pedida saía primeiro para ler o total, e a API
+    respondia 500 depois das tentativas.
+    """
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+
+    with (
+        caplog.at_level("WARNING", logger="juscraper.comunicacnj"),
+        pytest.warns(UserWarning, match=r"ComunicaCNJ: a contagem parou no teto de 10000 resultados"),
+    ):
+        df = jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=paginas, itens_por_pagina=10)
+
+    assert df.empty
+    assert len(responses.calls) == 1
+    assert "páginas" in caplog.text
+
+
+@responses.activate
 @pytest.mark.parametrize(
     ("sample", "paginas", "filtros"),
     [

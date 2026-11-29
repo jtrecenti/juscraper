@@ -436,6 +436,7 @@ O raspador recebe a seleção de `PaginasMixin.paginas_normalizadas` como `Pagin
 - `menor_pagina`, `maior_pagina` e `pagina_pedida`: a página a pedir primeiro, até onde ir antes de ler o total e se uma página está na seleção (cursor que só avança).
 - `paginas_unicas`: o portal não informa o total no pedido explícito, ou a seleção vai para a identidade de um checkpoint (STF). Tira só as repetidas.
 - `recusar_alem_do_teto`: o teto, para o laço próprio (Falcão) ou antes de uma requisição que não é página (token do TJPB).
+- `avisar_contagem_no_teto` (em `utils/divisao_por_data.py`): o portal cuja contagem para no teto (ComunicaCNJ e Falcão, com `ContagemComTeto`). No teto, o total real é desconhecido e o número de páginas fecha na última do teto, então o `teto=` do laço comum, que só avisa quando o total passa dele, não dispara. O helper avisa com `paginas=None` e com a seleção que passa da última página do teto, e sugere o filtro de data que divide a busca.
 
 Caso novo que os helpers não cobrem entra em `utils/pagination.py`, com teste em `tests/utils/test_pagination_util.py`, e não no raspador; gancho novo no laço comum só com duas ocorrências concretas (**Regra de generalização**). O contrato de cada portal fica em `tests/test_contrato_paginas_explicitas.py`, quando a busca é de uma URL só, ou no `test_cjsg_contract.py` do tribunal.
 

@@ -10,6 +10,7 @@ resultado e devolve um ``pandas.DataFrame``.
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Mapping
 from typing import Any, ClassVar, cast
 
@@ -17,17 +18,10 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
-from ...core.avisos import avisar
 from ...core.http import HTTPScraper, RequestPolicy
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import (
-    PaginaEsperada,
-    Paginas,
-    RespostaJson,
-    baixar_paginas_pedidas,
-    exigir_pagina,
-    maior_pagina,
-)
+from ...utils.divisao_por_data import ContagemComTeto, avisar_contagem_no_teto
+from ...utils.pagination import PaginaEsperada, RespostaJson, baixar_paginas_pedidas, exigir_pagina, menor_pagina
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs, to_iso_date, validate_intervalo_datas
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import ler_resposta, parse_items
@@ -36,8 +30,10 @@ from .schemas import InputListarComunicacoesComunicaCNJ
 logger = logging.getLogger(__name__)
 
 # A API para o ``count`` em 10000 (medido em 28/11/2026): acima disso, o total
-# real não é informado, e a busca para na página que fecha os 10000.
-_MAX_RESULTADOS = 10000
+# real não é informado, e a busca para na página que fecha os 10000. A página
+# além dela só responde logo depois da anterior; o salto direto até ela dá
+# HTTP 500 ("O sistema está muito ocupado").
+_TETO = ContagemComTeto("ComunicaCNJ", 10000, "data_disponibilizacao")
 
 # Onde a resposta decodificada por ``ler_resposta`` traz a contagem, as comunicações e o ``id`` de cada uma.
 _RESPOSTA = RespostaJson(("count",), ("items",), "id")
@@ -106,7 +102,9 @@ class ComunicaCNJScraper(HTTPScraper):
                 (``count``) em 10000: quando ela chega lá, ``None`` baixa
                 só as páginas desses 10000 resultados e emite
                 ``UserWarning``, assim como a seleção que passa da última
-                delas.
+                delas. A página pedida além dessa última não é requisitada e
+                vai para o log; se nenhuma pedida fica dentro dela, a página 1
+                é requisitada só para ler a contagem.
             **kwargs: Filtros opcionais aceitos pelo schema
                 :class:`InputListarComunicacoesComunicaCNJ`:
 
@@ -206,14 +204,18 @@ class ComunicaCNJScraper(HTTPScraper):
             total = cast(int, _RESPOSTA.n_resultados(dados))  # sem a contagem, ``n_pags`` já levantou
             if self.verbose:
                 logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, total_paginas)
-            _avisar_teto(inp.paginas_normalizadas, total, total_paginas)
+            avisar_contagem_no_teto(_TETO, inp.paginas_normalizadas, total, total_paginas)
             return total_paginas
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
+        # Se ela passa do teto, o salto até ela dá HTTP 500, e o total é lido na 1.
+        ultima_no_teto = math.ceil(_TETO.resultados / inp.itens_por_pagina)
+        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > ultima_no_teto
         respostas = baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,
             _total_paginas,
+            pagina_1=_buscar(1) if alem_do_teto else None,
             tribunal="ComunicaCNJ",
             ler_parcial=_comunicacoes,
             sleep_time=self.sleep_time,
@@ -228,21 +230,3 @@ class ComunicaCNJScraper(HTTPScraper):
 def _comunicacoes(respostas: list[object]) -> pd.DataFrame:
     """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas."""
     return pd.DataFrame([item for dados in respostas for item in parse_items(dados)])
-
-
-def _avisar_teto(paginas: Paginas | None, total: int, total_paginas: int) -> None:
-    """Avisa quando a contagem bate no teto e a coleta pode parar antes do fim da busca.
-
-    Com o ``count`` em 10000, o total real é desconhecido: ``paginas=None``
-    para na última página dos 10000, e a página pedida além dela vai para o
-    log como fora do intervalo. Como o aviso do Falcão.
-    """
-    if total < _MAX_RESULTADOS or (paginas is not None and maior_pagina(paginas) <= total_paginas):
-        return
-    avisar(
-        f"A busca atingiu o teto de {_MAX_RESULTADOS} resultados da contagem do ComunicaCNJ; a API "
-        f"não informa o total real, e a coleta para na página {total_paginas}, com o resultado "
-        "possivelmente incompleto. Divida a busca em janelas de "
-        "data_disponibilizacao_inicio/data_disponibilizacao_fim.",
-        UserWarning,
-    )
