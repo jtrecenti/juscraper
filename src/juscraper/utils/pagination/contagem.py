@@ -12,15 +12,11 @@ import math
 import re
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Any, NamedTuple
 
 from bs4 import BeautifulSoup, Tag
 
 from ...core.exceptions import PaginaInesperadaError
-
-if TYPE_CHECKING:
-    pass
-
 
 _NUMERO_PAGINA_RE = re.compile(r"[0-9]+")
 
@@ -273,11 +269,13 @@ class RespostaJson:
         itens = self.lista(dados)
         return None if itens is None else len(itens)
 
+    def chave_de(self, item: dict) -> Hashable:
+        """O identificador de um item."""
+        return self.chave(item) if callable(self.chave) else item.get(self.chave)
+
     def chaves(self, dados: object) -> list[Hashable]:
         """Os identificadores dos itens (só chamado na página com a lista, ver :func:`baixar_paginas_pedidas`)."""
-        chave = self.chave
-        ler = chave if callable(chave) else (lambda item: item.get(chave))
-        return [ler(item) for item in self.lista(dados) or ()]
+        return [self.chave_de(item) for item in self.lista(dados) or ()]
 
     def n_pags(
         self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()

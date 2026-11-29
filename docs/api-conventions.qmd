@@ -508,7 +508,7 @@ What to expect from a split search:
   results per day) can take a very long collection. Pass `auto_chunk=False`
   to keep the first 10,000 results.
 - A search without dates is split from 01/01/1990 (TJRO), 01/02/1980
-  (TJBA) or 01/01/2020 (ComunicaCNJ) to today. Records without
+  (TJBA) or 01/01/2000 (ComunicaCNJ) to today. Records without
   the filter date, or dated outside that range, fall in no window: when the
   windows add up to less than the total the portal first reported, a
   `UserWarning` at the end gives both numbers.

@@ -7,13 +7,10 @@ Falcão), em que o total real fica desconhecido.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
 from ...core.avisos import avisar
 from .selecao import Paginas, maior_pagina
-
-if TYPE_CHECKING:
-    pass
 
 
 def recusar_alem_do_teto(paginas: Paginas | None, teto: int, *, tribunal: str) -> None:

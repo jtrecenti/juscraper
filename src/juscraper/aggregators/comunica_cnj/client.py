@@ -45,8 +45,9 @@ logger = logging.getLogger(__name__)
 _TETO = ContagemComTeto("ComunicaCNJ", 10000, "data_disponibilizacao")
 # Início das janelas da busca dividida sem data inicial. Medido em 28/11/2026:
 # "resolucao" e "intimação" não têm comunicação antes de 2020 (18 no primeiro
-# semestre de 2020, milhares no último trimestre).
-PISO_DATA_DISPONIBILIZACAO = date(2020, 1, 1)
+# semestre de 2020, milhares no último trimestre). O piso fica em 2000, com
+# folga: as janelas vazias antes de 2020 custam umas três requisições.
+PISO_DATA_DISPONIBILIZACAO = date(2000, 1, 1)
 
 # Onde a resposta decodificada por ``ler_resposta`` traz a contagem, as comunicações e o ``id`` de cada uma.
 _RESPOSTA = RespostaJson(("count",), ("items",), "id")
@@ -139,7 +140,7 @@ class ComunicaCNJScraper(HTTPScraper):
                   e a contagem no teto de 10000, a busca é dividida ao meio
                   por data de disponibilização até cada janela ficar abaixo
                   do teto, e todas são baixadas, da mais recente para a mais
-                  antiga; a busca sem data começa em 01/01/2020. Como a
+                  antiga; a busca sem data começa em 01/01/2000. Como a
                   contagem não diz o total real, a primeira divisão emite
                   ``UserWarning`` com o mínimo de requisições, e a coleta de
                   um termo amplo pode ser muito longa. O dia que sozinho fica
@@ -246,10 +247,11 @@ class ComunicaCNJScraper(HTTPScraper):
             buscar=lambda inicio, fim, pagina: self._buscar(inp, pagina, inicio, fim),
             contar_resultados=_RESPOSTA.n_resultados,
             itens=_RESPOSTA.lista,
-            chave=lambda item: item.get("id"),
+            chave=_RESPOSTA.chave_de,
             parse=_comunicacoes,
             sleep_time=self.sleep_time,
             contagem_para_no_teto=True,
+            data_do_item=_data_disponibilizacao,
         )
 
     def _baixar_paginas(self, inp: InputListarComunicacoesComunicaCNJ) -> list[object]:
@@ -282,6 +284,14 @@ class ComunicaCNJScraper(HTTPScraper):
             contar_resultados=_RESPOSTA.n_resultados,
             itens="comunicações",
         )
+
+
+def _data_disponibilizacao(item: dict) -> date | None:
+    """O ``data_disponibilizacao`` (ISO) de uma comunicação; ``None`` sem ele ou em outro formato."""
+    try:
+        return date.fromisoformat(item.get("data_disponibilizacao") or "")
+    except ValueError:
+        return None
 
 
 def _datas(inp: InputListarComunicacoesComunicaCNJ) -> tuple[str | None, str | None]:

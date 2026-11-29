@@ -3,12 +3,9 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
+from typing import Any, NamedTuple, TypeVar
 
 from ...core.exceptions import PaginaInesperadaError
-
-if TYPE_CHECKING:
-    pass
 
 _Resposta = TypeVar("_Resposta")
 

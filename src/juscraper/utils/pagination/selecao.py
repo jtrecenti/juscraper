@@ -5,11 +5,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import chain, islice, pairwise
-from typing import TYPE_CHECKING, TypeGuard, overload
-
-if TYPE_CHECKING:
-    pass
-
+from typing import TypeGuard, overload
 
 _PAGINAS_FORA_NO_AVISO = 5
 
