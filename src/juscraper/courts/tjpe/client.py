@@ -57,15 +57,46 @@ class TJPEScraper(HTTPScraper):
             TypeError: ``max_renovacoes_falhas_seguidas`` não é ``int`` nem ``None``.
             ValueError: ``max_renovacoes_falhas_seguidas`` menor que 1.
         """
-        super().__init__("TJPE", sleep_time=sleep_time, download_path=download_path, politica=politica)
-        # Sessão própria: o cjsg roda em outro host, sem WAF, e não precisa
-        # dos cabeçalhos de navegador do PJe.
+        # Criada antes do ``super().__init__``, que já grava ``sleep_time`` e a
+        # pasta de download nas propriedades abaixo. Sessão própria: o cjsg roda
+        # em outro host, sem WAF, e não precisa dos cabeçalhos de navegador do PJe.
         self._consulta_publica = TJPEConsultaPublicaScraper(
             sleep_time=sleep_time,
-            download_path=download_path,
             politica={"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None,
             max_renovacoes_falhas_seguidas=max_renovacoes_falhas_seguidas,
         )
+        super().__init__("TJPE", sleep_time=sleep_time, download_path=download_path, politica=politica)
+
+    # ``sleep_time`` e a pasta de download ficam só na consulta pública: mudados
+    # depois da construção (``tjpe.sleep_time = 0``, ``set_download_path``),
+    # valem no cjsg e no cpopg, como num raspador sem delegação.
+    @property
+    def sleep_time(self) -> float:
+        """Pausa entre requisições, em segundos, no ``cjsg`` e no ``cpopg``."""
+        return self._consulta_publica.sleep_time
+
+    @sleep_time.setter
+    def sleep_time(self, valor: float) -> None:
+        self._consulta_publica.sleep_time = valor
+
+    @property
+    def download_path(self) -> str:
+        """Pasta das peças do ``cpopg`` quando ``diretorio`` é omitido, criada no primeiro uso se não foi dada."""
+        return self._consulta_publica.download_path
+
+    @download_path.setter
+    def download_path(self, path: str) -> None:
+        self._consulta_publica.download_path = path
+
+    def set_download_path(self, path: str | None) -> None:
+        """Define a pasta das peças do ``cpopg``.
+
+        Args:
+            path: Pasta onde o ``cpopg`` grava as peças quando ``diretorio`` é
+                omitido; com ``None``, uma pasta temporária é criada no
+                primeiro uso.
+        """
+        self._consulta_publica.set_download_path(path)
 
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None]:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
