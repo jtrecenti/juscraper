@@ -22,7 +22,6 @@ desses casos.
 """
 
 import ast
-import importlib
 import inspect
 import json
 import re

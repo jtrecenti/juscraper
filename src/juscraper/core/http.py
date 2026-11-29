@@ -281,7 +281,7 @@ class HTTPScraper(BaseScraper):
         sleep_time: float = 1.0,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         **kwargs: Any,
-    ):
+    ) -> None:
         de_politica = self.perfis_http and _POLICY_FIELDS.intersection(kwargs)
         recusar_argumentos_desconhecidos(
             type(self), kwargs, " Tentativas e prazos são ajustados por perfil, com politica=." if de_politica else "",

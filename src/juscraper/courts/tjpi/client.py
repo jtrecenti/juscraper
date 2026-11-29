@@ -32,7 +32,7 @@ class TJPIScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             "TJPI",
             verbose=verbose,
@@ -65,7 +65,7 @@ class TJPIScraper(HTTPScraper):
         relator: str | None = None,
         classe: str | None = None,
         orgao: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPI.
 
@@ -132,7 +132,7 @@ class TJPIScraper(HTTPScraper):
         relator: str | None = None,
         classe: str | None = None,
         orgao: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas HTML brutas do TJPI.
 

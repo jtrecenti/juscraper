@@ -67,7 +67,7 @@ class TJPBScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         super().__init__("TJPB", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
@@ -97,7 +97,7 @@ class TJPBScraper(HTTPScraper):
         id_origem: IdOrigem = "8,2",
         decisoes: bool = False,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPB.
 
@@ -218,7 +218,7 @@ class TJPBScraper(HTTPScraper):
         id_origem: IdOrigem = "8,2",
         decisoes: bool = False,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da busca de jurisprudência do TJPB.
 

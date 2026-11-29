@@ -18,7 +18,6 @@ folga no limite, uma nova tentativa por timeout já bloqueia: o marker
 """
 from datetime import date
 
-import pandas as pd
 import pytest
 
 import juscraper as jus

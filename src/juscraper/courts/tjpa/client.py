@@ -32,7 +32,7 @@ class TJPAScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         super().__init__("TJPA", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
@@ -65,7 +65,7 @@ class TJPAScraper(HTTPScraper):
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
         buscar_em: BuscarEmAceito = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).
 
@@ -143,7 +143,7 @@ class TJPAScraper(HTTPScraper):
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
         buscar_em: BuscarEmAceito = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPA (download + parse).
 

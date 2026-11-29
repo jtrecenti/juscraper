@@ -83,7 +83,3 @@ def test_cjsg_orgao_julgador_com_ordinal():
         orgao_julgador="Regime de Cooperação da 2ª Câmara de Direito Público",
     )
     assert not df.empty
-
-
-if __name__ == "__main__":
-    pytest.main([__file__])

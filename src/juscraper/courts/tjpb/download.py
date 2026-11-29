@@ -1,4 +1,5 @@
 """Downloads raw results from the TJPB jurisprudence search (Laravel API)."""
+from typing import Any
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
@@ -98,7 +99,7 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     auto_chunk: bool = True,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJPB jurisprudence search.
 

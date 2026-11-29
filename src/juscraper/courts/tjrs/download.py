@@ -1,4 +1,5 @@
 """Downloads raw files from the TJRS jurisprudence search."""
+from typing import Any
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
@@ -43,7 +44,7 @@ def build_cjsg_inner_payload(
     data_publicacao_fim: str | None = None,
     tipo_processo: str | None = None,
     secao: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> dict:
     """Build the inner Solr params sent to the TJRS jurisprudence AJAX endpoint.
 
@@ -110,7 +111,7 @@ def cjsg_download_manager(
     tipo_processo: str | None = None,
     secao: str | None = None,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """
     Downloads raw files from the TJRS jurisprudence search (multiple pages).

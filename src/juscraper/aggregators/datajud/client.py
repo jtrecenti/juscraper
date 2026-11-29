@@ -258,7 +258,7 @@ class DatajudScraper(HTTPScraper):
         download_path: str | None = None,  # For temporary files if needed
         sleep_time: float = 0.5,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ):
+    ) -> None:
         """Cria o raspador do DataJud.
 
         Args:
@@ -334,7 +334,7 @@ class DatajudScraper(HTTPScraper):
                         f"{campo} inválido em politica={{{nome!r}: ...}}: {ajuste[campo]!r}. {dica}"
                     )
 
-    def contar_processos(self, **kwargs) -> pd.DataFrame:
+    def contar_processos(self, **kwargs: Any) -> pd.DataFrame:
         """Conta processos no DataJud sem baixar nenhum documento.
 
         Útil para análise de viabilidade — antes de uma raspagem grande,
@@ -523,7 +523,7 @@ class DatajudScraper(HTTPScraper):
     def listar_processos(
         self,
         paginas: int | list | range | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista processos do DataJud via API pública do CNJ.
 

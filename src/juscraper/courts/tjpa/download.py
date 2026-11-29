@@ -2,6 +2,7 @@
 Downloads raw results from the TJPA jurisprudence search.
 """
 import json
+from typing import Any
 
 import requests
 
@@ -108,7 +109,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """
     Downloads raw results from the TJPA jurisprudence search (multiple pages).
