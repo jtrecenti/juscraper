@@ -326,6 +326,21 @@ def test_coleta_integral_sem_ordenacao_vai_por_data(falcao, tmp_path, metodo):
 
 
 @responses.activate
+@pytest.mark.parametrize("coleta", [{}, {"checkpoint_dir": "coleta"}])
+def test_precedentes_sem_ordenacao_segue_a_relevancia_e_avisa(falcao, tmp_path, coleta):
+    """``precedentes`` não tem data de juntada, e a ordem por data não foi medida nessa coleção."""
+    falcao.download_path = str(tmp_path)
+    coleta = {chave: tmp_path / valor for chave, valor in coleta.items()}
+    for pagina in (1, 2):
+        _register("precedentes", total=20, pagina=pagina)
+
+    with pytest.warns(UserWarning, match=AVISO_DE_ORDEM):
+        falcao.listar_decisoes_download("dano moral", colecao="precedentes", **coleta)
+
+    assert _ordenacoes_enviadas() == [None, None]
+
+
+@responses.activate
 def test_paginas_explicitas_sem_ordenacao_seguem_a_relevancia_do_backend(falcao):
     _register("acordaos", total=20)
 
