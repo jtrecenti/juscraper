@@ -26,7 +26,7 @@ from bs4 import BeautifulSoup, Tag
 
 from ...core.exceptions import PaginaInesperadaError
 from ...utils import safe_path_component
-from ...utils.cnj import clean_cnj
+from ...utils.cnj import format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 
 if TYPE_CHECKING:
@@ -118,7 +118,7 @@ def processos_da_busca(
             status de erro levanta nele.
         url_cposg: Endereço da consulta de 2º grau, terminado em barra
             (``https://esaj.tjsp.jus.br/cposg/``).
-        cnj: Número CNJ formatado.
+        cnj: Número CNJ, com ou sem máscara.
         tribunal: Sigla do tribunal, para a mensagem.
 
     Returns:
@@ -135,7 +135,7 @@ def processos_da_busca(
         ValueError: Código impróprio para URL e nome de arquivo (ver
             :func:`~juscraper.utils.safe_path_component`).
     """
-    digitos = clean_cnj(cnj)
+    partes = split_cnj(cnj)
     resposta = get(
         f"{url_cposg}search.do",
         params={
@@ -144,9 +144,9 @@ def processos_da_busca(
             "localPesquisa.cdLocal": "-1",
             "cbPesquisa": "NUMPROC",
             "tipoNuProcesso": "UNIFICADO",
-            "numeroDigitoAnoUnificado": cnj[:15],
-            "foroNumeroUnificado": digitos[-4:],
-            "dePesquisaNuUnificado": cnj,
+            "numeroDigitoAnoUnificado": f"{partes['num']}-{partes['dv']}.{partes['ano']}",
+            "foroNumeroUnificado": partes["orgao"],
+            "dePesquisaNuUnificado": format_cnj(cnj),
             "dePesquisa": "",
             "uuidCaptcha": "",
             "pbEnviar": "Pesquisar",
@@ -167,13 +167,15 @@ def processos_da_busca(
     if mensagem is not None:
         problema = f'o eSAJ respondeu à busca de {cnj} com "{mensagem.get_text(" ", strip=True)}"'
     elif codigos is None:
-        # Nem processo, nem modal, nem listagem: levanta o erro de quem esperava o processo.
-        exigir_pagina(resposta.text, esperada, url=resposta.url)
+        problema = f"a resposta não é {esperada.descricao}: {esperada.motivo}"
     else:
         problema = f"a busca de {cnj} listou processos, mas sem o código de algum deles"
-    raise PaginaInesperadaError(
-        f"{tribunal} {_ETAPA_DA_BUSCA}: {problema}.", tribunal=tribunal, etapa=_ETAPA_DA_BUSCA, url=resposta.url
-    )
+    raise _erro_da_busca(tribunal, problema, resposta.url)
+
+
+def _erro_da_busca(tribunal: str, problema: str, url: str) -> PaginaInesperadaError:
+    mensagem = f"{tribunal} {_ETAPA_DA_BUSCA}: {problema}."
+    return PaginaInesperadaError(mensagem, tribunal=tribunal, etapa=_ETAPA_DA_BUSCA, url=url)
 
 
 def _codigos_da_busca(soup: BeautifulSoup) -> list[str] | None:
@@ -196,12 +198,11 @@ def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal:
     """
     cd_processo = parse_cd_processo(resposta.text)
     if cd_processo is None:
-        raise PaginaInesperadaError(
-            f"{tribunal} {_ETAPA_DA_BUSCA}: a página do processo {cnj} que a busca abriu não traz o "
-            "cdProcesso, que confere o processo e pede as movimentações.",
-            tribunal=tribunal,
-            etapa=_ETAPA_DA_BUSCA,
-            url=resposta.url,
+        raise _erro_da_busca(
+            tribunal,
+            f"a página do processo {cnj} que a busca abriu não traz o cdProcesso, "
+            "que confere o processo e pede as movimentações",
+            resposta.url,
         )
     return cd_processo, resposta.text
 

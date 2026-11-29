@@ -4,6 +4,7 @@ Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro 
 import logging
 import re
 import time
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -53,11 +54,11 @@ def cposg_download_html(id_cnj_list, session, u_base, download_path, sleep_time=
         if cnj_invalido(id_cnj):
             falhas[cnj] = MOTIVO_ENTRADA_INVALIDA
             continue
+        # PaginaInesperadaError herda de ValueError: o processo sai como falha
+        # resposta_inesperada, sem arquivo.
         try:
             if _cposg_download_html_single(id_cnj, session, u_base, download_path) is None:
                 falhas[cnj] = MOTIVO_NAO_ENCONTRADO
-        # PaginaInesperadaError herda de ValueError: o processo sai como falha
-        # resposta_inesperada, sem arquivo.
         except (OSError, UnicodeDecodeError, ValueError, AttributeError,
                 RuntimeError, requests.RequestException) as e:
             logger.error("Erro ao baixar o processo %s: %s", id_cnj, e)
@@ -75,10 +76,12 @@ def _cposg_download_html_single(
     id_format = format_cnj(id_clean)
     # A página inicial garante cookies válidos para a busca.
     session.get(f"{u_base}cposg/open.do?gateway=true", timeout=_TIMEOUT)
-    paginas = processos_da_busca(partial(_get, session), f"{u_base}cposg/", id_format, "TJSP")
+    get = partial(_get, session)
+    paginas = processos_da_busca(get, f"{u_base}cposg/", id_format, "TJSP")
     if paginas is None:
         return None
-    documentos = {cd: _incluir_movimentacoes(html, cd, session, u_base) for cd, html in paginas}
+    url_movimentacoes = f"{u_base}cposg/carregarMovimentacoesAjax.do"
+    documentos = {cd: _incluir_movimentacoes(html, cd, get, url_movimentacoes) for cd, html in paginas}
     # Os arquivos só são gravados depois do último documento: a falha de um
     # incidente não deixa os outros na pasta, lidos como o processo completo.
     # id_clean vem de clean_cnj (so digitos), seguro como componente de path.
@@ -96,7 +99,9 @@ def _get(session: requests.Session, url: str, **kwargs: Any) -> requests.Respons
     return resposta
 
 
-def _incluir_movimentacoes(html: str, cd_processo: str, session: requests.Session, u_base: str) -> str:
+def _incluir_movimentacoes(
+    html: str, cd_processo: str, get: Callable[..., requests.Response], url_movimentacoes: str,
+) -> str:
     """Grava no HTML do processo a lista completa de movimentações.
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
@@ -109,9 +114,7 @@ def _incluir_movimentacoes(html: str, cd_processo: str, session: requests.Sessio
     """
     if not _CONTAINER_VAZIO.search(html):
         return html
-    paginas = paginas_movimentacoes(
-        partial(_get, session), f"{u_base}cposg/carregarMovimentacoesAjax.do", cd_processo, "TJSP",
-    )
+    paginas = paginas_movimentacoes(get, url_movimentacoes, cd_processo, "TJSP")
     # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
     # as seguintes com a linha de metadados) antes de entregá-la.
     bloco = BeautifulSoup(next(paginas), 'html.parser')

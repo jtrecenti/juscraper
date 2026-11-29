@@ -97,9 +97,12 @@ URL_CPOSG = "https://esaj.tjsp.jus.br/cposg/"
 APELACAO = "RI009HVDD0000"
 
 
-def _buscar(busca: str, show: dict[str, str] | None = None):
-    """``processos_da_busca`` com ``busca`` no ``search.do`` e ``show[codigo]`` no ``show.do``; devolve os pedidos."""
-    pedidos = []
+def _buscar(busca: str, show: dict[str, str] | None = None, pedidos: list | None = None):
+    """``processos_da_busca`` com ``busca`` no ``search.do`` e ``show[codigo]`` no ``show.do``.
+
+    Cada pedido entra em ``pedidos`` como ``(rota, processo.codigo)``.
+    """
+    pedidos = [] if pedidos is None else pedidos
 
     def get(url, params):
         pedidos.append((url.removeprefix(URL_CPOSG), params.get("processo.codigo")))
@@ -147,15 +150,11 @@ def test_processos_da_busca_abre_uma_vez_o_codigo_repetido_na_listagem():
 )
 def test_processos_da_busca_recusa_listagem_ou_modal_sem_codigo_antes_do_show_do(busca):
     """Sem o código, a página é recusada como fora do formato, e nenhum ``show.do`` sai."""
-    pedidos = []
-
-    def get(url, **_):
-        pedidos.append(url)
-        return SimpleNamespace(text=busca, url=url)
+    pedidos: list = []
 
     with pytest.raises(PaginaInesperadaError, match="sem o código de algum deles"):
-        processos_da_busca(get, URL_CPOSG, CNJ, "TJSP")
-    assert pedidos == [f"{URL_CPOSG}search.do"]
+        _buscar(busca, pedidos=pedidos)
+    assert pedidos == [("search.do", None)]
 
 
 def test_processos_da_busca_cita_a_mensagem_do_esaj():

@@ -1,9 +1,9 @@
 """Offline contract tests for TJSP cposg (``method='html'``).
 
-HTML flow: GET ``cposg/open.do`` → GET ``cposg/search.do`` → Caso 3
-(resposta simples) or Caso 1/2 (listagem/modal). The CNJ used here lands
-in Caso 3 — the search response itself contains the process details and
-the scraper saves it under the ``cdProcesso`` value. The page leaves the
+HTML flow: GET ``cposg/open.do`` → GET ``cposg/search.do``, which returns
+the process page itself or a modal/listing whose processes each come from
+``show.do``. The CNJ used here gets the process page from the search, and the
+scraper saves it under its ``cdProcesso`` value. The page leaves the
 movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
 by ``cursor``), which the scraper follows and writes into the saved HTML.
 """
@@ -114,7 +114,7 @@ def _registrar_busca_sem_informacoes():
 
 @responses.activate
 def test_cposg_html_simple_response(tmp_path, mocker):
-    """HTML flow — Caso 3 (resposta simples), com as movimentações das cinco páginas AJAX."""
+    """HTML flow — a busca abre o processo, com as movimentações das cinco páginas AJAX."""
     mocker.patch("time.sleep")
     _registrar_busca()
     _registrar_movimentacoes()
@@ -284,6 +284,15 @@ def test_cposg_outra_mensagem_do_esaj_nao_vira_processo(tmp_path, mocker, caplog
     assert not list(tmp_path.rglob("*.html"))
 
 
+def _busca_trocando(antes: str, depois: str) -> None:
+    """Busca e movimentações gravadas, com ``antes`` trocado por ``depois`` na página da busca."""
+    _registrar_busca()
+    _registrar_movimentacoes()
+    sample = load_sample("tjsp", "cposg/search_listagem.html")
+    assert antes in sample
+    _trocar_busca(sample.replace(antes, depois))
+
+
 def _trocar_busca(corpo: str) -> None:
     """A busca de ``CNJ`` devolve ``corpo`` no lugar do sample."""
     responses.replace(
@@ -303,12 +312,7 @@ def test_cposg_pagina_do_processo_sem_cd_processo_nao_e_gravada(tmp_path, mocker
     confere o processo.
     """
     mocker.patch("time.sleep")
-    _registrar_busca()
-    _registrar_movimentacoes()
-    sample = load_sample("tjsp", "cposg/search_listagem.html")
-    sem_codigo = sample.replace(f'name="cdProcesso" value="{CD_PROCESSO}"', 'name="semCodigo" value=""')
-    assert sem_codigo != sample
-    _trocar_busca(sem_codigo)
+    _busca_trocando(f'name="cdProcesso" value="{CD_PROCESSO}"', 'name="semCodigo" value=""')
 
     with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
         falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download(CNJ)
@@ -327,12 +331,7 @@ def test_cposg_movimentacoes_saem_pelo_cd_processo_conferido(tmp_path, mocker):
     conferência da página não olha.
     """
     mocker.patch("time.sleep")
-    _registrar_busca()
-    _registrar_movimentacoes()
-    sample = load_sample("tjsp", "cposg/search_listagem.html")
-    outro_js = sample.replace(f"cdProcessoMovimentacoes = '{CD_PROCESSO}'", "cdProcessoMovimentacoes = 'OUTRO'")
-    assert outro_js != sample
-    _trocar_busca(outro_js)
+    _busca_trocando(f"cdProcessoMovimentacoes = '{CD_PROCESSO}'", "cdProcessoMovimentacoes = 'OUTRO'")
 
     falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download(CNJ)
 
@@ -510,13 +509,7 @@ def test_cposg_falhas_de_download_e_de_leitura_saem_num_unico_aviso(tmp_path, mo
     _registrar_busca()
     # A busca do CNJ volta com o cabeçalho de processo e o cdProcesso, e nada
     # mais: o download a grava, e a leitura não acha processo nela.
-    responses.replace(
-        responses.GET,
-        f"{ESAJ}/cposg/search.do",
-        body='<html><div class="unj-entity-header"></div><input name="cdProcesso" value="RI0001"/></html>',
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher({"dePesquisaNuUnificado": CNJ}, strict_match=False)],
-    )
+    _trocar_busca('<html><div class="unj-entity-header"></div><input name="cdProcesso" value="RI0001"/></html>')
     sem_conexao = "1000000-00.2024.8.26.0001"
     responses.add(
         responses.GET,
