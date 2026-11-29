@@ -25,6 +25,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
+from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
 
 
@@ -142,6 +143,24 @@ def test_listar_comunicacoes_itens_por_pagina_zero():
             pesquisa="resolucao",
             itens_por_pagina=0,
         )
+
+
+@pytest.mark.parametrize("itens", [1, 2, 3, 4])
+def test_listar_comunicacoes_itens_por_pagina_abaixo_do_minimo(itens):
+    """A API serve 5 itens por pagina quando se pede de 1 a 4 (medido em
+    29/11/2026); o schema recusa antes da requisicao, com mensagem que diz o
+    minimo."""
+    with pytest.raises(ValidationError, match="pelo menos 5"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(
+            pesquisa="resolucao",
+            itens_por_pagina=itens,
+        )
+
+
+def test_listar_comunicacoes_itens_por_pagina_no_minimo():
+    """``itens_por_pagina=5``, o menor tamanho que a API atende, e aceito."""
+    inp = InputListarComunicacoesComunicaCNJ(pesquisa="resolucao", itens_por_pagina=5)
+    assert inp.itens_por_pagina == 5
 
 
 # ---------------------------------------------------------------------------
