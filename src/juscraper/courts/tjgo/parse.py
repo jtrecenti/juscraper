@@ -27,7 +27,7 @@ _ID_ARQUIVO_RE = re.compile(
 # "Publicado em" coincide com o "julgado em" do texto de copia do bloco), e o
 # paragrafo do tipo de ato deixou de existir.
 _DATA_RE = re.compile(
-    r"(?:Publicado|Julgado) em\s*(\d{2}/\d{2}/\d{4}(?:\s*\d{2}:\d{2}:\d{2})?)?"
+    r"(?:Publicado|Julgado) em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?"
 )
 
 

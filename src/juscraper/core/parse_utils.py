@@ -9,8 +9,9 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
 * ``ler_data_br`` lê ``DD/MM/AAAA`` (com hora opcional) de forma estrita, e
   ``coerce_br_date_columns`` aplica a mesma regra às colunas do DataFrame. São
   o único leitor de data brasileira vinda dos portais; ``strptime`` e
-  ``pd.to_datetime`` com ``"%d/%m/%Y"`` fora deles não são aceitos em ``src/``
-  (ver ``tests/core/test_datas_br.py``).
+  ``pd.to_datetime`` com ``"%d/%m/%Y"``, tupla de formatos com ele e
+  ``dayfirst=True`` fora deles não são aceitos em ``src/`` (ver
+  ``tests/core/test_datas_br.py``).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
@@ -206,7 +207,8 @@ FORMATO_DATA_BR = "%d/%m/%Y"
 
 _DATA_BR_RE = re.compile(
     r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})"
-    r"(?:\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?)?"
+    r"(?:\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?)?",
+    re.ASCII,  # ``\d`` só de 0 a 9, como o ``pd.to_datetime`` de ``coerce_br_date_columns``
 )
 
 

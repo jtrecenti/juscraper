@@ -104,7 +104,7 @@ def data_juntada(doc: dict[str, Any]) -> date | None:
     ``None`` sem ele ou fora do formato estrito. Os ``precedentes`` não têm
     data de juntada.
     """
-    return ler_data_br(doc.get("dataJuntada"))
+    return ler_data_br(doc.get("dataJuntada")) if isinstance(doc, dict) else None
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:

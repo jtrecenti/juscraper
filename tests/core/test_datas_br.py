@@ -48,6 +48,7 @@ def test_ler_data_br_aceita_dd_mm_aaaa(texto, esperado):
         "2024-02-01",
         "01-02-2024",
         "01/02/2024x",
+        "２４/０９/２０２５",  # dígitos fora de 0-9
         "01/02/2024 10:00:00",  # hora só com com_hora=True
         "",
         None,
@@ -118,16 +119,33 @@ def test_data_juntada_do_falcao_usa_a_regra_estrita(doc, esperado):
     assert data_juntada(doc) == esperado
 
 
+# (arquivo, escopo) que podem ler ``DD/MM/AAAA`` sem ``ler_data_br``.
+PERMITIDOS = {
+    ("core/parse_utils.py", "coerce_br_date_columns"),
+    # Entrada do usuário, tolerante de propósito (aceita "1/2/2024"); sai no formato do backend.
+    ("utils/params.py", "<módulo>"),
+}
+
+
 def _e_formato_br(no: ast.AST) -> bool:
     if isinstance(no, ast.Constant) and isinstance(no.value, str):
         return no.value.startswith(FORMATO_DATA_BR)
     return isinstance(no, ast.Name) and no.id == "FORMATO_DATA_BR"
 
 
-def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call]:
-    """``strptime(x, "%d/%m/%Y...")``, ``to_datetime(..., format="%d/%m/%Y")`` ou ``date_format="%d/%m/%Y"``."""
+def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]:
+    """Leitura de ``DD/MM/AAAA`` fora do helper.
+
+    ``strptime(x, "%d/%m/%Y...")``, ``format=``/``date_format="%d/%m/%Y"``,
+    ``dayfirst=True`` ou uma tupla/lista de formatos com ``"%d/%m/%Y..."``
+    (o laço de ``strptime`` por formato).
+    """
+    if isinstance(no, ast.Tuple | ast.List):
+        return any(_e_formato_br(elt) for elt in no.elts)
     if not isinstance(no, ast.Call):
         return False
+    if any(kw.arg == "dayfirst" and getattr(kw.value, "value", None) is True for kw in no.keywords):
+        return True
     nome = no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", "")
     if nome == "strptime" and len(no.args) >= 2 and _e_formato_br(no.args[1]):
         return True
@@ -139,7 +157,7 @@ def test_data_br_do_portal_so_por_ler_data_br():
         f"src/juscraper/{caminho}:{no.lineno} em {escopo}"
         for arquivo, caminho in arquivos_do_pacote()
         for escopo, no, _ in nos_com_escopo(ast.parse(arquivo.read_text(encoding="utf-8")))
-        if _le_data_br_solta(no) and not (caminho == "core/parse_utils.py" and escopo == "coerce_br_date_columns")
+        if _le_data_br_solta(no) and (caminho, escopo) not in PERMITIDOS
     ]
     assert violacoes == [], (
         "Leitura de DD/MM/AAAA fora de ler_data_br/coerce_br_date_columns "
@@ -152,7 +170,11 @@ def test_regra_contra_parser_solto_pega_os_formatos_antigos():
         'datetime.strptime(raw, "%d/%m/%Y %H:%M:%S")\n'
         'pd.to_datetime(df[c], format="%d/%m/%Y", errors="coerce")\n'
         'coerce_date_columns(df, cols, date_format="%d/%m/%Y")\n'
+        'for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y"):\n'
+        '    datetime.strptime(raw, fmt)\n'
+        'pd.to_datetime(s, dayfirst=True)\n'
         'datetime.strptime(raw, "%Y-%m-%d")\n'
+        'valor.strftime("%d/%m/%Y")\n'
     )
     achados = [no.lineno for _, no, _ in nos_com_escopo(ast.parse(codigo)) if _le_data_br_solta(no)]
-    assert achados == [1, 2, 3]
+    assert achados == [1, 2, 3, 4, 6]
