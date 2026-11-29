@@ -254,7 +254,7 @@ def _resolver_id_instancia(id_instancia: int | str) -> int | str:
     )
 
 
-def _br_date(value) -> str:
+def _br_date(value: object) -> str:
     """Normalize a date-like value to TJGO's ``dd/mm/yyyy`` format."""
     if value is None:
         return ""

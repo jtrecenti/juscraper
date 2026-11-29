@@ -40,7 +40,7 @@ class InputCJSGTJRJ(SearchBase):
 
     @field_validator("competencia", "origem", mode="before")
     @classmethod
-    def _coerce_int(cls, value):
+    def _coerce_int(cls, value: object) -> object:
         # O backend ASPX espera string no body, mas o usuario tipicamente
         # pensa em valores discretos pequenos (1/2/3) — aceitar ``int`` evita
         # surpresa do tipo `competencia=2 -> ValidationError`. Coerce so para
