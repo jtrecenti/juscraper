@@ -8,7 +8,7 @@ import warnings
 import pandas as pd
 from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_br_date_columns
 
 from .schemas import TipoDecisao
 
@@ -141,7 +141,7 @@ def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> 
     if "ementa" not in df.columns:
         df["ementa"] = None
 
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
     cols = [c for c in _ORDEM if c in df.columns]
     cols += [c for c in df.columns if c not in _ORDEM]

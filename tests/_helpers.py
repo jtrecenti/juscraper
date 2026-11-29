@@ -12,12 +12,14 @@ Examples
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
+from datetime import date
 from importlib import import_module
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import pytest
+import requests
 import responses
 import yaml
 from requests import PreparedRequest
@@ -448,3 +450,26 @@ def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: st
                     content_type=html,
                 )
     responses.add(responses.GET, f"{base_url}pastadigital/getPDF.do", body=PDF_FALSO)
+
+
+class PortalComTeto:
+    """O estado do portal de mentira dos contratos de ``auto_chunk``: os pedidos recebidos e a falha programada.
+
+    O construtor prepara a coleta: sem espera entre pedidos, com ``teto``
+    no lugar do ``MAX_RESULTS`` do ``modulo`` do raspador e ``hoje`` como a data de
+    hoje da divisão por data. ``falhar`` é um predicado do filtro do pedido:
+    o pedido que o satisfaz cai sem resposta (``requests.ConnectionError``).
+    """
+
+    def __init__(self, mocker, modulo: object, teto: int, hoje: str) -> None:
+        mocker.patch("time.sleep")
+        mocker.patch.object(modulo, "MAX_RESULTS", teto)
+        mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=date.fromisoformat(hoje))
+        self.pedidos: list = []
+        self.falhar: Callable[[Any], bool] | None = None
+
+    def receber(self, pedido: object, filtro: object = None) -> None:
+        """Registra o ``pedido``, ou levanta se ``falhar`` aceita o ``filtro`` (o próprio pedido, sem ele)."""
+        if self.falhar and self.falhar(pedido if filtro is None else filtro):
+            raise requests.ConnectionError("portal caiu")
+        self.pedidos.append(pedido)

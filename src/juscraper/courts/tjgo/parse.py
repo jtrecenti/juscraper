@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
-from typing import Any
 
 import pandas as pd
 
-from juscraper.core.parse_utils import html_para_texto
+from juscraper.core.parse_utils import html_para_texto, ler_data_br
 from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
 # Abertura de cada resultado. No HTML atual do portal a div traz atributos
@@ -27,20 +25,8 @@ _ID_ARQUIVO_RE = re.compile(
 # "Publicado em" coincide com o "julgado em" do texto de copia do bloco), e o
 # paragrafo do tipo de ato deixou de existir.
 _DATA_RE = re.compile(
-    r"(?:Publicado|Julgado) em\s*(\d{2}/\d{2}/\d{4}(?:\s*\d{2}:\d{2}:\d{2})?)?"
+    r"(?:Publicado|Julgado) em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?"
 )
-
-
-def _parse_date(raw: Any) -> date | None:
-    if not raw:
-        return None
-    raw = raw.strip()
-    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y"):
-        try:
-            return datetime.strptime(raw, fmt).date()
-        except ValueError:
-            continue
-    return None
 
 
 def n_resultados(html: str) -> int | None:
@@ -119,7 +105,7 @@ def _parse_block(block: str) -> dict:
         "serventia": serventia,
         "relator": relator,
         "tipo_ato": tipo,
-        "data_publicacao": _parse_date(data_raw),
+        "data_publicacao": ler_data_br(data_raw, com_hora=True),
         "texto": texto,
     }
 

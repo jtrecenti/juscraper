@@ -7,8 +7,8 @@ from functools import partial
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import RespostaJson, paginas_declaradas_json
 from juscraper.utils.params import to_iso_date
 
 from .parse import cjsg_parse
@@ -208,41 +208,20 @@ def cjsg_download(
             raise ValueError(f"GraphQL errors: {data['errors']}")
         return data
 
-    if paginas is None and auto_chunk:
-        busca: BuscaComTeto[dict] = BuscaComTeto(
-            tribunal="TJBA",
-            rotulo="data_publicacao",
-            teto=MAX_RESULTS,
-            por_pagina=items_per_page,
-            piso=PISO_DATA_PUBLICACAO,
-            buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
-            contar_resultados=_RESPOSTA.n_resultados,
-            itens=_RESPOSTA.lista,
-            chave=_chave_da_decisao,
-            parse=cjsg_parse,
-            sleep_time=sleep_time,
-        )
-        return baixar_dividindo_por_data(
-            busca, to_iso_date(data_publicacao_inicio) or None, to_iso_date(data_publicacao_fim) or None
-        )
-
-    def _contagem(first: dict) -> Contagem:
-        return _RESPOSTA.contagem(
-            first,
-            resultados_por_pagina=items_per_page,
-            totais_links=paginas_declaradas_json(first, "data", "filter", "pageCount"),
-            tribunal="TJBA",
-        )
-
-    return baixar_paginas_pedidas(
-        paginas,
-        lambda pagina: _fetch_page(pagina - 1, data_publicacao_inicio, data_publicacao_fim),
-        _contagem,
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(_RESPOSTA),
         tribunal="TJBA",
-        ler_parcial=cjsg_parse,
+        rotulo="data_publicacao",
+        teto=MAX_RESULTS,
+        por_pagina=items_per_page,
+        piso=PISO_DATA_PUBLICACAO,
+        buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
+        parse=cjsg_parse,
         sleep_time=sleep_time,
-        teto=MAX_RESULTS // items_per_page,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
-        itens="decisões",
+        nome_dos_itens="decisões",
+        paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "filter", "pageCount"),
+    )
+    # ``_build_filter`` converte as duas formas da data; a divisão as lê em ISO.
+    return baixar_com_teto(
+        busca, paginas, to_iso_date(data_publicacao_inicio), to_iso_date(data_publicacao_fim), auto_chunk=auto_chunk
     )

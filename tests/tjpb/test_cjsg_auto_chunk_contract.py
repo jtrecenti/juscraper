@@ -12,16 +12,14 @@ total e o teto (10 no lugar de 10.000) são do teste.
 import functools
 import json
 from datetime import date, datetime
-from types import SimpleNamespace
 
 import pytest
-import requests
 import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpb import download
-from tests._helpers import load_sample
+from tests._helpers import PortalComTeto, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 TETO = 10
@@ -50,17 +48,12 @@ def portal(mocker):
 
     ``portal.falhar`` recebe um predicado do filtro: o pedido que o satisfaz cai sem resposta.
     """
-    mocker.patch("time.sleep")
-    mocker.patch.object(download, "MAX_RESULTS", TETO)
-    mocker.patch("juscraper.utils.divisao_por_data._hoje", return_value=date.fromisoformat(HOJE))
-    estado = SimpleNamespace(pedidos=[], falhar=None)
+    estado = PortalComTeto(mocker, download, TETO, HOJE)
 
     def responder(request):
         payload = json.loads(request.body)
         filtro = payload["jurisprudencia"]
-        if estado.falhar and estado.falhar(filtro):
-            raise requests.ConnectionError("portal caiu")
-        estado.pedidos.append(payload)
+        estado.receber(payload, filtro)
         if payload["page"] * download.RESULTS_PER_PAGE > TETO:
             return (500, {}, "Whoops, looks like something went wrong.")
         # ``_data`` levanta com a data em ISO, como a API, que responde HTTP 500.

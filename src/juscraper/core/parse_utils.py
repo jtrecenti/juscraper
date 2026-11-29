@@ -6,6 +6,12 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   linha só, com a mesma leitura de tags de ``html_para_texto``.
 * ``coerce_date_columns`` extrai o loop ``pd.to_datetime(..., errors="coerce").dt.date``
   repetido em ~13 tribunais.
+* ``ler_data_br`` lê ``DD/MM/AAAA`` (com hora opcional) de forma estrita, e
+  ``coerce_br_date_columns`` aplica a mesma regra às colunas do DataFrame. São
+  o único leitor de data brasileira vinda dos portais; ``strptime`` e
+  ``pd.to_datetime`` com ``"%d/%m/%Y"``, tupla de formatos com ele e
+  ``dayfirst=True`` fora deles não são aceitos em ``src/`` (ver
+  ``tests/core/test_datas_br.py``).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
@@ -35,6 +41,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
+from datetime import date, time
 from typing import TYPE_CHECKING, TypeVar, overload
 
 import pandas as pd
@@ -173,9 +180,9 @@ def coerce_date_columns(
         df: DataFrame alvo.
         cols: Nomes de coluna candidatas a normalizar.
         date_format: Formato strptime explícito repassado a ``pd.to_datetime``
-            (keyword-only). Use para tribunais que serializam datas em formato
-            ambíguo como ``DD/MM/AAAA`` — sem isso, o pandas pode interpretar o
-            valor no formato americano. Default ``None`` preserva o
+            (keyword-only), como ``"ISO8601"`` ou ``"%Y-%m-%d"``. Para
+            ``DD/MM/AAAA`` use :func:`coerce_br_date_columns`, que aplica a
+            regra estrita de :func:`ler_data_br`. Default ``None`` preserva o
             comportamento de inferência do pandas (ISO e similares).
 
     Returns:
@@ -184,8 +191,8 @@ def coerce_date_columns(
     Examples: Exemplo
         >>> # Default: inferência do pandas (ISO e similares).
         >>> coerce_date_columns(df, ["data_julgamento"])
-        >>> # Formato ambíguo DD/MM/AAAA — usar ``date_format`` explícito.
-        >>> coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
+        >>> # Formato explícito; DD/MM/AAAA vai por ``coerce_br_date_columns``.
+        >>> coerce_date_columns(df, ["data_julgamento"], date_format="%Y-%m-%d")
     """
     if df.empty:
         return df
@@ -193,6 +200,75 @@ def coerce_date_columns(
         if col in df.columns:
             df[col] = pd.to_datetime(df[col], format=date_format, errors="coerce").dt.date
     return df
+
+
+FORMATO_DATA_BR = "%d/%m/%Y"
+"""Formato ``strftime`` de ``DD/MM/AAAA``: o que os portais exibem e o que os backends eSAJ esperam."""
+
+_DATA_BR_RE = re.compile(
+    r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})"
+    r"(?:\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?)?",
+    re.ASCII,  # ``\d`` só de 0 a 9: "２４/０９/２０２５" fica de fora
+)
+
+
+def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
+    """``date`` de ``DD/MM/AAAA`` estrito; ``None`` fora do formato ou em data impossível.
+
+    Dia e mês com dois dígitos e ano com quatro: ``"1/2/2024"`` e
+    ``"01/02/24"`` saem ``None``, assim como ``"31/02/2024"``. Espaço nas
+    pontas é ignorado. É a regra única para a data que vem de um portal; o
+    ``strptime`` aceitaria dia e mês com um dígito, e o ``split("/")``, ano
+    com dois.
+
+    Args:
+        valor: Texto da data; o que não for ``str`` sai ``None``.
+        com_hora: Aceita também ``DD/MM/AAAA HH:MM`` e ``DD/MM/AAAA HH:MM:SS``,
+            com a hora conferida e descartada.
+
+    Returns:
+        A data, ou ``None``.
+
+    Examples: Exemplo
+        >>> ler_data_br("24/09/2025")
+        datetime.date(2025, 9, 24)
+        >>> ler_data_br("24/09/2025 15:10:17", com_hora=True)
+        datetime.date(2025, 9, 24)
+        >>> ler_data_br("1/2/24") is None
+        True
+    """
+    if not isinstance(valor, str):
+        return None
+    achado = _DATA_BR_RE.fullmatch(valor.strip())
+    if achado is None or (achado["hora"] is not None and not com_hora):
+        return None
+    try:
+        if achado["hora"] is not None:
+            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
+        return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+    except ValueError:
+        return None
+
+
+def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Coage colunas ``DD/MM/AAAA`` para ``date`` com a regra estrita de :func:`ler_data_br`.
+
+    Como :func:`coerce_date_columns` com ``date_format="%d/%m/%Y"``, mas o
+    texto fora do formato estrito (``"1/2/2024"``) vira ``NaT``, e não uma
+    data. Célula vazia segue ``NaT``. Mutação in-place + retorno; colunas
+    ausentes são ignoradas.
+
+    Args:
+        df: DataFrame alvo.
+        cols: Nomes de coluna candidatas a normalizar.
+
+    Returns:
+        O próprio ``df``.
+    """
+    for col in cols:
+        if col in df.columns:
+            df[col] = df[col].map(ler_data_br)
+    return coerce_date_columns(df, cols)
 
 
 @overload

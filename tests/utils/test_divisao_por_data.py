@@ -7,7 +7,14 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.utils.divisao_por_data import BuscaComTeto, RespostaInesperadaDaDivisaoError, baixar_dividindo_por_data
+from juscraper.utils.divisao_por_data import (
+    BuscaComTeto,
+    RespostaInesperadaDaDivisaoError,
+    baixar_com_teto,
+    baixar_dividindo_por_data,
+    leitores_json,
+)
+from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -59,7 +66,13 @@ class _Portal:
 def _baixar(
     portal: _Portal, inicio: date | None = None, fim: date | None = None, sleep_time: float = 0.0
 ) -> list[dict]:
-    busca: BuscaComTeto[dict] = BuscaComTeto(
+    return baixar_dividindo_por_data(
+        _busca(portal, sleep_time), inicio.isoformat() if inicio else None, fim.isoformat() if fim else None
+    )
+
+
+def _busca(portal: _Portal, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
+    return BuscaComTeto(
         tribunal="TJXX",
         rotulo="data_julgamento",
         teto=portal.teto,
@@ -73,9 +86,6 @@ def _baixar(
         sleep_time=sleep_time,
         contagem_para_no_teto=portal.contagem_para_no_teto,
         data_do_item=(lambda item: item["data"]) if portal.contagem_para_no_teto else None,
-    )
-    return baixar_dividindo_por_data(
-        busca, inicio.isoformat() if inicio else None, fim.isoformat() if fim else None
     )
 
 
@@ -374,3 +384,60 @@ def test_contagem_que_para_no_teto_exige_a_trava_das_datas():
             itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
             contagem_para_no_teto=True,
         )
+
+
+def test_leitores_json_leem_contagem_itens_e_chave_nos_caminhos_da_resposta():
+    resposta = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
+    pagina = {"hits": {"total": 7, "hits": [{"_id": "a"}, {"_id": "b"}]}}
+
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(resposta),
+        tribunal="TJXX",
+        rotulo="data_julgamento",
+        teto=10,
+        por_pagina=2,
+        piso=PISO,
+        buscar=_Portal([], teto=10).buscar,
+        parse=pd.DataFrame,
+        sleep_time=0.0,
+    )
+    assert busca.contar_resultados(pagina) == 7
+    assert busca.chaves(pagina) == ["a", "b"]
+    assert busca.n_itens({"erro": 1}) is None
+
+
+def test_baixar_com_teto_com_paginas_vai_pelo_laco_comum_sem_dividir():
+    portal = _Portal(_um_por_dia(30), teto=10)
+
+    paginas = baixar_com_teto(_busca(portal), selecao_de_paginas([3, 1]), "2024-01-05", None, auto_chunk=True)
+
+    # O laço comum: a menor primeiro, o retorno na ordem pedida, as datas de quem chamou em todos os pedidos.
+    assert _ids(paginas) == [25, 24, 29, 28]
+    assert portal.pedidos == [(date(2024, 1, 5), None, 1), (date(2024, 1, 5), None, 3)]
+
+
+def test_baixar_com_teto_sem_auto_chunk_para_no_teto_com_aviso():
+    portal = _Portal(_um_por_dia(30), teto=10)
+
+    with pytest.warns(UserWarning, match="só entrega as 5 primeiras"):
+        paginas = baixar_com_teto(_busca(portal), None, None, None, auto_chunk=False)
+
+    assert _ids(paginas) == list(reversed(range(20, 30)))
+    assert all(pedido[:2] == (None, None) for pedido in portal.pedidos)
+
+
+def test_baixar_com_teto_divide_com_auto_chunk():
+    portal = _Portal(_um_por_dia(30), teto=10)
+
+    paginas = baixar_com_teto(_busca(portal), None, None, None, auto_chunk=True)
+
+    assert sorted(_ids(paginas)) == list(range(30))
+
+
+def test_baixar_com_teto_recusa_a_contagem_que_para_no_teto():
+    portal = _Portal(_um_por_dia(3), teto=10)
+    portal.contagem_para_no_teto = True
+
+    with pytest.raises(TypeError, match="laço próprio"):
+        baixar_com_teto(_busca(portal), None, None, None, auto_chunk=True)
+    assert portal.pedidos == []

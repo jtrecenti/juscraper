@@ -6,6 +6,8 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup
 
+from juscraper.core.parse_utils import coerce_br_date_columns
+
 
 def _extract_uuid(container) -> str:
     """Extract the document UUID from a result container."""
@@ -112,7 +114,4 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         all_results.extend(_parse_single_page(html))
 
     df = pd.DataFrame(all_results, columns=_COLUNAS)
-    for col in ("data_julgamento", "data_autuacao"):
-        df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
-
-    return df
+    return coerce_br_date_columns(df, ["data_julgamento", "data_autuacao"])

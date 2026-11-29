@@ -217,6 +217,9 @@ def normalize_datas(**kwargs) -> dict[str, Any]:
     return _materialize_normalized_dates(sources)
 
 
+_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
+
+
 def to_br_date(date_str: str | None) -> str | None:
     """Convert ``YYYY-MM-DD`` to ``DD/MM/YYYY``. Passthrough for other formats/None.
 
@@ -231,18 +234,14 @@ def to_br_date(date_str: str | None) -> str | None:
     return date_str
 
 
-def to_iso_date(date_str: str | None) -> str | None:
-    """Convert ``DD/MM/YYYY`` to ``YYYY-MM-DD``. Passthrough for other formats/None.
+def to_iso_date(date_str: _Data) -> _Data | str:
+    """Convert a user-supplied date to ``YYYY-MM-DD``; passthrough for None and unparseable input.
 
     Counterpart to :func:`to_br_date` — used by scrapers whose backends speak
-    JSON/GraphQL and expect ISO-8601 dates (TJBA, some PJe APIs).
+    JSON/GraphQL and expect ISO-8601 dates (TJBA, some PJe APIs). Accepts the
+    same inputs as :func:`coerce_brazilian_date`.
     """
-    if not date_str:
-        return date_str
-    parts = date_str.split("/")
-    if len(parts) == 3 and len(parts[2]) == 4:
-        return f"{parts[2]}-{parts[1]}-{parts[0]}"
-    return date_str
+    return coerce_brazilian_date(date_str, "%Y-%m-%d")
 
 
 # Date input formats accepted by ``coerce_brazilian_date``. Order matters:
@@ -256,7 +255,6 @@ _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
     "%Y-%m-%d",
     "%Y/%m/%d",
 )
-_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
 _Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
 _Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
@@ -443,7 +441,7 @@ def fill_open_ended_dates(
 
     if val_inicio is None and val_fim is not None:
         # Floor pragmático: 01/01/1990 no formato canônico do backend.
-        floor = datetime.strptime(OPEN_ENDED_DATE_FLOOR, "%d/%m/%Y").strftime(formato)
+        floor = OPEN_ENDED_DATE_FLOOR_DATE.strftime(formato)
         datas[key_inicio] = floor
         avisar(
             f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "

@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 
 from juscraper.core.avisos import avisar
-from juscraper.core.parse_utils import html_para_texto
+from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto
 from juscraper.utils.cnj import format_cnj
 
 _FIELD_MAP = {
@@ -191,9 +191,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
 
-    for col in ["data_julgamento", "data_publicacao"]:
-        if col in df.columns:
-            df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
     principais = [
         "processo", "classe", "orgao_julgador", "relator",
