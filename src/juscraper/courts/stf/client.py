@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_date_columns, corpo_json
 from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar_em
+from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import SEARCH_ALIASES, normalize_paginas
 
 from ._collection import FILTERS, Collection
@@ -20,6 +21,14 @@ from ._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
 from .download import BASE_URL, build_payload
 from .parse import parse_contagem, validate_search_response
 from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
+
+# O perfil ``cjsg`` não exige JSON (``expect_json``): o desafio do WAF chega
+# como HTTP 202 com HTML e é reconhecido depois da resposta, em ``_buscar``.
+_RESPOSTA_DA_BUSCA = PaginaEsperada(
+    "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
+    "o objeto JSON da busca",
+    "o portal respondeu outra coisa (manutenção, página do proxy); tente de novo mais tarde",
+)
 
 
 def _pesquisa_ou_tudo(pesquisa: str | None, kwargs: dict) -> str | None:
@@ -38,10 +47,8 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
     """
     if resp.status_code != 403:
         return
-    try:
-        detalhe = resp.json().get("detail")
-    except (ValueError, AttributeError):
-        return
+    corpo = corpo_json(resp)
+    detalhe = corpo.get("detail") if isinstance(corpo, dict) else None
     if detalhe:
         raise ValueError(f"A API do STF recusou a busca: {detalhe}")
 
@@ -106,7 +113,7 @@ class STFScraper(HTTPScraper):
                     "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
                     "Aguarde alguns minutos antes de tentar outra vez."
                 )
-        dados: dict = resp.json()
+        dados = cast(dict, exigir_pagina(corpo_json(resp), _RESPOSTA_DA_BUSCA, url=BASE_URL))
         validate_search_response(dados)
         return dados
 
@@ -173,6 +180,9 @@ class STFScraper(HTTPScraper):
             ValueError: ``inteiro_teor`` e ``buscar_em`` juntos, página além do
                 teto, dia saturado, contagem inexata ou alterada, IDs inválidos
                 ou checkpoint incompatível/corrompido.
+            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
+                com ``result`` (página de manutenção ou do proxy, corpo de erro).
+                Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
@@ -237,6 +247,9 @@ class STFScraper(HTTPScraper):
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Quando ``inteiro_teor`` e ``buscar_em`` são passados juntos,
                 ou quando um parâmetro canônico e seu alias deprecado são passados juntos.
+            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
+                com ``result`` (página de manutenção ou do proxy, corpo de erro).
+                Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
