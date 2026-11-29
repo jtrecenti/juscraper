@@ -70,7 +70,7 @@ def parse_total(data: dict[str, Any]) -> int | None:
 
     Devolve ``None`` quando a chave falta ou nao e inteiro >= 0
     (:func:`~juscraper.utils.pagination.contagem_json`): o client o passa a
-    :func:`~juscraper.utils.pagination.resolve_total_pages`, que levanta
+    :func:`~juscraper.utils.pagination.contagem_pelos_resultados`, que levanta
     ``PaginaInesperadaError`` em vez de estimar o total.
     """
     return contagem_json(data, "quantidadeTotal")

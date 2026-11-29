@@ -12,7 +12,7 @@ import math
 import re
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -285,7 +285,7 @@ class RespostaJson:
 
     def contagem(
         self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()
-    ) -> Contagem:
+    ) -> Contagem[int]:
         """Os totais da busca pela contagem, conferida com os itens da página (:func:`contagem_pelos_resultados`)."""
         return contagem_pelos_resultados(
             self.n_resultados(dados),
@@ -345,6 +345,61 @@ def resolve_total_pages(
             quando ``n_linhas`` passa de ``n_resultados``. Herda de
             ``ValueError``, o erro levantado antes dela.
     """
+    return contagem_pelos_resultados(
+        n_resultados,
+        resultados_por_pagina=resultados_por_pagina,
+        totais_links=totais_links,
+        tribunal=tribunal,
+        n_linhas=n_linhas,
+    ).n_pags
+
+
+if TYPE_CHECKING:
+    # ``default`` (PEP 696) só chega ao ``typing`` no 3.13: o mypy o lê nos stubs de ``typing_extensions``, sem
+    # depender do pacote em tempo de execução. Com ele, ``Contagem`` sem parâmetro é ``Contagem[int | None]``.
+    from typing_extensions import TypeVar as _TypeVarComDefault
+
+    _N_co = _TypeVarComDefault("_N_co", bound=int | None, covariant=True, default=int | None)
+else:
+    _N_co = TypeVar("_N_co", bound=int | None, covariant=True)
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class Contagem(Generic[_N_co]):
+    """Os totais de uma busca, lidos na resposta da primeira requisição: o que :func:`baixar_paginas_pedidas` recebe.
+
+    Os dois saem de uma leitura só da página; com o total de resultados, o de
+    páginas sai de :func:`contagem_pelos_resultados`, que devolve
+    ``Contagem[int]``: o mypy sabe que ``n_resultados`` não é ``None``, e quem
+    a usa não precisa de ``cast``. O parâmetro de tipo só existe para o mypy;
+    em tempo de execução, é a mesma classe.
+
+    Attributes:
+        n_pags: Total de páginas, que corta a seleção.
+        n_resultados: Total de resultados, para a conferência
+            (:class:`ConferenciaDePaginas`): com ele, também a página 1 de uma
+            busca de página única com resultados tem de trazer item. ``None``
+            só quando o portal não o publica, com o motivo num comentário no
+            raspador e em ``EXCECOES_N_RESULTADOS`` do gate.
+    """
+
+    n_pags: int
+    n_resultados: _N_co
+
+
+def contagem_pelos_resultados(
+    n_resultados: int | None,
+    *,
+    resultados_por_pagina: int,
+    tribunal: str,
+    totais_links: Iterable[int] = (),
+    n_linhas: int | None = None,
+) -> Contagem[int]:
+    """A :class:`Contagem` pelo total de resultados, com o de páginas calculado e conferido.
+
+    Os argumentos, as regras e os erros estão em :func:`resolve_total_pages`,
+    que devolve só o total de páginas desta função.
+    """
     if n_resultados is None:
         raise PaginaInesperadaError(
             f"{tribunal}: a página lida não traz a contagem de resultados; "
@@ -359,55 +414,13 @@ def resolve_total_pages(
             tribunal=tribunal,
             etapa="contagem",
         )
-    total = max(1, math.ceil(n_resultados / resultados_por_pagina))
-    divergentes = sorted(set(totais_links) - {total})
+    n_pags = max(1, math.ceil(n_resultados / resultados_por_pagina))
+    divergentes = sorted(set(totais_links) - {n_pags})
     if divergentes:
         raise PaginaInesperadaError(
             f"{tribunal}: o link de última página aponta {divergentes}, mas {n_resultados} resultados "
-            f"em páginas de {resultados_por_pagina} dão {total} página(s).",
+            f"em páginas de {resultados_por_pagina} dão {n_pags} página(s).",
             tribunal=tribunal,
             etapa="contagem",
         )
-    return total
-
-
-@dataclass(frozen=True, kw_only=True, slots=True)
-class Contagem:
-    """Os totais de uma busca, lidos na resposta da primeira requisição: o que :func:`baixar_paginas_pedidas` recebe.
-
-    Os dois saem de uma leitura só da página; com o total de resultados, o de
-    páginas sai de :func:`contagem_pelos_resultados`.
-
-    Attributes:
-        n_pags: Total de páginas, que corta a seleção.
-        n_resultados: Total de resultados, para a conferência
-            (:class:`ConferenciaDePaginas`): com ele, também a página 1 de uma
-            busca de página única com resultados tem de trazer item. ``None``
-            só quando o portal não o publica, com o motivo num comentário no
-            raspador e em ``EXCECOES_N_RESULTADOS`` do gate.
-    """
-
-    n_pags: int
-    n_resultados: int | None
-
-
-def contagem_pelos_resultados(
-    n_resultados: int | None,
-    *,
-    resultados_por_pagina: int,
-    tribunal: str,
-    totais_links: Iterable[int] = (),
-    n_linhas: int | None = None,
-) -> Contagem:
-    """A :class:`Contagem` pelo total de resultados: o de páginas sai de :func:`resolve_total_pages`.
-
-    Os argumentos e os erros são os de :func:`resolve_total_pages`.
-    """
-    n_pags = resolve_total_pages(
-        n_resultados,
-        resultados_por_pagina=resultados_por_pagina,
-        totais_links=totais_links,
-        tribunal=tribunal,
-        n_linhas=n_linhas,
-    )
     return Contagem(n_pags=n_pags, n_resultados=n_resultados)

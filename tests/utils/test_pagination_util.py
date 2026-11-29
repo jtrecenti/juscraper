@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import re
+from typing import assert_type
 
 import pandas as pd
 import pytest
@@ -307,6 +308,12 @@ def test_contagem_pelos_resultados_guarda_o_total_e_deriva_as_paginas(n_resultad
         n_resultados, resultados_por_pagina=50, totais_links={n_pags}, tribunal="TJXX", n_linhas=0
     )
     assert contagem == Contagem(n_pags=n_pags, n_resultados=n_resultados)
+
+
+def test_contagem_pelos_resultados_tipa_o_total_como_int():
+    """O ``None`` levanta antes: o total sai como ``int`` para o mypy, sem ``cast`` em quem o usa."""
+    contagem = contagem_pelos_resultados(25, resultados_por_pagina=10, tribunal="TJXX")
+    assert assert_type(contagem.n_resultados, int) == 25  # o hook mypy recusa se o tipo voltar a ``int | None``
 
 
 @pytest.mark.parametrize(
