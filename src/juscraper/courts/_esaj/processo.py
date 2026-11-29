@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     import requests
 
 _SEM_INFORMACOES = "Não existem informações disponíveis"
+_ETAPA_DA_BUSCA = "cposg search.do"
 
 # A página do processo, nos dois graus, traz o cabeçalho ``.unj-entity-header``;
 # a de erro, o formulário e as páginas da pasta digital, não. Uma busca no HTML
@@ -127,10 +128,10 @@ def processos_da_busca(
 
     Raises:
         PaginaInesperadaError: A busca respondeu com outra mensagem do eSAJ,
-            com modal ou listagem sem processo, ou com uma página que não é a
-            do processo (página de erro com HTTP 200, formulário, página sem
-            ``cdProcesso``, outro processo). Lida ou gravada, daria processo
-            sem partes nem movimentações.
+            com modal ou listagem sem algum código, ou com uma página que não
+            é a do processo (página de erro com HTTP 200, formulário, página
+            sem ``cdProcesso``, outro processo). Lida ou gravada, daria
+            processo sem partes nem movimentações.
         ValueError: Código impróprio para URL e nome de arquivo (ver
             :func:`~juscraper.utils.safe_path_component`).
     """
@@ -154,64 +155,64 @@ def processos_da_busca(
     soup = BeautifulSoup(resposta.text, "html.parser")
     if busca_sem_informacoes(soup):
         return None
-    etapa = "cposg search.do"
+    codigos = _codigos_da_busca(soup)
+    esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
+    if codigos is None and esperada.reconhece(resposta.text):
+        return [_processo_aberto_pela_busca(resposta, cnj, tribunal)]
+    if codigos and all(codigos):
+        # Todos validados antes do primeiro show.do; o código repetido abre uma vez.
+        seguros = [safe_path_component(codigo, field="processo.codigo") for codigo in dict.fromkeys(codigos)]
+        return [_abrir_pelo_codigo(get, url_cposg, codigo, tribunal) for codigo in seguros]
     mensagem = soup.select_one("#mensagemRetorno")
     if mensagem is not None:
-        raise PaginaInesperadaError(
-            f"{tribunal} {etapa}: o eSAJ respondeu à busca de {cnj} com "
-            f'"{mensagem.get_text(" ", strip=True)}".',
-            tribunal=tribunal,
-            etapa=etapa,
-            url=resposta.url,
-        )
-    codigos = _codigos_da_busca(soup)
-    if codigos is None:
-        html = exigir_pagina(resposta.text, pagina_do_processo(tribunal, etapa), url=resposta.url)
-        cd_processo = parse_cd_processo(html)
-        if cd_processo is None:
-            raise PaginaInesperadaError(
-                f"{tribunal} {etapa}: a página do processo {cnj} que a busca abriu não traz o "
-                "cdProcesso, que confere o processo e pede as movimentações.",
-                tribunal=tribunal,
-                etapa=etapa,
-                url=resposta.url,
-            )
-        return [(cd_processo, html)]
-    if not codigos:
-        raise PaginaInesperadaError(
-            f"{tribunal} {etapa}: a busca de {cnj} listou processos, mas sem nenhum código.",
-            tribunal=tribunal,
-            etapa=etapa,
-            url=resposta.url,
-        )
-    paginas = []
-    for cd_processo in codigos:
-        resposta = get(f"{url_cposg}show.do", params={"processo.codigo": cd_processo})
-        esperada = pagina_do_processo(tribunal, "cposg show.do", cd_processo)
-        paginas.append((cd_processo, exigir_pagina(resposta.text, esperada, url=resposta.url)))
-    return paginas
+        problema = f'o eSAJ respondeu à busca de {cnj} com "{mensagem.get_text(" ", strip=True)}"'
+    elif codigos is None:
+        # Nem processo, nem modal, nem listagem: levanta o erro de quem esperava o processo.
+        exigir_pagina(resposta.text, esperada, url=resposta.url)
+    else:
+        problema = f"a busca de {cnj} listou processos, mas sem o código de algum deles"
+    raise PaginaInesperadaError(
+        f"{tribunal} {_ETAPA_DA_BUSCA}: {problema}.", tribunal=tribunal, etapa=_ETAPA_DA_BUSCA, url=resposta.url
+    )
 
 
 def _codigos_da_busca(soup: BeautifulSoup) -> list[str] | None:
-    """``processo.codigo`` da listagem ou do modal de incidentes; ``None`` fora dos dois.
+    """``processo.codigo`` da listagem ou do modal de incidentes, ``""`` onde falta; ``None`` fora dos dois."""
+    if soup.select_one("#listagemDeProcessos") is not None:
+        return [
+            (parse_qs(urlparse(str(link.get("href") or "")).query).get("processo.codigo") or [""])[0]
+            for link in soup.select("a.linkProcesso")
+        ]
+    if soup.select_one("#modalIncidentes") is not None:
+        return [str(entrada.get("value") or "") for entrada in soup.select("input#processoSelecionado")]
+    return None
+
+
+def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal: str) -> tuple[str, str]:
+    """``(cdProcesso, html)`` da busca que abre direto a página do processo.
 
     Raises:
-        ValueError: Link da listagem sem ``processo.codigo``, ou código
-            impróprio para URL e nome de arquivo.
+        PaginaInesperadaError: Página do processo sem ``cdProcesso``.
     """
-    if soup.select_one("#listagemDeProcessos") is not None:
-        codigos = []
-        for link in soup.select("a.linkProcesso"):
-            href = str(link.get("href") or "")
-            codigo = parse_qs(urlparse(href).query).get("processo.codigo")
-            if not codigo:
-                raise ValueError(f"Link da listagem sem 'processo.codigo': {href}")
-            codigos.append(codigo[0])
-    elif soup.select_one("#modalIncidentes") is not None:
-        codigos = [str(entrada.get("value") or "") for entrada in soup.select("input#processoSelecionado")]
-    else:
-        return None
-    return [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
+    cd_processo = parse_cd_processo(resposta.text)
+    if cd_processo is None:
+        raise PaginaInesperadaError(
+            f"{tribunal} {_ETAPA_DA_BUSCA}: a página do processo {cnj} que a busca abriu não traz o "
+            "cdProcesso, que confere o processo e pede as movimentações.",
+            tribunal=tribunal,
+            etapa=_ETAPA_DA_BUSCA,
+            url=resposta.url,
+        )
+    return cd_processo, resposta.text
+
+
+def _abrir_pelo_codigo(
+    get: Callable[..., requests.Response], url_cposg: str, codigo: str, tribunal: str
+) -> tuple[str, str]:
+    """``(cdProcesso, html)`` do ``show.do`` de um processo da listagem ou do modal, conferido pelo código."""
+    resposta = get(f"{url_cposg}show.do", params={"processo.codigo": codigo})
+    esperada = pagina_do_processo(tribunal, "cposg show.do", codigo)
+    return codigo, exigir_pagina(resposta.text, esperada, url=resposta.url)
 
 
 def linhas_movimentacao(html: str) -> list[Tag]:
