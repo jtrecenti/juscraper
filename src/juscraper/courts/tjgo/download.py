@@ -192,4 +192,5 @@ def cjsg_download(
         pagina_1=first,
         n_itens=n_resultados,
         chaves=ids_dos_arquivos,
+        contar_resultados=lambda _primeira: total,
     )
