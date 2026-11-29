@@ -560,7 +560,8 @@ What to expect from a split search:
   `resume=True` reads them from disk and requests only the missing ones,
   without repeating the split warning, which only the first session emits.
   Page 1 of the search is not requested again with the fixed end, even
-  without `data_juntada_fim`. When the split ends, the pages, without the repetitions across windows,
+  without `data_juntada_fim`, except when `data_juntada_inicio` is today
+  or later, a one-day window that is not split. When the split ends, the pages, without the repetitions across windows,
   move to the checkpoint root. A split checkpoint resumes only with
   `paginas=None` and `auto_chunk=True`, and a checkpoint that already holds
   pages of an unsplit collection (`auto_chunk=False`) is not split, so those

@@ -405,6 +405,18 @@ def hoje() -> date:
     return datetime.now().astimezone().date()
 
 
+def fechar_janela(janela: _Janela, piso: date) -> tuple[date, date]:
+    """A janela com o limite aberto fechado em ``piso`` (início) e hoje (fim), como a divisão a parte.
+
+    A divisão só parte a janela fechada cujo início vem antes do fim; a de
+    um dia é baixada como está. O raspador que fixa o fim antes de dividir
+    (o checkpoint do Falcao) fecha a janela por aqui, com a mesma regra.
+    """
+    fim = janela[1] or hoje()
+    # Só o fim pedido, antes do piso: a janela começa nele, em vez de inverter.
+    return janela[0] or min(piso, fim), fim
+
+
 def _data(valor: str | None) -> date | None:
     return date.fromisoformat(valor) if valor else None
 
@@ -422,9 +434,7 @@ def _janelas_filhas(busca: BuscaComTeto, janela: _Janela, total: int) -> list[_J
     """
     if not busca.passa_do_alcance(total):
         return []
-    fim = janela[1] or hoje()
-    # Só o fim pedido, antes do piso: a janela começa nele, em vez de inverter.
-    inicio = janela[0] or min(busca.piso, fim)
+    inicio, fim = fechar_janela(janela, busca.piso)
     if inicio < fim:
         meio = inicio + (fim - inicio) // 2
         return [(inicio, meio), (meio + timedelta(days=1), fim)]

@@ -33,6 +33,8 @@ from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import corpo_json, tabela
+
+# Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
 from ...utils import divisao_por_data
 from ...utils.divisao_por_data import BuscaComTeto, RespostaInesperadaDaDivisaoError, baixar_dividindo_por_data
 from ...utils.pagination import (
@@ -511,14 +513,12 @@ class FalcaoScraper(HTTPScraper):
             # O checkpoint com páginas de uma coleta sem divisão segue sem ela: dividir apagaria essas páginas.
             if not self._coletar(inp, checkpoint.diretorio, checkpoint, dividir=dividir and not checkpoint.gravadas):
                 return
-            inicio: str | None = inp.data_juntada_inicio or DATA_INICIO_PISO
-            fim = inp.data_juntada_fim
-            if fim is None:
-                fim = divisao_por_data.hoje().isoformat()
-                # A janela de um dia não é partida, e baixaria a página pedida sem esse fim: ela fica de fora.
-                if inicio == fim:
-                    inicio = None
-            checkpoint.dividir(fim, inicio_da_busca=inicio)
+            pedida = (_data_iso(inp.data_juntada_inicio), _data_iso(inp.data_juntada_fim))
+            inicio, fim = divisao_por_data.fechar_janela(pedida, date.fromisoformat(DATA_INICIO_PISO))
+            # Sem o fim pedido, a página 1 é de outra busca e só serve à janela que a divisão parte, pela
+            # contagem; a de um dia é baixada como está, e a página é pedida de novo com o fim.
+            reaproveitar = inp.data_juntada_fim is not None or inicio < fim
+            checkpoint.dividir(fim.isoformat(), inicio_da_busca=inicio.isoformat() if reaproveitar else None)
         if not checkpoint.divisao_concluida:
             self._coletar_dividindo(inp, checkpoint.diretorio, checkpoint, anunciar=not retomada)
         checkpoint.concluir_divisao()
@@ -895,6 +895,10 @@ def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
     """O DataFrame de pares (página, coleção), com as colunas de :meth:`FalcaoScraper.listar_decisoes_parse`."""
     return tabela([linha for dados, colecao in paginas for linha in parse_documentos(dados, colecao)],
                   COLUNAS_GARANTIDAS)
+
+
+def _data_iso(valor: str | None) -> date | None:
+    return date.fromisoformat(valor) if valor else None
 
 
 def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:

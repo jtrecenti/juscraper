@@ -260,15 +260,15 @@ def test_so_a_requisicao_espera_o_sleep_time(falcao, tmp_path, mocker):
 
 
 @responses.activate
-def test_checkpoint_sem_fim_de_um_dia_so_pede_a_pagina_1_com_o_fim(falcao, tmp_path, monkeypatch):
-    """A janela de um dia não é partida: a página 1 pedida sem o fim não entra nela, e é pedida com ele."""
+@pytest.mark.parametrize("inicio", ["2024-01-04", "2024-01-05"])
+def test_checkpoint_sem_fim_de_um_dia_so_pede_a_pagina_1_com_o_fim(falcao, tmp_path, monkeypatch, inicio):
+    """A janela de um dia (ou com início depois de hoje) não é partida: a página 1 pedida sem o fim não entra nela."""
     hoje = date(2024, 1, 4)
     monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: hoje)
-    dia = (hoje.isoformat(), hoje.isoformat())
-    _registrar({(hoje.isoformat(), None): _TETO, dia: _TETO})
-    with pytest.warns(UserWarning, match="o dia 2024-01-04"):
+    janela = (inicio, hoje.isoformat())
+    _registrar({(inicio, None): _TETO, janela: _TETO})
+    with pytest.warns(UserWarning, match=f"o dia {inicio}"):
         falcao.listar_decisoes_download(
-            "dano moral", checkpoint_dir=tmp_path / "coleta", tamanho_pagina=_POR_PAGINA,
-            data_juntada_inicio=hoje.isoformat(),
+            "dano moral", checkpoint_dir=tmp_path / "coleta", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=inicio,
         )
-    assert _pedidas()[:2] == [(hoje.isoformat(), None, 1), (*dia, 1)]
+    assert _pedidas()[:2] == [(inicio, None, 1), (*janela, 1)]
