@@ -537,8 +537,7 @@ class FalcaoScraper(HTTPScraper):
         if inp.ordenacao is None:
             inp = inp.model_copy(update={"ordenacao": "menos_recente"})
         self._avisar_ordem_instavel(inp)
-        for antiga in destino.glob(f"{inp.colecao}_*.json"):
-            antiga.unlink()  # a página 1 da relevância
+        _apagar_paginas(destino, inp.colecao)  # a página 1 da relevância
         recebidas = 0
 
         def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
@@ -741,6 +740,12 @@ class FalcaoScraper(HTTPScraper):
         return max(1, math.ceil(alcancavel / tamanho_pagina))
 
 
+def _apagar_paginas(destino: Path, colecao: str) -> None:
+    """Apaga as páginas da coleção gravadas em ``destino``, um diretório só desta coleta."""
+    for antiga in destino.glob(f"{colecao}_*.json"):
+        antiga.unlink()
+
+
 def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
     """Grava as páginas em ordem, ``{colecao}_0001.json`` em diante.
 
@@ -749,8 +754,7 @@ def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
     continuar a das páginas.
     """
     # ``destino`` é da coleta: saem as páginas gravadas na chegada, ainda com os repetidos entre janelas.
-    for antiga in destino.glob(f"{colecao}_*.json"):
-        antiga.unlink()
+    _apagar_paginas(destino, colecao)
     largura = max(4, len(str(len(paginas))))
     for numero, dados in enumerate(paginas, start=1):
         _checkpoint.gravar_json(destino / f"{colecao}_{numero:0{largura}d}.json", dados)

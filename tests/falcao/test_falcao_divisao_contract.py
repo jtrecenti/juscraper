@@ -6,7 +6,6 @@ Com ``paginas=None``, a busca cuja contagem chega lá é dividida por
 o teto para 20, com 5 documentos por página, para não pedir mil páginas.
 """
 import json
-import tempfile
 from collections.abc import Callable
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlparse
@@ -26,6 +25,8 @@ from tests.falcao.test_falcao_contract import AVISO_DE_ORDEM, _sample
 _TETO = 20
 _POR_PAGINA = 5
 _INICIO, _FIM = "2024-01-01", "2024-01-04"
+# A busca de quase todos os contratos: de 01 a 04/01/2024, com 5 documentos por página.
+_JANELA = {"tamanho_pagina": _POR_PAGINA, "data_juntada_inicio": _INICIO, "data_juntada_fim": _FIM}
 
 
 @pytest.fixture
@@ -33,14 +34,6 @@ def falcao(monkeypatch):
     monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", _TETO)
     return jus.scraper("falcao", verbose=0, sleep_time=0)
 
-
-@pytest.fixture
-def temporarios(tmp_path, monkeypatch):
-    """O temporário do sistema numa pasta do teste, onde ``listar_decisoes`` preserva a coleta que falhou."""
-    pasta = tmp_path / "temporarios"
-    pasta.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(pasta))
-    return pasta
 
 
 def _consulta(url: str) -> dict[str, str]:
@@ -89,7 +82,7 @@ def test_busca_no_teto_e_dividida_por_data_juntada_e_baixada_inteira(falcao):
     _registrar(_metades())
     with pytest.warns(UserWarning, match=r"pelo menos 20 resultados.*dividida por data_juntada") as avisos:
         df = falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM,
+            "dano moral", **_JANELA,
         )
 
     assert len(df) == 20
@@ -148,7 +141,7 @@ def test_auto_chunk_false_para_no_teto_e_avisa(falcao):
     _registrar(_metades())
     with pytest.warns(UserWarning, match="teto de 20 resultados"):
         df = falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM,
+            "dano moral", **_JANELA,
             ordenacao="menos_recente", auto_chunk=False,
         )
     assert len(df) == 20
@@ -161,7 +154,7 @@ def test_busca_abaixo_do_teto_nao_divide_nem_muda_a_ordem(falcao):
     # Só o aviso da relevância: o da divisão viraria falha (filterwarnings=error).
     with pytest.warns(UserWarning, match=AVISO_DE_ORDEM):
         df = falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM,
+            "dano moral", **_JANELA,
         )
     assert len(df) == 10
     assert [_consulta(url).get("ordenacao") for url in urls_enviadas()] == [None, None]
@@ -176,7 +169,7 @@ def test_janela_com_documento_de_fora_interrompe_a_coleta(falcao):
         pytest.raises(RespostaInesperadaDaDivisaoError, match="2023-06-01"),
     ):
         falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM,
+            "dano moral", **_JANELA,
         )
 
 
@@ -187,7 +180,7 @@ def test_falha_depois_da_divisao_preserva_as_paginas_baixadas(falcao, temporario
 
     with pytest.warns(UserWarning, match="dividida por data_juntada"), pytest.raises(ColetaParcialError) as captura:
         falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM,
+            "dano moral", **_JANELA,
         )
 
     assert len(captura.value.resultado) == 10
@@ -212,7 +205,7 @@ def test_interrupcao_na_divisao_preserva_as_paginas_recebidas(falcao, temporario
     responses.add_callback(responses.GET, SEARCH_URL, callback=interromper_na_quinta)
     with pytest.warns(UserWarning, match="dividida por data_juntada"), pytest.raises(KeyboardInterrupt) as captura:
         falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM,
+            "dano moral", **_JANELA,
         )
 
     # A busca inteira e as duas páginas da janela mais recente; a página 1 da relevância saiu.
@@ -229,7 +222,7 @@ def test_ordem_de_relevancia_explicita_divide_e_avisa(falcao):
         UserWarning, match=AVISO_DE_ORDEM,
     ) as avisos:
         falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM,
+            "dano moral", **_JANELA,
             ordenacao="mais_relevante",
         )
     assert len([a for a in avisos if AVISO_DE_ORDEM in str(a.message)]) == 1
@@ -246,7 +239,7 @@ def test_precedentes_e_checkpoint_nao_dividem(falcao, tmp_path, extra):
     _registrar(_metades())
     with pytest.warns(UserWarning, match="teto de 20 resultados"):
         falcao.listar_decisoes(
-            "dano moral", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=_INICIO, data_juntada_fim=_FIM, **extra,
+            "dano moral", **_JANELA, **extra,
         )
     assert {(c["dataInicio"], c["dataFim"]) for c in map(_consulta, urls_enviadas())} == {(_INICIO, _FIM)}
 
