@@ -221,8 +221,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    id_relator<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    id_origem<span class="op">=</span><span class="st">'8,2'</span>,</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    decisoes<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    auto_chunk<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Busca jurisprudência no TJPB.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
@@ -245,7 +246,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal só entrega os 10.000 primeiros resultados de uma busca (1000 páginas): página pedida além da 1000 levanta <code>ValueError</code> antes de qualquer requisição, e <code>None</code> numa busca maior baixa as 1000 primeiras e emite <code>UserWarning</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal só entrega os 10.000 primeiros resultados de uma busca (1000 páginas): página pedida além da 1000 levanta <code>ValueError</code> antes de qualquer requisição, e <code>None</code> numa busca maior divide a busca por data (ver <code>auto_chunk</code>).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -285,9 +286,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>False</code></td>
 </tr>
 <tr class="odd">
+<td>auto_chunk</td>
+<td><code>bool</code></td>
+<td>Default <code>True</code>. Com <code>paginas=None</code>, a busca com mais de 10.000 resultados é dividida em janelas da data que o backend filtra em <code>data_julgamento_*</code> (a de disponibilização, ver abaixo), que cabem no teto do portal, da mais recente para a mais antiga, e todas são baixadas: a ordem por relevância vale dentro de cada janela, não entre elas, e a soma pode diferir do total inicial, porque o portal segue indexando. A primeira divisão emite <code>UserWarning</code> com o total e o número aproximado de requisições (~1 s cada, 10 resultados por página). A busca sem data é dividida de 01/01/1990 até hoje. O dia que sozinho passa do teto vem até o teto, com <code>UserWarning</code>. Com <code>False</code>, <code>None</code> baixa as 1000 primeiras páginas e emite <code>UserWarning</code>. Sem efeito com <code>paginas</code> explícito.</td>
+<td><code>True</code></td>
+</tr>
+<tr class="even">
 <td>**kwargs</td>
 <td></td>
-<td>Filtros aceitos pelo schema <code>InputCJSGTJPB</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Convertido para <code>YYYY-MM-DD</code> antes do envio ao backend. O backend filtra por uma data interna de disponibilização (não por <code>dt_ementa</code>); o cliente aplica um post-filter local sobre <code>data_julgamento</code> para garantir que a janela pedida bate com o que é devolvido (refs #195).</td>
+<td>Filtros aceitos pelo schema <code>InputCJSGTJPB</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Convertido para <code>DD/MM/YYYY</code> antes do envio ao backend. O backend filtra por uma data interna de disponibilização (não por <code>dt_ementa</code>); o cliente aplica um post-filter local sobre <code>data_julgamento</code> para garantir que a janela pedida bate com o que é devolvido (refs #195).</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -337,7 +344,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma página falha depois de outra pedida já baixada; <code>resultado</code> traz as anteriores, com o mesmo pós-filtro de <code>data_julgamento</code>.</td>
+<td>Quando uma página falha depois de outra pedida já baixada, ou uma requisição falha depois de a busca ter sido dividida por data; <code>resultado</code> traz o que foi baixado, com o mesmo pós-filtro de <code>data_julgamento</code>, e a mensagem diz as páginas ou o intervalo que falta.</td>
 </tr>
 </tbody>
 </table>
@@ -384,8 +391,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    id_relator<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    id_origem<span class="op">=</span><span class="st">'8,2'</span>,</span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    decisoes<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    auto_chunk<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as respostas JSON brutas da busca de jurisprudência do TJPB.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">

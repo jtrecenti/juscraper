@@ -223,11 +223,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    data_publicacao_inicio<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    data_publicacao_fim<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    classe<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    auto_chunk<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).</p>
 <p>Delega para <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download"><code>cjsg_download</code></a> e <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse"><code>cjsg_parse</code></a>. Na primeira busca de cada instância, lê a configuração pública do portal (URL da API e token) nos scripts de <code>jurisprudencia.tjmt.jus.br</code> e a reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou 403), lê a configuração de novo e repete a consulta; se a recusa persistir, propaga <code>requests.HTTPError</code> ou <code>RetryExhaustedError</code>.</p>
-<p>A API devolve no máximo os 10.000 primeiros resultados de uma consulta; páginas além desse teto respondem HTTP 500.</p>
+<p>A API devolve no máximo os 10.000 primeiros resultados de uma consulta; páginas além desse teto respondem HTTP 500. Com <code>paginas=None</code>, a busca maior é dividida por data de publicação e vem inteira (ver <code>auto_chunk</code>).</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -249,7 +250,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas, até o teto de 10.000 resultados. Página pedida além do teto levanta <code>ValueError</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas (ver <code>auto_chunk</code>). Página pedida além do teto de 10.000 resultados levanta <code>ValueError</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -307,6 +308,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>None</code></td>
 </tr>
 <tr class="even">
+<td>auto_chunk</td>
+<td><code>bool</code></td>
+<td>Default <code>True</code>. Com <code>paginas=None</code>, a busca com mais de 10.000 resultados é dividida em janelas de data de publicação que cabem no teto da API, da mais recente para a mais antiga, e todas são baixadas: a ordem por relevância vale dentro de cada janela, não entre elas, e a soma pode diferir do total inicial, porque o portal segue indexando. A primeira divisão emite <code>UserWarning</code> com o total e o número aproximado de requisições (~1 s cada, <code>tamanho_pagina</code> resultados por página). A busca sem data é dividida de 01/01/1990 até hoje; a decisão monocrática sem data de publicação fica de fora, e um <code>UserWarning</code> ao fim diz quantos resultados as janelas não alcançaram. O dia que sozinho passa do teto vem até o teto, com <code>UserWarning</code>. Com <code>False</code>, <code>None</code> baixa até o teto e emite <code>UserWarning</code>. Sem efeito com <code>paginas</code> explícito.</td>
+<td><code>True</code></td>
+</tr>
+<tr class="odd">
 <td>**kwargs</td>
 <td></td>
 <td>Só os aliases deprecados abaixo. Qualquer outro nome, inclusive <code>data_julgamento_inicio</code>/<code>data_julgamento_fim</code>, que a API não filtra, levanta <code>TypeError</code>.</td>
@@ -360,12 +367,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>TJMTResponseError</code></td>
 <td>A API respondeu com erro ou num formato inesperado.</td>
 </tr>
+<tr class="even">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Quando uma requisição falha depois de a busca ter sido dividida por data. <code>.resultado</code> traz o DataFrame do que foi baixado, também em <code>cjsg_download</code>, e a mensagem diz o intervalo que falta.</td>
+</tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: com <code>paginas=None</code>, quando a consulta tem mais de 10.000 resultados; baixa só os que cabem no teto, e a mensagem traz o total de páginas da busca e quantas a API entrega. Também quando só um dos lados do intervalo de publicação é informado.</p>
+<p><code>UserWarning</code>: com <code>paginas=None</code>, quando a consulta tem mais de 10.000 resultados: na primeira divisão por data ou, com <code>auto_chunk=False</code>, ao parar no teto, com o total de páginas da busca e quantas a API entrega. Também quando só um dos lados do intervalo de publicação é informado.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -416,8 +428,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    data_publicacao_inicio<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    data_publicacao_fim<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    classe<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    auto_chunk<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as respostas JSON brutas da API de jurisprudência do TJMT.</p>
 <p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa. Levanta nos mesmos casos de <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg"><code>cjsg</code></a>. Cada página baixada é uma resposta da API, sem parsear.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">

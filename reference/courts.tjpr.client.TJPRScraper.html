@@ -417,7 +417,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando a primeira página baixada (a menor pedida) não permite fixar o total de páginas; os casos estão em <code>juscraper.courts.tjpr.download.extract_total_pages</code>. O scraper levanta depois da primeira página, em vez de estimar.</td>
+<td>Quando a primeira página baixada (a menor pedida) não permite fixar o total de páginas: sem a contagem “N registro(s) encontrado(s)”, ou com o link “Última Página” divergente dela (<code>juscraper.utils.pagination.resolve_total_pages</code>). O scraper levanta depois da primeira página, em vez de estimar.</td>
 </tr>
 <tr class="odd">
 <td></td>
