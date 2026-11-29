@@ -271,10 +271,8 @@ def call_datajud_api(
         requests.Timeout: Timeout, também depois do fallback.
         requests.RequestException: Erro de conexão.
         juscraper.core.exceptions.InvalidJSONResponseError: Resposta 200 cujo
-            corpo não é JSON (página de manutenção, gateway), com URL, status,
-            ``Content-Type`` e o começo do corpo. Não há nova tentativa: o
-            gateway sobrecarregado responde 502, 503 ou 504, que já são
-            repetidos, e uma página de manutenção não some na espera do backoff.
+            corpo não é JSON (página de manutenção, gateway). Não é repetida: o
+            gateway sobrecarregado já sai como 502, 503 ou 504.
 
     Note:
         Em ``HTTP 504`` ou ``Timeout`` (gateway saturado), refaz a busca **uma

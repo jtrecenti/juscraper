@@ -24,6 +24,7 @@ from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseErr
 from tests._helpers import corpo_json_enviado
 
 URL_TJAC = f"{DatajudScraper.BASE_API_URL}/api_publica_tjac/_search"
+URL_TJAL = f"{DatajudScraper.BASE_API_URL}/api_publica_tjal/_search"
 CORPO_429 = {
     "error": {
         "root_cause": [{"type": "es_rejected_execution_exception", "reason": "rejected execution"}],
@@ -392,9 +393,8 @@ def test_corpo_que_nao_e_json_na_primeira_pagina_sobe_com_o_contexto():
 @pytest.mark.usefixtures("esperas")
 def test_contar_processos_marca_json_invalido_no_corpo_que_nao_e_json():
     """A contagem segue para o tribunal seguinte, como com o ``requests.JSONDecodeError`` de antes."""
-    url = f"{DatajudScraper.BASE_API_URL}/api_publica_{{}}/_search"
-    responses.add(responses.POST, url.format("tjac"), body=CORPO_HTML, status=200, content_type=HTML)
-    responses.add(responses.POST, url.format("tjal"), json=_pagina(1, tamanho=0), status=200)
+    responses.add(responses.POST, URL_TJAC, body=CORPO_HTML, status=200, content_type=HTML)
+    responses.add(responses.POST, URL_TJAL, json=_pagina(1, tamanho=0), status=200)
 
     cnjs = [f"0000001-23.2024.8.{codigo}.0001" for codigo in ("01", "02")]
 

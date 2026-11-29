@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from tqdm.auto import tqdm
 
 from ...core.avisos import avisar
-from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError, RetryExhaustedError
+from ...core.exceptions import ColetaParcialError, RetryExhaustedError
 from ...core.failures import (
     FALHAS_DE_TRANSPORTE,
     anotar_falhas_anteriores,
@@ -57,10 +57,6 @@ from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
 # Mapping inverso pra rotular o DataFrame devolvido por ``contar_processos``
 # com a sigla do tribunal (não só o alias-índice do Elasticsearch).
 ALIAS_TO_TRIBUNAL = {alias: sigla for sigla, alias in TRIBUNAL_TO_ALIAS.items()}
-
-# Falhas de :func:`call_datajud_api` que viram falha do alias (linha de ``contar_processos``,
-# ``ColetaParcialError`` de ``listar_processos``): o transporte e o 200 cujo corpo não é JSON.
-FALHAS_DA_BUSCA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, InvalidJSONResponseError)
 
 logger = logging.getLogger(__name__)
 
@@ -463,7 +459,7 @@ class DatajudScraper(HTTPScraper):
             tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
             try:
                 api_response = self._buscar(alias, payload)
-            except FALHAS_DA_BUSCA as exc:
+            except FALHAS_DE_TRANSPORTE as exc:
                 _relancar_se_token_invalido(exc, rows)
                 rows.append(_linha_de_falha(tribunal_sigla, alias, exc))
                 continue
@@ -858,7 +854,7 @@ class DatajudScraper(HTTPScraper):
             )
             try:
                 api_response = self._buscar(alias, query_payload)
-            except FALHAS_DA_BUSCA as exc:
+            except FALHAS_DE_TRANSPORTE as exc:
                 mensagem = _mensagem_falha_parcial(alias, current_page, recebidos, total_info)
                 _falha_pagina(mensagem + _sufixo_causa(exc), exc)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
