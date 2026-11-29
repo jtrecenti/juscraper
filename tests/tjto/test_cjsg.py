@@ -1,12 +1,17 @@
 """Integração do ``cjsg`` do TJTO.
 
-Do mesmo IP, o AWS WAF do portal deixa passar cerca de 7 buscas seguidas e
-depois desafia ou pede CAPTCHA por 10 minutos ou mais, também de IP
-residencial (15/11/2026). Por isso a suíte do TJTO, com ``test_cjpg.py``, faz
-6 POSTs: as colunas, a paginação e o parse vêm de uma única busca de 2
-páginas, e o resto do contrato (filtros no payload, ``paginas`` inteiro,
-aliases) fica nos testes offline. Rodar a suíte duas vezes em menos de 10
-minutos cai no bloqueio: ``BotChallengeBlockedError`` na primeira página, ou
+Do mesmo IP, o AWS WAF do portal deixa passar só 4 requisições e bloqueia a
+5ª por 10 minutos ou mais, também de IP residencial e também com 1 minuto
+entre as buscas (sonda de 29/11/2026: quatro buscas de uma página, uma por
+minuto, e a quinta bloqueada). Requisições recusadas, como um ``curl`` com
+user agent que não é de navegador, também contam. Por isso a suíte do TJTO,
+com ``test_cjpg.py``, faz 4 POSTs: as colunas, a paginação e o parse vêm de
+uma única busca de 2 páginas; os filtros de data e de ``tipo_documento`` vão
+juntos numa busca de uma página; e o cjpg baixa uma página (a paginação dele
+é o mesmo laço do cjsg, coberto offline em ``test_cjpg_contract.py``). O resto
+do contrato (filtros no payload, ``paginas`` inteiro, aliases) fica nos
+testes offline. Rodar a suíte duas vezes em menos de 10 minutos cai no
+bloqueio: ``BotChallengeBlockedError`` na primeira página, ou
 ``ColetaParcialError`` com ele em ``__cause__`` numa página seguinte.
 """
 from datetime import date
@@ -39,18 +44,14 @@ def test_cjsg_duas_paginas_com_as_colunas_esperadas():
 
 
 @pytest.mark.integration
-def test_cjsg_filtro_data():
+def test_cjsg_filtro_data_e_tipo_documento_decisoes():
+    """1 POST: o intervalo de julgamento e as decisões monocráticas na mesma busca."""
     df = TJTOScraper().cjsg(
         "direito",
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="30/06/2024",
+        tipo_documento="decisoes",
         paginas=1,
     )
     assert not df.empty
     assert df["data_julgamento"].dropna().between(date(2024, 1, 1), date(2024, 6, 30)).all()
-
-
-@pytest.mark.integration
-def test_cjsg_tipo_documento_decisoes():
-    df = TJTOScraper().cjsg("direito", paginas=1, tipo_documento="decisoes")
-    assert not df.empty
