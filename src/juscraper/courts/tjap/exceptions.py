@@ -19,7 +19,7 @@ class TJAPApiError(_RecriaSemInit, HTTPSemanticError):
     entender o que aconteceu, em vez de receber um DataFrame vazio silencioso.
     """
 
-    def __init__(self, mensagem: str, detalhe: str | None = None):
+    def __init__(self, mensagem: str, detalhe: str | None = None) -> None:
         self.mensagem = mensagem
         self.detalhe = detalhe
         super().__init__(self._build_message(mensagem, detalhe))

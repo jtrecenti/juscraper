@@ -90,7 +90,7 @@ class ComunicaCNJScraper(HTTPScraper):
         sleep_time: float = 0.5,
         *,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ):
+    ) -> None:
         super().__init__("ComunicaCNJ", verbose=verbose, sleep_time=sleep_time, politica=politica)
         logger.info("ComunicaCNJScraper initialized.")
 
@@ -103,7 +103,7 @@ class ComunicaCNJScraper(HTTPScraper):
         self,
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista comunicações processuais publicadas pelos tribunais via PJe.
 

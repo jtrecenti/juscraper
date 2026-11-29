@@ -522,10 +522,8 @@ What to expect from a split search:
   29/11/2026: the same page of `menos_recente` came back identical in
   consecutive calls, including documents filed on the same day). Page 1 of
   the search, which shows it reaches the cap, is the first page of the split
-  and is not requested again. The split does not apply with
-  `checkpoint_dir`, whose resumable loop stops at the cap with a
-  `UserWarning`, nor to the `precedentes` collection, which has no filing
-  date.
+  and is not requested again. The split does not apply to the `precedentes`
+  collection, which has no filing date.
 - A search without dates is split from 01/01/1990 (TJMT, TJPB and TJRO),
   01/02/1980 (TJBA), 01/01/2000 (ComunicaCNJ) or 01/01/1900 (Falcão, the same
   start it sends when only `data_juntada_fim` is given) to today. Records without
@@ -557,6 +555,16 @@ What to expect from a split search:
   still missing, to resume with `data_*_inicio` and `data_*_fim`. In
   Falcão, the downloaded pages also stay on disk, as in any failed
   collection.
+- Falcão also splits with `checkpoint_dir`. The first session stores in
+  `manifest.json` the end of the windows (`data_juntada_fim`, or today), so a
+  resume on another day rebuilds the same windows; documents filed after that
+  end are left out. Each window keeps its pages under `janelas/`, and
+  `resume=True` reads them from disk and requests only the missing ones.
+  When the split ends, the pages, without the repetitions across windows,
+  move to the checkpoint root. A split checkpoint resumes only with
+  `paginas=None` and `auto_chunk=True`, and a checkpoint that already holds
+  pages of an unsplit collection (`auto_chunk=False`) is not split, so those
+  pages are kept.
 
 With `auto_chunk=False`, `paginas=None` downloads the pages up to the cap
 and emits a `UserWarning`. An explicit `paginas` never splits: page numbers

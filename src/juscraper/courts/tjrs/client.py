@@ -48,7 +48,7 @@ class TJRSScraper(HTTPScraper):
         ),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         """Cria o raspador.
 
         Args:
@@ -90,7 +90,7 @@ class TJRSScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         tipo_processo: str | None = None,
         secao: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas brutas da pesquisa de jurisprudência do TJRS.
 
@@ -171,7 +171,7 @@ class TJRSScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         tipo_processo: str | None = None,
         secao: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> 'pd.DataFrame':
         """Pesquisa jurisprudência do TJRS (download + parse).
 

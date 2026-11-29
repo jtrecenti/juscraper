@@ -750,10 +750,6 @@ class TestNormalizeKey:
         assert df["relator"].notna().all()
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
-
-
 _ESAJ_CJSG = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
 _INPUT_DE_TOTAL = re.compile(r"<input[^>]*totalResultadoAbaRetornoFiltro-[^>]*>")
 

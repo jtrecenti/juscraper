@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import ClassVar, cast
+from typing import Any, ClassVar, cast
 
 import pandas as pd
 import requests
@@ -68,8 +68,8 @@ class STFScraper(HTTPScraper):
         *,
         verbose: int = 0,
         sleep_time: float = 1.0,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         """Cria o scraper.
 
         Args:
@@ -121,7 +121,7 @@ class STFScraper(HTTPScraper):
         self,
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.
 
@@ -212,7 +212,7 @@ class STFScraper(HTTPScraper):
         coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
         return df
 
-    def contar_decisoes(self, pesquisa: str | None = None, **kwargs) -> pd.DataFrame:
+    def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
         """Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.
 
         Uma requisição com ``size=0``. Aceita os mesmos filtros e aliases deprecados de

@@ -38,7 +38,7 @@ class TJSCScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             "TJSC",
             verbose=verbose,
@@ -69,7 +69,7 @@ class TJSCScraper(HTTPScraper):
         paginas: int | list | range | None = None,
         buscar_em: BuscarEmAceito = None,
         processo: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJSC.
 
@@ -148,7 +148,7 @@ class TJSCScraper(HTTPScraper):
         paginas: int | list | range | None = None,
         buscar_em: BuscarEmAceito = None,
         processo: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas HTML brutas do TJSC.
 
