@@ -304,10 +304,12 @@ def _sem_celula_de_data(html: str) -> str:
 @pytest.mark.parametrize(
     ("estragar", "mensagem"),
     [
-        (_sem_celula_de_data, "data fora de DD/MM/AAAA ('')"),
+        (_sem_celula_de_data, "sem célula de data"),
         (lambda html: html.replace("29/10/2026", "29/13/2026"), "data fora de DD/MM/AAAA ('29/13/2026')"),
+        # Lida como ano 26, tiraria o acórdão da busca sem erro.
+        (lambda html: html.replace("29/10/2026", "29/10/26"), "data fora de DD/MM/AAAA ('29/10/26')"),
     ],
-    ids=["sem_celula_de_data", "data_malformada"],
+    ids=["sem_celula_de_data", "data_impossivel", "ano_com_dois_digitos"],
 )
 @responses.activate
 def test_baixar_acordaos_por_processo_registra_movimentacao_fora_do_formato_e_segue(tjac, caplog, estragar, mensagem):
