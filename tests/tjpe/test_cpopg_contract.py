@@ -468,3 +468,43 @@ def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
 def test_teto_de_renovacoes_invalido_levanta_no_construtor():
     with pytest.raises(ValueError, match="max_renovacoes_falhas_seguidas"):
         jus.scraper("tjpe", max_renovacoes_falhas_seguidas=0)
+
+
+@responses.activate
+def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tjpe, tmp_path):
+    """A peça que o PJe leva ao login do SSO renova a sessão, refaz busca e detalhe e é pedida de novo.
+
+    No TJPE, a peça com a sessão expirada vai 302 para ``login.seam`` e dali
+    302 para a página de login do SSO (``peca_sessao_expirada.html``, vista
+    em 28/11/2026), e não para o formulário, como no TRF5. Antes, essa peça e
+    as seguintes iam para ``pecas_falhas`` com ``resposta_inesperada``.
+    """
+    sso = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth"
+    login = BASE + "login.seam;jsessionid=x.pje-1g-62"
+    detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
+    ids = [d for _, d in extract_documento_urls(detalhe)]
+    _form()
+    _busca()
+    _detalhe()
+    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+    responses.add(responses.GET, DOC_URL, status=302, headers={"Location": f"{login}?cid=41028"})
+    responses.add(responses.GET, login, status=302, headers={"Location": f"{sso}?client_id=pje-tjpe-1g-cloud"})
+    responses.add(
+        responses.GET,
+        sso,
+        body=load_sample_bytes("tjpe", "cpopg/peca_sessao_expirada.html"),
+        content_type="text/html;charset=UTF-8",
+    )
+    _form()
+    _busca()
+    _detalhe()
+    for _ in ids[1:]:
+        responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+
+    df = tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
+
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert row["pecas_falhas"] == []
+    assert [Path(p).name for p in row["pecas"]] == [f"{d}.html" for d in ids]
+    assert sum(url.startswith(LIST_URL) for url in urls_enviadas()) == 4  # 2 formulários e 2 buscas

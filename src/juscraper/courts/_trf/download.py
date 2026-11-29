@@ -43,7 +43,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -204,11 +204,14 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
     """Se a resposta é o redirecionamento Ajax para o ``login.seam`` ou, já seguida, passou por ele.
 
     A peça chega como ``Response`` depois dos redirecionamentos HTTP:
-    ``documentoSemLoginHTML.seam`` → ``login.seam?cid=...`` → ``listView.seam``.
+    ``documentoSemLoginHTML.seam`` → ``login.seam?cid=...`` → o formulário de
+    busca (TRF5) ou a página de login do SSO (TJPE), vistos em 28/11/2026.
     """
     if isinstance(resposta, str):
         return _REDIRECIONA_AO_LOGIN_RE.search(resposta) is not None
-    return any(urlparse(r.headers.get("Location", "")).path.endswith("/login.seam") for r in resposta.history)
+    return any(
+        urlparse(urljoin(r.url, r.headers.get("Location", ""))).path.endswith("/login.seam") for r in resposta.history
+    )
 
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:

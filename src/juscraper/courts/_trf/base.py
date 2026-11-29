@@ -617,6 +617,11 @@ class TRFConsultaScraper(HTTPScraper):
         Na renovação, a busca e o detalhe são refeitos, e o ``ca`` de cada
         peça passa a ser o do detalhe novo, achado pelo ``idProcessoDoc``.
 
+        A renovação conta como certa (:meth:`_em_sessao_renovada`) quando a
+        sessão nova refaz busca e detalhe. A peça que volta redirecionada
+        mesmo assim não conta como renovação falha: pode ser a peça, e não a
+        sessão, e com ``max_renovacoes_falhas_seguidas=1`` encerraria o lote.
+
         Raises:
             SessaoExpiradaError: A peça voltou redirecionada ao login depois
                 da renovação, ou a sessão nova também voltou expirada.

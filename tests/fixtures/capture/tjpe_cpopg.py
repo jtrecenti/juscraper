@@ -35,6 +35,7 @@ from juscraper.courts._trf.download import (
     SessaoExpiradaError,
     extract_documento_urls,
     fetch_detail,
+    fetch_documento,
     submit_search,
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
@@ -109,8 +110,8 @@ def capturar_consulta() -> dict[str, bytes]:
     return arquivos
 
 
-def capturar_paginas_de_erro() -> dict[str, bytes]:
-    """O que o PJe do TJPE responde com HTTP 200 no lugar da busca e do detalhe.
+def capturar_paginas_de_erro(detail_normal: str) -> dict[str, bytes]:
+    """O que o PJe do TJPE responde com HTTP 200 no lugar da busca, do detalhe e da peça.
 
     A página 2 com a sessão expirada fica de fora: o ``FOUND_CNJ`` cabe numa
     página, e o TRF5 a tem (``movs_page_sessao_expirada.html``).
@@ -121,6 +122,7 @@ def capturar_paginas_de_erro() -> dict[str, bytes]:
     payload = dict(parse_qsl(str(respostas[-1].request.body)))
     # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
     sem_sessao = TJPEConsultaPublicaScraper(sleep_time=0.5)
+    ((_, id_peca), *_) = extract_documento_urls(detail_normal)
     return {
         "search_sessao_expirada.html": resposta_recusada(
             sem_sessao.session,
@@ -135,6 +137,15 @@ def capturar_paginas_de_erro() -> dict[str, bytes]:
             lambda: fetch_detail(com_sessao, com_sessao.BASE_URL, CA_INEXISTENTE),
             descartar=eh_desafio_waf,
         ),
+        # A peça segue os redirecionamentos HTTP (documentoSemLoginHTML.seam →
+        # login.seam?cid=... → listView.seam); grava-se a página final.
+        "peca_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            "[tjpe] peça sem sessão",
+            lambda: fetch_documento(sem_sessao, sem_sessao.BASE_URL, CA_INEXISTENTE, id_peca),
+            SessaoExpiradaError,
+            descartar=lambda resp: resp.is_redirect or eh_desafio_waf(resp),
+        ),
     }
 
 
@@ -143,7 +154,9 @@ def main() -> None:
     # O desafio vem antes: logo depois da consulta do raspador, o WAF chegou a
     # deixar o cliente de linha de comando passar (HTTP 200, 26/11/2026).
     desafio = capturar_desafio()
-    arquivos = {**capturar_consulta(), **capturar_paginas_de_erro(), "waf_challenge.html": desafio}
+    arquivos = capturar_consulta()
+    arquivos |= capturar_paginas_de_erro(arquivos["detail_normal.html"].decode("latin-1"))
+    arquivos["waf_challenge.html"] = desafio
     dest = samples_dir_for("tjpe", "cpopg")
     for nome, conteudo in arquivos.items():
         dump(dest / nome, conteudo)
