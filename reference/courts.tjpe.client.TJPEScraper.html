@@ -155,6 +155,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#juscraper.courts.tjpe.client.TJPEScraper" id="toc-juscraper.courts.tjpe.client.TJPEScraper" class="nav-link active" data-scroll-target="#juscraper.courts.tjpe.client.TJPEScraper">courts.tjpe.client.TJPEScraper</a>
   <ul class="collapse">
+  <li><a href="#attributes" id="toc-attributes" class="nav-link" data-scroll-target="#attributes">Attributes</a></li>
   <li><a href="#methods" id="toc-methods" class="nav-link" data-scroll-target="#methods">Methods</a>
   <ul class="collapse">
   <li><a href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg" id="toc-juscraper.courts.tjpe.client.TJPEScraper.cjsg" class="nav-link" data-scroll-target="#juscraper.courts.tjpe.client.TJPEScraper.cjsg">cjsg</a></li>
@@ -164,6 +165,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download" id="toc-juscraper.courts.tjpe.client.TJPEScraper.cpopg_download" class="nav-link" data-scroll-target="#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download">cpopg_download</a></li>
   <li><a href="#juscraper.courts.tjpe.client.TJPEScraper.cpopg_parse" id="toc-juscraper.courts.tjpe.client.TJPEScraper.cpopg_parse" class="nav-link" data-scroll-target="#juscraper.courts.tjpe.client.TJPEScraper.cpopg_parse">cpopg_parse</a></li>
   <li><a href="#juscraper.courts.tjpe.client.TJPEScraper.cposg" id="toc-juscraper.courts.tjpe.client.TJPEScraper.cposg" class="nav-link" data-scroll-target="#juscraper.courts.tjpe.client.TJPEScraper.cposg">cposg</a></li>
+  <li><a href="#juscraper.courts.tjpe.client.TJPEScraper.set_download_path" id="toc-juscraper.courts.tjpe.client.TJPEScraper.set_download_path" class="nav-link" data-scroll-target="#juscraper.courts.tjpe.client.TJPEScraper.set_download_path">set_download_path</a></li>
   </ul></li>
   </ul></li>
   </ul>
@@ -179,10 +181,32 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>courts.tjpe.client.TJPEScraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>courts.tjpe.client.TJPEScraper(</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    sleep_time<span class="op">=</span><span class="fl">1.0</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    max_renovacoes_falhas_seguidas<span class="op">=</span><span class="dv">2</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    download_path<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    max_renovacoes_falhas_seguidas<span class="op">=</span><span class="dv">2</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador do Tribunal de Justiça de Pernambuco.</p>
+<section id="attributes" class="level2">
+<h2 class="anchored" data-anchor-id="attributes">Attributes</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="#juscraper.courts.tjpe.client.TJPEScraper.download_path">download_path</a></td>
+<td>Pasta das peças do <code>cpopg</code> quando <code>diretorio</code> é omitido, criada no primeiro uso se não foi dada.</td>
+</tr>
+<tr class="even">
+<td><a href="#juscraper.courts.tjpe.client.TJPEScraper.sleep_time">sleep_time</a></td>
+<td>Pausa entre requisições, em segundos, no <code>cjsg</code> e no <code>cpopg</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -220,6 +244,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><a href="#juscraper.courts.tjpe.client.TJPEScraper.cposg">cposg</a></td>
 <td>Consulta processual de segundo grau: não implementada para o TJPE.</td>
+</tr>
+<tr class="even">
+<td><a href="#juscraper.courts.tjpe.client.TJPEScraper.set_download_path">set_download_path</a></td>
+<td>Define a pasta das peças do <code>cpopg</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -518,7 +546,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>diretorio</td>
 <td><code>str</code> | None</td>
-<td>Onde gravar as peças, em <code>&lt;diretorio&gt;/&lt;cnj&gt;/&lt;id&gt;.html</code>. Default <code>None</code> (diretório temporário). Só tem efeito com <code>download_pecas=True</code>.</td>
+<td>Onde gravar as peças, em <code>&lt;diretorio&gt;/&lt;cnj&gt;/&lt;id&gt;.html</code>. Default <code>None</code>: usa o <code>download_path</code> do construtor ou, sem ele, um diretório temporário. Só tem efeito com <code>download_pecas=True</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -768,6 +796,38 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
+</section>
+</section>
+<section id="juscraper.courts.tjpe.client.TJPEScraper.set_download_path" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.tjpe.client.TJPEScraper.set_download_path">set_download_path</h3>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>courts.tjpe.client.TJPEScraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Define a pasta das peças do <code>cpopg</code>.</p>
+<section id="parameters-5" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>path</td>
+<td><code>str</code> | None</td>
+<td>Pasta onde o <code>cpopg</code> grava as peças quando <code>diretorio</code> é omitido; com <code>None</code>, uma pasta temporária é criada no primeiro uso.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="exemplo-3" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-3">Exemplo</h4>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjpe <span class="op">=</span> jus.scraper(<span class="st">"tjpe"</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjpe.set_download_path(<span class="st">"dados/tjpe"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 
 
 </section>
