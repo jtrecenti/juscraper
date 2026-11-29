@@ -3,7 +3,7 @@ import difflib
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta
 from numbers import Integral
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import pandas as pd
 from pydantic import BaseModel, ValidationError
@@ -74,7 +74,7 @@ def pop_normalize_aliases(kwargs: dict, *, include_canonical: bool = False) -> N
             kwargs.pop(key, None)
 
 
-def normalize_paginas(paginas) -> list | range | None:
+def normalize_paginas(paginas: object) -> list | range | None:
     """Normaliza ``paginas`` para ``None``, ``list`` ou ``range``.
 
     ``None`` (todas as páginas), ``list`` e ``range`` passam direto; um inteiro
@@ -92,7 +92,7 @@ def normalize_paginas(paginas) -> list | range | None:
     return range(1, int(paginas) + 1)
 
 
-def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
+def normalize_pesquisa(pesquisa: str | None = None, **kwargs: Any) -> str:
     """Normalize the search-term parameter.
 
     Canonical name is ``pesquisa``.  ``query`` and ``termo`` are accepted
@@ -182,7 +182,7 @@ def _materialize_normalized_dates(
     return result
 
 
-def normalize_datas(**kwargs) -> dict[str, Any]:
+def normalize_datas(**kwargs: Any) -> dict[str, Any]:
     """Normalize date parameters to canonical names.
 
     Canonical names:
@@ -306,14 +306,14 @@ def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
 
 
 def validate_intervalo_datas(
-    data_inicio,
-    data_fim,
+    data_inicio: object,
+    data_fim: object,
     *,
     max_dias: int | None = 366,
     max_anos: int | None = None,
-    formato="%d/%m/%Y",
-    rotulo="data",
-    origem="O eSAJ",
+    formato: str = "%d/%m/%Y",
+    rotulo: str = "data",
+    origem: str = "O eSAJ",
 ) -> None:
     """Validate a date interval before firing an HTTP request.
 
@@ -355,13 +355,13 @@ def validate_intervalo_datas(
     # tipos nao-suportados (ex.: int) e o strptime levanta TypeError em vez
     # de ValueError. Mensagem amigavel unica vale para ambos.
     try:
-        dt_inicio = datetime.strptime(data_inicio, formato)
+        dt_inicio = datetime.strptime(cast(str, data_inicio), formato)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"'{rotulo}_inicio' inválida: {data_inicio!r}. Formato esperado: {formato}."
         ) from exc
     try:
-        dt_fim = datetime.strptime(data_fim, formato)
+        dt_fim = datetime.strptime(cast(str, data_fim), formato)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"'{rotulo}_fim' inválida: {data_fim!r}. Formato esperado: {formato}."
@@ -533,7 +533,7 @@ def run_chunked_search(
     dedup_key: str,
     max_dias: int = 366,
     max_anos: int | None = None,
-    paginas=None,
+    paginas: object = None,
     rotulo: str = "data_julgamento",
     origem: str = "O servidor",
     formato: str = "%d/%m/%Y",
@@ -725,18 +725,18 @@ def apply_input_pipeline_search(
     method_name: str,
     *,
     pesquisa: str | None,
-    paginas,
+    paginas: object,
     kwargs: dict,
-    data_julgamento_inicio=None,
-    data_julgamento_fim=None,
-    data_publicacao_inicio=None,
-    data_publicacao_fim=None,
+    data_julgamento_inicio: object = None,
+    data_julgamento_fim: object = None,
+    data_publicacao_inicio: object = None,
+    data_publicacao_fim: object = None,
     max_dias: int | None = None,
     max_anos: int | None = None,
     origem_mensagem: str | None = None,
     consume_pesquisa_aliases: bool = False,
     nullable_pesquisa: bool = False,
-    **canonical_filters,
+    **canonical_filters: Any,
 ) -> _Modelo:
     """Run the canonical input-validation pipeline for search endpoints (cjsg/cjpg).
 
@@ -811,13 +811,16 @@ def apply_input_pipeline_search(
         kwargs: The caller's local ``kwargs`` dict. Mutated in place: nominal
             dates are merged in, consumed aliases are popped, and what remains
             is forwarded to the schema.
-        data_julgamento_inicio, data_julgamento_fim, data_publicacao_inicio, data_publicacao_fim: Nominal date arguments
-            from the public method signature. Each accepts ``str`` in any of
-            the four supported formats (``DD/MM/AAAA``, ``DD-MM-AAAA``,
-            ``AAAA-MM-DD``, ``AAAA/MM/DD``), :class:`datetime.date`,
-            :class:`datetime.datetime`, or ``None``. Non-``None`` values are
-            merged into ``kwargs`` before normalization; a key present both
-            here and in ``kwargs`` raises :class:`ValueError` (collision).
+        data_julgamento_inicio: Nominal date argument from the public method
+            signature. Accepts ``str`` in any of the four supported formats
+            (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``),
+            :class:`datetime.date`, :class:`datetime.datetime`, or ``None``.
+            A non-``None`` value is merged into ``kwargs`` before
+            normalization; a key present both here and in ``kwargs`` raises
+            :class:`ValueError` (collision).
+        data_julgamento_fim: Como ``data_julgamento_inicio``.
+        data_publicacao_inicio: Como ``data_julgamento_inicio``.
+        data_publicacao_fim: Como ``data_julgamento_inicio``.
         max_dias: Window cap for date intervals, in days. ``None`` (default) disables the cap —
             used by tribunals whose backend has no documented limit (refs #128).
         max_anos: Teto em anos de calendário, repassado a :func:`validate_intervalo_datas` (eSAJ: ``1``).
