@@ -10,7 +10,6 @@ resultado e devolve um ``pandas.DataFrame``.
 from __future__ import annotations
 
 import logging
-import math
 from collections.abc import Mapping
 from typing import Any, ClassVar, cast
 
@@ -208,9 +207,9 @@ class ComunicaCNJScraper(HTTPScraper):
             return total_paginas
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
-        # Se ela passa do teto, o salto até ela dá HTTP 500, e o total é lido na 1.
-        ultima_no_teto = math.ceil(_TETO.resultados / inp.itens_por_pagina)
-        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > ultima_no_teto
+        # Se ela passa do teto (ver ``_TETO``), o total é lido na 1, que não entra no resultado: ela
+        # só separa a contagem no teto, que avisa, da busca menor, cujas pedidas só vão para o log.
+        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > _TETO.ultima_pagina(inp.itens_por_pagina)
         respostas = baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,

@@ -602,8 +602,9 @@ class FalcaoScraper(HTTPScraper):
 
     @staticmethod
     def _avisar_teto(inp: InputListarDecisoesFalcao, total: int, total_paginas: int) -> None:
-        teto = ContagemComTeto("Falcao", _MAX_RESULTADOS, "data_juntada")
-        avisar_contagem_no_teto(teto, inp.paginas_normalizadas, total, total_paginas)
+        # Montado na chamada, e não no módulo: os testes reduzem ``_MAX_RESULTADOS`` para não pedir mil páginas.
+        contagem = ContagemComTeto("Falcao", _MAX_RESULTADOS, "data_juntada")
+        avisar_contagem_no_teto(contagem, inp.paginas_normalizadas, total, total_paginas)
 
     @staticmethod
     def _total_da_resposta(dados: dict, tamanho_pagina: int) -> tuple[int, int]:

@@ -44,17 +44,23 @@ class ContagemComTeto(NamedTuple):
 
     Attributes:
         tribunal: Sigla, que abre a mensagem.
-        resultados: Onde a contagem para.
-        filtro_de_data: Prefixo do par de filtros de data que divide a busca
+        teto: Onde a contagem para, em resultados.
+        rotulo: Prefixo do par de filtros de data que divide a busca
             (``"data_juntada"``: ``data_juntada_inicio``/``data_juntada_fim``).
     """
 
     tribunal: str
-    resultados: int
-    filtro_de_data: str
+    teto: int
+    rotulo: str
+
+    def ultima_pagina(self, por_pagina: int) -> int:
+        """A última página dentro do teto, com ``por_pagina`` resultados por página."""
+        return math.ceil(self.teto / por_pagina)
 
 
-def avisar_contagem_no_teto(teto: ContagemComTeto, paginas: Paginas | None, n_resultados: int, n_pags: int) -> None:
+def avisar_contagem_no_teto(
+    contagem: ContagemComTeto, paginas: Paginas | None, n_resultados: int, n_pags: int
+) -> None:
     """``UserWarning`` quando a contagem está no teto e a coleta pode parar antes do fim da busca.
 
     ``n_pags`` é a última página dentro do teto. O aviso sai com
@@ -65,12 +71,12 @@ def avisar_contagem_no_teto(teto: ContagemComTeto, paginas: Paginas | None, n_re
     Avisos:
         ``UserWarning``: com ``n_resultados`` no teto, nos casos acima.
     """
-    if n_resultados < teto.resultados or (paginas is not None and maior_pagina(paginas) <= n_pags):
+    if n_resultados < contagem.teto or (paginas is not None and maior_pagina(paginas) <= n_pags):
         return
     avisar(
-        f"{teto.tribunal}: a contagem parou no teto de {teto.resultados} resultados, e o portal não informa o "
+        f"{contagem.tribunal}: a contagem parou no teto de {contagem.teto} resultados, e o portal não informa o "
         f"total real; a coleta para na página {n_pags}, e o resultado pode estar incompleto. Divida a busca em "
-        f"janelas de {teto.filtro_de_data}_inicio/{teto.filtro_de_data}_fim."
+        f"janelas de {contagem.rotulo}_inicio/{contagem.rotulo}_fim."
     )
 
 
