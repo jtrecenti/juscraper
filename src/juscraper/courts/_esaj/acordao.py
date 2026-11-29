@@ -34,11 +34,11 @@ acórdão seguinte do mesmo processo (embargos) vem depois deste.
 
 from __future__ import annotations
 
-import itertools
 import logging
 import math
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from functools import partial
@@ -47,7 +47,7 @@ from typing import ClassVar
 
 import pandas as pd
 import requests
-from bs4 import BeautifulSoup, Tag
+from bs4 import Tag
 
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
@@ -61,18 +61,15 @@ from ...core.failures import (
 from ...core.lote import DownloadEmLote, baixar_em_lote
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
-from ...utils.pagination import PaginaEsperada, exigir_pagina
 from ...utils.params import coerce_brazilian_date
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_documento
-from .processo import pagina_de_movimentacoes, pagina_do_processo, parse_cd_processo
+from .processo import linhas_movimentacao, paginas_movimentacoes, processos_da_busca
 
 logger = logging.getLogger("juscraper._esaj.acordao")
 
 COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
 """Coluna que os downloads de acórdão em lote acrescentam, nas duas rotas (movimentação e ``cd_acordao``)."""
-
-_SEM_INFORMACOES = "Não existem informações disponíveis"
 
 
 class AcordaoIndisponivelError(_RecriaSemInit):
@@ -154,55 +151,6 @@ class Movimentacao:
     ordem: int
 
 
-def parse_codigos_processo(html: str, processo: str) -> list[str] | None:
-    """Códigos (``cdProcesso``) da resposta do ``search.do``.
-
-    Returns:
-        A lista de códigos quando a resposta é o modal de incidentes, caso em
-            que cada código precisa do próprio ``show.do``; ``None`` nos demais
-            casos, em que a resposta deve ser a página do único processo. A
-            listagem de processos (``#listagemDeProcessos``) não apareceu na busca
-            por número nas sondas e cai em :class:`RespostaInesperadaError`.
-
-    Raises:
-        ProcessoNaoEncontradoError: Quando a consulta diz que não há informações.
-        ValueError: Código impróprio para URL e nome de arquivo (ver
-            :func:`~juscraper.utils.safe_path_component`).
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    if busca_sem_informacoes(soup):
-        raise ProcessoNaoEncontradoError(
-            processo,
-            "a consulta de 2º grau não o encontra. O número pode não existir no "
-            "tribunal, ou o processo está em segredo de justiça, que o eSAJ não "
-            "mostra na consulta pública.",
-        )
-    if soup.select_one("#modalIncidentes") is None:
-        return None
-    return [
-        safe_path_component(entrada["value"], field="processo.codigo")
-        for entrada in soup.select("input#processoSelecionado")
-    ]
-
-
-def busca_sem_informacoes(soup: BeautifulSoup) -> bool:
-    """``True`` quando a busca do eSAJ responde "Não existem informações disponíveis"."""
-    mensagem = soup.select_one("#mensagemRetorno")
-    return mensagem is not None and _SEM_INFORMACOES in mensagem.get_text()
-
-
-def _linhas_movimentacao(html: str) -> list[Tag]:
-    """Linhas de movimentação da página do processo ou do fragmento AJAX.
-
-    A página do processo do TJAC repete as últimas movimentações em
-    ``#tabelaUltimasMovimentacoes``; só ``#tabelaTodasMovimentacoes`` entra.
-    O fragmento do ``carregarMovimentacoesAjax.do`` não tem nenhuma das duas.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    raiz = soup.select_one("#tabelaTodasMovimentacoes") or soup
-    return list(raiz.select("tr.movimentacaoProcesso"))
-
-
 def _data_da_linha(linha: Tag) -> date:
     celula = linha.select_one("td.dataMovimentacaoProcesso") or linha.find("td")
     if celula is None:
@@ -212,13 +160,13 @@ def _data_da_linha(linha: Tag) -> date:
 
 def parse_datas(html: str) -> list[date]:
     """Datas de todas as movimentações, com ou sem documento, na ordem da página."""
-    return [_data_da_linha(linha) for linha in _linhas_movimentacao(html)]
+    return [_data_da_linha(linha) for linha in linhas_movimentacao(html)]
 
 
 def parse_movimentacoes(html: str, cd_processo: str, *, inicio: int = 0) -> list[Movimentacao]:
     """Movimentações com documento; ``inicio`` desloca ``ordem`` nas páginas seguintes."""
     movimentacoes = []
-    for ordem, linha in enumerate(_linhas_movimentacao(html), start=inicio):
+    for ordem, linha in enumerate(linhas_movimentacao(html), start=inicio):
         # O TJSP põe o mesmo link no ícone e na descrição; a descrição basta.
         link = linha.select_one("td.descricaoMovimentacaoProcesso a.linkMovVincProc")
         if link is None:
@@ -235,70 +183,18 @@ def parse_movimentacoes(html: str, cd_processo: str, *, inicio: int = 0) -> list
     return movimentacoes
 
 
-def parse_cursor(html: str) -> str | None:
-    """Cursor da próxima página de movimentações do TJSP, ou ``None`` na última.
-
-    A primeira página traz o cursor no link "Mais"; as seguintes, numa linha
-    oculta ``#metaPaginaMovimentacoes`` que diz se há mais páginas.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    meta = soup.select_one("#metaPaginaMovimentacoes")
-    if meta is not None:
-        if meta.get("data-tem-mais-paginas") != "true":
-            return None
-        return str(meta.get("data-cursor") or "") or None
-    link = soup.select_one("#linkMaisRecolherMovimentacoes")
-    return str(link.get("data-cursor") or "") or None if link is not None else None
-
-
-def _exigir_pagina(html: str, esperada: PaginaEsperada, cnj: str, url: str | None = None) -> str:
-    """:func:`exigir_pagina` com o erro do acórdão por processo, :class:`RespostaInesperadaError`.
+@contextmanager
+def _resposta_inesperada(cnj: str) -> Iterator[None]:
+    """Troca o ``PaginaInesperadaError`` pelo erro do acórdão por processo, :class:`RespostaInesperadaError`.
 
     É o erro que :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`
     documenta para a página fora do formato conhecido, ao lado dos outros
     :class:`AcordaoIndisponivelError`.
     """
     try:
-        return exigir_pagina(html, esperada, url=url)
+        yield
     except PaginaInesperadaError as erro:
         raise RespostaInesperadaError(cnj, str(erro)) from erro
-
-
-def paginas_movimentacoes(
-    get: Callable[..., requests.Response], url: str, cnj: str, cd_processo: str, *, tribunal: str
-) -> Iterator[str]:
-    """Cada página do ``carregarMovimentacoesAjax.do`` do TJSP, da mais nova à mais antiga.
-
-    Segue o cursor até a última página. Quem só precisa do começo da lista
-    para de iterar. Cada página é conferida antes de sair
-    (:func:`~juscraper.courts._esaj.processo.pagina_de_movimentacoes`); a
-    resposta de outro tipo (erro, sessão perdida, página do processo) levanta
-    :class:`RespostaInesperadaError`. Página sem linhas
-    que anuncia outra, ou cursor repetido, também levantam: seguir o cursor
-    não avançaria.
-    """
-    cursor: str | None = None
-    vistos: set[str] = set()
-    etapa = f"carregarMovimentacoesAjax.do do cdProcesso {cd_processo}"
-    for numero in itertools.count(1):
-        params = {"cdProcesso": cd_processo, **({"cursor": cursor} if cursor else {})}
-        resposta = get(url, params=params)
-        html = _exigir_pagina(
-            resposta.text, pagina_de_movimentacoes(tribunal, etapa, numero), cnj, url=resposta.url
-        )
-        yield html
-        cursor = parse_cursor(html)
-        if cursor is None:
-            return
-        sem_linhas = not _linhas_movimentacao(html)
-        if sem_linhas or cursor in vistos:
-            problema = "veio sem movimentações e com" if sem_linhas else "repetiu o"
-            raise RespostaInesperadaError(
-                cnj,
-                f"{etapa} {problema} cursor {cursor!r}; "
-                "a paginação não avançaria.",
-            )
-        vistos.add(cursor)
 
 
 def _data_br(texto: str) -> date:
@@ -510,47 +406,25 @@ class EsajAcordaoScraper(EsajSearchScraper):
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:
-        """``(cdProcesso, html da página)`` de cada processo que a busca devolve."""
-        digitos = clean_cnj(cnj)
-        resposta = self._get_espacado(
-            f"{self.BASE_URL}{self.CPOSG_PATH}search.do",
-            params={
-                "conversationId": "",
-                "paginaConsulta": "1",
-                "localPesquisa.cdLocal": "-1",
-                "cbPesquisa": "NUMPROC",
-                "tipoNuProcesso": "UNIFICADO",
-                "numeroDigitoAnoUnificado": cnj[:15],
-                "foroNumeroUnificado": digitos[-4:],
-                "dePesquisaNuUnificado": cnj,
-                "dePesquisa": "",
-                "uuidCaptcha": "",
-                "pbEnviar": "Pesquisar",
-            },
-        )
-        codigos = parse_codigos_processo(resposta.text, cnj)
-        if codigos is not None:
-            return [(cd, self._abrir_incidente(cnj, cd)) for cd in codigos]
-        html = _exigir_pagina(
-            resposta.text, pagina_do_processo(self.tribunal_name, "cposg search.do"), cnj, url=resposta.url
-        )
-        cd_processo = parse_cd_processo(html)
-        if cd_processo is None:
-            raise RespostaInesperadaError(cnj, "a página do processo que a busca do cposg abriu não traz o cdProcesso.")
-        return [(cd_processo, html)]
-
-    def _abrir_incidente(self, cnj: str, cd_processo: str) -> str:
-        """HTML do ``show.do`` de um incidente do modal, conferido como a página desse processo.
+        """``(cdProcesso, html da página)`` de cada processo que a busca devolve, conferidos.
 
         Raises:
-            RespostaInesperadaError: A resposta não é a página desse processo
-                (página de erro com HTTP 200, formulário de busca, outro
-                processo): lida, daria um incidente sem movimentações.
+            ProcessoNaoEncontradoError: Quando a consulta diz que não há informações.
+            RespostaInesperadaError: Busca ou ``show.do`` fora do formato
+                (:func:`~juscraper.courts._esaj.processo.processos_da_busca`).
         """
-        url = f"{self.BASE_URL}{self.CPOSG_PATH}show.do"
-        resposta = self._get_espacado(url, params={"processo.codigo": cd_processo})
-        esperada = pagina_do_processo(self.tribunal_name, "cposg show.do", cd_processo)
-        return _exigir_pagina(resposta.text, esperada, cnj, url=resposta.url)
+        with _resposta_inesperada(cnj):
+            paginas = processos_da_busca(
+                self._get_espacado, f"{self.BASE_URL}{self.CPOSG_PATH}", cnj, self.tribunal_name
+            )
+        if paginas is None:
+            raise ProcessoNaoEncontradoError(
+                cnj,
+                "a consulta de 2º grau não o encontra. O número pode não existir no "
+                "tribunal, ou o processo está em segredo de justiça, que o eSAJ não "
+                "mostra na consulta pública.",
+            )
+        return paginas
 
     def _carregar_movimentacoes(
         self, cnj: str, cd_processo: str, html_processo: str, desde: date
@@ -567,12 +441,13 @@ class EsajAcordaoScraper(EsajSearchScraper):
         movimentacoes: list[Movimentacao] = []
         linhas = 0
         url = f"{self.BASE_URL}{self.CPOSG_PATH}carregarMovimentacoesAjax.do"
-        for html in paginas_movimentacoes(self._get_espacado, url, cnj, cd_processo, tribunal=self.tribunal_name):
-            movimentacoes += parse_movimentacoes(html, cd_processo, inicio=linhas)
-            datas = parse_datas(html)
-            linhas += len(datas)
-            if datas and min(datas) < desde:
-                break
+        with _resposta_inesperada(cnj):
+            for html in paginas_movimentacoes(self._get_espacado, url, cd_processo, self.tribunal_name):
+                movimentacoes += parse_movimentacoes(html, cd_processo, inicio=linhas)
+                datas = parse_datas(html)
+                linhas += len(datas)
+                if datas and min(datas) < desde:
+                    break
         return movimentacoes
 
     def _parametros_do_acordao(self, cnj: str, mov: Movimentacao) -> str | None:
