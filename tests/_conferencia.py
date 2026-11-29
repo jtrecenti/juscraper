@@ -117,6 +117,19 @@ def sem_chave(*caminho: str | int) -> Callable[[Any], Any]:
     return mutar
 
 
+def lista_vazia(*caminho: str | int) -> Callable[[Any], Any]:
+    """Mutação que esvazia a lista de itens no fim do ``caminho`` do JSON, mantendo a contagem."""
+
+    def mutar(dados: Any) -> Any:
+        alvo = dados
+        for passo in caminho[:-1]:
+            alvo = alvo[passo]
+        alvo[caminho[-1]] = []
+        return dados
+
+    return mutar
+
+
 def casos_json(
     sigla: str, resposta: RespostaJson, baixar: Callable[..., object]
 ) -> tuple[CasoDeConferencia, CasoDeConferencia]:
