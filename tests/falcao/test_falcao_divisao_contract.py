@@ -230,7 +230,8 @@ def test_precedentes_nao_divide(falcao):
     """``precedentes`` não tem data de juntada."""
     _registrar(_metades())
     with pytest.warns(UserWarning, match="teto de 20 resultados"):
-        falcao.listar_decisoes("dano moral", **_JANELA, colecao="precedentes")
+        # Com a ordem explícita: sem ela, ``precedentes`` segue na relevância, que avisaria.
+        falcao.listar_decisoes("dano moral", **_JANELA, colecao="precedentes", ordenacao="menos_recente")
     assert {(c["dataInicio"], c["dataFim"]) for c in map(_consulta, urls_enviadas())} == {(_INICIO, _FIM)}
 
 

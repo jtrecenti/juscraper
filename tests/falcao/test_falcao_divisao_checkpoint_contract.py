@@ -82,11 +82,8 @@ def test_checkpoint_divide_a_busca_no_teto_e_baixa_inteira(falcao, tmp_path):
 
     assert len(df) == 20
     assert df["idDocumentoAcordao"].is_unique
-    # A página 1 da busca diz que ela passa do teto; a divisão começa pela janela da busca inteira.
-    assert _pedidas() == [
-        (_INICIO, _FIM, 1), (_INICIO, _FIM, 1),
-        (*_RECENTE, 1), (*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2),
-    ]
+    # A página 1 da busca diz que ela passa do teto e é a da primeira janela: não é pedida de novo.
+    assert _pedidas() == [(_INICIO, _FIM, 1), (*_RECENTE, 1), (*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]
     assert sorted(p.name for p in checkpoint.iterdir()) == [
         *(f"acordaos_{n:04d}.json" for n in range(1, 5)), "manifest.json",
     ]
@@ -95,8 +92,8 @@ def test_checkpoint_divide_a_busca_no_teto_e_baixa_inteira(falcao, tmp_path):
 
 @responses.activate
 @pytest.mark.parametrize(("bloqueada", "na_retomada"), [
-    (4, [(*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]),  # no meio da janela mais recente
-    (5, [(*_ANTIGA, 1), (*_ANTIGA, 2)]),  # entre as janelas
+    (3, [(*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]),  # no meio da janela mais recente
+    (4, [(*_ANTIGA, 1), (*_ANTIGA, 2)]),  # entre as janelas
 ])
 def test_retomada_da_divisao_requisita_so_o_que_falta(falcao, tmp_path, bloqueada, na_retomada):
     checkpoint = tmp_path / "coleta"
@@ -181,7 +178,7 @@ def test_pagina_reprovada_na_divisao_e_requisitada_de_novo_na_retomada(falcao, t
     _registrar(_metades(), data_fora="2023-12-31")
     with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(RespostaInesperadaDaDivisaoError):
         falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, **_JANELA)
-    assert not (checkpoint / "janelas" / "_".join(_RECENTE) / "acordaos_0001.json").exists()
+    assert not (checkpoint / "janelas" / "_".join(_RECENTE)).exists()
 
     responses.reset()
     _registrar(_metades())
@@ -189,6 +186,48 @@ def test_pagina_reprovada_na_divisao_e_requisitada_de_novo_na_retomada(falcao, t
         falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
 
     assert _pedidas() == [(*_RECENTE, 1), (*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]
+
+
+@responses.activate
+def test_janela_com_contagem_desatualizada_e_baixada_de_novo(falcao, tmp_path):
+    """A página 1 lida do disco traz a contagem de outra sessão; se o índice mudou, a janela inteira recomeça."""
+    checkpoint = tmp_path / "coleta"
+    _bloquear_na(_registrar(_metades()), 3)  # recebe a página 1 da janela mais recente, com 10 documentos
+    with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(ColetaParcialError):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, **_JANELA)
+
+    encolhida = {**_metades(), _RECENTE: 5}  # a página 2 da janela vem vazia, dentro da contagem antiga
+    responses.reset()
+    _registrar(encolhida)
+    with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(ColetaParcialError, match="parou na janela"):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
+    assert not (checkpoint / "janelas" / "_".join(_RECENTE)).exists()
+
+    responses.reset()
+    _registrar(encolhida)
+    with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.warns(UserWarning, match="somaram 15"):
+        df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
+
+    assert _pedidas() == [(*_RECENTE, 1), (*_ANTIGA, 1), (*_ANTIGA, 2)]
+    assert len(df) == 15
+
+
+@responses.activate
+def test_checkpoint_com_paginas_de_coleta_sem_divisao_segue_sem_dividir(falcao, tmp_path):
+    """Dividir apagaria as páginas já gravadas e a cota gasta nelas."""
+    checkpoint = tmp_path / "coleta"
+    _bloquear_na(_registrar(_metades()), 3)
+    with pytest.warns(UserWarning, match="teto de 20 resultados"), pytest.raises(requests.HTTPError):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, auto_chunk=False, **_JANELA)
+
+    responses.reset()
+    _registrar(_metades())
+    with pytest.warns(UserWarning, match="teto de 20 resultados"):
+        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, **_JANELA)
+
+    assert _pedidas() == [(_INICIO, _FIM, 3), (_INICIO, _FIM, 4)]
+    assert sorted(p.name for p in checkpoint.glob("acordaos_*.json")) == [f"acordaos_{n:04d}.json" for n in range(1, 5)]
+    assert "divisao" not in _manifesto(checkpoint)
 
 
 @responses.activate

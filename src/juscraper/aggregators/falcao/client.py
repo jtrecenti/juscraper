@@ -198,7 +198,8 @@ class FalcaoScraper(HTTPScraper):
           janelas; antes disso, ``listar_decisoes_parse`` no checkpoint lê
           as janelas com esses repetidos. O checkpoint dividido só retoma
           com ``paginas=None`` e ``auto_chunk=True`` (``ValueError`` antes
-          de requisitar).
+          de requisitar), e o que já tem páginas de uma coleta sem divisão
+          (``auto_chunk=False``) segue sem dividir, até o teto.
 
         Args:
             pesquisa: Termo de busca livre (parâmetro ``texto``).
@@ -496,12 +497,17 @@ class FalcaoScraper(HTTPScraper):
         A primeira sessão decide a divisão pela contagem e fixa no manifesto o
         fim das janelas (``data_juntada_fim`` ou a data de hoje), fora da
         identidade da busca. A retomada de uma busca dividida segue a divisão,
-        sem requisitar de novo a busca inteira.
+        sem requisitar de novo a busca inteira. O checkpoint que já tem páginas
+        de uma coleta sem divisão (``auto_chunk=False`` numa sessão anterior)
+        não é dividido: segue até o teto e avisa.
         """
         if checkpoint.divisao is None:
-            if not self._coletar(inp, checkpoint.diretorio, checkpoint, dividir=dividir):
+            # O checkpoint com páginas de uma coleta sem divisão segue sem ela: dividir apagaria essas páginas.
+            if not self._coletar(inp, checkpoint.diretorio, checkpoint, dividir=dividir and not checkpoint.gravadas):
                 return
-            checkpoint.dividir(inp.data_juntada_fim or _hoje().isoformat())
+            # Com o fim pedido, a busca é a primeira janela da divisão, e a página 1 já gravada é a dela.
+            inicio = (inp.data_juntada_inicio or DATA_INICIO_PISO) if inp.data_juntada_fim else None
+            checkpoint.dividir(inp.data_juntada_fim or _hoje().isoformat(), inicio_da_busca=inicio)
         if not checkpoint.divisao_concluida:
             self._coletar_dividindo(inp, checkpoint.diretorio, checkpoint)
         checkpoint.concluir_divisao()
@@ -840,26 +846,35 @@ class _BuscaNoCheckpoint:
         self._checkpoint = checkpoint
         self._sleep_time = sleep_time
         self._intervalo = IntervaloEntrePedidos()
-        # A página gravada pela última chamada; ``None`` quando ela veio do disco ou falhou antes de gravar.
-        self._ultima: Path | None = None
+        # ``_coletar`` pode ter acabado de requisitar a página 1 da busca: a primeira requisição daqui espera.
+        with self._intervalo.pedido(0):
+            pass
+        # A pasta da janela da página que a última chamada devolveu; ``None`` se a chamada falhou.
+        self._janela_devolvida: Path | None = None
 
     def __call__(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
         # ``inicio`` só é ``None`` na busca sem data inicial, que envia o piso; o fim é o do manifesto.
         chave = (inicio or DATA_INICIO_PISO, cast(str, fim), pagina)
-        self._ultima = None
-        guardada = self._checkpoint.pagina_da_janela(*chave)
-        if guardada is not None:
-            return guardada
-        with self._intervalo.pedido(self._sleep_time):
-            dados = self._requisitar(_janela(self._inp, inicio, fim), pagina)
-        self._ultima = self._checkpoint.gravar_na_janela(*chave, dados)
+        self._janela_devolvida = None
+        dados = self._checkpoint.pagina_da_janela(*chave)
+        if dados is None:
+            with self._intervalo.pedido(self._sleep_time):
+                dados = self._requisitar(_janela(self._inp, inicio, fim), pagina)
+            self._checkpoint.gravar_na_janela(*chave, dados)
+        self._janela_devolvida = self._checkpoint.pasta_da_janela(*chave[:2])
         return dados
 
     def descartar_reprovada(self, erro: Exception) -> None:
-        """Apaga a página gravada que a conferência da divisão reprovou: a retomada a requisita de novo."""
+        """Apaga a janela cuja página a conferência da divisão reprovou: a retomada a baixa de novo.
+
+        A conferência segue a contagem da página 1 da janela, que pode ter
+        vindo do disco, de outra sessão: se o índice mudou, só apagar a página
+        reprovada faria toda retomada falhar nela de novo.
+        """
         causa = erro.__cause__ if isinstance(erro, ColetaParcialError) else erro
-        if self._ultima is not None and isinstance(causa, (PaginaInesperadaError, RespostaInesperadaDaDivisaoError)):
-            self._ultima.unlink(missing_ok=True)
+        reprovada = isinstance(causa, (PaginaInesperadaError, RespostaInesperadaDaDivisaoError))
+        if reprovada and self._janela_devolvida is not None:
+            shutil.rmtree(self._janela_devolvida, ignore_errors=True)
 
 
 def _janela(inp: InputListarDecisoesFalcao, inicio: str | None, fim: str | None) -> InputListarDecisoesFalcao:

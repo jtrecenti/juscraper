@@ -162,14 +162,21 @@ class Checkpoint:
     def _gravar(self) -> None:
         _gravar_manifesto(self.diretorio, self.identidade, self.total, self.divisao)
 
-    def dividir(self, fim: str) -> None:
-        """Registra que a busca será dividida por data até ``fim`` e apaga as páginas da raiz.
+    def dividir(self, fim: str, inicio_da_busca: str | None = None) -> None:
+        """Registra que a busca será dividida por data até ``fim`` e tira as páginas da raiz.
 
         O fim fica no manifesto, e não na identidade da busca: a retomada em
-        outro dia refaz as mesmas janelas.
+        outro dia refaz as mesmas janelas. Com ``inicio_da_busca``, a busca já
+        terminava em ``fim``, e a página 1 gravada na raiz é a da primeira
+        janela da divisão: vai para a pasta dela, sem nova requisição.
         """
         self.divisao = {"fim": fim, "concluida": False}
         self._gravar()
+        primeira = self.diretorio / f"{self.colecao}_0001.json"
+        if inicio_da_busca is not None and primeira.exists():
+            arquivo = self._arquivo_da_janela(inicio_da_busca, fim, 1)
+            arquivo.parent.mkdir(parents=True, exist_ok=True)
+            primeira.replace(arquivo)
         for arquivo in self.diretorio.glob(f"{self.colecao}_*.json"):
             arquivo.unlink()
         self.gravadas = set()
@@ -182,8 +189,12 @@ class Checkpoint:
         # Depois do manifesto: a queda entre os dois passos deixa a pasta, e a retomada completa a remoção.
         shutil.rmtree(self.diretorio / JANELAS, ignore_errors=True)
 
+    def pasta_da_janela(self, inicio: str, fim: str) -> Path:
+        """A pasta das páginas da janela de ``inicio`` a ``fim`` (``AAAA-MM-DD``)."""
+        return self.diretorio / JANELAS / f"{inicio}_{fim}"
+
     def _arquivo_da_janela(self, inicio: str, fim: str, pagina: int) -> Path:
-        return self.diretorio / JANELAS / f"{inicio}_{fim}" / f"{self.colecao}_{pagina:04d}.json"
+        return self.pasta_da_janela(inicio, fim) / f"{self.colecao}_{pagina:04d}.json"
 
     def pagina_da_janela(self, inicio: str, fim: str, pagina: int) -> dict | None:
         """A página da janela recebida numa sessão anterior, ou ``None`` se falta ou não foi concluída."""

@@ -560,7 +560,9 @@ What to expect from a split search:
   `resume=True` reads them from disk and requests only the missing ones.
   When the split ends, the pages, without the repetitions across windows,
   move to the checkpoint root. A split checkpoint resumes only with
-  `paginas=None` and `auto_chunk=True`.
+  `paginas=None` and `auto_chunk=True`, and a checkpoint that already holds
+  pages of an unsplit collection (`auto_chunk=False`) is not split, so those
+  pages are kept.
 
 With `auto_chunk=False`, `paginas=None` downloads the pages up to the cap
 and emits a `UserWarning`. An explicit `paginas` never splits: page numbers
