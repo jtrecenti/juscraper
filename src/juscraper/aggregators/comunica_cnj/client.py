@@ -11,27 +11,42 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...core.avisos import avisar
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import PaginaEsperada, baixar_paginas_pedidas, exigir_pagina, resolve_total_pages
+from ...utils.pagination import (
+    PaginaEsperada,
+    Paginas,
+    RespostaJson,
+    baixar_paginas_pedidas,
+    exigir_pagina,
+    maior_pagina,
+)
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs, to_iso_date, validate_intervalo_datas
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
-from .parse import contar_itens, eh_lista_de_comunicacoes, ids_das_comunicacoes, parse_count, parse_items
+from .parse import ler_resposta, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ
 
 logger = logging.getLogger(__name__)
 
+# A API para o ``count`` em 10000 (medido em 28/11/2026): acima disso, o total
+# real não é informado, e a busca para na página que fecha os 10000.
+_MAX_RESULTADOS = 10000
+
+# Onde a resposta decodificada por ``ler_resposta`` traz a contagem, as comunicações e o ``id`` de cada uma.
+_RESPOSTA = RespostaJson(("count",), ("items",), "id")
+
 _LISTA = PaginaEsperada(
     "ComunicaCNJ",
     "listar_comunicacoes",
-    eh_lista_de_comunicacoes,
+    lambda dados: _RESPOSTA.lista(dados) is not None,
     descricao="a lista de comunicações (JSON com 'items')",
     motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
 )
@@ -88,7 +103,11 @@ class ComunicaCNJScraper(HTTPScraper):
                 ``numero_processo`` é passado.
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` ->
                 ``range(1, 4)``), ``list``, ``range`` ou ``None``
-                (default = todas as páginas).
+                (default = todas as páginas). A API para a contagem
+                (``count``) em 10000: quando ela chega lá, ``None`` baixa
+                só as páginas desses 10000 resultados e emite
+                ``UserWarning``, assim como a seleção que passa da última
+                delas.
             **kwargs: Filtros opcionais aceitos pelo schema
                 :class:`InputListarComunicacoesComunicaCNJ`:
 
@@ -179,17 +198,16 @@ class ComunicaCNJScraper(HTTPScraper):
                 data_disponibilizacao_fim=inp.data_disponibilizacao_fim,
             )
 
-        def _buscar(pagina: int) -> requests.Response:
+        def _buscar(pagina: int) -> object:
             resp = self._request_with_retry("GET", BASE_URL, params=_params_para_pagina(pagina), perfil="listagem")
-            return exigir_pagina(resp, _LISTA, pagina=pagina, url=resp.url)
+            return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
 
-        def _total_paginas(resp: requests.Response) -> int:
-            total = parse_count(resp)
-            total_paginas = resolve_total_pages(
-                total, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ", n_linhas=contar_itens(resp)
-            )
+        def _total_paginas(dados: object) -> int:
+            total_paginas = _RESPOSTA.n_pags(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
+            total = cast(int, _RESPOSTA.n_resultados(dados))  # sem a contagem, ``n_pags`` já levantou
             if self.verbose:
                 logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, total_paginas)
+            _avisar_teto(inp.paginas_normalizadas, total, total_paginas)
             return total_paginas
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
@@ -200,22 +218,40 @@ class ComunicaCNJScraper(HTTPScraper):
             tribunal="ComunicaCNJ",
             ler_parcial=_comunicacoes,
             sleep_time=self.sleep_time,
-            n_itens=contar_itens,
-            chaves=ids_das_comunicacoes,
-            contar_resultados=parse_count,
+            n_itens=_RESPOSTA.n_itens,
+            chaves=_RESPOSTA.chaves,
+            contar_resultados=_RESPOSTA.n_resultados,
             itens="comunicações",
         )
         return _comunicacoes(respostas)
 
 
-def _comunicacoes(respostas: list[requests.Response]) -> pd.DataFrame:
+def _comunicacoes(respostas: list[object]) -> pd.DataFrame:
     """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas.
 
     Com resultados, as colunas são as chaves de cada item da API; sem resultado,
     as de :data:`COLUNAS_BUSCA_VAZIA`.
     """
-    return tabela([item for resp in respostas for item in parse_items(resp)], COLUNAS_BUSCA_VAZIA)
+    return tabela([item for dados in respostas for item in parse_items(dados)], COLUNAS_BUSCA_VAZIA)
 
 
 #: Colunas da busca sem resultado: a coluna garantida de ``OutputListarComunicacoesComunicaCNJ``.
 COLUNAS_BUSCA_VAZIA = ["numero_processo"]
+
+
+def _avisar_teto(paginas: Paginas | None, total: int, total_paginas: int) -> None:
+    """Avisa quando a contagem bate no teto e a coleta pode parar antes do fim da busca.
+
+    Com o ``count`` em 10000, o total real é desconhecido: ``paginas=None``
+    para na última página dos 10000, e a página pedida além dela vai para o
+    log como fora do intervalo. Como o aviso do Falcão.
+    """
+    if total < _MAX_RESULTADOS or (paginas is not None and maior_pagina(paginas) <= total_paginas):
+        return
+    avisar(
+        f"A busca atingiu o teto de {_MAX_RESULTADOS} resultados da contagem do ComunicaCNJ; a API "
+        f"não informa o total real, e a coleta para na página {total_paginas}, com o resultado "
+        "possivelmente incompleto. Divida a busca em janelas de "
+        "data_disponibilizacao_inicio/data_disponibilizacao_fim.",
+        UserWarning,
+    )

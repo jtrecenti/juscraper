@@ -5,7 +5,7 @@ Scraper for the Tribunal de Justica de Pernambuco (TJPE).
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -178,7 +178,7 @@ class TJPEScraper(HTTPScraper):
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPE.
 
         Raises:

@@ -4,7 +4,7 @@ Scraper for the Tribunal de Justica do Estado da Bahia (TJBA).
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -28,7 +28,7 @@ class TJBAScraper(HTTPScraper):
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJBA.
 
         Raises:
@@ -36,7 +36,7 @@ class TJBAScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJBA.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJBA.
 
         Raises:

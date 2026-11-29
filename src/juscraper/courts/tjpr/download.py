@@ -283,7 +283,7 @@ def cjsg_download(
         'referer': url,
     }
 
-    def _fetch_page(pagina_atual):
+    def _fetch_page(pagina_atual: int) -> str:
         data = build_cjsg_form_body(
             pesquisa=pesquisa,
             page=pagina_atual,

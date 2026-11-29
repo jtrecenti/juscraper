@@ -46,7 +46,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pandas as pd
@@ -131,13 +130,12 @@ def _colecao_falcao(arquivo: Path) -> tuple:
 
 
 def _resposta_comunica_cnj(arquivo: Path) -> tuple:
-    dados = _json(arquivo)
-    return (SimpleNamespace(json=lambda: dados),)
+    return (_json(arquivo),)
 
 
-def _comunicacoes_da_resposta(resposta: Any) -> pd.DataFrame:
-    """A tabela do ``listar_comunicacoes``; ``resposta`` imita o ``requests.Response``."""
-    return _comunicacoes([resposta])
+def _comunicacoes_da_resposta(dados: Any) -> pd.DataFrame:
+    """A tabela do ``listar_comunicacoes`` a partir de uma resposta decodificada."""
+    return _comunicacoes([dados])
 
 
 def _documentos_falcao(dados: dict[str, Any], colecao: str) -> pd.DataFrame:

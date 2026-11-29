@@ -3,7 +3,7 @@ Module for the scraper of the Court of Justice of the Federal District and Terri
 """
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -32,7 +32,7 @@ class TJDFTScraper(HTTPScraper):
     def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
         super().__init__("TJDFT", politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJDFT.
 
         Raises:
@@ -40,7 +40,7 @@ class TJDFTScraper(HTTPScraper):
         """
         raise NotImplementedError("TJDFT does not implement cpopg.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJDFT.
 
         Raises:

@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, NoReturn
 
 import pandas as pd
 import requests
@@ -211,7 +211,7 @@ class TJGOScraper(HTTPScraper):
             **kwargs,
         ))
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJGO.
 
         Raises:
@@ -219,7 +219,7 @@ class TJGOScraper(HTTPScraper):
         """
         raise NotImplementedError("TJGO does not implement cpopg.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJGO.
 
         Raises:

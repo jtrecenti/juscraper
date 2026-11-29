@@ -14,6 +14,9 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
 * ``html_para_texto`` converte HTML de texto longo (ementa, inteiro teor) em
   texto com um parágrafo por linha, para os campos em que ``clean_html``, que
   põe tudo numa linha só, perderia a estrutura.
+* ``corpo_json`` decodifica o corpo JSON de uma resposta, com ``None`` no
+  lugar do que não é JSON, para a conferência do tipo da página
+  (``exigir_pagina``) levantar com página e URL.
 * ``tabela`` monta o DataFrame das linhas e, sem linha, a busca vazia com as
   colunas dadas; ``juntar_tabelas`` junta as tabelas de várias páginas ou
   janelas de data, deixando de fora as da busca vazia.
@@ -29,9 +32,12 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from typing import overload
+from typing import TYPE_CHECKING, overload
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    import requests
 
 # Caracteres invisíveis que separam letras de uma mesma palavra: ``"MANDADO\u200c
 # \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
@@ -274,3 +280,18 @@ def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.D
     """
     cheias = [tabela for tabela in tabelas if not tabela.empty]
     return pd.concat(cheias, ignore_index=True) if cheias else vazia
+
+
+def corpo_json(resposta: requests.Response) -> object:
+    """O corpo JSON decodificado da ``resposta``; ``None`` quando ele não é JSON.
+
+    Para ler a resposta uma vez só e passá-la a
+    :func:`~juscraper.utils.pagination.exigir_pagina`: o corpo que não é JSON
+    (página de manutenção, HTML do proxy ou do CloudFront) chega como ``None``,
+    que o reconhecedor da página recusa, e o erro sai com tribunal, página e
+    URL em vez do ``JSONDecodeError`` sem contexto.
+    """
+    try:
+        return resposta.json()
+    except ValueError:  # ``json.JSONDecodeError`` herda de ``ValueError``
+        return None

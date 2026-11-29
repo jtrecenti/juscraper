@@ -291,7 +291,7 @@ def test_show_do_do_incidente_com_pagina_de_erro_para_em_vez_de_ler_incidente_va
     )
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(RespostaInesperadaError, match="não devolveu a página desse processo") as erro:
+    with pytest.raises(RespostaInesperadaError, match="não é a página do processo RI") as erro:
         tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")
 
     assert erro.value.motivo == "resposta_inesperada"

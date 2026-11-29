@@ -157,7 +157,7 @@ def cjsg_download_manager(
     # só reprova a resposta que não é de resultados e a página repetida.
     conferencia = ConferenciaDePaginas("TJAP", itens="itens")
 
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = _build_payload(pesquisa, offset=offset, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
@@ -168,10 +168,10 @@ def cjsg_download_manager(
             data = None
         if isinstance(data, dict):
             _raise_for_error_envelope(data)
-        exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
-        conferencia.conferir(pagina_1based, _n_itens(data), chaves=_ids(data), url=BASE_URL)
+        pagina: dict = exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
+        conferencia.conferir(pagina_1based, _n_itens(pagina), chaves=_ids(pagina), url=BASE_URL)
         time.sleep(sleep_time)
-        return data
+        return pagina
 
     if paginas is None:
         first = _get_page(1)

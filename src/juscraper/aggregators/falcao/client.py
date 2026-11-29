@@ -32,7 +32,7 @@ from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.parse_utils import tabela
+from ...core.parse_utils import corpo_json, tabela
 from ...utils.pagination import (
     ConferenciaDePaginas,
     PaginaEsperada,
@@ -77,7 +77,7 @@ _PESQUISA = PaginaEsperada(
     "pesquisa",
     eh_pagina_de_documentos,
     descricao="uma página da busca (JSON com 'documentos')",
-    motivo="o backend devolveu outro objeto, como um envelope de erro",
+    motivo="o backend devolveu outro objeto, como um envelope de erro, ou um corpo que não é JSON",
 )
 
 
@@ -248,6 +248,11 @@ class FalcaoScraper(HTTPScraper):
                 de outra página da coleta. A página reprovada não fica
                 gravada: a retomada com checkpoint a requisita de novo.
                 Herda de ``ValueError``.
+            InvalidJSONResponseError: Quando uma resposta 200 continua sem
+                corpo JSON (página do CloudFront, manutenção) depois das
+                tentativas do perfil ``listagem``. Com ``politica`` que
+                desliga ``expect_json``, o mesmo corpo levanta
+                ``PaginaInesperadaError``, com a página e a URL.
             BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
                 requisição.
             requests.HTTPError: Quando o backend bloqueia o IP por excesso
@@ -529,8 +534,9 @@ class FalcaoScraper(HTTPScraper):
         resp = self._request_with_retry(
             "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
         )
-        dados: dict = exigir_pagina(resp.json(), _PESQUISA, pagina=pagina, url=resp.url)
-        return dados
+        # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
+        # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
+        return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
 
     @staticmethod
     def _validar_input(pesquisa: str | None, paginas_norm, kwargs: dict, metodo: str) -> InputListarDecisoesFalcao:

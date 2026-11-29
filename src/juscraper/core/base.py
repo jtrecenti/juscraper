@@ -271,7 +271,7 @@ class BaseScraper(ABC):
         Path(pasta).mkdir(parents=True, exist_ok=True)
         return pasta
 
-    def set_verbose(self, verbose: int):
+    def set_verbose(self, verbose: int) -> None:
         """Define o nível de detalhe das mensagens do raspador.
 
         Args:
