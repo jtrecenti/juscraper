@@ -452,7 +452,14 @@ class FalcaoScraper(HTTPScraper):
     # ------------------------------------------------------------------ #
     # helpers
     # ------------------------------------------------------------------ #
-    def _baixar(self, pesquisa, paginas, base, kwargs: dict, metodo: str) -> str:
+    def _baixar(
+        self,
+        pesquisa: str | None,
+        paginas: int | list | range | None,
+        base: str | Path | None,
+        kwargs: dict,
+        metodo: str,
+    ) -> str:
         """Valida a entrada, pagina a busca e grava cada pagina em ``base`` ou no checkpoint."""
         inp = self._validar_input(pesquisa, normalize_paginas(paginas), kwargs, metodo)
         # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
@@ -462,6 +469,9 @@ class FalcaoScraper(HTTPScraper):
         if inp.checkpoint_dir is None:
             if inp.resume:
                 raise ValueError("resume=True exige checkpoint_dir.")
+            if base is None:
+                # Os métodos públicos só omitem ``base`` com checkpoint_dir; Path(None) levantaria o mesmo TypeError.
+                raise TypeError("_baixar sem checkpoint_dir exige base.")
             Path(base).mkdir(parents=True, exist_ok=True)
             destino = Path(tempfile.mkdtemp(prefix=f"falcao_{inp.colecao}_", dir=base))
             if self._coletar(inp, destino, dividir=dividir):
@@ -729,7 +739,9 @@ class FalcaoScraper(HTTPScraper):
         return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
 
     @staticmethod
-    def _validar_input(pesquisa: str | None, paginas_norm, kwargs: dict, metodo: str) -> InputListarDecisoesFalcao:
+    def _validar_input(
+        pesquisa: str | None, paginas_norm: list | range | None, kwargs: dict, metodo: str,
+    ) -> InputListarDecisoesFalcao:
         """Resolve aliases, coage e valida datas e instancia o schema."""
         kwargs = dict(kwargs)
         aliases = {nome: kwargs.pop(nome) for nome in ("query", "termo") if nome in kwargs}
@@ -910,7 +922,7 @@ def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> No
     conferencia.conferir(pagina, len(dados["documentos"]), chaves=chaves_dos_documentos(dados))
 
 
-def _validar_data(valor, nome: str) -> None:
+def _validar_data(valor: object, nome: str) -> None:
     """Rejeita a data que ``coerce_brazilian_date`` nao conseguiu converter.
 
     ``validate_intervalo_datas`` so confere o formato quando os dois limites
@@ -918,7 +930,8 @@ def _validar_data(valor, nome: str) -> None:
     ``"31/02/2024"``) ia para o backend e voltava como HTTP 400 generico.
     """
     try:
-        datetime.strptime(valor, _FORMATO_BACKEND)
+        # Valor fora de ``str`` levanta TypeError, tratado abaixo como data inválida.
+        datetime.strptime(cast(str, valor), _FORMATO_BACKEND)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"'{nome}' inválida: {valor!r}. Use DD/MM/AAAA, AAAA-MM-DD ou datetime.date."
