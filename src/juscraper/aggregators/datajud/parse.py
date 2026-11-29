@@ -59,7 +59,7 @@ def parse_datajud_api_response(
             é uma lista vazia.
 
     Raises:
-        TypeError: Quando ``hits.hits`` não for uma lista.
+        TypeError: Quando ``hits.hits`` não for uma lista ou um ``_source`` não for objeto.
         AttributeError: Quando um elemento de ``hits.hits`` não for um objeto.
         ValueError: Quando um hit não contiver ``_source``.
     """
@@ -80,6 +80,9 @@ def parse_datajud_api_response(
         processo_data = hit.get("_source")
         if processo_data is None:
             raise ValueError(f"Hit sem campo '_source': {hit.get('_id', 'N/A')}")
+        if not isinstance(processo_data, dict):
+            # Sem a checagem, um texto viraria coluna ``0`` com ``mostrar_movs=True``.
+            raise TypeError(f"Campo '_source' do hit {hit.get('_id', 'N/A')} deve ser um objeto.")
 
         # Handle 'movimentacoes' based on mostrar_movs flag
         if not mostrar_movs:

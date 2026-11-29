@@ -146,15 +146,18 @@ de virar linha: ver :func:`e_token_invalido`. ``BotChallengeBlockedError``
 vira linha: ver :data:`MOTIVO_BLOQUEIO_ANTI_BOT`.
 """
 
-FALHAS_DE_TRANSPORTE: tuple[type[Exception], ...] = (requests.RequestException, RetryExhaustedError)
+FALHAS_DE_TRANSPORTE: tuple[type[Exception], ...] = (
+    requests.RequestException, RetryExhaustedError, InvalidJSONResponseError,
+)
 """Toda falha de transporte de ``HTTPScraper._request_with_retry``, com ou sem motivo no vocabulário.
 
 Mais larga que :data:`EXCECOES_DE_FALHA_POR_LINHA` no transporte: inclui ``TooManyRedirects``,
 ``InvalidURL``, ``requests.JSONDecodeError`` e os demais ``RequestException``, mas
 não ``BotChallengeBlockedError``, que não é falha de transporte. Serve a
 quem converte a falha de um item em resultado parcial mesmo quando
-:func:`motivo_falha` não tem motivo para ela. ``RetryExhaustedError`` entra à
-parte porque não herda de ``RequestException``.
+:func:`motivo_falha` não tem motivo para ela. ``RetryExhaustedError`` e
+``InvalidJSONResponseError`` (o 200 sem JSON de ``expect_json``) entram à parte
+porque não herdam de ``RequestException``.
 """
 
 STATUS_TOKEN_INVALIDO = 401

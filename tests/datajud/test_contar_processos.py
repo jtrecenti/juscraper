@@ -16,7 +16,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import RetryExhaustedError
+from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 
 CNJ_TJSP = "0000001-02.2024.8.26.0100"
 CNJ_TJRS = "0000001-02.2024.8.21.0001"
@@ -136,9 +136,8 @@ class TestReturnShape:
             (requests.ReadTimeout("lento"), "timeout"),
             (requests.ConnectTimeout("sem rota"), "conexao"),
             (requests.ConnectionError("recusada"), "conexao"),
-            # ``response.json()`` de um 200 que não é JSON; antes saía
-            # ``"JSONDecodeError: Expecting value: ..."``.
-            (requests.JSONDecodeError("Expecting value", "<html>", 0), "json_invalido"),
+            # Um 200 que não é JSON; antes saía ``"JSONDecodeError: Expecting value: ..."``.
+            (InvalidJSONResponseError("https://api/_search", 200, 1, "text/html", "<html>"), "json_invalido"),
             # Fora do vocabulário de ``motivo_falha``: classe e mensagem.
             (requests.TooManyRedirects("laço"), "TooManyRedirects: laço"),
         ],
