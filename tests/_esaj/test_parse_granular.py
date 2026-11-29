@@ -2,6 +2,7 @@
 
 Os samples ficam nas pastas dos tribunais (``tests/<sigla>/samples/cjsg/``).
 """
+import re
 import tempfile
 from pathlib import Path
 
@@ -9,12 +10,19 @@ import pandas as pd
 import pytest
 from bs4 import BeautifulSoup
 
+import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.parse_utils import normalizar_texto
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
-    _clean_value,
-    _extract_pagination_count,
+    _extract_detail,
+    _extract_ementa,
+    _extract_labeled_value,
+    _normalize_key,
     _parse_single_page,
     _total_declarado,
+    cjsg_chaves,
+    cjsg_n_itens,
     cjsg_n_pags,
     cjsg_n_results,
     cjsg_parse_manager,
@@ -22,12 +30,14 @@ from juscraper.courts._esaj.parse import (
 from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
 from tests._helpers import load_sample
 
+_TESTS = Path(__file__).parents[1]
+
 ESAJ_COLUMNS = (
     "processo",
     "cd_acordao",
     "cd_foro",
     "classe_assunto",
-    "relatora",
+    "relator",
     "comarca",
     "orgao_julgador",
     "data_julgamento",
@@ -46,33 +56,95 @@ def _primeira_pagina_com_total(valor: object) -> str:
     return html
 
 
+def _pagina(corpo: str) -> str:
+    """Envelope mínimo para os casos de borda que nenhuma página real do eSAJ traz."""
+    return f"<html><body>{corpo}</body></html>"
+
+
+# Páginas sem o input de total, sem o resumo "Resultados X a Y de N" e sem o
+# aviso de busca vazia. A cascata antiga tirava delas um total (o maior número
+# do texto, o último número da célula, as linhas contadas) e o download parava
+# antes do fim sem aviso; agora a contagem levanta. Nenhuma captura reproduz
+# esses layouts (o eSAJ atual sempre traz o input), então o HTML mínimo fica
+# aqui, e não em ``samples/``.
+_SEM_CONTAGEM = {
+    "legacy_bgcolor": '<table><tr><td bgcolor="#EEEEEE">Pagina 2 de 42 paginas encontradas</td></tr></table>',
+    "pagination_class": '<table><tr><td class="pagination-info">Total: 77 registros disponiveis</td></tr></table>',
+    "page_text": "<table><tr><td>Página atual: 3, total 99 itens</td></tr></table>",
+    "rows_fallback": (
+        '<table class="resultado-lista">'
+        '<tr class="fundocinza1"><td>primeiro</td></tr>'
+        '<tr class="fundocinza1"><td>segundo</td></tr>'
+        '<tr class="fundocinza1"><td>terceiro</td></tr>'
+        "</table>"
+    ),
+    "tabela_sem_linhas_padrao": (
+        '<table class="resultado"><tr class="novo-layout"><td>Resultado sem a classe legada de linha.</td></tr></table>'
+    ),
+}
+
+# Linhas de resultado que a página real não traz juntas: linha sem a segunda
+# célula, linha sem a tabela de detalhes, rótulo que o parser não conhece
+# ("Campo especial"), "Outros números" (descartado), os rótulos com a
+# acentuação estragada que ``_TYPO_FIXES`` conserta e ementa só na ``div``
+# oculta. O ``Relator(a)`` traz hífen suave e espaço de largura zero.
+_LINHAS_DE_BORDA = _pagina(
+    """<table>
+  <tr class="fundocinza1"><td>linha sem segunda celula</td></tr>
+  <tr class="fundocinza1"><td></td><td>linha sem tabela de detalhes</td></tr>
+  <tr class="fundocinza1"><td></td><td><table>
+    <tr><td>
+      <a class="esajLinkLogin downloadEmenta" cdacordao="123" cdforo="4">
+        0000001-02.2024.8.26.0001
+      </a>
+    </td></tr>
+    <tr class="ementaClass2"><td><strong>Classe / Assunto:</strong> Apelacao / Contratos</td></tr>
+    <tr class="ementaClass2"><td><strong>Relator(a):</strong> Des. Joao\xad Acu\u200b</td></tr>
+    <tr class="ementaClass2"><td><strong>Campo especial:</strong> valor dinamico</td></tr>
+    <tr class="ementaClass2"><td><strong>Outros numeros:</strong> deve ser descartado</td></tr>
+    <tr class="ementaClass2"><td><strong>Data de publicassapso:</strong> 01/02/2024</td></tr>
+    <tr class="ementaClass2"><td><strong>argapso julgador:</strong> Camara Especial</td></tr>
+    <tr class="ementaClass2"><td>
+      <strong>Ementa:</strong>
+      <div align="justify" style="display: none;">Ementa: texto oculto.</div>
+      <div align="justify" style="display: block;">Ementa: texto visivel.</div>
+    </td></tr>
+  </table></td></tr>
+  <tr class="fundocinza1"><td></td><td><table>
+    <tr class="ementaClass2"><td>
+      <strong>Ementa:</strong>
+      <div align="justify" style="display: none;">Ementa: fallback oculto.</div>
+    </td></tr>
+  </table></td></tr>
+  <tr class="fundocinza1"><td></td><td><table>
+    <tr class="ementaClass2"><td>detalhe sem rotulo</td></tr>
+  </table></td></tr>
+</table>"""
+)
+
+
 class TestCJSGNPages:
     """Test the cjsg_n_pags function."""
 
     def test_extract_pages_from_results(self):
-        """Test extracting page count from results HTML."""
-        html = load_sample('tjsp', 'cjsg/results_normal.html')
-        n_pags = cjsg_n_pags(html)
-        # 45 results / 20 per page = 3 pages (rounded up)
-        assert n_pags == 3
+        """78 resultados, 20 por página: 4 páginas."""
+        html = load_sample('tjsp', 'cjsg/single_page.html')
+        assert cjsg_n_pags(html) == 4
 
     def test_extract_pages_from_single_result(self):
-        """Test extracting page count from single result HTML."""
-        html = load_sample('tjsp', 'cjsg/single_result.html')
-        n_pags = cjsg_n_pags(html)
-        # 1 result / 20 per page = 1 page
-        assert n_pags == 1
+        """Um resultado só cabe numa página."""
+        html = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
+        assert cjsg_n_pags(html) == 1
 
     def test_extract_pages_missing_selector(self):
-        """Test that missing pagination selector raises ValueError."""
+        """Página sem contagem levanta ``PaginaInesperadaError`` (herda de ``ValueError``)."""
         html = "<html><body><p>No pagination here</p></body></html>"
-        with pytest.raises(ValueError, match="Não foi possível encontrar o seletor"):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjsg_n_pags(html)
 
     def test_extract_pages_invalid_format(self):
-        """Test that invalid pagination format raises ValueError."""
         html = '<html><body><td bgcolor="#EEEEEE">Invalid format</td></body></html>'
-        with pytest.raises(ValueError, match="Não foi possível extrair o número"):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjsg_n_pags(html)
 
     @pytest.mark.parametrize(
@@ -111,11 +183,6 @@ class TestCJSGNResults:
         html = load_sample("tjsp", "cjsg/no_results.html")
         assert cjsg_n_results(html) == 0
 
-    def test_single_result_fallback_counts_rows(self):
-        """Sample com 1 hit e sem marker de paginacao — fallback conta linhas."""
-        html = load_sample("tjsp", "cjsg/single_result.html")
-        assert cjsg_n_results(html) == 1
-
     def test_ementa_com_resultados_nao_vira_paginacao(self):
         """Ementa curta com "resultados" na 1a página ("direito", baixar_sg=False, 14/11/2026)."""
         html = load_sample("tjsp", "cjsg/ementa_com_resultados.html")
@@ -140,37 +207,23 @@ class TestCJSGNResults:
         # 2571077 resultados / 20 por pagina = 128554 paginas (ceil).
         assert cjsg_n_pags(html) == (2571077 + 19) // 20
 
-    @pytest.mark.parametrize(
-        ("sample", "expected"),
-        [
-            ("count_legacy_bgcolor.html", 42),
-            ("count_pagination_class.html", 77),
-            ("count_page_text.html", 99),
-            ("count_rows_fallback.html", 3),
-        ],
-    )
-    def test_selector_and_regex_cascades(self, sample, expected):
-        html = load_sample("tjsp", f"cjsg/{sample}")
-        assert cjsg_n_results(html) == expected
+    @pytest.mark.parametrize("corpo", _SEM_CONTAGEM.values(), ids=_SEM_CONTAGEM.keys())
+    def test_pagina_sem_contagem_levanta_em_vez_de_estimar(self, corpo):
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+            cjsg_n_results(_pagina(corpo))
 
     def test_search_form_without_results_raises_specific_message(self):
-        html = load_sample("tjsp", "cjsg/count_form_initial.html")
-        with pytest.raises(ValueError, match="Ainda na página de consulta"):
-            cjsg_n_results(html)
-
-    def test_pagination_marker_without_number_raises_with_text(self):
-        html = load_sample("tjsp", "cjsg/count_invalid_text.html")
-        with pytest.raises(ValueError, match="Formato inesperado encontrado"):
+        html = _pagina('<form id="consultaForm"><input name="pesquisa" /></form>')
+        with pytest.raises(PaginaInesperadaError, match="ainda é a página de consulta"):
             cjsg_n_results(html)
 
     def test_page_error_takes_precedence_over_zero_results_marker(self):
-        html = load_sample("tjsp", "cjsg/count_error_and_zero.html")
+        html = _pagina(
+            '<div class="mensagemErro">Falha na verificação do captcha.</div>'
+            "<p>Nenhum resultado encontrado.</p>"
+        )
         with pytest.raises(ValueError, match="Captcha"):
             cjsg_n_results(html)
-
-    def test_results_table_without_standard_rows_returns_minimum_one(self):
-        html = load_sample("tjsp", "cjsg/count_table_without_standard_rows.html")
-        assert cjsg_n_results(html) == 1
 
     @pytest.mark.parametrize(
         ("court", "expected_count", "expected_rows", "first_process"),
@@ -192,7 +245,7 @@ class TestCJSGNResults:
     ):
         relative_path = "cjsg/results_normal_page_01.html"
         html = load_sample(court, relative_path)
-        sample_path = Path(__file__).parent.parent / court / "samples" / relative_path
+        sample_path = _TESTS / court / "samples" / relative_path
 
         df = _parse_single_page(str(sample_path))
 
@@ -240,9 +293,7 @@ class TestCJSGNResultsInputDeclarado:
         ],
     )
     def test_le_o_input_sem_passar_pela_cascata(self, monkeypatch, court, sample, expected):
-        monkeypatch.setattr(esaj_parse, "_has_zero_results", _cascata_proibida)
-        monkeypatch.setattr(esaj_parse, "_find_pagination_element", _cascata_proibida)
-        monkeypatch.setattr(esaj_parse, "_count_result_rows_or_raise", _cascata_proibida)
+        monkeypatch.setattr(esaj_parse, "contar_pelo_texto", _cascata_proibida)
 
         html = load_sample(court, f"cjsg/{sample}")
         assert _total_declarado(BeautifulSoup(html, "html.parser")) == expected
@@ -269,7 +320,7 @@ class TestCJSGNResultsInputDeclarado:
 
     @pytest.mark.parametrize("valor", ["", "n/d"])
     def test_input_vazio_ou_nao_numerico_cai_na_cascata(self, mocker, valor):
-        espiao = mocker.spy(esaj_parse, "_find_pagination_element")
+        espiao = mocker.spy(esaj_parse, "contar_pelo_texto")
 
         assert cjsg_n_results(_primeira_pagina_com_total(valor)) == 2571077
         assert espiao.call_count == 1
@@ -278,54 +329,179 @@ class TestCJSGNResultsInputDeclarado:
 class TestCJSGParseSinglePage:
     """Test the _cjsg_parse_single_page function."""
 
+    @pytest.mark.parametrize(
+        ("sigla", "arquivo"),
+        [
+            ("tjac", "cjsg/post_initial.html"),
+            ("tjal", "cjsg/post_initial.html"),
+            ("tjam", "cjsg/post_initial.html"),
+            ("tjce", "cjsg/results_normal_page_01.html"),
+            ("tjms", "cjsg/post_initial.html"),
+            ("tjsp", "cjsg/single_page.html"),
+        ],
+    )
+    def test_ementa_longa_devolve_so_a_completa(self, sigla, arquivo):
+        r"""Prévia visível + completa oculta devolve só a completa; div única, ela mesma (#713).
+
+        O ``\r\n`` do HTML vira ``\n``, o ``\x96`` do windows-1252, "–", e o
+        ``\xa0``, espaço comum. O sample vai lido em bytes, porque
+        ``read_text`` já trocaria o ``\r\n``.
+        """
+        path = _TESTS / sigla / "samples" / arquivo
+        html = path.read_bytes().decode("utf-8")
+        assert "\r\n" in html
+        soup = BeautifulSoup(html, "html.parser")
+        linhas = soup.find_all("tr", class_="fundocinza1")
+
+        df = _parse_single_page(str(path))
+
+        assert len(df) == len(linhas)
+        longas = 0
+        for ementa, linha in zip(df["ementa"], linhas, strict=True):
+            divs = [
+                normalizar_texto(div.get_text(" ", strip=True).replace("\x96", "–"))
+                .removeprefix("Ementa:")
+                .strip()
+                for div in linha.select('div[align="justify"]')
+            ]
+            if len(divs) == 2:
+                previa, completa = divs
+                assert len(previa) < len(completa)
+                assert ementa == completa
+                longas += 1
+            elif len(divs) == 1:
+                assert ementa == divs[0]
+        assert longas > 0
+        assert not df["ementa"].str.contains("[\r\xa0]").any()
+        assert df["ementa"].str.contains("\n").any()
+
+    @pytest.mark.parametrize(
+        ("sigla", "arquivo", "trecho"),
+        [
+            ("tjac", "cjsg/results_normal_page_02.html", "da unidade consumidora"),
+            ("tjal", "cjsg/results_normal_page_01.html", None),
+            ("tjam", "cjsg/results_normal_page_02.html", "art. 14, do CDC"),
+            ("tjce", "cjsg/results_normal_page_02.html", None),
+            ("tjms", "cjsg/results_normal_page_01.html", None),
+            ("tjsp", "cjsg/single_page.html", None),
+        ],
+    )
+    def test_ementa_sem_espaco_nao_separavel(self, sigla, arquivo, trecho):
+        r"""O ``\xa0`` do HTML sai como espaço comum, e a busca por "art. 14" acha a ementa."""
+        path = Path(__file__).parent.parent / sigla / "samples" / arquivo
+        soup = BeautifulSoup(path.read_bytes().decode("utf-8"), "html.parser")
+        divs = soup.select('tr.ementaClass2 div[align="justify"]')
+        assert any("\xa0" in div.get_text() for div in divs)
+
+        ementas = _parse_single_page(str(path))["ementa"].dropna()
+
+        assert not ementas.str.contains("\xa0").any()
+        if trecho is not None:
+            assert ementas.str.contains(trecho, regex=False).any()
+
+    def test_ementa_mantem_rotulo_citado_no_corpo(self):
+        """Só o rótulo do início sai; "Ementa:" citado no texto fica."""
+        html = (
+            '<tr class="ementaClass2"><td><strong>Ementa:</strong>'
+            '<div align="justify">Ementa: APELAÇÃO.\nConforme a Ementa: do REsp 1.234, '
+            "nega-se provimento.</div></td></tr>"
+        )
+        linha = BeautifulSoup(html, "html.parser").tr
+
+        assert _extract_ementa(linha) == "APELAÇÃO.\nConforme a Ementa: do REsp 1.234, nega-se provimento."
+
+    @pytest.mark.parametrize(
+        ("rotulo", "chave", "valor"),
+        [
+            ("Data de publicação:", "data_publicacao", "02/02/2024 (Data de publicação: 01/02/2024 no DJe)"),
+            ("Órgão julgador:", "orgao_julgador", "Câmara Especial, sucessora do Orgão julgador: 3ª Câmara"),
+            ("argapso julgador:", "orgao_julgador", "Câmara Especial (antes argapso julgador: 3ª Câmara)"),
+        ],
+    )
+    def test_rotulo_citado_no_valor_fica(self, rotulo, chave, valor):
+        """Só o rótulo do ``<strong>`` sai; texto igual a um rótulo no meio do valor fica."""
+        html = f'<tr class="ementaClass2"><td><strong>{rotulo}</strong> {valor}</td></tr>'
+        data: dict = {}
+
+        _extract_detail(BeautifulSoup(html, "html.parser").tr, data)
+
+        assert data == {chave: valor}
+
+    @pytest.mark.parametrize(
+        ("sigla", "arquivo"),
+        [("tjac", "cjsg/post_initial.html"), ("tjce", "cjsg/results_normal_page_01.html")],
+    )
+    def test_ementa_com_travessao_do_windows_1252(self, tmp_path, sigla, arquivo):
+        """O byte 0x96, travessão no windows-1252, sai "–", não o controle U+0096.
+
+        O ``cjsg_download`` grava a resposta em latin-1, byte a byte como o eSAJ
+        a mandou; o sample, regravado em UTF-8, guarda o mesmo U+0096.
+        """
+        path = _TESTS / sigla / "samples" / arquivo
+        html = path.read_bytes().decode("utf-8")
+        assert "\x96" in html
+        como_baixado = tmp_path / "cjsg_00001.html"
+        como_baixado.write_bytes(html.encode("latin-1"))
+
+        for arquivo_html in (path, como_baixado):
+            ementas = _parse_single_page(str(arquivo_html))["ementa"]
+            assert ementas.str.contains("–").any()
+            assert not ementas.str.contains("[\x80-\x9f]").any()
+
+    @pytest.mark.parametrize(
+        ("sigla", "arquivo", "sem_ementa"),
+        [
+            ("tjsp", "cjsg/sem_ementa.html", 9),
+            ("tjsp", "cjsg/monocratica_single_page.html", 1),
+            ("tjac", "cjsg/monocratica_single_page.html", 5),
+            ("tjal", "cjsg/monocratica_single_page.html", 2),
+            ("tjam", "cjsg/monocratica_single_page.html", 1),
+            ("tjce", "cjsg/monocratica_single_page.html", 8),
+            ("tjms", "cjsg/monocratica_single_page.html", 6),
+        ],
+    )
+    def test_decisao_sem_ementa_sai_ausente(self, sigla, arquivo, sem_ementa):
+        """Decisão sem a linha ``Ementa:`` sai com ementa ausente, não ``""`` (#713).
+
+        O ``N/A`` do eSAJ aparece só no texto oculto de "ementa sem formatação"
+        (no TJAM, ``Ementa: N/A``).
+        """
+        path = _TESTS / sigla / "samples" / arquivo
+        soup = BeautifulSoup(path.read_bytes().decode("latin-1"), "html.parser")
+        linhas = soup.find_all("tr", class_="fundocinza1")
+
+        df = _parse_single_page(str(path))
+
+        assert len(df) == len(linhas)
+        for ementa, linha in zip(df["ementa"], linhas, strict=True):
+            if linha.find("strong", string=lambda texto: "Ementa:" in (texto or "")):
+                assert isinstance(ementa, str)
+                assert ementa
+            else:
+                assert pd.isna(ementa)
+                sem_formatacao = linha.select_one(".mensagemSemFormatacao").get_text(" ", strip=True)
+                assert sem_formatacao.removeprefix("Ementa:").strip().startswith("N/A")
+        assert df["ementa"].isna().sum() == sem_ementa
+
     def test_parse_results_page(self):
-        """Test parsing a results page with multiple processes."""
-        html = load_sample('tjsp', 'cjsg/results_normal.html')
+        """Primeira linha de uma página real, campo a campo, pelo nome do TJSP."""
+        path = _TESTS / "tjsp/samples/cjsg/single_page.html"
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.html', delete=False, encoding='utf-8') as f:
-            f.write(html)
-            temp_path = f.name
+        df = _cjsg_parse_single_page(str(path))
 
-        try:
-            df = _cjsg_parse_single_page(temp_path)
-
-            assert isinstance(df, pd.DataFrame)
-            assert len(df) == 2  # Two processes in the sample
-
-            # Check first process
-            assert df.iloc[0]['processo'] == '1000123-45.2023.8.26.0100'
-            assert df.iloc[0]['cd_acordao'] == '12345'
-            assert df.iloc[0]['cd_foro'] == '6789'
-            assert 'Apelação Cível' in df.iloc[0].get('classe', '')
-            assert 'Direito do Consumidor' in df.iloc[0].get('assunto', '')
-            assert 'ementa' in df.columns
-
-            # Check second process
-            assert df.iloc[1]['processo'] == '1000124-46.2023.8.26.0101'
-            assert df.iloc[1]['cd_acordao'] == '12346'
-        finally:
-            Path(temp_path).unlink()
-
-    def test_parse_single_result(self):
-        """Test parsing a page with a single result."""
-        html = load_sample('tjsp', 'cjsg/single_result.html')
-
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.html', delete=False, encoding='utf-8') as f:
-            f.write(html)
-            temp_path = f.name
-
-        try:
-            df = _cjsg_parse_single_page(temp_path)
-
-            assert isinstance(df, pd.DataFrame)
-            assert len(df) == 1
-
-            assert df.iloc[0]['processo'] == '1000999-99.2024.8.26.0100'
-            assert df.iloc[0]['cd_acordao'] == '99999'
-            assert 'Apelação Cível' in df.iloc[0].get('classe', '')
-            assert 'ementa' in df.columns
-        finally:
-            Path(temp_path).unlink()
+        assert len(df) == 20
+        assert df.iloc[0].drop("ementa").to_dict() == {
+            "processo": "1006180-87.2025.8.26.0309",
+            "cd_acordao": "20401626",
+            "cd_foro": "0",
+            "classe_assunto": "Apelação Cível / Condomínio",
+            "relator": "Salles Rossi",
+            "comarca": "Jundiaí",
+            "orgao_julgador": "8ª Câmara de Direito Privado",
+            "data_julgamento": "15/04/2026",
+            "data_publicacao": "15/04/2026",
+        }
+        assert df["ementa"].notna().all()
 
     def test_parse_empty_page(self):
         """Test parsing an empty results page."""
@@ -378,8 +554,9 @@ class TestCJSGParseSinglePage:
     def test_tjsp_reexport_preserves_internal_parser_identity(self):
         assert _cjsg_parse_single_page is _parse_single_page
 
-    def test_dynamic_labels_malformed_rows_and_ementa_fallback(self):
-        sample_path = Path(__file__).parent.parent / "tjsp/samples/cjsg/parser_edge_cases.html"
+    def test_dynamic_labels_malformed_rows_and_ementa_fallback(self, tmp_path):
+        sample_path = tmp_path / "linhas_de_borda.html"
+        sample_path.write_text(_LINHAS_DE_BORDA, encoding="utf-8")
 
         df = _parse_single_page(str(sample_path))
 
@@ -389,7 +566,7 @@ class TestCJSGParseSinglePage:
             "cd_acordao",
             "cd_foro",
             "classe_assunto",
-            "relatora",
+            "relator",
             "campo_especial",
             "data_publicacao",
             "orgao_julgador",
@@ -400,26 +577,33 @@ class TestCJSGParseSinglePage:
             "cd_acordao": "123",
             "cd_foro": "4",
             "classe_assunto": "Apelacao / Contratos",
-            "relatora": "Des. Joao Acu",
+            "relator": "Des. Joao Acu",
             "campo_especial": "valor dinamico",
             "data_publicacao": "01/02/2024",
             "orgao_julgador": "Camara Especial",
-            "ementa": "texto visivel.",
+            "ementa": "texto oculto.",
         }
         assert df.iloc[1]["ementa"] == "fallback oculto."
-        assert df.iloc[2]["ementa"] == ""
+        assert pd.isna(df.iloc[2]["ementa"])
         assert "outros_numeros" not in df.columns
 
-    def test_latin1_file_is_decoded_without_mojibake(self, tmp_path):
-        html = load_sample("tjsp", "cjsg/latin1_result.html")
-        path = tmp_path / "latin1.html"
-        path.write_bytes(html.encode("latin-1"))
+    def test_cp1252_file_is_decoded_without_mojibake(self, tmp_path):
+        """Os bytes do eSAJ (windows-1252) gravados como vieram saem iguais à página em UTF-8.
+
+        ``results_normal_page_01.html`` tem acentos e o travessão "–", que no
+        windows-1252 é o byte 0x96.
+        """
+        original = _TESTS / "tjsp/samples/cjsg/results_normal_page_01.html"
+        texto = load_sample("tjsp", "cjsg/results_normal_page_01.html")
+        assert "–" in texto
+        path = tmp_path / "cp1252.html"
+        path.write_bytes(texto.encode("cp1252"))
 
         df = _parse_single_page(str(path))
 
-        assert df.iloc[0]["processo"] == "0000002-03.2024.8.26.0002"
-        assert df.iloc[0]["relatora"] == "Des. João Açú"
-        assert df.iloc[0]["ementa"] == "Decisão sobre obrigação."
+        pd.testing.assert_frame_equal(df, _parse_single_page(str(original)))
+        assert df["ementa"].str.contains("–").any()
+        assert df.iloc[0]["orgao_julgador"] == "Núcleo 4.0-T. V (DP1)"
 
 
 class TestCJSGParseManager:
@@ -427,8 +611,8 @@ class TestCJSGParseManager:
 
     def test_parse_directory(self):
         """Test parsing multiple files from a directory."""
-        html1 = load_sample('tjsp', 'cjsg/results_normal.html')
-        html2 = load_sample('tjsp', 'cjsg/single_result.html')
+        html1 = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
+        html2 = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
 
         with tempfile.TemporaryDirectory() as temp_dir:
             file1 = Path(temp_dir) / 'page1.html'
@@ -442,12 +626,12 @@ class TestCJSGParseManager:
             df = cjsg_parse_manager(temp_dir)
 
             assert isinstance(df, pd.DataFrame)
-            # 2 processes from first file + 1 from second = 3 total
-            assert len(df) == 3
+            # Uma decisão monocrática em cada arquivo
+            assert len(df) == 2
 
     def test_parse_single_file(self):
         """Test parsing a single file."""
-        html = load_sample('tjsp', 'cjsg/results_normal.html')
+        html = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
 
         with tempfile.NamedTemporaryFile(mode='w', suffix='.html', delete=False, encoding='utf-8') as f:
             f.write(html)
@@ -456,7 +640,7 @@ class TestCJSGParseManager:
         try:
             df = cjsg_parse_manager(temp_path)
             assert isinstance(df, pd.DataFrame)
-            assert len(df) == 2
+            assert len(df) == 1
         finally:
             Path(temp_path).unlink()
 
@@ -469,7 +653,7 @@ class TestCJSGParseManager:
 
     def test_parse_with_invalid_file(self):
         """Test parsing directory with invalid file (should skip it)."""
-        html = load_sample('tjsp', 'cjsg/results_normal.html')
+        html = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
 
         with tempfile.TemporaryDirectory() as temp_dir:
             valid_file = Path(temp_dir) / 'valid.html'
@@ -489,7 +673,7 @@ class TestCJSGParseManager:
 
     def test_parse_directory_reads_nested_folders(self, tmp_path):
         """O auto-chunk grava uma pasta por janela; o parse desce nelas."""
-        html = load_sample("tjsp", "cjsg/results_normal.html")
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
         (tmp_path / "janela_1").mkdir()
         (tmp_path / "janela_1" / "cjsg_00001.html").write_text(html, encoding="utf-8")
         (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
@@ -504,29 +688,19 @@ class TestCJSGNPagsLimites:
 
     @pytest.mark.parametrize(
         ("total", "paginas"),
-        [(0, 0), (1, 1), (20, 1), (21, 2)],
+        [(0, 0), (20, 1), (21, 2)],
     )
     def test_total_declarado_vira_paginas(self, total, paginas):
         assert cjsg_n_pags(_primeira_pagina_com_total(total)) == paginas
 
-
-class TestExtractPaginationCount:
-    """A contagem ao lado de "resultados" vence o maior número do texto."""
-
-    @pytest.mark.parametrize(
-        ("texto", "esperado"),
-        [
-            ("Resultados 1 a 20 de 45", 45),
-            ("Foram encontrados 45 resultados em 2024.", 45),
-            ("sem numero", None),
-        ],
-    )
-    def test_tabela(self, texto, esperado):
-        assert _extract_pagination_count(texto) == esperado
+    def test_linhas_alem_da_contagem_levantam(self):
+        """A página real traz 20 linhas; contagem 1 não é a desta página."""
+        with pytest.raises(PaginaInesperadaError, match="contagem diz 1"):
+            cjsg_n_pags(_primeira_pagina_com_total(1))
 
 
-class TestCleanValue:
-    """Caracteres invisíveis que o eSAJ mistura nos valores saem todos."""
+class TestLabeledValue:
+    r"""Caracteres invisíveis e ``\xa0`` que o eSAJ mistura nos valores saem todos."""
 
     @pytest.mark.parametrize(
         "invisivel",
@@ -538,8 +712,124 @@ class TestCleanValue:
         ],
     )
     def test_remove_caractere_invisivel(self, invisivel):
-        assert _clean_value(f"Des. Jo{invisivel}ão{invisivel}") == "Des. João"
+        html = f'<tr class="ementaClass2"><td><strong>Comarca:</strong> Rio\xa0Bra{invisivel}nco{invisivel}</td></tr>'
+        linha = BeautifulSoup(html, "html.parser").tr
+
+        assert _extract_labeled_value(linha, "Comarca:") == ("comarca", "Rio Branco")
+
+
+class TestNormalizeKey:
+    """Rótulos com marcador de gênero viram o nome canônico (#713)."""
+
+    @pytest.mark.parametrize(
+        ("rotulo", "chave"),
+        [
+            pytest.param("Relator(a):", "relator", id="relator-a-colado"),
+            pytest.param("Relator (a):", "relator", id="relator-a-com-espaco"),
+            pytest.param("Relator:", "relator", id="relator"),
+        ],
+    )
+    def test_rotulo_vira_chave_canonica(self, rotulo, chave):
+        assert _normalize_key(rotulo) == chave
+
+    def test_paginas_com_relator_e_relator_a_geram_uma_so_coluna(self, tmp_path):
+        """Páginas com "Relator:" e com "Relator(a):" dão uma coluna só, ``relator``.
+
+        Todas as capturas do eSAJ trazem "Relator(a):"; a página com "Relator:"
+        é a mesma captura com o rótulo trocado.
+        """
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
+        sem_marcador = html.replace("Relator(a):", "Relator:")
+        assert "Relator(a):" not in sem_marcador
+        (tmp_path / "relator_a.html").write_text(html, encoding="utf-8")
+        (tmp_path / "relator.html").write_text(sem_marcador, encoding="utf-8")
+
+        df = cjsg_parse_manager(str(tmp_path))
+
+        assert "relatora" not in df.columns
+        assert df["relator"].notna().all()
 
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+_ESAJ_CJSG = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
+_INPUT_DE_TOTAL = re.compile(r"<input[^>]*totalResultadoAbaRetornoFiltro-[^>]*>")
+
+
+def _sem_input_de_total(html: str) -> str:
+    sem_input = _INPUT_DE_TOTAL.sub("", html)
+    assert "totalResultadoAbaRetornoFiltro" not in sem_input
+    return sem_input
+
+
+class TestAvisoDeBuscaVaziaNoConteiner:
+    """Sem o input de total, a busca vazia vale só pelo aviso no ``div.ementaClass`` (samples reais)."""
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_aviso_no_conteiner_conta_zero(self, sigla):
+        html = _sem_input_de_total(load_sample(sigla, "cjsg/no_results.html"))
+        assert cjsg_n_results(html) == 0
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_frase_fora_do_conteiner_nao_e_busca_vazia(self, sigla):
+        """A frase do aviso fora do ``div.ementaClass`` (citada num texto) não zera a contagem."""
+        html = _sem_input_de_total(load_sample(sigla, "cjsg/no_results.html"))
+        html = html.replace('class="ementaClass"', 'class="outroBloco"')
+        assert 'class="ementaClass"' not in html
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+            cjsg_n_results(html)
+
+
+class TestTamanhoDaPaginaDoCjsg:
+    """O total de páginas usa o tamanho de página do tribunal: 10 no TJAM, 100 no TJMS, 20 nos demais."""
+
+    @pytest.mark.parametrize(
+        ("sigla", "por_pagina", "n_results"),
+        [
+            ("tjac", 20, 13929),
+            ("tjal", 20, 136804),
+            ("tjam", 10, 54334),
+            ("tjce", 20, 100860),
+            ("tjms", 100, 149670),
+            ("tjsp", 20, 2571077),
+        ],
+    )
+    def test_primeira_pagina_cheia_no_tamanho_do_tribunal(self, sigla, por_pagina, n_results):
+        html = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        assert cjsg_n_itens(html) == por_pagina
+        esperado = -(-n_results // por_pagina)
+        assert cjsg_n_pags(html, resultados_por_pagina=por_pagina, tribunal=sigla.upper()) == esperado
+
+    @pytest.mark.parametrize("sigla", ["tjam", "tjms"])
+    def test_tamanho_errado_levanta(self, sigla):
+        """Com 20 por página, o TJAM perderia metade das páginas e o TJMS pediria cinco vezes mais."""
+        html = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        with pytest.raises(PaginaInesperadaError, match="mudou o tamanho da página"):
+            cjsg_n_pags(html, resultados_por_pagina=20, tribunal=sigla.upper())
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_scraper_do_tribunal_usa_o_tamanho_medido(self, sigla):
+        html = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        assert cjsg_n_itens(html) == jus.scraper(sigla).CJSG_RESULTADOS_POR_PAGINA
+
+
+class TestItensEChavesDaPaginaDoCjsg:
+    """``cjsg_n_itens`` e ``cjsg_chaves``, que conferem cada página baixada."""
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_paginas_1_e_2_tem_acordaos_diferentes(self, sigla):
+        primeira = load_sample(sigla, "cjsg/results_normal_page_01.html")
+        segunda = load_sample(sigla, "cjsg/results_normal_page_02.html")
+        assert len(cjsg_chaves(primeira)) == cjsg_n_itens(primeira)
+        assert set(cjsg_chaves(primeira)).isdisjoint(cjsg_chaves(segunda))
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_busca_vazia_conta_zero_itens(self, sigla):
+        assert cjsg_n_itens(load_sample(sigla, "cjsg/no_results.html")) == 0
+
+    @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
+    def test_resposta_do_post_nao_e_pagina_de_resultados(self, sigla):
+        """O ``resultadoCompleta.do`` (sem o input de total) não passa por página do ``trocaDePagina.do``."""
+        assert cjsg_n_itens(load_sample(sigla, "cjsg/post_initial.html")) is None

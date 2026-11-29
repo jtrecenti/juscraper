@@ -87,9 +87,10 @@ def test_parse_total_le_quantidade():
     assert parse_total(body) == body["quantidadeTotal"]
 
 
-def test_parse_total_sem_chave_levanta():
-    with pytest.raises(ValueError):
-        parse_total({"documentos": []})
+@pytest.mark.parametrize("body", [{"documentos": []}, {"quantidadeTotal": "10"}, {"quantidadeTotal": True}])
+def test_parse_total_sem_contagem_devolve_none(body):
+    """A contagem ausente vai como ``None`` para ``resolve_total_pages``, que levanta."""
+    assert parse_total(body) is None
 
 
 def test_parse_documentos_renomeia_processo_e_datas():
@@ -236,21 +237,6 @@ def test_campos_highlight_nao_entram_na_saida(colecao):
 def test_total_paginas_respeita_teto(total, tamanho, esperado):
     # teto do backend = 10000 resultados
     assert FalcaoScraper._total_paginas(total, tamanho) == esperado
-
-
-@pytest.mark.parametrize(
-    "paginas,total_pags,esperado",
-    [
-        (None, 3, [1, 2, 3]),
-        (range(1, 10), 3, [1, 2, 3]),
-        (range(2, 5), 10, [2, 3, 4]),
-        (range(1, 10, 2), 6, [1, 3, 5]),
-        (range(2, 20, 3), 100, [2, 5, 8, 11, 14, 17]),
-        ([1, 5, 99], 4, [1]),
-    ],
-)
-def test_resolver_paginas(paginas, total_pags, esperado):
-    assert list(FalcaoScraper._resolver_paginas(paginas, total_pags)) == esperado
 
 
 def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():

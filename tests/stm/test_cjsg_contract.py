@@ -11,21 +11,21 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params
+from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
+from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_n_resultados
 from juscraper.courts.stm.parse import COLUNAS
-from tests._helpers import load_sample
+from tests._helpers import load_sample, params_enviados
 
 INDEX_URL = "https://jurisprudencia.stm.jus.br/index.php"
 
 
-def _add_page(pesquisa: str, pagina: int, sample: str, campo: str = "ementa", **filtros) -> None:
+def _add_page(pesquisa: str, pagina: int, sample: str, buscar_em: str = "ementa", **filtros) -> None:
     responses.add(
         responses.GET,
         BASE_URL,
         body=load_sample("stm", f"cjsg/{sample}"),
         content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_cjsg_params(pesquisa, pagina, campo, **filtros))],
+        match=[query_param_matcher(build_cjsg_params(pesquisa, pagina, buscar_em, **filtros))],
     )
 
 
@@ -39,7 +39,7 @@ def test_cjsg_paginas_none_baixa_todas(mocker):
 
     df = jus.scraper("stm", sleep_time=3).cjsg('"corrupção ativa"')
 
-    assert [call.request.params["start"] for call in responses.calls] == ["0", "100", "200"]
+    assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "100", "200"]
     assert sleep.call_args_list == [mocker.call(3), mocker.call(3)]
     assert list(df.columns) == COLUNAS
     assert len(df) == 205
@@ -53,9 +53,9 @@ def test_cjsg_paginas_none_baixa_todas(mocker):
 def test_cjsg_primeiro_documento(mocker):
     """Os valores saem como o portal os publica, com as datas em ``date``."""
     mocker.patch("time.sleep")
-    _add_page("0000088-44.2014.7.07.0007", 1, "single_page.html", campo="numero")
+    _add_page("0000088-44.2014.7.07.0007", 1, "single_page.html", buscar_em="numero")
 
-    df = jus.scraper("stm").cjsg("0000088-44.2014.7.07.0007", campo="numero")
+    df = jus.scraper("stm").cjsg("0000088-44.2014.7.07.0007", buscar_em="numero")
 
     assert len(responses.calls) == 1
     assert len(df) == 1
@@ -93,8 +93,12 @@ def test_cjsg_pagina_seguinte_sem_documentos_levanta(mocker):
     _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
     _add_page('"corrupção ativa"', 2, "no_results.html")
 
-    with pytest.raises(ValueError, match="página 2 da busca veio sem o contador"):
+    with pytest.raises(ColetaParcialError, match="a página 2 falhou") as parcial:
         jus.scraper("stm").cjsg('"corrupção ativa"')
+
+    assert isinstance(parcial.value.__cause__, ValueError)
+    assert "página 2 da busca veio sem documentos" in str(parcial.value.__cause__)
+    assert len(parcial.value.resultado) == 100
 
 
 @responses.activate
@@ -126,7 +130,7 @@ def test_cjsg_sem_resultados(mocker):
         content_type="text/html; charset=UTF-8",
     )
 
-    df = jus.scraper("stm").cjsg("0000000-00.0000.0.00.0000", campo="numero")
+    df = jus.scraper("stm").cjsg("0000000-00.0000.0.00.0000", buscar_em="numero")
 
     assert df.empty
     assert list(df.columns) == COLUNAS
@@ -156,3 +160,16 @@ def test_cjsg_pagina_sem_contador_levanta():
 
     with pytest.raises(ValueError, match="não traz a contagem"):
         jus.scraper("stm").cjsg("deserção")
+
+
+def test_cjsg_n_resultados_ementa_com_o_aviso_sem_contador_nao_zera():
+    """Sem o contador, a ementa que cita o aviso de busca vazia fora do ``div.alert-danger`` não vira 0."""
+    html = load_sample("stm", "cjsg/single_page.html")
+    contador = '<div class="row message">'
+    ementa = '<blockquote data-id="ementa">'
+    assert html.count(contador) == 1
+    assert html.count(ementa) == 1
+    html = html.replace(contador, '<div class="row">')
+    html = html.replace(ementa, f"{ementa}Nenhum documento encontrado nos autos. ")
+    assert cjsg_n_resultados(html) is None
+    assert cjsg_n_resultados(load_sample("stm", "cjsg/no_results.html")) == 0

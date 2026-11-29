@@ -15,8 +15,9 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 - ``results_normal_page_NN.html`` — typical multi-page scenario.
 - ``single_page.html`` — single-page scenario.
 - ``no_results.html`` — zero-hit scenario.
-- ``erro_ora.html`` — search without a date filter: the portal answers with
-  ``ORA-20000 ... DRG-10599`` instead of results.
+- ``erro_ora.html`` — search without a date filter answered with
+  ``ORA-20000 ... DRG-10599`` instead of results (seen on 15/11/2026); only
+  saved when the portal answers with that error.
 - ``muitos_resultados.html`` — a common search with too many hits (11,170;
   1,905 are still listed): the portal answers "Sua pesquisa encontrou muitos
   resultados (N) e não pode ser exibida" instead of results.
@@ -38,10 +39,14 @@ need it unless they use TJMG.
 """
 from __future__ import annotations
 
+import logging
+
 import juscraper as jus
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
 
 from ._util import samples_dir_for
+
+logger = logging.getLogger(__name__)
 
 
 def _classify(
@@ -90,9 +95,11 @@ def main() -> None:
             return resp
         method = (resp.request.method or "GET").upper()
         filename = _classify(resp.url, method, scenario, counters)
+        if filename == "erro_ora.html" and b"ORA-20000" not in resp.content:
+            return resp
         if filename and filename not in seen_files:
             (dest / filename).write_bytes(resp.content)
-            print(f"[tjmg/{scenario}] -> {filename}")
+            logger.info("[tjmg/%s] -> %s", scenario, filename)
             seen_files.add(filename)
         return resp
 
@@ -108,11 +115,10 @@ def main() -> None:
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
-    print(f"[tjmg/typical] DataFrame columns: {list(df.columns)}")
-    print(f"[tjmg/typical] rows: {len(df)}")
+    logger.info("[tjmg/typical] DataFrame columns: %s", list(df.columns))
+    logger.info("[tjmg/typical] rows: %s", len(df))
 
-    # Single page: a narrower phrase whose hits fit in one page. Without a
-    # date filter the portal answers with ORA-20000 (see ``erro_ora``).
+    # Single page: a narrower phrase whose hits fit in one page.
     state["scenario"] = "single_page"
     counters.clear()
     df = scraper.cjsg(
@@ -121,9 +127,9 @@ def main() -> None:
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
-    print(f"[tjmg/single_page] rows: {len(df)}")
+    logger.info("[tjmg/single_page] rows: %s", len(df))
 
-    # Zero hits (with a date filter, for the same reason).
+    # Zero hits.
     state["scenario"] = "no_results"
     counters.clear()
     df = scraper.cjsg(
@@ -132,14 +138,18 @@ def main() -> None:
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
-    print(f"[tjmg/no_results] rows: {len(df)} (expected 0)")
+    logger.info("[tjmg/no_results] rows: %s (expected 0)", len(df))
 
     # The database error: only the download, which raises on it.
     state["scenario"] = "erro_ora"
     try:
         scraper.cjsg_download("dano moral", paginas=1)
     except TJMGBuscaSemListaError as exc:
-        print(f"[tjmg/erro_ora] {exc}")
+        logger.info("[tjmg/erro_ora] %s", exc)
+    except ValueError as exc:
+        logger.warning("[tjmg/erro_ora] no ORA-20000 this time (%s); erro_ora.html kept", exc)
+    else:
+        logger.warning("[tjmg/erro_ora] the portal listed the hits; erro_ora.html kept")
     # A common search with too many hits: the download raises ValueError.
     state["scenario"] = "muitos_resultados"
     try:
@@ -150,7 +160,7 @@ def main() -> None:
             data_julgamento_fim="31/03/2025",
         )
     except ValueError as exc:
-        print(f"[tjmg/muitos_resultados] {exc}")
+        logger.info("[tjmg/muitos_resultados] %s", exc)
     else:
         raise SystemExit("[tjmg/muitos_resultados] the portal listed the hits; pick a broader search")
     # The categorized search, followed into each category's list.
@@ -165,4 +175,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()

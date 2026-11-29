@@ -1,6 +1,12 @@
 """Downloads raw results from the TJES jurisprudence search."""
+from typing import Any, Final, get_args
+
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+
+from .parse import cjsg_parse
+from .schemas import CoreCJSG
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -13,10 +19,14 @@ CORES = {
     "turma_recursal_legado": "turma_recursal_legado",
 }
 
-DEFAULT_CORE = "pje2g"
-CJSG_CORES = {"pje2g", "pje2g_mono", "legado", "turma_recursal_legado"}
+DEFAULT_CORE: Final = "pje2g"
+CJSG_CORES = frozenset(get_args(CoreCJSG))
 CJPG_CORE = "pje1g"
 DEFAULT_PER_PAGE = 20
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 
 def _build_params(
@@ -33,7 +43,7 @@ def _build_params(
     jurisdicao,
     assunto,
     ordenacao,
-):
+) -> dict[str, Any]:
     """Build the query-string parameters for the search endpoint."""
     params = {
         "core": core,
@@ -78,6 +88,7 @@ def cjsg_download(
     per_page=DEFAULT_PER_PAGE,
     *,
     request_fn: RequestFn,
+    sleep_time: float = 1.0,
 ) -> list:
     """Download raw JSON results from the TJES jurisprudence search.
 
@@ -85,6 +96,11 @@ def cjsg_download(
     ``page``, ``per_page``, ``total_pages``). HTTP via ``request_fn`` (tipicamente
     ``TJESScraper._request_with_retry`` de ``core.http.HTTPScraper``), que
     centraliza retry exponencial para 429/5xx.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``total``, ou quando uma página dentro do total vem sem a lista
+            ``docs``, sem documento ou com os documentos de outra.
     """
     url = f"{BASE_URL}/search"
     common = {
@@ -102,16 +118,30 @@ def cjsg_download(
         "ordenacao": ordenacao,
     }
 
-    def _get_page(pagina):
+    def _get_page(pagina: int) -> dict:
         params = _build_params(pagina=pagina, **common)
         # O perfil cjsg exige JSON: o backend Solr do TJES devolve esporadicamente 200 com
         # corpo vazio; _request_with_retry retenta e, persistindo, levanta
         # InvalidJSONResponseError com contexto em vez de JSONDecodeError opaco (#275).
         resp = request_fn("GET", url, params=params, perfil="cjsg")
-        return resp.json()
+        return exigir_json(resp, dict)
 
-    def _n_pags(first: dict) -> int:
-        total_pages: int = first.get("total_pages") or 1
-        return total_pages
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(
+            first,
+            resultados_por_pagina=per_page,
+            totais_links=paginas_declaradas_json(first, "total_pages"),
+            tribunal="TJES",
+        )
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJES", sleep_time=1)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _contagem,
+        tribunal="TJES",
+        ler_parcial=cjsg_parse,
+        sleep_time=sleep_time,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="documentos",
+    )

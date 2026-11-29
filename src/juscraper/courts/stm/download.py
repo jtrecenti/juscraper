@@ -2,21 +2,24 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
 import requests
-from bs4 import BeautifulSoup
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    AvisoVazio,
+    Contagem,
+    Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     extract_count_with_cascade,
-    menor_pagina,
-    resolve_total_pages,
 )
+
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
 # O portal oferece 25, 50 e 100 documentos por página; 100 reduz os pedidos.
@@ -48,8 +51,7 @@ _COUNT_TRECHO = 2000
 _COUNT_PATTERNS = (re.compile(r"[\d.]+\s*-\s*[\d.]+\s*de\s*([\d.]+)\s*documentos", re.IGNORECASE),)
 # Busca sem resultados: o portal redireciona para ``index.php`` e mostra o
 # aviso num ``div.alert-danger``. O marcador só vale dentro desse aviso.
-_ZERO_SELECTOR = "div.alert-danger"
-_ZERO_MARKER = "Nenhum documento encontrado"
+_AVISO_VAZIO = AvisoVazio(("div.alert-danger",), ("Nenhum documento encontrado",))
 # Página do WAF, servida com HTTP 200 no lugar do portal.
 _WAF_MARKER = b"<title>Request Rejected</title>"
 _WAF_SUPPORT_ID = re.compile(r"support ID is:\s*(\d+)")
@@ -62,16 +64,16 @@ def _termo_exato(pesquisa: str) -> tuple[str, bool]:
     return (termo[1:-1].strip() if entre_aspas else termo), entre_aspas
 
 
-def _clausula_do_termo(pesquisa: str, campo: str) -> str | None:
+def _clausula_do_termo(pesquisa: str, buscar_em: str) -> str | None:
     """Cláusula do termo na consulta avançada; ``None`` quando não há termo."""
     termo, _ = _termo_exato(pesquisa)
     if not termo:
         return None
-    if campo == "numero":
+    if buscar_em == "numero":
         digitos = _PONTUACAO_DO_NUMERO.sub("", termo)
         if not digitos.isdigit():
             raise ValueError(
-                "STM: com filtro de data, 'pesquisa' em campo='numero' aceita só dígitos e a pontuação do número "
+                "STM: com filtro de data, 'pesquisa' em buscar_em='numero' aceita só dígitos e a pontuação do número "
                 f"do processo (recebido: {pesquisa!r})."
             )
         return f"(numero_processo:*{digitos}*)"
@@ -80,13 +82,13 @@ def _clausula_do_termo(pesquisa: str, campo: str) -> str | None:
             "STM: com filtro de data, 'pesquisa' é procurada como expressão exata e não pode ter aspas no meio "
             f"nem barra invertida (recebido: {pesquisa!r})."
         )
-    return f'({campo}:"{termo}")'
+    return f'({buscar_em}:"{termo}")'
 
 
-def avisar_expressao_exata(pesquisa: str, campo: str) -> None:
+def avisar_expressao_exata(pesquisa: str, buscar_em: str) -> None:
     """Avisa quando a pesquisa avançada vai ler como expressão exata um termo com operador ou curinga."""
     termo, entre_aspas = _termo_exato(pesquisa)
-    if campo != "numero" and not entre_aspas and _OPERADORES.search(termo):
+    if buscar_em != "numero" and not entre_aspas and _OPERADORES.search(termo):
         avisar(
             "STM: com filtro de data, a busca vai pela pesquisa avançada do portal, que procura 'pesquisa' como "
             f"expressão exata ({termo!r}) e não aplica os operadores E, OU e NÃO nem os curingas. "
@@ -94,7 +96,7 @@ def avisar_expressao_exata(pesquisa: str, campo: str) -> None:
         )
 
 
-def montar_consulta_avancada(pesquisa: str, campo: str, datas: Mapping[str, str | None]) -> str | None:
+def montar_consulta_avancada(pesquisa: str, buscar_em: str, datas: Mapping[str, str | None]) -> str | None:
     """Monta a consulta da pesquisa avançada do STM; ``None`` quando não há filtro de data.
 
     Repete o que o formulário do portal envia: o termo como expressão exata
@@ -106,7 +108,7 @@ def montar_consulta_avancada(pesquisa: str, campo: str, datas: Mapping[str, str 
 
     Raises:
         ValueError: Quando o termo tem aspas no meio ou barra invertida, ou,
-            em ``campo="numero"``, algo além do número do processo.
+            em ``buscar_em="numero"``, algo além do número do processo.
     """
     intervalos = []
     for filtro, campo_de_data in _CAMPOS_DE_DATA.items():
@@ -117,14 +119,14 @@ def montar_consulta_avancada(pesquisa: str, campo: str, datas: Mapping[str, str 
             intervalos.append(f"({campo_de_data}:[{de} TO {ate}])")
     if not intervalos:
         return None
-    termo = _clausula_do_termo(pesquisa, campo)
+    termo = _clausula_do_termo(pesquisa, buscar_em)
     return " AND ".join([termo, *intervalos] if termo else intervalos)
 
 
 def build_cjsg_params(
     pesquisa: str,
     pagina: int = 1,
-    campo: str = "ementa",
+    buscar_em: str = "ementa",
     *,
     datas: Mapping[str, str | None] | None = None,
     **filtros: str | None,
@@ -140,9 +142,9 @@ def build_cjsg_params(
     vazio não entra na query.
     """
     params = {"search_filter_option": "jurisprudencia"}
-    consulta = montar_consulta_avancada(pesquisa, campo, datas or {})
+    consulta = montar_consulta_avancada(pesquisa, buscar_em, datas or {})
     if consulta is None:
-        params |= {"search_filter": campo, "search_input": pesquisa, "q": pesquisa, "q_or": pesquisa}
+        params |= {"search_filter": buscar_em, "search_input": pesquisa, "q": pesquisa, "q_or": pesquisa}
     else:
         params |= {"search_filter": "busca_avancada", "q": consulta, "q_or": ""}
     params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(RESULTS_PER_PAGE)}
@@ -189,26 +191,45 @@ def cjsg_n_resultados(html: str) -> int | None:
         no_trecho = extract_count_with_cascade(trecho, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS)
         if no_trecho is not None:
             return no_trecho
-    soup = BeautifulSoup(html, "html.parser")
-    n_resultados = extract_count_with_cascade(soup, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS)
-    if n_resultados is None and any(_ZERO_MARKER in aviso.get_text() for aviso in soup.select(_ZERO_SELECTOR)):
-        return 0
-    return n_resultados
+    return extract_count_with_cascade(
+        html, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS, aviso_vazio=_AVISO_VAZIO
+    )
 
 
-def cjsg_n_pags(html: str) -> int:
-    """Lê o total de páginas de uma página de resultados do STM.
+# Cada documento é um ``div.panel`` com ``data-id="numero_processo"`` (a regra
+# de ``cjsg_parse``) e o id do documento em ``data-id="id"``.
+_DOCUMENTO = 'data-id="numero_processo"'
+_DOCUMENTO_ID = re.compile(r'<span data-id="id"[^>]*>\s*([^<\s]+)\s*<')
+
+
+def cjsg_n_documentos(html: str) -> int | None:
+    """Documentos de uma página do STM; ``None`` quando ela não traz o contador nem o aviso de busca vazia.
+
+    Conta no HTML bruto, sem parsear a página, que passa de 1 MB.
+    """
+    if cjsg_n_resultados(html) is None:
+        return None
+    return html.count(_DOCUMENTO)
+
+
+def cjsg_ids_dos_documentos(html: str) -> list[str]:
+    """Os ids dos documentos de uma página, na ordem."""
+    return _DOCUMENTO_ID.findall(html)
+
+
+def cjsg_contagem(html: str) -> Contagem:
+    """Lê os totais de documentos e de páginas de uma página de resultados do STM.
 
     Raises:
         ValueError: Quando a página não traz o contador nem o aviso de busca
             vazia; ver :func:`~juscraper.utils.pagination.resolve_total_pages`.
     """
-    return resolve_total_pages(cjsg_n_resultados(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="STM")
+    return contagem_pelos_resultados(cjsg_n_resultados(html), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="STM")
 
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas: Iterable[int] | None = None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -217,20 +238,20 @@ def cjsg_download_manager(
     """Baixa as páginas de resultados da busca de jurisprudência do STM.
 
     ``busca`` leva os demais argumentos de :func:`build_cjsg_params`:
-    ``campo``, ``datas`` e os filtros da coluna "Filtrar por".
+    ``buscar_em``, ``datas`` e os filtros da coluna "Filtrar por".
 
     Raises:
         BotChallengeBlockedError: Quando o WAF recusa a requisição.
         ValueError: Quando há filtro de data e o termo não cabe na consulta
-            avançada (ver :func:`montar_consulta_avancada`); quando a primeira página pedida não traz o contador de
-            documentos nem o aviso de busca vazia, ou quando uma das seguintes
-            vem sem documentos.
+            avançada (ver :func:`montar_consulta_avancada`).
+        PaginaInesperadaError: Quando a primeira página pedida não traz o
+            contador de documentos nem o aviso de busca vazia, ou quando uma
+            página dentro do total vem sem documento ou com os documentos de
+            outra. Herda de ``ValueError``.
 
     Returns:
         O HTML de cada página, na ordem pedida.
     """
-    primeira = menor_pagina(paginas)
-
     def buscar(pagina: int) -> str:
         resp = request_fn(
             "GET",
@@ -240,11 +261,16 @@ def cjsg_download_manager(
             on_response=conferir_bloqueio,
         )
         resp.encoding = "utf-8"
-        html = resp.text
-        # ``primeira`` é conferida por ``cjsg_n_pags``. As demais só são
-        # pedidas dentro do total: sem contador, não são de resultados.
-        if pagina != primeira and not cjsg_n_resultados(html):
-            raise ValueError(f"STM: a página {pagina} da busca veio sem o contador de documentos.")
-        return html
+        return resp.text
 
-    return baixar_paginas_pedidas(paginas, buscar, cjsg_n_pags, tribunal="STM", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        buscar,
+        cjsg_contagem,
+        tribunal="STM",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        n_itens=cjsg_n_documentos,
+        chaves=cjsg_ids_dos_documentos,
+        itens="documentos",
+    )

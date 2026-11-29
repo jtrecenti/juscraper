@@ -23,21 +23,38 @@ Todas as chamadas HTTP delegam ao retry centralizado
 exponencial, ``Retry-After`` numérico, retry em 403/429/5xx). A detecção de
 bot-challenge (Akamai 403) é passada via ``on_response`` para curto-circuitar
 o retry — um bloqueio session-wide não se resolve retentando (refs #281).
+
+Cada resposta é conferida como a página esperada antes de ser lida
+(``CONTRIBUTING.md`` > **Conferência de cada resposta**). O PJe responde com
+HTTP 200 também o que não é a página pedida: com a sessão expirada, a busca e
+as páginas do paginador voltam como um redirecionamento Ajax para
+``login.seam``; com o token ``ca`` vencido, o detalhe volta com "Acesso
+negado!" e a peça passa pelo ``login.seam`` e é redirecionada ao formulário
+de busca. Sem a conferência, a busca viraria processo ausente, o detalhe uma
+linha vazia e a peça um arquivo com o formulário. O redirecionamento para o
+login levanta :class:`SessaoExpiradaError`, para que o raspador renove a
+sessão e tente de novo.
 """
 # pylint: disable=protected-access
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple, TypeVar
+from urllib.parse import urlparse
 
 import requests
+from bs4 import BeautifulSoup
 
-from ...core.exceptions import BotChallengeBlockedError
+from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
 if TYPE_CHECKING:
     from .base import TRFConsultaScraper
+
+_R = TypeVar("_R", str, requests.Response)
 
 _AKAMAI_REF_RE = re.compile(
     rb"Reference(?:&#32;|\s)(?:&#35;|#)([0-9a-f]+(?:(?:&#46;|\.)[0-9a-f]+)*)"
@@ -92,6 +109,108 @@ DOC_HTML_PATH = (
 )
 
 _CA_TOKEN_RE = re.compile(r"ca=([0-9a-f]+)")
+
+# O que o PJe devolve com HTTP 200 no lugar da página pedida, observado no
+# TRF5 e no TJPE em 28/11/2026 (samples ``*_sessao_expirada.html`` e
+# ``detail_acesso_negado.html``).
+_MOTIVO_PAGINA_DE_ERRO = (
+    'o PJe responde com HTTP 200 também a página "Acesso negado!" (token ca vencido) e a manutenção'
+)
+
+# O campo do número do processo, o único que a busca preenche.
+_CAMPO_NUMERO = "fPP:numProcesso-inputNumeroProcessoDecoration:numProcesso-inputNumeroProcesso"
+# A tabela de resultados da busca; vem também, sem linhas, quando nada é achado.
+_TABELA_DA_BUSCA = 'id="fPP:processosTable"'
+_TBODY_DA_BUSCA_RE = re.compile(r'<tbody[^>]*\bid="fPP:processosTable:tb"[^>]*>')
+_TBODY_CLOSE = "</tbody>"
+# O redirecionamento Ajax do PJe para o login, que a busca e as páginas do
+# paginador recebem com a sessão expirada (samples ``*_sessao_expirada.html``):
+# ``<meta name="Ajax-Response" content="redirect" />`` seguido de
+# ``<meta name="Location" content=".../login.seam;jsessionid=...?cid=..." />``.
+_REDIRECIONA_AO_LOGIN_RE = re.compile(
+    r'<meta\s+name="Ajax-Response"\s+content="redirect"\s*/?>\s*'
+    r'<meta\s+name="Location"\s+content="[^"]*/login\.seam[;?"]'
+)
+
+FORMULARIO = PaginaEsperada(
+    "", "formulário de busca", lambda html: _CAMPO_NUMERO in html, "o formulário da consulta pública",
+    _MOTIVO_PAGINA_DE_ERRO,
+)
+BUSCA = PaginaEsperada(
+    "", "busca", lambda html: _TABELA_DA_BUSCA in html, "a tabela de processos da busca", _MOTIVO_PAGINA_DE_ERRO
+)
+DETALHE = PaginaEsperada(
+    "", "detalhe", lambda html: _MOVS_PANEL_MARKER in html, "o detalhe do processo", _MOTIVO_PAGINA_DE_ERRO
+)
+PECA = PaginaEsperada(
+    "",
+    "peça",
+    # Com a sessão expirada ou o token ``ca`` de outra sessão, o PJe redireciona
+    # a peça para o formulário de busca, passando pelo ``login.seam``.
+    lambda resp: urlparse(resp.url).path.endswith(DOC_HTML_PATH),
+    "o visualizador da peça",
+    "o PJe redirecionou a peça para outra página (token ca vencido ou de outra sessão)",
+)
+"""As páginas de cada etapa, com ``tribunal`` vazio, como as de :attr:`TabelaPaginada.pagina`.
+
+A família serve vários tribunais, então a sigla só é conhecida na
+conferência: :func:`conferir` a preenche.
+"""
+
+
+class SessaoExpiradaError(PaginaInesperadaError):
+    """A resposta redireciona para o login: a sessão do PJe expirou.
+
+    A busca e as páginas do paginador voltam com HTTP 200 e o
+    redirecionamento Ajax para o ``login.seam``; a peça é redirecionada pelo
+    ``login.seam`` até o formulário de busca, o que acontece também com o
+    token ``ca`` de outra sessão (visto no TRF5 em 28/11/2026).
+    :class:`~juscraper.courts._trf.base.TRFConsultaScraper` renova a sessão
+    (novo ``GET`` do formulário) e tenta o CNJ, ou as peças que faltam, uma
+    vez mais; se voltar de novo, o CNJ sai ``resposta_inesperada`` e a peça
+    vai para ``pecas_falhas``, como toda
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
+    """
+
+
+def conferir(
+    resposta: _R, esperada: PaginaEsperada, tribunal: str, *, pagina: int | None = None, url: str | None = None
+) -> _R:
+    """:func:`exigir_pagina` com a sigla ``tribunal``, separando o redirecionamento ao login.
+
+    Raises:
+        SessaoExpiradaError: A resposta é o redirecionamento Ajax para o
+            ``login.seam`` ou, na peça, passou por ele.
+        PaginaInesperadaError: A resposta não é ``esperada`` por outro motivo.
+    """
+    esperada = esperada._replace(tribunal=tribunal)
+    try:
+        return exigir_pagina(resposta, esperada, pagina=pagina, url=url)
+    except PaginaInesperadaError:
+        # Só a resposta reprovada é examinada.
+        if not _redireciona_ao_login(resposta):
+            raise
+    raise SessaoExpiradaError(
+        f"{tribunal} {esperada.etapa}: a resposta{f' de {url}' if url else ''} redireciona para o login "
+        "(sessão do PJe expirada).",
+        tribunal=tribunal,
+        etapa=esperada.etapa,
+        pagina=pagina,
+        url=url,
+    )
+
+
+def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
+    """Se a resposta é o redirecionamento Ajax para o ``login.seam`` ou, já seguida, passou por ele.
+
+    A peça chega como ``Response`` depois dos redirecionamentos HTTP:
+    ``documentoSemLoginHTML.seam`` → ``login.seam?cid=...`` → o formulário de
+    busca (TRF5) ou a página de login do SSO (TJPE), vistos em 28/11/2026.
+    """
+    if isinstance(resposta, str):
+        return _REDIRECIONA_AO_LOGIN_RE.search(resposta) is not None
+    # Cada salto é uma resposta com a URL já resolvida; ``urlparse`` separa o ``;jsessionid=``.
+    return any(urlparse(r.url).path.endswith("/login.seam") for r in resposta.history)
 
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:
@@ -215,16 +334,37 @@ def extract_ca_token(search_html: str) -> str | None:
     return m.group(1) if m else None
 
 
+def ca_da_busca(search_html: str, tribunal: str) -> str | None:
+    """O token ``ca`` da busca já conferida, ou ``None`` quando a tabela de processos vem sem linhas.
+
+    A linha de processo sem o token levanta: sem ela, o processo achado
+    sairia como ausente da consulta pública.
+
+    Raises:
+        PaginaInesperadaError: A tabela não tem o corpo esperado, ou tem
+            linhas sem o link ``ca=`` do detalhe.
+    """
+    linhas = _corpo(search_html, _TBODY_DA_BUSCA_RE)
+    ca = extract_ca_token(linhas) if linhas else None
+    if linhas is None or ("<tr" in linhas and ca is None):
+        raise PaginaInesperadaError(
+            f"{tribunal} busca: a tabela de processos não traz o corpo esperado ou tem linha sem o link do detalhe.",
+            tribunal=tribunal,
+            etapa="busca",
+        )
+    return ca
+
+
 def fetch_form(
     scraper: "TRFConsultaScraper",
     base_url: str,
 ) -> str:
-    """``GET`` the form page and return its UTF-8 text."""
+    """``GET`` the form page and return its UTF-8 text, conferida como :data:`FORMULARIO`."""
     url = base_url + LISTVIEW_PATH
     resp = scraper._request_with_retry(
         "GET", url, perfil="cpopg", on_response=_bot_challenge_guard(scraper)
     )
-    return resp.text
+    return conferir(resp.text, FORMULARIO, scraper.TRIBUNAL_NAME, url=resp.url)
 
 
 def submit_search(
@@ -232,7 +372,11 @@ def submit_search(
     base_url: str,
     payload: dict[str, str],
 ) -> str:
-    """``POST`` the search payload and return the Ajax fragment text (UTF-8)."""
+    """``POST`` the search payload and return the Ajax fragment text (UTF-8), conferido como :data:`BUSCA`.
+
+    Raises:
+        SessaoExpiradaError: A busca voltou como o redirecionamento para o login.
+    """
     url = base_url + LISTVIEW_PATH
     resp = scraper._request_with_retry(
         "POST",
@@ -246,7 +390,7 @@ def submit_search(
         },
         on_response=_bot_challenge_guard(scraper),
     )
-    return resp.text
+    return conferir(resp.text, BUSCA, scraper.TRIBUNAL_NAME, url=resp.url)
 
 
 def fetch_detail(
@@ -258,7 +402,7 @@ def fetch_detail(
 
     The detail page is served without a charset declaration but contains
     bytes that are invalid UTF-8 (e.g. ``0xe7``); decoding as latin-1 is
-    lossless for ISO-8859-1 / Windows-1252 content.
+    lossless for ISO-8859-1 / Windows-1252 content. Conferido como :data:`DETALHE`.
     """
     url = base_url + DETAIL_PATH
     resp = scraper._request_with_retry(
@@ -269,11 +413,11 @@ def fetch_detail(
         headers={"Referer": base_url + LISTVIEW_PATH},
         on_response=_bot_challenge_guard(scraper),
     )
-    return resp.content.decode("latin-1")
+    return conferir(resp.content.decode("latin-1"), DETALHE, scraper.TRIBUNAL_NAME, url=resp.url)
 
 
 # ---------------------------------------------------------------------------
-# Movimentações pagination
+# Paginação das movimentações e dos documentos
 # ---------------------------------------------------------------------------
 #
 # PJe renders the movimentações table as a 15-row dataTable paged by a
@@ -282,6 +426,14 @@ def fetch_detail(
 # ``listView.seam`` with ``AJAXREQUEST=<containerId>``. The auto-generated
 # ``j_idNNN`` IDs needed for the POST are extracted from the slider's
 # ``onchange`` script in the detail HTML.
+#
+# A tabela ``processoDocumentoGridTab`` ("Documentos juntados ao processo")
+# também é paginada (15 linhas por página, mesmo widget Richfaces dos movs).
+# A diferença é só de marcador: o slider dos docs aparece APÓS o panel
+# ``processoDocumentoGridTabPanel`` e é o último grid paginado da página,
+# então a região vai do panel até o fim do HTML (``DOCUMENTOS.fim`` é
+# ``None``). ``MovsPagination`` e :func:`fetch_movs_page` servem às duas,
+# porque o shape do POST é idêntico.
 
 # Stable landmark IDs that bracket the movs panel in the detail HTML —
 # we search for the slider script *between* these to avoid picking up the
@@ -306,46 +458,47 @@ class MovsPagination:
     view_state: str  # e.g. ``j_id2``
 
 
-def extract_movs_pagination(detail_html: str) -> MovsPagination | None:  # pylint: disable=too-many-return-statements
-    """Locate the Richfaces slider that paginates the movs table.
-
-    Returns ``None`` when the process has 15 or fewer movimentações (PJe omits
-    the slider in that case), so the caller can skip the extra round-trips.
-    """
-    panel_idx = detail_html.find(_MOVS_PANEL_MARKER)
-    if panel_idx == -1:
+def _regiao(detail_html: str, painel: str, fim: str | None) -> str | None:
+    """O trecho do detalhe do marcador ``painel`` até ``fim`` (ou o fim do HTML); ``None`` sem o painel."""
+    inicio = detail_html.find(painel)
+    if inicio == -1:
         return None
-    end_idx = detail_html.find(_DOCS_PANEL_MARKER, panel_idx)
-    if end_idx == -1:
-        end_idx = len(detail_html)
-    region = detail_html[panel_idx:end_idx]
+    final = detail_html.find(fim, inicio) if fim else -1
+    return detail_html[inicio : final if final != -1 else len(detail_html)]
+
+
+def _paginador(regiao: str, detail_html: str, tribunal: str) -> MovsPagination | None:
+    """O slider do Richfaces da ``regiao``; ``None`` só quando ela não tem slider.
+
+    Raises:
+        PaginaInesperadaError: O slider está lá, mas sem alguma das
+            coordenadas do POST (markup novo); sem elas, as páginas 2..N se
+            perderiam sem erro.
+    """
     # The slider call has nested parens (the embedded ``A4J.AJAX.Submit(...)``
     # JS string), so we anchor on a wide trailing window instead of trying to
     # balance brackets.
-    sl_start = region.find("new Richfaces.Slider")
+    sl_start = regiao.find("new Richfaces.Slider")
     if sl_start == -1:
         return None
-    block = region[sl_start : sl_start + 2500]
+    block = regiao[sl_start : sl_start + 2500]
     sl = re.match(r'new Richfaces\.Slider\("([^"]+)"', block)
-    if not sl:
-        return None
-    slider_id = sl.group(1)  # ``<form_id>:<slider_id>``
     max_match = re.search(r"'maxValue':'(\d+)'", block)
-    if not max_match:
-        return None
     # Inside the ``onchange`` JS string every quote is escaped as ``\'``,
     # so the keys read ``\'similarityGroupingId\'`` etc. We anchor on the key
     # name and let the surrounding ``\'`` floats absorb the escapes.
     sim_match = re.search(r"similarityGroupingId\\':\\'([^']+)\\'", block)
     cont_match = re.search(r"containerId\\':\\'([^']+)\\'", block)
-    if not (sim_match and cont_match):
-        return None
     vs_match = _VIEW_STATE_RE.search(detail_html)
-    if not vs_match:
-        return None
-    form_id = ":".join(slider_id.split(":")[:-1])
+    if not (sl and max_match and sim_match and cont_match and vs_match):
+        raise PaginaInesperadaError(
+            f"{tribunal}: o paginador do detalhe não traz as coordenadas do POST das páginas seguintes.",
+            tribunal=tribunal,
+            etapa="paginação",
+        )
+    slider_id = sl.group(1)  # ``<form_id>:<slider_id>``
     return MovsPagination(
-        form_id=form_id,
+        form_id=":".join(slider_id.split(":")[:-1]),
         slider_input_name=slider_id,
         ajax_source_name=sim_match.group(1),
         container_id=cont_match.group(1),
@@ -400,22 +553,21 @@ def fetch_movs_page(
     return resp.content.decode("utf-8")
 
 
-_TBODY_OPEN_RE = re.compile(
-    r'(<tbody[^>]*\bid="[^"]*:processoEvento:tb"[^>]*>)', re.IGNORECASE
-)
-_TBODY_CLOSE = "</tbody>"
+_TBODY_OPEN_RE = re.compile(r'<tbody[^>]*\bid="[^"]*:processoEvento:tb"[^>]*>', re.IGNORECASE)
+_DOCS_TBODY_OPEN_RE = re.compile(r'<tbody[^>]*\bid="[^"]*:processoDocumentoGridTab:tb"[^>]*>', re.IGNORECASE)
 
 
-def _extract_movs_rows(fragment_html: str) -> str:
-    """Return the inner HTML of the ``processoEvento:tb`` tbody (rows only)."""
-    m = _TBODY_OPEN_RE.search(fragment_html)
-    if not m:
-        return ""
-    start = m.end()
-    end = fragment_html.find(_TBODY_CLOSE, start)
-    if end == -1:
-        return ""
-    return fragment_html[start:end]
+def _limites_do_corpo(html: str, tbody: re.Pattern[str]) -> tuple[int, int] | None:
+    """Início e fim do conteúdo do ``<tbody>`` aberto por ``tbody``, ou ``None`` quando ele falta ou não fecha."""
+    m = tbody.search(html)
+    fim = html.find(_TBODY_CLOSE, m.end()) if m else -1
+    return None if m is None or fim == -1 else (m.end(), fim)
+
+
+def _corpo(html: str, tbody: re.Pattern[str]) -> str | None:
+    """O conteúdo (as linhas) do ``<tbody>`` aberto por ``tbody``, ou ``None`` quando ele falta ou não fecha."""
+    limites = _limites_do_corpo(html, tbody)
+    return None if limites is None else html[limites[0] : limites[1]]
 
 
 _DOC_URL_RE = re.compile(
@@ -459,7 +611,9 @@ def fetch_documento(
     The endpoint serves XHTML (ISO-8859-1) with the document content rendered
     inline via the PJe ProseMirror viewer — images are inline as ``data:`` URLs,
     so the returned payload is self-contained and can be persisted as a single
-    ``.html`` file.
+    ``.html`` file. Conferida como :data:`PECA`: a resposta redirecionada para
+    outra página levanta :class:`PaginaInesperadaError`, e
+    :class:`SessaoExpiradaError` quando o redirecionamento passou pelo login.
     """
     url = base_url + DOC_HTML_PATH
     resp = scraper._request_with_retry(
@@ -470,106 +624,163 @@ def fetch_documento(
         headers={"Referer": base_url + DETAIL_PATH},
         on_response=_bot_challenge_guard(scraper),
     )
-    return resp.content
+    return conferir(resp, PECA, scraper.TRIBUNAL_NAME, url=resp.url).content
 
-
-def merge_movs_pages(detail_html: str, extra_pages: list[str]) -> str:
-    """Splice rows from pages 2..N into page 1's ``processoEvento`` tbody.
-
-    Returns ``detail_html`` unchanged when there is nothing to merge or the
-    tbody marker can't be located. Duplicate row IDs across pages are
-    intentional — the parser keys off cell content, not row IDs.
-    """
-    if not extra_pages:
-        return detail_html
-    m = _TBODY_OPEN_RE.search(detail_html)
-    if not m:
-        return detail_html
-    end = detail_html.find(_TBODY_CLOSE, m.end())
-    if end == -1:
-        return detail_html
-    appended = "".join(_extract_movs_rows(p) for p in extra_pages)
-    return detail_html[:end] + appended + detail_html[end:]
 
 # ---------------------------------------------------------------------------
-# Documentos juntados pagination
+# Conferência das tabelas paginadas
 # ---------------------------------------------------------------------------
-#
-# A tabela ``processoDocumentoGridTab`` ("Documentos juntados ao processo")
-# também é paginada (15 linhas por página, mesmo widget Richfaces dos movs).
-# A diferença é só de marcador: o slider dos docs aparece APÓS o panel
-# ``processoDocumentoGridTabPanel`` e é o último grid paginado da página,
-# então o ``region`` vai do panel até o fim do HTML. ``MovsPagination`` é
-# reutilizado porque o shape do POST é idêntico.
 
 
-def extract_docs_pagination(detail_html: str) -> MovsPagination | None:  # pylint: disable=too-many-return-statements
-    """Detect Richfaces slider on the documentos juntados table.
+class TabelaPaginada(NamedTuple):
+    """Uma tabela do detalhe paginada pelo slider do Richfaces.
 
-    Returns ``None`` quando o processo tem ≤ 15 documentos (PJe não renderiza
-    o slider nesse caso). O shape devolvido é o mesmo de
-    :func:`extract_movs_pagination` — :func:`fetch_movs_page` aceita qualquer
-    um dos dois.
+    Attributes:
+        itens: O que a tabela lista, para as mensagens (``"movimentações"``).
+        painel: Marcador do painel da tabela no detalhe.
+        fim: Marcador que encerra o painel, ou ``None`` quando ele vai até o
+            fim do HTML.
+        tbody: O ``<tbody>`` das linhas, no detalhe e nas páginas 2..N.
     """
-    panel_idx = detail_html.find("processoDocumentoGridTabPanel")
-    if panel_idx == -1:
+
+    itens: str
+    painel: str
+    fim: str | None
+    tbody: re.Pattern[str]
+
+    @property
+    def pagina(self) -> PaginaEsperada:
+        """A página 2..N da tabela, reconhecida pelo ``<tbody>`` dela (``tribunal`` vazio, como :data:`BUSCA`)."""
+        return PaginaEsperada(
+            "",
+            f"página de {self.itens}",
+            self.tbody.search,
+            f"uma página da tabela de {self.itens}",
+            _MOTIVO_PAGINA_DE_ERRO,
+        )
+
+    def mesclar(self, detail_html: str, extras: list[str]) -> str:
+        """O detalhe com as linhas das páginas 2..N no fim do ``<tbody>`` da tabela.
+
+        Volta ``detail_html`` sem mudança quando não há páginas extras ou o
+        detalhe não tem o ``<tbody>``. Os ids das linhas se repetem entre as
+        páginas de propósito: o parser lê o conteúdo das células, não os ids.
+        """
+        limites = _limites_do_corpo(detail_html, self.tbody) if extras else None
+        if limites is None:
+            return detail_html
+        fim = limites[1]
+        return detail_html[:fim] + "".join(_corpo(p, self.tbody) or "" for p in extras) + detail_html[fim:]
+
+
+MOVIMENTACOES = TabelaPaginada("movimentações", _MOVS_PANEL_MARKER, _DOCS_PANEL_MARKER, _TBODY_OPEN_RE)
+DOCUMENTOS = TabelaPaginada("documentos", _DOCS_PANEL_MARKER, None, _DOCS_TBODY_OPEN_RE)
+
+#: Linhas por página das tabelas do detalhe (movimentações e documentos).
+LINHAS_POR_PAGINA = 15
+
+# O resumo sob cada tabela do detalhe: ``<span ...>106 resultados encontrados</span>``.
+_CONTAGEM_RE = re.compile(r">\s*(\d+) resultados encontrados\s*<")
+
+
+def linhas_da_tabela(html: str, tabela: TabelaPaginada) -> list[str] | None:
+    """O texto de cada linha do ``<tbody>`` da tabela, ou ``None`` quando ``html`` não o tem.
+
+    Serve ao detalhe e às páginas 2..N. O texto, e não o HTML, identifica a
+    linha: os ids das linhas recomeçam a cada página.
+    """
+    linhas = _corpo(html, tabela.tbody)
+    if linhas is None:
         return None
-    region = detail_html[panel_idx:]
-    sl_start = region.find("new Richfaces.Slider")
-    if sl_start == -1:
+    corpo = BeautifulSoup(linhas, "html.parser")
+    return [" ".join(tr.get_text(" ").split()) for tr in corpo.find_all("tr", recursive=False)]
+
+
+def _contagem_do_painel(regiao: str | None) -> int | None:
+    """O ``N resultados encontrados`` do painel, ou ``None`` quando ele falta ou aparece mais de uma vez."""
+    contagens = _CONTAGEM_RE.findall(regiao) if regiao else []
+    return int(contagens[0]) if len(contagens) == 1 else None
+
+
+class Paginacao(NamedTuple):
+    """Total de páginas de uma tabela, o slider que as pede e a conferência delas."""
+
+    n_pags: int
+    paginador: MovsPagination | None
+    conferencia: ConferenciaDePaginas
+
+
+def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str) -> Paginacao | None:
+    """As páginas da tabela pela contagem do painel, conferida com o slider e com a página 1.
+
+    ``None`` quando o detalhe não traz o painel da tabela: não há o que
+    paginar, e o tipo da página já foi conferido (``DETALHE``).
+
+    A contagem (``N resultados encontrados``) é a fonte do total, e não o
+    slider: o PJe omite o slider quando a tabela cabe numa página, e o
+    detalhe do TRF1 do sample ``detail_normal.html`` veio com 106
+    movimentações e sem ele. Sem conferir, a tabela sairia só com as 15
+    linhas da página 1, sem erro. A página 1, a do detalhe, já sai conferida.
+
+    Raises:
+        PaginaInesperadaError: O painel não traz a contagem; a página 1 tem
+            mais linhas que ela, ou nenhuma linha com contagem positiva; ou o
+            slider falta, ou aponta outro total, quando a contagem dá mais
+            de uma página.
+    """
+    regiao = _regiao(detail_html, tabela.painel, tabela.fim)
+    if regiao is None:
         return None
-    block = region[sl_start : sl_start + 2500]
-    sl = re.match(r'new Richfaces\.Slider\("([^"]+)"', block)
-    if not sl:
-        return None
-    slider_id = sl.group(1)
-    max_match = re.search(r"'maxValue':'(\d+)'", block)
-    if not max_match:
-        return None
-    sim_match = re.search(r"similarityGroupingId\\':\\'([^']+)\\'", block)
-    cont_match = re.search(r"containerId\\':\\'([^']+)\\'", block)
-    if not (sim_match and cont_match):
-        return None
-    vs_match = _VIEW_STATE_RE.search(detail_html)
-    if not vs_match:
-        return None
-    form_id = ":".join(slider_id.split(":")[:-1])
-    return MovsPagination(
-        form_id=form_id,
-        slider_input_name=slider_id,
-        ajax_source_name=sim_match.group(1),
-        container_id=cont_match.group(1),
-        max_pages=int(max_match.group(1)),
-        view_state=vs_match.group(1),
+    linhas = linhas_da_tabela(detail_html, tabela)
+    n_resultados = _contagem_do_painel(regiao)
+    n_pags = resolve_total_pages(
+        n_resultados,
+        resultados_por_pagina=LINHAS_POR_PAGINA,
+        tribunal=tribunal,
+        n_linhas=None if linhas is None else len(linhas),
     )
+    paginador = _paginador(regiao, detail_html, tribunal)
+    if (paginador.max_pages if paginador else 1) != n_pags:
+        slider = f"aponta {paginador.max_pages}" if paginador else "não aparece"
+        raise PaginaInesperadaError(
+            f"{tribunal}: a tabela de {tabela.itens} tem {n_resultados} linhas, {n_pags} páginas de "
+            f"{LINHAS_POR_PAGINA}, mas o paginador do detalhe {slider}.",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    conferencia = ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_resultados, itens=tabela.itens)
+    conferencia.conferir(1, None if linhas is None else len(linhas), chaves=linhas or ())
+    return Paginacao(n_pags, paginador, conferencia)
 
 
-_DOCS_TBODY_OPEN_RE = re.compile(
-    r'(<tbody[^>]*\bid="[^"]*:processoDocumentoGridTab:tb"[^>]*>)', re.IGNORECASE
-)
+def com_paginas_extras(
+    scraper: "TRFConsultaScraper", detail_html: str, tabela: TabelaPaginada, ca_token: str
+) -> str:
+    """O detalhe com as linhas das páginas 2..N da tabela, cada página conferida antes de entrar.
 
+    Cada página precisa ser a página da tabela (não o redirecionamento para
+    o login), trazer ao menos uma linha e não repetir outra
+    (:class:`~juscraper.utils.pagination.ConferenciaDePaginas`). A falha
+    derruba o processo, como a falha HTTP dessas páginas: o detalhe sem
+    parte das linhas não sai como se estivesse completo.
 
-def _extract_docs_rows(fragment_html: str) -> str:
-    """Return the inner HTML of the ``processoDocumentoGridTab:tb`` tbody."""
-    m = _DOCS_TBODY_OPEN_RE.search(fragment_html)
-    if not m:
-        return ""
-    start = m.end()
-    end = fragment_html.find(_TBODY_CLOSE, start)
-    if end == -1:
-        return ""
-    return fragment_html[start:end]
-
-
-def merge_docs_pages(detail_html: str, extra_pages: list[str]) -> str:
-    """Splice rows from docs pages 2..N into page 1's tbody."""
-    if not extra_pages:
+    Raises:
+        SessaoExpiradaError: A página voltou como o redirecionamento para o
+            login.
+        PaginaInesperadaError: Contagem ausente ou que não bate com o slider
+            (:func:`paginacao_da_tabela`), ou página reprovada na conferência.
+    """
+    tribunal = scraper.TRIBUNAL_NAME
+    paginacao = paginacao_da_tabela(detail_html, tabela, tribunal)
+    if paginacao is None or paginacao.paginador is None:
         return detail_html
-    m = _DOCS_TBODY_OPEN_RE.search(detail_html)
-    if not m:
-        return detail_html
-    end = detail_html.find(_TBODY_CLOSE, m.end())
-    if end == -1:
-        return detail_html
-    appended = "".join(_extract_docs_rows(p) for p in extra_pages)
-    return detail_html[:end] + appended + detail_html[end:]
+    esperada = tabela.pagina
+    extras: list[str] = []
+    for pagina in range(2, paginacao.n_pags + 1):
+        html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
+        linhas = linhas_da_tabela(conferir(html, esperada, tribunal, pagina=pagina), tabela)
+        paginacao.conferencia.conferir(pagina, None if linhas is None else len(linhas), chaves=linhas or ())
+        extras.append(html)
+        if scraper.sleep_time:
+            time.sleep(scraper.sleep_time)
+    return tabela.mesclar(detail_html, extras)

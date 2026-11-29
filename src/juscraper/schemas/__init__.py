@@ -10,10 +10,11 @@ from .mixins import (
     OutputRelatoriaMixin,
     PaginasMixin,
 )
-from .types import IdFiltro, IdFiltroUnico, InteiroSemBool, TamanhoPagina
+from .types import BuscarEm, IdFiltro, IdFiltroUnico, InteiroSemBool, PaginasNormalizadas, TamanhoPagina
 
 __all__ = [
     "AutoChunkMixin",
+    "BuscarEm",
     "CnjInputBase",
     "CountOnlyMixin",
     "DataJulgamentoMixin",
@@ -26,6 +27,7 @@ __all__ = [
     "OutputDataPublicacaoMixin",
     "OutputRelatoriaMixin",
     "PaginasMixin",
+    "PaginasNormalizadas",
     "SearchBase",
     "TamanhoPagina",
 ]

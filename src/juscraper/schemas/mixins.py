@@ -26,7 +26,8 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from .types import InteiroSemBool
+from ..utils.pagination import selecao_de_paginas
+from .types import InteiroSemBool, PaginasNormalizadas
 
 
 class PaginasMixin(BaseModel):
@@ -35,10 +36,9 @@ class PaginasMixin(BaseModel):
     ``paginas`` e **1-based em todos os raspadores** — ``paginas=3`` equivale
     a ``range(1, 4)`` e baixa as paginas 1, 2 e 3. ``paginas=0`` e invalido.
     ``None`` (default) significa "todas as paginas disponiveis" — o scraper
-    consulta o backend para descobrir o total. Runtime normaliza
-    ``int`` -> ``range`` em :func:`juscraper.utils.params.normalize_paginas`
-    antes do pydantic, mas o schema aceita as 4 formas para refletir a API
-    publica.
+    consulta o backend para descobrir o total. O schema aceita as 4 formas
+    para refletir a API publica; o raspador le
+    :attr:`paginas_normalizadas`, que ja vem sem o ``int``.
 
     Schemas concretos **nao devem redeclarar** ``paginas`` — qualquer
     divergencia por tribunal vira bug a ser corrigido, nao particularidade
@@ -52,6 +52,19 @@ class PaginasMixin(BaseModel):
     paginas: InteiroSemBool | range | list[InteiroSemBool] | None = None
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    @property
+    def paginas_normalizadas(self) -> PaginasNormalizadas:
+        """``paginas`` como :class:`~juscraper.utils.pagination.Paginas`; o ``int`` ``n`` vale ``range(1, n + 1)``.
+
+        E o que o raspador le depois da validacao, e so pelos helpers de
+        ``juscraper.utils.pagination``: o tipo e opaco (sem laco, ``len`` nem
+        indice). ``paginas`` continua devolvendo o valor como validado
+        (inclusive ``int``) para quem usa o schema direto; como propriedade,
+        isto nao entra na validacao, no ``model_dump()`` nem no
+        ``model_json_schema()``.
+        """
+        return selecao_de_paginas(self.paginas)
 
     @field_validator("paginas")
     @classmethod
@@ -128,7 +141,9 @@ class AutoChunkMixin(BaseModel):
     mixin — ``extra='forbid'`` da classe concreta rejeita o flag e o usuario
     entende que a busca nao tem teto a contornar. Usam a familia eSAJ
     (cjsg em TJSP/TJAC/TJAL/TJAM/TJCE/TJMS, cjpg em TJSP e TJMS) e, com outro
-    teto, o cjsg do TJBA e do TJRO: la o portal corta a busca em 10.000
+    teto, o cjsg do TJBA e do TJRO, o listar_comunicacoes do ComunicaCNJ e o
+    listar_decisoes do Falcao: la o
+    portal corta a busca (ou a contagem) em 10.000
     resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
     busca que passa disso (``juscraper.utils.divisao_por_data``);
     ``auto_chunk=False`` baixa ate o teto e avisa.

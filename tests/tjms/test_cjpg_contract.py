@@ -7,7 +7,7 @@ contra o portal está em ``tests/tjms/test_cjpg_integration.py``.
 """
 
 import json
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl
 
 import pandas as pd
 import responses
@@ -16,7 +16,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
-from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes
+from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes, params_enviados, url_enviada, urls_enviadas
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
 ESAJ = "https://esaj.tjms.jus.br"
@@ -78,7 +78,9 @@ def test_cjpg_pagina_no_host_do_tjms_e_traz_os_codigos_da_sentenca(tmp_path, moc
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
 
     assert len(df) == 20
-    assert set(df.columns) >= {"id_processo", "cd_processo", "cd_foro", "nm_alias", "cd_documento", "decisao"}
+    assert set(df.columns) >= {
+        "id_processo", "cd_processo", "cd_foro", "nm_alias", "cd_documento", "relator", "decisao",
+    }
     # A ordem das páginas no DataFrame segue a do diretório, não a numérica.
     (linha,) = df[df["cd_documento"] == CD_DOCUMENTO].itertuples()
     assert (linha.cd_processo, linha.cd_foro, linha.nm_alias, linha.cd_documento) == (
@@ -87,7 +89,7 @@ def test_cjpg_pagina_no_host_do_tjms_e_traz_os_codigos_da_sentenca(tmp_path, moc
         NM_ALIAS,
         CD_DOCUMENTO,
     )
-    assert all(c.request.url.startswith(f"{ESAJ}/cjpg/") for c in responses.calls)
+    assert all(url.startswith(f"{ESAJ}/cjpg/") for url in urls_enviadas())
 
 
 @responses.activate
@@ -100,6 +102,29 @@ def test_cjpg_count_only_no_host_do_tjms(tmp_path, mocker):
     assert isinstance(n, int)
     assert n > 20
     assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_cjpg_count_only_numa_pagina_so_conta_as_linhas_declaradas(tmp_path, mocker):
+    """Página real com "Resultados 1 a 2 de 2"; antes da correção contava 1 (#740)."""
+    mocker.patch("time.sleep")
+    _add_pesquisar("machine learning", "cjpg/single_page.html")
+
+    scraper = jus.scraper("tjms", download_path=str(tmp_path))
+
+    assert scraper.cjpg("machine learning", count_only=True) == 2
+
+
+@responses.activate
+def test_cjpg_count_only_ignora_marcador_de_zero_no_texto_da_sentenca(tmp_path, mocker):
+    """Sentenças que citam "não foram encontrados" não viram busca sem resultado."""
+    mocker.patch("time.sleep")
+    pesquisa = '"não foram encontrados bens"'
+    _add_pesquisar(pesquisa, "cjpg/sentenca_nao_foram_encontrados.html")
+
+    scraper = jus.scraper("tjms", download_path=str(tmp_path))
+
+    assert scraper.cjpg(pesquisa, count_only=True) == 2303
 
 
 @responses.activate
@@ -164,9 +189,9 @@ def test_baixar_sentencas_do_cjpg_pede_ao_tjms(tmp_path, mocker):
     caminho = tmp_path / "sentencas" / f"{CD_PROCESSO}_{CD_DOCUMENTO}.pdf"
     assert resultado["caminho_sentenca"].tolist() == [str(caminho)]
     assert caminho.read_bytes() == PDF_FALSO
-    (pedido,) = [c.request for c in responses.calls if "obterArquivo.do" in c.request.url]
-    assert pedido.url.startswith(f"{ESAJ}/cjpg/obterArquivo.do?")
-    assert dict(parse_qsl(urlsplit(pedido.url).query, keep_blank_values=True)) == {
+    (pedido,) = [c.request for c in responses.calls if "obterArquivo.do" in url_enviada(c.request)]
+    assert url_enviada(pedido).startswith(f"{ESAJ}/cjpg/obterArquivo.do?")
+    assert params_enviados(pedido) == {
         "cdProcesso": CD_PROCESSO,
         "cdForo": CD_FORO,
         "nmAlias": NM_ALIAS,

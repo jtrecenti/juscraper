@@ -3,28 +3,28 @@ Scraper for the Tribunal de Justica do Tocantins (TJTO).
 """
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, NoReturn
 
 import pandas as pd
 import requests
 
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.waf import USER_AGENT, eh_desafio_waf
+from juscraper.core.waf import USER_AGENT
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import TYPE_MINUTA_MAP, _fetch_ementa, cjsg_download_manager
+from .download import TYPE_MINUTA_MAP, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
 from .parse import cjsg_parse_manager
 from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
 
 class TJTOScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Tocantins."""
+    """Raspador do Tribunal de Justiça do Tocantins."""
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "ementa": RequestPolicy(timeout=30),
+        "ementa": RequestPolicy(timeout=30, expect_json=True),
         "cjsg": RequestPolicy(timeout=60),
     }
 
@@ -51,14 +51,14 @@ class TJTOScraper(HTTPScraper):
     def _levantar_bloqueio_waf(self, resp: requests.Response) -> None:
         """Levanta quando o AWS WAF desafia (HTTP 202 vazio) ou pede CAPTCHA (HTTP 405).
 
-        Do mesmo IP, passam cerca de 7 buscas antes do desafio. O cookie
+        Do mesmo IP, passam poucas requisições antes do desafio: cerca de 7
+        em 15/11/2026 e 4 em 29/11/2026, mesmo com 1 minuto entre elas. O cookie
         ``aws-waf-token`` obtido por um navegador não adianta: com ele, a busca
         seguinte vira CAPTCHA (prova ao vivo de 15/11/2026, também de IP
         residencial). Sem esta checagem, o 202 vazio sairia como busca sem
         resultados.
         """
-        # O consulta.php não responde 202 fora do desafio, que pode vir sem o cabeçalho.
-        if resp.status_code == 202 or eh_desafio_waf(resp) or resp.headers.get("x-amzn-waf-action") == "captcha":
+        if eh_bloqueio_waf(resp):
             raise BotChallengeBlockedError(
                 self.tribunal_name, resp.url, bot_manager="AWS WAF",
                 mensagem=(
@@ -72,12 +72,20 @@ class TJTOScraper(HTTPScraper):
         kwargs.setdefault("on_response", self._levantar_bloqueio_waf)
         return super()._request_with_retry(method, url, **kwargs)
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJTO."""
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJTO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJTO.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJTO."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJTO.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJTO.")
 
     def _download_internal(self, inp, instancia: str) -> list:
@@ -92,7 +100,7 @@ class TJTOScraper(HTTPScraper):
 
         return cjsg_download_manager(
             termo=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
             type_minuta=type_minuta,
@@ -118,12 +126,13 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from the TJTO second-instance jurisprudence search.
+        """Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja la a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
-            Lista de paginas HTML cruas.
+            Lista de páginas HTML cruas.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJTO,
@@ -142,13 +151,13 @@ class TJTOScraper(HTTPScraper):
         return self._download_internal(inp, instancia="2")
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse raw HTML pages downloaded by cjsg_download.
+        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: List of raw HTML strings.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
-            DataFrame with parsed results.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 
@@ -164,49 +173,59 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia de 2o grau no TJTO (download + parse).
+        """Busca jurisprudência de 2o grau no TJTO (download + parse).
 
         Args:
-            pesquisa (str): Termo de busca livre.
-            paginas (int | list | range | None): Paginas 1-based; ``None`` baixa
-                todas. Default ``None``. A menor pagina pedida sai primeiro, e o
-                total dela descarta as paginas alem do fim da busca, sem pedi-las
+            pesquisa: Termo de busca livre.
+            paginas: Páginas 1-based; ``None`` baixa
+                todas. Default ``None``. A menor página pedida sai primeiro, e o
+                total dela descarta as páginas além do fim da busca, sem pedi-las
                 ao portal, com aviso no logger ``juscraper.tjto``.
-            tipo_documento (str): ``"acordaos"`` (default), ``"decisoes"`` ou
+            tipo_documento: ``"acordaos"`` (default), ``"decisoes"`` ou
                 ``"sentencas"``.
-            ordenacao (str): ``"DESC"`` (mais recentes, default), ``"ASC"``
+            ordenacao: ``"DESC"`` (mais recentes, default), ``"ASC"``
                 (mais antigos), ``"RELEV"`` (mais relevantes).
-            numero_processo (str): Filtro por numero CNJ do processo.
-            data_julgamento_inicio (str | date | datetime | None): Data inicial.
+            numero_processo: Filtro por número CNJ do processo.
+            data_julgamento_inicio: Data inicial.
                 Aceita ``DD/MM/YYYY``, ``DD-MM-YYYY``, ``YYYY-MM-DD``,
                 ``YYYY/MM/DD``, ``date`` ou ``datetime``.
-            data_julgamento_fim (str | date | datetime | None): Data final
+            data_julgamento_fim: Data final
                 (mesmos formatos).
-            soementa (bool): Se ``True``, restringe busca ao texto da ementa.
+            soementa: Se ``True``, restringe busca ao texto da ementa.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJTO`.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando um canonico e seu alias deprecado sao passados
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um canônico e seu alias deprecado são passados
                 simultaneamente.
-            ValidationError: Quando um filtro tem formato invalido.
+            ValidationError: Quando um filtro tem formato inválido.
             BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
                 CAPTCHA, o que acontece depois de algumas buscas seguidas do
-                mesmo IP, antes de qualquer pagina pedida.
-            ColetaParcialError: Uma pagina falhou (o bloqueio do WAF, por
-                exemplo) com outra ja baixada antes dela. A busca para nessa
-                pagina; ``.resultado`` traz as anteriores, e a mensagem lista
+                mesmo IP, antes de qualquer página pedida.
+            ColetaParcialError: Uma página falhou (o bloqueio do WAF, por
+                exemplo) com outra já baixada antes dela. A busca para nessa
+                página; ``.resultado`` traz as anteriores, e a mensagem lista
                 as que faltam.
+            PaginaInesperadaError: A resposta não é a lista de resultados, ou
+                uma página dentro do total vem sem documentos ou repete outra.
+                Com outra página já baixada, vem dentro do
+                ``ColetaParcialError``, como a falha HTTP.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões.
 
-        See also:
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
+        See Also:
             :class:`InputCJSGTJTO` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -237,13 +256,13 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from the TJTO first-instance jurisprudence search.
+        """Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.
 
-        Shortcut for the download with ``instancia='1'``.
-        Aceita os mesmos filtros de :meth:`cjpg`; veja la a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa. É o download de segundo grau com ``instancia='1'``.
 
         Returns:
-            Lista de paginas HTML cruas.
+            Lista de páginas HTML cruas.
         """
         inp = apply_input_pipeline_search(
             InputCJPGTJTO,
@@ -262,13 +281,13 @@ class TJTOScraper(HTTPScraper):
         return self._download_internal(inp, instancia="1")
 
     def cjpg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse raw HTML pages downloaded by cjpg_download.
+        """Lê as páginas HTML baixadas por :meth:`cjpg_download`.
 
         Args:
-            resultados_brutos: List of raw HTML strings.
+            resultados_brutos: Lista devolvida por :meth:`cjpg_download`.
 
         Returns:
-            DataFrame with parsed results.
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjpg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 
@@ -284,15 +303,55 @@ class TJTOScraper(HTTPScraper):
         soementa: bool = False,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia de 1o grau no TJTO (download + parse).
+        """Busca jurisprudência de 1º grau no TJTO (download e parse).
 
-        Mesmos parametros de :meth:`cjsg` — a unica diferenca interna e
-        ``instancia='1'`` em vez de ``'2'``. Veja a docstring de :meth:`cjsg`
-        para a lista completa.
+        Recebe os mesmos parâmetros de :meth:`cjsg`; a única diferença é que
+        consulta a instância 1 em vez da 2.
 
-        See also:
-            :class:`InputCJPGTJTO` — schema pydantic e a fonte da verdade dos
-            filtros aceitos.
+        Args:
+            pesquisa: Termo de busca livre.
+            paginas: Páginas 1-based; ``None`` (default) baixa todas.
+            tipo_documento: ``"acordaos"`` (default), ``"decisoes"`` ou
+                ``"sentencas"``.
+            ordenacao: ``"DESC"`` (mais recentes, default), ``"ASC"``
+                (mais antigos) ou ``"RELEV"`` (mais relevantes).
+            numero_processo: Número CNJ do processo.
+            data_julgamento_inicio: Data inicial, em ``DD/MM/YYYY``,
+                ``DD-MM-YYYY``, ``YYYY-MM-DD``, ``YYYY/MM/DD``, ``date`` ou
+                ``datetime``.
+            data_julgamento_fim: Data final, nos mesmos formatos.
+            soementa: Se ``True``, restringe a busca ao texto da ementa.
+            **kwargs: Aliases deprecados (ver abaixo).
+
+        Aliases deprecados:
+            * ``query`` / ``termo`` -> ``pesquisa``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+
+        Raises:
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
+            ValidationError: Quando um filtro tem formato inválido.
+            BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou
+                pede CAPTCHA antes de qualquer página.
+            ColetaParcialError: Quando uma página falha depois de outra já
+                baixada; ``.resultado`` traz as anteriores.
+            PaginaInesperadaError: Quando a resposta não é a lista de
+                resultados, ou uma página dentro do total vem sem documentos
+                ou repete outra; com outra página já baixada, vem dentro do
+                ``ColetaParcialError``.
+
+        Returns:
+            Uma linha por decisão, com as colunas de :meth:`cjsg`.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjpg("dano moral", paginas=1, tipo_documento="sentencas")
+
+        See Also:
+            :class:`InputCJPGTJTO`: fonte dos filtros aceitos.
         """
         brutos = self.cjpg_download(
             pesquisa=pesquisa,
@@ -310,12 +369,27 @@ class TJTOScraper(HTTPScraper):
     # --- ementa ---
 
     def cjsg_ementa(self, uuid: str) -> dict:
-        """Fetch the ementa for a specific document by UUID.
+        """Busca a ementa de um documento pelo UUID.
 
         Args:
-            uuid: The document UUID (from the 'uuid' column in cjsg/cjpg results).
+            uuid: UUID do documento, da coluna ``uuid`` do resultado de
+                :meth:`cjsg` ou :meth:`cjpg`.
 
         Returns:
-            Dict with ementa text and process number.
+            Dicionário com o texto da ementa e o número do processo.
+
+        Raises:
+            BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
+                CAPTCHA.
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"ementa"``, ou
+                traz JSON fora da forma ``{"response": {"docs": [...]}}``.
+                Subclasse de ``ValueError``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjsg("dano moral", paginas=1)
+            >>> ementa = tjto.cjsg_ementa(df["uuid"].iloc[0])
         """
         return _fetch_ementa(self._request_with_retry, uuid)

@@ -52,8 +52,8 @@ class _Response(requests.Response):
     def text(self) -> str:
         return self._body
 
-    def json(self):
-        return json.loads(self._body)
+    def json(self, **kwargs: Any) -> Any:
+        return json.loads(self._body, **kwargs)
 
 
 class _ConfigRefreshRecorder:
@@ -106,11 +106,16 @@ def _page(resultados, *, acordaos=0, decisoes=0, success=True, error_message=Non
     }
 
 
+def _paginas(n, *, acordaos):
+    """``n`` páginas com um resultado cada, de ``id`` diferente: a conferência recusa página vazia ou repetida."""
+    return [_page([{"id": indice}], acordaos=acordaos) for indice in range(n)]
+
+
 def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([
-        _page([{"tipo": "Acordao"}], acordaos=11),
-        _page([{"tipo": "Acordao"}], acordaos=11),
+        _page([{"tipo": "Acordao", "id": 1}], acordaos=11),
+        _page([{"tipo": "Acordao", "id": 2}], acordaos=11),
     ])
     session = requests.Session()
 
@@ -145,11 +150,7 @@ def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
 
 def test_explicit_non_consecutive_pages_are_converted_to_zero_based(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-    ])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
 
     cjsg_download(
         "dano moral",
@@ -164,11 +165,7 @@ def test_explicit_non_consecutive_pages_are_converted_to_zero_based(mocker):
 
 def test_integer_pages_downloads_from_first_page_through_requested_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-    ])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
 
     scraper = TJMTScraper()
     mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
@@ -182,7 +179,7 @@ def test_integer_pages_downloads_from_first_page_through_requested_page(mocker):
 
 def test_single_explicit_page_does_not_expand_integer_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=30) for _ in range(3)])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
 
     cjsg_download(
         "dano moral",
@@ -197,10 +194,7 @@ def test_single_explicit_page_does_not_expand_integer_page(mocker):
 
 def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=20),
-        _page([], acordaos=20),
-    ])
+    request = _RequestRecorder(_paginas(2, acordaos=20))
 
     cjsg_download(
         "dano moral",
@@ -340,7 +334,7 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
         "thesaurus": "false",
         "exibirArquivados": "true",
         "periodoDataDe": "2024-07-19",
-        "periodoDataAte": "2024-07-19T23:59:59",
+        "periodoDataAte": "2024-07-19T23:59:59.9999999",
         "fqRelator": "JOAO D'AVILA-SILVA",
         "fqOrgaoJulgador": "CAMARA CIVEL",
         "tipoProcesso": "2",
@@ -370,7 +364,7 @@ def test_public_download_propagates_publication_date_and_filters(mocker):
     assert params["fqOrgaoJulgador"] == "PRIMEIRA CAMARA"
     assert params["tipoProcesso"] == "1"
     assert params["periodoDataDe"] == "2024-07-19"
-    assert params["periodoDataAte"] == "2024-07-19T23:59:59"
+    assert params["periodoDataAte"] == "2024-07-19T23:59:59.9999999"
 
 
 def test_reuses_api_config_across_downloads_on_same_scraper(mocker):
@@ -450,11 +444,7 @@ def test_repeated_unauthorized_response_propagates_without_refresh_loop(api_stat
 
 def test_public_integer_pages_downloads_from_first_page_through_requested_page(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-        _page([], acordaos=30),
-    ])
+    request = _RequestRecorder(_paginas(3, acordaos=30))
     scraper = TJMTScraper()
     mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
 
@@ -497,11 +487,11 @@ def test_public_rejects_numeric_filter_ids_before_network(filter_name, mocker):
     ("start", "end", "expected"),
     [
         ("2024-07-19", None, {"periodoDataDe": "2024-07-19"}),
-        (None, "2024-07-19", {"periodoDataAte": "2024-07-19T23:59:59"}),
+        (None, "2024-07-19", {"periodoDataAte": "2024-07-19T23:59:59.9999999"}),
         (
             "19/07/2024",
             "20/07/2024",
-            {"periodoDataDe": "2024-07-19", "periodoDataAte": "2024-07-20T23:59:59"},
+            {"periodoDataDe": "2024-07-19", "periodoDataAte": "2024-07-20T23:59:59.9999999"},
         ),
     ],
 )
@@ -607,14 +597,15 @@ def _api_calls(request: _RequestRecorder) -> list[tuple[str, str, dict]]:
 
 
 def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
-    """Com mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
+    """Com ``auto_chunk=False`` e mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=176269)] * 100)
+    request = _RequestRecorder(_paginas(100, acordaos=176269))
 
     with pytest.warns(UserWarning, match=r"TJMT: a busca tem 1763 páginas, e o portal só entrega as 100 primeiras"):
         pages = cjsg_download(
             "dano moral",
             paginas=None,
+            auto_chunk=False,
             quantidade_por_pagina=100,
             request_fn=request,
             session=requests.Session(),
@@ -628,7 +619,7 @@ def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
 def test_paginas_none_no_teto_exato_nao_avisa(mocker):
     """Exatamente 10.000 resultados cabem no teto: baixa tudo, sem aviso."""
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=MAX_RESULTS)] * 100)
+    request = _RequestRecorder(_paginas(100, acordaos=MAX_RESULTS))
 
     pages = cjsg_download(
         "dano moral",
@@ -671,7 +662,7 @@ def test_pagina_alem_do_teto_falha_antes_da_rede(tamanho, paginas, ultima):
 
 def test_ultima_pagina_dentro_do_teto_e_baixada(mocker):
     mocker.patch("time.sleep")
-    request = _RequestRecorder([_page([], acordaos=176269)] * 1000)
+    request = _RequestRecorder(_paginas(1000, acordaos=176269))
 
     cjsg_download(
         "dano moral",

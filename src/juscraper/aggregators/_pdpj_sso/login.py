@@ -55,6 +55,8 @@ TIMEOUT_NAVEGACAO = 30.0
 _JANELA_FECHADA = "A janela do navegador foi fechada antes de o login terminar."
 # Prazo para o navegador recem-aberto publicar a porta de depuracao.
 ESPERA_PELA_PORTA = 30.0
+# Intervalo entre as leituras do arquivo da porta, no disco local; não é requisição ao portal.
+_INTERVALO_LEITURA_DA_PORTA = 0.2
 
 _NOMES_NAVEGADOR = (
     "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
@@ -109,8 +111,8 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
     """Abre o portal de servicos do PDPJ, espera o login e devolve a credencial.
 
     Args:
-        timeout (float): Segundos para a pessoa concluir o login. Default ``300``.
-        navegador (str | None): Executavel do Chrome, Chromium ou Edge. ``None``
+        timeout: Segundos para a pessoa concluir o login. Default ``300``.
+        navegador: Executavel do Chrome, Chromium ou Edge. ``None``
             procura um instalado. Default ``None``.
 
     Returns:
@@ -238,7 +240,7 @@ def abrir_navegador(
         linhas = arquivo_porta.read_text(encoding="utf-8").split() if arquivo_porta.exists() else []
         if linhas and linhas[0].isdigit():
             return processo, int(linhas[0])
-        time.sleep(0.2)
+        time.sleep(_INTERVALO_LEITURA_DA_PORTA)
     _encerrar(processo)
     raise RuntimeError(f"O navegador {executavel} nao abriu a porta de depuracao em {ESPERA_PELA_PORTA:.0f}s.")
 

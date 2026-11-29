@@ -1,11 +1,33 @@
 """
 Integration tests for TJSP CJSG functionality.
 These tests actually hit the TJSP website and may be slow.
+
+A página 1 de ``'direito'`` com os defaults (``baixar_sg=True``,
+``tipo_decisao='acordao'``) e as páginas 1 a 3 são buscadas uma vez por
+módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
+teste com outro termo ou filtro faz a sua busca.
 """
+import re
+
 import pandas as pd
 import pytest
 
 import juscraper
+from juscraper.courts.tjsp.client import TJSPScraper
+
+NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
+
+
+@pytest.fixture(scope="module")
+def direito_pagina_1(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Página 1 de ``'direito'``, com ``baixar_sg`` e ``tipo_decisao`` explícitos nos valores default."""
+    return tjsp.cjsg('direito', tipo_decisao='acordao', baixar_sg=True, paginas=range(1, 2))
+
+
+@pytest.fixture(scope="module")
+def direito_tres_paginas(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Páginas 1 a 3 de ``'direito'``, lidas pelos dois testes de paginação."""
+    return tjsp.cjsg('direito', paginas=range(1, 4))
 
 
 @pytest.mark.integration
@@ -13,16 +35,13 @@ class TestCJSGIntegration:
     """Integration tests for CJSG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
-        # Cleanup if needed
+        self.scraper = tjsp
 
-    def test_cjsg_basic_search(self):
+    def test_cjsg_basic_search(self, direito_pagina_1):
         """Test basic CJSG search functionality."""
-        # Use a common search term that should return results
-        results = self.scraper.cjsg('direito civil', paginas=range(1, 2))
+        results = direito_pagina_1
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0  # May have 0 or more results
@@ -38,19 +57,26 @@ class TestCJSGIntegration:
 
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjsg_pagination(self):
+    @pytest.mark.parametrize('numero', [NUMERO_RECURSO, re.sub(r'\D', '', NUMERO_RECURSO)])
+    def test_cjsg_numero_recurso(self, numero):
+        """``numero_recurso`` (``dados.nuProcOrigem``) traz só o recurso pedido, com ou sem máscara."""
+        results = self.scraper.cjsg(numero_recurso=numero, paginas=1)
+
+        # Embargos posteriores no mesmo recurso podem somar linhas.
+        assert len(results) > 0
+        assert set(results['processo']) == {NUMERO_RECURSO}
+
+    def test_cjsg_pagination(self, direito_tres_paginas):
         """Test CJSG pagination handling."""
-        # Test downloading multiple pages
-        results = self.scraper.cjsg('direito', paginas=range(1, 3))
+        results = direito_tres_paginas
 
         assert isinstance(results, pd.DataFrame)
         # Should have results from multiple pages if available
         assert len(results) >= 0
 
-    def test_cjsg_multiple_pages(self):
+    def test_cjsg_multiple_pages(self, direito_tres_paginas):
         """Test CJSG with multiple pages to ensure pagination works correctly."""
-        # Test downloading 3 pages
-        results = self.scraper.cjsg('direito civil', paginas=range(1, 4))
+        results = direito_tres_paginas
 
         assert isinstance(results, pd.DataFrame)
         # Should have results from multiple pages
@@ -59,15 +85,10 @@ class TestCJSGIntegration:
         if len(results) > 0:
             assert 'ementa' in results.columns or len(results.columns) > 0
 
-    def test_cjsg_tipo_decisao(self):
+    def test_cjsg_tipo_decisao(self, direito_pagina_1):
         """Test CJSG with different decision types."""
-        # Test acordao
-        results_acordao = self.scraper.cjsg(
-            'direito',
-            tipo_decisao='acordao',
-            paginas=range(1, 2)
-        )
-        assert isinstance(results_acordao, pd.DataFrame)
+        # Test acordao (o default, na fixture)
+        assert isinstance(direito_pagina_1, pd.DataFrame)
 
         # Test monocratica
         results_monocratica = self.scraper.cjsg(
@@ -77,11 +98,10 @@ class TestCJSGIntegration:
         )
         assert isinstance(results_monocratica, pd.DataFrame)
 
-    def test_cjsg_baixar_sg_option(self):
+    def test_cjsg_baixar_sg_option(self, direito_pagina_1):
         """Test CJSG with baixar_sg option."""
-        # Test with baixar_sg=True (default)
-        results_sg = self.scraper.cjsg('direito', baixar_sg=True, paginas=range(1, 2))
-        assert isinstance(results_sg, pd.DataFrame)
+        # Test with baixar_sg=True (default, na fixture)
+        assert isinstance(direito_pagina_1, pd.DataFrame)
 
         # Test with baixar_sg=False
         results_no_sg = self.scraper.cjsg('direito', baixar_sg=False, paginas=range(1, 2))
@@ -109,9 +129,9 @@ class TestCJSGIntegration:
         # Should return empty DataFrame, not raise exception
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjsg_result_structure(self):
+    def test_cjsg_result_structure(self, direito_pagina_1):
         """Test that CJSG results have expected structure."""
-        results = self.scraper.cjsg('direito', paginas=range(1, 2))
+        results = direito_pagina_1
 
         assert isinstance(results, pd.DataFrame)
 

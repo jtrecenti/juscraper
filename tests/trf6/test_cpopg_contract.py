@@ -9,7 +9,6 @@ custom subset matcher so the request shape is locked down.
 from __future__ import annotations
 
 import warnings
-from urllib.parse import parse_qsl
 
 import numpy as np
 import pandas as pd
@@ -20,7 +19,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
 from juscraper.courts.trf6.parse import COLUNAS_DETALHE, parse_detail
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
 
 GET_URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
 GET_PARAMS = {"acao": "processo_consulta_publica"}
@@ -42,24 +41,6 @@ def _form(sample: str = "cpopg/form_initial.html") -> None:
 def _busca(sample: str) -> None:
     """Registra uma resposta ao POST da busca, a partir de um sample."""
     responses.add(responses.POST, POST_URL, body=load_sample_bytes("trf6", sample))
-
-
-def _subset_form_matcher(expected: dict[str, str]):
-    """``responses`` 0.x lacks ``strict_match`` — homemade subset matcher."""
-
-    def _match(request) -> tuple[bool, str]:
-        body = request.body or b""
-        if isinstance(body, bytes):
-            body = body.decode("utf-8")
-        actual = dict(parse_qsl(body, keep_blank_values=True))
-        for key, value in expected.items():
-            if actual.get(key) != value:
-                return False, (
-                    f"expected {key!r}={value!r}, got {actual.get(key)!r}"
-                )
-        return True, ""
-
-    return _match
 
 
 @pytest.fixture
@@ -125,7 +106,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
         body=load_sample_bytes("trf6", "cpopg/detail_normal.html"),
         match=[
             responses.matchers.query_param_matcher(POST_PARAMS),
-            _subset_form_matcher(
+            corpo_form_parcial_matcher(
                 {
                     "txtNumProcesso": "1005229-55.2023.4.06.3801",
                     "txtInfraCaptcha": fake_captcha_solver,
@@ -146,7 +127,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
         "classe",
         "data_autuacao",
         "situacao",
-        "magistrado",
+        "relator",
         "orgao_julgador",
         "assuntos",
         "polo_ativo",
@@ -157,6 +138,8 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
     row = df.iloc[0]
     assert row["id_cnj"] == "10052295520234063801"
     assert row["processo"] == "1005229-55.2023.4.06.3801"
+    assert row["relator"] == "RENATO GRIZOTTI JUNIOR"
+    assert "magistrado" not in df.columns
     assert isinstance(row["polo_ativo"], list) and row["polo_ativo"]
     assert isinstance(row["movimentacoes"], list) and row["movimentacoes"]
 
@@ -503,8 +486,11 @@ def test_cpopg_parse_html_fora_do_formato_vira_linha(monkeypatch):
     assert df.iloc[1]["processo"] == "1005229-55.2023.4.06.3801"
 
 
-def test_cpopg_rejects_unknown_kwargs():
-    """Passing an unknown kwarg surfaces as a friendly ``TypeError``."""
+@pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download"])
+def test_cpopg_rejects_unknown_kwargs(metodo):
+    """Kwarg desconhecido vira ``TypeError`` que cita o método público chamado."""
     scraper = jus.scraper("trf6", sleep_time=0)
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        scraper.cpopg("10052295520234063801", filtro_inexistente="x")
+    assert_unknown_kwarg_raises(
+        getattr(scraper, metodo), "filtro_inexistente", "10052295520234063801",
+        rotulo=f"TRF6Scraper.{metodo}",
+    )

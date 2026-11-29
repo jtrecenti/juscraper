@@ -1,7 +1,7 @@
 """Scraper for the Tribunal de Justica do Piaui (TJPI)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -14,10 +14,10 @@ from .schemas import InputCJSGTJPI
 
 
 class TJPIScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Piaui (TJPI).
+    """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
-    Uses the JusPI search interface at jurisprudencia.tjpi.jus.br.
-    Results are HTML-based (server-rendered) and parsed with BeautifulSoup.
+    Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
+    em HTML montado no servidor, lido com o BeautifulSoup.
     """
 
     BASE_URL = "https://jurisprudencia.tjpi.jus.br"
@@ -41,12 +41,20 @@ class TJPIScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJPI."""
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJPI.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPI.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJPI."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJPI.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPI.")
 
     def cjsg(
@@ -62,14 +70,14 @@ class TJPIScraper(HTTPScraper):
         """Busca jurisprudência no TJPI.
 
         Args:
-            pesquisa (str): Termo de busca livre.
-            paginas (int | list | range | None): Páginas 1-based; ``None`` baixa
+            pesquisa: Termo de busca livre.
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
-            tipo (str): Tipo de decisão. Opções: ``"Acordao"``,
+            tipo: Tipo de decisão. Opções: ``"Acordao"``,
                 ``"Decisao Terminativa"``, ``"Sumula"``.
-            relator (str): Nome do relator (deve bater com o valor do dropdown).
-            classe (str): Classe processual (deve bater com o valor do dropdown).
-            orgao (str): Órgão julgador (deve bater com o valor do dropdown).
+            relator: Nome do relator (deve bater com o valor do dropdown).
+            classe: Classe processual (deve bater com o valor do dropdown).
+            orgao: Órgão julgador (deve bater com o valor do dropdown).
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPI`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -79,10 +87,10 @@ class TJPIScraper(HTTPScraper):
                   Mapeado para ``data_min``/``data_max`` no
                   GET (refs #94).
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (inclusive
@@ -96,7 +104,13 @@ class TJPIScraper(HTTPScraper):
         Returns:
             DataFrame com as decisões.
 
-        See also:
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpi = jus.scraper("tjpi")
+            >>> df = tjpi.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
+        See Also:
             :class:`InputCJSGTJPI` — schema pydantic é a fonte da verdade dos
             filtros aceitos.
         """
@@ -120,20 +134,17 @@ class TJPIScraper(HTTPScraper):
         orgao: str | None = None,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from TJPI.
+        """Baixa as páginas HTML brutas do TJPI.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
-        Returns
-        -------
-        list
-            List of raw HTML strings (one per page).
+        Returns:
+            Lista do HTML bruto, uma string por página.
 
-        Raises
-        ------
-        ValueError
-            Quando a menor página pedida (a 1, com ``paginas=None``) não
-            permite fixar o total de páginas; ver :meth:`cjsg`.
+        Raises:
+            ValueError: Quando a menor página pedida (a 1, com ``paginas=None``)
+                não permite fixar o total de páginas; ver :meth:`cjsg`.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJPI,
@@ -149,7 +160,7 @@ class TJPIScraper(HTTPScraper):
         )
         return cjsg_download_manager(
             pesquisa=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
             tipo=inp.tipo or "",
@@ -161,10 +172,12 @@ class TJPIScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse downloaded HTML pages.
+        """Converte as páginas HTML baixadas em DataFrame.
 
-        Returns
-        -------
-        pd.DataFrame
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão.
         """
         return cjsg_parse_manager(resultados_brutos)

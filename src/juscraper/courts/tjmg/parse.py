@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError
-from juscraper.core.parse_utils import clean_html, coerce_date_columns
+from juscraper.core.parse_utils import clean_html, coerce_date_columns, html_para_texto
 from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
 _INTERNAL_RE = re.compile(r"(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})")
@@ -52,8 +52,9 @@ class TJMGBuscaSemListaError(HTTPSemanticError):
 
     Duas páginas observadas ao vivo viravam um DataFrame vazio, como se não
     houvesse resultados: o erro ``ORA-20000 ... DRG-10599: a coluna não está
-    indexada``, nas buscas sem filtro de data e em algumas faixas longas, e a
-    busca categorizada, quando há acórdãos de repetitivos no resultado.
+    indexada``, visto em 15/11/2026 nas buscas sem filtro de data e em algumas
+    faixas longas, e a busca categorizada, quando há acórdãos de repetitivos
+    no resultado.
 
     O ``cjsg_download`` levanta o erro do banco logo depois da página 1 e
     segue as listas da busca categorizada; o parse levanta os dois, para as
@@ -84,7 +85,7 @@ def _busca_sem_lista(html: str) -> str | None:
     if erro:
         return (
             f"TJMG devolveu um erro de busca: {clean_html(erro.group(1))!r}. "
-            "O portal falha assim sem filtro de data e em algumas faixas longas; "
+            "O portal pode falhar assim sem filtro de data e em algumas faixas longas; "
             "informe um filtro de data com uma faixa menor."
         )
     if _CATEGORIZADA_RE.search(html):
@@ -120,8 +121,12 @@ def levantar_se_sem_lista(html: str) -> None:
         raise TJMGBuscaSemListaError(motivo)
 
 
+#: Abertura de cada acórdão da lista; o download conta os acórdãos por ela.
+INICIO_DO_ACORDAO = '<div class="caixa_processo"'
+
+
 def _split_blocks(html: str) -> list:
-    parts = html.split('<div class="caixa_processo"')
+    parts = html.split(INICIO_DO_ACORDAO)
     if len(parts) <= 1:
         return []
     # Each caixa_processo marks the start of a result. End at next caixa_processo.
@@ -138,7 +143,7 @@ def _parse_block(block: str) -> dict:
     ementa_match = _EMENTA_RE.search(block)
     proc_id_match = _PROC_ID_RE.search(block)
 
-    ementa = clean_html(ementa_match.group(1)) if ementa_match else None
+    ementa = html_para_texto(ementa_match.group(1)) if ementa_match else None
     if ementa:
         # Strip leading "EMENTA:" label that appears in the body text.
         ementa = re.sub(r"^EMENTA:\s*", "", ementa, flags=re.IGNORECASE)
@@ -156,6 +161,13 @@ def _parse_block(block: str) -> dict:
     }
 
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "processo_interno", "tipo_ato", "relator", "data_julgamento",
+    "data_publicacao", "ementa", "proc_ano", "proc_numero",
+]
+
+
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
     """Transform raw TJMG HTML pages into a tidy DataFrame."""
     rows: list = []
@@ -165,6 +177,6 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
         levantar_se_muitos_resultados(html)
         levantar_se_sem_lista(html)
         rows.extend(_parse_block(block) for block in _split_blocks(html))
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame(rows, columns=_COLUNAS)
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
     return df

@@ -5,6 +5,8 @@ from unittest.mock import Mock, call
 import pytest
 import requests
 
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.courts.tjsp._falhas import motivo_do_processo
 from juscraper.courts.tjsp.cpopg_download import _TIMEOUT, cpopg_download_html_single
 from tests._helpers import load_sample
 
@@ -22,11 +24,20 @@ URLS_DOCUMENTOS = [
 ]
 
 
+def _processo(texto: str) -> str:
+    """Página mínima com o cabeçalho que a conferência do ``show.do`` exige (a página real fica no contrato)."""
+    return f'<html><div class="unj-entity-header"></div>{texto}</html>'
+
+
+def _documento(texto: str) -> Mock:
+    return Mock(text=_processo(texto), status_code=200)
+
+
 @pytest.fixture
 def contexto(tmp_path, mocker):
     pausa = mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
     sessao = Mock()
-    resposta = Mock(text="<html>Busca com acentuação</html>", status_code=200)
+    resposta = _documento("Busca com acentuação")
     sessao.get.return_value = resposta
     extrair = Mock(return_value=LINKS[:1])
     diretorio = tmp_path / "cpopg" / CNJ_LIMPO
@@ -73,19 +84,34 @@ def test_cache_html_e_respeitado_antes_da_busca(tmp_path, contexto):
 def test_varios_links_baixam_html_individual_em_ordem(tmp_path, contexto):
     sessao, resposta, extrair, _, diretorio = contexto
     extrair.return_value = LINKS
-    sessao.get.side_effect = [resposta, Mock(text="Decisão", status_code=200), Mock(text="Petição", status_code=200)]
+    sessao.get.side_effect = [resposta, _documento("Decisão"), _documento("Petição")]
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
     assert sessao.get.call_args_list[1:] == [call(url, timeout=_TIMEOUT) for url in URLS_DOCUMENTOS]
-    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == "Decisão"
-    assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == "Petição"
+    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Decisão")
+    assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == _processo("Petição")
 
 
-@pytest.mark.parametrize("links,mensagem", [([], "Nenhum link encontrado"), (["sem-codigo"], "Link sem")])
-def test_links_invalidos_nao_repetem_busca(tmp_path, contexto, links, mensagem):
+def test_busca_sem_links_nao_repete_busca(tmp_path, contexto):
     sessao, _, extrair, pausa, diretorio = contexto
-    extrair.return_value = links
-    with pytest.raises(RuntimeError, match=mensagem):
+    extrair.return_value = []
+    with pytest.raises(RuntimeError, match="Nenhum link encontrado"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
+    assert sessao.get.call_count == 1
+    assert list(diretorio.iterdir()) == []
+    pausa.assert_called_once_with(0.2)
+
+
+def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
+    """O link sem ``processo.codigo`` sai como no cposg (``PaginaInesperadaError``) e não muda com nova busca."""
+    sessao, _, extrair, pausa, diretorio = contexto
+    extrair.return_value = ["/cpopg/show.do?processo.foro=346"]
+    with pytest.raises(PaginaInesperadaError, match="sem o código") as excinfo:
+        cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
+    erro = excinfo.value
+    assert (erro.tribunal, erro.etapa) == ("TJSP", "cpopg search.do")
+    assert f"busca de {CNJ_LIMPO} listou processos" in str(erro)
+    assert "'/cpopg/show.do?processo.foro=346'" in str(erro)
+    assert motivo_do_processo(erro) == "resposta_inesperada"
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
     pausa.assert_called_once_with(0.2)
@@ -135,10 +161,10 @@ def test_lista_com_um_processo_baixa_o_show_do(tmp_path, contexto):
     """Listagem com um processo e o colapso de incidentes: a busca não é a página do processo."""
     sessao, resposta, extrair, _, diretorio = contexto
     resposta.text = '<div id="listagemDeProcessos"><a href="#">Incidentes e recursos</a></div>'
-    sessao.get.side_effect = [resposta, Mock(text="Processo", status_code=200)]
+    sessao.get.side_effect = [resposta, _documento("Processo")]
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
     assert sessao.get.call_args_list[1:] == [call(URLS_DOCUMENTOS[0], timeout=_TIMEOUT)]
-    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == "Processo"
+    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Processo")
 
 
 @pytest.mark.parametrize("erro", [
@@ -161,22 +187,22 @@ def test_falha_parcial_repete_busca_e_sobrescreve_arquivo(tmp_path, contexto):
     sessao, resposta, extrair, pausa, diretorio = contexto
     extrair.return_value = LINKS
     sessao.get.side_effect = [
-        resposta, Mock(text="Versão antiga", status_code=200), Mock(status_code=500),
-        resposta, Mock(text="Versão atualizada", status_code=200), Mock(text="Petição", status_code=200),
+        resposta, _documento("Versão antiga"), Mock(status_code=500),
+        resposta, _documento("Versão atualizada"), _documento("Petição"),
     ]
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert [chamada.args[0] for chamada in sessao.get.call_args_list] == [
         BASE + "cpopg/search.do", *URLS_DOCUMENTOS,
     ] * 2
-    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == "Versão atualizada"
-    assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == "Petição"
+    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Versão atualizada")
+    assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == _processo("Petição")
     assert pausa.call_args_list == [call(0.2)] * 2
 
 
 def test_codigos_validados_antes_de_baixar_documentos(tmp_path, contexto):
     sessao, _, extrair, _, diretorio = contexto
     extrair.return_value = [LINKS[0], "sem-codigo"]
-    with pytest.raises(RuntimeError, match="Link sem"):
+    with pytest.raises(PaginaInesperadaError, match="sem o código"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
@@ -186,12 +212,12 @@ def test_falha_no_segundo_documento_nao_deixa_o_primeiro_gravado(tmp_path, conte
     """Processo com vários documentos é gravado inteiro ou não é gravado (#455)."""
     sessao, resposta, extrair, _, diretorio = contexto
     extrair.return_value = LINKS
-    sessao.get.side_effect = [resposta, Mock(text="Decisão", status_code=200), requests.ConnectionError("rede")] * 5
+    sessao.get.side_effect = [resposta, _documento("Decisão"), requests.ConnectionError("rede")] * 5
     with pytest.raises(RuntimeError, match="5 tentativas"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
     assert list(diretorio.iterdir()) == []
 
-    sessao.get.side_effect = [resposta, Mock(text="Decisão", status_code=200), Mock(text="Petição", status_code=200)]
+    sessao.get.side_effect = [resposta, _documento("Decisão"), _documento("Petição")]
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
     assert sorted(f.name for f in diretorio.iterdir()) == [f"{CNJ_LIMPO}_PRIMEIRO.html", f"{CNJ_LIMPO}_SEGUNDO.html"]
 
@@ -220,7 +246,7 @@ def test_erro_ao_gravar_o_segundo_documento_nao_deixa_o_primeiro(tmp_path, conte
     """Erro de disco na gravação do segundo documento não deixa o primeiro como ``.html``."""
     sessao, resposta, extrair, _, diretorio = contexto
     extrair.return_value = LINKS
-    documentos = [Mock(text="Decisão", status_code=200), Mock(text="Petição", status_code=200)]
+    documentos = [_documento("Decisão"), _documento("Petição")]
     sessao.get.side_effect = [resposta, *documentos] * 5
     gravar = Path.write_text
 

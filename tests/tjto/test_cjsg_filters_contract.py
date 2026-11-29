@@ -14,11 +14,11 @@ from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
 from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
 
 
-def _add_post(expected_payload: dict) -> None:
+def _add_post(expected_payload: dict, sample: str = "cjsg/no_results.html") -> None:
     responses.add(
         responses.POST,
         BASE_URL,
-        body=load_sample("tjto", "cjsg/no_results.html"),
+        body=load_sample("tjto", sample),
         status=200,
         content_type="text/html; charset=utf-8",
         match=[urlencoded_params_matcher(expected_payload, allow_blank=True)],
@@ -67,6 +67,24 @@ def test_cjsg_all_filters_land_in_body(mocker):
         "dat_jul_fim": "31/03/2024",
         "soementa": "on",
     }
+
+
+@responses.activate
+def test_cjsg_tipo_documento_decisoes_le_a_pagina_de_decisoes(mocker):
+    """``tipo_documento="decisoes"`` pede ``type_minuta`` 2 e lê a página real de decisões.
+
+    Fica offline porque a integração do TJTO cabe em 4 POSTs (ver ``test_cjsg.py``).
+    """
+    mocker.patch("time.sleep")
+    _add_post(
+        build_cjsg_payload("direito", start=0, type_minuta="2", tip_criterio_inst="2"),
+        sample="cjsg/decisoes_single_page.html",
+    )
+
+    df = jus.scraper("tjto").cjsg("direito", paginas=1, tipo_documento="decisoes")
+
+    assert len(df) == 3
+    assert df["processo"].notna().all()
 
 
 @responses.activate

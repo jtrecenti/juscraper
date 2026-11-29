@@ -1,17 +1,24 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
-import math
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
+
+from ...schemas import BuscarEm
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.tjrn.jus.br/api/pesquisar"
 RESULTS_PER_PAGE = 10
 
 
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
+
+
 def build_cjsg_payload(
     pesquisa: str,
     page: int = 1,
-    inteiro_teor: str = "",
+    buscar_em: BuscarEm = "ementa",
     nr_processo: str = "",
     id_classe: str = "",
     id_orgao_julgador: str = "",
@@ -30,12 +37,14 @@ def build_cjsg_payload(
     """Build the JSON payload for the TJRN CJSG search API.
 
     The public parameter ``id_classe`` is the canonical name; the backend
-    PJe field is ``id_classe_judicial`` and stays unchanged.
+    PJe field is ``id_classe_judicial`` and stays unchanged. ``pesquisa``
+    goes in the field named by ``buscar_em`` (``"ementa"`` or
+    ``"inteiro_teor"``); the other one is sent empty.
     """
     return {
         "jurisprudencia": {
-            "ementa": pesquisa,
-            "inteiro_teor": inteiro_teor,
+            "ementa": pesquisa if buscar_em == "ementa" else "",
+            "inteiro_teor": pesquisa if buscar_em == "inteiro_teor" else "",
             "nr_processo": nr_processo,
             "id_classe_judicial": id_classe,
             "id_orgao_julgador": id_orgao_julgador,
@@ -78,15 +87,28 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         **kwargs: Additional filter parameters.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``hits.total``, ou quando uma página dentro do total vem sem a
+            lista ``hits.hits``, sem decisão ou com as decisões de outra.
     """
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(pesquisa, page=pagina_1based, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
-    def _n_pags(first: dict) -> int:
-        total: int = first.get("hits", {}).get("total", 0)
-        return math.ceil(total / RESULTS_PER_PAGE) if total else 1
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
 
-    return baixar_paginas_pedidas(paginas, _get_page, _n_pags, tribunal="TJRN", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _contagem,
+        tribunal="TJRN",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="decisões",
+    )

@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import ClassVar, Literal
 
 from ...schemas import (
+    AutoChunkMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -17,8 +18,11 @@ from ...schemas import (
     TamanhoPagina,
 )
 
+# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJMTScraper``.
+TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
 
-class InputCJSGTJMT(SearchBase, DataPublicacaoMixin):
+
+class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin):
     """Entradas aceitas por ``cjsg`` e ``cjsg_download`` do TJMT.
 
     Endpoint REST JSON de produção. ``pesquisa`` aceita os aliases
@@ -41,6 +45,9 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin):
     ``fqTipoProcesso``, a faceta de classe do portal (#493), e aceita também
     uma lista de nomes, que a API soma.
 
+    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de publicação
+    a busca acima do teto de 10.000 resultados.
+
     ``BACKEND_DATE_FORMAT="%Y-%m-%d"`` (ISO) — o Hellsgate aceita datas em
     ``YYYY-MM-DD``, entao :func:`apply_input_pipeline_search` coage as
     datas para esse formato antes de validar (refs #173).
@@ -48,7 +55,7 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin):
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo_consulta: Literal["Acordao", "DecisaoMonocratica"] = "Acordao"
+    tipo_consulta: TipoConsulta = "Acordao"
     relator: str | None = None
     orgao_julgador: str | None = None
     tipo_processo: str | None = None

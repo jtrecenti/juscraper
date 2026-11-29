@@ -57,7 +57,7 @@ dados.head()
 | STF      | contar_decisoes, listar_decisoes |
 | TSE      | baixar_inteiro_teor, baixar_inteiros_teores |
 | STM      | cjsg |
-| TJAC     | cjsg, baixar_acordao, baixar_acordaos |
+| TJAC     | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cjsg |
 | TJAM     | cjsg |
 | TJAP     | cjsg ⚠️ |
@@ -80,7 +80,7 @@ dados.head()
 | TJRR     | cjsg |
 | TJRS     | cjsg |
 | TJSC     | cjsg |
-| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
+| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas |
 | TJTO     | cjsg, cjpg, cjsg_ementa |
 | TRF1     | cpopg |
 | TRF3     | cpopg, cposg, cjsg |
@@ -123,6 +123,8 @@ jusbr.auth_govbr()
 ```
 
 O token fica em `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/juscraper/`), legível só pelo dono do arquivo, e as próximas instâncias do JusBR e do PDPJ o carregam sem novo login. Quando o portal entrega refresh token, o access token é renovado sozinho antes de vencer. Se o navegador não for encontrado, informe o executável em `auth_govbr(navegador=...)`. O login exige navegador com janela e não roda no Google Colab nem em CI; nesses ambientes, passe o token em `auth(token)` ou na variável de ambiente `PDPJ_JWT` (o JusBR também aceita `JUSBR_JWT`).
+
+No JusBR, `auth_firefox()` aproveita a sessão do SSO já aberta no Firefox e exige o extra `firefox` (`pip install 'juscraper[firefox]'`).
 
 ### Notebooks de Exemplo
 

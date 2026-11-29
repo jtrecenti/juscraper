@@ -44,14 +44,38 @@ def _extract_table_fields(container) -> dict:
     return fields
 
 
+def _documentos(soup: BeautifulSoup) -> list | None:
+    """Os documentos (``.container.align-self-center``) do painel ``.panel-document``; ``None`` sem o painel."""
+    panel = soup.select_one(".panel-document")
+    return None if panel is None else panel.select(".container.align-self-center")
+
+
+def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
+    """O ``data-id`` de cada documento da página; ``None`` se ela não é a lista de resultados.
+
+    A lista traz o painel ``.panel-document``; sem documentos, ela vale como
+    busca vazia só com o aviso ``#message_result_empty`` ("Nenhum documento
+    encontrado"), que o portal mostra também na página além do total.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    documentos = _documentos(soup)
+    if documentos is None:
+        return None
+    if not documentos and soup.select_one("#message_result_empty") is None:
+        return None
+    return tuple(_extract_uuid(container) for container in documentos)
+
+
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
+    "relator", "data_autuacao", "data_julgamento", "processo_link",
+]
+
+
 def _parse_single_page(html: str) -> list[dict]:
     """Parse a single page of TJTO results into a list of dicts."""
-    soup = BeautifulSoup(html, "html.parser")
-    panel = soup.select_one(".panel-document")
-    if not panel:
-        return []
-
-    containers = panel.select(".container.align-self-center")
+    containers = _documentos(BeautifulSoup(html, "html.parser")) or []
     results = []
     for container in containers:
         fields = _extract_table_fields(container)
@@ -87,12 +111,8 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     for html in resultados_brutos:
         all_results.extend(_parse_single_page(html))
 
-    df = pd.DataFrame(all_results)
-    if df.empty:
-        return df
-
+    df = pd.DataFrame(all_results, columns=_COLUNAS)
     for col in ("data_julgamento", "data_autuacao"):
-        if col in df.columns:
-            df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
+        df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
 
     return df

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, montar_consulta_avancada
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
 
 
 def _add_single_page() -> None:
@@ -27,7 +27,7 @@ def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
     jus.scraper("stm").cjsg(
         "peculato OU furto",
         paginas=[3],
-        campo="inteiro_teor",
+        buscar_em="inteiro_teor",
         classe="APELAÇÃO",
         relator="CARLOS VUYK DE AQUINO",
         relator_acordao="ODILSON SAMPAIO BENZI",
@@ -35,7 +35,7 @@ def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
         assunto="PECULATO",
     )
 
-    assert responses.calls[0].request.params == {
+    assert params_enviados(responses.calls[0].request) == {
         "search_filter_option": "jurisprudencia",
         "search_filter": "inteiro_teor",
         "search_input": "peculato OU furto",
@@ -58,7 +58,7 @@ def test_cjsg_sem_filtros_manda_so_a_busca(mocker):
 
     jus.scraper("stm").cjsg("deserção", paginas=1)
 
-    assert responses.calls[0].request.params == {
+    assert params_enviados(responses.calls[0].request) == {
         "search_filter_option": "jurisprudencia",
         "search_filter": "ementa",
         "search_input": "deserção",
@@ -78,7 +78,7 @@ def test_cjsg_alias_deprecado_de_pesquisa(mocker, alias):
     with pytest.warns(DeprecationWarning, match=alias):
         df = jus.scraper("stm").cjsg(paginas=1, **{alias: "deserção"})
 
-    assert responses.calls[0].request.params["q"] == "deserção"
+    assert params_enviados(responses.calls[0].request)["q"] == "deserção"
     assert len(df) == 1
 
 
@@ -112,7 +112,7 @@ def test_cjsg_intervalo_de_julgamento_sem_termo(mocker):
         relator="CLAUDIO PORTUGAL DE VIVEIROS",
     )
 
-    assert responses.calls[0].request.params == {
+    assert params_enviados(responses.calls[0].request) == {
         "search_filter_option": "jurisprudencia",
         "search_filter": "busca_avancada",
         "q": JULGAMENTO,
@@ -127,7 +127,7 @@ def test_cjsg_intervalo_de_julgamento_sem_termo(mocker):
 
 
 @pytest.mark.parametrize(
-    ("pesquisa", "campo", "clausula"),
+    ("pesquisa", "buscar_em", "clausula"),
     [
         ("deserção", "ementa", '(ementa:"deserção")'),
         ('"corrupção ativa"', "ementa", '(ementa:"corrupção ativa")'),
@@ -137,20 +137,20 @@ def test_cjsg_intervalo_de_julgamento_sem_termo(mocker):
     ],
 )
 @responses.activate
-def test_cjsg_termo_e_intervalos_na_consulta_avancada(mocker, recwarn, pesquisa, campo, clausula):
+def test_cjsg_termo_e_intervalos_na_consulta_avancada(mocker, recwarn, pesquisa, buscar_em, clausula):
     mocker.patch("time.sleep")
     _add_avancada()
 
     jus.scraper("stm").cjsg(
         pesquisa,
-        campo=campo,
+        buscar_em=buscar_em,
         data_julgamento_inicio="2010-01-01",
         data_julgamento_fim="2022-06-08",
         data_publicacao_inicio="01/10/2021",
         data_publicacao_fim="31/10/2021",
     )
 
-    assert responses.calls[0].request.params["q"] == f"{clausula} AND {JULGAMENTO} AND {PUBLICACAO}"
+    assert params_enviados(responses.calls[0].request)["q"] == f"{clausula} AND {JULGAMENTO} AND {PUBLICACAO}"
     assert not recwarn.list
 
 
@@ -165,21 +165,21 @@ def test_cjsg_termo_com_operador_ou_curinga_sem_aspas_avisa_uma_vez(mocker, pesq
         jus.scraper("stm").cjsg(pesquisa, data_publicacao_inicio="01/10/2021", data_publicacao_fim="31/10/2021")
 
     assert len(avisos) == 1
-    assert responses.calls[0].request.params["q"] == f'(ementa:"{pesquisa}") AND {PUBLICACAO}'
+    assert params_enviados(responses.calls[0].request)["q"] == f'(ementa:"{pesquisa}") AND {PUBLICACAO}'
 
 
 @pytest.mark.parametrize(
-    ("pesquisa", "campo", "erro"),
+    ("pesquisa", "buscar_em", "erro"),
     [
         ('"furto" OU "roubo"', "ementa", "aspas no meio"),
         ("furto\\", "inteiro_teor", "barra invertida"),
         ("7000588 OU 60", "numero", "só dígitos"),
     ],
 )
-def test_cjsg_termo_que_nao_cabe_na_consulta_avancada_levanta(pesquisa, campo, erro):
+def test_cjsg_termo_que_nao_cabe_na_consulta_avancada_levanta(pesquisa, buscar_em, erro):
     with pytest.raises(ValueError, match=erro):
         jus.scraper("stm").cjsg(
-            pesquisa, campo=campo, data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/01/2024"
+            pesquisa, buscar_em=buscar_em, data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/01/2024"
         )
 
 
@@ -208,7 +208,7 @@ def test_cjsg_intervalo_aberto_e_preenchido_com_aviso(mocker):
     with pytest.warns(UserWarning, match="data_julgamento_inicio"):
         jus.scraper("stm").cjsg("", data_julgamento_fim="08/06/2022")
 
-    assert responses.calls[0].request.params["q"] == (
+    assert params_enviados(responses.calls[0].request)["q"] == (
         "(data_decisao:[1990-01-01T00:00:00.000Z TO 2022-06-08T23:59:59.000Z])"
     )
 
@@ -226,9 +226,31 @@ def test_cjsg_alias_deprecado_de_data(mocker):
     with pytest.warns(DeprecationWarning, match="data_inicio"), pytest.warns(DeprecationWarning, match="data_fim"):
         jus.scraper("stm").cjsg("", data_inicio="01/01/2010", data_fim="08/06/2022")
 
-    assert responses.calls[0].request.params["q"] == JULGAMENTO
+    assert params_enviados(responses.calls[0].request)["q"] == JULGAMENTO
 
 
-def test_cjsg_campo_fora_do_dominio_levanta():
-    with pytest.raises(ValidationError, match="campo"):
-        jus.scraper("stm").cjsg("deserção", campo="tudo")
+def test_cjsg_buscar_em_fora_do_dominio_levanta():
+    with pytest.raises(ValidationError, match="buscar_em"):
+        jus.scraper("stm").cjsg("deserção", buscar_em="tudo")
+
+
+@pytest.mark.parametrize("valor", ["ementa", "inteiro_teor", "numero"])
+@responses.activate
+def test_cjsg_alias_campo_avisa_e_manda_o_mesmo_que_buscar_em(mocker, valor):
+    """``campo``, nome antigo de ``buscar_em``, tem os mesmos valores e a mesma query."""
+    mocker.patch("time.sleep")
+    _add_single_page()
+    _add_single_page()
+
+    with pytest.warns(DeprecationWarning, match="'campo' está deprecado. Use 'buscar_em', com o mesmo valor"):
+        jus.scraper("stm").cjsg("7000612", paginas=1, campo=valor)
+    jus.scraper("stm").cjsg("7000612", paginas=1, buscar_em=valor)
+
+    com_alias, com_canonico = (params_enviados(c.request) for c in responses.calls)
+    assert com_alias == com_canonico
+    assert com_alias["search_filter"] == valor
+
+
+def test_cjsg_alias_campo_junto_com_buscar_em_levanta():
+    with pytest.raises(ValueError, match="'buscar_em' e 'campo' ao mesmo tempo"):
+        jus.scraper("stm").cjsg("deserção", campo="ementa", buscar_em="inteiro_teor")

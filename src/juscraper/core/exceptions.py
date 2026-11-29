@@ -5,8 +5,10 @@ quando todas as tentativas de retry esgotaram em status retryable (429/5xx).
 
 `HTTPSemanticError` é a base abstrata para casos de "HTTP-200 com página de erro"
 (captcha expirado, sessão inválida, formulário não submetido). Subclasses concretas
-ficam nos parsers que detectam o erro — ver Regra 2 ("Detecção de erro HTTP-200")
-em ``CLAUDE.md``.
+ficam nos parsers que detectam o erro, seguindo a **Regra de generalização** de
+``CLAUDE.md`` > **Arquitetura**. Página de erro não vira busca vazia: ver
+``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial** >
+**Falha por linha**.
 """
 from __future__ import annotations
 
@@ -14,6 +16,7 @@ from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     import pandas as pd
+    import requests
 
 
 class _RecriaSemInit(Exception):
@@ -60,6 +63,46 @@ class RetryExhaustedError(_RecriaSemInit):
 
 class HTTPSemanticError(Exception):
     """Base para respostas HTTP-200 semanticamente erradas (página de erro disfarçada)."""
+
+
+class PaginaInesperadaError(_RecriaSemInit, HTTPSemanticError, ValueError, RuntimeError):
+    """A resposta não é a página que o fluxo espera, ou contradiz a contagem da busca.
+
+    Levantada pelos helpers de :mod:`juscraper.utils.pagination` que conferem
+    cada resposta antes de se ler algo dela: ``exigir_pagina`` (página de
+    outro tipo, como formulário, sessão expirada ou etapa intermediária),
+    ``ConferenciaDePaginas`` e ``baixar_paginas_pedidas`` (página dentro do total
+    sem itens, ou que repete uma anterior) e ``resolve_total_pages``
+    (contagem ausente ou menor que as linhas da página). Sem a conferência,
+    essas respostas viram busca vazia ou coleta menor sem erro.
+
+    Vira o motivo :data:`juscraper.core.failures.MOTIVO_RESPOSTA_INESPERADA`.
+    Herda de ``ValueError`` e de ``RuntimeError``, os erros que esses
+    caminhos levantavam antes dela, para que o ``except`` de quem já os
+    capturava continue valendo.
+
+    Attributes:
+        tribunal: Sigla do tribunal ou nome do agregador.
+        etapa: Onde a conferência falhou (``"contagem"``, ``"paginação"``,
+            ``"cjsg"``, ``"passo 3: escolha do tipo"``).
+        pagina: Página da busca, quando a etapa é paginada.
+        url: Endereço da resposta, quando conhecido.
+    """
+
+    def __init__(
+        self,
+        mensagem: str,
+        *,
+        tribunal: str,
+        etapa: str,
+        pagina: int | None = None,
+        url: str | None = None,
+    ):
+        self.tribunal = tribunal
+        self.etapa = etapa
+        self.pagina = pagina
+        self.url = url
+        super().__init__(mensagem)
 
 
 class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
@@ -179,11 +222,15 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     pode ser lida: ``resultado`` traz as páginas lidas, e cada item de
     ``falhas`` vem como ``(None, None, excecao)``, com o arquivo na mensagem.
 
-    O ``cjsg`` do TJMG, o do TJPR e o ``cjsg``/``cjpg`` do TJTO o levantam quando uma
-    página falha depois das tentativas (no TJTO, também pelo bloqueio do AWS
-    WAF): a busca para ali, ``resultado`` traz as páginas anteriores, e
-    ``falhas`` tem um item ``(None, None, excecao)``; as páginas que faltam
-    estão na mensagem.
+    O ``cjsg``/``cjpg`` paginado dos demais tribunais (o laço comum de
+    :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), o
+    ``listar_comunicacoes`` do ComunicaCNJ e a ``pesquisa`` do PDPJ o levantam
+    quando uma página falha depois das tentativas, com outra pedida já
+    baixada (no TJTO, também pelo bloqueio do AWS WAF; no TJRS, também pelo
+    erro do Solr no lugar dos resultados): a busca para ali, ``resultado``
+    traz as páginas anteriores, lidas como no retorno completo, e ``falhas``
+    tem um item ``(None, None, excecao)``; as páginas que faltam estão na
+    mensagem.
 
     O ``__cause__`` é a exceção da primeira falha.
     """
@@ -196,14 +243,21 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
         self.falhas = falhas
 
 
-class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError):
-    """Resposta com status < 400 cujo corpo não é JSON válido, mesmo após retries.
+class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
+    """Resposta com status < 400 cujo corpo não é o JSON esperado.
 
     Levantada por ``HTTPScraper._request_with_retry`` quando chamado com
     ``expect_json=True`` e o backend devolve corpo vazio/não-JSON num status de
     sucesso de forma persistente (ex.: o backend Solr do TJES devolve
-    esporadicamente HTTP 200 com corpo vazio — ver #275). Substitui o
+    esporadicamente HTTP 200 com corpo vazio — ver #275), e por
+    :func:`juscraper.core.parse_utils.exigir_json`, que lê o corpo sem nova
+    tentativa. Os raspadores também a usam para o JSON válido na forma que o
+    endpoint não usa (lista no lugar de objeto). Substitui o
     ``json.JSONDecodeError`` opaco por um erro com contexto da requisição.
+
+    Herda de ``ValueError``, como o ``requests.JSONDecodeError`` que esses
+    caminhos levantavam antes dela, para que o ``except ValueError`` de quem já
+    o capturava continue valendo.
     """
 
     def __init__(
@@ -226,3 +280,25 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError):
         if snippet and snippet.strip():
             msg += f" Início do corpo: {snippet!r}"
         super().__init__(msg)
+
+    @classmethod
+    def da_resposta(
+        cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
+    ) -> InvalidJSONResponseError:
+        """O erro de ``response``, com status, ``Content-Type`` e os 200 primeiros caracteres do corpo.
+
+        Args:
+            response: A resposta cujo corpo não é o JSON esperado.
+            url: Endereço que vai na mensagem. ``None`` usa ``response.url``;
+                quem montou a URL da requisição pode passá-la, para a mensagem
+                trazer o endereço pedido mesmo depois de um redirecionamento.
+            attempts: Quantas vezes o corpo foi lido. ``1`` quando não há nova
+                tentativa.
+        """
+        return cls(
+            url if url is not None else response.url,
+            response.status_code,
+            attempts,
+            response.headers.get("Content-Type"),
+            response.text[:200],
+        )

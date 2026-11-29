@@ -10,7 +10,6 @@ the session's ``PHPSESSID``.
 from __future__ import annotations
 
 import logging
-import numbers
 from typing import Any, NamedTuple
 
 import pandas as pd
@@ -19,7 +18,7 @@ from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.base import BaseScraper
+from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
@@ -31,6 +30,7 @@ from ...core.failures import (
 )
 from ...core.http import timeout_em_tupla, timeout_valido
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.params import raise_on_extra_kwargs
 from .download import HEADERS, fetch_detail
 from .parse import COLUNAS_DETALHE, parse_detail
 from .schemas import InputCpopgTRF6
@@ -52,20 +52,6 @@ class _Consulta(NamedTuple):
 
     html: str | None
     motivo: str | None
-
-
-def _exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
-    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
-
-    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
-    """
-    if aceita_none and valor is None:
-        return
-    esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
-    if isinstance(valor, bool) or not isinstance(valor, numbers.Integral):
-        raise TypeError(esperado)
-    if valor < 1:
-        raise ValueError(esperado)
 
 
 class TRF6Scraper(BaseScraper):
@@ -109,16 +95,14 @@ class TRF6Scraper(BaseScraper):
                 número positivo e finito nem um par deles; ``None`` não vale,
                 porque deixaria a consulta sem prazo.
         """
-        _exigir_inteiro_positivo("max_captcha_attempts", max_captcha_attempts)
-        _exigir_inteiro_positivo("max_captcha_esgotado_seguidos", max_captcha_esgotado_seguidos, aceita_none=True)
+        exigir_inteiro_positivo("max_captcha_attempts", max_captcha_attempts)
+        exigir_inteiro_positivo("max_captcha_esgotado_seguidos", max_captcha_esgotado_seguidos, aceita_none=True)
         if "politica" in kwargs:
             raise TypeError(
                 "TRF6Scraper não tem perfis HTTP e não aceita politica=; "
                 "ajuste o prazo das requisições com timeout=."
             )
-        if kwargs:
-            nomes = ", ".join(repr(nome) for nome in kwargs)
-            raise TypeError(f"TRF6Scraper() não aceita o(s) argumento(s) {nomes}.")
+        recusar_argumentos_desconhecidos(type(self), kwargs)
         if not timeout_valido(timeout, aceita_none=False):
             raise ValueError(
                 "timeout deve ser um número positivo e finito de segundos ou o par (conexão, leitura), "
@@ -136,17 +120,12 @@ class TRF6Scraper(BaseScraper):
 
     # --- internal helpers -----------------------------------------------
 
-    def _coerce_id_cnj(self, id_cnj: str | list[str], **kwargs: Any) -> list[str]:
-        """Validate via pydantic and return a list of cleaned 20-digit CNJs."""
+    def _coerce_id_cnj(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> list[str]:
+        """Valida via pydantic e devolve os CNJs limpos; ``metodo`` é o método público chamado."""
         try:
             inp = InputCpopgTRF6(id_cnj=id_cnj, **kwargs)
         except ValidationError as exc:
-            extras = [err for err in exc.errors() if err["type"] == "extra_forbidden"]
-            if extras and len(extras) == len(exc.errors()):
-                names = ", ".join(repr(err["loc"][-1]) for err in extras)
-                raise TypeError(
-                    f"TRF6Scraper.cpopg got unexpected keyword argument(s): {names}"
-                ) from exc
+            raise_on_extra_kwargs(exc, f"TRF6Scraper.{metodo}", schema_cls=InputCpopgTRF6)
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
         return [clean_cnj(c) for c in raw]
@@ -207,15 +186,24 @@ class TRF6Scraper(BaseScraper):
     ) -> list[str | None]:
         """Baixa o HTML do detalhe de cada ``id_cnj``.
 
-        Devolve uma lista na ordem da entrada. ``None`` indica processo que a
-        consulta pública não devolveu: sigilo, CNJ inexistente ou falha da
-        consulta (requisição, captcha esgotado). Falhas individuais não
-        interrompem o lote; um bloqueio anti-bot, ou o captcha esgotado em
-        ``max_captcha_esgotado_seguidos`` CNJs seguidos, encerra o lote, e os
-        CNJs restantes saem ``None``. As falhas entram num único ``UserWarning``
-        ao fim; :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``.
+        Falhas individuais não interrompem o lote; um bloqueio anti-bot, ou o
+        captcha esgotado em ``max_captcha_esgotado_seguidos`` CNJs seguidos,
+        encerra o lote, e os CNJs restantes saem ``None``. As falhas entram
+        num único ``UserWarning`` ao fim; :meth:`cpopg` traz o motivo de cada
+        uma em ``motivo_falha``.
+
+        Args:
+            id_cnj: CNJ único ou lista, com ou sem máscara.
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
+
+        Returns:
+            Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
+                ``None`` indica processo que a consulta pública não devolveu:
+                sigilo, CNJ inexistente ou falha da consulta (requisição,
+                captcha esgotado).
         """
-        cnjs = self._coerce_id_cnj(id_cnj, **kwargs)
+        cnjs = self._coerce_id_cnj(id_cnj, "cpopg_download", **kwargs)
         consultas = self._baixar(cnjs)
         self._avisar(cnjs, [c.motivo for c in consultas], "cpopg_download")
         return [c.html for c in consultas]
@@ -225,16 +213,28 @@ class TRF6Scraper(BaseScraper):
         htmls: list[str | None],
         id_cnj_list: list[str],
     ) -> pd.DataFrame:
-        """Parse a list of detail HTMLs into a one-row-per-process DataFrame.
+        """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
-        Rows for ``None`` entries carry ``id_cnj`` plus ``None`` in every
-        other column, so callers can still distinguish "looked up but
-        missing" from "never tried". Um HTML que o parser recusa vira linha
-        só com ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua.
-        As colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a
-        coluna ``motivo_falha``: um ``None`` vindo de :meth:`cpopg_download`
-        pode ser processo ausente ou consulta que falhou, e só :meth:`cpopg`
-        sabe qual.
+        A entrada ``None`` vira linha com ``id_cnj`` e ``None`` nas demais
+        colunas, para separar "consultado, mas ausente" de "nunca consultado".
+        Um HTML que o parser recusa vira linha só com ``id_cnj`` preenchido,
+        com ``UserWarning``, e o lote continua. As colunas do detalhe existem
+        mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
+        ``None`` vindo de :meth:`cpopg_download` pode ser processo ausente ou
+        consulta que falhou, e só :meth:`cpopg` sabe qual.
+
+        Args:
+            htmls: Lista devolvida por :meth:`cpopg_download`, com o HTML ou
+                ``None`` de cada CNJ.
+            id_cnj_list: CNJs na mesma ordem de ``htmls``.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
+                ``motivo_falha``.
+
+        Raises:
+            ValueError: Quando ``htmls`` e ``id_cnj_list`` têm tamanhos
+                diferentes.
         """
         if len(htmls) != len(id_cnj_list):
             raise ValueError(
@@ -251,13 +251,12 @@ class TRF6Scraper(BaseScraper):
         id_cnj: str | list[str],
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """High-level ``cpopg`` lookup: download + parse.
+        """Consulta processos no eproc do TRF6 (download e parse).
 
-        Accepts a single CNJ or a list. Returns a DataFrame with one row per
-        process; columns include ``id_cnj``, ``processo``, ``classe``,
-        ``data_autuacao``, ``situacao``, ``magistrado``, ``orgao_julgador``,
+        Devolve uma linha por processo, com as colunas ``id_cnj``, ``processo``, ``classe``,
+        ``data_autuacao``, ``situacao``, ``relator``, ``orgao_julgador``,
         ``assuntos``, ``polo_ativo``, ``polo_passivo``, ``mpf``, ``perito``,
-        ``movimentacoes`` and ``motivo_falha``. As colunas do detalhe existem
+        ``movimentacoes`` e ``motivo_falha``. As colunas do detalhe existem
         mesmo quando nenhum CNJ do lote foi lido, com ``None`` nas linhas não
         lidas.
 
@@ -279,8 +278,26 @@ class TRF6Scraper(BaseScraper):
         ``UserWarning`` ao fim
         (:class:`~juscraper.core.exceptions.BloqueioAntiBotWarning` quando
         há bloqueio anti-bot).
+
+        Args:
+            id_cnj: Número CNJ ou lista de números.
+            **kwargs: Nenhum outro argumento é aceito.
+
+        Raises:
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando ``id_cnj`` não é texto nem lista de textos.
+            ImportError: Quando o pacote opcional ``txtcaptcha``, que resolve o
+                captcha, não está instalado.
+
+        Returns:
+            Uma linha por processo, com as colunas descritas acima.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf6 = jus.scraper("trf6")
+            >>> df = trf6.cpopg("0000000-00.0000.0.00.0000")
         """
-        cnjs = self._coerce_id_cnj(id_cnj, **kwargs)
+        cnjs = self._coerce_id_cnj(id_cnj, "cpopg", **kwargs)
         consultas = self._baixar(cnjs)
         htmls = [c.html for c in consultas]
         motivos = [c.motivo for c in consultas]

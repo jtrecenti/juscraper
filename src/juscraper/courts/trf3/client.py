@@ -31,6 +31,7 @@ import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
+from ...core.base import mensagem_de_kwargs_inesperados, recusar_kwargs_sem_efeito
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -237,6 +238,10 @@ class TRF3Scraper(HTTPScraper):
     ) -> list[dict[str, Any] | None]:
         """Os brutos de ``cpopg_download``/``cposg_download``, com as falhas num aviso."""
         schema, base_url = self._alvo(endpoint)
+        recusar_kwargs_sem_efeito(
+            kwargs, schema, ("download_pecas", "diretorio"), f"{type(self).__name__}.{metodo}",
+            f"para baixar as peças, use {endpoint}(..., download_pecas=True)",
+        )
         cnjs = self._coerce_id_cnj(schema, metodo, id_cnj, **kwargs)
         consultas = self._baixar(cnjs, base_url, endpoint)
         self._avisar(cnjs, [c.motivo for c in consultas], metodo)
@@ -261,10 +266,9 @@ class TRF3Scraper(HTTPScraper):
         cnjs = self._coerce_id_cnj(
             schema, endpoint, id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
-        pecas_dir: str | None = None
-        if download_pecas:
-            pecas_dir = diretorio if diretorio is not None else self.download_path
-            Path(pecas_dir).mkdir(parents=True, exist_ok=True)
+        pecas_dir = self._pasta_das_pecas(
+            f"{type(self).__name__}.{endpoint}", diretorio=diretorio, download_pecas=download_pecas
+        )
         consultas = self._baixar(cnjs, base_url, endpoint, pecas_dir)
         rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
         self._avisar(cnjs, [row[COLUNA_MOTIVO_FALHA] for row in rows], endpoint)
@@ -388,14 +392,18 @@ class TRF3Scraper(HTTPScraper):
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
         """Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.
 
-        Aceita os mesmos argumentos de :meth:`cpopg`. ``download_pecas`` e
-        ``diretorio`` passam pela validação e são ignorados, porque este
-        método não baixa peças. Devolve uma lista alinhada à entrada: um
+        Aceita os argumentos de :meth:`cpopg`, mas não baixa peças:
+        ``download_pecas=True`` ou um ``diretorio`` levantam ``TypeError``.
+        Devolve uma lista alinhada à entrada: um
         dicionário por processo (chaves ``busca``, ``dados`` e uma por recurso
         paginado) ou ``None`` para o CNJ que a consulta pública não devolveu
         ou cuja consulta falhou. As falhas entram num único ``UserWarning`` ao
         fim; :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``. Um
         bloqueio anti-bot encerra o lote, e os CNJs restantes saem ``None``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
         """
         return self._download("cpopg", "cpopg_download", id_cnj, **kwargs)
 
@@ -431,11 +439,15 @@ class TRF3Scraper(HTTPScraper):
                 ``None`` (o HTML do portal antigo, por exemplo).
             ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes,
                 ou ``brutos`` e ``htmls`` passados juntos.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
+                ``motivo_falha``.
         """
         brutos = resolve_deprecated_alias(kwargs, "htmls", "brutos", brutos)
         if kwargs:
-            names = ", ".join(repr(k) for k in kwargs)
-            raise TypeError(f"{type(self).__name__}.cpopg_parse got unexpected keyword argument(s): {names}")
+            nomes = [repr(k) for k in kwargs]
+            raise TypeError(mensagem_de_kwargs_inesperados(f"{type(self).__name__}.cpopg_parse", nomes))
         if brutos is None or id_cnj_list is None:
             raise TypeError(f"{type(self).__name__}.cpopg_parse exige brutos e id_cnj_list")
         return self._parse(brutos, id_cnj_list, "cpopg_parse")
@@ -461,7 +473,8 @@ class TRF3Scraper(HTTPScraper):
                 no processo, logo depois dos dados do processo. Só por nome.
                 Default ``False``.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
-                Quando omitido, usa ``download_path`` do construtor.
+                Quando omitido, usa ``download_path`` do construtor. Só tem
+                efeito com ``download_pecas=True``.
             **kwargs: Nenhum outro argumento é aceito; nome desconhecido
                 levanta ``TypeError``.
 
@@ -506,6 +519,15 @@ class TRF3Scraper(HTTPScraper):
             ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
+        Avisos:
+            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
+            consulta segue, sem as peças.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf3 = jus.scraper("trf3")
+            >>> df = trf3.cpopg("0000000-00.0000.0.00.0000")
+
         See Also:
             :class:`InputCpopgTRF3`: schema dos argumentos aceitos.
         """
@@ -515,9 +537,13 @@ class TRF3Scraper(HTTPScraper):
         """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
 
         Mesmo retorno e mesmos avisos de :meth:`cpopg_download`, consultando a
-        aplicação de 2º grau. Os argumentos são os de :meth:`cposg`;
-        ``download_pecas`` e ``diretorio`` passam pela validação e são
-        ignorados, porque este método não baixa peças.
+        aplicação de 2º grau. Os argumentos são os de :meth:`cposg`, mas não
+        baixa peças: ``download_pecas=True`` ou um ``diretorio`` levantam
+        ``TypeError``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
         """
         return self._download("cposg", "cposg_download", id_cnj, **kwargs)
 
@@ -525,6 +551,19 @@ class TRF3Scraper(HTTPScraper):
         """Transforma a saída de :meth:`cposg_download` num DataFrame, uma linha por CNJ.
 
         Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha``.
+
+        Args:
+            brutos: Lista devolvida por :meth:`cposg_download`, com um
+                dicionário de envelopes JSON ou ``None`` por CNJ.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
+                ``motivo_falha``.
+
+        Raises:
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         return self._parse(brutos, id_cnj_list, "cposg_parse")
 
@@ -552,7 +591,8 @@ class TRF3Scraper(HTTPScraper):
                 no processo, logo depois dos dados do processo. Só por nome.
                 Default ``False``.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
-                Quando omitido, usa ``download_path`` do construtor.
+                Quando omitido, usa ``download_path`` do construtor. Só tem
+                efeito com ``download_pecas=True``.
             **kwargs: Nenhum outro argumento é aceito; nome desconhecido
                 levanta ``TypeError``.
 
@@ -566,6 +606,15 @@ class TRF3Scraper(HTTPScraper):
             TypeError: Kwarg desconhecido.
             ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
+
+        Avisos:
+            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
+            consulta segue, sem as peças.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf3 = jus.scraper("trf3")
+            >>> df = trf3.cposg("0000000-00.0000.0.00.0000")
 
         See Also:
             :class:`InputCposgTRF3`: schema dos argumentos aceitos.
@@ -593,27 +642,27 @@ class TRF3Scraper(HTTPScraper):
         datacenter (medido em 15/11/2026).
 
         Args:
-            pesquisa (str | None): Texto da pesquisa livre, com os operadores do
+            pesquisa: Texto da pesquisa livre, com os operadores do
                 portal (operador padrão ``e``). Pode ficar vazio quando outro
                 critério for informado.
-            paginas (int | list | range | None): Páginas 1-based; ``None`` baixa
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Páginas além do total são ignoradas sem requisição.
             **kwargs: Filtros aceitos por :class:`InputCJSGTRF3`:
 
-                * ``base`` (str): ``"acordaos"`` (default; acórdãos do TRF3),
+                * ``base`` (BaseCJSGTRF3): ``"acordaos"`` (default; acórdãos do TRF3),
                   ``"turmas_recursais"`` (acórdãos das Turmas Recursais dos
                   JEFs), ``"monocraticas"`` (decisões monocráticas do TRF3) ou
                   ``"monocraticas_turmas_recursais"`` (decisões monocráticas
                   das Turmas Recursais).
-                * ``numero_processo`` (str): Número do processo, com ou sem
+                * ``numero_processo`` (str | None): Número do processo, com ou sem
                   máscara.
-                * ``relator`` (str): Nome do relator ou do relator para o
+                * ``relator`` (str | None): Nome do relator ou do relator para o
                   acórdão, como o portal indexa (ex.: ``"NERY JUNIOR"``, a
                   forma do dropdown do formulário). O portal casa nomes
                   parciais.
-                * ``classe`` (str): Classe como no dropdown, com sigla (ex.:
+                * ``classe`` (str | None): Classe como no dropdown, com sigla (ex.:
                   ``"AI - AGRAVO DE INSTRUMENTO"``).
-                * ``orgao_julgador`` (str): Órgão julgador, pelo rótulo do
+                * ``orgao_julgador`` (str | None): Órgão julgador, pelo rótulo do
                   dropdown do formulário (``"3ª Turma"``,
                   ``"11ª Turma Recursal da Seção Judiciária de São Paulo"``)
                   ou pelo nome indexado da opção (``"TERCEIRA TURMA"``,
@@ -631,17 +680,17 @@ class TRF3Scraper(HTTPScraper):
                   ``ValueError``; texto que não casa com nenhuma opção vai
                   como está e só encontra o que o portal grava com essa
                   grafia. Não existe nas bases de monocráticas.
-                * ``ementa`` (str): Texto pesquisado só na ementa. Não existe
+                * ``ementa`` (str | None): Texto pesquisado só na ementa. Não existe
                   nas bases de monocráticas.
-                * ``indexacao`` (str): Texto pesquisado na indexação ("Objeto
+                * ``indexacao`` (str | None): Texto pesquisado na indexação ("Objeto
                   do Processo" nas Turmas Recursais). Não existe nas bases de
                   monocráticas.
-                * ``numero_classe`` (str): Número do processo dentro da
+                * ``numero_classe`` (str | None): Número do processo dentro da
                   classe, o que vem depois da classe na coluna ``classe`` dos
                   acórdãos antigos (``"1708075"`` em
                   ``"Ap - APELAÇÃO CÍVEL - 1708075"``). Só na base
                   ``"acordaos"``.
-                * ``sistema_interamericano`` (int | str): Caso da Corte IDH
+                * ``sistema_interamericano`` (int | str | None): Caso da Corte IDH
                   do dropdown "Sistema Interamericano" do formulário, pelo ID
                   da opção ou por um trecho do nome (em 15/11/2026, ``1`` era
                   o caso Trabalhadores da Fazenda Brasil Verde e ``2``, o caso
@@ -651,7 +700,7 @@ class TRF3Scraper(HTTPScraper):
                   da aba e tem que corresponder a uma só; senão,
                   ``ValueError`` lista as opções. Texto só de dígitos vale
                   como ID. Só na base ``"acordaos"``.
-                * ``legislacao`` (str): Texto pesquisado nas referências
+                * ``legislacao`` (str | None): Texto pesquisado nas referências
                   legislativas dos documentos (ex.: ``"LEI-8080"``, ou
                   ``"LEI PELÉ FED LEI 9615 1998"``, o texto que o painel de
                   legislações do formulário escreve). Só na base
@@ -663,14 +712,14 @@ class TRF3Scraper(HTTPScraper):
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): Data de publicação, nos mesmos
                   formatos. Não combina com ``data_julgamento_*``.
-                * ``tamanho_pagina`` (int): 10 (default), 30 ou 50 documentos
+                * ``tamanho_pagina`` (Literal[10, 30, 50]): 10 (default), 30 ou 50 documentos
                   por página.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
@@ -689,8 +738,12 @@ class TRF3Scraper(HTTPScraper):
                 (formulário de busca, manutenção), na primeira página ou nas
                 seguintes; ou, da página 2 em diante, com o aviso de nenhum
                 resultado quando a primeira página informou total maior que
-                zero. Busca sem resultados não é erro: devolve DataFrame
-                vazio.
+                zero, ou com os mesmos documentos de uma página anterior (o
+                portal ignorou o número da página). É
+                :class:`~juscraper.core.exceptions.PaginaInesperadaError`,
+                subclasse de ``RuntimeError``; com outra página pedida já
+                baixada, vem dentro do ``ColetaParcialError``. Busca sem resultados não é
+                erro: devolve DataFrame vazio.
 
         Returns:
             Uma linha por documento, com ``processo``,
@@ -726,7 +779,8 @@ class TRF3Scraper(HTTPScraper):
     ) -> list[str]:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             HTML de cada página baixada, na ordem pedida.
@@ -751,6 +805,9 @@ class TRF3Scraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.

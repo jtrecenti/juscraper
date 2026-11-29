@@ -1,19 +1,24 @@
 """Validação local sem preencher limites de datas que o STF aceita abertos."""
 
+from typing import Any, TypeVar
+
 from pydantic import ValidationError
 
 from juscraper.utils.params import (
     coerce_brazilian_date,
     normalize_datas,
-    normalize_paginas,
     normalize_pesquisa,
     pop_normalize_aliases,
     raise_on_extra_kwargs,
     validate_intervalo_datas,
 )
 
+from .schemas import _InputFiltrosSTF
 
-def search_input(schema, method, pesquisa, paginas, kwargs):
+_Input = TypeVar("_Input", bound=_InputFiltrosSTF)
+
+
+def search_input(schema: type[_Input], method: str, pesquisa: str | None, kwargs: dict[str, Any]) -> _Input:
     """Normaliza aliases sem completar os limites de data ausentes."""
     pesquisa = normalize_pesquisa(pesquisa, **kwargs)
     dates = normalize_datas(**kwargs)
@@ -33,7 +38,6 @@ def search_input(schema, method, pesquisa, paginas, kwargs):
     try:
         return schema(
             pesquisa=pesquisa,
-            paginas=normalize_paginas(paginas),
             **{key: value for key, value in dates.items() if value is not None},
             **kwargs,
         )

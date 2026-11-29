@@ -1,4 +1,7 @@
-"""Contratos de ``baixar_acordao`` no TJSP, pela movimentação do processo.
+"""Contratos de ``baixar_acordao_por_processo`` no TJSP, pela movimentação do processo.
+
+A rota pelo ``cd_acordao`` do cjsg, ``baixar_acordao``, está em
+``test_acordao_cjsg_contract.py``.
 
 Samples de ``tests/fixtures/capture/tjsp.py``: a busca de
 1502870-48.2020.8.26.0161 devolve o modal de incidentes com três
@@ -16,6 +19,7 @@ import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import pandas as pd
 import pytest
 import requests
 import responses
@@ -23,7 +27,7 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.courts._esaj.acordao import RespostaInesperadaError
-from tests._helpers import load_sample, registrar_rota_acordao
+from tests._helpers import chamadas_para, load_sample, params_enviados, registrar_rota_acordao, rotas_enviadas
 
 BASE = "https://esaj.tjsp.jus.br/"
 CNJ = "1502870-48.2020.8.26.0161"
@@ -39,16 +43,12 @@ def tjsp(tmp_path, mocker):
 
 
 def _consultas(rota, *chaves):
-    return [
-        tuple(parse_qs(urlparse(c.request.url).query).get(chave, [""])[0] for chave in chaves)
-        for c in responses.calls
-        if urlparse(c.request.url).path.endswith(rota)
-    ]
+    return [tuple(params_enviados(req).get(chave, "") for chave in chaves) for req in chamadas_para(rota)]
 
 
 @responses.activate
 def test_data_do_cjsg_escolhe_os_embargos_registrados_depois(tjsp):
-    caminho = tjsp.baixar_acordao(CNJ, "28/10/2026")
+    caminho = tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
 
     assert caminho.endswith(f"15028704820208260161_{EMBARGOS}_12.pdf")
     assert _consultas("show.do", "processo.codigo") == [(APELACAO,), (EMBARGOS,), (MONOCRATICA,)]
@@ -60,7 +60,7 @@ def test_data_do_cjsg_escolhe_os_embargos_registrados_depois(tjsp):
     ]
     assert _consultas("verificarAcessoMovimentacao.do", "cdProcesso", "cdDocumento") == [(EMBARGOS, "12")]
     # Movimentações carregadas antes de qualquer verificação (o TJSP só libera documento já listado).
-    rotas = [urlparse(c.request.url).path.rsplit("/", 1)[-1] for c in responses.calls]
+    rotas = rotas_enviadas()
     assert rotas.index("verificarAcessoMovimentacao.do") > max(
         i for i, rota in enumerate(rotas) if rota == "carregarMovimentacoesAjax.do"
     )
@@ -68,7 +68,7 @@ def test_data_do_cjsg_escolhe_os_embargos_registrados_depois(tjsp):
 
 @responses.activate
 def test_pagina_ate_passar_da_data_e_baixa_a_apelacao(tjsp):
-    caminho = tjsp.baixar_acordao(CNJ, "21/09/2026")
+    caminho = tjsp.baixar_acordao_por_processo(CNJ, "21/09/2026")
 
     assert caminho.endswith(f"_{APELACAO}_16.pdf")
     paginas = [cd for cd, _ in _consultas("carregarMovimentacoesAjax.do", "cdProcesso", "cursor")]
@@ -81,7 +81,7 @@ def test_pagina_ate_passar_da_data_e_baixa_a_apelacao(tjsp):
 
 @responses.activate
 def test_pula_certidoes_despachos_e_monocratica_pelo_tipo_na_pasta(tjsp):
-    caminho = tjsp.baixar_acordao(CNJ, "22/09/2026")
+    caminho = tjsp.baixar_acordao_por_processo(CNJ, "22/09/2026")
 
     assert caminho.endswith(f"_{EMBARGOS}_12.pdf")
     verificados = _consultas("verificarAcessoMovimentacao.do", "cdProcesso", "cdDocumento")
@@ -106,10 +106,52 @@ def test_verificar_acesso_sem_url_para_em_vez_de_pular_para_outro_acordao(tmp_pa
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with pytest.raises(RespostaInesperadaError, match="documento 16 não devolveu a URL") as erro:
-        tjsp.baixar_acordao(CNJ, "21/09/2026")
+        tjsp.baixar_acordao_por_processo(CNJ, "21/09/2026")
 
     assert erro.value.motivo == "resposta_inesperada"
     assert not list(tmp_path.rglob("*.pdf"))
+
+
+def _sem_td_na_primeira_movimentacao(html: str) -> str:
+    """A primeira linha da página (15/10/2026, sem documento) sem nenhum ``td``."""
+    soup = BeautifulSoup(html, "html.parser")
+    for celula in soup.select("tr.movimentacaoProcesso")[0].find_all("td"):
+        celula.decompose()
+    return str(soup)
+
+
+@pytest.mark.parametrize(
+    ("estragar", "mensagem"),
+    [
+        (_sem_td_na_primeira_movimentacao, "sem célula de data"),
+        (lambda html: html.replace("15/10/2026", "15/13/2026", 1), "com data fora de DD/MM/AAAA ('15/13/2026')"),
+    ],
+    ids=["sem_td", "data_malformada"],
+)
+@responses.activate
+def test_baixar_acordaos_por_processo_registra_movimentacao_fora_do_formato_e_segue(
+    tmp_path, mocker, caplog, estragar, mensagem
+):
+    """Linha da página AJAX sem data legível vira ``resposta_inesperada`` naquela linha do lote; a seguinte baixa."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do",
+        body=estragar(load_sample("tjsp", _MOVIMENTACOES.format(0))),
+        content_type="text/html;charset=UTF-8",
+        match=[responses.matchers.query_param_matcher({"cdProcesso": APELACAO})],
+    )
+    registrar_rota_acordao("tjsp", "modal_incidentes", BASE, "cposg/")
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+    cjsg = pd.DataFrame({"processo": [CNJ, CNJ], "data_julgamento": ["28/10/2026", "28/10/2026"]})
+
+    with caplog.at_level(logging.INFO, logger="juscraper._esaj.acordao"), pytest.warns(
+        UserWarning, match=f"{CNJ}: resposta_inesperada"
+    ):
+        saida = tjsp.baixar_acordaos_por_processo(cjsg)
+
+    assert saida["motivo_falha"].tolist() == ["resposta_inesperada", None]
+    assert saida["caminho_acordao"][1].endswith(f"_{EMBARGOS}_12.pdf")
+    assert f"movimentações do cdProcesso {APELACAO}: linha de movimentação {mensagem}" in caplog.text
 
 
 _MOVIMENTACOES = "acordao/modal_incidentes/movimentacoes_RI009HVDD0000_{}.html"
@@ -157,7 +199,7 @@ def test_cursor_repetido_para_a_paginacao(tmp_path, mocker):
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with pytest.raises(RespostaInesperadaError, match=f"cdProcesso {APELACAO} repetiu o cursor") as erro:
-        tjsp.baixar_acordao(CNJ, "01/01/2000")
+        tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")
 
     assert pedidos[1] in str(erro.value)
     assert len(pedidos) == 2
@@ -174,7 +216,7 @@ def test_pagina_vazia_que_anuncia_outra_para_a_paginacao(tmp_path, mocker):
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with pytest.raises(RespostaInesperadaError, match="veio sem movimentações e com cursor 'CURSOR_SEGUINTE'"):
-        tjsp.baixar_acordao(CNJ, "01/01/2000")
+        tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")
 
     assert len(pedidos) == 2
 
@@ -206,7 +248,7 @@ def test_empate_de_data_entre_incidentes_fica_com_o_primeiro_da_busca_e_avisa(tm
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with caplog.at_level(logging.WARNING, logger="juscraper.courts._esaj.acordao"):
-        caminho = tjsp.baixar_acordao(CNJ, "28/10/2026")
+        caminho = tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
 
     assert caminho.endswith(f"_{EMBARGOS}_12.pdf")
     assert _consultas("verificarAcessoMovimentacao.do", "cdProcesso", "cdDocumento") == [
@@ -231,7 +273,7 @@ def test_falha_de_rede_na_checagem_do_empate_nao_custa_o_acordao_escolhido(tmp_p
     registrar_rota_acordao("tjsp", "modal_incidentes", BASE, "cposg/")
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    caminho = tjsp.baixar_acordao(CNJ, "28/10/2026")
+    caminho = tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
 
     assert caminho.endswith(f"_{EMBARGOS}_12.pdf")
     assert Path(caminho).exists()
@@ -255,7 +297,7 @@ def test_documento_com_senha_no_mesmo_dia_em_outro_incidente_avisa(tmp_path, moc
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with caplog.at_level(logging.WARNING, logger="juscraper.courts._esaj.acordao"):
-        caminho = tjsp.baixar_acordao(CNJ, "28/10/2026")
+        caminho = tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
 
     assert caminho.endswith(f"_{EMBARGOS}_12.pdf")
     assert f"o incidente {MONOCRATICA} tem documento com senha em 30/10/2026" in caplog.text
@@ -271,8 +313,83 @@ def test_sleep_time_separa_cada_pedido_da_linha(tmp_path, mocker):
     registrar_rota_acordao("tjsp", "modal_incidentes", BASE, "cposg/")
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.5)
 
-    tjsp.baixar_acordao(CNJ, "28/10/2026")
+    tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
 
     esperas = [c.args[0] for c in dormir.call_args_list]
     assert len(esperas) == len(responses.calls) - 1
     assert esperas == pytest.approx([0.4] * len(esperas))
+
+
+def _trocar_busca(corpo: str) -> None:
+    responses.replace(responses.GET, f"{BASE}cposg/search.do", body=corpo, content_type="text/html;charset=UTF-8")
+
+
+@responses.activate
+def test_listagem_de_processos_abre_cada_um_pelo_show_do(tjsp):
+    """A listagem (``#listagemDeProcessos``) segue como o modal: um ``show.do`` por processo.
+
+    Antes, só o ``cposg_download`` a tratava; o acórdão parava com
+    ``resposta_inesperada``.
+    """
+    links = "".join(
+        f'<a class="linkProcesso" href="/cposg/show.do?processo.codigo={cd}">{cd}</a>'
+        for cd in (APELACAO, EMBARGOS, MONOCRATICA)
+    )
+    _trocar_busca(f'<html><body><div id="listagemDeProcessos">{links}</div></body></html>')
+
+    caminho = tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
+
+    assert caminho.endswith(f"15028704820208260161_{EMBARGOS}_12.pdf")
+    assert _consultas("show.do", "processo.codigo") == [(APELACAO,), (EMBARGOS,), (MONOCRATICA,)]
+
+
+@responses.activate
+def test_modal_sem_incidente_para_em_vez_de_dizer_que_nao_ha_acordao(tjsp):
+    """O modal sem nenhum ``cdProcesso`` não vira processo sem movimentações (antes, ``sem_acordao``)."""
+    _trocar_busca('<html><body><div id="modalIncidentes"></div></body></html>')
+
+    with pytest.raises(RespostaInesperadaError, match="sem o código de algum deles") as erro:
+        tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
+
+    assert erro.value.motivo == "resposta_inesperada"
+    assert rotas_enviadas() == ["search.do"]
+
+
+@responses.activate
+def test_show_do_do_incidente_com_pagina_de_erro_para_em_vez_de_ler_incidente_vazio(tmp_path, mocker):
+    """O ``show.do`` que responde 200 com a página de erro do eSAJ não vira incidente sem movimentações."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.GET, f"{BASE}cposg/search.do",
+        body=load_sample("tjsp", "acordao/modal_incidentes/search.html"), content_type="text/html;charset=UTF-8",
+    )
+    responses.add(
+        responses.GET, f"{BASE}cposg/show.do",
+        body=load_sample("tjsp", "cposg/show.html"), content_type="text/html;charset=UTF-8",
+    )
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with pytest.raises(RespostaInesperadaError, match="não é a página do processo RI") as erro:
+        tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")
+
+    assert erro.value.motivo == "resposta_inesperada"
+    assert rotas_enviadas() == ["search.do", "show.do"]
+
+
+@responses.activate
+def test_primeira_pagina_de_movimentacoes_de_outro_tipo_para(tmp_path, mocker):
+    """A página de erro no lugar da primeira página de movimentações não vira processo sem movimentações."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.GET, f"{BASE}cposg/search.do",
+        body=load_sample("tjsp", f"acordao/modal_incidentes/show_{APELACAO}.html"),
+        content_type="text/html;charset=UTF-8",
+    )
+    responses.add(
+        responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do",
+        body=load_sample("tjsp", "cposg/show.html"), content_type="text/html;charset=UTF-8",
+    )
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with pytest.raises(RespostaInesperadaError, match="a página 1 veio sem #tabelaMovimentacoesAjax"):
+        tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")

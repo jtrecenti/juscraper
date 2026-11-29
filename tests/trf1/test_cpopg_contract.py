@@ -7,33 +7,13 @@ uses the autocomplete ``classeJudicial`` + ``dataAutuacaoDecoration`` form.
 """
 from __future__ import annotations
 
-from urllib.parse import parse_qsl
-
 import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
-from tests._helpers import load_sample, load_sample_bytes
-
-
-def _subset_form_matcher(expected: dict[str, str]):
-    """``responses`` 0.x lacks ``strict_match`` — homemade subset matcher."""
-
-    def _match(request) -> tuple[bool, str]:
-        body = request.body or b""
-        if isinstance(body, bytes):
-            body = body.decode("utf-8")
-        actual = dict(parse_qsl(body, keep_blank_values=True))
-        for key, value in expected.items():
-            if actual.get(key) != value:
-                return False, (
-                    f"expected {key!r}={value!r}, got {actual.get(key)!r}"
-                )
-        return True, ""
-
-    return _match
-
+from juscraper.courts._trf.base import _Consulta
+from tests._helpers import corpo_form_parcial_matcher, load_sample, load_sample_bytes
 
 LIST_URL = (
     "https://pje1g-consultapublica.trf1.jus.br/consultapublica/"
@@ -45,20 +25,19 @@ DETAIL_URL = (
 )
 
 
-def test_extract_movs_pagination_returns_none_when_no_slider() -> None:
-    """Processes with ≤ 15 movs render no slider — paginator must short-circuit."""
-    from juscraper.courts._trf.download import extract_movs_pagination
+def test_paginacao_das_movimentacoes_traz_o_slider() -> None:
+    """Detail HTML with > 15 movs surfaces the slider coordinates we need.
 
-    detail = load_sample_bytes("trf1", "cpopg/detail_normal.html").decode("latin-1")
-    assert extract_movs_pagination(detail) is None
-
-
-def test_extract_movs_pagination_picks_movs_slider() -> None:
-    """Detail HTML with > 15 movs surfaces the slider coordinates we need."""
-    from juscraper.courts._trf.download import extract_movs_pagination
+    O detalhe sem slider e com 106 movimentações (``detail_normal.html``) é
+    recusado por ``paginacao_da_tabela``
+    (``tests/_trf/test_conferencia_granular.py``).
+    """
+    from juscraper.courts._trf.download import MOVIMENTACOES, paginacao_da_tabela
 
     detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
-    info = extract_movs_pagination(detail)
+    paginacao = paginacao_da_tabela(detail, MOVIMENTACOES, "TRF1")
+    assert paginacao is not None
+    info = paginacao.paginador
     assert info is not None
     assert info.max_pages > 1
     assert info.container_id != info.form_id
@@ -67,9 +46,9 @@ def test_extract_movs_pagination_picks_movs_slider() -> None:
     assert info.view_state
 
 
-def test_merge_movs_pages_appends_rows_into_movs_tbody() -> None:
+def test_mesclar_movimentacoes_acrescenta_no_tbody() -> None:
     """Splicing page-2 rows into page-1 tbody yields a single contiguous list."""
-    from juscraper.courts._trf.download import merge_movs_pages
+    from juscraper.courts._trf.download import MOVIMENTACOES
     from juscraper.courts._trf.parse import parse_detail
 
     # Page 1 (detail page) is latin-1; the AJAX page-2 fragment is UTF-8 — the
@@ -78,7 +57,7 @@ def test_merge_movs_pages_appends_rows_into_movs_tbody() -> None:
     detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
     page_2 = load_sample_bytes("trf1", "cpopg/movs_page_2.html").decode("utf-8")
     page1_movs = parse_detail(detail)["movimentacoes"]
-    merged_movs = parse_detail(merge_movs_pages(detail, [page_2]))["movimentacoes"]
+    merged_movs = parse_detail(MOVIMENTACOES.mesclar(detail, [page_2]))["movimentacoes"]
     assert len(page1_movs) == 15
     assert len(merged_movs) == 30
     assert merged_movs[:15] == page1_movs
@@ -99,11 +78,12 @@ def test_fetch_movs_page_decodes_fragment_as_utf8() -> None:
     response was decoded as latin-1. Serves the *raw bytes* of the captured
     fragment and asserts the decoded text carries clean accents.
     """
-    from juscraper.courts._trf.download import DETAIL_PATH, extract_movs_pagination, fetch_movs_page
+    from juscraper.courts._trf.download import DETAIL_PATH, MOVIMENTACOES, fetch_movs_page, paginacao_da_tabela
 
     detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
-    info = extract_movs_pagination(detail)
-    assert info is not None
+    paginacao = paginacao_da_tabela(detail, MOVIMENTACOES, "TRF1")
+    assert paginacao is not None and paginacao.paginador is not None
+    info = paginacao.paginador
 
     scraper = jus.scraper("trf1", sleep_time=0)
     responses.add(
@@ -122,9 +102,25 @@ def test_fetch_movs_page_decodes_fragment_as_utf8() -> None:
     )
 
 
+def test_parse_detail_le_o_detalhe_do_trf1() -> None:
+    """O detalhe do TRF1 tem o órgão e o endereço em negrito num painel de rótulo vazio."""
+    from juscraper.courts._trf.parse import parse_detail
+
+    row = parse_detail(load_sample_bytes("trf1", "cpopg/detail_normal.html").decode("latin-1"))
+    assert row["processo"] is not None
+    assert row["orgao_julgador"] == "2ª Vara Federal Cível e Criminal da SSJ de Anápolis-GO"
+    assert row["endereco_orgao"].startswith("Avenida Universitária, Quadra 02")
+    assert len(row["movimentacoes"]) == 15
+
+
 @responses.activate
-def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
-    """Happy path: one CNJ → one row, canonical columns populated."""
+def test_cpopg_detalhe_sem_paginador_com_mais_de_15_movimentacoes_nao_sai_truncado() -> None:
+    """O detalhe com 106 movimentações e sem o paginador sai ``resposta_inesperada``.
+
+    Antes, o processo saía com as 15 movimentações da página 1 e sem
+    ``motivo_falha``: a contagem do painel (106) não era lida, e a falta do
+    slider virava página única.
+    """
     responses.add(
         responses.GET,
         LIST_URL,
@@ -137,7 +133,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
         body=load_sample("trf1", "cpopg/search_one_result.html"),
         content_type="text/xml; charset=utf-8",
         match=[
-            _subset_form_matcher(
+            corpo_form_parcial_matcher(
                 {
                     "fPP:numProcesso-inputNumeroProcessoDecoration:"
                     "numProcesso-inputNumeroProcesso": "1003063-27.2023.4.01.3304",
@@ -148,8 +144,6 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
             ),
         ],
     )
-    # Use the no-slider detail so we don't need to mock paginator POSTs here.
-    # Pagination is exercised by the unit tests above and the integration test.
     responses.add(
         responses.GET,
         DETAIL_URL,
@@ -158,29 +152,15 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
     )
 
     scraper = jus.scraper("trf1", sleep_time=0)
-    df = scraper.cpopg("10030632720234013304")
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = scraper.cpopg("10030632720234013304")
 
-    assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
-    expected = {
-        "id_cnj",
-        "processo",
-        "classe",
-        "assunto",
-        "data_distribuicao",
-        "orgao_julgador",
-        "polo_ativo",
-        "polo_passivo",
-        "movimentacoes",
-        "documentos",
-    }
-    assert expected <= set(df.columns)
     row = df.iloc[0]
     assert row["id_cnj"] == "10030632720234013304"
-    assert row["processo"] is not None
-    assert row["orgao_julgador"] == "2ª Vara Federal Cível e Criminal da SSJ de Anápolis-GO"
-    assert row["endereco_orgao"].startswith("Avenida Universitária, Quadra 02")
-    assert isinstance(row["movimentacoes"], list) and len(row["movimentacoes"]) > 0
+    assert row["motivo_falha"] == "resposta_inesperada"
+    assert row["processo"] is None
+    assert len(responses.calls) == 3  # formulário, busca e detalhe; nenhum POST do paginador
 
 
 @responses.activate
@@ -213,3 +193,16 @@ def test_cpopg_rejects_unknown_kwargs() -> None:
     scraper = jus.scraper("trf1", sleep_time=0)
     with pytest.raises(TypeError, match="unexpected keyword"):
         scraper.cpopg("10030632720234013304", filtro_inexistente="x")
+
+
+def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
+    """``diretorio`` sem ``download_pecas=True`` não baixa peças: o pedido vira aviso, em vez de sumir."""
+    scraper = jus.scraper("trf1", sleep_time=0)
+    consultar = mocker.patch.object(scraper, "_consultar", return_value=_Consulta(None, None, [], []))
+    diretorio = tmp_path / "pecas"
+    with pytest.warns(UserWarning, match=r"^TRF1Scraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
+        df = scraper.cpopg("10030632720234013304", diretorio=str(diretorio))
+    assert avisos[0].filename == __file__
+    consultar.assert_called_once_with("10030632720234013304", None)
+    assert "pecas" not in df.columns
+    assert not diretorio.exists()

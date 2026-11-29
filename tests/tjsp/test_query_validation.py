@@ -61,12 +61,14 @@ class TestDeprecatedAliases:
     """Aliases deprecados (`query`/`termo`) devem emitir DeprecationWarning
     e ser popados antes do pydantic — caso contrario `extra='forbid'` acusa
     kwarg desconhecido e o `TypeError` amigavel esconde a intencao de
-    retrocompat documentada no CLAUDE.md."""
+    retrocompat descrita em `CONTRIBUTING.md` > **Política de deprecação**
+    e em `docs/api-conventions.qmd` > **Migration Guide**."""
 
     def test_cjsg_accepts_query_alias_with_warning(self, tmp_path):
         scraper = jus.scraper("tjsp", download_path=str(tmp_path))
         with pytest.warns(DeprecationWarning, match="query.*deprecado"), pytest.raises(QueryTooLongError):
-            scraper.cjsg_download(pesquisa=None, query="a" * 121, paginas=1)
+            # Alias deprecado.
+            scraper.cjsg_download(pesquisa=None, query="a" * 121, paginas=1)  # type: ignore[arg-type]
 
     def test_cjpg_accepts_termo_alias_with_warning(self, tmp_path):
         scraper = jus.scraper("tjsp", download_path=str(tmp_path))

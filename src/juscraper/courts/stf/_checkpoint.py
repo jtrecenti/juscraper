@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, TextIO
@@ -184,7 +185,7 @@ class Checkpoint:
         elif janela.attempts[-1].total_after != janela.total_after:
             raise ValueError("Janela e tentativa com contagens diferentes.")
 
-    def _completed_rows(self, window: Window):
+    def _completed_rows(self, window: Window) -> Iterator[dict]:
         if window.children:
             for child in window.children:
                 yield from self._completed_rows(child)
@@ -226,8 +227,11 @@ class Checkpoint:
 
         size = self.manifest.identity["page_size"]
         requested = self.manifest.identity["pages"]
-        numbers = list(range(1, (attempt.total_before + size - 1) // size + 1)) if requested is None else requested
-        if attempt.total_after != attempt.total_before or [page.number for page in attempt.pages] != numbers:
+        n_pags = (attempt.total_before + size - 1) // size
+        numbers = list(range(1, n_pags + 1)) if requested is None else [p for p in requested if p <= n_pags]
+        # Checkpoint gravado antes do corte ao total traz também as páginas vazias além dele.
+        aceitas = (numbers, requested)
+        if attempt.total_after != attempt.total_before or [page.number for page in attempt.pages] not in aceitas:
             raise ValueError("Tentativa concluída com contagens ou páginas inconsistentes.")
         for page in attempt.pages:
             offset = (page.number - 1) * size
@@ -276,7 +280,7 @@ class Checkpoint:
             raise ValueError("Conteúdo de página inválido.")
         return rows
 
-    def rows(self, window: Window):
+    def rows(self, window: Window) -> Iterator[dict]:
         """Lê apenas a tentativa concluída de cada folha."""
         if not window.completed_at:
             raise ValueError("Coleta incompleta.")

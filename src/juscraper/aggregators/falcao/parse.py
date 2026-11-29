@@ -9,10 +9,14 @@ brutos da colecao, exceto os ``highlight*`` (ver :data:`_PREFIXO_HIGHLIGHT`).
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
+from datetime import date
 from typing import Any
 
-from bs4 import BeautifulSoup
+from ...core.parse_utils import html_para_texto, normalizar_texto
+from ...utils.pagination import contagem_json
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +34,17 @@ _CLASSE_KEYS: tuple[str, ...] = (
 # do original. Ficam fora da saída; os campos brutos de inteiro teor seguem
 # preservados. O JSON de listar_decisoes_download mantém todas as variantes.
 _PREFIXO_HIGHLIGHT = "highlight"
+
+# Campos brutos de texto corrido, que chegam com ``\r\n``. Os de HTML
+# (``textoAcordao``, ``conteudoDecisao``, ``conteudoDocumento``...) ficam como
+# vem.
+_CAMPOS_TEXTO: tuple[str, ...] = (
+    "textoAcordaoMerito",
+    "textoDecisaoAdmissao",
+    "textoDocumentoAnonim",
+    "textoEmentaAdmissao",
+    "textoEmentaMerito",
+)
 
 # Abreviacao do ``tipo`` de precedente usada na chave ``processo``. Tipo fora
 # do mapa entra na chave com o valor bruto do backend.
@@ -50,18 +65,49 @@ _ORGAOS_OJ: dict[str, str] = {
 }
 
 
-def parse_total(data: dict[str, Any]) -> int:
+def parse_total(data: dict[str, Any]) -> int | None:
     """Le ``quantidadeTotal`` do envelope JSON.
 
-    Levanta ``ValueError`` quando a chave nao existe — sinal de que a API
-    mudou de shape e o parser precisa acompanhar.
+    Devolve ``None`` quando a chave falta ou nao e inteiro >= 0
+    (:func:`~juscraper.utils.pagination.contagem_json`): o client o passa a
+    :func:`~juscraper.utils.pagination.resolve_total_pages`, que levanta
+    ``PaginaInesperadaError`` em vez de estimar o total.
     """
-    total = data.get("quantidadeTotal")
-    if total is None:
-        raise ValueError(
-            "Resposta JSON do Falcao nao contem 'quantidadeTotal'."
-        )
-    return int(total)
+    return contagem_json(data, "quantidadeTotal")
+
+
+def eh_pagina_de_documentos(data: object) -> bool:
+    """Diz se a resposta é uma página da busca: objeto JSON com a lista ``documentos``."""
+    return isinstance(data, dict) and isinstance(data.get("documentos"), list)
+
+
+def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
+    """Um resumo (``blake2b``) de cada documento da página, para conferir que ela não repete outra.
+
+    As coleções não têm um identificador comum (``idDocumentoAcordao``,
+    ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro,
+    serializado, serve a todas. A página que repete outra traz os mesmos
+    documentos, campo a campo. O resumo, e não o texto, fica na conferência
+    durante a coleta inteira.
+    """
+    return [chave_do_documento(doc) for doc in data["documentos"]]
+
+
+def chave_do_documento(doc: dict[str, Any]) -> str:
+    """O resumo (``blake2b``) de um documento serializado (ver :func:`chaves_dos_documentos`)."""
+    return hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
+
+
+def data_juntada(doc: dict[str, Any]) -> date | None:
+    """O ``dataJuntada`` (``DD/MM/AAAA``) de um documento; ``None`` sem ele ou em outro formato.
+
+    Os ``precedentes`` não têm data de juntada.
+    """
+    try:
+        dia, mes, ano = doc["dataJuntada"].split("/")
+        return date(int(ano), int(mes), int(dia))
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:
@@ -93,11 +139,10 @@ def _chave_precedente(doc: dict[str, Any]) -> str | None:
 
 
 def _texto_limpo(html: Any) -> str | None:
-    """Converte a ementa HTML em texto corrido; vazia vira ``None``."""
-    if not isinstance(html, str) or not html.strip():
+    """Converte a ementa HTML em texto, um parágrafo por linha; vazia vira ``None``."""
+    if not isinstance(html, str):
         return None
-    texto = " ".join(BeautifulSoup(html, "html.parser").get_text(" ").split())
-    return texto or None
+    return html_para_texto(html) or None
 
 
 def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> Any:
@@ -150,7 +195,16 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
     if "ementa" in doc:
         doc["ementa"] = _texto_limpo(doc["ementa"])
 
+    for campo in _CAMPOS_TEXTO:
+        if campo in doc:
+            doc[campo] = normalizar_texto(doc[campo])
+
     return doc
+
+
+#: Colunas que :func:`parse_documentos` garante em toda linha, as da busca sem
+#: resultado. Com resultados, entram também os campos brutos de cada coleção.
+COLUNAS_GARANTIDAS = ["processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"]
 
 
 def parse_documentos(data: dict[str, Any], colecao: str) -> list[dict[str, Any]]:

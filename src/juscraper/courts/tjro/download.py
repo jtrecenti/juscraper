@@ -1,11 +1,15 @@
 """Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
-import math
-from datetime import datetime
-
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import baixar_paginas_pedidas, contador_com_teto
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR
+from juscraper.utils.pagination import (
+    Contagem,
+    RespostaJson,
+    baixar_paginas_pedidas,
+    contagem_json,
+    contagem_pelos_resultados,
+)
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_parse_manager
 
@@ -20,7 +24,7 @@ MAX_RESULTS = 10_000
 # ``data_julgamento_inicio``: o mesmo piso que a biblioteca dá à busca que só
 # informa a data final. Medido em 16/11/2026: em "dano moral", os 123.585
 # resultados têm data de julgamento entre 1990 e o dia da medição.
-PISO_DATA_JULGAMENTO = datetime.strptime(OPEN_ENDED_DATE_FLOOR, "%d/%m/%Y").date()  # noqa: DTZ007 - data sem hora
+PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 
 def build_cjsg_payload(
@@ -85,6 +89,17 @@ def build_cjsg_payload(
     }
 
 
+def _total(pagina: dict) -> int | None:
+    """O ``hits.total`` de uma página: o ``value`` do objeto do Elasticsearch 7, ou o inteiro; ``None`` sem ele."""
+    if (contagem := contagem_json(pagina, "hits", "total")) is not None:
+        return contagem
+    return contagem_json(pagina, "hits", "total", "value")
+
+
+# Onde a resposta traz as decisões e o id de cada uma; a contagem tem duas formas, lidas por ``_total``.
+_RESPOSTA = RespostaJson(("hits", "total", "value"), ("hits", "hits"), "_id")
+
+
 def cjsg_download_manager(
     pesquisa: str,
     paginas=None,
@@ -110,21 +125,23 @@ def cjsg_download_manager(
             busca que passa de ``MAX_RESULTS`` (ver
             :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         **kwargs: Additional filter parameters forwarded to ``build_cjsg_payload``.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
+            janela de data) não traz ``hits.total``, ou quando uma página
+            dentro do total vem sem a lista ``hits.hits``, sem decisão ou com
+            as decisões de outra.
     """
-    def _get_page(pagina_1based, **datas):
+    def _get_page(pagina_1based: int, **datas: str) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = build_cjsg_payload(pesquisa, offset=offset, **{**kwargs, **datas})
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
-    def _total(first: dict) -> int:
-        total_info = first.get("hits", {}).get("total", {})
-        total: int = total_info.get("value", 0) if isinstance(total_info, dict) else total_info
-        return total or 0
-
-    def _n_pags(first: dict) -> int:
-        return math.ceil(_total(first) / RESULTS_PER_PAGE) or 1
+    def _contagem(first: dict) -> Contagem:
+        return contagem_pelos_resultados(
+            _total(first), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRO", n_linhas=_RESPOSTA.n_itens(first)
+        )
 
     if paginas is None and auto_chunk:
         busca: BuscaComTeto[dict] = BuscaComTeto(
@@ -137,7 +154,7 @@ def cjsg_download_manager(
                 pagina, data_julgamento_inicio=inicio or "", data_julgamento_fim=fim or ""
             ),
             contar_resultados=_total,
-            itens=lambda pagina: pagina.get("hits", {}).get("hits", []),
+            itens=_RESPOSTA.lista,
             chave=lambda hit: hit["_id"],
             parse=cjsg_parse_manager,
             sleep_time=sleep_time,
@@ -146,5 +163,15 @@ def cjsg_download_manager(
             busca, kwargs.get("data_julgamento_inicio") or None, kwargs.get("data_julgamento_fim") or None
         )
 
-    contar = contador_com_teto(paginas, MAX_RESULTS // RESULTS_PER_PAGE, _n_pags, tribunal="TJRO")
-    return baixar_paginas_pedidas(paginas, _get_page, contar, tribunal="TJRO", sleep_time=sleep_time)
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _contagem,
+        tribunal="TJRO",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        teto=MAX_RESULTS // RESULTS_PER_PAGE,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="decisões",
+    )

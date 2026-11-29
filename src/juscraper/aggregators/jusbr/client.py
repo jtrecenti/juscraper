@@ -7,7 +7,6 @@ from collections.abc import Callable, Hashable, Iterator, Mapping
 from functools import partial
 from typing import Any, ClassVar
 
-import browser_cookie3
 import numpy as np
 import pandas as pd
 import requests
@@ -24,7 +23,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
-from ...core.parse_utils import clean_document_text
+from ...core.parse_utils import clean_document_text, corpo_json
 from ...utils.cnj import clean_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
@@ -135,22 +134,17 @@ def _extract_document_uuid(href: object) -> str | None:
 def _build_documents_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """Monta o DataFrame preservando a ordem pública e os campos auxiliares."""
     if not rows:
+        # Segue adiante: o laço abaixo dá ao DataFrame vazio as colunas fixas.
         logger.info("Nenhum documento foi baixado ou processado.")
-        return pd.DataFrame()
 
     dataframe = pd.DataFrame(rows)
-    final_columns = []
-    remaining_columns = set(dataframe.columns)
-    for column in _PREFERRED_DOCUMENT_COLUMNS:
-        if column in remaining_columns:
-            final_columns.append(column)
-            remaining_columns.remove(column)
-    final_columns.extend(sorted(remaining_columns))
-    dataframe = dataframe[final_columns]
-
     for column in _PREFERRED_DOCUMENT_COLUMNS:
         if column not in dataframe.columns:
             dataframe[column] = None
+    # Ordem fixa, com ou sem linhas: as colunas preferidas na ordem declarada,
+    # depois as do metadado da peça em ordem alfabética.
+    extras = sorted(set(dataframe.columns).difference(_PREFERRED_DOCUMENT_COLUMNS))
+    dataframe = dataframe[[*_PREFERRED_DOCUMENT_COLUMNS, *extras]]
 
     logger.info(
         "Download de documentos finalizado. Total de linhas de documentos: %d.",
@@ -200,7 +194,7 @@ def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tup
 class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     """Raspador para o JusBR (consulta unificada da PDPJ-CNJ).
 
-    Este scraper interage com a API da Plataforma Digital do Poder Judiciario (PDPJ).
+    Este scraper interage com a API da Plataforma Digital do Poder Judiciário (PDPJ).
     """
 
     BASE_API_URL_V2 = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
@@ -209,9 +203,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     )
 
     # Schemas pydantic da API publica (``extra="forbid"``). Expostos como
-    # atributos de classe — fonte da verdade dos parametros aceitos e marcador
-    # de "wired" para ``tests/schemas/test_signature_parity.py`` (mesmo padrao
-    # do agregador irmao PDPJ).
+    # atributos de classe — fonte da verdade dos parametros aceitos (mesmo
+    # padrao do agregador irmao PDPJ).
     INPUT_AUTH = InputAuthJusBR
     INPUT_AUTH_GOVBR = InputAuthGovbrJusBR
     INPUT_CPOPG = InputCPOPGJusBR
@@ -275,16 +268,28 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         session.headers.update({'user-agent': USER_AGENT})
 
     def auth(self, token: str, **kwargs: Any) -> bool:
-        """Define o token JWT para autenticacao e o decodifica para verificacao.
+        """Define o token JWT para autenticação e o decodifica para verificação.
 
         Um token recusado não muda o estado: o token anterior, se havia, continua
         em ``token`` e no header.
 
+        Args:
+            token: JWT da PDPJ, como o que ``auth_govbr()`` obtém.
+            **kwargs: Nenhum parâmetro adicional é aceito.
+
+        Returns:
+            Sempre ``True``; token recusado levanta ``ValueError``.
+
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (schema
+            TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputAuthJusBR`, ``extra="forbid"``).
-            ValueError: Quando o token e invalido ou esta expirado (ver
+            ValueError: Quando o token é inválido ou está expirado (ver
                 :func:`juscraper.core.auth.validar_jwt`).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth("eyJhbGciOi...")
         """
         try:
             inp = self.INPUT_AUTH(token=token, **kwargs)
@@ -307,18 +312,35 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Lê os cookies de ``sso.cloud.pje.jus.br`` do perfil do Firefox, pede um
         código de autorização ao SSO e o troca por um token, que passa por
         :meth:`auth`. As duas requisições usam o ``timeout`` do perfil
-        ``"listagem"``.
+        ``"listagem"``. Exige o extra ``juscraper[firefox]``.
 
         Returns:
             ``True`` quando o token foi aceito.
 
         Raises:
+            ImportError: Quando o ``browser_cookie3`` (extra
+                ``juscraper[firefox]``) não está instalado.
             RuntimeError: Quando a resposta do SSO não traz o cabeçalho
                 ``Location``, o ``code`` no fragmento ou o ``access_token``;
                 em geral, sessão do Firefox ausente ou vencida.
             ValueError: Quando o token devolvido é inválido ou está expirado.
             requests.RequestException: Falha de rede ao falar com o SSO.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth_firefox()
         """
+        # Import tardio: o browser_cookie3 é dependência opcional, do extra ``firefox``.
+        try:
+            import browser_cookie3  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+        except ImportError as exc:
+            raise ImportError(
+                "`auth_firefox()` precisa do browser_cookie3 para ler os cookies do Firefox. "
+                "Instale com `pip install 'juscraper[firefox]'`, ou passe um token já obtido "
+                "em `auth(token)`."
+            ) from exc
+
         u = (
             "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/"
             "openid-connect/auth?client_id=portalexterno-frontend"
@@ -353,10 +375,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             )
         }
         resp = session.post(token_url, data=data, timeout=timeout)
-        try:
-            payload = resp.json()
-        except ValueError:
-            payload = None
+        payload = corpo_json(resp)
         token = payload.get("access_token") if isinstance(payload, dict) else None
         if not isinstance(token, str) or not token:
             raise RuntimeError(
@@ -382,10 +401,21 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         o resultado com :class:`~juscraper.aggregators.pdpj.client.PdpjScraper`,
         que marca o processo ausente com ``nao_encontrado``.
 
+        Args:
+            id_cnj: Número CNJ, com ou sem máscara, ou lista de números.
+            **kwargs: Nenhum parâmetro adicional é aceito.
+
+        Returns:
+            Uma linha por processo encontrado (ou por CNJ, quando a consulta
+                falha ou não acha o processo), com ``processo_pesquisado`` na
+                primeira coluna, ``status_consulta``, ``motivo_falha`` e os
+                detalhes do processo. Sem nenhuma linha, um DataFrame vazio com
+                ``processo`` e ``motivo_falha``, as colunas que toda linha traz.
+
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (schema
+            TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputCPOPGJusBR`, ``extra="forbid"``).
-            RuntimeError: Quando ``auth(token)`` nao foi chamado antes.
+            RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as
                 falhas anteriores vão numa nota do próprio erro (``__notes__``).
@@ -396,6 +426,12 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Avisos:
             ``UserWarning``: Quando pelo menos uma consulta falhou; um aviso por
             chamada, com a contagem e alguns exemplos.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth_govbr()
+            >>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
         """
         try:
             inp = self.INPUT_CPOPG(id_cnj=id_cnj, **kwargs)
@@ -422,7 +458,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
 
         if not all_process_data:
-            return pd.DataFrame()
+            # As colunas que toda linha traz, de sucesso ou de fallback.
+            return pd.DataFrame(columns=['processo', COLUNA_MOTIVO_FALHA])
         df_resultados = pd.DataFrame(all_process_data)
         if 'processo_pesquisado' in df_resultados.columns:
             cols1 = [col for col in df_resultados.columns if col != 'processo_pesquisado']
@@ -675,14 +712,14 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         requisição e fora do aviso: o metadado já diz por que não há texto.
 
         Args:
-            base_df (pd.DataFrame): Processos com as colunas ``numeroProcesso``
+            base_df: Processos com as colunas ``numeroProcesso``
                 e ``detalhes``, como retornados por :meth:`cpopg`.
-            max_docs_per_process (int | None): Limite de documentos por processo.
+            max_docs_per_process: Limite de documentos por processo.
                 ``None`` baixa todos; ``0`` não faz downloads. Default ``None``.
             **kwargs: Nenhum parâmetro adicional é aceito.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (schema
+            TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputDownloadDocumentsJusBR`, ``extra="forbid"``).
             ValidationError: Quando ``base_df`` não é um DataFrame ou
                 ``max_docs_per_process`` é negativo.
@@ -700,7 +737,15 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com metadados, texto limpo,
-                respostas brutas disponíveis e ``motivo_falha``.
+                respostas brutas disponíveis e ``motivo_falha``. Sem
+                documento a baixar, sai vazio com as colunas fixas da saída.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> jusbr = jus.scraper("jusbr")
+            >>> jusbr.auth_govbr()
+            >>> processos = jusbr.cpopg("0000000-00.0000.0.00.0000")
+            >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
 
         See Also:
             :class:`InputDownloadDocumentsJusBR` — schema pydantic e fonte da

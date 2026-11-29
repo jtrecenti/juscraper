@@ -1,13 +1,44 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title></title></head>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title></title>
+    <style>
+        body {
+            font-family: "Arial";
+        }
+    </style>
+    <script type="text/javascript">
+    window.awsWafCookieDomainList = [];
+    window.gokuProps = {
+"key":"AQIDAHjcYu/GjX+QlghicBgQ/7bFaQZ+m5FKCMDnO+vTbNg96AHtO3n6Dwci7CDDjAiNzV9uAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMlK2hi/LUqw+2qUiVAgEQgDvK5CyA7U8GA1izX7hn9amj8bNlpJZpvsTJiBAvc2clr8QF+Zo7maAdpcS7xvICcz3KVfaxZfLMoO52jw==",
+          "iv":"CgAF4TA1HwAAAO+s",
+          "context":"XOGEw+aZpNzQgmQ5Zw57Li0j4UNPsyOesLEZrSs9iQyDfqLJLq7R3fZOsyVJ9HIFJz+HdzYnH3jtfz/sQ0U+lm3sXDpAFekajYbRnukBnoziDyxenmkFbsLC1XGBASurGh3r7wiBLyC40QMPgwAY1Nkeui0j/EXHo25bPpVpuNRHJ96MQCW94YsZeS4WyoRrdf//7fG8ypY0PX+J3qF7VnZQtsDmup/QHIripfaHgEJNqXESVoeUoCvvUk7jLwOZex3MdDh7gcKUMV4i7i8Ff2pTZPVpYq3ZWRfdcjivxOZAVXTBBtjhVdbdbU9ZQDrNjR3fgLiJ7ZWOdVvmyI+OsNEglYx7oQ+G5vcg+LHm9DVplQvSlCf/ziJmN4P9iZsPmvtw75zHQqbOB9xpvSRLaYUp5RPHujdczKeSNFzGGd9dWNkznDw/+PgIV7h8UNXl2Sud4IsLK4vYJZkzxpYPtCxnMXgCsACAjLot8keNVqZoy4jcARPA4LKE4r0iwGAy1FwhSLJCv9oWANMN57vGfPFeBzz7oStn62K7hafGVsZoc3ESicj01QJDFLrhCgb9caj1x8rIc5F9VxXbtJnQeBMxqAcVWGAiX2GOSK3eh7VL3HYwcsqMRxXYZFKvph2BNkzXV7/pduEH3X+dLgrW/zmBBjQ1Rbq3qljgt2RFWtHjQ0oD8+EyAWy0RBkAqonaKygfU168jc1n4Wv/WgoxUCO1+60I+00X3EmzaAlMTVSALX4a5Wmieyx2yEtF3MmFdbwJh7jIukft3GdwrAGD2eRKJM4cvZrGESI="
+};
+    </script>
+    <script src="https://b5746777659f.43492643.sa-east-1.token.awswaf.com/b5746777659f/4e0f6acb36e7/7545dcb40169/challenge.js"></script>
+</head>
 <body>
-<!-- Forma reduzida da página de desafio do AWS WAF: os marcadores são os da
-     resposta real; as chaves opacas foram trocadas por valores fictícios. -->
-<script>
-window.awsWafCookieDomainList = [];
-window.gokuProps = {"key": "chave-ficticia", "iv": "iv-ficticio", "context": "contexto-ficticio"};
-</script>
-<noscript>JavaScript is required</noscript>
+    <div id="challenge-container"></div>
+    <script type="text/javascript">
+        AwsWafIntegration.saveReferrer();
+        AwsWafIntegration.checkForceRefresh().then((forceRefresh) => {
+            if (forceRefresh) {
+                AwsWafIntegration.forceRefreshToken().then(() => {
+                    window.location.reload(true);
+                });
+            } else {
+                AwsWafIntegration.getToken().then(() => {
+                    window.location.reload(true);
+                });
+            }
+        });
+    </script>
+    <noscript>
+        <h1>JavaScript is disabled</h1>
+        In order to continue, we need to verify that you're not a robot.
+        This requires JavaScript. Enable JavaScript and then reload the page.
+    </noscript>
 </body>
 </html>

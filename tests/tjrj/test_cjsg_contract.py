@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjrj.download import (
     FORM_URL,
     RESULT_URL,
@@ -22,7 +23,7 @@ from juscraper.courts.tjrj.download import (
     extract_default_year,
     extract_viewstate_fields,
 )
-from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from tests._helpers import corpo_enviado, load_sample, url_enviada, urlencoded_body_subset_matcher
 
 CJSG_FIELDS = {
     "processo", "classe", "orgao_julgador", "relator", "ementa",
@@ -116,6 +117,25 @@ def test_cjsg_pagina_fora_do_total_e_pulada_sem_requisicao(mocker, caplog):
 
 
 @responses.activate
+def test_cjsg_so_paginas_alem_do_total_nao_viram_requisicao(mocker, caplog):
+    """Sem página pedida dentro do total, só a página 1, que abre a sessão, é requisitada."""
+    mocker.patch("time.sleep")
+    _add_form_get()
+    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
+    _add_xhr(0, "xhr_page_01.json")
+    alem_do_total = 10_000  # a amostra tem 78.523 resultados, ou 7.853 páginas
+
+    with caplog.at_level("WARNING", logger="juscraper.tjrj"):
+        brutos = jus.scraper("tjrj").cjsg_download(
+            "dano moral", ano_inicio=2024, ano_fim=2024, paginas=[alem_do_total],
+        )
+
+    assert brutos == []
+    assert len([c for c in responses.calls if c.request.url == RESULT_URL]) == 1
+    assert f"TJRJ: página {alem_do_total} fora do intervalo" in caplog.text
+
+
+@responses.activate
 def test_cjsg_single_page(mocker):
     """Narrow query whose hits fit on a single XHR call."""
     mocker.patch("time.sleep")
@@ -174,11 +194,9 @@ def test_cjsg_payload_carries_blocked_words_hidden(mocker):
     )
 
     post_calls = [c for c in responses.calls if c.request.method == "POST"
-                  and c.request.url.startswith(FORM_URL)]
+                  and url_enviada(c.request).startswith(FORM_URL)]
     assert len(post_calls) == 1
-    body = post_calls[0].request.body or ""
-    if isinstance(body, bytes):
-        body = body.decode("utf-8")
+    body = corpo_enviado(post_calls[0].request)
     assert "ctl00%24ContentPlaceHolder1%24hfListaPalavrasBloqueadas=" in body
     # Value comes from the GET sample — non-empty stopword list.
     assert "ACIMA" in body  # one of the words in the canonical TJRJ stopword list
@@ -222,11 +240,9 @@ def test_cjsg_sem_ano_usa_ano_corrente(mocker):
     jus.scraper("tjrj").cjsg("dano moral", paginas=1)
 
     post_calls = [c for c in responses.calls if c.request.method == "POST"
-                  and c.request.url.startswith(FORM_URL)]
+                  and url_enviada(c.request).startswith(FORM_URL)]
     assert len(post_calls) == 1
-    body = post_calls[0].request.body or ""
-    if isinstance(body, bytes):
-        body = body.decode("utf-8")
+    body = corpo_enviado(post_calls[0].request)
     assert "ctl00%24ContentPlaceHolder1%24cmbAnoInicio=2026" in body
     assert "ctl00%24ContentPlaceHolder1%24cmbAnoFim=2026" in body
     # Nunca vazio — vazio e exatamente o que disparava o 500.
@@ -250,11 +266,9 @@ def test_cjsg_so_ano_inicio_completa_o_fim_com_ano_corrente(mocker):
     jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2020, paginas=1)
 
     post_calls = [c for c in responses.calls if c.request.method == "POST"
-                  and c.request.url.startswith(FORM_URL)]
+                  and url_enviada(c.request).startswith(FORM_URL)]
     assert len(post_calls) == 1
-    body = post_calls[0].request.body or ""
-    if isinstance(body, bytes):
-        body = body.decode("utf-8")
+    body = corpo_enviado(post_calls[0].request)
     assert "ctl00%24ContentPlaceHolder1%24cmbAnoInicio=2020" in body
     assert "ctl00%24ContentPlaceHolder1%24cmbAnoFim=2026" in body
 
@@ -374,8 +388,7 @@ def test_cjsg_turma_recursal_respeita_o_ano(mocker):
         "cancelamento de voo", origem="4", ano_inicio=2025, ano_fim=2025, paginas=1,
     )
 
-    busca = responses.calls[2].request.body
-    assert "chkEmentario" not in (busca.decode() if isinstance(busca, bytes) else busca)
+    assert "chkEmentario" not in corpo_enviado(responses.calls[2].request)
     assert len(df) == 10
     assert {d.year for d in df["data_julgamento"]} == {2025}
 
@@ -507,3 +520,105 @@ def test_cjsg_filtro_fora_do_form_da_origem_levanta_antes_da_busca(mocker, orige
         jus.scraper("tjrj").cjsg("dano", origem=origem, paginas=1, **filtro)
 
     assert len(responses.calls) == 2
+
+
+# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+
+
+def _add_xhr_corpo(num_pagina_0: int, corpo: dict) -> None:
+    responses.add(
+        responses.POST, RESULT_URL, json=corpo, status=200,
+        match=[json_params_matcher({"numPagina": num_pagina_0, "pageSeq": "0"})],
+    )
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        pytest.param({"Message": "Erro ao processar a solicitação."}, id="sem_d"),
+        pytest.param({"d": None}, id="d_nulo"),
+    ],
+)
+@responses.activate
+def test_cjsg_xhr_sem_a_lista_de_documentos_levanta(mocker, corpo):
+    """A resposta 200 sem ``d.DocumentosConsulta`` não é a página de resultados.
+
+    Antes, ``d`` ausente valia ``{}``, e a busca saía vazia, sem erro.
+    """
+    mocker.patch("time.sleep")
+    _add_form_get()
+    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
+    _add_xhr_corpo(0, corpo)
+
+    with pytest.raises(PaginaInesperadaError, match="não é a página de resultados") as exc_info:
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+
+    assert exc_info.value.pagina == 1
+
+
+@responses.activate
+def test_cjsg_sem_totaldocs_levanta(mocker):
+    """Sample real da página 1 sem ``TotalDocs``: antes, a contagem valia 0 e só a página 1 saía."""
+    mocker.patch("time.sleep")
+    _add_form_get()
+    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
+    corpo = _xhr_payload("xhr_page_01.json")
+    del corpo["d"]["TotalDocs"]
+    _add_xhr_corpo(0, corpo)
+
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=None)
+
+
+@pytest.mark.parametrize(
+    ("pagina_2", "mensagem"),
+    [
+        # O portal ignorou ``numPagina`` e devolveu a página 1 de novo.
+        ("xhr_page_01.json", "repete os itens da página 1"),
+        # Página dentro do total (78.523 resultados) sem documentos.
+        ("xhr_no_results.json", "deveria trazer documentos"),
+    ],
+)
+@responses.activate
+def test_cjsg_pagina_2_reprovada_levanta(mocker, pagina_2, mensagem):
+    mocker.patch("time.sleep")
+    _add_form_get()
+    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
+    _add_xhr(0, "xhr_page_01.json")
+    _add_xhr(1, pagina_2)
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+
+    causa = exc_info.value.__cause__
+    assert isinstance(causa, PaginaInesperadaError)
+    assert mensagem in str(causa)
+    assert causa.pagina == 2
+
+
+@responses.activate
+def test_cjsg_formulario_sem_viewstate_levanta(mocker):
+    """O GET do formulário devolve uma página sem os campos ocultos (erro, manutenção).
+
+    Antes, o POST seguia com ``__VIEWSTATE`` vazio, e o servidor respondia 500.
+    """
+    mocker.patch("time.sleep")
+    responses.add(responses.GET, FORM_URL, body="<html><body>Sistema indisponível</body></html>", status=200,
+                  content_type="text/html; charset=utf-8")
+
+    with pytest.raises(PaginaInesperadaError, match="TJRJ formulário de busca"):
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_cjsg_xhr_com_html_no_lugar_do_json_levanta(mocker):
+    """A sessão perdida devolve HTML no endpoint JSON: levanta como página inesperada, não ``JSONDecodeError``."""
+    mocker.patch("time.sleep")
+    _add_form_get()
+    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
+    responses.add(responses.POST, RESULT_URL, body=_form_html(), status=200, content_type="text/html; charset=utf-8")
+
+    with pytest.raises(PaginaInesperadaError, match="não é a página de resultados"):
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)

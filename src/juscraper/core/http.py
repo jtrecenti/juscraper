@@ -32,7 +32,7 @@ from typing import Any, ClassVar, TypeAlias, TypeVar
 import requests
 
 from juscraper import __version__
-from juscraper.core.base import BaseScraper
+from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 
 logger = logging.getLogger("juscraper.core.http")
@@ -246,8 +246,9 @@ refactor #194) para centralizar retry + ``raise_for_status`` sem expor a
 
 A response retornada e garantida com ``status_code < 400`` (4xx ja foi
 via ``raise_for_status``; 5xx/429 ja esgotou ``max_retries`` ->
-``RetryExhaustedError``). O caller pode chamar ``.json()`` / ler ``.text``
-sem se preocupar com retry de transitorios.
+``RetryExhaustedError``). O caller le o corpo JSON com ``exigir_json`` ou
+``corpo_json`` (``juscraper.core.parse_utils``), ou le ``.text``, sem se
+preocupar com retry de transitorios.
 
 Com ``expect_json=True``, na chamada ou no perfil, a response retornada tem ainda corpo JSON valido
 garantido: 200 com corpo vazio/nao-JSON e tratado como transitorio (retry com
@@ -281,6 +282,10 @@ class HTTPScraper(BaseScraper):
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         **kwargs: Any,
     ):
+        de_politica = self.perfis_http and _POLICY_FIELDS.intersection(kwargs)
+        recusar_argumentos_desconhecidos(
+            type(self), kwargs, " Tentativas e prazos são ajustados por perfil, com politica=." if de_politica else "",
+        )
         super().__init__(tribunal_name or type(self).__name__)
         self._perfis_http = self._merge_politica(politica)
         self.session = requests.Session()
@@ -291,7 +296,6 @@ class HTTPScraper(BaseScraper):
         self.set_verbose(verbose)
         self.set_download_path(download_path)
         self.sleep_time = sleep_time
-        self.args = kwargs
 
     @classmethod
     def _merge_politica(
@@ -428,9 +432,9 @@ class HTTPScraper(BaseScraper):
                 status < 400 é JSON. Corpo vazio/não-JSON é tratado como
                 transitório (retry com backoff); persistindo, levanta
                 ``InvalidJSONResponseError``. ``None`` usa o valor da política,
-                ``False`` no default: o caller chama ``.json()`` por conta
-                própria e um corpo inválido propaga ``json.JSONDecodeError`` na
-                primeira ocorrência (#275).
+                ``False`` no default: o caller lê o corpo com ``exigir_json``,
+                e um corpo inválido levanta ``InvalidJSONResponseError`` na
+                primeira ocorrência, sem nova tentativa (#275).
             on_response: Callback opcional invocado em cada resposta crua, antes
                 de qualquer decisão de retry/``raise_for_status``. Use para
                 inspeção que precisa curto-circuitar o retry — se o callback
@@ -477,13 +481,7 @@ class HTTPScraper(BaseScraper):
             if resp.status_code < 400:
                 if policy.expect_json and not self._response_is_json(resp):
                     if attempt == max_retries:
-                        raise InvalidJSONResponseError(
-                            url,
-                            resp.status_code,
-                            attempt,
-                            resp.headers.get("Content-Type"),
-                            resp.text[:200],
-                        )
+                        raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
                     backoff_wait = policy.espera(attempt)
                     logger.warning(
                         "Corpo nao-JSON em HTTP %s %s %s (tentativa %d/%d). Aguardando %.2fs.",
@@ -516,7 +514,7 @@ class HTTPScraper(BaseScraper):
         Usado por ``_request_with_retry(expect_json=True)`` para distinguir um
         200 legítimo de um 200 com corpo vazio/não-JSON (transitório do backend).
 
-        O caller chama ``resp.json()`` de novo após esta validação; isso é
+        O caller lê o corpo de novo (``exigir_json``) após esta validação; isso é
         intencional e barato: ``resp.content`` fica em cache no objeto
         ``Response``, então não há requisição extra, apenas um reparse do corpo
         já em memória.

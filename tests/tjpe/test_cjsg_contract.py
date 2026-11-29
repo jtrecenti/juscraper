@@ -23,6 +23,7 @@ request in sequence.
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -32,7 +33,8 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjpe.download import BASE_URL
-from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from juscraper.courts.tjpe.parse import cjsg_parse
+from tests._helpers import load_sample, urlencoded_body_subset_matcher, urls_enviadas
 
 CONSULTA_URL = f"{BASE_URL}/consulta.xhtml"
 ESCOLHA_URL = f"{BASE_URL}/escolhaResultado.xhtml"
@@ -169,6 +171,43 @@ def test_cjsg_simples_typical(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
+def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
+    """A página 2 pedida duas vezes sai num POST só; a além do total vai para o log, sem POST."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/simples_resultado.html")
+    _add_post_ajax("cjsg/simples_pagina_02.xml")
+
+    with caplog.at_level(logging.WARNING, logger="juscraper.tjpe"):
+        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[2, 2, 10**6])
+
+    assert len(brutos) == 1
+    assert urls_enviadas().count(RESULTADO_URL) == 1
+    assert "TJPE: página 1000000 fora do intervalo" in caplog.text
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_monocraticas_typical(mocker):
+    """3-call flow com ``tipo_decisao="monocraticas"``: ``ementa`` ausente, data e decisão preenchidas.
+
+    O bloco das monocráticas não traz o rótulo ``Ementa``; sem a coluna, a
+    junção com a saída dos acórdãos (e de outros tribunais) perdia o campo.
+    """
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/monocraticas_resultado.html")
+    _add_post_ajax("cjsg/monocraticas_pagina_02.xml")
+
+    df = jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3), tipo_decisao="monocraticas")
+
+    assert len(df) == 10
+    assert df["processo"].nunique() == 10
+    assert df["ementa"].map(pd.isna).all()
+    assert df["data_publicacao"].notna().all()
+    assert df["decisao"].map(lambda texto: isinstance(texto, str) and bool(texto)).all()
+
+
+@responses.activate(registry=OrderedRegistry)
 def test_cjsg_no_results(mocker):
     """Zero-hit query: GET consulta + POST consulta=zero, no AJAX follow-up."""
     mocker.patch("time.sleep")
@@ -180,6 +219,29 @@ def test_cjsg_no_results(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
+
+
+@responses.activate(registry=OrderedRegistry)
+@pytest.mark.parametrize(
+    ("tipo_decisao", "com_resultados"),
+    [
+        ("acordaos", ["cjsg/simples_resultado.html"]),
+        ("monocraticas", ["cjsg/monocraticas_resultado.html"]),
+        ("todos", ["cjsg/simples_resultado.html", "cjsg/monocraticas_resultado.html"]),
+    ],
+)
+def test_cjsg_busca_vazia_traz_as_colunas_do_tipo_pedido(mocker, tipo_decisao, com_resultados):
+    """A página vazia não diz o tipo pedido: as colunas vêm do ``tipo_decisao`` da chamada."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/no_results.html")
+
+    with pytest.warns(UserWarning, match="Nenhum documento encontrado"):
+        df = jus.scraper("tjpe").cjsg("juscraperprobeztzeroxyz", paginas=1, tipo_decisao=tipo_decisao)
+
+    cheia = cjsg_parse([load_sample("tjpe", caminho) for caminho in com_resultados])
+    assert df.empty
+    assert list(df.columns) == list(cheia.columns)
 
 
 @responses.activate(registry=OrderedRegistry)

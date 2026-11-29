@@ -18,18 +18,26 @@ Tipos disponiveis:
   Use em campos cujo backend interpreta CSV (``classeTreeSelection.values``,
   ``assuntosTreeSelection.values``, ``secoesTreeSelection.values``,
   ``varasTreeSelection.values``).
+- :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
+  ``"inteiro_teor"`` (ver ``docs/api-conventions.qmd``). Tribunal com valor
+  proprio declara o seu ``Literal`` (STM: ``"numero"``).
 - :data:`IdFiltroUnico` — IDs single-value (``cdComarca`` no eSAJ). Rejeita
   ``list``/``tuple`` para nao mascarar uso indevido.
+- :data:`PaginasNormalizadas` — ``paginas`` depois da normalizacao, opaca
+  (:class:`~juscraper.utils.pagination.Paginas`); tipo de
+  :attr:`PaginasMixin.paginas_normalizadas`.
 """
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 import numpy as np
 from pydantic import BeforeValidator, Field
 
+from ..utils.pagination import Paginas
 
-def _coerce_id_filtro(value):
+
+def _coerce_id_filtro(value: object) -> str | None:
     """Coage ``int | str | list[int | str] | None`` para ``str | None``.
 
     Lista vazia vira ``None`` (semanticamente equivalente a "sem filtro"); lista
@@ -66,7 +74,7 @@ def _reject_bool(value: object) -> object:
     return value
 
 
-def _coerce_id_filtro_unico(value):
+def _coerce_id_filtro_unico(value: object) -> str | None:
     """Igual a :func:`_coerce_id_filtro` mas rejeita ``list``/``tuple``.
 
     Usado em campos single-value do backend (ex.: ``cdComarca``), onde aceitar
@@ -81,9 +89,21 @@ def _coerce_id_filtro_unico(value):
     return _coerce_id_filtro(value)
 
 
+# O tipo base e o de saida (o validador sempre devolve ``str | None``), para
+# quem le o campo validado nao precisar de ``cast``. ``json_schema_input_type``
+# mantem no JSON schema de entrada as formas aceitas.
 IdFiltro = Annotated[
-    int | str | list[int | str] | None, BeforeValidator(_coerce_id_filtro)
+    str | None,
+    BeforeValidator(_coerce_id_filtro, json_schema_input_type=int | str | list[int | str] | None),
 ]
-IdFiltroUnico = Annotated[int | str | None, BeforeValidator(_coerce_id_filtro_unico)]
+IdFiltroUnico = Annotated[
+    str | None,
+    BeforeValidator(_coerce_id_filtro_unico, json_schema_input_type=int | str | None),
+]
 InteiroSemBool = Annotated[int, BeforeValidator(_reject_bool)]
 TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
+
+BuscarEm = Literal["ementa", "inteiro_teor"]
+
+PaginasNormalizadas = Paginas | None
+"""``paginas`` depois da validacao: ``None`` (todas) ou :class:`~juscraper.utils.pagination.Paginas`, opaca."""

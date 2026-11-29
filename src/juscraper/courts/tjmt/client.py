@@ -5,7 +5,7 @@ Scraper do Tribunal de Justiça do Estado de Mato Grosso (TJMT).
 from collections.abc import Mapping
 from datetime import date
 from functools import partial
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 
@@ -13,8 +13,8 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
-from .parse import CJSG_COLUMNS, cjsg_parse, coerce_tjmt_date_columns
-from .schemas import InputCJSGTJMT
+from .parse import cjsg_tabela
+from .schemas import InputCJSGTJMT, TipoConsulta
 
 
 class TJMTScraper(HTTPScraper):
@@ -27,8 +27,8 @@ class TJMTScraper(HTTPScraper):
         "busca": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJMT", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+        super().__init__("TJMT", sleep_time=sleep_time, politica=politica)
         self._api_config: dict[str, str] | None = None
 
     def _get_cached_api_config(self, *, force_refresh: bool = False) -> dict[str, str]:
@@ -42,19 +42,27 @@ class TJMTScraper(HTTPScraper):
             self._api_config = _get_api_config(partial(self._request_with_retry, headers=sem_token))
         return self._api_config
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Consulta de processos de primeiro grau ainda não implementada no TJMT."""
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJMT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJMT.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Consulta de processos de segundo grau ainda não implementada no TJMT."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJMT.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJMT.")
 
     def cjsg_download(
         self,
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
-        tipo_consulta: str = "Acordao",
+        tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
         tipo_processo: str | None = None,
@@ -63,13 +71,14 @@ class TJMTScraper(HTTPScraper):
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
+        auto_chunk: bool = True,
         **kwargs,
     ) -> list:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
-        Aceita os mesmos parâmetros, filtros, aliases e exceções de
-        :meth:`cjsg`; veja lá a lista completa. Cada página baixada é uma
-        resposta da API, sem parsear.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa. Levanta nos mesmos casos de :meth:`cjsg`. Cada página
+        baixada é uma resposta da API, sem parsear.
 
         Returns:
             Resposta JSON de cada página, na ordem pedida.
@@ -93,10 +102,11 @@ class TJMTScraper(HTTPScraper):
             classe=classe,
             thesaurus=thesaurus,
             tamanho_pagina=tamanho_pagina,
+            auto_chunk=auto_chunk,
         )
         return cjsg_download(
             pesquisa=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             tipo_consulta=inp.tipo_consulta,
             data_publicacao_inicio=inp.data_publicacao_inicio,
             data_publicacao_fim=inp.data_publicacao_fim,
@@ -107,31 +117,34 @@ class TJMTScraper(HTTPScraper):
             thesaurus=inp.thesaurus,
             quantidade_por_pagina=inp.tamanho_pagina,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             session=self.session,
             api_config_provider=self._get_cached_api_config,
+            auto_chunk=inp.auto_chunk,
         )
 
-    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> list[dict]:
-        """Converte as respostas de :meth:`cjsg_download` em registros planos.
+    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+        """Converte as respostas de :meth:`cjsg_download` no DataFrame de :meth:`cjsg`.
 
         Args:
-            resultados_brutos (list[dict]): Respostas JSON brutas, uma por
+            resultados_brutos: Respostas JSON brutas, uma por
                 página.
-            tipo_consulta (str): ``"Acordao"`` ou ``"DecisaoMonocratica"``.
+            tipo_consulta: ``"Acordao"`` ou ``"DecisaoMonocratica"``.
                 Mantido por compatibilidade; a resposta da API já traz o
                 tipo de cada documento.
 
         Returns:
-            Um dicionário por documento, com as colunas descritas
-                em :meth:`cjsg`.
+            O mesmo DataFrame de :meth:`cjsg`, uma linha por documento, com
+                as colunas de ``CJSG_COLUMNS`` e as datas descritas lá. Sem
+                resultados, sai vazio com as mesmas colunas.
         """
-        return cjsg_parse(resultados_brutos, tipo_consulta=tipo_consulta)
+        return cjsg_tabela(resultados_brutos, tipo_consulta=tipo_consulta)
 
     def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | list | range | None = None,
-        tipo_consulta: str = "Acordao",
+        tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
         tipo_processo: str | None = None,
@@ -140,6 +153,7 @@ class TJMTScraper(HTTPScraper):
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
+        auto_chunk: bool = True,
         **kwargs,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
@@ -152,43 +166,45 @@ class TJMTScraper(HTTPScraper):
         persistir, propaga ``requests.HTTPError`` ou ``RetryExhaustedError``.
 
         A API devolve no máximo os 10.000 primeiros resultados de uma
-        consulta; páginas além desse teto respondem HTTP 500.
+        consulta; páginas além desse teto respondem HTTP 500. Com
+        ``paginas=None``, a busca maior é dividida por data de publicação e
+        vem inteira (ver ``auto_chunk``).
 
         Args:
-            pesquisa (str | None): Termo livre buscado no documento.
-            paginas (int | list | range | None): Páginas 1-based; ``None``
-                baixa todas, até o teto de 10.000 resultados. Página pedida
-                além do teto levanta ``ValueError``.
-            tipo_consulta (str): ``"Acordao"`` (default) ou
+            pesquisa: Termo livre buscado no documento.
+            paginas: Páginas 1-based; ``None``
+                baixa todas (ver ``auto_chunk``). Página pedida além do teto
+                de 10.000 resultados levanta ``ValueError``.
+            tipo_consulta: ``"Acordao"`` (default) ou
                 ``"DecisaoMonocratica"``.
-            relator (str | None): Nome do relator. A API casa só o nome
+            relator: Nome do relator. A API casa só o nome
                 exato; acentos, espaços repetidos e caixa são normalizados
                 (``"João da Silva"`` vai como ``"JOAO DA SILVA"``). A API
                 atual não aceita mais o identificador numérico, que é
                 rejeitado antes da rede. Nome com vírgula levanta
                 ``ValueError``, porque a API a lê como separador e somaria
                 os resultados de cada parte. ``None`` não filtra.
-            orgao_julgador (str | None): Nome do órgão julgador, como
+            orgao_julgador: Nome do órgão julgador, como
                 aparece na coluna ``orgao_julgador`` (ex.:
                 ``"PRIMEIRA CÂMARA DE DIREITO PRIVADO"``), com a mesma
                 normalização de ``relator`` e a mesma recusa de vírgula.
                 ``None`` não filtra.
-            tipo_processo (str | None): ``"Civel"``, ``"Cível"`` ou
+            tipo_processo: ``"Civel"``, ``"Cível"`` ou
                 ``"Criminal"``. ``None`` não filtra.
-            thesaurus (bool): Se ``True``, a API amplia a busca com
+            thesaurus: Se ``True``, a API amplia a busca com
                 sinônimos. Default ``False``.
-            tamanho_pagina (int): Documentos por página, de 1 a 10.000.
+            tamanho_pagina: Documentos por página, de 1 a 10.000.
                 Default 10.
-            data_publicacao_inicio (str | date | None): Início do intervalo
+            data_publicacao_inicio: Início do intervalo
                 de publicação: ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
                 ``AAAA/MM/DD``, ``date`` ou ``datetime``. Com só
                 ``data_publicacao_fim``, assume o piso
                 ``OPEN_ENDED_DATE_FLOOR`` e emite ``UserWarning``.
-            data_publicacao_fim (str | date | None): Fim do intervalo de
+            data_publicacao_fim: Fim do intervalo de
                 publicação, nos mesmos formatos, inclusivo: o dia informado
                 entra inteiro. Com só ``data_publicacao_inicio``, assume a
                 data de hoje e emite ``UserWarning``.
-            classe (str | list[str] | None): Nome da classe processual, como
+            classe: Nome da classe processual, como
                 aparece na coluna ``classe`` (ex.: ``"Apelação Cível"``), com
                 a mesma normalização de ``relator``. A API casa só o nome
                 exato: ``"Apelação"`` e ``"Apelação Cível"`` são classes
@@ -202,15 +218,30 @@ class TJMTScraper(HTTPScraper):
                 e chega à API com a vírgula trocada por U+FF0C, a forma que
                 filtrou essas classes em 16/11/2026. Lista sem nomes levanta
                 ``ValueError``. ``None`` não filtra.
+            auto_chunk: Default ``True``. Com ``paginas=None``, a busca
+                com mais de 10.000 resultados é dividida em janelas de data de
+                publicação que cabem no teto da API, da mais recente para a
+                mais antiga, e todas são baixadas: a ordem por relevância vale
+                dentro de cada janela, não entre elas, e a soma pode diferir
+                do total inicial, porque o portal segue indexando. A primeira
+                divisão emite ``UserWarning`` com o total e o número
+                aproximado de requisições (~1 s cada, ``tamanho_pagina``
+                resultados por página). A busca sem data é dividida de
+                01/01/1990 até hoje; a decisão monocrática sem data de
+                publicação fica de fora, e um ``UserWarning`` ao fim diz
+                quantos resultados as janelas não alcançaram. O dia que
+                sozinho passa do teto vem até o teto, com ``UserWarning``.
+                Com ``False``, ``None`` baixa até o teto e emite
+                ``UserWarning``. Sem efeito com ``paginas`` explícito.
             **kwargs: Só os aliases deprecados abaixo. Qualquer outro nome,
                 inclusive ``data_julgamento_inicio``/``data_julgamento_fim``,
                 que a API não filtra, levanta ``TypeError``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
             * ``quantidade_por_pagina`` -> ``tamanho_pagina``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``,
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``,
               que o TJMT não aceita: depois do aviso, levanta ``TypeError``.
 
         Raises:
@@ -230,12 +261,16 @@ class TJMTScraper(HTTPScraper):
                 encontrada ou aponta para outra API.
             TJMTResponseError: A API respondeu com erro ou num formato
                 inesperado.
+            ColetaParcialError: Quando uma requisição falha depois de a busca
+                ter sido dividida por data. ``.resultado`` traz o DataFrame
+                do que foi baixado, também em ``cjsg_download``, e a mensagem
+                diz o intervalo que falta.
 
         Avisos:
             ``UserWarning``: com ``paginas=None``, quando a consulta tem mais
-            de 10.000 resultados; baixa só os que cabem no teto, e a
-            mensagem traz o total de páginas da busca e quantas a API
-            entrega. Também quando só um dos
+            de 10.000 resultados: na primeira divisão por data ou, com
+            ``auto_chunk=False``, ao parar no teto, com o total de páginas
+            da busca e quantas a API entrega. Também quando só um dos
             lados do intervalo de publicação é informado.
 
         Returns:
@@ -274,9 +309,7 @@ class TJMTScraper(HTTPScraper):
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
             classe=classe,
+            auto_chunk=auto_chunk,
             **kwargs,
         )
-        dados = self.cjsg_parse(brutos, tipo_consulta=tipo_consulta)
-        df = pd.DataFrame(dados, columns=CJSG_COLUMNS)
-        coerce_tjmt_date_columns(df)
-        return df
+        return self.cjsg_parse(brutos, tipo_consulta=tipo_consulta)

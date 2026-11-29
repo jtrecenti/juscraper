@@ -15,10 +15,11 @@ import jwt
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.aggregators.pdpj.client import _to_query_params
 from juscraper.aggregators.pdpj.download import BASE_URL
+from juscraper.aggregators.pdpj.params import _QUERY_PARAM_MAP, _to_query_params
 from juscraper.aggregators.pdpj.parse import (
     build_documento_rows,
     build_movimento_rows,
@@ -26,6 +27,8 @@ from juscraper.aggregators.pdpj.parse import (
     build_processo_row,
     parse_pesquisa_response,
 )
+from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, query_param_subset_matcher
 
 # Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
@@ -172,14 +175,16 @@ def test_documentos_lista_normal():
 
 @responses.activate
 def test_documentos_lista_vazia():
+    """Processo sem documentos: a resposta real com ``documentos`` vazio."""
+    resposta = json.loads(load_sample("pdpj", "documentos/lista_normal.json"))
+    resposta["documentos"] = []
     responses.add(
         responses.GET,
-        f"{BASE_URL}/processos/00000000000000000000/documentos",
-        body=load_sample("pdpj", "documentos/lista_vazia.json"),
+        f"{BASE_URL}/processos/10029886420194014100/documentos",
+        json=resposta,
         status=200,
-        content_type="application/json",
     )
-    df = _mk_scraper().documentos("00000000000000000000")
+    df = _mk_scraper().documentos("10029886420194014100")
     assert df.empty
 
 
@@ -255,6 +260,41 @@ def test_pesquisa_lista_orgao_julgador_vira_csv():
 
 
 @responses.activate
+@pytest.mark.parametrize("paginas", [0, -1, [], [0], [2, -1], range(3, 0, -1)])
+def test_pesquisa_rejeita_paginas_invalidas_sem_requisicao(paginas):
+    """``paginas`` fora do contrato de ``PaginasMixin`` falha antes da API.
+
+    Sem mock registrado, qualquer requisicao levantaria ``ConnectionError``.
+    """
+    with pytest.raises(ValidationError, match="paginas"):
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=paginas)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_range_com_passo_para_na_ultima_pedida_e_guarda_so_as_pedidas():
+    """``range(1, 10, 3)`` segue o cursor até a página 7, não até a 9, e guarda só as páginas 1, 4 e 7."""
+    pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
+    pagina["searchAfter"] = pagina.get("searchAfter") or ["cursor"]
+    for n in range(9):
+        # Cada página com processos próprios: a que repete outra levanta.
+        conteudo = [{**processo, "id": f"{processo['id']}-{n}"} for processo in pagina["content"]]
+        responses.add(responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": conteudo}, status=200)
+
+    df = _mk_scraper().pesquisa(tribunal="TRF1", paginas=range(1, 10, 3))
+
+    assert len(responses.calls) == 7
+    assert len(df) == 3 * len(pagina["content"])
+
+
+@pytest.mark.parametrize("paginas", [True, [True], [1, True]])
+def test_input_pesquisa_rejeita_paginas_bool(paginas):
+    """Usado direto, o schema nao coage ``True`` para a pagina 1."""
+    with pytest.raises(ValidationError, match="paginas"):
+        InputPesquisaPdpj(paginas=paginas)
+
+
+@responses.activate
 def test_pesquisa_kwarg_desconhecido_raises_typeerror():
     s = _mk_scraper()
     assert_unknown_kwarg_raises(s.pesquisa, "parametro_inventado", paginas=1)
@@ -283,6 +323,12 @@ def test_contar_aceita_resposta_json_dict():
         status=200,
     )
     assert _mk_scraper().contar(tribunal="TRF1") == 7
+
+
+@pytest.mark.parametrize("filtro", ["fase", "situacao_atual", "tipo_operacao"])
+def test_contar_rejeita_filtros_so_da_pesquisa(filtro):
+    """Motivo no comentario de ``InputContarPdpj``."""
+    assert_unknown_kwarg_raises(_mk_scraper().contar, filtro)
 
 
 # ---------------------------------------------------------------------
@@ -410,6 +456,13 @@ def test_parse_pesquisa_response_lida_com_none():
     assert total is None
 
 
+def test_query_param_map_cobre_todos_os_filtros():
+    """Filtro fora do mapa iria a API em snake_case, que ela ignora sem erro."""
+    # InputContarPdpj aceita um subconjunto destes campos.
+    filtros = set(InputPesquisaPdpj.model_fields) - {"paginas", "itens_por_pagina"}
+    assert filtros - set(_QUERY_PARAM_MAP) == set()
+
+
 def test_to_query_params_filtra_none_e_serializa_lista():
     params = _to_query_params({
         "numero_processo": "10029886420194014100",
@@ -443,3 +496,19 @@ def test_parse_pesquisa_response_pula_item_que_nao_e_objeto():
         {"content": [42, {"numeroProcesso": "N", "id": "a"}], "searchAfter": None, "total": 1}
     )
     assert [row["id"] for row in rows] == ["a"]
+
+
+@responses.activate
+def test_pagina_que_repete_a_anterior_levanta():
+    """O cursor que não avança devolve a mesma página (sample real): sem ``paginas``, a coleta não terminaria."""
+    sample = load_sample("pdpj", "pesquisa/single_page.json")
+    for _ in range(2):
+        responses.add(responses.GET, f"{BASE_URL}/processos", body=sample, status=200,
+                      content_type="application/json")
+
+    with pytest.raises(ColetaParcialError, match="repete os itens da página 1") as erro:
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=[1, 2])
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert erro.value.__cause__.pagina == 2
+    assert len(responses.calls) == 2

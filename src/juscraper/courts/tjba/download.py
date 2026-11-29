@@ -6,8 +6,9 @@ from datetime import date
 from functools import partial
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import baixar_paginas_pedidas, contador_com_teto
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 from juscraper.utils.params import to_iso_date
 
 from .parse import cjsg_parse
@@ -117,6 +118,10 @@ def _chave_da_decisao(decisao: dict) -> tuple:
     )
 
 
+# Onde a resposta traz a contagem, as decisões e a chave de cada uma.
+_RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "decisoes"), _chave_da_decisao)
+
+
 def cjsg_download(
     pesquisa: str = "",
     paginas=None,
@@ -135,33 +140,43 @@ def cjsg_download(
     auto_chunk: bool = True,
     *,
     request_fn: RequestFn,
+    sleep_time: float = 1.0,
 ) -> list:
-    """
-    Download raw results from TJBA jurisprudence search (multiple pages).
+    """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA (várias páginas).
 
-    Parameters
-    ----------
-    pesquisa : str
-        Search term.
-    paginas : list, range, or None
-        Pages to download (1-based). None downloads all available pages.
-    numero_recurso : str, optional
-        Case/appeal number filter.
-    items_per_page : int
-        Results per page (default 10).
-    auto_chunk : bool
-        Com ``paginas=None``, divide por data de publicação a busca que passa
-        de ``MAX_RESULTS`` (ver
-        :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-    request_fn : RequestFn
-        HTTP callable that handles retry + raise_for_status — em uso normal e
-        ``TJBAScraper._request_with_retry`` (via ``core.http.HTTPScraper``),
-        centralizando backoff exponencial para 429/5xx.
+    Args:
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
+        pesquisa: Termo de busca.
+        paginas (list | range | None): Páginas a baixar (1-based). ``None``
+            baixa todas as páginas disponíveis.
+        numero_recurso: Número do processo/recurso.
+        orgaos: Lista de IDs de órgão julgador.
+        relatores: Lista de IDs de relator.
+        classes: Lista de IDs de classe.
+        data_publicacao_inicio: Data inicial de publicação.
+        data_publicacao_fim: Data final de publicação.
+        segundo_grau: Inclui resultados do segundo grau.
+        turmas_recursais: Inclui resultados das turmas recursais.
+        tipo_acordaos: Inclui acórdãos.
+        tipo_decisoes_monocraticas: Inclui decisões monocráticas.
+        ordenado_por: ``"dataPublicacao"`` ou ``"relevancia"``.
+        items_per_page: Resultados por página (default 10).
+        auto_chunk: Com ``paginas=None``, divide por data de publicação a busca
+            que passa de ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
+            uso normal, ``TJBAScraper._request_with_retry`` (via
+            ``core.http.HTTPScraper``), que centraliza o backoff exponencial para
+            429/5xx.
 
-    Returns
-    -------
-    list
-        List of raw GraphQL response dicts (one per page).
+    Returns:
+        Lista dos dicionários brutos da resposta GraphQL, um por página.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz o
+            ``itemCount``, ou quando uma página dentro do total vem sem a
+            lista de decisões, sem decisão ou com as decisões de outra.
     """
     filtro_da_janela = partial(
         _build_filter,
@@ -188,13 +203,10 @@ def cjsg_download(
             "query": FILTER_QUERY,
         }
         resp = request_fn("POST", GRAPHQL_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
+        data: dict = exigir_json(resp, dict)
         if "errors" in data:
             raise ValueError(f"GraphQL errors: {data['errors']}")
         return data
-
-    def _filter(first: dict) -> dict:
-        return (first.get("data") or {}).get("filter") or {}
 
     if paginas is None and auto_chunk:
         busca: BuscaComTeto[dict] = BuscaComTeto(
@@ -204,25 +216,33 @@ def cjsg_download(
             por_pagina=items_per_page,
             piso=PISO_DATA_PUBLICACAO,
             buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
-            contar_resultados=lambda first: _filter(first).get("itemCount") or 0,
-            itens=lambda pagina: _filter(pagina).get("decisoes") or [],
+            contar_resultados=_RESPOSTA.n_resultados,
+            itens=_RESPOSTA.lista,
             chave=_chave_da_decisao,
             parse=cjsg_parse,
-            sleep_time=1,
+            sleep_time=sleep_time,
         )
         return baixar_dividindo_por_data(
             busca, to_iso_date(data_publicacao_inicio) or None, to_iso_date(data_publicacao_fim) or None
         )
 
-    def _n_pags(first: dict) -> int:
-        page_count: int = _filter(first).get("pageCount") or 1
-        return page_count
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(
+            first,
+            resultados_por_pagina=items_per_page,
+            totais_links=paginas_declaradas_json(first, "data", "filter", "pageCount"),
+            tribunal="TJBA",
+        )
 
-    contar = contador_com_teto(paginas, MAX_RESULTS // items_per_page, _n_pags, tribunal="TJBA")
     return baixar_paginas_pedidas(
         paginas,
         lambda pagina: _fetch_page(pagina - 1, data_publicacao_inicio, data_publicacao_fim),
-        contar,
+        _contagem,
         tribunal="TJBA",
-        sleep_time=1,
+        ler_parcial=cjsg_parse,
+        sleep_time=sleep_time,
+        teto=MAX_RESULTS // items_per_page,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="decisões",
     )

@@ -5,17 +5,17 @@ import pandas as pd
 from bs4 import BeautifulSoup
 
 from juscraper.core.avisos import avisar
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
 from juscraper.utils.cnj import format_cnj
-
-from .download import _ACORDAOS, _MONOCRATICAS
 
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
 # ``dataTablePesquisa2`` (decisões monocráticas). Nas páginas 2+ o download
 # junta só as linhas (``<tr>``) das duas, sem a tabela em volta; por isso a
 # origem é lida da própria linha, no id dos botões dela
 # (``formPesquisa:j_idtNNN:dataTablePesquisa2:10:j_idt222``), presentes em
-# toda linha dos samples.
+# toda linha dos samples. O download também usa os dois nomes.
+_ACORDAOS = "dataTablePesquisa"
+_MONOCRATICAS = "dataTablePesquisa2"
 _TIPO_POR_TABELA = {_ACORDAOS: "acordao", _MONOCRATICAS: "monocratica"}
 _TABELA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):")
 
@@ -59,9 +59,17 @@ def _parse_result_div(div) -> dict:
         elif "PUBLICA" in title.upper():
             result["data_publicacao"] = text
         elif "EMENTA" in title.upper():
-            result["ementa"] = text
+            result["ementa"] = normalizar_texto(text)
 
     return result
+
+
+# Colunas principais, na ordem do DataFrame, e as da busca sem resultado. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "classe", "relator", "orgao_julgador", "data_julgamento",
+    "data_publicacao", "ementa", "tipo_decisao",
+]
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -84,9 +92,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 registro["tipo_decisao"] = _tipo_decisao(div)
                 registros.append(registro)
 
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
-    if df.empty:
-        return df
 
     sem_tipo = int(df["tipo_decisao"].isna().sum())
     if sem_tipo:
@@ -97,11 +105,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
 
-    principais = [
-        "processo", "classe", "relator", "orgao_julgador",
-        "data_julgamento", "data_publicacao", "ementa", "tipo_decisao",
-    ]
-    cols_principais = [c for c in principais if c in df.columns]
-    cols_restantes = [c for c in df.columns if c not in principais]
+    cols_principais = [c for c in _COLUNAS if c in df.columns]
+    cols_restantes = [c for c in df.columns if c not in _COLUNAS]
     df = df[cols_principais + cols_restantes]
     return df

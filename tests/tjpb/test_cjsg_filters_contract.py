@@ -1,13 +1,13 @@
 """Filter-propagation contract for TJPB cjsg.
 
 The TJPB backend's release-date filter is ``dt_inicio``/``dt_fim`` inside
-``jurisprudencia``; ``normalize_datas`` keeps ISO ``yyyy-mm-dd`` so the
-matchers compare against ISO strings. The client also runs a post-filter
+``jurisprudencia``; ``normalize_datas`` keeps ISO ``yyyy-mm-dd``, and
+``build_cjsg_payload`` sends ``dd/mm/yyyy``, the only format the API accepts
+(ISO answers HTTP 500, measured on 2026-11-29). The client also runs a post-filter
 on the parsed DataFrame against ``data_julgamento`` — for filter contracts
 we use the ``no_results`` sample so the post-filter is a no-op regardless
 of date ranges.
 """
-import json
 
 import pandas as pd
 import pytest
@@ -16,7 +16,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -65,7 +65,7 @@ def test_cjsg_all_filters_land_in_body(mocker):
     assert isinstance(df, pd.DataFrame)
     # O matcher deriva do builder; os nomes de campo do backend ficam pinados aqui.
     busca = next(c for c in responses.calls if c.request.method == "POST")
-    assert json.loads(busca.request.body) == {
+    assert corpo_json_enviado(busca.request) == {
         "jurisprudencia": {
             "ementa": "dano moral",
             "teor": "",
@@ -73,8 +73,8 @@ def test_cjsg_all_filters_land_in_body(mocker):
             "id_classe_judicial": "C123",
             "id_orgao_julgador": "O456",
             "id_relator": "R789",
-            "dt_inicio": "2024-01-01",
-            "dt_fim": "2024-03-31",
+            "dt_inicio": "01/01/2024",
+            "dt_fim": "31/03/2024",
             "id_origem": "2",
             "decisoes": True,
         },

@@ -53,7 +53,7 @@ def test_pre_commit_no_ci_pula_so_o_que_roda_em_outro_passo():
         'uvx --python 3.12 --constraints "$RUNNER_TEMP/restricoes.txt" '
         "pre-commit run --all-files --show-diff-on-failure"
     ) in lint
-    assert [linha for linha in lint if linha.startswith("SKIP:")] == ["SKIP: lint-policy,complexity,pytest"]
+    assert [linha for linha in lint if linha.startswith("SKIP:")] == ["SKIP: lint-policy,complexity"]
 
 
 def test_job_pre_commit_pula_os_hooks_que_usam_o_ambiente_do_projeto():
@@ -66,7 +66,6 @@ def test_job_pre_commit_pula_os_hooks_que_usam_o_ambiente_do_projeto():
         for hook in repo.get("hooks", [])
         if hook.get("language") in {"system", "script", "unsupported", "unsupported_script"}
     }
-    assert fora_do_ambiente_proprio
     (skip,) = [linha.split(":", 1)[1].strip() for linha in linhas("lint.yml") if linha.startswith("SKIP:")]
     assert fora_do_ambiente_proprio <= set(skip.split(","))
 
@@ -157,6 +156,27 @@ def test_dependencias_adicionais_dos_hooks_tem_versao_fixa():
     assert soltas == []
 
 
+def test_dependencias_adicionais_dos_hooks_seguem_o_uv_lock():
+    # Hook que checa contra outra versão do pacote que os testes usam passa ou
+    # reprova por motivo que não existe no projeto (ex.: tipos do responses no mypy).
+    texto = (RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    fixadas = [
+        item.strip().split("==")
+        for lista in re.findall(r"additional_dependencies: \[(.*)\]", texto)
+        for item in lista.split(",")
+    ]
+    travadas = {
+        pacote["name"]: pacote["version"]
+        for pacote in tomllib.loads((RAIZ / "uv.lock").read_text(encoding="utf-8"))["package"]
+    }
+    divergentes = [
+        (nome, versao, travadas[nome.lower()])
+        for nome, versao in fixadas
+        if nome.lower() in travadas and travadas[nome.lower()] != versao
+    ]
+    assert divergentes == []
+
+
 def test_changelog_reprova_codigo_sem_entrada_e_aceita_a_etiqueta():
     changelog = linhas("changelog.yml")
     assert "types: [opened, synchronize, reopened, labeled, unlabeled]" in changelog
@@ -187,3 +207,19 @@ def test_integracao_so_roda_por_disparo_manual():
     texto = (RAIZ / ".github/workflows/integration.yml").read_text(encoding="utf-8")
     # O YAML 1.1 lê a chave `on` como o booleano True.
     assert list(yaml.safe_load(texto)[True]) == ["workflow_dispatch"]
+
+
+def test_filtros_de_caminho_apontam_para_arquivos_existentes():
+    # Um filtro `paths` com caminho inexistente nunca casa e deixa de disparar
+    # o workflow em silêncio (o docs.yml já apontou para um docs-publish.yml).
+    eventos = [yaml.safe_load(workflow.read_text(encoding="utf-8"))[True] for workflow in WORKFLOWS]
+    padroes = [
+        padrao.removeprefix("!")
+        for evento in eventos
+        if isinstance(evento, dict)
+        for config in evento.values()
+        if isinstance(config, dict)
+        for padrao in config.get("paths", []) + config.get("paths-ignore", [])
+    ]
+    assert padroes
+    assert [padrao for padrao in padroes if not any(RAIZ.glob(padrao))] == []

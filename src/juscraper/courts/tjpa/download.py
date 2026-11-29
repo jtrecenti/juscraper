@@ -2,16 +2,20 @@
 Downloads raw results from the TJPA jurisprudence search.
 """
 import json
-from datetime import date, timedelta
 
 import requests
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
 RESULTS_PER_PAGE = 25
+#: ``buscar_em`` -> valor de ``queryScope`` no front do portal.
+QUERY_SCOPE = {"ementa": "ementa", "inteiro_teor": "inteiroTeor"}
 
 CJSG_HEADERS = {
     "Content-Type": "application/json",
@@ -21,9 +25,8 @@ CJSG_HEADERS = {
 }
 
 
-def _dia_anterior(data_iso: str) -> str:
-    """Recua um dia uma data ``YYYY-MM-DD``."""
-    return (date.fromisoformat(data_iso) - timedelta(days=1)).isoformat()
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 
 def build_cjsg_payload(
@@ -43,16 +46,12 @@ def build_cjsg_payload(
     sort_by: str = "datajulgamento",
     sort_order: str = "desc",
     query_type: str = "free",
-    query_scope: str = "ementa",
+    buscar_em: str = "ementa",
 ) -> dict:
     """Monta o corpo JSON da busca de jurisprudencia do TJPA.
 
-    O BFF desloca o filtro de data de julgamento em um dia: com
-    ``dataJulgamentoInicio`` = ``dataJulgamentoFim`` = D, devolve os acordaos
-    cujo ``datajulgamento`` e D+1. O ``datajulgamento`` devolvido e o certo
-    (bate com o inicio da sessao escrito no inteiro teor), entao as duas
-    datas de julgamento vao ao corpo um dia antes do pedido. O filtro de
-    publicacao nao tem o desvio e segue como recebido (#508).
+    As datas vao ao corpo como recebidas: o BFF, que em 15/11/2026 deslocava
+    o filtro de julgamento em um dia (#508), ja nao desloca em 26/11/2026.
     """
     if origem is None:
         origem = ["tribunal de justiça do estado do pará"]
@@ -62,7 +61,7 @@ def build_cjsg_payload(
     payload = {
         "query": pesquisa,
         "queryType": query_type,
-        "queryScope": query_scope,
+        "queryScope": QUERY_SCOPE[buscar_em],
         "origem": origem,
         "tipo": tipo,
         "page": pagina_0based,
@@ -80,9 +79,9 @@ def build_cjsg_payload(
     if assunto:
         payload["assunto"] = assunto
     if data_julgamento_inicio:
-        payload["dataJulgamentoInicio"] = _dia_anterior(data_julgamento_inicio)
+        payload["dataJulgamentoInicio"] = data_julgamento_inicio
     if data_julgamento_fim:
-        payload["dataJulgamentoFim"] = _dia_anterior(data_julgamento_fim)
+        payload["dataJulgamentoFim"] = data_julgamento_fim
     if data_publicacao_inicio:
         payload["dataPublicacaoInicio"] = data_publicacao_inicio
     if data_publicacao_fim:
@@ -108,6 +107,7 @@ def cjsg_download_manager(
     paginas=None,
     *,
     request_fn: RequestFn,
+    sleep_time: float = 1.0,
     **kwargs,
 ) -> list:
     """
@@ -115,6 +115,8 @@ def cjsg_download_manager(
     Returns a list of raw JSON responses.
 
     Args:
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
         pesquisa: Search term.
         paginas (list, range, or None): Pages to download (1-based).
             None: downloads all available pages.
@@ -122,17 +124,37 @@ def cjsg_download_manager(
             Em uso normal e ``TJPAScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
         **kwargs: Additional parameters forwarded to ``build_cjsg_payload``.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``data.totalElements``, ou quando uma página dentro do total vem
+            sem a lista ``data.content``, sem decisão ou com as decisões de outra.
     """
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **kwargs)
         resp = post_cjsg(request_fn, payload)
         resp.encoding = "utf-8"
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
+
+    def _contagem(first: dict) -> Contagem:
+        # ``totalElements`` já vem cortado no limite técnico de 10.000 do BFF.
+        return _RESPOSTA.contagem(
+            first,
+            resultados_por_pagina=kwargs.get("size", RESULTS_PER_PAGE),
+            totais_links=paginas_declaradas_json(first, "data", "totalPages"),
+            tribunal="TJPA",
+        )
 
     # O BFF responde a uma página além do total com a última, sem erro; por
     # isso o total corta as páginas pedidas antes da requisição.
     return baixar_paginas_pedidas(
-        paginas, _get_page, lambda first: (first.get("data") or {}).get("totalPages") or 1, tribunal="TJPA",
-        sleep_time=1,
+        paginas,
+        _get_page,
+        _contagem,
+        tribunal="TJPA",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        n_itens=_RESPOSTA.n_itens,
+        chaves=_RESPOSTA.chaves,
+        itens="decisões",
     )

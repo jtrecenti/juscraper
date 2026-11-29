@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pandas as pd
 from requests.cookies import remove_cookie_by_name
@@ -16,9 +16,9 @@ from .schemas import InputCJSGTJRR
 
 
 class TJRRScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica de Roraima (TJRR).
+    """Raspador do Tribunal de Justiça de Roraima (TJRR).
 
-    Uses the JSF/PrimeFaces-based jurisprudence search at jurisprudencia.tjrr.jus.br.
+    Usa a busca de jurisprudência em JSF/PrimeFaces de ``jurisprudencia.tjrr.jus.br``.
     """
 
     BASE_URL = "https://jurisprudencia.tjrr.jus.br"
@@ -43,12 +43,20 @@ class TJRRScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJRR."""
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJRR.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRR.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJRR."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJRR.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJRR.")
 
     def cjsg(
@@ -60,30 +68,30 @@ class TJRRScraper(HTTPScraper):
         especie: list | None = None,
         **kwargs,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJRR.
+        """Busca jurisprudência no TJRR.
 
         Args:
-            pesquisa (str): Termo de busca livre (busca na ementa).
-            paginas (int | list | range | None): Paginas 1-based; ``None`` baixa
+            pesquisa: Termo de busca livre (busca na ementa).
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``. O portal mostra duas tabelas, cada uma
-                com paginador proprio: acordaos e decisoes monocraticas. A
-                pagina ``n`` traz a pagina ``n`` de cada uma (ate 10 + 10
-                linhas); com ``None``, o download vai ate o fim da mais longa.
-            relator (list[str] | None): Lista de nomes regimentais de
+                com paginador próprio: acórdãos e decisões monocráticas. A
+                página ``n`` traz a página ``n`` de cada uma (até 10 + 10
+                linhas); com ``None``, o download vai até o fim da mais longa.
+            relator: Lista de nomes regimentais de
                 magistrados (ex.: ``["ALMIRO PADILHA", "ERICK LINHARES"]``).
                 O backend usa um ``SelectManyCheckbox``
-                (``menuinicial:relatorList``) cujos values sao beans Java
+                (``menuinicial:relatorList``) cujos values são beans Java
                 serializados; o scraper baixa o form GET inicial e resolve
                 cada nome regimental para o bean correspondente. Match
-                insensivel a caixa e diacritico — ``"cristovao suter"``,
+                insensível a caixa e diacrítico — ``"cristovao suter"``,
                 ``"Cristóvão Suter"`` e ``"CRISTÓVÃO SUTER"`` resolvem
-                para o mesmo magistrado. ``ValueError`` se algum nome nao
-                bater (a mensagem lista os nomes na forma canonica:
+                para o mesmo magistrado. ``ValueError`` se algum nome não
+                bater (a mensagem lista os nomes na forma canônica:
                 UPPERCASE com acento). Refs #158.
-            orgao_julgador (list[str] | None): Codigos do orgao julgador
+            orgao_julgador: Códigos do órgão julgador
                 (ex.: ``["PRIMEIRA_TURMA_CIVEL"]``). Backend:
                 ``menuinicial:tipoOrgaoList``.
-            especie (list[str] | None): Codigos do tipo de decisao
+            especie: Códigos do tipo de decisão
                 (ex.: ``["ACORDAO"]``). Backend: ``menuinicial:tipoEspecieList``.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJRR`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
@@ -94,22 +102,37 @@ class TJRRScraper(HTTPScraper):
                   Backend: ``menuinicial:datainicial_input``
                   / ``menuinicial:datafinal_input``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValueError: Quando ``relator`` contem nome nao encontrado no form.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando ``relator`` contém nome não encontrado no form.
+            PaginaInesperadaError: Quando a resposta da busca não é a página
+                de resultados (formulário, página de erro), também com
+                ``paginas=1``; ou, com páginas além da 1: a página de
+                resultados não traz tabela, uma tabela vem sem o elemento dela
+                ou sem o paginador ("(1 of N)"), a resposta parcial de uma
+                página não traz a tabela pedida (sessão JSF expirada), ou uma
+                página dentro do total vem sem resultados ou repete outra.
+                Subclasse de ``ValueError`` e ``RuntimeError``; com outra
+                página pedida já baixada, vem dentro do ``ColetaParcialError``.
+            ValidationError: Quando um filtro tem formato inválido.
 
         Returns:
-            DataFrame com as decisoes: acordaos e decisoes monocraticas
+            DataFrame com as decisões: acórdãos e decisões monocráticas
                 juntos. A coluna ``tipo_decisao`` diz a origem de cada linha
                 (``"acordao"`` ou ``"monocratica"``).
 
-        See also:
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrr = jus.scraper("tjrr")
+            >>> df = tjrr.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
+        See Also:
             :class:`InputCJSGTJRR` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -133,14 +156,13 @@ class TJRRScraper(HTTPScraper):
         data_julgamento_fim: str | date | None = None,
         **kwargs,
     ) -> list:
-        """Download raw HTML pages from TJRR.
+        """Baixa as páginas HTML brutas do TJRR.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja la a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
-        Returns
-        -------
-        list
-            List of raw HTML strings (one per page).
+        Returns:
+            Lista do HTML bruto, uma string por página.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRR,
@@ -158,7 +180,7 @@ class TJRRScraper(HTTPScraper):
         self._descartar_sessao_jsf()
         return cjsg_download_manager(
             pesquisa=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
             relator=inp.relator,
@@ -179,10 +201,12 @@ class TJRRScraper(HTTPScraper):
         remove_cookie_by_name(self.session.cookies, "JSESSIONID")
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse downloaded HTML pages.
+        """Converte as páginas HTML baixadas em DataFrame.
 
-        Returns
-        -------
-        pd.DataFrame
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão.
         """
         return cjsg_parse_manager(resultados_brutos)
