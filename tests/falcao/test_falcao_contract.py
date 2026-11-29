@@ -207,7 +207,8 @@ def test_primeira_resposta_preservada_se_planejamento_falha(temporarios, total, 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         with pytest.raises(tipo_erro) as captura:
-            falcao.listar_decisoes("dano moral")
+            # Sem a divisão, o aviso do teto vem logo depois da página 1 (a divisão: ``test_falcao_divisao_contract``).
+            falcao.listar_decisoes("dano moral", auto_chunk=False)
     arquivo, = temporarios.rglob("*.json")
     assert len(responses.calls) == 1
     assert str(arquivo.parent.parent) in captura.value.__notes__[0]
@@ -226,7 +227,7 @@ def test_download_guarda_primeira_resposta_se_planejamento_falha(falcao, tmp_pat
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         with pytest.raises(UserWarning, match="teto"):
-            falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path))
+            falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), auto_chunk=False)
     arquivo, = tmp_path.rglob("*.json")
     assert arquivo.name == "acordaos_0001.json"
     assert json.loads(arquivo.read_text())["documentos"] == _sample("acordaos")["documentos"]
@@ -320,22 +321,21 @@ def test_listar_decisoes_pagina_varias_paginas(falcao, tmp_path):
 
 
 @responses.activate
-@pytest.mark.parametrize("ordem,extra", [({}, {"auto_chunk": False}), ({"ordenacao": "mais_relevante"}, {})])
+@pytest.mark.parametrize("ordem", [{}, {"ordenacao": "mais_relevante"}])
 @pytest.mark.parametrize("metodo", ["listar_decisoes", "listar_decisoes_download"])
-def test_mais_de_uma_pagina_na_ordem_padrao_avisa_que_ela_varia(falcao, tmp_path, metodo, ordem, extra):
+def test_mais_de_uma_pagina_na_ordem_padrao_avisa_que_ela_varia(falcao, tmp_path, metodo, ordem):
     """Medido ao vivo: a mesma página veio em três versões em três minutos.
 
     As páginas de uma coleta saem de chamadas diferentes e podem repetir ou
-    omitir documentos; o aviso não muda o que é requisitado. Sem ``ordenacao``,
-    só a coleta sem ``auto_chunk`` fica na relevância (ver
-    ``test_falcao_divisao_contract``).
+    omitir documentos; o aviso não muda o que é requisitado. Só a busca
+    dividida por data troca a ordem (ver ``test_falcao_divisao_contract``).
     """
     falcao.download_path = str(tmp_path)
     for pagina in (1, 2):
         _register("acordaos", total=20, pagina=pagina, **ordem)
 
     with pytest.warns(UserWarning, match=f"{AVISO_DE_ORDEM}.*menos_recente") as avisos:
-        getattr(falcao, metodo)("dano moral", **ordem, **extra)
+        getattr(falcao, metodo)("dano moral", **ordem)
 
     assert len(avisos) == 1
     assert _paginas_pedidas() == [1, 2]

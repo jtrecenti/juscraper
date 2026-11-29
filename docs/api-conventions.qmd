@@ -509,8 +509,9 @@ What to expect from a split search:
   `auto_chunk=False` to keep the first 10,000 results. Falcão blocks the IP
   for hours after a burst of requests: narrow the search before splitting a
   broad term.
-- Falcão requests `ordenacao="menos_recente"` when no `ordenacao` is given,
-  because its relevance order changes between calls and the pages of each
+- In the windows of a split search, Falcão requests
+  `ordenacao="menos_recente"` when no `ordenacao` is given (page 1 of the
+  search, read in relevance order, is requested again), because its relevance order changes between calls and the pages of each
   window are requested one by one (measured on 29/11/2026: the same page of
   `menos_recente` came back identical in consecutive calls, including
   documents filed on the same day). The split does not apply with
@@ -522,7 +523,9 @@ What to expect from a split search:
   sends when only `data_juntada_fim` is given) to today. Records without
   the filter date, or dated outside that range, fall in no window: when the
   windows add up to less than the total the portal first reported, a
-  `UserWarning` at the end gives both numbers.
+  `UserWarning` at the end gives both numbers. In ComunicaCNJ and Falcão,
+  whose count stops at 10,000, the windows almost always add up to more, and
+  such records can be left out without that warning.
 - A single day above the cap cannot be split: its first 10,000 results are
   returned, with a `UserWarning`.
 - A row the portal returns in two different windows is kept once (by
