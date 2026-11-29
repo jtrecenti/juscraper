@@ -24,7 +24,7 @@ class TJTOScraper(HTTPScraper):
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "ementa": RequestPolicy(timeout=30),
+        "ementa": RequestPolicy(timeout=30, expect_json=True),
         "cjsg": RequestPolicy(timeout=60),
     }
 

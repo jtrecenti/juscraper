@@ -22,7 +22,7 @@ class TJBAScraper(HTTPScraper):
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=60),
+        "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):

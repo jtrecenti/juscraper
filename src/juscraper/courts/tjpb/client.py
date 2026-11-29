@@ -69,7 +69,7 @@ class TJPBScraper(HTTPScraper):
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "classes": RequestPolicy(timeout=30),
-        "cjsg": RequestPolicy(timeout=30),
+        "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):

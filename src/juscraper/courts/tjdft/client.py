@@ -26,7 +26,7 @@ class TJDFTScraper(HTTPScraper):
     BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=10),
+        "cjsg": RequestPolicy(timeout=10, expect_json=True),
     }
 
     def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):

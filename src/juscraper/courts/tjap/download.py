@@ -2,10 +2,12 @@
 import logging
 import time
 from types import MappingProxyType
+from typing import cast
 
 from tqdm import tqdm
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import corpo_json
 from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
 
 from .exceptions import TJAPApiError, TJAPSecurityCheckError
@@ -162,13 +164,10 @@ def cjsg_download_manager(
         payload = _build_payload(pesquisa, offset=offset, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
         resp.encoding = "utf-8"
-        try:
-            data = resp.json()
-        except ValueError:  # HTML no lugar do JSON (manutenção, página de erro)
-            data = None
+        data = corpo_json(resp)  # ``None`` para o HTML no lugar do JSON (manutenção, página de erro)
         if isinstance(data, dict):
             _raise_for_error_envelope(data)
-        pagina: dict = exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
+        pagina = cast(dict, exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL))
         conferencia.conferir(pagina_1based, _n_itens(pagina), chaves=_ids(pagina), url=BASE_URL)
         time.sleep(sleep_time)
         return pagina

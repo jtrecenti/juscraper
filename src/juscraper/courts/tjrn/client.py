@@ -36,7 +36,7 @@ class TJRNScraper(HTTPScraper):
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=30),
+        "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
     def __init__(

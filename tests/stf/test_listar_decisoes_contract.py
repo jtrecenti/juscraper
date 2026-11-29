@@ -6,6 +6,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.stf.download import BASE_URL
 from tests.stf._collection_helpers import Source, add_sample, make_rows
 
@@ -117,6 +118,20 @@ def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker):
     assert df.empty
     obter.assert_called_once_with()
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
+
+
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
+@responses.activate
+def test_corpo_que_nao_e_json_levanta_com_a_url(stf, metodo):
+    """HTML num 200 (manutenção, proxy) levanta ``PaginaInesperadaError`` com a URL, não ``JSONDecodeError``."""
+    responses.add(responses.POST, BASE_URL, body="<html><body>Manutenção</body></html>", status=200,
+                  content_type="text/html")
+
+    with pytest.raises(PaginaInesperadaError, match="não é o objeto JSON da busca") as info:
+        getattr(stf, metodo)("pejotização")
+
+    assert info.value.url == BASE_URL
+    assert len(responses.calls) == 1
 
 
 @responses.activate
