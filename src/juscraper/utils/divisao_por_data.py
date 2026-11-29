@@ -3,14 +3,19 @@
 Para o portal que limita a quantidade de resultados: as janelas saem da
 contagem que ele informa. O portal que limita o tamanho do intervalo de datas
 (eSAJ, 1 ano) usa janelas fixas, em :func:`juscraper.utils.params.run_chunked_search`.
+
+O raspador que informa o total inteiro declara a busca uma vez
+(:class:`BuscaComTeto`, com :func:`leitores_json` no portal JSON) e
+chama :func:`baixar_com_teto`, que escolhe entre a divisão e o laço de páginas
+comum com os mesmos ganchos.
 """
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypedDict, TypeVar
 
 import pandas as pd
 from tqdm import tqdm
@@ -18,7 +23,14 @@ from tqdm import tqdm
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.pagination import ConferenciaDePaginas
+from juscraper.utils.pagination import (
+    ConferenciaDePaginas,
+    Contagem,
+    Paginas,
+    RespostaJson,
+    baixar_paginas_pedidas,
+    contagem_pelos_resultados,
+)
 
 _Pagina = TypeVar("_Pagina")
 # Acrescentado ao aviso da primeira divisão quando a contagem para no teto e o total real é desconhecido.
@@ -72,6 +84,11 @@ class BuscaComTeto(Generic[_Pagina]):
             não a traz. Com ela, o item da primeira página de uma janela
             criada pela divisão que cai fora dela interrompe a coleta: o
             portal ignorou o filtro de data.
+        nome_dos_itens: O que ``itens`` lista, para as mensagens do laço comum
+            (:func:`baixar_com_teto`).
+        paginas_declaradas: Lê numa página os totais de páginas que o portal
+            declara, conferidos com a contagem no laço comum (``totais_links``
+            de :func:`~juscraper.utils.pagination.contagem_pelos_resultados`).
     """
 
     tribunal: str
@@ -87,6 +104,8 @@ class BuscaComTeto(Generic[_Pagina]):
     sleep_time: float
     contagem_para_no_teto: bool = False
     data_do_item: Callable[[Any], date | None] | None = None
+    nome_dos_itens: str = "resultados"
+    paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
@@ -115,6 +134,87 @@ class BuscaComTeto(Generic[_Pagina]):
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""
         return math.ceil(min(total, self.alcance) / self.por_pagina)
+
+    def n_itens(self, pagina: _Pagina) -> int | None:
+        """Quantos itens tem a página; ``None`` quando ela não é de resultados."""
+        itens = self.itens(pagina)
+        return None if itens is None else len(itens)
+
+    def itens_da_pagina(self, pagina: _Pagina) -> tuple[int, list[Hashable]] | None:
+        """Quantos itens tem a página e o identificador de cada um, numa leitura só.
+
+        ``None`` quando a página não é de resultados. É o gancho ``itens_da_pagina`` de
+        :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`.
+        """
+        itens = self.itens(pagina)
+        return None if itens is None else (len(itens), [self.chave(item) for item in itens])
+
+    def contagem(self, pagina: _Pagina) -> Contagem:
+        """Os totais da busca, lidos na primeira página do laço comum e conferidos com os itens dela."""
+        return contagem_pelos_resultados(
+            self.contar_resultados(pagina),
+            resultados_por_pagina=self.por_pagina,
+            totais_links=self.paginas_declaradas(pagina) if self.paginas_declaradas else (),
+            tribunal=self.tribunal,
+            n_linhas=self.n_itens(pagina),
+        )
+
+
+class LeitoresJson(TypedDict):
+    """Os leitores de :class:`BuscaComTeto` no portal JSON: ``BuscaComTeto(**leitores_json(_RESPOSTA), ...)``."""
+
+    contar_resultados: Callable[[object], int | None]
+    itens: Callable[[object], list | None]
+    chave: Callable[[dict], Hashable]
+
+
+def leitores_json(resposta: RespostaJson) -> LeitoresJson:
+    """``contar_resultados``, ``itens`` e ``chave`` lidos nos caminhos de ``resposta``, os mesmos do laço comum."""
+    return LeitoresJson(contar_resultados=resposta.n_resultados, itens=resposta.lista, chave=resposta.chave_de)
+
+
+def baixar_com_teto(
+    busca: BuscaComTeto[_Pagina], paginas: Paginas | None, inicio: str | None, fim: str | None, *, auto_chunk: bool
+) -> list[_Pagina]:
+    """Baixa a busca dividindo-a por data (:func:`baixar_dividindo_por_data`) ou pelo laço de páginas comum.
+
+    Para o portal que informa o total inteiro (não serve a
+    ``busca.contagem_para_no_teto``). Com ``paginas=None`` e ``auto_chunk``,
+    a busca é dividida quando passa do teto. Senão, as ``paginas`` saem de
+    :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`, com os ganchos
+    da ``busca``: a contagem e a conferência pelos ``itens`` e ``chave``, o
+    teto (a página pedida além dele levanta ``ValueError``; com
+    ``paginas=None``, o download para nele com ``UserWarning``) e
+    ``busca.parse`` na coleta parcial.
+
+    Args:
+        busca: A busca e o portal que a corta.
+        paginas: A seleção (1-based); ``None`` baixa todas.
+        inicio: A data inicial da busca, em ``AAAA-MM-DD``; ``None`` ou vazia no limite aberto.
+        fim: A data final, inclusiva, no mesmo formato.
+        auto_chunk: Se a busca com ``paginas=None`` é dividida por data.
+
+    Returns:
+        As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
+
+    Raises:
+        TypeError: Com ``busca.contagem_para_no_teto``.
+    """
+    if busca.contagem_para_no_teto:
+        raise TypeError("baixar_com_teto: a busca cuja contagem para no teto tem laço próprio.")
+    if paginas is None and auto_chunk:
+        return baixar_dividindo_por_data(busca, inicio, fim)
+    return baixar_paginas_pedidas(
+        paginas,
+        lambda pagina: busca.buscar(inicio, fim, pagina),
+        busca.contagem,
+        tribunal=busca.tribunal,
+        ler_parcial=busca.parse,
+        sleep_time=busca.sleep_time,
+        teto=busca.teto // busca.por_pagina,
+        itens_da_pagina=busca.itens_da_pagina,
+        itens=busca.nome_dos_itens,
+    )
 
 
 def baixar_dividindo_por_data(
@@ -267,11 +367,9 @@ class _Coleta(Generic[_Pagina]):
 
 def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, pagina: int, conteudo: _Pagina) -> None:
     """Confere uma página da janela pelos itens e pelas chaves deles."""
-    itens = busca.itens(conteudo)
-    if itens is None:
-        conferencia.conferir(pagina, None)
-    else:
-        conferencia.conferir(pagina, len(itens), chaves=(busca.chave(item) for item in itens))
+    lidos = busca.itens_da_pagina(conteudo)
+    n_itens, chaves = (None, ()) if lidos is None else lidos
+    conferencia.conferir(pagina, n_itens, chaves=chaves)
 
 
 def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: _Janela, primeira: _Pagina) -> None:

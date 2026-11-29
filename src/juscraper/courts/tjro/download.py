@@ -1,14 +1,8 @@
 """Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import (
-    Contagem,
-    RespostaJson,
-    baixar_paginas_pedidas,
-    contagem_json,
-    contagem_pelos_resultados,
-)
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
+from juscraper.utils.pagination import RespostaJson, contagem_json
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_parse_manager
@@ -138,39 +132,26 @@ def cjsg_download_manager(
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
         return exigir_json(resp, dict)
 
-    def _contagem(first: dict) -> Contagem:
-        return contagem_pelos_resultados(
-            _total(first), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRO", n_linhas=_RESPOSTA.n_itens(first)
-        )
-
-    if paginas is None and auto_chunk:
-        busca: BuscaComTeto[dict] = BuscaComTeto(
-            tribunal="TJRO",
-            rotulo="data_julgamento",
-            teto=MAX_RESULTS,
-            por_pagina=RESULTS_PER_PAGE,
-            piso=PISO_DATA_JULGAMENTO,
-            buscar=lambda inicio, fim, pagina: _get_page(
-                pagina, data_julgamento_inicio=inicio or "", data_julgamento_fim=fim or ""
-            ),
-            contar_resultados=_total,
-            itens=_RESPOSTA.lista,
-            chave=lambda hit: hit["_id"],
-            parse=cjsg_parse_manager,
-            sleep_time=sleep_time,
-        )
-        return baixar_dividindo_por_data(
-            busca, kwargs.get("data_julgamento_inicio") or None, kwargs.get("data_julgamento_fim") or None
-        )
-
-    return baixar_paginas_pedidas(
-        paginas,
-        _get_page,
-        _contagem,
+    busca: BuscaComTeto[dict] = BuscaComTeto(
         tribunal="TJRO",
-        ler_parcial=cjsg_parse_manager,
+        rotulo="data_julgamento",
+        teto=MAX_RESULTS,
+        por_pagina=RESULTS_PER_PAGE,
+        piso=PISO_DATA_JULGAMENTO,
+        buscar=lambda inicio, fim, pagina: _get_page(
+            pagina, data_julgamento_inicio=inicio or "", data_julgamento_fim=fim or ""
+        ),
+        contar_resultados=_total,
+        itens=_RESPOSTA.lista,
+        chave=_RESPOSTA.chave_de,
+        parse=cjsg_parse_manager,
         sleep_time=sleep_time,
-        teto=MAX_RESULTS // RESULTS_PER_PAGE,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="decisões",
+        nome_dos_itens="decisões",
+    )
+    return baixar_com_teto(
+        busca,
+        paginas,
+        kwargs.get("data_julgamento_inicio"),
+        kwargs.get("data_julgamento_fim"),
+        auto_chunk=auto_chunk,
     )

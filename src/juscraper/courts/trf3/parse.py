@@ -44,7 +44,7 @@ def _texto(valor: object) -> str | None:
     return texto or None
 
 
-def _data_br(valor: object) -> str | None:
+def _data_iso_para_br(valor: object) -> str | None:
     """Converte ``2025-09-24T15:10:17.231`` em ``24/09/2025``.
 
     O portal JSF exibia só a data da distribuição, em ``DD/MM/AAAA``; manter o
@@ -129,7 +129,7 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
         "processo": _texto(dados.get("numeroProcesso")),
         "classe": _texto(dados.get("classeJudicial")),
         "assunto": _texto(dados.get("assunto")),
-        "data_distribuicao": _data_br(dados.get("dataDistribuicao")),
+        "data_distribuicao": _data_iso_para_br(dados.get("dataDistribuicao")),
         "orgao_julgador": _texto(dados.get("orgaoJulgador")),
         "orgao_julgador_colegiado": _texto(dados.get("orgaoJulgadorColegiado")),
         "jurisdicao": _texto(dados.get("jurisdicao")),

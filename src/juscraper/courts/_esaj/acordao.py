@@ -59,6 +59,7 @@ from ...core.failures import (
     MOTIVO_SEM_ACORDAO,
 )
 from ...core.lote import DownloadEmLote, baixar_em_lote
+from ...core.parse_utils import FORMATO_DATA_BR, ler_data_br
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import coerce_brazilian_date
@@ -151,9 +152,6 @@ class Movimentacao:
     ordem: int
 
 
-_DATA_BR = re.compile(r"\d{2}/\d{2}/\d{4}")
-
-
 def _inesperada(tribunal: str, etapa: str, problema: str) -> PaginaInesperadaError:
     return PaginaInesperadaError(f"{tribunal} {etapa}: {problema}.", tribunal=tribunal, etapa=etapa)
 
@@ -164,7 +162,7 @@ def _data_da_linha(linha: Tag, tribunal: str, etapa: str) -> date:
     if celula is None:
         raise _inesperada(tribunal, etapa, "linha de movimentação sem célula de data")
     texto = celula.get_text(strip=True)
-    data = _data_br(texto)
+    data = ler_data_br(texto)
     if data is None:
         raise _inesperada(tribunal, etapa, f"linha de movimentação com data fora de DD/MM/AAAA ({texto!r})")
     return data
@@ -222,17 +220,6 @@ def _resposta_inesperada(cnj: str) -> Iterator[None]:
         raise RespostaInesperadaError(cnj, str(erro)) from erro
 
 
-def _data_br(texto: str) -> date | None:
-    """``date`` de ``DD/MM/AAAA`` estrito, sem ``datetime`` ingênuo; ``None`` fora do formato ou impossível (31/02)."""
-    if not _DATA_BR.fullmatch(texto):
-        return None
-    dia, mes, ano = texto.split("/")
-    try:
-        return date(int(ano), int(mes), int(dia))
-    except ValueError:
-        return None
-
-
 def _ausente(valor: object) -> bool:
     """``None``, ``NaN``, ``NaT`` ou ``pd.NA``: a célula vazia do DataFrame do cjsg.
 
@@ -261,8 +248,7 @@ def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem:
 
 def _como_data(valor: object) -> date:
     """``data_julgamento`` do usuário nos formatos de :func:`coerce_brazilian_date`."""
-    convertida = None if _ausente(valor) else coerce_brazilian_date(valor, "%d/%m/%Y")
-    data = _data_br(convertida) if isinstance(convertida, str) else None
+    data = None if _ausente(valor) else ler_data_br(coerce_brazilian_date(valor, FORMATO_DATA_BR))
     if data is None:
         raise EntradaInvalidaError(f"data_julgamento inválida: {valor!r}. Use DD/MM/AAAA ou date.")
     return data

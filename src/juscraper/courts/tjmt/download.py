@@ -14,8 +14,8 @@ import requests
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import Contagem, baixar_paginas_pedidas, contagem_pelos_resultados, recusar_alem_do_teto
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
+from juscraper.utils.pagination import recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, coerce_brazilian_date
 
 from .parse import cjsg_tabela
@@ -434,12 +434,6 @@ def _request_api_page(
         return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
 
 
-def _resultados(resposta: tuple[dict, int]) -> tuple[int, list]:
-    """Os resultados de uma página já validada por ``_validate_response`` e o ``id`` de cada um."""
-    resultados = resposta[0]["value"]["resultados"]
-    return len(resultados), [item.get("id") for item in resultados]
-
-
 def cjsg_download(
     pesquisa: str,
     paginas=None,
@@ -520,15 +514,9 @@ def cjsg_download(
     """
     _validate_download_inputs(quantidade_por_pagina, tipo_consulta)
 
-    def _contagem(resposta: tuple[dict, int]) -> Contagem:
-        return contagem_pelos_resultados(
-            resposta[1], resultados_por_pagina=quantidade_por_pagina, tribunal="TJMT", n_linhas=_resultados(resposta)[0]
-        )
-
     # A API responde HTTP 500 além do teto; a página pedida além dele é
     # recusada aqui, antes de qualquer requisição.
-    teto = MAX_RESULTS // quantidade_por_pagina
-    recusar_alem_do_teto(paginas, teto, tribunal="TJMT")
+    recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade_por_pagina, tribunal="TJMT")
     data_publicacao_inicio = _to_tjmt_date(data_publicacao_inicio)
     data_publicacao_fim = _to_tjmt_date(data_publicacao_fim)
     relator = _normalize_nome_unico(relator, "relator")
@@ -564,33 +552,20 @@ def cjsg_download(
     def _tabela(baixadas: list[tuple]) -> pd.DataFrame:
         return cjsg_tabela(_corpos(baixadas), tipo_consulta)
 
-    if paginas is None and auto_chunk:
-        busca: BuscaComTeto[tuple[dict, int]] = BuscaComTeto(
-            tribunal="TJMT",
-            rotulo="data_publicacao",
-            teto=MAX_RESULTS,
-            por_pagina=quantidade_por_pagina,
-            piso=PISO_DATA_PUBLICACAO,
-            buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
-            contar_resultados=lambda resposta: resposta[1],
-            itens=lambda resposta: resposta[0]["value"]["resultados"],
-            chave=lambda item: item.get("id"),
-            parse=_tabela,
-            sleep_time=sleep_time,
-        )
-        return _corpos(baixar_dividindo_por_data(busca, data_publicacao_inicio or None, data_publicacao_fim or None))
-
-    pages = baixar_paginas_pedidas(
-        paginas,
-        lambda pagina: _fetch_page(pagina, data_publicacao_inicio, data_publicacao_fim),
-        _contagem,
+    busca: BuscaComTeto[tuple[dict, int]] = BuscaComTeto(
         tribunal="TJMT",
-        ler_parcial=_tabela,
+        rotulo="data_publicacao",
+        teto=MAX_RESULTS,
+        por_pagina=quantidade_por_pagina,
+        piso=PISO_DATA_PUBLICACAO,
+        buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
+        contar_resultados=lambda resposta: resposta[1],
+        itens=lambda resposta: resposta[0]["value"]["resultados"],  # ``_validate_response`` já exigiu a lista
+        chave=lambda item: item.get("id"),
+        parse=_tabela,
         sleep_time=sleep_time,
-        teto=teto,
-        itens_da_pagina=_resultados,
     )
-    return _corpos(pages)
+    return _corpos(baixar_com_teto(busca, paginas, data_publicacao_inicio, data_publicacao_fim, auto_chunk=auto_chunk))
 
 
 def _corpos(pages: list[tuple]) -> list:

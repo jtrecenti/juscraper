@@ -7,7 +7,7 @@ from bs4.element import Tag
 
 from juscraper.core.failures import FALHAS_DE_TRANSPORTE
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_br_date_columns
 
 from .download import TJPREmentaIndisponivelError, get_ementa_completa
 
@@ -180,5 +180,5 @@ def cjsg_parse(
             if result is not None:
                 resultados.append(result)
     df = pd.DataFrame(resultados, columns=_COLUNAS + (_COLUNAS_CORTE_IDH if incluir_corte_idh else []))
-    coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
+    coerce_br_date_columns(df, ["data_julgamento"])
     return df
