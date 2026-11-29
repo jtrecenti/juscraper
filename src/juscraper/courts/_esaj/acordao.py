@@ -151,36 +151,61 @@ class Movimentacao:
     ordem: int
 
 
-def _data_da_linha(linha: Tag) -> date:
-    celula = linha.select_one("td.dataMovimentacaoProcesso") or linha.find("td")
+_DATA_BR = re.compile(r"\d{2}/\d{2}/\d{4}")
+
+
+def _inesperada(tribunal: str, etapa: str, problema: str) -> PaginaInesperadaError:
+    return PaginaInesperadaError(f"{tribunal} {etapa}: {problema}.", tribunal=tribunal, etapa=etapa)
+
+
+def _data_da_linha(linha: Tag, tribunal: str, etapa: str) -> date:
+    """Data de ``td.dataMovimentacaoProcesso``; célula ausente ou sem data ``DD/MM/AAAA`` válida é página inesperada."""
+    celula = linha.select_one("td.dataMovimentacaoProcesso")
     if celula is None:
-        raise ValueError("Linha de movimentação sem célula de data.")
-    return _data_br(celula.get_text(strip=True))
+        raise _inesperada(tribunal, etapa, "linha de movimentação sem célula de data")
+    texto = celula.get_text(strip=True)
+    data = _data_br(texto)
+    if data is None:
+        raise _inesperada(tribunal, etapa, f"linha de movimentação com data fora de DD/MM/AAAA ({texto!r})")
+    return data
 
 
-def parse_datas(html: str) -> list[date]:
-    """Datas de todas as movimentações, com ou sem documento, na ordem da página."""
-    return [_data_da_linha(linha) for linha in linhas_movimentacao(html)]
+def parse_movimentacoes(
+    html: str, cd_processo: str, tribunal: str, *, inicio: int = 0
+) -> tuple[list[Movimentacao], list[date]]:
+    """Movimentações com documento e as datas de todas as linhas, com ou sem documento, na ordem da página.
 
+    ``inicio`` desloca ``ordem`` nas páginas seguintes.
 
-def parse_movimentacoes(html: str, cd_processo: str, *, inicio: int = 0) -> list[Movimentacao]:
-    """Movimentações com documento; ``inicio`` desloca ``ordem`` nas páginas seguintes."""
-    movimentacoes = []
+    Raises:
+        PaginaInesperadaError: Linha sem data legível, ou link de documento
+            sem ``cddocumento``.
+        ValueError: ``cddocumento`` impróprio para nome de arquivo (ver
+            :func:`~juscraper.utils.safe_path_component`).
+    """
+    etapa = f"movimentações do cdProcesso {cd_processo}"
+    movimentacoes: list[Movimentacao] = []
+    datas: list[date] = []
     for ordem, linha in enumerate(linhas_movimentacao(html), start=inicio):
+        data = _data_da_linha(linha, tribunal, etapa)
+        datas.append(data)
         # O TJSP põe o mesmo link no ícone e na descrição; a descrição basta.
         link = linha.select_one("td.descricaoMovimentacaoProcesso a.linkMovVincProc")
         if link is None:
             continue
+        cd_documento = link.get("cddocumento")
+        if not cd_documento:
+            raise _inesperada(tribunal, etapa, "link de documento sem cddocumento")
         movimentacoes.append(
             Movimentacao(
                 cd_processo=cd_processo,
-                data=_data_da_linha(linha),
-                cd_documento=safe_path_component(link.get("cddocumento"), field="cdDocumento"),
+                data=data,
+                cd_documento=safe_path_component(cd_documento, field="cdDocumento"),
                 descricao=link.get_text(" ", strip=True),
                 ordem=ordem,
             )
         )
-    return movimentacoes
+    return movimentacoes, datas
 
 
 @contextmanager
@@ -197,10 +222,15 @@ def _resposta_inesperada(cnj: str) -> Iterator[None]:
         raise RespostaInesperadaError(cnj, str(erro)) from erro
 
 
-def _data_br(texto: str) -> date:
-    """``date`` de ``DD/MM/AAAA``, sem passar por ``datetime`` ingênuo."""
-    dia, mes, ano = texto.strip().split("/")
-    return date(int(ano), int(mes), int(dia))
+def _data_br(texto: str) -> date | None:
+    """``date`` de ``DD/MM/AAAA`` estrito, sem ``datetime`` ingênuo; ``None`` fora do formato ou impossível (31/02)."""
+    if not _DATA_BR.fullmatch(texto):
+        return None
+    dia, mes, ano = texto.split("/")
+    try:
+        return date(int(ano), int(mes), int(dia))
+    except ValueError:
+        return None
 
 
 def _ausente(valor: object) -> bool:
@@ -231,16 +261,11 @@ def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem:
 
 def _como_data(valor: object) -> date:
     """``data_julgamento`` do usuário nos formatos de :func:`coerce_brazilian_date`."""
-    erro = EntradaInvalidaError(f"data_julgamento inválida: {valor!r}. Use DD/MM/AAAA ou date.")
-    if _ausente(valor):
-        raise erro
-    convertida = coerce_brazilian_date(valor, "%d/%m/%Y")
-    if not isinstance(convertida, str) or not re.fullmatch(r"\d{2}/\d{2}/\d{4}", convertida):
-        raise erro
-    try:
-        return _data_br(convertida)
-    except ValueError as causa:  # data impossível, como 31/02
-        raise erro from causa
+    convertida = None if _ausente(valor) else coerce_brazilian_date(valor, "%d/%m/%Y")
+    data = _data_br(convertida) if isinstance(convertida, str) else None
+    if data is None:
+        raise EntradaInvalidaError(f"data_julgamento inválida: {valor!r}. Use DD/MM/AAAA ou date.")
+    return data
 
 
 def _como_cnj(valor: object) -> str:
@@ -327,8 +352,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
         """
         data = _como_data(data_julgamento)
         cnj = _como_cnj(processo)
-        paginas = self._abrir_processo(cnj)
-        movimentacoes = [m for cd, html in paginas for m in self._carregar_movimentacoes(cnj, cd, html, data)]
+        # As páginas do cposg são conferidas ao ser lidas; a fora do formato vira RespostaInesperadaError.
+        with _resposta_inesperada(cnj):
+            paginas = self._abrir_processo(cnj)
+            movimentacoes = [m for cd, html in paginas for m in self._carregar_movimentacoes(cd, html, data)]
         # Incidente na ordem da busca entre data e ``ordem``: ``ordem`` só se
         # compara dentro do mesmo processo, e o empate de data entre incidentes
         # precisa de regra fixa.
@@ -410,13 +437,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
 
         Raises:
             ProcessoNaoEncontradoError: Quando a consulta diz que não há informações.
-            RespostaInesperadaError: Busca ou ``show.do`` fora do formato
+            PaginaInesperadaError: Busca ou ``show.do`` fora do formato
                 (:func:`~juscraper.courts._esaj.processo.processos_da_busca`).
         """
-        with _resposta_inesperada(cnj):
-            paginas = processos_da_busca(
-                self._get_espacado, f"{self.BASE_URL}{self.CPOSG_PATH}", cnj, self.tribunal_name
-            )
+        paginas = processos_da_busca(self._get_espacado, f"{self.BASE_URL}{self.CPOSG_PATH}", cnj, self.tribunal_name)
         if paginas is None:
             raise ProcessoNaoEncontradoError(
                 cnj,
@@ -426,28 +450,27 @@ class EsajAcordaoScraper(EsajSearchScraper):
             )
         return paginas
 
-    def _carregar_movimentacoes(
-        self, cnj: str, cd_processo: str, html_processo: str, desde: date
-    ) -> list[Movimentacao]:
+    def _carregar_movimentacoes(self, cd_processo: str, html_processo: str, desde: date) -> list[Movimentacao]:
         """Movimentações com documento; no TJSP, pagina até passar de ``desde``.
 
         A listagem vem da mais nova para a mais antiga: quando uma página
         termina antes de ``desde``, as seguintes não têm candidato. Página sem
         linhas que anuncia outra, ou cursor repetido, levantam
-        :class:`RespostaInesperadaError`: seguir o cursor não avançaria.
+        ``PaginaInesperadaError``: seguir o cursor não avançaria. A linha de
+        movimentação sem data legível também, com ou sem documento.
         """
+        tribunal = self.tribunal_name
         if not self.MOVIMENTACOES_AJAX:
-            return parse_movimentacoes(html_processo, cd_processo)
+            return parse_movimentacoes(html_processo, cd_processo, tribunal)[0]
         movimentacoes: list[Movimentacao] = []
         linhas = 0
         url = f"{self.BASE_URL}{self.CPOSG_PATH}carregarMovimentacoesAjax.do"
-        with _resposta_inesperada(cnj):
-            for html in paginas_movimentacoes(self._get_espacado, url, cd_processo, self.tribunal_name):
-                movimentacoes += parse_movimentacoes(html, cd_processo, inicio=linhas)
-                datas = parse_datas(html)
-                linhas += len(datas)
-                if datas and min(datas) < desde:
-                    break
+        for html in paginas_movimentacoes(self._get_espacado, url, cd_processo, tribunal):
+            pagina, datas = parse_movimentacoes(html, cd_processo, tribunal, inicio=linhas)
+            movimentacoes += pagina
+            linhas += len(datas)
+            if datas and min(datas) < desde:
+                break
         return movimentacoes
 
     def _parametros_do_acordao(self, cnj: str, mov: Movimentacao) -> str | None:
