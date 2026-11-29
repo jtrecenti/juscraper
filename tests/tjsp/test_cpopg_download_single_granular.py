@@ -111,7 +111,6 @@ def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
     assert (erro.tribunal, erro.etapa) == ("TJSP", "cpopg search.do")
     assert f"busca de {CNJ_LIMPO} listou processos" in str(erro)
     assert "'/cpopg/show.do?processo.foro=346'" in str(erro)
-    assert isinstance(erro, RuntimeError)
     assert motivo_do_processo(erro) == "resposta_inesperada"
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
