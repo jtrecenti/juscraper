@@ -21,6 +21,11 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import ConferenciaDePaginas
 
 _Pagina = TypeVar("_Pagina")
+# Acrescentado ao aviso da primeira divisão quando a contagem para no teto e o total real é desconhecido.
+_SEM_TOTAL = (
+    " A contagem para no teto e não diz o total: um termo amplo pode render o teto em cada dia do intervalo,"
+    " numa coleta muito longa."
+)
 # Início e fim inclusivos; ``None`` é o limite aberto da busca original.
 _Janela = tuple[date | None, date | None]
 
@@ -56,6 +61,17 @@ class BuscaComTeto(Generic[_Pagina]):
             página não repete outra da mesma janela.
         parse: Transforma páginas em DataFrame, para o resultado parcial.
         sleep_time: Segundos de espera entre requisições.
+        contagem_para_no_teto: A contagem do portal para em ``teto``
+            (ComunicaCNJ), em vez de trazer o total inteiro. A janela com a
+            contagem no teto pode ter mais resultados e é dividida, e os avisos
+            dizem "pelo menos". Sem o total real, não há a conferência de que
+            as janelas somam no máximo o dobro da busca: ``data_do_item``
+            faz esse papel. O portal serve a última página parcial, e o
+            alcance é o próprio teto.
+        data_do_item: A data do filtro num resultado, ou ``None`` quando ele
+            não a traz. Com ela, o item da primeira página de uma janela
+            criada pela divisão que cai fora dela interrompe a coleta: o
+            portal ignorou o filtro de data.
     """
 
     tribunal: str
@@ -69,11 +85,32 @@ class BuscaComTeto(Generic[_Pagina]):
     chave: Callable[[Any], Hashable]
     parse: Callable[[list[_Pagina]], pd.DataFrame]
     sleep_time: float = 0.0
+    contagem_para_no_teto: bool = False
+    data_do_item: Callable[[Any], date | None] | None = None
+
+    def __post_init__(self) -> None:
+        """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
+        if self.contagem_para_no_teto and self.data_do_item is None:
+            raise TypeError("BuscaComTeto: contagem_para_no_teto exige data_do_item.")
 
     @property
     def alcance(self) -> int:
-        """Quantos resultados as páginas inteiras dentro do teto alcançam (9.990 com 30 por página)."""
+        """Quantos resultados as páginas inteiras dentro do teto alcançam (9.990 com 30 por página).
+
+        Com a contagem que para no teto, o portal serve a última página
+        parcial (ComunicaCNJ), e o alcance é o teto.
+        """
+        if self.contagem_para_no_teto:
+            return self.teto
         return self.teto - self.teto % self.por_pagina
+
+    def passa_do_alcance(self, total: int) -> bool:
+        """Se a janela de ``total`` resultados pode ter mais do que o portal entrega, e precisa ser dividida."""
+        return total >= self.teto if self.contagem_para_no_teto else total > self.alcance
+
+    def descrever(self, total: int) -> str:
+        """``total`` para os avisos: "pelo menos 10000" quando a contagem parou no teto."""
+        return f"pelo menos {total}" if self.contagem_para_no_teto and total >= self.teto else str(total)
 
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""
@@ -86,7 +123,8 @@ def baixar_dividindo_por_data(
     """Baixa todas as páginas de uma busca, dividindo-a por data quando ela passa do teto do portal.
 
     Para o portal que só entrega os ``busca.teto`` primeiros resultados e
-    informa o total inteiro em toda página (10.000 no TJBA e no TJRO). A
+    informa o total inteiro em toda página (10.000 no TJBA e no TJRO), ou que
+    para a contagem no teto (ComunicaCNJ, ``busca.contagem_para_no_teto``). A
     primeira página da busca, pedida com ``inicio`` e ``fim`` como vieram
     (``AAAA-MM-DD`` ou ``None``), diz o total. Se ele cabe no teto, as demais
     páginas saem como numa busca comum. Se não cabe, a janela de data é
@@ -121,7 +159,10 @@ def baixar_dividindo_por_data(
             ``resultado`` traz ``busca.parse`` das páginas baixadas e a
             mensagem diz o intervalo que falta.
         RespostaInesperadaDaDivisaoError: Como causa do ``ColetaParcialError``,
-            quando as janelas somam mais que o dobro do total da busca.
+            quando as janelas somam mais que o dobro do total da busca (salvo com
+            ``busca.contagem_para_no_teto``), ou quando, com
+            ``busca.data_do_item``, a primeira página de uma janela traz um
+            resultado de fora dela.
         PaginaInesperadaError: Quando a primeira página de uma janela não traz
             a contagem, ou nos casos de ``ConferenciaDePaginas.conferir``;
             depois de a busca ter sido dividida, como causa do
@@ -191,19 +232,22 @@ class _Coleta(Generic[_Pagina]):
                 etapa="contagem",
                 pagina=1,
             )
+        if self.dividiu:  # a busca de quem chamou não é conferida: só as janelas que a divisão criou
+            _conferir_datas(busca, janela, primeira)
         filhas = _janelas_filhas(busca, janela, total)
         if filhas and not self.dividiu:
             self.total_da_busca = total
+            quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_para_no_teto else ("cerca de", "")
             avisar(
-                f"{busca.tribunal}: a busca tem {total} resultados, e o portal só entrega os {busca.alcance} "
-                f"primeiros. Ela será dividida por {busca.rotulo} e baixada inteira, em cerca de "
-                f"{math.ceil(total / busca.por_pagina)} requisições. Para baixar só até o teto, passe "
+                f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal só entrega os "
+                f"{busca.alcance} primeiros. Ela será dividida por {busca.rotulo} e baixada inteira, em {quantas} "
+                f"{math.ceil(total / busca.por_pagina)} requisições.{sem_total} Para baixar só até o teto, passe "
                 "auto_chunk=False."
             )
         # A janela vazia de uma busca dividida não tem o que devolver; a busca vazia devolve a sua página.
         if not filhas and (total or not self.dividiu):
             self.soma_das_janelas += total
-            if self.dividiu and self.soma_das_janelas > 2 * self.total_da_busca:
+            if self.dividiu and not busca.contagem_para_no_teto and self.soma_das_janelas > 2 * self.total_da_busca:
                 raise RespostaInesperadaDaDivisaoError(
                     f"{busca.tribunal}: as janelas de {busca.rotulo} já somam {self.soma_das_janelas} resultados, "
                     f"mais que o dobro dos {self.total_da_busca} da busca. O portal não está aplicando o filtro "
@@ -230,6 +274,19 @@ def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, p
         conferencia.conferir(pagina, len(itens), chaves=(busca.chave(item) for item in itens))
 
 
+def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: _Janela, primeira: _Pagina) -> None:
+    """Levanta se um item da primeira página de uma janela fechada tem data fora dela (``busca.data_do_item``)."""
+    inicio, fim = janela
+    if busca.data_do_item is None or inicio is None or fim is None:
+        return
+    for item in busca.itens(primeira) or ():
+        if (data := busca.data_do_item(item)) is not None and not inicio <= data <= fim:
+            raise RespostaInesperadaDaDivisaoError(
+                f"{busca.tribunal}: a janela de {inicio} a {fim} trouxe um resultado de {data}. O portal não está "
+                f"aplicando o filtro de {busca.rotulo} como esperado, e a coleta foi interrompida."
+            )
+
+
 def _hoje() -> date:
     """A data de hoje no fuso da máquina, fim da janela quando a busca não tem data final."""
     return datetime.now().astimezone().date()
@@ -250,18 +307,20 @@ def _janelas_filhas(busca: BuscaComTeto, janela: _Janela, total: int) -> list[_J
     ao meio, sem dia em comum entre as metades. O dia único acima do alcance
     não tem filhas: avisa e é baixado.
     """
-    if total <= busca.alcance:
+    if not busca.passa_do_alcance(total):
         return []
-    inicio, fim = janela[0] or busca.piso, janela[1] or _hoje()
+    fim = janela[1] or _hoje()
+    # Só o fim pedido, antes do piso: a janela começa nele, em vez de inverter.
+    inicio = janela[0] or min(busca.piso, fim)
     if inicio < fim:
         meio = inicio + (fim - inicio) // 2
         return [(inicio, meio), (meio + timedelta(days=1), fim)]
     if None in janela:
         return [(inicio, fim)]
     avisar(
-        f"{busca.tribunal}: o dia {inicio} tem {total} resultados, e o portal só entrega os {busca.alcance} "
-        "primeiros de uma busca; os demais desse dia não foram baixados. Restrinja a busca por outro filtro "
-        "para alcançá-los."
+        f"{busca.tribunal}: o dia {inicio} tem {busca.descrever(total)} resultados, e o portal só entrega os "
+        f"{busca.alcance} primeiros de uma busca; os demais desse dia não foram baixados. Restrinja a busca por "
+        "outro filtro para alcançá-los."
     )
     return []
 
@@ -284,6 +343,7 @@ def _sem_repetidos(busca: BuscaComTeto[_Pagina], janelas: list[list[_Pagina]]) -
         listas = [itens for pagina in paginas if (itens := busca.itens(pagina)) is not None]
         for lista in listas:
             lista[:] = [item for item in lista if busca.chave(item) not in vistas]
-        vistas.update(busca.chave(item) for lista in listas for item in lista)
+        # Sem identificador (``None`` ou vazio) não há como saber se repete: o item fica, como na conferência.
+        vistas.update(chave for lista in listas for item in lista if (chave := busca.chave(item)) not in (None, ""))
         todas.extend(paginas)
     return todas

@@ -101,10 +101,15 @@ requested pages and stop silently at the end of the results.
 Portals that serve only the first results of a search (10,000 in TJBA, TJMT,
 TJPB, TJRO and Falcão) raise `ValueError` before any request when a requested
 page is beyond that cap. With `paginas=None`, the download stops at the cap with
-a `UserWarning`. ComunicaCNJ stops its count at 10,000 instead: the real total is
-unknown, and with `paginas=None`, or with a requested page past the last page of
-those 10,000 results, `listar_comunicacoes` downloads only the pages within them
-and emits a `UserWarning`.
+a `UserWarning`, except where `auto_chunk` splits the search by date (TJBA, TJRO
+and ComunicaCNJ, see "Result caps" below). ComunicaCNJ and Falcão also stop
+their count at 10,000, so a count of 10,000 does not tell the real total. When
+the count reaches it and the search is not split, both emit the same
+`UserWarning`, suggesting a split by date: with `paginas=None` and, in
+ComunicaCNJ, with a requested page past the last page of those 10,000 results.
+`listar_comunicacoes` downloads only the pages within them; when no requested
+page is within them, it requests page 1 just to read the count, because the API
+answers HTTP 500 to a direct jump past the cap.
 
 When a page fails (after the retries) and another requested page was already
 downloaded, the search stops and raises
@@ -474,12 +479,15 @@ semantics for `paginas` are ambiguous (each window? aggregated budget?)
 and the design prefers to fail explicitly. For short intervals where
 chunking is a no-op, `paginas` works as usual.
 
-### Result caps (TJBA, TJRO)
+### Result caps (TJBA, TJRO, ComunicaCNJ)
 
 The `cjsg` of TJBA and TJRO has a different limit: the portal reports the
-full total of a search but only serves its first 10,000 results. With
+full total of a search but only serves its first 10,000 results.
+ComunicaCNJ `listar_comunicacoes` stops its count at 10,000, so a window whose
+count reaches 10,000 may hold more and is split as well. With
 `paginas=None` and `auto_chunk=True` (default), a search above that cap is
-split by date (publication date in TJBA, judgment date in TJRO) and every
+split by date (publication date in TJBA, judgment date in TJRO, availability
+date in ComunicaCNJ) and every
 window is downloaded. The split follows the count the portal reports: a
 window above the cap is halved until each part fits, so no window size has
 to be guessed. A search that fits the cap is sent exactly as before.
@@ -495,8 +503,12 @@ What to expect from a split search:
   (relevance in TJRO) holds inside each window, not across them.
 - The first split emits a `UserWarning` with the total and the approximate
   number of requests, so a long collection does not start unnoticed.
-- A search without dates is split from 01/01/1990 (TJRO) or 01/02/1980
-  (TJBA) to today. Records without
+- In ComunicaCNJ the real total is unknown, so the first warning gives a
+  minimum number of requests, and a broad term (one with 10,000 or more
+  results per day) can take a very long collection. Pass `auto_chunk=False`
+  to keep the first 10,000 results.
+- A search without dates is split from 01/01/1990 (TJRO), 01/02/1980
+  (TJBA) or 01/01/2000 (ComunicaCNJ) to today. Records without
   the filter date, or dated outside that range, fall in no window: when the
   windows add up to less than the total the portal first reported, a
   `UserWarning` at the end gives both numbers.

@@ -31,6 +31,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
@@ -411,8 +412,8 @@ def test_cada_resposta_e_decodificada_uma_vez(mocker):
 
 
 @responses.activate
-def test_contagem_no_teto_com_todas_as_paginas_avisa(mocker):
-    """``count`` 10000 (sample real) é o teto da API: ``paginas=None`` avisa em vez de truncar em silêncio.
+def test_contagem_no_teto_sem_auto_chunk_avisa(mocker):
+    """``count`` 10000 (sample real) é o teto da API: ``auto_chunk=False`` avisa em vez de truncar em silêncio.
 
     A página 2 traz o corpo de erro (sample real) só para encerrar a coleta de
     1000 páginas logo no começo.
@@ -425,7 +426,64 @@ def test_contagem_no_teto_com_todas_as_paginas_avisa(mocker):
         pytest.warns(UserWarning, match=r"teto de 10000 resultados.*para na página 1000"),
         pytest.raises(ColetaParcialError),
     ):
-        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10)
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10, auto_chunk=False)
+
+
+def _add_janela(sample: str, inicio: str, fim: str) -> None:
+    _add_page(
+        f"listar_comunicacoes/{sample}",
+        pesquisa="resolucao",
+        pagina=1,
+        itens_por_pagina=100,
+        data_disponibilizacao_inicio=inicio,
+        data_disponibilizacao_fim=fim,
+    )
+
+
+@responses.activate
+def test_contagem_no_teto_divide_a_busca_por_data(mocker):
+    """Com ``paginas=None``, a contagem no teto (sample real) divide a busca ao meio por data de disponibilização.
+
+    Medido em 28/11/2026: as janelas de data dão o mesmo conjunto de
+    comunicações que a coleta em sequência além do teto. As datas das janelas
+    contêm as das comunicações de cada sample (2026-04-30 e 2024-06-03).
+    """
+    mocker.patch("time.sleep")
+    _add_janela("results_normal_page_01.json", "2024-06-03", "2026-04-30")
+    # A mais recente sai primeiro; a mais antiga traz a página única de 40 comunicações.
+    _add_janela("no_results.json", "2025-05-18", "2026-04-30")
+    _add_janela("single_page.json", "2024-06-03", "2025-05-17")
+
+    # Os samples não somam 10000: o aviso de soma menor que a contagem também sai.
+    with (
+        pytest.warns(UserWarning, match="ComunicaCNJ: a busca tem pelo menos 10000 resultados.*termo amplo"),
+        pytest.warns(UserWarning, match="janelas de data_disponibilizacao somaram 40"),
+    ):
+        df = jus.scraper("comunica_cnj").listar_comunicacoes(
+            pesquisa="resolucao", data_disponibilizacao_inicio="2024-06-03", data_disponibilizacao_fim="2026-04-30"
+        )
+
+    assert len(df) == 40
+    assert len(responses.calls) == 3
+
+
+@responses.activate
+def test_divisao_para_se_a_janela_traz_comunicacao_de_fora_dela(mocker):
+    """A API que ignorasse o filtro de data dividiria até cada dia, baixando o teto em todos."""
+    mocker.patch("time.sleep")
+    _add_janela("results_normal_page_01.json", "2024-06-03", "2024-06-04")
+    # A metade mais recente traz as mesmas comunicações, de 2026-04-30, fora dela.
+    _add_janela("results_normal_page_01.json", "2024-06-04", "2024-06-04")
+
+    with (
+        pytest.warns(UserWarning, match="pelo menos 10000"),
+        pytest.raises(RespostaInesperadaDaDivisaoError, match="trouxe um resultado de 2026-04-30"),
+    ):
+        jus.scraper("comunica_cnj").listar_comunicacoes(
+            pesquisa="resolucao", data_disponibilizacao_inicio="2024-06-03", data_disponibilizacao_fim="2024-06-04"
+        )
+
+    assert len(responses.calls) == 2
 
 
 @responses.activate
@@ -441,6 +499,28 @@ def test_pagina_pedida_alem_do_teto_avisa(mocker):
 
     assert len(df) == 10
     assert len(responses.calls) == 1
+
+
+@responses.activate
+@pytest.mark.parametrize("paginas", [[1001, 1002], range(1500, 1503)])
+def test_selecao_toda_alem_do_teto_le_a_contagem_na_pagina_1(mocker, caplog, paginas):
+    """O salto direto além dos 10000 resultados dá HTTP 500 (medido em 28/11/2026): só a 1 é requisitada.
+
+    Antes, a menor página pedida saía primeiro para ler o total, e a API
+    respondia 500 depois das tentativas.
+    """
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+
+    with (
+        caplog.at_level("WARNING", logger="juscraper.comunicacnj"),
+        pytest.warns(UserWarning, match=r"ComunicaCNJ: a contagem parou no teto de 10000 resultados"),
+    ):
+        df = jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", paginas=paginas, itens_por_pagina=10)
+
+    assert df.empty
+    assert len(responses.calls) == 1
+    assert "páginas" in caplog.text
 
 
 @responses.activate
