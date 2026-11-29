@@ -11,15 +11,16 @@ from bs4 import BeautifulSoup
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
     menor_pagina,
     mensagem_de_coleta_parcial,
     parse_page_number,
-    resolve_total_pages,
 )
 
 BASE_URL = "https://portal.tjpr.jus.br/jurisprudencia/"
@@ -226,8 +227,8 @@ def _total_de_registros(html: str | BeautifulSoup) -> int | None:
     )
 
 
-def extract_total_pages(html: str, pagina: int = 1) -> int:
-    """Extrai o total de páginas de uma página de resultados do TJPR, a ``pagina``.
+def _contagem(html: str, pagina: int = 1) -> Contagem:
+    """Extrai os totais de registros e de páginas de uma página de resultados do TJPR, a ``pagina``.
 
     O total sai da contagem "N registro(s) encontrado(s)" dividida por
     ``RESULTS_PER_PAGE``, e os links "Última Página" (ativos e desativados)
@@ -242,7 +243,7 @@ def extract_total_pages(html: str, pagina: int = 1) -> int:
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
     soup = BeautifulSoup(html, "html.parser")
-    return resolve_total_pages(
+    return contagem_pelos_resultados(
         _total_de_registros(soup),
         resultados_por_pagina=RESULTS_PER_PAGE,
         totais_links=_last_page_links(soup, pagina),
@@ -301,7 +302,7 @@ def cjsg_download(
     return baixar_paginas_pedidas(
         paginas,
         _fetch_page,
-        functools.partial(extract_total_pages, pagina=menor_pagina(paginas)),
+        functools.partial(_contagem, pagina=menor_pagina(paginas)),
         tribunal="TJPR",
         sleep_time=sleep_time,
         ler_parcial=ler_parcial,
@@ -309,7 +310,6 @@ def cjsg_download(
         n_itens=_n_linhas,
         chaves=_linhas,
         itens="linhas",
-        contar_resultados=_total_de_registros,
     )
 
 

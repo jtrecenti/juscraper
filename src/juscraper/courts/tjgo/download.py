@@ -7,12 +7,13 @@ import re
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
-    resolve_total_pages,
 )
 
 from .parse import cjsg_parse, ids_dos_arquivos, n_resultados
@@ -176,21 +177,20 @@ def cjsg_download(
         # busca bloqueada; por isso o aviso sai em toda busca vazia. Esse HTML
         # nao traz marcador proprio: a falta de resultados e o unico sinal.
         avisar(AVISO_TURNSTILE)
-        n_pags = 1
+        contagem = Contagem(n_pags=1, n_resultados=total)
     else:
-        n_pags = resolve_total_pages(
+        contagem = contagem_pelos_resultados(
             total, resultados_por_pagina=qtde_itens_pagina, tribunal="TJGO", n_linhas=n_linhas
         )
 
     return baixar_paginas_pedidas(
         paginas,
         lambda pagina: buscar_pagina(page=pagina),
-        lambda _primeira: n_pags,
+        contagem,
         tribunal="TJGO",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=first,
         n_itens=n_resultados,
         chaves=ids_dos_arquivos,
-        contar_resultados=lambda _primeira: total,
     )

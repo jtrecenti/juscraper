@@ -1,7 +1,7 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
 
 from ...schemas import BuscarEm
 from .parse import cjsg_parse_manager
@@ -98,18 +98,17 @@ def cjsg_download_manager(
         data: dict = resp.json()
         return data
 
-    def _n_pags(first: dict) -> int:
-        return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
 
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJRN",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

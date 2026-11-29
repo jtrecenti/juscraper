@@ -1,7 +1,7 @@
 """Casos de TJPI no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-from juscraper.courts.tjpi.download import _get_total_pages, cjsg_download_manager
+from juscraper.courts.tjpi.download import _contagem, cjsg_download_manager
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar
 
 CASOS = (
@@ -9,7 +9,7 @@ CASOS = (
         "sem a contagem \"Exibindo ... jurisprudência(s)\"",
         texto_do_sample("tjpi", "cjsg/results_normal_page_01.html"),
         trocar("Exibindo", "Mostrando"),
-        _get_total_pages,
+        _contagem,
     ),
     CasoDeConferencia(
         "página 2 sem jurisprudências",

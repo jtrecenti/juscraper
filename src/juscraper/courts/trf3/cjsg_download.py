@@ -33,6 +33,7 @@ from ...core.http import RequestFn
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
@@ -599,11 +600,12 @@ def cjsg_download_manager(
         return page.text
 
     # A página 1 é a resposta do POST, que abre a busca; ela vai ao laço comum
-    # em ``pagina_1`` e só entra no retorno se foi pedida.
+    # em ``pagina_1`` e só entra no retorno se foi pedida. Sem ``n_itens``, o
+    # laço não confere: a conferência da busca é a de ``buscar``.
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,
         buscar,
-        lambda _primeira: n_paginas,
+        Contagem(n_pags=n_paginas, n_resultados=total),
         tribunal="TRF3",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,

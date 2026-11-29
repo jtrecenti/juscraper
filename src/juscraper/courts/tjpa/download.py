@@ -6,7 +6,7 @@ import json
 import requests
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse_manager
 
@@ -136,9 +136,9 @@ def cjsg_download_manager(
         data: dict = resp.json()
         return data
 
-    def _n_pags(first: dict) -> int:
+    def _contagem(first: dict) -> Contagem:
         # ``totalElements`` já vem cortado no limite técnico de 10.000 do BFF.
-        return _RESPOSTA.n_pags(
+        return _RESPOSTA.contagem(
             first,
             resultados_por_pagina=kwargs.get("size", RESULTS_PER_PAGE),
             totais_links=paginas_declaradas_json(first, "data", "totalPages"),
@@ -150,12 +150,11 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJPA",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

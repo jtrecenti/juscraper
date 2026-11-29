@@ -101,7 +101,7 @@ def test_cjsg_single_page(mocker):
 
 @responses.activate
 def test_cjsg_paginas_none_descobre_via_html(mocker):
-    r"""``paginas=None`` exercises ``_get_total_pages`` against the HTML.
+    r"""``paginas=None`` exercises ``_contagem`` against the HTML.
 
     The ``single_page`` sample contains "9 documentos encontrados", which
     the regex ``(\d+)\s*documentos?\s*encontrados?`` resolves to 1 page

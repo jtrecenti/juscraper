@@ -2,7 +2,7 @@
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import Paginas, RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
 
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 
@@ -161,20 +161,19 @@ def cjsg_download_manager(
         resp = request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG)
         return exigir_resultados(resp.json())
 
-    def _n_pags(data: dict) -> int:
-        return _RESPOSTA.n_pags(data, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
+    def _contagem(data: dict) -> Contagem:
+        return _RESPOSTA.contagem(data, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
 
     # Vale para toda falha da página: rede depois das tentativas, corpo que não
     # é JSON e o erro do Solr.
     return baixar_paginas_pedidas(
         paginas,
         _fetch_page,
-        _n_pags,
+        _contagem,
         tribunal="TJRS",
         sleep_time=sleep_time,
         ler_parcial=cjsg_parse_manager,
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="ementas",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

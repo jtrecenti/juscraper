@@ -22,6 +22,7 @@ from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import tabela
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     RespostaJson,
@@ -203,25 +204,24 @@ class ComunicaCNJScraper(HTTPScraper):
             resp = self._request_with_retry("GET", BASE_URL, params=_params_para_pagina(pagina), perfil="listagem")
             return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
 
-        def _total_paginas(dados: object) -> int:
-            total_paginas = _RESPOSTA.n_pags(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
-            total = cast(int, _RESPOSTA.n_resultados(dados))  # sem a contagem, ``n_pags`` já levantou
+        def _contagem(dados: object) -> Contagem:
+            contagem = _RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
+            total = cast(int, contagem.n_resultados)  # sem a contagem, ``contagem`` já levantou
             if self.verbose:
-                logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, total_paginas)
-            _avisar_teto(inp.paginas_normalizadas, total, total_paginas)
-            return total_paginas
+                logger.info("ComunicaCNJ: %d resultados em %d paginas.", total, contagem.n_pags)
+            _avisar_teto(inp.paginas_normalizadas, total, contagem.n_pags)
+            return contagem
 
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
         respostas = baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,
-            _total_paginas,
+            _contagem,
             tribunal="ComunicaCNJ",
             ler_parcial=_comunicacoes,
             sleep_time=self.sleep_time,
             n_itens=_RESPOSTA.n_itens,
             chaves=_RESPOSTA.chaves,
-            contar_resultados=_RESPOSTA.n_resultados,
             itens="comunicações",
         )
         return _comunicacoes(respostas)

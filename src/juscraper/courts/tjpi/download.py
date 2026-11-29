@@ -7,10 +7,11 @@ from bs4 import BeautifulSoup
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
+    Contagem,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     extract_count_with_cascade,
     parse_page_number,
-    resolve_total_pages,
 )
 
 from .parse import cjsg_parse_manager
@@ -91,7 +92,7 @@ def _n_jurisprudencias(html: str) -> int | None:
     """Jurisprudências da página; ``None`` quando ela não traz a contagem nem o aviso de busca vazia.
 
     As regex da contagem e o marcador do aviso rodam no HTML bruto, como no
-    ``fallback_html`` de :func:`_get_total_pages`, sem parsear a página de novo.
+    ``fallback_html`` de :func:`_contagem`, sem parsear a página de novo.
     """
     if any(regex.search(html) for regex in _COUNT_PATTERNS):
         return html.count(_ITEM)
@@ -130,8 +131,8 @@ def _total_de_jurisprudencias(html: str | BeautifulSoup) -> int | None:
     )
 
 
-def _get_total_pages(html: str) -> int:
-    """Extrai o total de páginas de uma página de resultados.
+def _contagem(html: str) -> Contagem:
+    """Extrai os totais de jurisprudências e de páginas de uma página de resultados, num parse só.
 
     O total sai da contagem "de um total de N jurisprudência(s)" dividida por
     ``RESULTS_PER_PAGE``, e os links ``»`` da página são conferidos contra ele
@@ -143,7 +144,7 @@ def _get_total_pages(html: str) -> int:
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
     soup = BeautifulSoup(html, "html.parser")
-    return resolve_total_pages(
+    return contagem_pelos_resultados(
         _total_de_jurisprudencias(soup),
         resultados_por_pagina=RESULTS_PER_PAGE,
         totais_links=_last_page_links(soup),
@@ -177,7 +178,7 @@ def cjsg_download_manager(
     Raises:
         ValueError: Quando a menor página pedida (a 1, com ``paginas=None``)
             não permite fixar o total de páginas; os casos estão em
-            :func:`_get_total_pages`. O download para depois da primeira
+            :func:`_contagem`. O download para depois da primeira
             requisição, em vez de estimar.
         PaginaInesperadaError: Quando uma página dentro do total não traz a
             contagem, vem sem jurisprudência ou repete as de outra. Herda de
@@ -192,12 +193,11 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _get_total_pages,
+        _contagem,
         tribunal="TJPI",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         n_itens=_n_jurisprudencias,
         chaves=_ids_das_jurisprudencias,
         itens="jurisprudências",
-        contar_resultados=_total_de_jurisprudencias,
     )
