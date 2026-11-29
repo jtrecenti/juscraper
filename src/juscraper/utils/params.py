@@ -14,8 +14,8 @@ from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
 from ..core.parse_utils import juntar_tabelas
 
-# Foram para ``deprecacao``; reexportados (ver ``__all__``) para quem importa daqui.
-from .deprecacao import pop_deprecated_alias, resolve_deprecated_alias, warn_unsupported
+# Os três últimos foram para ``deprecacao``; ficam reexportados (ver ``__all__``) para quem importa daqui.
+from .deprecacao import avisar_alias_deprecado, pop_deprecated_alias, resolve_deprecated_alias, warn_unsupported
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -106,7 +106,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         TypeError: If no search term is provided at all.
     """
     deprecated_value = None
-    deprecated_name = None
+    deprecated_name = ""
 
     for name in ("query", "termo"):
         if name in kwargs:
@@ -125,10 +125,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         )
 
     if deprecated_value is not None:
-        avisar(
-            f"O parâmetro '{deprecated_name}' está deprecado. Use 'pesquisa' em vez disso.",
-            DeprecationWarning,
-        )
+        avisar_alias_deprecado(deprecated_name, "pesquisa")
         return str(deprecated_value)
 
     if pesquisa is not None:
@@ -180,10 +177,7 @@ def _materialize_normalized_dates(
             continue
         name, value = source_values[0]
         if name != canonical:
-            avisar(
-                f"O parâmetro '{name}' está deprecado. Use '{canonical}' em vez disso.",
-                DeprecationWarning,
-            )
+            avisar_alias_deprecado(name, canonical)
         result[canonical] = value
     return result
 

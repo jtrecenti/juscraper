@@ -15,8 +15,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from ..core.avisos import avisar
 
-V = TypeVar("V")
-_Valor = TypeVar("_Valor")  # Valor de ``kwargs`` devolvido por ``pop_deprecated_alias``/``resolve_deprecated_alias``.
+_Valor = TypeVar("_Valor")  # Valor do parâmetro deprecado, devolvido com o tipo de entrada.
 _Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
 
 _BOOL = TypeAdapter(bool)
@@ -25,11 +24,11 @@ _Valores = Mapping[Any, str] | Callable[[object], "str | None"]
 
 
 def warn_unsupported(param_name: str, tribunal: str) -> None:
-    """Emit a ``UserWarning`` for an unsupported parameter.
+    """Emite ``UserWarning`` avisando que o parâmetro não é suportado e será ignorado.
 
     Args:
-        param_name: Name of the parameter.
-        tribunal: Tribunal identifier (e.g. ``"TJDFT"``).
+        param_name: Nome do parâmetro.
+        tribunal: Sigla do tribunal (ex.: ``"TJDFT"``).
     """
     avisar(
         f"O parâmetro '{param_name}' não é suportado pelo {tribunal} e será ignorado.",
@@ -37,22 +36,24 @@ def warn_unsupported(param_name: str, tribunal: str) -> None:
     )
 
 
+def avisar_alias_deprecado(old: str, new: str) -> None:
+    """Emite o ``DeprecationWarning`` de alias de nome: ``old`` está deprecado, use ``new``."""
+    avisar(f"O parâmetro '{old}' está deprecado. Use '{new}' em vez disso.", DeprecationWarning)
+
+
 def _pop_alias(kwargs: dict[str, _Valor], old: str, new: str) -> _Valor:
     """Tira de ``kwargs`` o alias ``old``, que o chamador já sabe presente, e avisa que virou ``new``."""
     value = kwargs.pop(old)
-    avisar(
-        f"O parâmetro '{old}' está deprecado. Use '{new}' em vez disso.",
-        DeprecationWarning,
-    )
+    avisar_alias_deprecado(old, new)
     return value
 
 
 def pop_deprecated_alias(kwargs: dict[str, _Valor], old: str, new: str) -> _Valor | None:
-    """Pop ``old`` from ``kwargs``, emit ``DeprecationWarning``, return the value.
+    """Tira ``old`` de ``kwargs``, emite ``DeprecationWarning`` e devolve o valor.
 
-    Returns ``None`` when the alias is absent. Used by scraper clients to
-    accept legacy parameter names for one release cycle after a canonical
-    rename (refs #93 output/input name unification).
+    Devolve ``None`` quando o alias está ausente. Os raspadores a usam para
+    aceitar o nome antigo de um parâmetro por um ciclo de versões depois de
+    renomeá-lo para o canônico (refs #93, unificação de nomes de entrada e saída).
     """
     if old not in kwargs:
         return None
@@ -65,9 +66,9 @@ def resolve_deprecated_alias(
     new: str,
     current_value: _Canonico,
     *,
-    sentinel: object = None,  # pylint: disable=redefined-builtin
+    sentinel: object = None,  # pylint: disable=redefined-builtin  # ``sentinel`` é builtin no Python 3.15
 ) -> _Canonico | _Valor:
-    """Pop ``old`` alias from ``kwargs`` and merge with ``current_value``.
+    """Tira o alias ``old`` de ``kwargs`` e o combina com ``current_value``.
 
     Centraliza o padrão repetido em cada raspador que deprecou um
     parâmetro (refs #93): ``pop_deprecated_alias``, checagem de colisão e
@@ -95,7 +96,7 @@ def resolve_deprecated_alias(
     return _pop_alias(kwargs, old, new)
 
 
-def resolve_deprecated_value(valor: V, substitutos: Mapping[str, V], mensagem: str) -> V:
+def resolve_deprecated_value(valor: _Valor, substitutos: Mapping[str, _Valor], mensagem: str) -> _Valor:
     """Troca um valor deprecado de parametro pelo substituto, com ``DeprecationWarning``.
 
     Contraparte de ``resolve_deprecated_alias`` para valores: o nome do
