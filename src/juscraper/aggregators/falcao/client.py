@@ -40,11 +40,11 @@ from ...utils.pagination import (
     PaginaEsperada,
     Paginas,
     avisar_contagem_no_teto,
+    contagem_pelos_resultados,
     exigir_pagina,
     paginas_no_intervalo,
     paginas_unicas,
     recusar_alem_do_teto,
-    resolve_total_pages,
 )
 from ...utils.params import (
     coerce_brazilian_date,
@@ -723,16 +723,16 @@ class FalcaoScraper(HTTPScraper):
         """``quantidadeTotal`` e as páginas alcançáveis até o teto; a contagem ausente levanta.
 
         A contagem que falta ou não é inteiro vai como ``None`` para
-        :func:`resolve_total_pages`, que levanta ``PaginaInesperadaError``.
+        :func:`contagem_pelos_resultados`, que levanta ``PaginaInesperadaError``.
         """
-        total = parse_total(dados)
-        total_paginas = resolve_total_pages(
-            None if total is None else min(total, _MAX_RESULTADOS),
+        contagem = contagem_pelos_resultados(
+            parse_total(dados),
             resultados_por_pagina=tamanho_pagina,
             tribunal="Falcao",
             n_linhas=len(dados["documentos"]),
         )
-        return cast(int, total), total_paginas  # ``None`` já levantou em ``resolve_total_pages``
+        total = contagem.n_resultados
+        return total, FalcaoScraper._total_paginas(total, tamanho_pagina)
 
     @staticmethod
     def _total_paginas(total: int, tamanho_pagina: int) -> int:

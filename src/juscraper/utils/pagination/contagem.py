@@ -12,7 +12,7 @@ import math
 import re
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import Any, Generic, NamedTuple, TypeVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -278,7 +278,7 @@ class RespostaJson:
 
     def contagem(
         self, dados: object, *, resultados_por_pagina: int, tribunal: str, totais_links: Iterable[int] = ()
-    ) -> Contagem:
+    ) -> Contagem[int]:
         """Os totais da busca pela contagem, conferida com os itens da página (:func:`contagem_pelos_resultados`)."""
         return contagem_pelos_resultados(
             self.n_resultados(dados),
@@ -303,6 +303,18 @@ def _no_caminho(dados: object, caminho: tuple[str | int, ...]) -> object:
         except (KeyError, IndexError, TypeError):
             return _SEM_VALOR
     return valor
+
+
+def _exigir_contagem(n_resultados: int | None, tribunal: str) -> int:
+    """A contagem de resultados lida; ``None`` (a página não a traz) levanta ``PaginaInesperadaError``."""
+    if n_resultados is None:
+        raise PaginaInesperadaError(
+            f"{tribunal}: a página lida não traz a contagem de resultados; "
+            "o total de páginas não pode ser determinado sem estimar.",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    return n_resultados
 
 
 def resolve_total_pages(
@@ -338,13 +350,7 @@ def resolve_total_pages(
             quando ``n_linhas`` passa de ``n_resultados``. Herda de
             ``ValueError``, o erro levantado antes dela.
     """
-    if n_resultados is None:
-        raise PaginaInesperadaError(
-            f"{tribunal}: a página lida não traz a contagem de resultados; "
-            "o total de páginas não pode ser determinado sem estimar.",
-            tribunal=tribunal,
-            etapa="contagem",
-        )
+    n_resultados = _exigir_contagem(n_resultados, tribunal)
     if n_linhas is not None and n_linhas > n_resultados:
         raise PaginaInesperadaError(
             f"{tribunal}: a página lida traz {n_linhas} resultado(s), mas a contagem diz {n_resultados}; "
@@ -364,12 +370,18 @@ def resolve_total_pages(
     return total
 
 
+_N_co = TypeVar("_N_co", bound=int | None, covariant=True)
+
+
 @dataclass(frozen=True, kw_only=True, slots=True)
-class Contagem:
+class Contagem(Generic[_N_co]):
     """Os totais de uma busca, lidos na resposta da primeira requisição: o que :func:`baixar_paginas_pedidas` recebe.
 
     Os dois saem de uma leitura só da página; com o total de resultados, o de
-    páginas sai de :func:`contagem_pelos_resultados`.
+    páginas sai de :func:`contagem_pelos_resultados`, que devolve
+    ``Contagem[int]``: o mypy sabe que ``n_resultados`` não é ``None``, e quem
+    a usa não precisa de ``cast``. O parâmetro de tipo só existe para o mypy;
+    em tempo de execução, é a mesma classe.
 
     Attributes:
         n_pags: Total de páginas, que corta a seleção.
@@ -381,7 +393,7 @@ class Contagem:
     """
 
     n_pags: int
-    n_resultados: int | None
+    n_resultados: _N_co
 
 
 def contagem_pelos_resultados(
@@ -391,11 +403,12 @@ def contagem_pelos_resultados(
     tribunal: str,
     totais_links: Iterable[int] = (),
     n_linhas: int | None = None,
-) -> Contagem:
+) -> Contagem[int]:
     """A :class:`Contagem` pelo total de resultados: o de páginas sai de :func:`resolve_total_pages`.
 
     Os argumentos e os erros são os de :func:`resolve_total_pages`.
     """
+    n_resultados = _exigir_contagem(n_resultados, tribunal)
     n_pags = resolve_total_pages(
         n_resultados,
         resultados_por_pagina=resultados_por_pagina,

@@ -76,7 +76,7 @@ def _conferir_primeira(
 def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página fixa, teto, coleta parcial e conferência
     paginas: Paginas | None,
     buscar: Callable[[int], _Pagina],
-    contagem: Contagem | Callable[[_Pagina], Contagem],
+    contagem: Contagem[int | None] | Callable[[_Pagina], Contagem[int | None]],
     *,
     tribunal: str,
     ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
