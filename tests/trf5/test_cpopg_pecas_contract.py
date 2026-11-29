@@ -11,7 +11,8 @@ import pytest
 import responses
 
 import juscraper as jus
-from tests._helpers import load_sample, load_sample_bytes
+from juscraper.courts._trf.download import extract_documento_urls
+from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, url_enviada
 
 # O TRF5 serve o formulário e o detalhe em latin-1, com este cabeçalho; os
 # samples guardam os bytes crus.
@@ -31,7 +32,6 @@ DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
 
 
 def test_extract_documento_urls_finds_all_pecas_in_detail() -> None:
-    from juscraper.courts._trf.download import extract_documento_urls
 
     detail = load_sample_bytes("trf5", "cpopg/detail_normal.html").decode("latin-1")
     urls = extract_documento_urls(detail)
@@ -41,7 +41,6 @@ def test_extract_documento_urls_finds_all_pecas_in_detail() -> None:
 
 
 def test_extract_documento_urls_empty_when_no_pecas() -> None:
-    from juscraper.courts._trf.download import extract_documento_urls
 
     assert extract_documento_urls("<html><body>nada</body></html>") == []
 
@@ -74,7 +73,6 @@ def test_cpopg_with_download_pecas_writes_files_and_adds_column(tmp_path) -> Non
         body=load_sample_bytes("trf5", "cpopg/detail_normal.html"),
         content_type=HTML_LATIN1,
     )
-    from juscraper.courts._trf.download import extract_documento_urls
 
     n_pecas = len(
         extract_documento_urls(
@@ -104,8 +102,6 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
     Antes, o formulário era gravado como a peça; agora a peça vai para
     ``pecas_falhas`` com ``resposta_inesperada`` e o processo segue com o detalhe.
     """
-    from juscraper.courts._trf.download import extract_documento_urls
-
     detail = load_sample_bytes("trf5", "cpopg/detail_normal.html")
     responses.add(
         responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
@@ -149,7 +145,7 @@ def _pedidos() -> list[str]:
         ("GET", DOC_URL): "peca",
         ("GET", LOGIN_URL): "login",
     }
-    return [etapas[(str(c.request.method), str(c.request.url).split("?")[0])] for c in responses.calls]
+    return [etapas[(str(c.request.method), url_enviada(c.request).split("?")[0])] for c in responses.calls]
 
 
 def _formulario() -> None:
@@ -185,12 +181,6 @@ def _peca_redirecionada_ao_login() -> None:
     )
 
 
-def _ca_de(request_url: str) -> str:
-    from urllib.parse import parse_qs, urlparse
-
-    return parse_qs(urlparse(request_url).query)["ca"][0]
-
-
 @responses.activate
 def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tmp_path) -> None:
     """A peça redirecionada ao login renova a sessão, refaz busca e detalhe e é pedida com o ``ca`` novo.
@@ -199,8 +189,6 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tmp_path
     ``resposta_inesperada``, e só o CNJ seguinte renovava a sessão. A peça já
     baixada não é pedida de novo.
     """
-    from juscraper.courts._trf.download import extract_documento_urls
-
     detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
     (ca_1, id_1), (ca_2, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
     # O detalhe da sessão nova dá outro ``ca`` a cada peça.
@@ -227,15 +215,12 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tmp_path
         "peca", "login", "formulario",
         "formulario", "busca", "detalhe", "pagina", "peca",
     ]
-    pecas = [str(c.request.url) for c in responses.calls if str(c.request.url).startswith(DOC_URL)]
-    assert [_ca_de(u) for u in pecas] == [ca_1, ca_2, ca_novo]
+    assert [params_enviados(r)["ca"] for r in chamadas_para(DOC_URL)] == [ca_1, ca_2, ca_novo]
 
 
 @responses.activate
 def test_peca_com_sessao_expirada_de_novo_vai_para_pecas_falhas(tmp_path) -> None:
     """Se a sessão renovada também volta expirada, a peça vai para ``pecas_falhas``, e não há segunda renovação."""
-    from juscraper.courts._trf.download import extract_documento_urls
-
     detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
     (_, id_1), (_, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
     _formulario()

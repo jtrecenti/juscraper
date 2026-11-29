@@ -43,7 +43,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -209,9 +209,8 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
     """
     if isinstance(resposta, str):
         return _REDIRECIONA_AO_LOGIN_RE.search(resposta) is not None
-    return any(
-        urlparse(urljoin(r.url, r.headers.get("Location", ""))).path.endswith("/login.seam") for r in resposta.history
-    )
+    # Cada salto é uma resposta com a URL já resolvida; ``urlparse`` separa o ``;jsessionid=``.
+    return any(urlparse(r.url).path.endswith("/login.seam") for r in resposta.history)
 
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:

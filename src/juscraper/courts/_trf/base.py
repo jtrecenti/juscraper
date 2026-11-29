@@ -317,11 +317,8 @@ class TRFConsultaScraper(HTTPScraper):
         consulta pública sai com ``html`` ``None`` sem motivo. Uma peça que falha fora do
         bloqueio vai para a lista de peças que falharam, com o motivo, e as
         demais seguem. ``ImportError`` (extra ``juscraper[waf]`` ausente)
-        propaga.
-
-        Depois de ``max_renovacoes_falhas_seguidas`` renovações seguidas da
-        sessão que voltam expiradas, o lote também é encerrado, e os CNJs
-        seguintes saem ``resposta_inesperada`` sem novos pedidos.
+        propaga. O lote também é encerrado pelo teto de renovações da sessão
+        (:meth:`_sessao_recusada_sempre`).
         """
         self._renovacoes_falhas = 0
         return consultar_em_lote(
@@ -566,13 +563,8 @@ class TRFConsultaScraper(HTTPScraper):
         O motivo é ``bloqueio_anti_bot`` quando o download parou num bloqueio, e
         ``resposta_inesperada`` quando parou num erro ao gravar uma peça.
 
-        Os tokens ``ca`` das peças valem só na sessão que abriu o detalhe. Se
-        a sessão expira no meio das peças, o PJe redireciona a peça para o
-        login (:class:`~juscraper.courts._trf.download.SessaoExpiradaError`):
-        a sessão é renovada uma vez por processo, a busca e o detalhe são
-        refeitos, e a peça da vez e as seguintes são pedidas com os tokens
-        novos, achados pelo ``idProcessoDoc``. Se a renovação falhar, a peça
-        vai para ``pecas_falhas``, e as seguintes são pedidas como antes.
+        A sessão que expira no meio das peças é renovada uma vez por processo
+        (:meth:`_peca`).
         """
         proc_dir = Path(base_dir) / cnj
         paths: list[str] = []
@@ -635,4 +627,4 @@ class TRFConsultaScraper(HTTPScraper):
             logger.info("%s Renovando a sessão e refazendo o detalhe de %s para as peças que faltam.", exc, cnj)
             detalhe = self._em_sessao_renovada(lambda: self._fetch_one_na_sessao(cnj))
         sessao.tokens = {d: c for c, d in extract_documento_urls(detalhe or "")}
-        return fetch_documento(self, self.BASE_URL, sessao.tokens.get(doc_id, ca), doc_id)
+        return self._peca(cnj, ca, doc_id, sessao)

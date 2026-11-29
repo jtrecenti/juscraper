@@ -25,6 +25,7 @@ from juscraper.courts._trf.download import extract_documento_urls
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from tests._helpers import (
     assert_unknown_kwarg_raises,
+    chamadas_para,
     corpo_form_enviado,
     load_sample,
     load_sample_bytes,
@@ -507,4 +508,4 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tjpe, tm
     assert row["motivo_falha"] is None
     assert row["pecas_falhas"] == []
     assert [Path(p).name for p in row["pecas"]] == [f"{d}.html" for d in ids]
-    assert sum(url.startswith(LIST_URL) for url in urls_enviadas()) == 4  # 2 formulários e 2 buscas
+    assert len(chamadas_para(LIST_URL)) == 4  # 2 formulários e 2 buscas

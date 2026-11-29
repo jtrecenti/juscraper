@@ -122,7 +122,10 @@ def capturar_paginas_de_erro(detail_normal: str) -> dict[str, bytes]:
     payload = dict(parse_qsl(str(respostas[-1].request.body)))
     # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
     sem_sessao = TJPEConsultaPublicaScraper(sleep_time=0.5)
-    ((_, id_peca), *_) = extract_documento_urls(detail_normal)
+    pecas = extract_documento_urls(detail_normal)
+    if not pecas:
+        raise RuntimeError(f"[tjpe] {FOUND_CNJ}: o detalhe veio sem peças")
+    id_peca = pecas[0][1]
     return {
         "search_sessao_expirada.html": resposta_recusada(
             sem_sessao.session,

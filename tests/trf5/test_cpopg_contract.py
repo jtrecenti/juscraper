@@ -476,7 +476,7 @@ def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
 
 
 def _buscas(*samples: str) -> None:
-    """O formulário (em toda sessão) e as buscas, na ordem, cada uma com ``search_<sample>.html``."""
+    """O formulário (em toda sessão), o detalhe e as buscas, na ordem, cada uma com ``search_<sample>.html``."""
     responses.add(
         responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
     )

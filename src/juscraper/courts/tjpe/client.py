@@ -45,9 +45,8 @@ class TJPEScraper(HTTPScraper):
             sleep_time: Pausa entre requisições, em segundos.
             politica: Ajustes dos perfis HTTP ``cjsg`` e ``cpopg``.
             max_renovacoes_falhas_seguidas: No ``cpopg``, renovações seguidas
-                da sessão do PJe que voltam expiradas e encerram o lote; os
-                CNJs restantes saem ``resposta_inesperada``, sem nova
-                consulta. ``None`` não encerra. Ver
+                da sessão do PJe que voltam expiradas e encerram o lote
+                (default 2; ``None`` não encerra). Ver
                 :class:`juscraper.courts._trf.base.TRFConsultaScraper`.
 
         Raises:
