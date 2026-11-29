@@ -642,7 +642,9 @@ class DatajudScraper(HTTPScraper):
                 (status em ``.response.status_code``), ``RetryExhaustedError``
                 (429, 502 ou 503 em todas as tentativas, status em
                 ``.status_code``), ``requests.Timeout``, erro de conexão ou
-                ``requests.JSONDecodeError`` (resposta 200 que não é JSON).
+                ``InvalidJSONResponseError`` (resposta 200 que não é JSON, com
+                URL, status e o começo do corpo em ``.url``, ``.status_code`` e
+                ``.snippet``).
                 O 401 (chave inválida) interrompe a coleta no alias em que
                 ocorre: os aliases seguintes não são consultados, e a mensagem
                 os lista.

@@ -29,7 +29,7 @@ class TJPAScraper(HTTPScraper):
     BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=30),
+        "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
@@ -196,6 +196,9 @@ class TJPAScraper(HTTPScraper):
               (``query_scope`` por posição), com aviso
 
         Raises:
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``. Não é
+                subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Quando ``query_scope`` e ``buscar_em`` são passados juntos.

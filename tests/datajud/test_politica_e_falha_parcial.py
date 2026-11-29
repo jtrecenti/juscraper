@@ -449,6 +449,22 @@ def test_hit_sem_source_apos_pagina_valida_gera_erro_preservando_parcial():
 
 
 @responses.activate
+def test_source_que_nao_e_objeto_gera_erro_em_vez_de_coluna_0():
+    """Com ``mostrar_movs=True``, o texto do ``_source`` entrava no DataFrame como coluna ``0``, sem erro."""
+    pagina1 = _pagina(1, tamanho=1, total=1)
+    pagina1["hits"]["hits"][0]["_source"] = "não é objeto"
+    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    responses.add(responses.POST, URL_TJSP, json=pagina1, status=200)
+
+    with pytest.raises(ColetaParcialError) as exc_info:
+        scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10, mostrar_movs=True)
+
+    assert isinstance(exc_info.value.__cause__, TypeError)
+    assert "'_source'" in str(exc_info.value.__cause__)
+    assert exc_info.value.resultado.empty
+
+
+@responses.activate
 def test_erro_parcial_informa_alias_pagina_total_e_causa():
     scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
     responses.add(

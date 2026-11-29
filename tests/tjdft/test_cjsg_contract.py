@@ -10,6 +10,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts.tjdft.parse import cjsg_parse
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
 from tests._helpers import corpo_json_enviado, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
@@ -84,9 +85,11 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
     """Relator, órgão julgador e datas saem com os nomes dos demais tribunais.
 
     Decisões monocráticas (``base="decisoes"``) não trazem ``dataJulgamento``.
+    O ``cjsg_parse`` de ``parse.py`` devolve os registros com as datas ainda
+    no texto da API, o que permite comparar cada chave com o bruto.
     """
     registros = json.loads(load_sample("tjdft", f"cjsg/{sample}"))["registros"]
-    linhas = jus.scraper("tjdft").cjsg_parse(registros)
+    linhas = cjsg_parse(registros)
 
     assert len(linhas) == len(registros) > 0
     for bruto, linha in zip(registros, linhas, strict=True):
@@ -98,6 +101,29 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
         assert all(linha[col] for col in ("relator", "orgao_julgador", "data_publicacao")), linha["processo"]
         assert ("data_julgamento" in linha) == (bruto["base"] == "acordaos")
         OutputCJSGTJDFT.model_validate(linha)
+
+
+@pytest.mark.parametrize(
+    ("pesquisa", "sample"),
+    [
+        ("dano moral", "cjsg/results_normal_page_01.json"),
+        ("juscraper_probe_zero_hits_xyzqwe", "cjsg/no_results.json"),
+    ],
+)
+@responses.activate
+def test_cjsg_parse_devolve_o_dataframe_do_cjsg(mocker, pesquisa, sample):
+    """``cjsg_parse`` sobre o bruto de ``cjsg_download`` dá o mesmo DataFrame do ``cjsg``.
+
+    Com as datas já convertidas em ``date``, como nos demais tribunais.
+    """
+    mocker.patch("time.sleep")
+    _add_page(pesquisa, 1, sample)
+    scraper = jus.scraper("tjdft")
+
+    df = scraper.cjsg_parse(scraper.cjsg_download(pesquisa, paginas=1))
+
+    assert isinstance(df, pd.DataFrame)
+    pd.testing.assert_frame_equal(df, scraper.cjsg(pesquisa, paginas=1))
 
 
 @responses.activate
