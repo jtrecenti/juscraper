@@ -151,6 +151,9 @@ def extract_count_with_cascade(
         ``int`` extraido; ``0`` quando a cascata nao acha contagem e o
             ``aviso_vazio`` aparece; ``None`` nos demais casos.
     """
+    if isinstance(html, str) and not css_selectors and aviso_vazio is None:
+        # Só regex no HTML bruto: parsear a página (de quase 1 MB no TJSC) não serviria a nada.
+        return _extract_first([html] if fallback_html else [], regex_patterns)
     soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
     candidates = _collect_candidates(soup, html, css_selectors, fallback_html=fallback_html)
     value = _extract_first(candidates, regex_patterns)

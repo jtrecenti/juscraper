@@ -434,11 +434,6 @@ def _request_api_page(
         return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
 
 
-def _n_resultados(resposta: tuple[dict, int]) -> int:
-    """Os resultados de uma página já validada por ``_validate_response``."""
-    return len(resposta[0]["value"]["resultados"])
-
-
 def _resultados(resposta: tuple[dict, int]) -> tuple[int, list]:
     """Os resultados de uma página já validada por ``_validate_response`` e o ``id`` de cada um."""
     resultados = resposta[0]["value"]["resultados"]
@@ -527,7 +522,7 @@ def cjsg_download(
 
     def _contagem(resposta: tuple[dict, int]) -> Contagem:
         return contagem_pelos_resultados(
-            resposta[1], resultados_por_pagina=quantidade_por_pagina, tribunal="TJMT", n_linhas=_n_resultados(resposta)
+            resposta[1], resultados_por_pagina=quantidade_por_pagina, tribunal="TJMT", n_linhas=_resultados(resposta)[0]
         )
 
     # A API responde HTTP 500 além do teto; a página pedida além dele é

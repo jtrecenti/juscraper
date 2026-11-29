@@ -2,7 +2,12 @@
 import re
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import Contagem, baixar_paginas_pedidas, contagem_pelos_resultados
+from juscraper.utils.pagination import (
+    Contagem,
+    baixar_paginas_pedidas,
+    contagem_pelos_resultados,
+    extract_count_with_cascade,
+)
 
 from .parse import cjsg_parse_manager
 
@@ -83,8 +88,7 @@ def _contagem(html: str) -> Contagem:
     encontrados" e dá 1 página; sem a contagem (markup novo, página de erro),
     :func:`resolve_total_pages` levanta.
     """
-    achada = _CONTAGEM_RE.search(html)
-    n_documentos = None if achada is None else int(achada.group(1))
+    n_documentos = extract_count_with_cascade(html, regex_patterns=(_CONTAGEM_RE,), fallback_html=True)
     return contagem_pelos_resultados(n_documentos, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
 
 
