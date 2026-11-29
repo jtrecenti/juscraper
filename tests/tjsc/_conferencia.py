@@ -22,4 +22,11 @@ CASOS = (
             "dano moral", [1, 2], request_fn=responder(bytes_do_sample("tjsc", _PAGINA_1)(), pagina_2), sleep_time=0
         ),
     ),
+    # A página única com a contagem positiva e sem itens (resposta de erro, markup novo) não vira busca vazia.
+    CasoDeConferencia(
+        "página única com \"9 documentos encontrados\" e sem documentos",
+        bytes_do_sample("tjsc", "cjsg/single_page.html"),
+        trocar(b"resultadoItem", b"outroItem"),
+        lambda html: cjsg_download_manager("dano moral", None, request_fn=responder(html), sleep_time=0),
+    ),
 )

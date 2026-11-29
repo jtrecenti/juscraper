@@ -119,6 +119,17 @@ def _last_page_links(soup: BeautifulSoup) -> set[int]:
     return totais
 
 
+def _total_de_jurisprudencias(html: str | BeautifulSoup) -> int | None:
+    """A contagem "Exibindo ... jurisprudência(s)"; ``0`` no aviso de busca vazia e ``None`` sem os dois."""
+    return extract_count_with_cascade(
+        html,
+        css_selectors=_COUNT_SELECTORS,
+        regex_patterns=_COUNT_PATTERNS,
+        aviso_vazio=_AVISO_VAZIO,
+        fallback_html=True,
+    )
+
+
 def _get_total_pages(html: str) -> int:
     """Extrai o total de páginas de uma página de resultados.
 
@@ -132,15 +143,8 @@ def _get_total_pages(html: str) -> int:
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
     soup = BeautifulSoup(html, "html.parser")
-    n_resultados = extract_count_with_cascade(
-        soup,
-        css_selectors=_COUNT_SELECTORS,
-        regex_patterns=_COUNT_PATTERNS,
-        aviso_vazio=_AVISO_VAZIO,
-        fallback_html=True,
-    )
     return resolve_total_pages(
-        n_resultados,
+        _total_de_jurisprudencias(soup),
         resultados_por_pagina=RESULTS_PER_PAGE,
         totais_links=_last_page_links(soup),
         tribunal="TJPI",
@@ -195,4 +199,5 @@ def cjsg_download_manager(
         n_itens=_n_jurisprudencias,
         chaves=_ids_das_jurisprudencias,
         itens="jurisprudências",
+        contar_resultados=_total_de_jurisprudencias,
     )

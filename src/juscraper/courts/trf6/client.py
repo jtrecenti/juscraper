@@ -10,7 +10,6 @@ the session's ``PHPSESSID``.
 from __future__ import annotations
 
 import logging
-import numbers
 from typing import Any, NamedTuple
 
 import pandas as pd
@@ -19,7 +18,7 @@ from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.base import BaseScraper, recusar_argumentos_desconhecidos
+from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
@@ -53,20 +52,6 @@ class _Consulta(NamedTuple):
 
     html: str | None
     motivo: str | None
-
-
-def _exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
-    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
-
-    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
-    """
-    if aceita_none and valor is None:
-        return
-    esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
-    if isinstance(valor, bool) or not isinstance(valor, numbers.Integral):
-        raise TypeError(esperado)
-    if valor < 1:
-        raise ValueError(esperado)
 
 
 class TRF6Scraper(BaseScraper):
@@ -110,8 +95,8 @@ class TRF6Scraper(BaseScraper):
                 número positivo e finito nem um par deles; ``None`` não vale,
                 porque deixaria a consulta sem prazo.
         """
-        _exigir_inteiro_positivo("max_captcha_attempts", max_captcha_attempts)
-        _exigir_inteiro_positivo("max_captcha_esgotado_seguidos", max_captcha_esgotado_seguidos, aceita_none=True)
+        exigir_inteiro_positivo("max_captcha_attempts", max_captcha_attempts)
+        exigir_inteiro_positivo("max_captcha_esgotado_seguidos", max_captcha_esgotado_seguidos, aceita_none=True)
         if "politica" in kwargs:
             raise TypeError(
                 "TRF6Scraper não tem perfis HTTP e não aceita politica=; "

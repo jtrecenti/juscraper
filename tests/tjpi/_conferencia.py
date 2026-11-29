@@ -22,4 +22,11 @@ CASOS = (
             sleep_time=0,
         ),
     ),
+    # A página única com a contagem positiva e sem itens (resposta de erro, markup novo) não vira busca vazia.
+    CasoDeConferencia(
+        "página única com \"Exibindo 5 jurisprudência(s)\" e sem jurisprudências",
+        texto_do_sample("tjpi", "cjsg/single_page.html"),
+        trocar('data-controller="clipboard reveal"', 'data-controller="outro"'),
+        lambda html: cjsg_download_manager("dano moral", None, request_fn=responder(html), sleep_time=0),
+    ),
 )
