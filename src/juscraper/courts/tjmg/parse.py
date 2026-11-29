@@ -161,6 +161,13 @@ def _parse_block(block: str) -> dict:
     }
 
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "processo_interno", "tipo_ato", "relator", "data_julgamento",
+    "data_publicacao", "ementa", "proc_ano", "proc_numero",
+]
+
+
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
     """Transform raw TJMG HTML pages into a tidy DataFrame."""
     rows: list = []
@@ -170,6 +177,6 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
         levantar_se_muitos_resultados(html)
         levantar_se_sem_lista(html)
         rows.extend(_parse_block(block) for block in _split_blocks(html))
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame(rows, columns=_COLUNAS)
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
     return df

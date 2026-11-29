@@ -12,6 +12,7 @@ from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
+from ..core.parse_utils import juntar_tabelas
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -545,15 +546,14 @@ def run_chunked_search(
 ) -> pd.DataFrame:
     """Drive a search method across date windows and return a deduped DataFrame.
 
-    Single-window case (interval ≤ ``max_dias`` or open-ended): forwards to
-    ``fetch_window`` once and returns its result unchanged. No dedup, no
-    warning — auto-chunking is invisible when not needed.
+    Single-window case (interval ≤ ``max_dias`` or open-ended): forwards to ``fetch_window`` once and
+    returns its result unchanged. No dedup, no warning — auto-chunking is invisible when not needed.
 
     Multi-window case:
         * Rejects ``paginas != None`` (semantic ambiguity — see issue #130).
         * Calls ``fetch_window(win_inicio, win_fim)`` for each window.
         * Captura :class:`Exception` por janela (KeyboardInterrupt/SystemExit propagam) e segue.
-        * Concatena e deduplica por ``dedup_key`` se a coluna existir (``monocratica`` pode omiti-la).
+        * Junta as janelas com linhas (``juntar_tabelas``) e deduplica por ``dedup_key``, se houver a coluna.
         * Se alguma janela falhou, levanta :class:`ColetaParcialError` com esse resultado parcial;
           a janela que já levantou ``ColetaParcialError`` entra nele com o seu ``.resultado``.
 
@@ -621,7 +621,7 @@ def run_chunked_search(
             if isinstance(exc, ColetaParcialError):
                 frames.append(exc.resultado)
 
-    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=[dedup_key])
+    df = juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key]))
     if dedup_key in df.columns:
         df = df.drop_duplicates(subset=[dedup_key], keep="first").reset_index(drop=True)
     if falhas:

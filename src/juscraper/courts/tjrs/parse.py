@@ -65,6 +65,18 @@ def _relator(doc: dict) -> object:
     return clean_value(doc.get('nome_relator')) or clean_value(doc.get('relator_redator'))
 
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    'processo', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
+    'classe', 'assunto', 'tribunal', 'tipo_processo', 'url', 'ementa',
+    'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
+    'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
+    'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg', 'cod_redator',
+    'cod_tipo_documento', 'cod_tribunal', 'cod_assunto_cnj', 'cod_relator',
+    'cod_recurso', 'tipo_documento', 'dthr_criacao', '_version_',
+]
+
+
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """
     Extrai os dados relevantes dos resultados brutos retornados pelo TJRS.
@@ -131,16 +143,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 '_version_': clean_value(doc.get('_version_')),
             }
             resultados.append(resultado)
-    df = pd.DataFrame(resultados)
+    df = pd.DataFrame(resultados, columns=_COLUNAS)
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
     normalizar_colunas_texto(df, ["ementa", "ementa_text", "ementa_referencia"])
-    principais = [
-        'processo', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
-        'classe', 'assunto', 'tribunal', 'tipo_processo', 'url', 'ementa',
-        'documento_text'
-    ]
-    cols_principais = [c for c in principais if c in df.columns]
-    cols_nao_principais = [c for c in df.columns if c not in principais]
-    cols = cols_principais + cols_nao_principais
-    df = df[cols]
     return df
