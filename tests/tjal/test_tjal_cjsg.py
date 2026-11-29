@@ -1,39 +1,58 @@
-"""Integration tests for the TJAL CJSG scraper."""
+"""Integration tests for the TJAL CJSG scraper.
+
+As buscas que os testes só leem são feitas uma vez por módulo, nas fixtures:
+a página 1 de ``"direito"`` pelo ``cjsg`` e as páginas 1 e 2 pelo
+``cjsg_download``. Cada teste com filtro ou ``paginas`` próprio faz a sua.
+"""
 import pandas as pd
 import pytest
 
 import juscraper as jus
 
 
+@pytest.fixture(scope="module")
+def scraper():
+    return jus.scraper("tjal")
+
+
+@pytest.fixture(scope="module")
+def pagina_1(scraper):
+    """Primeira página de ``"direito"`` pelo ``cjsg``."""
+    return scraper.cjsg("direito", paginas=1)
+
+
+@pytest.fixture(scope="module")
+def brutos(scraper, tmp_path_factory):
+    """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download``."""
+    return scraper.cjsg_download("direito", paginas=range(1, 3), diretorio=str(tmp_path_factory.mktemp("tjal")))
+
+
+@pytest.fixture(scope="module")
+def paginas_1_e_2(scraper, brutos):
+    return scraper.cjsg_parse(brutos)
+
+
 @pytest.mark.integration
 class TestCJSGTJAL:
     """Tests for TJAL cjsg (jurisprudence)."""
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
-        self.scraper = jus.scraper("tjal")
-
-    def test_busca_simples(self):
+    def test_busca_simples(self, pagina_1):
         """Simple search returns results."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
+        assert isinstance(pagina_1, pd.DataFrame)
+        assert len(pagina_1) > 0
 
-    def test_colunas_esperadas(self):
+    def test_colunas_esperadas(self, pagina_1):
         """Result contains minimum expected columns."""
-        df = self.scraper.cjsg("direito", paginas=1)
         colunas_minimas = {"ementa", "processo"}
-        assert colunas_minimas.issubset(set(df.columns))
+        assert colunas_minimas.issubset(set(pagina_1.columns))
 
-    def test_paginacao(self):
+    def test_paginacao(self, pagina_1, paginas_1_e_2):
         """Pagination brings results from multiple pages."""
-        df = self.scraper.cjsg("dano moral", paginas=range(1, 3))
-        df_p1 = self.scraper.cjsg("dano moral", paginas=1)
-        assert len(df) > len(df_p1)
+        assert len(paginas_1_e_2) > len(pagina_1)
 
-    def test_filtro_data(self):
+    def test_filtro_data(self, scraper):
         """Date filter works."""
-        df = self.scraper.cjsg(
+        df = scraper.cjsg(
             "direito",
             data_julgamento_inicio="01/01/2024",
             data_julgamento_fim="30/06/2024",
@@ -42,17 +61,12 @@ class TestCJSGTJAL:
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
 
-    def test_download_e_parse(self, tmp_path):
+    def test_download_e_parse(self, paginas_1_e_2):
         """Download + parse produces same result as cjsg."""
-        pasta = self.scraper.cjsg_download(
-            "direito", paginas=1, diretorio=str(tmp_path)
-        )
-        df = self.scraper.cjsg_parse(pasta)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
+        assert isinstance(paginas_1_e_2, pd.DataFrame)
+        assert len(paginas_1_e_2) > 0
 
-    def test_paginas_int(self):
+    def test_paginas_int(self, scraper, paginas_1_e_2):
         """paginas=2 is equivalent to range(1, 3)."""
-        df_int = self.scraper.cjsg("direito", paginas=2)
-        df_range = self.scraper.cjsg("direito", paginas=range(1, 3))
-        assert len(df_int) == len(df_range)
+        df_int = scraper.cjsg("direito", paginas=2)
+        assert len(df_int) == len(paginas_1_e_2)
