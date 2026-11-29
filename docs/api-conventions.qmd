@@ -513,12 +513,14 @@ What to expect from a split search:
   `auto_chunk=False` to keep the first 10,000 results. Falcão blocks the IP
   for hours after a burst of requests: narrow the search before splitting a
   broad term.
-- In the windows of a split search, Falcão requests
-  `ordenacao="menos_recente"` when no `ordenacao` is given (page 1 of the
-  search, read in relevance order, is requested again), because its relevance order changes between calls and the pages of each
-  window are requested one by one (measured on 29/11/2026: the same page of
-  `menos_recente` came back identical in consecutive calls, including
-  documents filed on the same day). The split does not apply with
+- Without `ordenacao`, Falcão requests `ordenacao="menos_recente"` for a
+  collection of every page, split or not (except in `precedentes`, which has
+  no filing date and keeps the relevance order), because its relevance order changes
+  between calls and the pages are requested one by one (measured on
+  29/11/2026: the same page of `menos_recente` came back identical in
+  consecutive calls, including documents filed on the same day). Page 1 of
+  the search, which shows it reaches the cap, is the first page of the split
+  and is not requested again. The split does not apply with
   `checkpoint_dir`, whose resumable loop stops at the cap with a
   `UserWarning`, nor to the `precedentes` collection, which has no filing
   date.

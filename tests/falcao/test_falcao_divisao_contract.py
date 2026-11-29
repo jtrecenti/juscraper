@@ -91,10 +91,9 @@ def test_busca_no_teto_e_dividida_por_data_juntada_e_baixada_inteira(falcao):
     assert df["data_juntada"].iloc[0] == "03/01/2024"
     consultas = [_consulta(url) for url in urls_enviadas()]
     janelas = [(c["dataInicio"], c["dataFim"], int(c["page"]) + 1, c.get("ordenacao")) for c in consultas]
-    # A página 1 sai na relevância, como na busca abaixo do teto; no teto, as janelas pedem a ordem
-    # estável, a começar pela busca inteira, e a relevância não avisa.
+    # Sem ``ordenacao``, a busca e as janelas pedem a ordem estável, e a página 1 da busca,
+    # que diz que ela passa do teto, é a primeira da divisão: não é pedida de novo.
     assert janelas == [
-        (_INICIO, _FIM, 1, None),
         (_INICIO, _FIM, 1, "menos_recente"),
         ("2024-01-03", "2024-01-04", 1, "menos_recente"), ("2024-01-03", "2024-01-04", 2, "menos_recente"),
         ("2024-01-01", "2024-01-02", 1, "menos_recente"), ("2024-01-01", "2024-01-02", 2, "menos_recente"),
@@ -120,7 +119,7 @@ def test_busca_sem_data_divide_a_partir_do_piso(falcao, monkeypatch):
 
     assert len(df) == 5
     enviadas = [(c.get("dataInicio"), c.get("dataFim")) for c in map(_consulta, urls_enviadas())]
-    assert enviadas == [(None, None), (None, None), recente, antiga]
+    assert enviadas == [(None, None), recente, antiga]
 
 
 @responses.activate
@@ -149,15 +148,12 @@ def test_auto_chunk_false_para_no_teto_e_avisa(falcao):
 
 
 @responses.activate
-def test_busca_abaixo_do_teto_nao_divide_nem_muda_a_ordem(falcao):
+def test_busca_abaixo_do_teto_nao_divide(falcao):
     _registrar({(_INICIO, _FIM): 10})
-    # Só o aviso da relevância: o da divisão viraria falha (filterwarnings=error).
-    with pytest.warns(UserWarning, match=AVISO_DE_ORDEM):
-        df = falcao.listar_decisoes(
-            "dano moral", **_JANELA,
-        )
+    # filterwarnings=error: o aviso da divisão ou o da relevância viraria falha.
+    df = falcao.listar_decisoes("dano moral", **_JANELA)
     assert len(df) == 10
-    assert [_consulta(url).get("ordenacao") for url in urls_enviadas()] == [None, None]
+    assert [_consulta(url).get("ordenacao") for url in urls_enviadas()] == ["menos_recente", "menos_recente"]
 
 
 @responses.activate
@@ -195,20 +191,20 @@ def test_interrupcao_na_divisao_preserva_as_paginas_recebidas(falcao, temporario
     responder = _registrar(_metades())
     contagem = {"pedidas": 0}
 
-    def interromper_na_quinta(request):
+    def interromper_na_quarta(request):
         contagem["pedidas"] += 1
-        if contagem["pedidas"] == 5:
+        if contagem["pedidas"] == 4:
             raise KeyboardInterrupt
         return responder(request)
 
     responses.reset()
-    responses.add_callback(responses.GET, SEARCH_URL, callback=interromper_na_quinta)
+    responses.add_callback(responses.GET, SEARCH_URL, callback=interromper_na_quarta)
     with pytest.warns(UserWarning, match="dividida por data_juntada"), pytest.raises(KeyboardInterrupt) as captura:
         falcao.listar_decisoes(
             "dano moral", **_JANELA,
         )
 
-    # A busca inteira e as duas páginas da janela mais recente; a página 1 da relevância saiu.
+    # A página 1 da busca inteira e as duas da janela mais recente.
     pasta, = {arquivo.parent for arquivo in temporarios.rglob("*.json")}
     assert len(list(pasta.glob("*.json"))) == 3
     assert any("preservadas" in nota for nota in captura.value.__notes__)

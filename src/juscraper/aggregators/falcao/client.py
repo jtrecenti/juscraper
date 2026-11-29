@@ -83,6 +83,9 @@ _MAX_RESULTADOS = 10000
 
 _FORMATO_BACKEND = "%Y-%m-%d"
 
+# Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.
+_ORDEM_DE_COLETA = "menos_recente"
+
 _PESQUISA = PaginaEsperada(
     "Falcao",
     "pesquisa",
@@ -150,17 +153,22 @@ class FalcaoScraper(HTTPScraper):
         cota diária do backend, por exemplo) requisitando só as páginas que
         faltam. O DataFrame traz todas as páginas presentes no checkpoint.
 
-        A ordem padrão (``mais_relevante``) varia entre chamadas da mesma
-        busca (medido em 16/11/2026: três versões da mesma página em três
-        minutos), e páginas requisitadas em momentos diferentes podem
-        repetir ou omitir documentos: nessa ordem, a coleta de mais de uma
-        página, ou com ``checkpoint_dir``, emite ``UserWarning``. Para
-        várias páginas ou vários dias, use ``ordenacao="menos_recente"``
-        com ``data_juntada_fim`` fechado no passado, combinação que devolveu
-        a mesma página em três chamadas. ``mais_recente`` não foi medida;
-        nela, cada documento novo desloca as páginas seguintes. A busca
-        dividida por data (``auto_chunk``, abaixo) já pede
-        ``menos_recente`` quando ``ordenacao`` não é informada.
+        A ordem de relevância do backend (``mais_relevante``) varia entre
+        chamadas da mesma busca (medido em 16/11/2026: três versões da mesma
+        página em três minutos), e páginas requisitadas em momentos
+        diferentes podem repetir ou omitir documentos. Por isso, sem
+        ``ordenacao``, a coleta de todas as páginas (``paginas=None``) e a
+        coleta com ``checkpoint_dir`` usam ``menos_recente``, em que
+        documento novo entra no fim e não desloca as páginas já lidas, e cuja
+        página veio igual em chamadas seguidas (medido em 29/11/2026,
+        inclusive com documentos juntados no mesmo dia). A exceção é a
+        coleção ``precedentes``, que não tem data de juntada e segue na
+        relevância. Com ``paginas`` explícitas e sem ``checkpoint_dir``,
+        vale a relevância. Nela, a coleta de mais de uma página emite
+        ``UserWarning``, e a coleta com ``checkpoint_dir`` e
+        ``ordenacao="mais_relevante"`` (ou em ``precedentes``) também.
+        ``mais_recente`` não foi medida; nela, cada documento novo desloca
+        as páginas seguintes.
 
         Limites do checkpoint:
 
@@ -216,8 +224,11 @@ class FalcaoScraper(HTTPScraper):
                 * ``prioridade`` (str | list[str] | None): Backend: ``prioridade``.
                 * ``tem_ementa`` (bool | None): Restringe a documentos com/sem ementa.
                 * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas.
-                * ``ordenacao`` (str | None): ``mais_relevante`` (default do backend),
-                  ``mais_recente`` ou ``menos_recente``.
+                * ``ordenacao`` (str | None): ``mais_relevante``, ``mais_recente``
+                  ou ``menos_recente``. Sem ela, vale ``menos_recente`` na
+                  coleta de todas as páginas (``paginas=None``) e com
+                  ``checkpoint_dir``, salvo em ``precedentes``, e a
+                  relevância do backend nos demais casos.
                 * ``data_juntada_inicio`` / ``data_juntada_fim`` (str | date | None):
                   Intervalo de data de juntada. Aceita ``DD/MM/AAAA``,
                   ``AAAA-MM-DD`` ou ``date``; convertido para ISO antes do
@@ -240,11 +251,7 @@ class FalcaoScraper(HTTPScraper):
                   e todas são baixadas, da mais recente para a mais antiga;
                   a busca sem data começa em 01/01/1900, o mesmo início que
                   ela envia só com ``data_juntada_fim``. Sem ``ordenacao``,
-                  as janelas pedem ``menos_recente`` (a página 1 da busca,
-                  lida na relevância, é pedida de novo), cuja página veio igual em
-                  chamadas seguidas (medido em 29/11/2026, inclusive com
-                  documentos do mesmo dia), e não a relevância, que muda
-                  entre chamadas. Como a contagem não diz o total real, a
+                  as janelas, como a busca, pedem ``menos_recente``. Como a contagem não diz o total real, a
                   primeira divisão emite ``UserWarning`` com o mínimo de
                   requisições; lembre do bloqueio de horas do backend antes
                   de coletar um termo amplo. O dia que sozinho fica no teto
@@ -386,8 +393,8 @@ class FalcaoScraper(HTTPScraper):
             ValueError: Quando ``diretorio`` e ``checkpoint_dir`` vêm juntos.
 
         Avisos:
-            ``UserWarning``: na ordem padrão (``mais_relevante``), que
-            varia entre chamadas, ao coletar mais de uma página ou com
+            ``UserWarning``: na ordem de relevância (``mais_relevante``),
+            que varia entre chamadas, ao coletar mais de uma página ou com
             ``checkpoint_dir``; veja :meth:`listar_decisoes`.
 
         See Also:
@@ -526,24 +533,27 @@ class FalcaoScraper(HTTPScraper):
     def _coletar_dividindo(self, inp: InputListarDecisoesFalcao, destino: Path) -> None:
         """Baixa em ``destino`` a busca cuja contagem chegou ao teto, dividida por data de juntada.
 
-        Sem ``ordenacao``, pede ``menos_recente``: as páginas de cada janela saem
-        uma a uma, e a relevância muda entre chamadas; em ``menos_recente``, o
-        documento novo entra no fim e não desloca as páginas já lidas. A página 1
-        da busca, lida na relevância, é pedida de novo nessa ordem. Cada página
-        recebida vai logo para ``destino``, como no laço comum: a interrupção não
-        perde a cota gasta. Ao fim, ou no ``ColetaParcialError``, as páginas são
-        regravadas sem os documentos repetidos entre janelas.
+        A página 1 da busca, já gravada por ``_coletar`` na mesma ordem, é a
+        primeira que a divisão pede: sai do disco, sem nova requisição. Cada
+        página recebida vai logo para ``destino``, como no laço comum: a
+        interrupção não perde a cota gasta. Ao fim, ou no
+        ``ColetaParcialError``, as páginas são regravadas sem os documentos
+        repetidos entre janelas.
         """
-        if inp.ordenacao is None:
-            inp = inp.model_copy(update={"ordenacao": "menos_recente"})
         self._avisar_ordem_instavel(inp)
-        _apagar_paginas(destino, inp.colecao)  # a página 1 da relevância
+        arquivo_inicial = destino / f"{inp.colecao}_0001.json"
+        reaproveitada: dict | None = json.loads(arquivo_inicial.read_text(encoding="utf-8"))
+        arquivo_inicial.unlink()
         recebidas = 0
 
         def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
-            nonlocal recebidas
-            janela = inp.model_copy(update={"data_juntada_inicio": inicio, "data_juntada_fim": fim})
-            dados = self._buscar_pagina(janela, pagina)
+            nonlocal recebidas, reaproveitada
+            if reaproveitada is not None:
+                # A divisão começa pela página 1 da busca como veio: ``inicio`` e ``fim`` de ``inp``.
+                dados, reaproveitada = reaproveitada, None
+            else:
+                janela = inp.model_copy(update={"data_juntada_inicio": inicio, "data_juntada_fim": fim})
+                dados = self._buscar_pagina(janela, pagina)
             recebidas += 1
             # Seis dígitos mantêm a ordem dos nomes na ordem de chegada; ``_gravar_paginas`` os troca no fim.
             _checkpoint.gravar_json(destino / f"{inp.colecao}_{recebidas:06d}.json", dados)
@@ -687,6 +697,11 @@ class FalcaoScraper(HTTPScraper):
                 f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
                 "o início que a busca envia quando só o limite superior é informado."
             )
+        # A coleta integral e a retomável não usam a relevância, que varia (ver ``listar_decisoes``).
+        # ``precedentes`` não tem data de juntada, e a ordem por data não foi medida nela.
+        integral_ou_retomavel = inp.paginas_normalizadas is None or inp.checkpoint_dir is not None
+        if inp.ordenacao is None and inp.colecao != "precedentes" and integral_ou_retomavel:
+            inp = inp.model_copy(update={"ordenacao": _ORDEM_DE_COLETA})
         return inp
 
     def _avisar_ordem_entre_paginas(
@@ -702,10 +717,10 @@ class FalcaoScraper(HTTPScraper):
 
     @staticmethod
     def _avisar_ordem_instavel(inp: InputListarDecisoesFalcao) -> None:
-        """Avisa, na ordem padrão, que a coleta junta páginas de uma ordem que varia (ver :meth:`listar_decisoes`)."""
+        """Avisa, na ordem de relevância, que a coleta junta páginas de ordem instável (ver :meth:`listar_decisoes`)."""
         if inp.ordenacao in (None, "mais_relevante"):
             avisar(
-                "A ordem padrão do Falcao (mais_relevante) varia entre chamadas da mesma busca: "
+                "A ordem de relevância do Falcao (mais_relevante) varia entre chamadas da mesma busca: "
                 "páginas requisitadas em momentos diferentes podem repetir ou omitir "
                 "documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com "
                 "data_juntada_fim fechado no passado, ou confira duplicatas no resultado.",
