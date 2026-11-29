@@ -34,11 +34,10 @@ def paginas_1_e_2(scraper: TJMTScraper, brutos) -> pd.DataFrame:
 
 @pytest.mark.integration
 def test_cjsg_basic_dataframe(pagina_1):
-    df = pagina_1
-    assert isinstance(df, pd.DataFrame)
-    assert not df.empty
-    assert {"ementa", "processo", "relator"}.issubset(set(df.columns))
-    assert df["ementa"].notnull().all()
+    assert isinstance(pagina_1, pd.DataFrame)
+    assert not pagina_1.empty
+    assert {"ementa", "processo", "relator"}.issubset(set(pagina_1.columns))
+    assert pagina_1["ementa"].notnull().all()
 
 
 @pytest.mark.integration

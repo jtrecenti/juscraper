@@ -23,13 +23,9 @@ def pagina_1(scraper: TJALScraper) -> pd.DataFrame:
 
 
 @pytest.fixture(scope="module")
-def brutos(scraper: TJALScraper, tmp_path_factory):
-    """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download``."""
-    return scraper.cjsg_download("direito", paginas=range(1, 3), diretorio=str(tmp_path_factory.mktemp("tjal")))
-
-
-@pytest.fixture(scope="module")
-def paginas_1_e_2(scraper: TJALScraper, brutos) -> pd.DataFrame:
+def paginas_1_e_2(scraper: TJALScraper, tmp_path_factory) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download`` + ``cjsg_parse``."""
+    brutos = scraper.cjsg_download("direito", paginas=range(1, 3), diretorio=str(tmp_path_factory.mktemp("tjal")))
     return scraper.cjsg_parse(brutos)
 
 
@@ -63,7 +59,7 @@ class TestCJSGTJAL:
         assert len(df) > 0
 
     def test_download_e_parse(self, paginas_1_e_2):
-        """Download + parse produces same result as cjsg."""
+        """cjsg_download + cjsg_parse returns a DataFrame with results."""
         assert isinstance(paginas_1_e_2, pd.DataFrame)
         assert len(paginas_1_e_2) > 0
 
