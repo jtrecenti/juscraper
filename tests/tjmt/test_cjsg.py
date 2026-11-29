@@ -1,58 +1,74 @@
+"""Integração do ``cjsg`` do TJMT.
+
+As buscas que os testes só leem são feitas uma vez por módulo, nas fixtures:
+a página 1 de ``"direito"`` pelo ``cjsg`` e as páginas 1 e 2 pelo
+``cjsg_download``. Cada teste com filtro ou ``paginas`` próprio faz a sua.
+"""
 import pandas as pd
 import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
 
 
-@pytest.mark.integration
-def test_cjsg_basic_dataframe():
-    scraper = TJMTScraper()
-    df = scraper.cjsg("direito", paginas=1)
-    assert isinstance(df, pd.DataFrame)
-    assert not df.empty
-    assert {"ementa", "processo", "relator"}.issubset(set(df.columns))
-    assert df["ementa"].notnull().all()
+@pytest.fixture(scope="module")
+def scraper() -> TJMTScraper:
+    return TJMTScraper()
+
+
+@pytest.fixture(scope="module")
+def pagina_1(scraper: TJMTScraper) -> pd.DataFrame:
+    """Primeira página de ``"direito"`` pelo ``cjsg``."""
+    return scraper.cjsg("direito", paginas=1)
+
+
+@pytest.fixture(scope="module")
+def brutos(scraper: TJMTScraper):
+    """Páginas 1 e 2 de ``"direito"`` pelo ``cjsg_download``."""
+    return scraper.cjsg_download("direito", paginas=range(1, 3))
+
+
+@pytest.fixture(scope="module")
+def paginas_1_e_2(scraper: TJMTScraper, brutos) -> pd.DataFrame:
+    return scraper.cjsg_parse(brutos)
 
 
 @pytest.mark.integration
-def test_cjsg_colunas_esperadas():
-    scraper = TJMTScraper()
-    df = scraper.cjsg("direito", paginas=1)
+def test_cjsg_basic_dataframe(pagina_1):
+    assert isinstance(pagina_1, pd.DataFrame)
+    assert not pagina_1.empty
+    assert {"ementa", "processo", "relator"}.issubset(set(pagina_1.columns))
+    assert pagina_1["ementa"].notnull().all()
+
+
+@pytest.mark.integration
+def test_cjsg_colunas_esperadas(pagina_1):
     colunas_minimas = {
         "id", "tipo", "ementa", "processo", "classe",
         "assunto", "relator", "orgao_julgador",
         "data_julgamento", "data_publicacao", "uuid",
     }
-    assert colunas_minimas.issubset(set(df.columns))
-    assert df["uuid"].notna().all()
+    assert colunas_minimas.issubset(set(pagina_1.columns))
+    assert pagina_1["uuid"].notna().all()
 
 
 @pytest.mark.integration
-def test_cjsg_paginacao():
-    scraper = TJMTScraper()
-    df_1 = scraper.cjsg("dano moral", paginas=1)
-    df_2 = scraper.cjsg("dano moral", paginas=range(1, 3))
-    assert len(df_2) > len(df_1)
+def test_cjsg_paginacao(pagina_1, paginas_1_e_2):
+    assert len(paginas_1_e_2) > len(pagina_1)
 
 
 @pytest.mark.integration
-def test_cjsg_paginas_int():
-    scraper = TJMTScraper()
+def test_cjsg_paginas_int(scraper: TJMTScraper, paginas_1_e_2):
     df_int = scraper.cjsg("direito", paginas=2)
-    df_range = scraper.cjsg("direito", paginas=range(1, 3))
-    assert len(df_int) == len(df_range)
+    assert len(df_int) == len(paginas_1_e_2)
 
 
 @pytest.mark.integration
-def test_cjsg_download_e_parse():
-    scraper = TJMTScraper()
-    brutos = scraper.cjsg_download("direito", paginas=1)
+def test_cjsg_download_e_parse(brutos, paginas_1_e_2):
     assert isinstance(brutos, list)
     assert len(brutos) > 0
-    df = scraper.cjsg_parse(brutos)
-    assert isinstance(df, pd.DataFrame)
-    assert len(df) > 0
-    assert "ementa" in df.columns
+    assert isinstance(paginas_1_e_2, pd.DataFrame)
+    assert len(paginas_1_e_2) > 0
+    assert "ementa" in paginas_1_e_2.columns
 
 
 @pytest.mark.integration
