@@ -314,7 +314,7 @@ def capture_cjsg_samples(
     Defaults are hand-picked to yield ≤20 hits across the five eSAJ courts
     in scope (TJAC/TJAL/TJAM/TJCE/TJMS). Override per-script if a layout
     refresh breaks the default. TJSP passes ``body_builder=make_tjsp_cjsg_body``
-    and ``headers=TJSP_CHROME_HEADERS`` because its scraper sends a different
+    and its Chrome-UA ``headers`` (see ``tjsp.py``) because its scraper sends a different
     body/UA.
     """
     dest = samples_dir_for(tribunal, "cjsg")
