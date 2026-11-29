@@ -8,14 +8,13 @@ from collections.abc import Callable, Iterator
 from datetime import date
 from urllib.parse import urljoin, urlparse
 
-import pandas as pd
 import requests
 
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
-from juscraper.utils.pagination import recusar_alem_do_teto
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, coerce_brazilian_date
 
 from .parse import cjsg_tabela
@@ -38,6 +37,11 @@ MAX_RESULTS = 10_000
 # decisões monocráticas sem data de publicação (2.620 sem termo) vêm com
 # ``dataPublicacao`` 0001-01-01 e não caem em janela nenhuma.
 PISO_DATA_PUBLICACAO = OPEN_ENDED_DATE_FLOOR_DATE
+# Onde a resposta traz os resultados e o id de cada um, e a contagem, que muda com o tipo de consulta.
+_RESPOSTAS = {
+    tipo: RespostaJson(("value", contagem), ("value", "resultados"), "id")
+    for tipo, contagem in (("Acordao", "countAcordaoDocumento"), ("DecisaoMonocratica", "countDecisaoMonocratica"))
+}
 
 
 class TJMTConfigError(ValueError):
@@ -226,22 +230,20 @@ def _build_params(
     return params
 
 
-def _validate_response(data: object, tipo_consulta: str) -> tuple[dict, int]:
-    """Valida o envelope da API e retorna a página e sua contagem específica."""
+def _validate_response(data: object, tipo_consulta: str) -> dict:
+    """Valida o envelope da API e a lista e a contagem nos caminhos de :data:`_RESPOSTAS`, e retorna a página."""
     if not isinstance(data, dict):
         raise TJMTResponseError("Resposta da API do TJMT não é um objeto JSON.")
     if data.get("success") is not True:
         raise TJMTResponseError("API de jurisprudência do TJMT retornou erro.")
     if data.get("errorMessage") is not None:
         raise TJMTResponseError("API de jurisprudência do TJMT retornou uma mensagem de erro.")
-    value = data.get("value")
-    if not isinstance(value, dict) or not isinstance(value.get("resultados"), list):
+    resposta = _RESPOSTAS[tipo_consulta]
+    if resposta.lista(data) is None:
         raise TJMTResponseError("Resposta da API do TJMT não contém value.resultados válido.")
-    count_key = "countAcordaoDocumento" if tipo_consulta == "Acordao" else "countDecisaoMonocratica"
-    count = value.get(count_key)
-    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
-        raise TJMTResponseError(f"Resposta da API do TJMT não contém {count_key} válido.")
-    return data, count
+    if resposta.n_resultados(data) is None:
+        raise TJMTResponseError(f"Resposta da API do TJMT não contém {resposta.total[-1]} válido.")
+    return data
 
 
 def _normalize_text_filter(value: str | int | None, name: str) -> str | None:
@@ -527,7 +529,7 @@ def cjsg_download(
     api_url = cfg["api_url"]
     _apply_api_config(session, cfg)
 
-    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> tuple[dict, int]:
+    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
         """A página 1-based da consulta; a API conta as páginas a partir de 0."""
         params = _build_params(
             pesquisa=pesquisa,
@@ -549,25 +551,15 @@ def cjsg_download(
             raise TJMTResponseError("Resposta da API do TJMT não contém JSON válido.") from exc
         return _validate_response(data, tipo_consulta)
 
-    def _tabela(baixadas: list[tuple]) -> pd.DataFrame:
-        return cjsg_tabela(_corpos(baixadas), tipo_consulta)
-
-    busca: BuscaComTeto[tuple[dict, int]] = BuscaComTeto(
+    busca: BuscaComTeto[dict] = BuscaComTeto(
         tribunal="TJMT",
         rotulo="data_publicacao",
         teto=MAX_RESULTS,
         por_pagina=quantidade_por_pagina,
         piso=PISO_DATA_PUBLICACAO,
         buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
-        contar_resultados=lambda resposta: resposta[1],
-        itens=lambda resposta: resposta[0]["value"]["resultados"],  # ``_validate_response`` já exigiu a lista
-        chave=lambda item: item.get("id"),
-        parse=_tabela,
+        **leitores_json(_RESPOSTAS[tipo_consulta]),
+        parse=lambda baixadas: cjsg_tabela(baixadas, tipo_consulta),
         sleep_time=sleep_time,
     )
-    return _corpos(baixar_com_teto(busca, paginas, data_publicacao_inicio, data_publicacao_fim, auto_chunk=auto_chunk))
-
-
-def _corpos(pages: list[tuple]) -> list:
-    """O corpo de cada resposta ``(corpo, _)`` do laço, na ordem das páginas."""
-    return [page for page, _ in pages]
+    return baixar_com_teto(busca, paginas, data_publicacao_inicio, data_publicacao_fim, auto_chunk=auto_chunk)

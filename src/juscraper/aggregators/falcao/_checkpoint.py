@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
-from .parse import eh_pagina_de_documentos, parse_total
+from .parse import RESPOSTA
 
 MANIFESTO = "manifest.json"
 
@@ -69,7 +69,7 @@ def _tem_documentos(arquivo: Path) -> bool:
         dados = json.loads(arquivo.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return eh_pagina_de_documentos(dados) and parse_total(dados) is not None
+    return RESPOSTA.lista(dados) is not None and RESPOSTA.n_resultados(dados) is not None
 
 
 def _paginas_gravadas(diretorio: Path, colecao: str) -> set[int]:

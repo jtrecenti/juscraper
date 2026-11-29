@@ -2,20 +2,13 @@
 from __future__ import annotations
 
 import re
+from functools import partial
 from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
-from juscraper.utils.pagination import (
-    Contagem,
-    PaginaEsperada,
-    Paginas,
-    baixar_paginas_pedidas,
-    contagem_json,
-    contagem_pelos_resultados,
-    exigir_pagina,
-)
+from juscraper.utils.pagination import PaginaEsperada, Paginas, RespostaJson, baixar_paginas_pedidas, exigir_pagina
 
 from .parse import cjsg_parse
 
@@ -48,10 +41,12 @@ _FORMULARIO = PaginaEsperada(
     "o formulário de busca (com __VIEWSTATE)",
     "o POST da busca precisa dos campos ocultos do formulário, e sem eles o servidor responde com erro",
 )
+# Onde a página (o objeto ``d`` do JSON) traz o total de documentos, os documentos e o id de cada um.
+_RESPOSTA = RespostaJson(("TotalDocs",), ("DocumentosConsulta",), "CodDoc")
 _RESULTADOS = PaginaEsperada(
     "TJRJ",
     "cjsg",
-    lambda dados: isinstance(dados, dict) and isinstance(dados.get("DocumentosConsulta"), list),
+    lambda dados: _RESPOSTA.lista(dados) is not None,
     "a página de resultados (DocumentosConsulta)",
     "o portal respondeu sem a lista de documentos; a busca pode ter se perdido na sessão",
 )
@@ -306,22 +301,6 @@ def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict
     return cast("dict[str, Any]", exigir_pagina(dados, _RESULTADOS, pagina=num_pagina_0 + 1, url=RESULT_URL))
 
 
-def _documentos(pagina: dict[str, Any]) -> tuple[int, list[Any]]:
-    """Os documentos de uma página já conferida por :data:`_RESULTADOS` e o ``CodDoc`` de cada um."""
-    documentos = pagina["DocumentosConsulta"]
-    return len(documentos), [documento.get("CodDoc") for documento in documentos]
-
-
-def _contagem(pagina: dict[str, Any]) -> Contagem:
-    """Os totais de documentos e de páginas; ``TotalDocs`` ausente levanta, em vez de virar busca vazia."""
-    return contagem_pelos_resultados(
-        contagem_json(pagina, "TotalDocs"),
-        resultados_por_pagina=RESULTS_PER_PAGE,
-        tribunal="TJRJ",
-        n_linhas=_documentos(pagina)[0],
-    )
-
-
 def cjsg_download(
     pesquisa: str,
     paginas: Paginas | None,
@@ -362,11 +341,11 @@ def cjsg_download(
     return baixar_paginas_pedidas(
         paginas,
         lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
-        _contagem,
+        partial(_RESPOSTA.contagem, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRJ"),
         tribunal="TJRJ",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=first,
-        itens_da_pagina=_documentos,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="documentos",
     )

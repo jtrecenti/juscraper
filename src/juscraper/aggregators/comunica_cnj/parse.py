@@ -11,7 +11,10 @@ from typing import Any
 import requests
 
 from ...core.parse_utils import corpo_json, normalizar_texto
-from ...utils.pagination import itens_json
+from ...utils.pagination import RespostaJson
+
+#: Onde a resposta decodificada por :func:`ler_resposta` traz a contagem, as comunicações e o ``id`` de cada uma.
+RESPOSTA = RespostaJson(("count",), ("items",), "id")
 
 
 def ler_resposta(response: requests.Response) -> object:
@@ -36,5 +39,5 @@ def parse_items(dados: object) -> list[dict[str, Any]]:
     """
     return [
         {**item, "texto": normalizar_texto(item["texto"])} if "texto" in item else item
-        for item in itens_json(dados, "items") or []
+        for item in RESPOSTA.lista(dados) or []
     ]
