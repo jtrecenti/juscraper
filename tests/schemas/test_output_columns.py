@@ -53,9 +53,9 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
-from juscraper.aggregators.comunica_cnj.parse import parse_items
+from juscraper.aggregators.comunica_cnj.client import _comunicacoes
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
-from juscraper.aggregators.falcao.parse import parse_documentos
+from juscraper.aggregators.falcao.parse import COLUNAS_GARANTIDAS, parse_documentos
 from juscraper.aggregators.jusbr.parse import parse_process_details_response
 from juscraper.aggregators.pdpj.parse import (
     build_documento_rows,
@@ -64,7 +64,11 @@ from juscraper.aggregators.pdpj.parse import (
     build_processo_row,
     parse_pesquisa_response,
 )
+from juscraper.core.parse_utils import tabela
+from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
+from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 from tests.schemas.test_canonical_types import DEPRECATED_SYNONYMS
 
@@ -131,6 +135,16 @@ def _resposta_comunica_cnj(arquivo: Path) -> tuple:
     return (SimpleNamespace(json=lambda: dados),)
 
 
+def _comunicacoes_da_resposta(resposta: Any) -> pd.DataFrame:
+    """A tabela do ``listar_comunicacoes``; ``resposta`` imita o ``requests.Response``."""
+    return _comunicacoes([resposta])
+
+
+def _documentos_falcao(dados: dict[str, Any], colecao: str) -> pd.DataFrame:
+    """As linhas como o ``listar_decisoes_parse`` as junta."""
+    return tabela(parse_documentos(dados, colecao), COLUNAS_GARANTIDAS)
+
+
 def _detalhes_jusbr(arquivo: Path) -> tuple:
     return (_json(arquivo), CNJ_FICTICIO)
 
@@ -147,9 +161,9 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
     return parse_pesquisa_response(resposta)[0]
 
 
-def _decisoes_stf(resposta: dict[str, Any]) -> list[dict[str, Any]]:
-    decisoes: list[dict[str, Any]] = parse_decisoes([resposta])
-    return decisoes
+def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
+    """As linhas como o ``listar_decisoes`` as junta."""
+    return tabela(parse_decisoes([resposta]), COLUNAS_STF)
 
 
 @dataclass(frozen=True)
@@ -223,7 +237,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("tjba", "cjsg"): _PAGINAS,
-    ("tjdft", "cjsg"): Leitura(_registros_tjdft),
+    ("tjdft", "cjsg"): Leitura(_registros_tjdft, tabela_tjdft),
     ("tjes", "cjsg"): _PAGINAS,
     ("tjes", "cjpg"): _PAGINAS,
     ("tjgo", "cjsg"): Leitura(
@@ -246,7 +260,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         _resultado_tjmg,
         ignorar={"partes_*.html": "página de partes, lida junto com o resultado (coluna partes)"},
     ),
-    ("tjmt", "cjsg"): _PAGINAS,
+    ("tjmt", "cjsg"): Leitura(parser=tabela_tjmt),
     ("tjpa", "cjsg"): _PAGINAS,
     ("tjpb", "cjsg"): _PAGINAS,
     ("tjpe", "cjsg"): Leitura(
@@ -310,7 +324,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("stf", "listar_decisoes"): Leitura(_json_solto, _decisoes_stf),
     ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
     ("datajud", "listar_processos"): Leitura(_json_solto, parse_datajud_api_response),
-    ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, parse_items),
+    ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
     ("jusbr", "cpopg"): Leitura(
         _detalhes_jusbr,
         _linha_jusbr,
@@ -320,7 +334,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("falcao", "listar_decisoes"): Leitura(
-        _colecao_falcao, parse_documentos, pasta="pesquisa",
+        _colecao_falcao, _documentos_falcao, pasta="pesquisa",
     ),
     ("pdpj", "cpopg"): Leitura(
         _detalhes_jusbr,
@@ -463,11 +477,14 @@ def _colunas(resultado: Any) -> set[str]:
 
 
 @cache
-def colunas_entregues(tribunal: str, endpoint: str) -> dict[str, frozenset[str]]:
-    """Coluna -> arquivos de sample em que ela aparece."""
+def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
+    """Arquivo de sample -> o que o parser do endpoint devolve para ele.
+
+    Também lido por ``tests/test_contrato_colunas_busca_vazia.py``.
+    """
     leitura = LEITURAS[(tribunal, endpoint)]
     parser = leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
-    onde: dict[str, set[str]] = {}
+    resultados = {}
     for arquivo in _arquivos(tribunal, endpoint, leitura):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -479,8 +496,17 @@ def colunas_entregues(tribunal: str, endpoint: str) -> dict[str, frozenset[str]]
                     f"({type(erro).__name__}: {erro}). Se o arquivo não é página de resultado "
                     "ou foi escrito à mão, ponha-o em Leitura.ignorar com o motivo."
                 )
+        resultados[arquivo.name] = resultado
+    return resultados
+
+
+@cache
+def colunas_entregues(tribunal: str, endpoint: str) -> dict[str, frozenset[str]]:
+    """Coluna -> arquivos de sample em que ela aparece."""
+    onde: dict[str, set[str]] = {}
+    for nome, resultado in resultados_lidos(tribunal, endpoint).items():
         for coluna in _colunas(resultado):
-            onde.setdefault(coluna, set()).add(arquivo.name)
+            onde.setdefault(coluna, set()).add(nome)
     return {coluna: frozenset(arquivos) for coluna, arquivos in onde.items()}
 
 

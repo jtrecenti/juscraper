@@ -3,7 +3,7 @@ Functions for parsing specific to TJDFT
 """
 import pandas as pd
 
-from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
+from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto, tabela
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
 # vem: ``codigoClasseCnj``, por exemplo, e o codigo da classe, nao o nome que
@@ -41,7 +41,6 @@ def cjsg_tabela(registros: list) -> pd.DataFrame:
     A data fica em UTC de propósito: é a que o filtro ``data_*`` da API usa. A
     busca sem resultado traz só as colunas canônicas.
     """
-    linhas = cjsg_parse(registros)
-    df = pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=_COLUNAS_CANONICAS)
+    df = tabela(cjsg_parse(registros), _COLUNAS_CANONICAS)
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="ISO8601")
     return df

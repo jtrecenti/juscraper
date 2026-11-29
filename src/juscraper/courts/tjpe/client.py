@@ -238,16 +238,19 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=inp.tipo_decisao,
         )
 
-    def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
 
         Args:
             raw_pages: Lista devolvida por :meth:`cjsg_download`.
+            tipo_decisao: O pedido em :meth:`cjsg_download`. A página sem
+                resultado não diz o tipo, e a busca vazia traz as colunas da
+                busca com resultados desse tipo (em ``"todos"``, as dos dois).
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
-        return cjsg_parse(raw_pages)
+        return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
 
     def cjsg(
         self,
@@ -353,5 +356,4 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=tipo_decisao,
             **kwargs,
         )
-        # A página vazia não diz o tipo pedido, de que dependem as colunas da busca vazia.
-        return cjsg_parse(raw, tipo_decisao=tipo_decisao)
+        return self.cjsg_parse(raw, tipo_decisao=tipo_decisao)

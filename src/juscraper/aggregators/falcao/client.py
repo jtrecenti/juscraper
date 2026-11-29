@@ -32,6 +32,7 @@ from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.parse_utils import tabela
 from ...utils.pagination import (
     ConferenciaDePaginas,
     PaginaEsperada,
@@ -368,7 +369,7 @@ class FalcaoScraper(HTTPScraper):
             colecao = arquivo.stem.rsplit("_", 1)[0]
             data = json.loads(arquivo.read_text(encoding="utf-8"))
             rows.extend(parse_documentos(data, colecao))
-        return pd.DataFrame(rows) if rows else pd.DataFrame(columns=COLUNAS_GARANTIDAS)
+        return tabela(rows, COLUNAS_GARANTIDAS)
 
     # ------------------------------------------------------------------ #
     # helpers

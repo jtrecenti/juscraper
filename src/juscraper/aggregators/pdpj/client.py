@@ -28,7 +28,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.parse_utils import clean_document_text
+from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina, pagina_pedida
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
@@ -65,7 +65,6 @@ from .linhas import (
     linha_sem_conteudo,
     ordenar_colunas,
     sem_arquivo,
-    tabela,
 )
 from .params import _to_query_params
 from .parse import (

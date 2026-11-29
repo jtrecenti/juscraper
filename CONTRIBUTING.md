@@ -509,7 +509,7 @@ Quando o teste reprovar:
 
 Exceção cuja coluna sumiu dos samples reprova `test_excecoes_ainda_sao_necessarias`: remover a entrada no PR que faz a correção.
 
-A busca sem resultados traz as colunas da busca com resultados, na mesma ordem, para que `df["processo"]` não levante `KeyError`. Parser de colunas fixas monta o DataFrame com a lista delas (`pd.DataFrame(linhas, columns=_COLUNAS)`); o que monta as colunas pelos rótulos do portal devolve essa lista só quando não há linha; o que repassa as chaves do backend devolve, sem linha, as colunas canônicas que garante. `tests/test_contrato_colunas_busca_vazia.py` confere sobre os samples de `LEITURAS`: todo sample lido sem linhas é uma busca vazia. Endpoint sem sample assim vai em `SEM_BUSCA_VAZIA` com o motivo; o parser que devolve lista de dicts tem, em `TABELAS`, a função que monta o DataFrame do método público.
+A busca sem resultados traz as colunas da busca com resultados, na mesma ordem, para que `df["processo"]` não levante `KeyError`. Parser de colunas fixas monta o DataFrame com a lista delas (`pd.DataFrame(linhas, columns=_COLUNAS)`); o que monta as colunas pelos rótulos do portal devolve essa lista só quando não há linha; o que repassa as chaves do backend devolve, sem linha, as colunas canônicas que garante (`core.parse_utils.tabela`). `tests/test_contrato_colunas_busca_vazia.py` confere sobre os samples de `LEITURAS`: todo sample lido sem linhas é uma busca vazia. Endpoint sem sample assim vai em `SEM_BUSCA_VAZIA` com o motivo; quando o `*_parse` devolve lista de dicts, `Leitura.parser` aponta a função que monta o DataFrame do método público.
 
 ### Modelos são irmãos de `SearchBase`
 

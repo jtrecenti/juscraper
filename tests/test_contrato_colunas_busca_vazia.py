@@ -18,48 +18,14 @@ Endpoint ou sample novo entra sozinho.
 
 Endpoint lido sem sample vazio vai em :data:`SEM_BUSCA_VAZIA`, com o motivo.
 """
-import json
-import warnings
-from functools import cache
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Any
-
 import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
-from juscraper.aggregators.comunica_cnj.client import _comunicacoes
 from juscraper.core.exceptions import RetryExhaustedError
-from juscraper.courts.stf.parse import parse_decisoes, tabela_decisoes
-from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
-from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
-from tests.schemas.test_output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _arquivos, _paginas
-
-
-def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
-    return tabela_decisoes(parse_decisoes([resposta]))
-
-
-def _decisoes_falcao(dados: dict[str, Any], colecao: str) -> pd.DataFrame:
-    """Pelo ``listar_decisoes_parse``, que lê a pasta gravada pelo download."""
-    with TemporaryDirectory() as pasta:
-        Path(pasta, f"{colecao}_1.json").write_text(json.dumps(dados), encoding="utf-8")
-        tabela: pd.DataFrame = jus.scraper("falcao").listar_decisoes_parse(pasta)
-    return tabela
-
-
-#: Endpoints cujo parser de LEITURAS devolve linhas (lista de dicts): aqui vale
-#: o DataFrame que o método público monta a partir delas.
-TABELAS = {
-    ("tjmt", "cjsg"): tabela_tjmt,
-    ("tjdft", "cjsg"): tabela_tjdft,
-    ("stf", "listar_decisoes"): _decisoes_stf,
-    ("comunica_cnj", "listar_comunicacoes"): lambda resposta: _comunicacoes([resposta]),
-    ("falcao", "listar_decisoes"): _decisoes_falcao,
-}
+from tests.schemas.test_output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _paginas, resultados_lidos
 
 _DETALHE = "detalhe de processo pedido pelo número, não busca: não há resposta sem resultado"
 _PDPJ_DETALHE = (
@@ -89,47 +55,37 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
 }
 
 
-def _montar(tribunal: str, endpoint: str) -> Any:
-    """A função que monta o DataFrame do endpoint a partir da entrada da leitura."""
+def _parser(tribunal: str, endpoint: str):
     leitura = LEITURAS[(tribunal, endpoint)]
-    return (
-        TABELAS.get((tribunal, endpoint))
-        or leitura.parser
-        or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
-    )
+    return leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
 
 
-@cache
 def _tabelas(tribunal: str, endpoint: str) -> dict[str, pd.DataFrame]:
     """Arquivo de sample -> DataFrame que o endpoint entrega a partir dele."""
-    leitura = LEITURAS[(tribunal, endpoint)]
-    montar = _montar(tribunal, endpoint)
-    tabelas = {}
-    for arquivo in _arquivos(tribunal, endpoint, leitura):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            tabela = montar(*leitura.entrada(arquivo))
-        if not isinstance(tabela, pd.DataFrame):
-            pytest.fail(
-                f"{tribunal}.{endpoint}: o parser devolve {type(tabela).__name__}; "
-                "mapeie em TABELAS a função que monta o DataFrame do método público"
-            )
-        tabelas[arquivo.name] = tabela
+    tabelas = resultados_lidos(tribunal, endpoint)
+    listas = sorted(nome for nome, tabela in tabelas.items() if not isinstance(tabela, pd.DataFrame))
+    assert not listas, (
+        f"{tribunal}.{endpoint}: o parser de LEITURAS não devolve DataFrame em {listas[:3]}; "
+        "aponte Leitura.parser para a função que monta o DataFrame do método público"
+    )
     return tabelas
 
 
-CASOS = [
-    pytest.param(tribunal, endpoint, id=f"{tribunal}.{endpoint}")
-    for tribunal, endpoint in LEITURAS
-    if (tribunal, endpoint) not in SEM_BUSCA_VAZIA
-]
+def _vazias(tribunal: str, endpoint: str) -> dict[str, pd.DataFrame]:
+    return {nome: tabela for nome, tabela in _tabelas(tribunal, endpoint).items() if tabela.empty}
 
 
-@pytest.mark.parametrize(("tribunal", "endpoint"), CASOS)
+COM_BUSCA_VAZIA = [chave for chave in LEITURAS if chave not in SEM_BUSCA_VAZIA]
+
+
+def _casos(chaves: list) -> list:
+    return [pytest.param(*chave, id=".".join(chave)) for chave in chaves]
+
+
+@pytest.mark.parametrize(("tribunal", "endpoint"), _casos(COM_BUSCA_VAZIA))
 def test_busca_vazia_traz_as_colunas_da_busca_com_resultados(tribunal, endpoint):
-    tabelas = _tabelas(tribunal, endpoint)
-    vazias = {nome: tabela for nome, tabela in tabelas.items() if tabela.empty}
-    cheias = [list(tabela.columns) for tabela in tabelas.values() if not tabela.empty]
+    vazias = _vazias(tribunal, endpoint)
+    cheias = [list(tabela.columns) for tabela in _tabelas(tribunal, endpoint).values() if not tabela.empty]
     assert vazias, (
         f"{tribunal}.{endpoint}: nenhum sample sem resultados. Grave a busca vazia pelo "
         "script de tests/fixtures/capture/ ou registre o motivo em SEM_BUSCA_VAZIA."
@@ -156,14 +112,12 @@ def test_busca_vazia_traz_as_colunas_da_busca_com_resultados(tribunal, endpoint)
 
 
 @pytest.mark.parametrize(
-    ("tribunal", "endpoint"),
-    [caso for caso in CASOS if LEITURAS[tuple(caso.values)].entrada is _paginas],
+    ("tribunal", "endpoint"), _casos([chave for chave in COM_BUSCA_VAZIA if LEITURAS[chave].entrada is _paginas])
 )
 def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
     """``<endpoint>_parse([])``, sem nenhuma página, sai como a página sem resultados."""
-    vazias = [tabela for tabela in _tabelas(tribunal, endpoint).values() if tabela.empty]
-    assert vazias, f"{tribunal}.{endpoint}: nenhum sample sem resultados"
-    assert list(pd.DataFrame(_montar(tribunal, endpoint)([])).columns) == list(vazias[0].columns)
+    vazia = next(iter(_vazias(tribunal, endpoint).values()))
+    assert list(_parser(tribunal, endpoint)([]).columns) == list(vazia.columns)
 
 
 def test_sem_busca_vazia_sem_orfaos():

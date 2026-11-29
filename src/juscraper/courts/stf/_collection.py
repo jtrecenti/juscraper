@@ -9,10 +9,11 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 
+from ...core.parse_utils import tabela
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
 from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
 from .download import MAX_REGISTROS, build_payload
-from .parse import parse_decisoes, tabela_decisoes
+from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 
 FILTERS = {
     "base",
@@ -138,7 +139,7 @@ class Collection:
             self.collect(self.store.manifest.root)
             rows = list(self.store.rows(self.store.manifest.root))
             document_ids(rows, self.inp.base)
-            return tabela_decisoes(rows)
+            return tabela(rows, COLUNAS_BUSCA_VAZIA)
         finally:
             self.store.close()
 

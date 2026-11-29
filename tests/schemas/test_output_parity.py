@@ -40,6 +40,7 @@ import pytest
 from pydantic import BaseModel
 
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
+from juscraper.courts._esaj.schemas import OutputCJSGEsaj
 from juscraper.schemas.cjsg import OutputCJSGBase
 from juscraper.schemas.consulta import OutputCnjConsultaBase
 from juscraper.schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
@@ -81,7 +82,11 @@ _MOTIVO_ESAJ = (
     "colunas da busca vazia, sem ``classe``, que vem do rotulo de alguns tribunais"
 )
 SKIP_REASONS: dict[tuple[str, str], str] = {
-    **{(sigla, "cjsg"): _MOTIVO_ESAJ for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
+    **{
+        (par.sigla, par.endpoint): _MOTIVO_ESAJ
+        for par in PARES
+        if issubclass(par.schema, OutputCJSGEsaj) and not _colunas_do_lote(par)
+    },
     # STF: parser renomeia 6 chaves e repassa o resto do _source da API.
     ("stf", "listar_decisoes"): "STF parser e passthrough do _source — extra=allow e o contrato",
 }

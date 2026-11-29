@@ -112,11 +112,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         all_results.extend(_parse_single_page(html))
 
     df = pd.DataFrame(all_results, columns=_COLUNAS)
-    if df.empty:
-        return df
-
     for col in ("data_julgamento", "data_autuacao"):
-        if col in df.columns:
-            df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
+        df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
 
     return df

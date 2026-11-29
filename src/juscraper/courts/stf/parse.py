@@ -1,8 +1,6 @@
 """Conversao das respostas da API de jurisprudencia do STF em linhas."""
 from __future__ import annotations
 
-import pandas as pd
-
 from juscraper.core.parse_utils import normalizar_texto
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
@@ -16,6 +14,11 @@ _RENOMEAR = {
     "julgamento_data": "data_julgamento",
     "publicacao_data": "data_publicacao",
 }
+
+#: Colunas da busca sem resultado. Com resultados, as colunas são as chaves do
+#: ``_source`` de cada documento; sem resultado, não há de onde lê-las, e saem
+#: só as canônicas de :data:`_RENOMEAR`.
+COLUNAS_BUSCA_VAZIA = list(_RENOMEAR.values())
 
 
 def _normalizar_campo(chave: str, valor: object) -> object:
@@ -53,16 +56,6 @@ def parse_decisoes(respostas: list[dict]) -> list[dict]:
         for resposta in respostas
         for hit in resposta["result"]["hits"]["hits"]
     ]
-
-
-def tabela_decisoes(linhas: list[dict]) -> pd.DataFrame:
-    """O DataFrame do ``listar_decisoes``; a busca sem resultado traz as colunas canônicas.
-
-    Com resultados, as colunas são as chaves do ``_source`` de cada documento.
-    Sem resultado, não há ``_source`` de onde lê-las, e saem só as de
-    :data:`_RENOMEAR`.
-    """
-    return pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=list(_RENOMEAR.values()))
 
 
 def parse_contagem(resposta: dict) -> list[dict]:
