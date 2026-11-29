@@ -869,8 +869,7 @@ class _BuscaNoCheckpoint:
 
 def _janela(inp: InputListarDecisoesFalcao, inicio: str | None, fim: str | None) -> InputListarDecisoesFalcao:
     """A busca restrita à janela de data de juntada."""
-    janela = inp.model_copy(update={"data_juntada_inicio": inicio, "data_juntada_fim": fim})
-    return cast(InputListarDecisoesFalcao, janela)
+    return inp.model_copy(update={"data_juntada_inicio": inicio, "data_juntada_fim": fim})
 
 
 def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
