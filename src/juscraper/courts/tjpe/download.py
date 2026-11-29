@@ -19,7 +19,7 @@ from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import AvisoVazio, Paginas, baixar_paginas_pedidas, extract_count_with_cascade
+from juscraper.utils.pagination import AvisoVazio, Contagem, Paginas, baixar_paginas_pedidas, extract_count_with_cascade
 
 from .parse import cjsg_parse
 
@@ -427,7 +427,7 @@ def cjsg_download(
     return baixar_paginas_pedidas(
         paginas,
         functools.partial(step4_paginate, request_fn, vs, form_id, scroller_id, pesquisa),
-        lambda _primeira: total_pages,
+        Contagem(n_pags=total_pages, n_resultados=total_docs),
         tribunal="TJPE",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,

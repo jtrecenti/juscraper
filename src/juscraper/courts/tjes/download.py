@@ -3,7 +3,7 @@ from typing import Any, Final, get_args
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse
 from .schemas import CoreCJSG
@@ -126,8 +126,8 @@ def cjsg_download(
         resp = request_fn("GET", url, params=params, perfil="cjsg")
         return exigir_json(resp, dict)
 
-    def _n_pags(first: dict) -> int:
-        return _RESPOSTA.n_pags(
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(
             first,
             resultados_por_pagina=per_page,
             totais_links=paginas_declaradas_json(first, "total_pages"),
@@ -137,12 +137,11 @@ def cjsg_download(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJES",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="documentos",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

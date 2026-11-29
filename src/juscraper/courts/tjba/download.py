@@ -8,7 +8,7 @@ from functools import partial
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 from juscraper.utils.params import to_iso_date
 
 from .parse import cjsg_parse
@@ -226,8 +226,8 @@ def cjsg_download(
             busca, to_iso_date(data_publicacao_inicio) or None, to_iso_date(data_publicacao_fim) or None
         )
 
-    def _n_pags(first: dict) -> int:
-        return _RESPOSTA.n_pags(
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(
             first,
             resultados_por_pagina=items_per_page,
             totais_links=paginas_declaradas_json(first, "data", "filter", "pageCount"),
@@ -237,7 +237,7 @@ def cjsg_download(
     return baixar_paginas_pedidas(
         paginas,
         lambda pagina: _fetch_page(pagina - 1, data_publicacao_inicio, data_publicacao_fim),
-        _n_pags,
+        _contagem,
         tribunal="TJBA",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
@@ -245,5 +245,4 @@ def cjsg_download(
         n_itens=_RESPOSTA.n_itens,
         chaves=_RESPOSTA.chaves,
         itens="decisões",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

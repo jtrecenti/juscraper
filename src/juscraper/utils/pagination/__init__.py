@@ -11,8 +11,10 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_pagina
 from .contagem import (
     AvisoVazio,
+    Contagem,
     RespostaJson,
     contagem_json,
+    contagem_pelos_resultados,
     extract_count_with_cascade,
     itens_json,
     paginas_declaradas_json,
@@ -36,6 +38,7 @@ from .teto import ContagemComTeto, avisar_contagem_no_teto, recusar_alem_do_teto
 __all__ = [
     "AvisoVazio",
     "ConferenciaDePaginas",
+    "Contagem",
     "ContagemComTeto",
     "PaginaEsperada",
     "Paginas",
@@ -44,6 +47,7 @@ __all__ = [
     "avisar_contagem_no_teto",
     "baixar_paginas_pedidas",
     "contagem_json",
+    "contagem_pelos_resultados",
     "descrever_paginas",
     "exigir_pagina",
     "extract_count_with_cascade",

@@ -8,12 +8,13 @@ from urllib.parse import parse_qs, urlparse
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
     contagem_json,
+    contagem_pelos_resultados,
     exigir_pagina,
-    resolve_total_pages,
 )
 
 from .parse import cjsg_parse
@@ -315,6 +316,16 @@ def _codigos(pagina: dict[str, Any]) -> list[Any]:
     return [documento.get("CodDoc") for documento in pagina["DocumentosConsulta"]]
 
 
+def _contagem(pagina: dict[str, Any]) -> Contagem:
+    """Os totais de documentos e de páginas; ``TotalDocs`` ausente levanta, em vez de virar busca vazia."""
+    return contagem_pelos_resultados(
+        contagem_json(pagina, "TotalDocs"),
+        resultados_por_pagina=RESULTS_PER_PAGE,
+        tribunal="TJRJ",
+        n_linhas=_n_documentos(pagina),
+    )
+
+
 def cjsg_download(
     pesquisa: str,
     paginas: Paginas | None,
@@ -352,19 +363,10 @@ def cjsg_download(
     # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
     # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
     first = _fetch_page(request_fn, 0, page_seq)
-    # ``TotalDocs`` ausente levanta, em vez de virar busca vazia.
-    total = contagem_json(first, "TotalDocs")
-    n_pags = resolve_total_pages(
-        total,
-        resultados_por_pagina=RESULTS_PER_PAGE,
-        tribunal="TJRJ",
-        n_linhas=_n_documentos(first),
-    )
-
     return baixar_paginas_pedidas(
         paginas,
         lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
-        lambda _primeira: n_pags,
+        _contagem,
         tribunal="TJRJ",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
@@ -372,5 +374,4 @@ def cjsg_download(
         n_itens=_n_documentos,
         chaves=_codigos,
         itens="documentos",
-        contar_resultados=lambda _primeira: total,
     )

@@ -1,7 +1,7 @@
 """Casos de TJPR no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-from juscraper.courts.tjpr.download import cjsg_download, extract_total_pages
+from juscraper.courts.tjpr.download import _contagem, cjsg_download
 from juscraper.courts.tjpr.parse import cjsg_parse
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar
 
@@ -18,7 +18,7 @@ CASOS = (
         "sem 'registro(s) encontrado(s)'",
         texto_do_sample("tjpr", "cjsg/results_normal_page_01.html"),
         trocar("registro(s) encontrado(s)", "itens na lista"),
-        extract_total_pages,
+        _contagem,
     ),
     # A página única com a contagem positiva e sem itens (resposta de erro, markup novo) não vira busca vazia.
     CasoDeConferencia(

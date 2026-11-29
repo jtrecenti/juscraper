@@ -14,6 +14,7 @@ import pytest
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
+    Contagem,
     PaginaEsperada,
     RespostaJson,
     baixar_paginas_pedidas,
@@ -84,10 +85,10 @@ def test_resposta_json_le_contagem_itens_e_chaves_dos_mesmos_caminhos():
     assert resposta.n_resultados(dados) == 25
     assert resposta.n_itens(dados) == 3
     assert resposta.chaves(dados) == ["a", "b", None]
-    assert resposta.n_pags(dados, resultados_por_pagina=10, tribunal="TJXX") == 3
+    assert resposta.contagem(dados, resultados_por_pagina=10, tribunal="TJXX") == Contagem(n_pags=3, n_resultados=25)
     assert RespostaJson(("t",), ("i",), lambda item: item["n"] * 2).chaves({"i": [{"n": 1}]}) == [2]
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
-        resposta.n_pags({"hits": {"hits": []}}, resultados_por_pagina=10, tribunal="TJXX")
+        resposta.contagem({"hits": {"hits": []}}, resultados_por_pagina=10, tribunal="TJXX")
 
 
 def test_contagem_json_ausente_faz_resolve_total_pages_levantar():
@@ -227,7 +228,7 @@ def test_conferencia_mesma_pagina_conferida_de_novo_nao_e_repeticao():
 # ---------------------------------------------------------------------------
 
 
-def _portal(paginas: dict[int, list[str] | None], n_pags: int):
+def _portal(paginas: dict[int, list[str] | None], n_pags: int, n_resultados: int | None = None):
     """``buscar`` de um portal falso: cada página é a lista de ids, ou ``None`` (página alheia)."""
     pedidas: list[int] = []
 
@@ -235,8 +236,8 @@ def _portal(paginas: dict[int, list[str] | None], n_pags: int):
         pedidas.append(pagina)
         return {"pagina": pagina, "ids": paginas.get(pagina, [])}
 
-    def contar(_primeira) -> int:
-        return n_pags
+    def contar(_primeira) -> Contagem:
+        return Contagem(n_pags=n_pags, n_resultados=n_resultados)
 
     def n_itens(conteudo) -> int | None:
         return None if conteudo["ids"] is None else len(conteudo["ids"])
@@ -351,17 +352,25 @@ def test_paginas_declaradas_divergentes_da_conta_levantam():
         )
 
 
-def test_baixar_paginas_pedidas_com_contar_resultados_confere_a_pagina_unica():
+def test_baixar_paginas_pedidas_com_n_resultados_confere_a_pagina_unica():
     """Busca de uma página só cuja contagem diz 5 resultados e a página veio vazia: levanta."""
-    buscar, contar, n_itens, _, _ = _portal({1: []}, 1)
+    buscar, contar, n_itens, _, _ = _portal({1: []}, 1, n_resultados=5)
 
     with pytest.raises(PaginaInesperadaError, match="a busca tem 5 resultados"):
-        _baixar(buscar, contar, n_itens=n_itens, contar_resultados=lambda _primeira: 5)
+        _baixar(buscar, contar, n_itens=n_itens)
 
-    buscar, contar, n_itens, _, _ = _portal({1: []}, 1)
-    assert _baixar(buscar, contar, n_itens=n_itens, contar_resultados=lambda _primeira: 0) == [
-        {"pagina": 1, "ids": []}
-    ]
+    buscar, contar, n_itens, _, _ = _portal({1: []}, 1, n_resultados=0)
+    assert _baixar(buscar, contar, n_itens=n_itens) == [{"pagina": 1, "ids": []}]
+
+
+def test_baixar_paginas_pedidas_contagem_ja_lida_na_pagina_1_confere_a_pagina_unica():
+    """Com ``pagina_1``, a ``Contagem`` já lida nela vale como o gancho: a página única sem itens levanta."""
+    buscar, _, n_itens, _, pedidas = _portal({}, 1)
+
+    with pytest.raises(PaginaInesperadaError, match="a busca tem 5 resultados"):
+        _baixar(buscar, Contagem(n_pags=1, n_resultados=5), pagina_1={"pagina": 1, "ids": []}, n_itens=n_itens)
+
+    assert pedidas == []
 
 
 def test_conferencia_chave_none_nao_conta_como_repeticao():
@@ -386,8 +395,8 @@ def test_baixar_paginas_pedidas_chaves_sem_n_itens_e_erro_de_uso():
     buscar, contar, _, chaves, pedidas = _portal({1: ["a"]}, 1)
     with pytest.raises(TypeError, match="n_itens"):
         _baixar(buscar, contar, chaves=chaves)
-    with pytest.raises(TypeError, match="n_itens"):
-        _baixar(buscar, contar, contar_resultados=lambda _primeira: 1)
+    with pytest.raises(TypeError, match="pagina_1"):
+        _baixar(buscar, Contagem(n_pags=1, n_resultados=1))
     assert pedidas == []
 
 
