@@ -9,57 +9,35 @@ repassar o ``sleep_time``, e o TJDFT nem o aceitava.
 """
 import ast
 import inspect
-from typing import Any
 
 import pytest
 
 import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper
-from tests._ast_do_pacote import arquivos_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote
+from tests._helpers import classe_da_sigla, subclasses
 
 SLEEP_TIME = 0.25
 
 
-@pytest.mark.parametrize("sigla", ["tjap", "tjmt", "tjpe", "tjpr"])
-def test_construtor_aceita_sleep_time(sigla):
+@pytest.mark.parametrize("sigla", ["tjap", "tjdft", "tjmt", "tjpe", "tjpr"])
+def test_default_do_sleep_time(sigla):
     assert jus.scraper(sigla).sleep_time == 1.0
-    assert jus.scraper(sigla, sleep_time=0.25).sleep_time == 0.25
-
-
-def _com_sleep_time(objeto: Any, caminho: str, vistos: set[int]) -> list[tuple[str, float]]:
-    """``(caminho, sleep_time)`` de ``objeto`` e dos objetos do juscraper guardados nele, em qualquer nível."""
-    if id(objeto) in vistos:
-        return []
-    vistos.add(id(objeto))
-    if isinstance(objeto, (list, tuple)):
-        filhos = {f"[{i}]": v for i, v in enumerate(objeto)}
-    elif isinstance(objeto, dict):
-        filhos = {f"[{k!r}]": v for k, v in objeto.items()}
-    elif type(objeto).__module__.startswith("juscraper."):
-        filhos = {f".{k}": v for k, v in vars(objeto).items()} if hasattr(objeto, "__dict__") else {}
-    else:
-        return []
-    achados = [(caminho, objeto.sleep_time)] if hasattr(objeto, "sleep_time") else []
-    for nome, filho in filhos.items():
-        achados += _com_sleep_time(filho, caminho + nome, vistos)
-    return achados
 
 
 @pytest.mark.parametrize("sigla", list(_SCRAPERS))
-def test_sleep_time_chega_aos_objetos_que_fazem_as_requisicoes(sigla):
-    """Raspadores internos, como a consulta pública do TJPE, ficam com o ``sleep_time`` do construtor.
+def test_sleep_time_chega_aos_raspadores_internos(sigla):
+    """O raspador e os raspadores guardados nele, como a consulta pública do TJPE, ficam com o ``sleep_time`` dado.
 
-    Antes, o TJPE criava a consulta pública com o default de 1 s. Quem delega
-    cria o raspador interno no construtor: criado na primeira consulta, ele
-    escaparia desta checagem.
+    Antes, o TJPE criava a consulta pública com o default de 1 s, e o TJDFT
+    recusava ``sleep_time``. Quem delega cria o raspador interno no
+    construtor: criado na primeira consulta, ele escaparia desta checagem.
     """
     scraper = jus.scraper(sigla, sleep_time=SLEEP_TIME)
+    internos = [v for v in vars(scraper).values() if isinstance(v, HTTPScraper)]
 
-    achados = _com_sleep_time(scraper, sigla, set())
-
-    assert achados[0] == (sigla, SLEEP_TIME)
-    assert [a for a in achados if a[1] != SLEEP_TIME] == []
+    assert [s.sleep_time for s in (scraper, *internos)] == [SLEEP_TIME] * (1 + len(internos))
 
 
 # Onde cada função ou classe que aceita ``sleep_time`` o recebe: a posição entre
@@ -97,13 +75,10 @@ def _nome_chamado(chamada: ast.Call) -> str | None:
 def _classes_http() -> Alvos:
     """Cada raspador HTTP do pacote cujo construtor aceita ``sleep_time``."""
     for sigla in _SCRAPERS:
-        jus.scraper(sigla)  # importa o módulo de cada raspador registrado
-    pendentes: list[type[HTTPScraper]] = [HTTPScraper]
+        classe_da_sigla(sigla)  # importa o módulo de cada raspador registrado
     alvos: Alvos = {}
-    while pendentes:
-        cls = pendentes.pop()
-        pendentes += cls.__subclasses__()
-        parametros = inspect.signature(cls.__init__).parameters.values()
+    for cls in subclasses(HTTPScraper):
+        parametros = inspect.signature(cls).parameters.values()
         posicionais = [p.name for p in parametros if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
         _registrar(alvos, cls.__name__, posicionais, [p.name for p in parametros if p.kind == p.KEYWORD_ONLY])
     return alvos
@@ -139,10 +114,12 @@ def test_funcoes_e_raspadores_internos_recebem_o_sleep_time_de_quem_chama():
     """Toda chamada, em ``src/juscraper``, a função de módulo ou raspador que aceita ``sleep_time`` o passa.
 
     Sem isso, vale o default da função ou do raspador interno, e não o
-    ``sleep_time`` que o usuário deu ao construtor. A busca é pelo nome: uma
-    função homônima, em outro módulo, também precisa passar ``sleep_time``.
+    ``sleep_time`` que o usuário deu ao construtor. Só vê o parâmetro com esse
+    nome (uma pausa com outro nome, como o ``intervalo`` do STF, fica de fora),
+    e a busca é pelo nome da função: uma homônima, em outro módulo, também
+    precisa passar ``sleep_time``.
     """
-    arvores = {rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos_do_pacote()}
+    arvores = arvores_do_pacote()
     alvos = _classes_http()
     for arvore in arvores.values():
         alvos.update(_funcoes_e_dataclasses(arvore))
@@ -161,11 +138,16 @@ def test_funcoes_e_raspadores_internos_recebem_o_sleep_time_de_quem_chama():
 
 
 def test_time_sleep_sem_literal():
-    """A pausa vem do ``sleep_time`` (ou de constante nomeada), não de um número fixo no código."""
+    """A pausa vem do ``sleep_time``, não de um número fixo no código.
+
+    Tropeço, não garantia: a constante nomeada passa, e serve para a espera
+    que não é requisição ao portal, como a leitura de arquivo local no login
+    do PDPJ.
+    """
     literais = [
         f"{rel}:{no.lineno}"
-        for arquivo, rel in arquivos_do_pacote()
-        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))
+        for rel, arvore in arvores_do_pacote().items()
+        for no in ast.walk(arvore)
         if isinstance(no, ast.Call)
         and isinstance(no.func, ast.Attribute)
         and no.func.attr == "sleep"

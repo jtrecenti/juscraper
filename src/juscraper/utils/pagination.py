@@ -784,7 +784,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     *,
     tribunal: str,
     ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-    sleep_time: float = 0.0,
+    sleep_time: float,
     teto: int | None = None,
     pagina_1: _Pagina | None = None,
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,

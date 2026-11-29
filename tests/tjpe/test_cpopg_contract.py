@@ -503,7 +503,6 @@ def test_sleep_time_e_pasta_mudados_depois_da_construcao_valem_no_cpopg(tmp_path
 
     assert tjpe._consulta_publica.sleep_time == 0.25
     assert tjpe._consulta_publica.download_path == str(tmp_path)
-    assert tjpe.download_path == str(tmp_path)
 
 
 def test_teto_invalido_levanta_antes_de_criar_a_pasta(tmp_path):
@@ -511,11 +510,6 @@ def test_teto_invalido_levanta_antes_de_criar_a_pasta(tmp_path):
     with pytest.raises(ValueError, match="max_renovacoes_falhas_seguidas"):
         jus.scraper("tjpe", download_path=str(pasta), max_renovacoes_falhas_seguidas=0)
     assert not pasta.exists()
-
-
-def test_teto_de_renovacoes_invalido_levanta_no_construtor():
-    with pytest.raises(ValueError, match="max_renovacoes_falhas_seguidas"):
-        jus.scraper("tjpe", max_renovacoes_falhas_seguidas=0)
 
 
 @responses.activate

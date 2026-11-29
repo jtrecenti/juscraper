@@ -71,6 +71,11 @@ def classes_publicadas() -> dict[type, bool]:
     return classes
 
 
+def subclasses(classe: type[object]) -> list[type]:
+    """``classe`` e todas as subclasses dela, em qualquer nível."""
+    return [classe, *(sub for direta in classe.__subclasses__() for sub in subclasses(direta))]
+
+
 def classe_da_sigla(sigla: str) -> type:
     """Classe do raspador que ``jus.scraper(sigla)`` instancia, pelo mapa ``_SCRAPERS``."""
     modulo, nome = _SCRAPERS[sigla].split(":")

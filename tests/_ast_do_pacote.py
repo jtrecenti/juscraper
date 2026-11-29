@@ -7,6 +7,7 @@ qualificado do escopo em que está.
 """
 
 import ast
+import functools
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TypeGuard
@@ -21,6 +22,12 @@ def arquivos_do_pacote() -> Iterator[tuple[Path, str]]:
     """``(arquivo, caminho relativo a src/juscraper)`` de cada ``.py`` do pacote, em ordem."""
     for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
         yield arquivo, arquivo.relative_to(RAIZ_PACOTE).as_posix()
+
+
+@functools.cache
+def arvores_do_pacote() -> dict[str, ast.Module]:
+    """``{caminho relativo: árvore}`` de cada ``.py`` do pacote, lidas uma vez por processo; só para leitura."""
+    return {rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos_do_pacote()}
 
 
 def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | None]]:

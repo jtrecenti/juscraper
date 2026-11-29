@@ -401,7 +401,12 @@ def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
         return pagina
 
     return pedidas, baixar_paginas_pedidas(
-        P(paginas), buscar, lambda _first: n_pags, tribunal="TJXX", ler_parcial=ler_parcial, **kwargs
+        P(paginas),
+        buscar,
+        lambda _first: n_pags,
+        tribunal="TJXX",
+        ler_parcial=ler_parcial,
+        **{"sleep_time": 0, **kwargs},
     )
 
 
@@ -448,7 +453,13 @@ class TestTeto:
         mensagem = r"TJXX: o portal só entrega as 3 primeiras páginas.*página (4|999999999)\."
         with pytest.raises(ValueError, match=mensagem):
             baixar_paginas_pedidas(
-                P(paginas), pedidas.append, lambda _first: 5, tribunal="TJXX", ler_parcial=pd.DataFrame, teto=3
+                P(paginas),
+                pedidas.append,
+                lambda _first: 5,
+                tribunal="TJXX",
+                ler_parcial=pd.DataFrame,
+                sleep_time=0,
+                teto=3,
             )
         assert pedidas == []
 
