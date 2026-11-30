@@ -10,6 +10,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
@@ -56,6 +57,7 @@ class TJRJScraper(HTTPScraper):
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
 
+    @posicionais_deprecados
     def cjsg_download(
         self,
         pesquisa: str | None = None,
@@ -64,6 +66,7 @@ class TJRJScraper(HTTPScraper):
         ano_fim: str | int | None = None,
         competencia: CompetenciaAceita | None = None,
         origem: OrigemAceita = "1",
+        *,
         tipo_acordao: bool = True,
         tipo_monocratica: bool = True,
         magistrado_codigo: str | None = None,

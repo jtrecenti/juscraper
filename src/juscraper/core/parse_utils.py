@@ -85,7 +85,7 @@ _FIM_DE_LINHA_RE = re.compile(r"\r\n?|\n")
 _SEPARADOR_DE_LINHA = "\x00"
 
 
-def clean_html(text: str | None, decode_entities: bool = True) -> str | None:
+def clean_html(text: str | None, *, decode_entities: bool = True) -> str | None:
     r"""Converte HTML de campo curto (nome, classe, relator) em texto numa linha só.
 
     Lê o HTML como :func:`html_para_texto` (a tag inline some sem deixar

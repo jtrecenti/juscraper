@@ -1,15 +1,18 @@
 """Parametros publicos deprecados ou sem suporte.
 
 Aliases de nome (:func:`pop_deprecated_alias`, :func:`resolve_deprecated_alias`),
-valores deprecados (:func:`resolve_deprecated_value`) e o aviso de parametro
-ignorado (:func:`warn_unsupported`, deprecada). :func:`resolve_buscar_em` junta os dois
-primeiros casos: troca o nome antigo e converte o valor.
+valores deprecados (:func:`resolve_deprecated_value`), argumento passado por
+posição a parâmetro só nomeado (:func:`posicionais_deprecados`) e o aviso de
+parametro ignorado (:func:`warn_unsupported`, deprecada). :func:`resolve_buscar_em`
+junta os dois primeiros casos: troca o nome antigo e converte o valor.
 :mod:`juscraper.utils.params` reexporta os nomes que ficavam la.
 """
 from __future__ import annotations
 
+import functools
+import inspect
 from collections.abc import Callable, Mapping
-from typing import Any, TypeVar
+from typing import Any, ParamSpec, TypeVar, cast
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -17,6 +20,8 @@ from ..core.avisos import avisar
 
 _Valor = TypeVar("_Valor")  # Valor do parâmetro deprecado, devolvido com o tipo de entrada.
 _Canonico = TypeVar("_Canonico")  # Valor do parâmetro canônico em ``resolve_deprecated_alias``.
+_P = ParamSpec("_P")  # Assinatura do método decorado por ``posicionais_deprecados``.
+_R = TypeVar("_R")  # Retorno do método decorado por ``posicionais_deprecados``.
 
 _BOOL = TypeAdapter(bool)
 #: Conversao do valor antigo no canonico: mapa, ou funcao que devolve ``None`` para valor desconhecido.
@@ -42,6 +47,63 @@ def warn_unsupported(param_name: str, tribunal: str) -> None:
         f"O parâmetro '{param_name}' não é suportado pelo {tribunal} e será ignorado.",
         UserWarning,
     )
+
+
+_POSICIONAIS = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+#: Atributo que marca o método embrulhado por :func:`posicionais_deprecados`.
+MARCA_POSICIONAIS_DEPRECADOS = "_posicionais_deprecados"
+
+
+def posicionais_deprecados(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Aceita por posição, com ``DeprecationWarning``, os parâmetros só nomeados de ``metodo``.
+
+    Para os métodos públicos cujos booleanos (e os parâmetros depois deles)
+    passaram a só nomeados na 0.6.0: o ``*`` da assinatura vai antes do
+    primeiro booleano, e quem ainda passa esses argumentos por posição recebe
+    o aviso e a chamada segue como antes, com os valores atribuídos aos
+    parâmetros só nomeados na ordem da assinatura. Remoção prevista na 0.7.0,
+    quando a posição passa a dar ``TypeError``.
+
+    Args:
+        metodo: Método público decorado; o primeiro argumento é ``self``.
+
+    Returns:
+        O método com a mesma assinatura, que converte os posicionais a mais.
+
+    Raises:
+        TypeError: Há mais argumentos posicionais do que parâmetros que os
+            aceitavam, ou um deles vem também por nome.
+    """
+    parametros = inspect.signature(metodo).parameters.values()
+    n_posicionais = sum(p.kind in _POSICIONAIS for p in parametros)
+    nomeados = [p.name for p in parametros if p.kind is inspect.Parameter.KEYWORD_ONLY]
+    chamar: Callable[..., _R] = metodo
+
+    @functools.wraps(metodo)
+    def envoltorio(*args: Any, **kwargs: Any) -> _R:
+        extras = args[n_posicionais:]
+        if not extras:
+            return chamar(*args, **kwargs)
+        nome_metodo = f"{type(args[0]).__name__}.{metodo.__name__}"
+        if len(extras) > len(nomeados):
+            raise TypeError(
+                f"{nome_metodo}() aceita no máximo {n_posicionais + len(nomeados) - 1} argumentos "
+                f"posicionais, mas recebeu {len(args) - 1}."
+            )
+        nomes = nomeados[: len(extras)]
+        repetido = next((nome for nome in nomes if nome in kwargs), None)
+        if repetido is not None:
+            raise TypeError(f"{nome_metodo}() recebeu mais de um valor para '{repetido}'.")
+        kwargs.update(zip(nomes, extras, strict=True))
+        avisar(
+            f"Passar {', '.join(nomes)} por posição a {nome_metodo}() está deprecado e deixa de "
+            f"funcionar na 0.7.0. Passe por nome, como {nomes[0]}=...",
+            DeprecationWarning,
+        )
+        return chamar(*args[:n_posicionais], **kwargs)
+
+    setattr(envoltorio, MARCA_POSICIONAIS_DEPRECADOS, True)
+    return cast("Callable[_P, _R]", envoltorio)
 
 
 def avisar_alias_deprecado(old: str, new: str) -> None:

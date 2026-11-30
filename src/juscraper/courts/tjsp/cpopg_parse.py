@@ -12,9 +12,8 @@ from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
 from ...utils.cnj import CNJ_FORMATADO_RE
 from .._esaj.pasta import documento_vinculado
-from .._esaj.processo import listagem_de_processos
-from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
-from .cpopg_download import caminho_do_documento
+from ._falhas import FALHAS_DE_LEITURA, arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
+from .cpopg_download import caminho_do_documento, links_da_busca
 
 # Mapping from normalized dt/dd labels to canonical dados keys
 _CANONICAL_KEYS = {
@@ -140,7 +139,7 @@ def _ler_arquivos(files: list[Path]) -> tuple[list[dict], list[tuple[Path, Excep
     for file in tqdm(files, desc="Processando documentos"):
         try:
             single_result = cpopg_parse_single(str(file))
-        except (OSError, UnicodeDecodeError, ValueError, AttributeError) as error:
+        except FALHAS_DE_LEITURA as error:
             falhas.append((file, error))
             continue
         if single_result:
@@ -433,27 +432,9 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
 
 
 def get_cpopg_download_links(request: requests.Response) -> list[str]:
-    """Return the download links for the listed processes."""
+    """Links de ``show.do`` da busca do cpopg, como :func:`links_da_busca`, a partir da resposta.
+
+    Mantida para quem importa este módulo; o download usa :func:`links_da_busca`,
+    que recebe a busca já parseada.
+    """
     return links_da_busca(BeautifulSoup(request.text, 'html.parser'))
-
-
-def links_da_busca(bsoup: BeautifulSoup) -> list[str]:
-    """Links de ``show.do`` da busca do cpopg já parseada: os da listagem ou o do processo aberto."""
-    lista = listagem_de_processos(bsoup)
-    links: list[str] = []
-    if lista is None:
-        id_tag = bsoup.find('form', {'id': 'popupSenha'})
-        if id_tag is None:
-            return links
-        href = id_tag.get('action')
-        if href is not None and 'show.do' in str(href):
-            links.append(str(href))
-    else:
-        # A listagem também traz âncoras de interface, como o colapso
-        # "Incidentes e recursos" (href="#"); só os links para show.do
-        # são processos.
-        links.extend(
-            str(a['href']) for a in lista.find_all('a', href=True)
-            if 'show.do' in str(a['href'])
-        )
-    return links

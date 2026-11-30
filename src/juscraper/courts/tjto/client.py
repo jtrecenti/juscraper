@@ -10,6 +10,7 @@ import requests
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.waf import USER_AGENT
+from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import TYPE_MINUTA_MAP, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
@@ -124,6 +125,7 @@ class TJTOScraper(HTTPScraper):
 
     # --- cjsg (2o grau) ---
 
+    @posicionais_deprecados
     def cjsg_download(
         self,
         pesquisa: str | None = None,
@@ -133,6 +135,7 @@ class TJTOScraper(HTTPScraper):
         numero_processo: str | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
+        *,
         soementa: bool = False,
         **kwargs: Any,
     ) -> list:
@@ -171,6 +174,7 @@ class TJTOScraper(HTTPScraper):
         """
         return cjsg_parse_manager(resultados_brutos)
 
+    @posicionais_deprecados
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -180,6 +184,7 @@ class TJTOScraper(HTTPScraper):
         numero_processo: str | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
+        *,
         soementa: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame:
@@ -254,6 +259,7 @@ class TJTOScraper(HTTPScraper):
 
     # --- cjpg (1o grau) ---
 
+    @posicionais_deprecados
     def cjpg_download(
         self,
         pesquisa: str | None = None,
@@ -263,6 +269,7 @@ class TJTOScraper(HTTPScraper):
         numero_processo: str | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
+        *,
         soementa: bool = False,
         **kwargs: Any,
     ) -> list:
@@ -301,6 +308,7 @@ class TJTOScraper(HTTPScraper):
         """
         return cjsg_parse_manager(resultados_brutos)
 
+    @posicionais_deprecados
     def cjpg(
         self,
         pesquisa: str | None = None,
@@ -310,6 +318,7 @@ class TJTOScraper(HTTPScraper):
         numero_processo: str | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
+        *,
         soementa: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame:

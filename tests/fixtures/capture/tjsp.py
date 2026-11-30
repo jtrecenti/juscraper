@@ -301,6 +301,36 @@ def capture_cpopg_html(cnj: str) -> None:
     logger.info("[tjsp] cpopg html show for codigo=%s → saved", cd)
 
 
+def capture_cpopg_busca_com_erro() -> None:
+    """``search.do`` do cpopg que responde HTTP 200 com a página de erro do eSAJ (``#mensagemRetorno``).
+
+    A página de erro que passa ao refazer a busca ("Não foi possível executar
+    esta operação") não se provoca. A de tipo de pesquisa inválido tem a mesma
+    marcação (o formulário com ``#mensagemRetorno``, sem listagem nem
+    processo) e sai sempre que ``dadosConsulta.tipoNuProcesso`` não é um tipo
+    do eSAJ (30/11/2026: "O tipo de pesquisa informado é inválido.").
+    """
+    dest = samples_dir_for("tjsp", "cpopg")
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    session.get(f"{ESAJ_BASE}cpopg/open.do", timeout=60)
+    num, dv_ano = DEFAULT_CNJ.split("-")
+    params = {
+        "conversationId": "",
+        "cbPesquisa": "NUMPROC",
+        "numeroDigitoAnoUnificado": f"{num}-{dv_ano[:7]}",
+        "foroNumeroUnificado": DEFAULT_CNJ[-4:],
+        "dadosConsulta.valorConsultaNuUnificado": DEFAULT_CNJ,
+        "dadosConsulta.valorConsulta": "",
+        "dadosConsulta.tipoNuProcesso": "INVALIDO",
+    }
+    resposta = session.get(f"{ESAJ_BASE}cpopg/search.do", params=params, timeout=60)
+    resposta.raise_for_status()
+    if "mensagemRetorno" not in resposta.text:
+        raise RuntimeError("cpopg search.do com tipo inválido não trouxe #mensagemRetorno")
+    dump(dest / "search_mensagem_de_erro.html", resposta.content)
+    logger.info("[tjsp] cpopg html search com erro → saved")
+
+
 # Processo com "Outros assuntos" no bloco maisDetalhes, que vira a coluna
 # ``outros_assuntos``. Em 26/11/2026, o show.do dele trazia o campo.
 CPOPG_CNJ_OUTROS_ASSUNTOS = "1009367-76.2017.8.26.0344"
@@ -701,7 +731,8 @@ def main() -> None:
         nargs="*",
         default=[],
         choices=[
-            "cjsg", "cjpg", "cpopg_html", "cpopg_outros_assuntos", "cposg_html", "acordao", "documentos", "arvores",
+            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos", "cposg_html",
+            "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
     )
@@ -711,6 +742,7 @@ def main() -> None:
         ("cjsg", lambda: capture_cjsg()),
         ("cjpg", lambda: capture_cjpg()),
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
+        ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
