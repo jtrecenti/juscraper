@@ -29,7 +29,6 @@ Akamai na frente do portal segura sem resposta as requisições sem TLS de
 navegador, por isso a sessão usa :data:`API_HEADERS` e o transporte de
 :mod:`._tls`.
 """
-# pylint: disable=protected-access
 from __future__ import annotations
 
 import json

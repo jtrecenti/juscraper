@@ -333,7 +333,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         """
         # Import tardio: o browser_cookie3 é dependência opcional, do extra ``firefox``.
         try:
-            import browser_cookie3  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+            import browser_cookie3  # noqa: PLC0415
         except ImportError as exc:
             raise ImportError(
                 "`auth_firefox()` precisa do browser_cookie3 para ler os cookies do Firefox. "
