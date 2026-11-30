@@ -1,0 +1,70 @@
+"""``parse_datajud_api_response``: a resposta do Elasticsearch vira o DataFrame de ``listar_processos``."""
+import json
+
+import pytest
+
+from juscraper.aggregators.datajud.parse import parse_datajud_api_response
+from tests._helpers import load_sample
+
+
+def _single_page() -> dict:
+    resposta: dict = json.loads(load_sample("datajud", "listar_processos/single_page.json"))
+    return resposta
+
+
+def test_resposta_none_vira_tabela_vazia_com_a_coluna_garantida():
+    df = parse_datajud_api_response(None)
+
+    assert df.empty
+    assert df.columns.tolist() == ["numeroProcesso"]
+
+
+def test_hits_vazio_vira_tabela_vazia_com_a_coluna_garantida():
+    df = parse_datajud_api_response(json.loads(load_sample("datajud", "listar_processos/no_results.json")))
+
+    assert df.empty
+    assert df.columns.tolist() == ["numeroProcesso"]
+
+
+@pytest.mark.parametrize("resposta", [{}, {"hits": {}}, {"hits": {"hits": "texto"}}])
+def test_hits_ausente_ou_fora_do_formato_levanta(resposta):
+    with pytest.raises(TypeError, match=r"^Campo 'hits\.hits' da resposta DataJud deve ser uma lista\.$"):
+        parse_datajud_api_response(resposta)
+
+
+@pytest.mark.parametrize(
+    ("hit", "mensagem"),
+    [
+        ({"_id": "TJSP_123"}, r"^Hit sem campo '_source': TJSP_123$"),
+        ({}, r"^Hit sem campo '_source': N/A$"),
+    ],
+)
+def test_hit_sem_source_levanta_com_o_id(hit, mensagem):
+    resposta = _single_page()
+    resposta["hits"]["hits"].append(hit)
+
+    with pytest.raises(ValueError, match=mensagem):
+        parse_datajud_api_response(resposta)
+
+
+@pytest.mark.parametrize(
+    ("hit", "mensagem"),
+    [
+        ({"_id": "TJSP_123", "_source": "texto"}, r"^Campo '_source' do hit TJSP_123 deve ser um objeto\.$"),
+        ({"_source": ["lista"]}, r"^Campo '_source' do hit N/A deve ser um objeto\.$"),
+    ],
+)
+def test_source_que_nao_e_objeto_levanta_com_o_id(hit, mensagem):
+    resposta = _single_page()
+    resposta["hits"]["hits"].append(hit)
+
+    with pytest.raises(TypeError, match=mensagem):
+        parse_datajud_api_response(resposta)
+
+
+def test_cada_hit_vira_uma_linha_com_o_source_como_veio():
+    resposta = _single_page()
+
+    df = parse_datajud_api_response(resposta)
+
+    assert df.to_dict("records") == [hit["_source"] for hit in resposta["hits"]["hits"]]

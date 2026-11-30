@@ -18,6 +18,9 @@ Cenários capturados:
                                     ``client.py:_listar_processos_por_alias``).
     single_page.json              — busca cujos hits cabem em uma única página.
     no_results.json               — ``hits.hits == []``.
+    single_page_com_movs.json     — o processo de ``single_page`` com
+                                    ``mostrar_movs=True`` (só as
+                                    ``LIMITE_MOVS`` primeiras movimentações).
 
 O body Elasticsearch e construido por
 ``juscraper.aggregators.datajud.download.build_listar_processos_payload`` —
@@ -46,23 +49,27 @@ API_KEY = DatajudScraper.DEFAULT_API_KEY
 BASE_API_URL = DatajudScraper.BASE_API_URL
 
 
-def _sanitize(body: dict[str, Any]) -> dict[str, Any]:
+#: Movimentações mantidas por processo em ``single_page_com_movs.json``.
+LIMITE_MOVS = 3
+
+
+def _sanitize(body: dict[str, Any], limite_movs: int = 0) -> dict[str, Any]:
     """Remove ``highlight`` e trunca movimentos residuais.
 
     DataJud raramente devolve ``highlight`` em consultas sem ``query.match``
     (capturas usam ``terms``/``range``/``match``), mas mantemos a defesa.
-    Capturamos com ``mostrar_movs=False`` — ``_source.excludes`` no payload
-    já remove ``movimentos``/``movimentacoes`` no servidor; o trim aqui é
-    rede de segurança caso uma resposta volte com esses arrays.
+    As capturas com ``mostrar_movs=False`` já vêm sem
+    ``movimentos``/``movimentacoes`` (``_source.excludes`` no payload); o trim
+    aqui é rede de segurança caso uma resposta volte com esses arrays. A
+    captura com ``mostrar_movs=True`` guarda só as ``limite_movs`` primeiras.
     """
     hits = body.get("hits", {}).get("hits") or []
     for hit in hits:
         hit.pop("highlight", None)
         source = hit.get("_source") or {}
-        if isinstance(source.get("movimentos"), list):
-            source["movimentos"] = []
-        if isinstance(source.get("movimentacoes"), list):
-            source["movimentacoes"] = []
+        for chave in ("movimentos", "movimentacoes"):
+            if isinstance(source.get(chave), list):
+                source[chave] = source[chave][:limite_movs]
     return body
 
 
@@ -70,8 +77,8 @@ def _capture(
     session: requests.Session,
     alias: str,
     payload: dict[str, Any],
-    dest: Path,
-    filename: str,
+    arquivo: Path,
+    limite_movs: int = 0,
 ) -> dict[str, Any]:
     url = f"{BASE_API_URL}/{alias}/_search"
     headers = {
@@ -81,13 +88,13 @@ def _capture(
     response = session.post(url, json=payload, headers=headers, timeout=60)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
-    body = _sanitize(body)
+    body = _sanitize(body, limite_movs)
     dump(
-        dest / filename,
+        arquivo,
         json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"),
     )
     n_hits = len(body.get("hits", {}).get("hits") or [])
-    logger.info("[datajud] wrote %s (%s hits)", filename, n_hits)
+    logger.info("[datajud] wrote %s (%s hits)", arquivo.name, n_hits)
     return body
 
 
@@ -111,7 +118,7 @@ def main() -> None:
     #    doc oficial da API publica do CNJ.
     payload_p1 = build_payload(tamanho_pagina=10)
     body_p1 = _capture(
-        session, "api_publica_tjsp", payload_p1, dest, "results_normal_page_01.json"
+        session, "api_publica_tjsp", payload_p1, dest / "results_normal_page_01.json"
     )
 
     hits_p1 = body_p1.get("hits", {}).get("hits") or []
@@ -127,7 +134,7 @@ def main() -> None:
         raise SystemExit("[datajud] last hit on page 1 missing 'sort' field.")
     payload_p2 = build_payload(tamanho_pagina=10, search_after=last_sort)
     _capture(
-        session, "api_publica_tjsp", payload_p2, dest, "results_normal_page_02.json"
+        session, "api_publica_tjsp", payload_p2, dest / "results_normal_page_02.json"
     )
     # Note: the capture deliberately does NOT trim page 2 — the contract
     # only requires ``len(hits) < tamanho_pagina (10)`` para encerrar a
@@ -143,7 +150,8 @@ def main() -> None:
         )
     logger.info("[datajud] single_page CNJ: %s", cnj_p1)
     payload_sp = build_payload(numero_processo=cnj_p1, tamanho_pagina=1000)
-    _capture(session, "api_publica_tjsp", payload_sp, dest, "single_page.json")
+    _capture(session, "api_publica_tjsp", payload_sp, dest / "single_page.json")
+    _capturar_com_movs(session, dest, cnj_p1)
 
     # 4) No-results: filter by a 20-digit CNJ that does not exist in the TJSP
     #    index. We hit api_publica_tjsp directly (rather than letting the
@@ -157,9 +165,29 @@ def main() -> None:
     # We bypass the client and target api_publica_tjsp directly: the
     # numeroProcesso filter alone returns zero hits regardless of which
     # tribunal index we hit.
-    _capture(session, "api_publica_tjsp", payload_nr, dest, "no_results.json")
+    _capture(session, "api_publica_tjsp", payload_nr, dest / "no_results.json")
 
     logger.info("[datajud] all samples written to %s", dest)
+
+
+def _capturar_com_movs(session: requests.Session, dest: Path, cnj: str) -> None:
+    """O processo de ``single_page`` com ``mostrar_movs=True``.
+
+    Roda sozinho com o CNJ do ``single_page.json`` atual::
+
+        python -c "from tests.fixtures.capture.datajud import *; capturar_com_movs_do_single_page()"
+    """
+    payload = build_payload(numero_processo=cnj, mostrar_movs=True, tamanho_pagina=1000)
+    _capture(session, "api_publica_tjsp", payload, dest / "single_page_com_movs.json", LIMITE_MOVS)
+
+
+def capturar_com_movs_do_single_page() -> None:
+    """Captura só ``single_page_com_movs.json``, sem refazer os outros samples."""
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    dest = samples_dir_for("datajud", endpoint="listar_processos")
+    single_page = json.loads((dest / "single_page.json").read_text(encoding="utf-8"))
+    cnj = single_page["hits"]["hits"][0]["_source"]["numeroProcesso"]
+    _capturar_com_movs(requests.Session(), dest, cnj)
 
 
 if __name__ == "__main__":

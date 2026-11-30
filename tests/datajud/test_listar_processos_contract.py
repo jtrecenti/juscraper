@@ -55,9 +55,12 @@ def _add_page(alias: str, sample_path: str, **payload_kwargs) -> None:
 def test_listar_processos_typical_multi_page(mocker):
     """Two POSTs: page 1 with no ``search_after``; page 2 with the sort
     cursor lifted from page 1's last hit."""
-    mocker.patch("time.sleep")
+    pausa = mocker.patch("time.sleep")
     sample_p1 = json.loads(
         load_sample("datajud", "listar_processos/results_normal_page_01.json")
+    )
+    sample_p2 = json.loads(
+        load_sample("datajud", "listar_processos/results_normal_page_02.json")
     )
     last_sort = sample_p1["hits"]["hits"][-1]["sort"]
 
@@ -77,9 +80,12 @@ def test_listar_processos_typical_multi_page(mocker):
         tribunal="TJSP", paginas=range(1, 3), tamanho_pagina=10
     )
 
-    assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= LISTAR_PROCESSOS_MIN_COLUMNS
-    assert len(df) == 20
+    # As duas páginas, na ordem do cursor.
+    esperados = [hit["_source"]["numeroProcesso"] for hit in sample_p1["hits"]["hits"] + sample_p2["hits"]["hits"]]
+    assert df["numeroProcesso"].tolist() == esperados
+    # Uma pausa entre as páginas, com o ``sleep_time`` default (0,5 s); nenhuma depois da última.
+    pausa.assert_called_once_with(0.5)
 
 
 @responses.activate
@@ -123,8 +129,8 @@ def test_listar_processos_no_results(mocker):
         paginas=range(1, 2),
     )
 
-    assert isinstance(df, pd.DataFrame)
     assert df.empty
+    assert df.columns.tolist() == ["numeroProcesso"]
 
 
 @responses.activate
