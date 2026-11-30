@@ -37,6 +37,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
         ],
         "testes": [
             "tests/core",
+            "tests/utils",
             "tests/propriedades",
             "tests/schemas",
             "tests/test_params.py",
