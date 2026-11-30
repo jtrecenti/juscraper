@@ -227,6 +227,8 @@ def test_cjsg_count_only_returns_int(tmp_path, mocker):
     assert n == 2571077  # totalResultadoAbaRetornoFiltro-A no sample
     # Garante que NAO houve fetch de pagina 2+. POST + 1 GET = 2 chamadas.
     assert len(responses.calls) == 2
+    # O TJSP recebe o UA do Chrome (``CJSG_CHROME_UA``) também no probe.
+    assert "Chrome/" in responses.calls[0].request.headers["User-Agent"]
 
 
 @responses.activate
@@ -284,7 +286,9 @@ def test_cjsg_count_only_auto_chunk_false_raises_on_long_window(tmp_path):
     ``ValueError`` canonico.
     """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.raises(ValueError, match="no máximo 1 ano"):
+    with pytest.raises(
+        ValueError, match=r"no máximo 1 ano.* 'data_julgamento_inicio' e 'data_julgamento_fim'",
+    ):
         scraper.cjsg(
             "dano moral",
             data_julgamento_inicio="01/01/2020",
