@@ -17,7 +17,7 @@ from ...schemas import PaginasMixin, TamanhoPagina
 from .mappings import TIPOS_MOVIMENTACAO
 
 
-def _coerce_to_str_list(v: Any) -> Any:
+def _coerce_to_str_list(v: object) -> object:
     # Codigos CNJ de assunto sao inteiros por natureza (TPU); o backend
     # Elasticsearch coage int -> str em campos keyword transparentemente.
     # Rodamos em ``mode="before"`` para que o tipo final do campo continue
@@ -27,7 +27,7 @@ def _coerce_to_str_list(v: Any) -> Any:
     return [str(x) if isinstance(x, int) and not isinstance(x, bool) else x for x in v]
 
 
-def _coerce_to_int_list(v: Any) -> Any:
+def _coerce_to_int_list(v: object) -> object:
     # Simetrico a _coerce_to_str_list para ``movimentos_codigo``: aceitamos
     # str (ex.: vinda de planilha/CSV) antes da validacao de tipo. Strings
     # nao-numericas viram ValueError com mensagem nomeando o campo.
@@ -96,12 +96,12 @@ class _InputFiltrosDataJud(BaseModel):
 
     @field_validator("assunto", mode="before")
     @classmethod
-    def _normalize_assunto(cls, v: Any) -> Any:
+    def _normalize_assunto(cls, v: object) -> object:
         return _coerce_to_str_list(v)
 
     @field_validator("movimentos_codigo", mode="before")
     @classmethod
-    def _normalize_movimentos_codigo(cls, v: Any) -> Any:
+    def _normalize_movimentos_codigo(cls, v: object) -> object:
         return _coerce_to_int_list(v)
 
     @model_validator(mode="after")

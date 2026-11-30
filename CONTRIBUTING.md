@@ -248,7 +248,11 @@ Critérios por regra:
 - **`ANN401`:** `Any` só em `*args` e `**kwargs` (`allow-star-arg-any`). Validador pydantic `mode="before"` recebe e devolve `object`, como o `_coerce_int` do TJRJ.
 - **`FBT001`/`FBT002`:** booleano em função interna e nas funções de `download.py`/`parse.py` fora de `docs/_quarto.yml` vira keyword-only (depois de `*`), com as chamadas atualizadas. Nos métodos públicos, tornar keyword-only quebra a API publicada; o tratamento deles fica em **Limites conhecidos** enquanto não houver decisão de deprecação.
 - **`PLR0913`:** função interna agrupa argumentos em estrutura que já existe (o `inp` pydantic do endpoint, uma dataclass do pacote) em vez de repassar filtros soltos. Método público cujos filtros nomeados são a assinatura da API leva `# noqa: PLR0913 - filtros da API pública`.
-- **Demais regras** (`DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas): corrigir no código. `# noqa` só quando a correção mudaria o comportamento em execução, com o motivo na justificativa.
+- **Demais regras** (`DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas): corrigir no código. `# noqa` só quando a correção mudaria o comportamento em execução, com o motivo na justificativa. Data lida sem hora leva `.replace(tzinfo=UTC)`, que não muda o dia nem as comparações; hora local sai de `datetime.now().astimezone()`. As exceções aceitas são estas:
+  - `SLF001` na chamada de `scraper._request_with_retry` por código do pacote, que é API interna (#201);
+  - `PLC0415` no import de extra opcional (`playwright`, `txtcaptcha`) e de módulo que só existe em Unix (`fcntl`);
+  - `TRY004` onde o `ValueError` é o contrato: validador pydantic, que só converte `ValueError` em `ValidationError`, e validação de `politica=`;
+  - `TRY400` no erro por item que já vai para o registro de falhas, em que o traceback de cada item poluiria a saída.
 
 #### Limites conhecidos
 

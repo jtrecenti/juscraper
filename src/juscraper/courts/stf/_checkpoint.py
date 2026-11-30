@@ -13,6 +13,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import download
+
 
 def utc_now() -> str:
     """Carimba observações em UTC com precisão de milissegundos."""
@@ -106,7 +108,8 @@ class Checkpoint:
             raise
 
     def _open(self, directory: Path, resume: bool, identity: dict) -> None:
-        import fcntl  # O bloqueio termina também quando o processo morre.
+        # O bloqueio termina também quando o processo morre. Só existe em Unix: no topo, quebraria o import no Windows.
+        import fcntl  # noqa: PLC0415 - só em Unix
 
         if resume and not directory.is_dir():
             raise ValueError("Checkpoint inexistente para retomada.")
@@ -122,18 +125,22 @@ class Checkpoint:
         path = directory / "manifest.json"
         if resume:
             try:
-                self.manifest = Manifest.model_validate_json(path.read_text(encoding="utf-8"))
-                if self.manifest.identity != identity:
-                    raise ValueError("Checkpoint incompatível com a consulta ou contrato atual.")
-                datetime.fromisoformat(self.manifest.reference_time)
-                self._validate(self.manifest.root)
-                self.validate_completed_ids(self.manifest.root)
+                self._carregar_manifesto(path, identity)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 raise ValueError(f"Checkpoint incompatível ou corrompido: {exc}") from exc
         else:
             if any(p.name != ".lock" for p in directory.iterdir()):
                 raise ValueError("checkpoint_dir ocupado.")
             self.save()
+
+    def _carregar_manifesto(self, path: Path, identity: dict) -> None:
+        """Lê o manifesto da retomada e confere identidade, horário de referência e janelas."""
+        self.manifest = Manifest.model_validate_json(path.read_text(encoding="utf-8"))
+        if self.manifest.identity != identity:
+            raise ValueError("Checkpoint incompatível com a consulta ou contrato atual.")
+        datetime.fromisoformat(self.manifest.reference_time)
+        self._validate(self.manifest.root)
+        self.validate_completed_ids(self.manifest.root)
 
     def _validate(self, window: Window) -> None:
         self._validar_limites(window)
@@ -223,8 +230,6 @@ class Checkpoint:
             raise ValueError("Partição não cobre os limites da janela.")
 
     def _validate_attempt(self, attempt: Attempt) -> None:
-        from .download import MAX_REGISTROS
-
         size = self.manifest.identity["page_size"]
         requested = self.manifest.identity["pages"]
         n_pags = (attempt.total_before + size - 1) // size
@@ -235,7 +240,7 @@ class Checkpoint:
             raise ValueError("Tentativa concluída com contagens ou páginas inconsistentes.")
         for page in attempt.pages:
             offset = (page.number - 1) * size
-            expected = max(0, min(size, MAX_REGISTROS - offset, attempt.total_before - offset))
+            expected = max(0, min(size, download.MAX_REGISTROS - offset, attempt.total_before - offset))
             if page.count != expected:
                 raise ValueError("Página de checkpoint incompleta.")
 

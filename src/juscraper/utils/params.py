@@ -2,7 +2,7 @@
 import contextlib
 import difflib
 from collections.abc import Callable, Iterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from numbers import Integral
 from typing import Any, TypeVar, cast
 
@@ -266,7 +266,7 @@ def ler_data_usuario(value: object) -> date | None:
         texto = value.strip()
         for fmt in _ACCEPTED_DATE_FORMATS:
             with contextlib.suppress(ValueError):
-                return datetime.strptime(texto, fmt).date()
+                return datetime.strptime(texto, fmt).replace(tzinfo=UTC).date()
     return None
 
 
@@ -311,7 +311,7 @@ def _ler_limite(valor: object, formato: str, nome: str) -> datetime | None:
     # TypeError tambem cai aqui: coerce_brazilian_date devolve intacto o tipo
     # nao suportado (ex.: int), e o strptime levanta TypeError.
     try:
-        return datetime.strptime(cast(str, valor), formato)
+        return datetime.strptime(cast(str, valor), formato).replace(tzinfo=UTC)
     except (ValueError, TypeError) as exc:
         raise ValueError(f"'{nome}' inválida: {valor!r}. Formato esperado: {formato}.") from exc
 
@@ -466,7 +466,7 @@ def fill_open_ended_dates(
             UserWarning,
         )
     elif val_fim is None and val_inicio is not None:
-        hoje = date.today().strftime(formato)
+        hoje = datetime.now().astimezone().strftime(formato)
         datas[key_fim] = hoje
         avisar(
             f"'{key_fim}' não foi informada -- assumindo {hoje!r} (data atual). "

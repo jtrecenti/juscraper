@@ -33,11 +33,12 @@ def exact_total(response: dict) -> int:
         result = response["result"]
         total = result["hits"]["total"]
         valor = total["value"]
-        if total["relation"] != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
-            raise ValueError("A coleta STF exige total exato, com relation='eq'.")
-        return valor
+        relacao = total["relation"]
     except (KeyError, TypeError) as exc:
         raise ValueError("Resposta STF sem contagem exata válida.") from exc
+    if relacao != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
+        raise ValueError("A coleta STF exige total exato, com relation='eq'.")
+    return valor
 
 
 def bounds_payload(payload: dict, field: str) -> dict:
@@ -192,7 +193,7 @@ class Collection:
 
     def _input_date(self, end: str) -> str | None:
         value = self.filters[f"data_{self.axis}_{end}"]
-        return datetime.strptime(value, "%d%m%Y").date().isoformat() if value else None
+        return datetime.strptime(value, "%d%m%Y").replace(tzinfo=timezone.utc).date().isoformat() if value else None
 
     def discover(self, window: Window, total: int) -> list[Window]:
         """Descobre limites na fonte sem omitir o residual sem data."""
@@ -217,9 +218,9 @@ class Collection:
                 children.append(Window(lower=lower.isoformat(), upper=upper.isoformat()))
             # Também observa o residual vazio: mudanças posteriores não ficam ocultas.
             children.append(Window(missing=True))
-            return children
         except (KeyError, TypeError) as exc:
             raise ValueError("Resposta STF sem agregação de limites/missing válida.") from exc
+        return children
 
     def collect_pages(self, window: Window, total: int) -> None:
         """Persiste páginas e confirma a janela após reconciliar contagens."""
