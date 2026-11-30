@@ -218,6 +218,35 @@ Os tribunais que falharam no runner numa medição comparada com IP residencial 
 
 A execução completa disparada da `main` com `-f atualizar_issue=true` reescreve uma única issue, com a label `tribunal-quebrado`. Editar o corpo não notifica ninguém. O workflow comenta na issue, e portanto notifica, só quando a lista de testes que falham muda de uma execução para a outra. Essa lista fica gravada num comentário HTML no fim do corpo, e é contra ela que a execução seguinte compara; por isso o corpo não deve ser editado à mão. Quando o job dos testes não termina bem, a issue não é tocada, porque o retrato daquela execução está incompleto. A issue só muda nesse disparo: a data no corpo diz qual execução ela retrata, e uma falha ali pode já ter sido corrigida. As outras execuções deixam o resultado só no resumo da execução. A montagem do corpo e a comparação ficam em `scripts/integration_report.py`, coberto por `tests/integration_report/`.
 
+### Teste de mutação
+
+Cobertura diz que a linha rodou; o teste de mutação diz se algum teste repara quando ela muda. O `mutmut` altera o código de propósito (troca `<` por `<=`, inverte uma condição, troca um valor, apaga uma chamada) e roda os testes que passam por aquela função. O mutante **morto** (algum teste falhou) mostra comportamento protegido; o **sobrevivente** mostra código que nenhum teste confere de verdade.
+
+A rodada é por área, com os módulos mutados, os testes e os testes deixados de fora em `AREAS`, no `scripts/mutacao.py`. O `[tool.mutmut]` do `pyproject.toml` guarda só o que vale para todas as áreas. Para uma área nova, acrescente uma entrada em `AREAS`. Da raiz do repositório:
+
+```bash
+uv run --with mutmut==3.9.0 python -u scripts/mutacao.py utils-core run --max-children 2 > mutacao.log 2>&1
+uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core results --all true   # um mutante por linha, com o estado
+uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core show <nome do mutante>  # diff do mutante
+```
+
+- O mutmut copia `src/` e `tests/` para `mutants/` (no `.gitignore`) e roda os testes lá dentro, com `mutants/src` à frente do `sys.path` no lugar do `src/` da instalação editável. O script apaga `mutants/` quando ele foi gerado para outra área.
+- Com máquina compartilhada, `--max-children 2`; sem a opção, o mutmut abre um processo por núcleo. Rodar em segundo plano, com o log em arquivo.
+- Antes de confiar no número de uma área nova, conferir a montagem: escolher um mutante morto e um sobrevivente, aplicar cada um à mão no `src/` (a mudança que o `show` mostra; desfazer depois com `git checkout src/`) e rodar o `pytest` da área. Com o morto, a suíte tem de falhar; com o sobrevivente, passar. Se tudo sobrevive ou tudo morre, os testes estão importando o código original. O `mutmut apply` serve para isso, exceto em função com `@overload`: na 3.9.0 ele escreve a função mutada no lugar da primeira assinatura, e a definição original, que vem depois, prevalece.
+- Teste que falha com o código reescrito, antes de qualquer mutante, impede a rodada (`failed to collect stats`) e vai para `fora`, com o motivo. Na área `utils-core` foram dois tipos: o que lê o fonte ou lista as funções do pacote (o mutmut acrescenta cópias `x_<função>__mutmut_<n>`) e o que confere o arquivo apontado por um aviso (o trampolim é um quadro a mais na pilha, e o `stacklevel` aponta para ele). Os mutantes que só esses testes matariam aparecem como sobreviventes.
+
+**Como ler.** Para cada sobrevivente:
+
+1. Comportamento que importa e não tem teste: escrever o teste que o mata, de preferência contra resposta real (sample) e não contra detalhe de implementação. O teste novo tem de falhar com o mutante aplicado e passar sem ele.
+2. Mutante equivalente ou irrelevante (texto de log, mensagem cosmética, default que não muda o resultado): só anotar no PR.
+3. Código morto revelado pelo mutante: remover.
+
+`no tests` é função que nenhum teste da área executa; `timeout` em geral é laço que o mutante tornou infinito e conta como morto.
+
+**Remover teste.** Só com evidência das duas coisas: o teste não mata nenhum mutante que outro teste não mate, e o comportamento que ele descreve já está coberto por outro teste. Os testes de regra do repositório ficam mesmo assim (paridade docstring/schema, política de lint, complexidade, gates de `tests/schemas`, `_conferencia.py`, contratos de colunas): parecem testar texto, mas são deliberados. Na dúvida, não remova; liste no PR como candidato.
+
+A mutação não roda no CI: é rotina manual, por área, quando uma área ganha muitos testes novos ou antes de uma refatoração. Os tempos medidos por área ficam registrados no PR de cada rodada.
+
 ## Política de lint e adoção gradual
 
 O Ruff aplica a régua estrita a `src/` e `tests/`, exceto às amostras em `tests/*/samples/`. `pyproject.toml` define as regras, as opções e as dispensas permanentes de testes. `ruff.toml` estende essa configuração e concentra as dispensas temporárias por arquivo e código completo, como `ANN201`, sem padrões de diretório ou famílias inteiras. As configurações aninhadas dos agregadores foram incorporadas à política central. Refs [#367](https://github.com/jtrecenti/juscraper/issues/367).

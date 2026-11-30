@@ -370,6 +370,12 @@ enable_error_code = ["ignore-without-code"]
 module = ["browser_cookie3", "nbconvert.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
+[tool.mutmut]
+# Teste de mutação: o que vale para todas as áreas. Os módulos mutados e os
+# testes de cada área ficam em scripts/mutacao.py, que é como se roda o mutmut
+# aqui (CONTRIBUTING.md > Teste de mutação).
+source_paths = ["src/juscraper"]
+
 [tool.pytest.ini_options]
 minversion = "6.0"
 addopts = "-ra -q --strict-markers --strict-config -m 'not integration'"
