@@ -16,7 +16,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -96,37 +96,16 @@ def test_cjsg_data_publicacao_kwarg_raises():
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "nome_antigo",
-    [
-        "nr_processo",
-        "id_classe_judicial",
-        "query",
-        "termo",
-        "data_inicio",
-        "data_fim",
-        "data_julgamento_de",
-        "data_julgamento_ate",
-    ],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
 
     No ``cjsg``, o alias de data também não alimenta mais o pós-filtro local de
     ``data_julgamento``: chega ao schema e é recusado.
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjpb"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "nr_processo", "id_classe_judicial"],
         "dano moral",
         paginas=1,
         rotulo=f"TJPBScraper.{metodo}()",
     )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
-    """Desde a 0.6.0, ``decisoes`` e ``auto_chunk`` só vão por nome."""
-    posicionais = ("dano moral", 1, None, None, None, None, "8,2", True)
-    with pytest.raises(TypeError, match="positional argument"):
-        getattr(jus.scraper("tjpb"), metodo)(*posicionais)

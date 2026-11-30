@@ -11,7 +11,7 @@ contrato vale igual nos tres caminhos de execucao:
   usuario recebia um DataFrame vazio com ``UserWarning``;
 * ``count_only=True``, que desvia para o probe de contagem.
 
-Os aliases ``query``/``termo`` sairam na 0.6.0 (ver
+Os aliases ``query``/``termo`` sairam na 0.7.0 (ver
 ``test_query_validation.py``). O HTTP fica
 mockado com ``responses``: no caso invalido, nenhuma requisicao pode sair;
 no limite (120), a busca precisa chegar ao backend com o termo inteiro.

@@ -7,7 +7,7 @@ date ranges (``data_julgamento_inicio/fim``,
 ``pesquisaPalavrasEspelhoAcordao.do`` as query params.
 
 Os aliases deprecados (``query``/``termo``, ``data_inicio``/``data_fim`` e
-``linhas_por_pagina``) saíram na 0.6.0 e levantam ``TypeError``.
+``linhas_por_pagina``) saíram na 0.7.0 e levantam ``TypeError``.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, query_param_subset_matcher
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample_bytes, query_param_subset_matcher
 from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
 
 _SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
@@ -101,28 +101,14 @@ def test_cjsg_download_unknown_kwarg_raises():
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "nome_antigo",
-    [
-        "query",
-        "termo",
-        "linhas_por_pagina",
-        "data_inicio",
-        "data_fim",
-        "data_julgamento_de",
-        "data_julgamento_ate",
-        "data_publicacao_de",
-        "data_publicacao_ate",
-    ],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
 
     ``linhas_por_pagina`` virou ``tamanho_pagina`` (refs #211).
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjmg"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "linhas_por_pagina"],
         "dano moral",
         paginas=1,
         rotulo=f"TJMGScraper.{metodo}()",

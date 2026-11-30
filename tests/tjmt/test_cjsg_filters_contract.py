@@ -8,7 +8,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjmt.download import _to_tjmt_date
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjmt.test_cjsg_contract import _add_config, _add_page
 
 
@@ -215,27 +215,15 @@ def test_data_do_usuario_ilegivel_mantem_o_erro(valor, erro):
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "nome_antigo",
-    ["query", "termo", "quantidade_por_pagina", "data_inicio", "data_fim", "data_publicacao_de", "data_publicacao_ate"],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
 
     ``quantidade_por_pagina`` virou ``tamanho_pagina`` (refs #211).
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjmt"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "quantidade_por_pagina"],
         "dano moral",
         paginas=1,
         rotulo=f"TJMTScraper.{metodo}()",
     )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
-    """Desde a 0.6.0, ``thesaurus`` e os filtros depois dele só vão por nome."""
-    posicionais = ("dano moral", 1, "Acordao", None, None, None, True)
-    with pytest.raises(TypeError, match="positional argument"):
-        getattr(jus.scraper("tjmt"), metodo)(*posicionais)

@@ -83,7 +83,7 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJPA, "query_type", ["free", "anywords"], ["any", "anyWords"]),
     # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores
-    # antigos (``"inteiroTeor"``, ``"I"``, ``True``) saíram na 0.6.0.
+    # antigos (``"inteiroTeor"``, ``"I"``, ``True``) saíram na 0.7.0.
     _literal(InputCJSGTJPA, "buscar_em", ["ementa", "inteiro_teor"], ["inteiroTeor", "inteiroteor", "numero"]),
     _literal(InputCJSGTJSC, "buscar_em", ["ementa", "inteiro_teor"], ["E", "I", "numero"]),
     _literal(InputCJSGSTM, "buscar_em", ["ementa", "inteiro_teor", "numero"], ["inteiroTeor", "tudo"]),

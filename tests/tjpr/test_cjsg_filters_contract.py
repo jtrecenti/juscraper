@@ -1,7 +1,7 @@
 """Filter-propagation contract for TJPR cjsg.
 
 TJPR's ``cjsg`` exposes ``data_julgamento_inicio/fim`` and
-``data_publicacao_inicio/fim``. The aliases removed in 0.6.0 (``query``,
+``data_publicacao_inicio/fim``. The aliases removed in 0.7.0 (``query``,
 ``termo``, ``data_inicio``/``data_fim`` and ``*_de``/``*_ate``) raise
 ``TypeError``.
 """
@@ -14,7 +14,13 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpr.download import build_cjsg_form_body
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample, query_param_subset_matcher
+from tests._helpers import (
+    ALIASES_REMOVIDOS,
+    assert_unknown_kwarg_raises,
+    corpo_form_enviado,
+    load_sample,
+    query_param_subset_matcher,
+)
 from tests.tjpr._helpers import SEARCH_URL, add_home
 
 
@@ -147,29 +153,16 @@ def test_cjsg_download_unknown_kwarg_raises():
     )
 
 
-_ALIASES_REMOVIDOS = (
-    "query",
-    "termo",
-    "data_inicio",
-    "data_fim",
-    "data_julgamento_de",
-    "data_julgamento_ate",
-    "data_publicacao_de",
-    "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo chega ao schema e levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos chegam ao schema e levantam ``TypeError``.
 
     O ``cjsg`` confere ``pesquisa`` antes de delegar (o ``cjsg_parse`` precisa
     do termo); nenhum nome antigo pode ser descartado nesse caminho.
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjpr"), metodo),
-        nome_antigo,
+        ALIASES_REMOVIDOS,
         "dano moral",
         valor="01/01/2024",
         paginas=1,

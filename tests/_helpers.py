@@ -291,6 +291,19 @@ def corpo_form_parcial_matcher(esperado: Mapping[str, str]):
     return matcher
 
 
+#: Aliases de busca e de data removidos na 0.7.0; desde então levantam ``TypeError`` em todo endpoint.
+ALIASES_REMOVIDOS: tuple[str, ...] = (
+    "query",
+    "termo",
+    "data_inicio",
+    "data_fim",
+    "data_julgamento_de",
+    "data_julgamento_ate",
+    "data_publicacao_de",
+    "data_publicacao_ate",
+)
+
+
 def assert_unknown_kwarg_raises(
     method: Callable,
     kwarg: str | Sequence[str],
@@ -324,7 +337,9 @@ def assert_unknown_kwarg_raises(
         kwarg (str | Sequence[str]): Nome do kwarg que deve ser rejeitado
             (e.g., ``"data_publicacao_inicio"`` para datas,
             ``"parametro_bobo"`` para typos genericos), ou uma sequencia de
-            nomes, que a mensagem deve listar na mesma ordem.
+            nomes, que a mensagem deve listar na mesma ordem. Cada nome pode
+            vir seguido da sugestão ``(você quis dizer 'X'?)``, salvo com
+            ``exata=True``.
         *args: Argumentos posicionais propagados para ``method``
             (tipicamente ``"pesquisa"``).
         valor (str): Valor passado em cada ``kwarg``. Cosmetico — o
@@ -342,7 +357,8 @@ def assert_unknown_kwarg_raises(
             para acionar o sniff; eSAJ exige ``paginas=1``).
     """
     nomes = [kwarg] if isinstance(kwarg, str) else list(kwarg)
-    listados = ", ".join(re.escape(repr(nome)) for nome in nomes)
+    sugestao = "" if exata else r"(?: \(você quis dizer '[^']*'\?\))?"
+    listados = ", ".join(re.escape(repr(nome)) + sugestao for nome in nomes)
     pattern = rf"got unexpected keyword argument\(s\): {listados}"
     if rotulo is not None:
         pattern = rf"^{re.escape(rotulo)} {pattern}"

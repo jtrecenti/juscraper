@@ -12,7 +12,7 @@ import responses
 from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample_bytes
 from tests.fixtures.capture._util import make_esaj_body
 
 BASE = "https://esaj.tjac.jus.br/cjsg"
@@ -72,30 +72,16 @@ def test_cjsg_unknown_kwarg_raises(tmp_path):
     assert_unknown_kwarg_raises(scraper.cjsg, "parametro_bobo", "dano moral", paginas=1)
 
 
-_ALIASES_REMOVIDOS = (
-    "query",
-    "termo",
-    "data_inicio",
-    "data_fim",
-    "data_julgamento_de",
-    "data_julgamento_ate",
-    "data_publicacao_de",
-    "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(tmp_path, metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo chega ao schema e levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos chegam ao schema e levantam ``TypeError``.
 
     Cobre o caminho compartilhado de ``EsajSearchScraper`` (eSAJ-puro), que o
     TJSP sobrepõe: nenhum nome antigo pode ser descartado antes do pydantic.
     """
-    scraper = jus.scraper("tjac", download_path=str(tmp_path))
     assert_unknown_kwarg_raises(
-        getattr(scraper, metodo),
-        nome_antigo,
+        getattr(jus.scraper("tjac"), metodo),
+        ALIASES_REMOVIDOS,
         "dano moral",
         valor="01/01/2024",
         paginas=1,

@@ -233,13 +233,6 @@ class TJESScraper(HTTPScraper):
         tamanho_pagina: int,
     ) -> list[dict]:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
-        relator = kwargs.pop("relator", None)
-        classe = kwargs.pop("classe", None)
-        busca_exata = kwargs.pop("busca_exata", False)
-        orgao_julgador = kwargs.pop("orgao_julgador", None)
-        jurisdicao = kwargs.pop("jurisdicao", None)
-        assunto = kwargs.pop("assunto", None)
-        ordenacao = kwargs.pop("ordenacao", None)
         inp = apply_input_pipeline_search(
             InputCJPGTJES,
             "TJESScraper.cjpg_download()",
@@ -247,13 +240,6 @@ class TJESScraper(HTTPScraper):
             paginas=paginas,
             kwargs=kwargs,
             conferir_pesquisa=True,
-            busca_exata=busca_exata,
-            relator=relator,
-            orgao_julgador=orgao_julgador,
-            classe=classe,
-            jurisdicao=jurisdicao,
-            assunto=assunto,
-            ordenacao=ordenacao,
             tamanho_pagina=tamanho_pagina,
         )
 

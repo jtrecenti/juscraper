@@ -7,7 +7,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
 
 
 @responses.activate
@@ -118,26 +118,12 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-_ALIASES_REMOVIDOS = (
-    "query",
-    "termo",
-    "campo",
-    "data_inicio",
-    "data_fim",
-    "data_julgamento_de",
-    "data_julgamento_ate",
-    "data_publicacao_de",
-    "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo chega ao schema e levanta ``TypeError``."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos chegam ao schema e levantam ``TypeError``."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjsc"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "campo"],
         "dano moral",
         valor="E",
         paginas=1,
@@ -177,7 +163,7 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(kwargs):
 @pytest.mark.parametrize("valor_antigo", ["E", "I"])
 @pytest.mark.parametrize("por_posicao", [True, False])
 def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo, por_posicao):
-    """Os valores de ``campo`` (``"E"``/``"I"``) não são mais convertidos em ``buscar_em`` desde a 0.6.0.
+    """Os valores de ``campo`` (``"E"``/``"I"``) não são mais convertidos em ``buscar_em`` desde a 0.7.0.
 
     Nem por nome nem por posição (``cjsg("x", 1, "I")``, quando ``campo`` era o
     terceiro parâmetro): o schema recusa o valor com ``ValidationError``.

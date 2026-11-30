@@ -7,6 +7,71 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos. Os deprecados na 0.6.0 saem na versão anunciada; os demais, inclusive os que tinham a 1.0 como alvo, saem antes do prazo, por decisão do mantenedor. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.7.0).
+
+  Busca e datas, em todos os métodos de busca que têm o canônico:
+
+  | Nome antigo | Nome canônico |
+  | --- | --- |
+  | `query`, `termo` | `pesquisa` |
+  | `data_inicio` / `data_fim` | `data_julgamento_inicio` / `data_julgamento_fim` |
+  | `data_julgamento_de` / `data_julgamento_ate` | `data_julgamento_inicio` / `data_julgamento_fim` |
+  | `data_publicacao_de` / `data_publicacao_ate` | `data_publicacao_inicio` / `data_publicacao_fim` |
+
+  Nomes próprios de cada tribunal:
+
+  | Tribunal e método | Nome antigo | Nome canônico |
+  | --- | --- | --- |
+  | TJPB, TJRN, TJRO `cjsg` | `nr_processo` | `numero_processo` |
+  | TJAP `cjsg` | `numero_cnj` | `numero_processo` |
+  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `magistrado` | `relator` |
+  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `classe_judicial` | `classe` |
+  | TJPE `cjsg` | `classe_cnj` / `assunto_cnj` | `classe` / `assunto` |
+  | TJPB, TJRN `cjsg` | `id_classe_judicial` | `id_classe` |
+  | TJBA `cjsg` | `items_per_page` | `tamanho_pagina` |
+  | TJDFT, TJMT `cjsg` | `quantidade_por_pagina` | `tamanho_pagina` |
+  | TJES `cjsg`/`cjpg` | `per_page` | `tamanho_pagina` |
+  | TJGO `cjsg` | `qtde_itens_pagina` | `tamanho_pagina` |
+  | TJMG `cjsg` | `linhas_por_pagina` | `tamanho_pagina` |
+  | TJSP e TJMS `cjpg` | `classes` / `assuntos` / `varas` | `classe` / `assunto` / `vara` |
+  | TJBA `cjsg` | `classes` | `classe` |
+  | DataJud `listar_processos`/`contar_processos` | `assuntos` | `assunto` |
+  | STM `cjsg` | `campo` | `buscar_em`, com o mesmo valor |
+  | TJSC `cjsg` | `campo="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TJPA `cjsg` | `query_scope` | `buscar_em` |
+  | STF `listar_decisoes`/`contar_decisoes`, TJDFT `cjsg` | `inteiro_teor=False` / `True` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TRF3 `cpopg_parse` | `htmls` | `brutos` |
+
+  Cada linha vale também para o `*_download` do método. Valores antigos, agora `ValidationError`:
+
+  | Tribunal | Valor antigo | Valor canônico |
+  | --- | --- | --- |
+  | TJGO `cjsg` | `id_instancia=2` / `3` | `id_instancia=151` / `15` |
+  | TJGO `cjsg` | `id_instancia=1` | sem substituto: o formulário do Projudi não tem o 1º grau |
+  | TJAP `cjsg` | `votacao="Unanime"` | `votacao="Unânime"` |
+  | TJSC `cjsg` | `buscar_em="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TJPA `cjsg` | `buscar_em="inteiroTeor"` / `"inteiroteor"` | `buscar_em="inteiro_teor"` |
+  | TJDFT `cjsg` | `buscar_em=True` / `False` | `buscar_em="inteiro_teor"` / `"ementa"` |
+
+  Parâmetros só nomeados, que por posição agora levantam `TypeError`:
+
+  | Tribunal e método | Primeiro parâmetro só nomeado | Uso antigo | Uso canônico |
+  | --- | --- | --- | --- |
+  | TJAP `cjsg`/`cjsg_download` | `palavras_exatas` | `cjsg("dano", 1, "0", None, None, None, True)` | `cjsg("dano", 1, palavras_exatas=True)` |
+  | TJBA `cjsg`/`cjsg_download` | `segundo_grau` | 9º argumento em diante por posição | `segundo_grau=...`, `turmas_recursais=...` |
+  | TJDFT `cjsg_download` | `sinonimos` | `cjsg_download("dano", 1, False)` | `cjsg_download("dano", 1, sinonimos=False)` |
+  | TJES `cjsg`/`cjsg_download` | `busca_exata` | `cjsg("dano", 1, "pje2g", True)` | `cjsg("dano", 1, core="pje2g", busca_exata=True)` |
+  | TJMT `cjsg`/`cjsg_download` | `thesaurus` | 7º argumento em diante por posição | `thesaurus=...` |
+  | TJPB `cjsg`/`cjsg_download` | `decisoes` | 8º argumento em diante por posição | `decisoes=...` |
+  | TJPE, TRF1 e TRF5 `cpopg` | `download_pecas` | `cpopg(cnj, True)` | `cpopg(cnj, download_pecas=True)` |
+  | TJRJ `cjsg_download` | `tipo_acordao` | 7º argumento em diante por posição | `tipo_acordao=...` |
+  | TJRO `cjsg`/`cjsg_download` | `termo_exato` | 10º argumento em diante por posição | `termo_exato=...` |
+  | TJTO `cjsg`/`cjsg_download`/`cjpg`/`cjpg_download` | `soementa` | 8º argumento por posição | `soementa=...` |
+
+  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, e o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`.
+
 ## [0.6.0] - 2026-11-30
 
 As mudanças incompatíveis declaradas estão marcadas com **BREAKING**, com a migração na própria entrada e, para as maiores, no [guia de migração](https://jtrecenti.github.io/juscraper/api-conventions.html#migration-guide). Além delas, muitas correções desta versão trocam uma falha silenciosa (linha sumida, coluna vazia, resultado parcial que parecia completo) por linha de falha, aviso ou erro, o que pode exigir rever o código que chama o raspador: o vocabulário de `motivo_falha`, os métodos que o usam e o `ColetaParcialError` estão em [Per-row failures](https://jtrecenti.github.io/juscraper/api-conventions.html#per-row-failures). Dentro de cada categoria, as entradas estão agrupadas por família de raspadores.
@@ -57,7 +122,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - TJPR `cjsg` e `cjsg_parse`: `incluir_corte_idh` (default `False`) mantém no resultado os precedentes da Corte Interamericana de Direitos Humanos que o portal mistura à tabela e que o `cjsg` passou a descartar (ver `Fixed`). Ligado, o DataFrame ganha as colunas `fonte` (`"TJPR"` ou `"Corte IDH"`) e `caso`, com o nome do caso. Nessas linhas, `processo`, `orgao_julgador` e `relator` ficam vazios, porque o portal não os tem, e o portal não aplica os filtros de data (uma busca de 10 a 13/03/2025 traz casos julgados de 2023 a 2025). `cjsg_download` recusa o parâmetro com `TypeError`, porque o download não muda.
 - TJRR `cjsg` e `cjsg_parse`: coluna `tipo_decisao`, com `"acordao"` ou `"monocratica"`, que diz de qual das duas tabelas do portal veio cada linha; entra depois de `ementa`. Linha que não indica a tabela fica com `None`, e sai um `UserWarning` com quantas ficaram assim.
 - TJRN `cjsg` e `cjsg_download`: `buscar_em` diz onde procurar `pesquisa`: `"ementa"` (default, o comportamento de antes) ou `"inteiro_teor"`, o texto integral da decisão (campo "Inteiro teor" do portal). No portal só os acórdãos têm ementa, e por isso `pesquisa` não encontrava termo em decisões monocráticas nem em sentenças: com `decisoes="Sentença"`, `cjsg("dano moral")` dava 0 resultados (agora levanta `ValidationError`, ver `Fixed`) e `cjsg("dano moral", buscar_em="inteiro_teor")` dá 255.036 (26/11/2026). Outro valor levanta `ValidationError`. `buscar_em` é o nome que a biblioteca passa a usar para escolher onde buscar o termo (ver `docs/api-conventions.qmd`).
-- STM `cjsg`/`cjsg_download`, TJSC `cjsg`/`cjsg_download`, TJPA `cjsg`/`cjsg_download`, STF `listar_decisoes`/`contar_decisoes` e TJDFT `cjsg`/`cjsg_download`: `buscar_em` escolhe onde procurar `pesquisa`, com os valores `"ementa"` (default, o comportamento de antes) e `"inteiro_teor"` (o texto integral da decisão, que inclui a ementa), como no TJRN. Substitui os nomes que cada tribunal usava, que foram removidos (ver `Removed`). O STM mantém `"numero"` (número do processo), que só ele tem. No STF e no TJDFT, `"inteiro_teor"` soma o inteiro teor aos campos da busca padrão, como a opção do portal; e a busca padrão vai além da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes, e, no TJDFT, o espelho do acórdão. Cada tribunal aceita só os valores do seu portal, e outro valor levanta `ValidationError`. No TJPA, a API ignorava a escolha em 26/11/2026, como já ignorava `query_scope`, inclusive no site: com qualquer valor, o termo é procurado na ementa e no inteiro teor, e o resultado é o mesmo.
+- STM `cjsg`/`cjsg_download`, TJSC `cjsg`/`cjsg_download`, TJPA `cjsg`/`cjsg_download`, STF `listar_decisoes`/`contar_decisoes` e TJDFT `cjsg`/`cjsg_download`: `buscar_em` escolhe onde procurar `pesquisa`, com os valores `"ementa"` (default, o comportamento de antes) e `"inteiro_teor"` (o texto integral da decisão, que inclui a ementa), como no TJRN. Substitui os nomes que cada tribunal usava, que passam a aliases deprecados (ver `Deprecated`). O STM mantém `"numero"` (número do processo), que só ele tem. No STF e no TJDFT, `"inteiro_teor"` soma o inteiro teor aos campos da busca padrão, como a opção do portal; e a busca padrão vai além da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes, e, no TJDFT, o espelho do acórdão. Cada tribunal aceita só os valores do seu portal, e outro valor levanta `ValidationError`. No TJPA, a API ignorava a escolha em 26/11/2026, como já ignorava `query_scope`, inclusive no site: com qualquer valor, o termo é procurado na ementa e no inteiro teor, e o resultado é o mesmo.
 - PDPJ `download_documents` com `base_df` vindo do `cpopg`: o resultado ganha as colunas `id_origem`, `arquivo_tamanho_texto` e `_raw` (o JSON do documento), na mesma ordem em que saem quando `base_df` vem de `documentos`. Antes, essas três colunas só existiam no caminho de `documentos`, e as colunas do resultado mudavam conforme a origem de `base_df`.
 
 #### Núcleo
@@ -152,7 +217,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 #### TRF3
 
 - **BREAKING:** `cpopg`, `cposg` e os pares `*_download` exigem o extra opcional `juscraper[tls]` (`curl_cffi`), que faz as requisições com a impressão digital TLS do Chrome: o Akamai do portal deixa sem resposta, até o timeout, as requisições do `requests`, inclusive de IP residencial. Sem o extra, a primeira consulta levanta `ImportError` com a instrução `pip install 'juscraper[tls]'`. O `cjsg` não precisa do extra, mas o usa quando instalado (ver `Fixed`).
-- **BREAKING:** `cpopg_download` devolve, por CNJ, um dicionário com os envelopes JSON da API nova (chaves `busca`, `dados`, `poloAtivo`, `poloPassivo`, `outrosInteressados`, `movimentacoes` e `documentos`) no lugar do HTML do detalhe, e `cpopg_parse` passa a receber esses dicionários no parâmetro `brutos`. O portal deixou de servir o HTML, então o formato antigo não pode ser mantido. HTML passado a `cpopg_parse` levanta `TypeError` dizendo que o formato agora é o da API; para migrar, baixe de novo com `cpopg_download`. O nome antigo, `htmls`, levanta `TypeError` (ver `Removed`).
+- **BREAKING:** `cpopg_download` devolve, por CNJ, um dicionário com os envelopes JSON da API nova (chaves `busca`, `dados`, `poloAtivo`, `poloPassivo`, `outrosInteressados`, `movimentacoes` e `documentos`) no lugar do HTML do detalhe, e `cpopg_parse` passa a receber esses dicionários no parâmetro `brutos`. O portal deixou de servir o HTML, então o formato antigo não pode ser mantido. HTML passado a `cpopg_parse` levanta `TypeError` dizendo que o formato agora é o da API; para migrar, baixe de novo com `cpopg_download`. `htmls` continua aceito como alias deprecado de `brutos` (ver `Deprecated`).
 - **BREAKING:** `cpopg` com `download_pecas=True` grava `<diretorio>/<cnj>/<id>.pdf` (antes `<id>.html`), e o `id` de `documentos` e do nome do arquivo passa a ser o token opaco da API, no lugar do número `idProcessoDoc` do PJe. Documento com `id` ausente, fora do alfabeto dos tokens (letras, dígitos, `_` e `-`) ou com mais de 200 caracteres é pulado com aviso no logger `juscraper.trf3`, e `idProcesso` que não passa na mesma validação vira falha do processo, para que nenhum arquivo seja gravado fora de `<diretorio>/<cnj>`.
 - **BREAKING:** `cpopg`: `download_pecas` e `diretorio` passam a ser aceitos só por nome (`cpopg(cnj, download_pecas=True)`); `cpopg(cnj, True)` levanta `TypeError`. O `cposg` já nasce assim. Sem ciclo de aviso, porque o `cpopg` do TRF3 não devolvia dados desde a troca do portal e as demais quebras já obrigam a rever a chamada.
 - **BREAKING:** `cpopg`: formato das colunas que já existiam. `assunto` com mais de um assunto mantém a quebra de linha (`\n`) entre eles, em vez de colapsar os espaços. `participante`, em `polo_ativo` e `polo_passivo`, deixa de trazer a procuradoria no fim do texto, que passa à chave `procuradoria`. A ordem das colunas muda: `id_cnj` passa a ser a primeira; as colunas de texto saem como `processo`, `classe`, `assunto`, `data_distribuicao`, `orgao_julgador`, `orgao_julgador_colegiado`, `jurisdicao`, `endereco_orgao`; e `outros_interessados` entra entre `polo_passivo` e `movimentacoes`. Quem lê as colunas por posição precisa passar a ler por nome.
@@ -172,7 +237,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 - **BREAKING:** `cjsg` e `cjsg_download`: a interface acompanha a API nova do portal de jurisprudência, sem ciclo de deprecação: o portal trocou a API, e a antiga deixou de responder JSON (#434), então o comportamento anterior não pode ser mantido.
   - `data_publicacao_inicio`/`data_publicacao_fim` passa a ser o único filtro de data, com o fim inclusivo: `data_publicacao_fim="2025-03-10"` traz o que foi publicado em 10/03 inteiro e nada de 11/03.
-  - `data_julgamento_inicio`/`data_julgamento_fim`, que a API não filtra, levantam `TypeError` antes de qualquer requisição.
+  - `data_julgamento_inicio`/`data_julgamento_fim`, que a API não filtra, levantam `TypeError` antes de qualquer requisição. Os aliases `data_inicio`/`data_fim`, que apontam para a data de julgamento, emitem o `DeprecationWarning` do alias e levantam o mesmo `TypeError`.
   - `relator` e `orgao_julgador` recebem o nome, e não mais o identificador numérico, que levanta erro antes da rede. O nome é normalizado sem acento, com espaços simples e em maiúsculas (`"João da Silva"` vai como `"JOAO DA SILVA"`), e a API só casa o nome exato. Nome com vírgula levanta `ValueError` antes da rede: a API lê a vírgula como separador e somaria os resultados de cada parte.
   - `tipo_processo` aceita `"Civel"`, `"Cível"` ou `"Criminal"`.
   - A API devolve no máximo os 10.000 primeiros resultados de uma consulta. Com `paginas=None`, o download para nesse teto e emite `UserWarning` com o total de páginas da busca e quantas a API entrega, sugerindo restringir a busca; `tamanho_pagina` acima de 10.000 e página explícita além do teto levantam `ValueError` antes da rede.
@@ -219,7 +284,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
   | TJRJ | `origem` | `"1"` a `"5"` (ou o inteiro) |
   | TJPA | `sort_by` | `"datajulgamento"`, `"datapublicacao"`, `"relevancia"` |
   | TJPA | `query_type` | `"free"`, `"anywords"` |
-  | TJPA | `query_scope` | `"ementa"`, `"inteiroTeor"`, `"inteiroteor"` (`query_scope` sai em favor de `buscar_em`; ver `Removed`) |
+  | TJPA | `query_scope` | `"ementa"`, `"inteiroTeor"`, `"inteiroteor"` (`query_scope` passa a alias deprecado de `buscar_em`; ver `Deprecated`) |
   | TJPB | `id_origem` | `"8"`, `"2"`, `"8,2"` |
   | TJGO | `id_serventia_subtipo` | `0` e os códigos do seletor "Órgão" do Projudi, como string ou inteiro |
   | TJES | `ordenacao` em `pje2g`, `pje2g_mono` e `cjpg` | `"dt_juntada desc"`, `"dt_juntada asc"`, `"nr_processo asc"`, `"nr_processo desc"` |
@@ -245,7 +310,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - TJPE `cjsg` e `cjsg_download`: a busca que o portal responde com "Nenhum documento encontrado" emite `UserWarning`, com o termo pesquisado, além de devolver o resultado vazio, e uma página fora dos formatos conhecidos levanta `ValueError`; antes, as duas saíam vazias sem aviso. Em 15/11/2026, o portal respondia "Nenhum documento encontrado" a qualquer busca, inclusive no navegador.
 - TJRJ `cjsg`/`cjsg_download` com `origem="4"` (Turma Recursal) e `competencia="3"` (fazendária) traz os acórdãos das turmas fazendárias. Antes, o portal respondia HTTP 500 até esgotar as tentativas.
 - TJRN `cjsg` e `cjsg_download`: as assinaturas anotam `sistema`, `decisoes`, `jurisdicoes`, `grau` e `buscar_em` com os valores que o schema aceita (`Literal`); antes, `str | None` (e `str` em `buscar_em`). Quem importa `TJRNScraper` de `juscraper.courts.tjrn` e usa um editor que lê as anotações do pacote, como o VS Code com Pylance, passa a ver apontados, antes da execução, valores como `sistema="pje"`, `grau=2` ou `jurisdicoes="Tribunal de Justica"`, que já levantavam `ValidationError` ao rodar. Pelo `jus.scraper("tjrn")`, que devolve o raspador sem tipo, nada muda. O comportamento em tempo de execução é o mesmo.
-- TJAP, TJBA, TJDFT, TJES, TJGO, TJMT, TJPA, TJPB, TJPE, TJRJ e TJSC `cjsg` e `cjsg_download` (no TJDFT e no TJRJ, só `cjsg_download`, porque o `cjsg` recebe os filtros em `**kwargs`): as assinaturas anotam com os valores que o schema aceita (`Literal`) os filtros `orgao` e `votacao` (TJAP), `ordenado_por` (TJBA), `buscar_em` (TJDFT, TJPA e TJSC), `core` e `ordenacao` (TJES), `id_serventia_subtipo` (TJGO), `tipo_consulta` (TJMT), `sort_by` e `query_type` (TJPA), `id_origem` (TJPB), `tipo_decisao` (TJPE), `competencia` e `origem` (TJRJ); antes, `str` ou `str | int`. A anotação continua aceitando o que já funcionava: os códigos em `int` (TJGO `id_serventia_subtipo`, TJRJ `competencia` e `origem`), e `buscar_em=None`. Quem importa a classe do raspador direto (por exemplo, `from juscraper.courts.tjpe.client import TJPEScraper`) e usa um editor que lê as anotações do pacote passa a ver apontados, antes da execução, valores como `tipo_decisao="acordao"`, que já levantavam `ValidationError` ao rodar. O pacote ainda não declara `py.typed`, e `jus.scraper()` devolve o raspador sem tipo: por ele, nada muda. O comportamento em tempo de execução é o mesmo.
+- TJAP, TJBA, TJDFT, TJES, TJGO, TJMT, TJPA, TJPB, TJPE, TJRJ e TJSC `cjsg` e `cjsg_download` (no TJDFT e no TJRJ, só `cjsg_download`, porque o `cjsg` recebe os filtros em `**kwargs`): as assinaturas anotam com os valores que o schema aceita (`Literal`) os filtros `orgao` e `votacao` (TJAP), `ordenado_por` (TJBA), `buscar_em` (TJDFT, TJPA e TJSC), `core` e `ordenacao` (TJES), `id_serventia_subtipo` (TJGO), `tipo_consulta` (TJMT), `sort_by` e `query_type` (TJPA), `id_origem` (TJPB), `tipo_decisao` (TJPE), `competencia` e `origem` (TJRJ); antes, `str` ou `str | int`. A anotação continua aceitando o que já funcionava: os códigos em `int` (TJGO `id_serventia_subtipo`, TJRJ `competencia` e `origem`), os valores deprecados (`votacao="Unanime"` no TJAP; em `buscar_em`, `"E"`/`"I"` no TJSC, `"inteiroTeor"` no TJPA e `True`/`False` no TJDFT) e `buscar_em=None`. Quem importa a classe do raspador direto (por exemplo, `from juscraper.courts.tjpe.client import TJPEScraper`) e usa um editor que lê as anotações do pacote passa a ver apontados, antes da execução, valores como `tipo_decisao="acordao"`, que já levantavam `ValidationError` ao rodar. O pacote ainda não declara `py.typed`, e `jus.scraper()` devolve o raspador sem tipo: por ele, nada muda. O comportamento em tempo de execução é o mesmo.
 - STF `listar_decisoes`: a página repetida em `paginas` é baixada uma vez só, na posição em que aparece primeiro, como nos demais raspadores; antes, levantava `ValueError`. A página pedida além do total, que o STF conhece antes de pedir as páginas, vai para o log `juscraper.stf`, sem requisição; antes, era requisitada e entrava vazia no checkpoint. Checkpoints gravados antes continuam aceitos (refs #801).
 - **BREAKING:** ComunicaCNJ `listar_comunicacoes`: `itens_por_pagina` abaixo de 5 levanta `ValidationError` antes de qualquer requisição; o intervalo aceito passa a ser de 5 a 100. A API serve pelo menos 5 comunicações por página: com 1 a 4, devolvia 5 linhas por página, e a lib contava as páginas pelo tamanho pedido, de modo que `paginas` apontava para os itens errados (a página 2 com tamanho 2 trazia os itens 6 a 10). Sem ciclo de deprecação: o valor nunca foi atendido como pedido, e o erro só antecipa o defeito. Para o comportamento antigo, passe `itens_por_pagina=5`.
 - Falcão `listar_decisoes` e `listar_decisoes_download`: o backend para a contagem (`quantidadeTotal`) em 10000 e só entrega esses resultados, e a busca maior saía truncada neles, com `UserWarning`. Agora, com `paginas=None`, a busca cuja contagem chega a 10000 é dividida por data de juntada e baixada inteira, como no `listar_comunicacoes` do ComunicaCNJ (novo parâmetro `auto_chunk`, default `True`): a janela com a contagem no teto é partida ao meio até ficar abaixo dele, e a busca sem data começa em 01/01/1900, o mesmo início que ela envia só com `data_juntada_fim`. A busca abaixo do teto segue como antes, inclusive na ordem. Sem `ordenacao`, a busca e as janelas pedem `ordenacao="menos_recente"` (veja a entrada **BREAKING** da ordem, em "Changed"), e a página 1 da busca, que diz que ela passa do teto, é a primeira da divisão, sem ser pedida de novo. A coleta para com erro se uma janela trouxer documento juntado fora dela. O `UserWarning` da primeira divisão dá o mínimo de requisições: lembre do bloqueio de horas do backend antes de dividir um termo amplo. Se uma requisição falha depois da divisão, levanta `ColetaParcialError` com o que foi baixado em `.resultado`. Cada página recebida vai logo para o diretório da coleta, como no laço comum, e numa falha ou interrupção as páginas ficam lá, como em toda coleta que falha. No `listar_decisoes_download`, as páginas de todas as janelas são numeradas em sequência. Com `checkpoint_dir`, a divisão também vale e é retomável: a primeira sessão fixa no `manifest.json` o fim das janelas (`data_juntada_fim` ou a data de hoje, fora da identidade da busca, para a retomada em outro dia refazer as mesmas janelas; o que for juntado depois fica de fora), as páginas de cada janela ficam em `janelas/{inicio}_{fim}/`, e `resume=True` refaz a divisão lendo do disco as já recebidas, sem requisitá-las e sem repetir o `UserWarning` da divisão, que sai só na primeira sessão; a página 1 da busca, mesmo sem `data_juntada_fim`, também não é pedida de novo com o fim fixado; ao fim, elas vão para a raiz do checkpoint sem os documentos repetidos entre janelas, e `janelas/` é removido. O checkpoint dividido só retoma com `paginas=None` e `auto_chunk=True` (`ValueError` antes de requisitar), e o que já tem páginas de uma coleta sem divisão (`auto_chunk=False`) segue sem dividir, para não apagá-las. O `manifest.json` sem `divisao`, de checkpoint não dividido, continua válido. A divisão não vale na coleção `precedentes`, que não tem data de juntada; com `auto_chunk=False`, `paginas=None` baixa os 10000 primeiros e avisa, como antes.
@@ -253,55 +318,29 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - ComunicaCNJ `listar_comunicacoes`, DataJud `listar_processos` e Falcão `listar_decisoes` e `listar_decisoes_download`: `paginas` passa a ser anotado `int | list | range | None`, como nos tribunais; antes, `int | list[int] | range | None`. A anotação agora aceita o que já funcionava ao rodar, como `paginas=[np.int64(1), np.int64(2)]`, que o mypy recusava. Só quem importa a classe do agregador direto (por exemplo, `from juscraper.aggregators.datajud.client import DatajudScraper`) vê a diferença; por `jus.scraper()`, nada muda. O comportamento em tempo de execução é o mesmo.
 - Anotações de tipo: os parâmetros que já aceitavam inteiro do numpy ao rodar passam a anotá-lo, e o mypy deixa de recusar o valor lido de um DataFrame (`np.int64`): `paginas` em todos os raspadores (`int | np.integer | list | range | None`; no PDPJ `pesquisa`, também `list` no lugar de `list[int]`), `RequestPolicy.max_retries`, `max_captcha_attempts` e `max_captcha_esgotado_seguidos` do TRF6, `max_renovacoes_falhas_seguidas` dos TRFs e do TJPE, e os códigos de `baixar_inteiro_teor` e `baixar_inteiros_teores` do TSE (`int | np.integer | float | str`, já que o `float` de valor inteiro, de coluna com célula vazia, também é aceito). Só muda a anotação; o comportamento em tempo de execução é o mesmo.
 
-### Removed
+### Deprecated
 
-- **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos, inclusive os deprecados nesta mesma versão, sem ciclo de aviso. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.6.0).
+- STM, TJSC, TJPA, STF e TJDFT: o parâmetro que escolhia onde buscar o termo passa a alias deprecado de `buscar_em` (ver `Added`), e o valor antigo é convertido no canônico. O alias emite `DeprecationWarning` com o valor novo, e passar o alias com `buscar_em` levanta `ValueError`. Onde o nome antigo era parâmetro explícito da assinatura (TJSC e TJPA, e o `cjsg_download` do TJDFT), o valor antigo em `buscar_em` também é convertido, com `DeprecationWarning`: é onde cai o parâmetro antigo passado por posição, como em `tjsc.cjsg("dano moral", 1, "I")`. O STM `campo` só existiu na `main`, sem versão publicada. Deprecado a partir da 0.6.0, com remoção prevista na 0.7.0.
 
-  Busca e datas, em todos os métodos de busca que têm o canônico:
+  | Tribunal | Uso antigo | Uso canônico |
+  | --- | --- | --- |
+  | STM | `campo="ementa"` / `"inteiro_teor"` / `"numero"` | `buscar_em=` com o mesmo valor |
+  | TJSC | `campo="E"` | `buscar_em="ementa"` |
+  | TJSC | `campo="I"` | `buscar_em="inteiro_teor"` |
+  | TJPA | `query_scope="ementa"` | `buscar_em="ementa"` |
+  | TJPA | `query_scope="inteiroTeor"` ou `"inteiroteor"` | `buscar_em="inteiro_teor"` |
+  | STF e TJDFT | `inteiro_teor=False` | `buscar_em="ementa"` |
+  | STF e TJDFT | `inteiro_teor=True` | `buscar_em="inteiro_teor"` |
 
-  | Nome antigo | Nome canônico |
+- TJGO `cjsg`/`cjsg_download`: `id_instancia=2` e `id_instancia=3` passam a ser aliases deprecados de `151` e `15`, e `id_instancia=1` (1º grau), sem substituto, também é deprecado; os três emitem `DeprecationWarning` (ver `Fixed`). Deprecado a partir da 0.6.0, com remoção prevista na 0.7.0.
+
+  | Valor antigo | Valor canônico |
   | --- | --- |
-  | `query`, `termo` | `pesquisa` |
-  | `data_inicio` / `data_fim` | `data_julgamento_inicio` / `data_julgamento_fim` |
-  | `data_julgamento_de` / `data_julgamento_ate` | `data_julgamento_inicio` / `data_julgamento_fim` |
-  | `data_publicacao_de` / `data_publicacao_ate` | `data_publicacao_inicio` / `data_publicacao_fim` |
+  | `id_instancia=1` | sem substituto: o formulário do Projudi não tem o 1º grau |
+  | `id_instancia=2` | `id_instancia=151` (Turma de Uniformização / Turmas Recursais) |
+  | `id_instancia=3` | `id_instancia=15` (Tribunal) |
 
-  Nomes próprios de cada tribunal:
-
-  | Tribunal e método | Nome antigo | Nome canônico |
-  | --- | --- | --- |
-  | TJPB, TJRN, TJRO `cjsg` | `nr_processo` | `numero_processo` |
-  | TJAP `cjsg` | `numero_cnj` | `numero_processo` |
-  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `magistrado` | `relator` |
-  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `classe_judicial` | `classe` |
-  | TJPE `cjsg` | `classe_cnj` / `assunto_cnj` | `classe` / `assunto` |
-  | TJPB, TJRN `cjsg` | `id_classe_judicial` | `id_classe` |
-  | TJBA `cjsg` | `items_per_page` | `tamanho_pagina` |
-  | TJDFT, TJMT `cjsg` | `quantidade_por_pagina` | `tamanho_pagina` |
-  | TJES `cjsg`/`cjpg` | `per_page` | `tamanho_pagina` |
-  | TJGO `cjsg` | `qtde_itens_pagina` | `tamanho_pagina` |
-  | TJMG `cjsg` | `linhas_por_pagina` | `tamanho_pagina` |
-  | TJSP e TJMS `cjpg` | `classes` / `assuntos` / `varas` | `classe` / `assunto` / `vara` |
-  | TJBA `cjsg` | `classes` | `classe` |
-  | DataJud `listar_processos`/`contar_processos` | `assuntos` | `assunto` |
-  | STM `cjsg` | `campo` | `buscar_em`, com o mesmo valor |
-  | TJSC `cjsg` | `campo="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
-  | TJPA `cjsg` | `query_scope` | `buscar_em` |
-  | STF `listar_decisoes`/`contar_decisoes`, TJDFT `cjsg` | `inteiro_teor=False` / `True` | `buscar_em="ementa"` / `"inteiro_teor"` |
-  | TRF3 `cpopg_parse` | `htmls` | `brutos` |
-
-  Cada linha vale também para o `*_download` do método. Valores antigos, agora `ValidationError`:
-
-  | Tribunal | Valor antigo | Valor canônico |
-  | --- | --- | --- |
-  | TJGO `cjsg` | `id_instancia=2` / `3` | `id_instancia=151` / `15` |
-  | TJGO `cjsg` | `id_instancia=1` | sem substituto: o formulário do Projudi não tem o 1º grau |
-  | TJAP `cjsg` | `votacao="Unanime"` | `votacao="Unânime"` |
-  | TJSC `cjsg` | `buscar_em="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
-  | TJPA `cjsg` | `buscar_em="inteiroTeor"` / `"inteiroteor"` | `buscar_em="inteiro_teor"` |
-  | TJDFT `cjsg` | `buscar_em=True` / `False` | `buscar_em="inteiro_teor"` / `"ementa"` |
-
-  Parâmetros só nomeados, que por posição agora levantam `TypeError`:
+- TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJPE, TJRJ, TJRO, TJTO, TRF1 e TRF5: os parâmetros booleanos de `cjsg`/`cjsg_download` (e de `cjpg`/`cjpg_download` no TJTO, e de `cpopg` no TJPE, no TRF1 e no TRF5), e os que vêm depois deles na assinatura, passam a ser só nomeados. Passá-los por posição ainda funciona, com `DeprecationWarning`. Deprecado a partir da 0.6.0, com remoção prevista na 0.7.0, quando a posição passa a dar `TypeError`.
 
   | Tribunal e método | Primeiro parâmetro só nomeado | Uso antigo | Uso canônico |
   | --- | --- | --- | --- |
@@ -316,7 +355,22 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
   | TJRO `cjsg`/`cjsg_download` | `termo_exato` | 10º argumento em diante por posição | `termo_exato=...` |
   | TJTO `cjsg`/`cjsg_download`/`cjpg`/`cjpg_download` | `soementa` | 8º argumento por posição | `soementa=...` |
 
-  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, e o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`.
+- TJAP `cjsg`/`cjsg_download`: `votacao="Unanime"`, sem acento, passa a ser alias deprecado de `"Unânime"` e emite `DeprecationWarning` (ver `Fixed`). Deprecado a partir da 0.6.0, com remoção prevista na 0.7.0.
+
+  | Valor antigo | Valor canônico |
+  | --- | --- |
+  | `votacao="Unanime"` | `votacao="Unânime"` |
+
+- TRF3 `cpopg_parse`: o parâmetro `htmls` passa a ser alias deprecado de `brutos` e emite `DeprecationWarning`; passar os dois levanta `ValueError`. O conteúdo precisa ser o dicionário que `cpopg_download` devolve agora (ver `Changed`). Deprecado a partir da 0.6.0, com remoção prevista na 0.7.0.
+
+  | Nome antigo | Nome canônico |
+  | --- | --- |
+  | `htmls` | `brutos` |
+
+- `juscraper.utils.deprecacao.warn_unsupported` (também importável de `juscraper.utils.params`): deprecada a partir da 0.6.0, com remoção prevista na 0.7.0, sem substituto: parâmetro sem suporte levanta `TypeError` pelo schema de entrada. Passa a emitir `DeprecationWarning` antes do `UserWarning`.
+
+### Removed
+
 - **BREAKING:** TJSP `cpopg`, `cpopg_download`, `cposg` e `cposg_download`: `method="api"` foi removido, sem ciclo de deprecação, porque a API `api.tjsp.jus.br` deixou de devolver processos e não há como manter o comportamento. Em 14/11/2026, a busca por número devolveu `[]` para todos os processos testados nos dois graus, inclusive os que o método `"html"` encontra (como o 1000149-71.2024.8.26.0346, da #110), e os demais endpoints respondiam HTTP 400 ou `{"status":"ERROAOACESSARDETALHES"}`. `method="api"` passa a levantar `ValueError` antes de qualquer requisição; use `method="html"`, o default. `cpopg_parse` e `cposg_parse` deixam de ler os `.json` que o download pela API gravava, e saem o atributo `TJSPScraper.api_base` e as funções internas de download e leitura da API. Sai junto a leitura do JSON do `cposg` trazida pelo #518, de vihumelo, que ainda não tinha sido publicada.
 - **BREAKING:** `juscraper.utils.params.to_iso_date`, sem ciclo de deprecação, porque nenhum raspador o usa mais: ele só repetia `coerce_brazilian_date(valor, "%Y-%m-%d")`, que fica como substituto direto (mesma saída, inclusive `None` e o texto ilegível devolvidos intactos). A data que sai do schema já está no formato do portal e não precisa de nova conversão.
 - TJSP: o módulo interno `juscraper.courts.tjsp.acordao_download` (`download_acordao`), que nenhum método público usava. Ele pedia o `cjsg/getArquivo.do` sem `casChecked=true` e gravava com extensão `.pdf` a página HTML de desvio ao login do eSAJ; `baixar_acordao` o substitui e baixa o PDF.
@@ -354,10 +408,10 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - Referência da API: as docstrings de `cjsg`, `cjsg_download` e `cjsg_parse` de TJAP, TJBA e TJES (e de `cjpg`, `cjpg_download` e `cjpg_parse` do TJES), de `cjsg_download` de TJGO, TJMG, TJPI, TJRN, TJRO, TJRR e TJSC e de `cjsg_parse` de TJPI, TJRN, TJRO, TJRR e TJSC estavam no estilo numpy, que o parser da referência não lê: as seções saíam como texto corrido, com o tipo escrito à mão, às vezes errado (`orgao : str` no TJAP, anotado com os valores aceitos). Os parâmetros, o retorno e as exceções que cada uma documenta passam a sair em tabela, com o tipo da anotação, e as descrições passam ao português. No TJBA e no TJES, a lista completa de parâmetros fica no `cjsg`, para onde o `cjsg_download` remete; antes, o `cjsg` do TJBA descrevia 6 dos 15 parâmetros.
 - Referência da API: o `cjsg_download` de TJGO e TJMG deixa de repetir a lista de parâmetros do `cjsg` e remete a ela, como os demais downloads, e o do TJPA, que repetia parte dela, passa a remeter também. Nos downloads, "veja la a lista completa" passa a "veja lá a lista completa".
 - Referência da API: TRF1, STF e Comunica CNJ passam a ter página. As de TJAC, TJAL, TJAM, TJCE e TRF5 saíam só com a docstring da classe, sem nenhum método, porque todos vêm da família (`cjsg`, `listar_*` e `baixar_acordao(s)` do eSAJ; `cpopg` do PJe), e passam a listá-los, como já fazia a do TJMS; as de JusBR e PDPJ passam a mostrar `auth_govbr`.
-- Referência da API: o `cjpg` do TJES, o `contar_processos` do DataJud e o `contar_decisoes` do STF passam a listar os próprios filtros, com o tipo; o `cjpg` do TJTO, que só remetia ao `cjsg`, passa a documentar parâmetros, exceções e retorno; e `JusbrScraper.auth`, `JusbrScraper.cpopg` e `TRF6Scraper.cpopg` passam a descrever o `token` e o `id_cnj`. Em `DatajudScraper.listar_processos`, `paginas` sai na tabela de parâmetros, e não mais como filtro de `**kwargs`.
-- Referência da API: a seção de remissões passa a se chamar "See Also" em todas as páginas; em 24 métodos, saía como "See also".
+- Referência da API: aliases deprecados que o raspador aceita e a docstring não citava passam a ser listados: `query` e `termo` no `cjsg` do TJAP, `data_publicacao_de`/`data_publicacao_ate` no do TJBA, os aliases de data no `cjsg` e no `cjpg` do TJES e todos os aliases no `cjpg` do TJTO e no `contar_decisoes` do STF. Nas demais listas, `data_julgamento_ate` e `data_publicacao_ate` saem pelo nome inteiro, em vez de ``_ate``. O `cjpg` do TJES, o `contar_processos` do DataJud e o `contar_decisoes` do STF passam a listar os próprios filtros, com o tipo; o `cjpg` do TJTO, que só remetia ao `cjsg`, passa a documentar parâmetros, exceções e retorno; e `JusbrScraper.auth`, `JusbrScraper.cpopg` e `TRF6Scraper.cpopg` passam a descrever o `token` e o `id_cnj`. Em `DatajudScraper.listar_processos`, `paginas` sai na tabela de parâmetros, e não mais como filtro de `**kwargs`.
+- Referência da API: em 21 métodos, a lista de aliases deprecados saía como um parágrafo só, com os `*` no meio da frase, porque o título da seção trazia texto a mais que o parser não reconhece. São eles o `cjsg` do eSAJ (TJAC, TJAL, TJAM, TJCE e TJMS) e de TJSP, STM, TJGO, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJSC, TJTO e TRF3, o `cjpg` do TJSP e do TJMS e o `listar_decisoes` do STF e do Falcão. A lista passa a sair como seção "Aliases deprecados", com um item por alias. A seção de remissões também passa a se chamar "See Also" em todas as páginas; em 24 métodos, saía como "See also".
 - Referência da API: parâmetros e retornos que a página não mostrava passam a sair na tabela. Vinte e um métodos `*_parse` não diziam o que recebem (o `path` do eSAJ, as páginas brutas dos demais), e `documentos`, `movimentos` e `partes` do PDPJ não descreviam o `id_cnj`; também ganham a entrada que faltava `jus.scraper()`, `TJSPScraper.cposg`, `set_method` e `set_download_path` e o `**kwargs` de `cpopg` do PJe (TRF1, TRF5, TJPE) e de `cposg` do TJMG. Trinta métodos que anotam o retorno não o descreviam, como `auth` do PDPJ e do JusBR, `cpopg_parse` do TRF3 e os `*_download` de TJPR, TJRJ e TJMG. O `cjsg` de TJAP, TJBA e TJES e o `cjpg` do TJES passam a listar as exceções (`TypeError` para kwarg desconhecido, `ValidationError`, `ValueError` e, no TJBA, `ColetaParcialError`).
-- Referência da API: os 27 `*_download` que remetem à lista de parâmetros do método principal passam a fazê-lo com uma só frase, "Aceita os mesmos parâmetros de `cjsg`; veja lá a lista completa" (ou de `cjpg`, `listar_decisoes`). Antes, a remissão tinha mais de dez redações ("consulte la", "os mesmos filtros", "Mesma validacao e filtros"...), e o `cjsg_download` do TJPR repetia a lista em vez de remeter. O do TJMT, que dizia levantar as mesmas exceções do `cjsg`, continua a dizê-lo numa frase à parte. Os `cjsg_parse` de TJAP, TJRN e TJTO e o `cjpg_parse` do TJTO passam a dizer que leem a saída do `*_download`, e os do TJTO passam ao português.
+- Referência da API: os 27 `*_download` que remetem à lista de parâmetros e aliases do método principal passam a fazê-lo com uma só frase, "Aceita os mesmos parâmetros e aliases deprecados de `cjsg`; veja lá a lista completa" (ou de `cjpg`, `listar_decisoes`). Antes, a remissão tinha mais de dez redações ("consulte la", "os mesmos filtros", "Mesma validacao e filtros"...), e o `cjsg_download` do TJPR repetia a lista em vez de remeter. O do TJAP citava o alias `votacao="Unanime"`, que passa à lista de aliases do `cjsg`, e o do TJMT, que dizia levantar as mesmas exceções do `cjsg`, continua a dizê-lo numa frase à parte. Os `cjsg_parse` de TJAP, TJRN e TJTO e o `cjpg_parse` do TJTO passam a dizer que leem a saída do `*_download`, e os do TJTO passam ao português.
 - Referência da API: as páginas passam a sair em português e com acento (a conferência é heurística: cobre as palavras que já apareceram sem acento e os finais `-ão`, `-ões`, `-ável` e `-ível`). Saem do inglês as docstrings de 22 classes de tribunal ("TJAC uses the eSAJ platform", "Scraper for the Court of Justice of Paraná"), as do `cjsg` do TJPR e do `cjsg_ementa` do TJTO e as de `set_verbose` e `set_download_path`; as demais ganham os acentos que faltavam, num total de 128 docstrings publicadas ("nao", "pagina", "decisao", "API publica"). Os 37 stubs publicados (`cpopg`/`cposg` não implementados e o `cjsg` do TSE), antes "Stub: ... not implemented", passam a dizer em português que o endpoint não está implementado e a listar o `NotImplementedError` (#415, em parte).
 - Referência da API: os 47 métodos principais publicados que não tinham exemplo passam a ter a seção "Exemplo", com uma chamada curta. Entre eles estão o `cjsg` de 13 tribunais (TJAP, TJBA, TJGO, TJPA, TJES, TJMG, TJTO, TJPB, TJPI, TJRN, TJRO, TJRR e TJSC), o `cpopg` de TRF1, TRF5, TRF3, TRF6, TJSP, JusBR e PDPJ, os métodos de PDPJ e JusBR, os `listar_*` do eSAJ e do TSE e os `baixar_*` em lote do eSAJ.
 - README e documentação: as tabelas de tribunais e agregadores com os métodos de cada um passam a ser geradas do código. A do README omitia TJAC, TJAL, TJAM, TJGO, TJMG, TJMS, TJRJ, os TRFs e o ComunicaCNJ, e a da documentação listava um método `acordao` do TJSP que não existe.
@@ -513,7 +567,8 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 - TJAP `cjsg`/`cjsg_download`: `votacao="Unanime"`, a grafia que a docstring indicava até a 0.5.0, passa a trazer os acórdãos unânimes. O portal só reconhece `"Unânime"` e, em 15/11/2026, devolvia para `"Unanime"` os mesmos acórdãos de `"Maioria"`, sem erro.
 - TJDFT `cjsg` e `cjsg_download`: os 10 primeiros resultados de toda busca voltam ao resultado, e `paginas=None` traz todas as páginas. A página 1 de `cjsg` ia como a segunda página da API, que conta a partir de 0: `paginas=1` trazia os resultados 11 a 20, e, com `paginas=None`, a coleta parava na primeira página (`cjsg("anticrese", paginas=None)` passa de 10 para 29 linhas). O helper `build_cjsg_payload` não muda: seu `pagina` continua indo direto à API, agora documentado como 0-based (#482).
 - TJDFT `cjsg`: as datas de julgamento e de publicação saem como `datetime.date`, como as dos demais tribunais; antes, saíam como o texto ISO da API (`"2026-10-28T03:00:00.000Z"`), porque a conversão procurava as colunas `data_julgamento` e `data_publicacao`, que o TJDFT não tinha. As colunas passam a se chamar `data_julgamento` e `data_publicacao` (antes `dataJulgamento` e `dataPublicacao`; ver `Changed`); código que as tratava como texto (`df["dataJulgamento"].str[:10]`) precisa passar a usar a data. A data é a do instante em UTC, a mesma que a API usa nos filtros `data_*`: a publicação de `2026-11-14T00:56:36.000Z` sai como 14/11/2026.
-- TJDFT `cjsg` e `cjsg_download`: `tamanho_pagina` acima de 40 levanta `ValidationError` antes de qualquer requisição; antes, a API respondia HTTP 400, e a busca falhava com `requests.HTTPError` sem dizer o limite.
+- TJDFT `cjsg` e `cjsg_download`: `tamanho_pagina=10` junto com o alias deprecado `quantidade_por_pagina` levanta `ValueError`, como qualquer outro valor; antes, o 10 (o default) contava como não informado, e o alias passava por cima sem aviso de conflito. O default continua 10.
+- TJDFT `cjsg` e `cjsg_download`: `tamanho_pagina` (e o alias deprecado `quantidade_por_pagina`) acima de 40 levanta `ValidationError` antes de qualquer requisição; antes, a API respondia HTTP 400, e a busca falhava com `requests.HTTPError` sem dizer o limite.
 - TJES `cjsg`/`cjsg_download` com `core="legado"` ou `core="turma_recursal_legado"`: `processo`, `ementa`, `relator` e as datas passam a vir preenchidos. Esses cores guardam os dados sob outros nomes (`numero_processo_legado`, `num_processo`, `nome_desembargador`, `nome_juiz`...), e o parser só lia os nomes dos cores do PJe, então quase todas as colunas saíam vazias, sem aviso. Nesses cores a data é `data_julgamento` (no `legado`, também `data_publicacao`), e não `dt_juntada`, que eles não têm; o `legado` traz o inteiro teor em `acordao`, e o `turma_recursal_legado`, a classe em `classe`. No `turma_recursal_legado`, `processo` vem como a fonte o entrega: só dígitos, sem os zeros à esquerda (ex.: `"145275020158080545"`).
 - TJGO `cjsg`/`cjsg_download`: `id_instancia` aceita as opções do seletor "Instância" do formulário do Projudi: `0` (todas), `15` (Tribunal) e `151` (Turma de Uniformização / Turmas Recursais). A docstring indicava `1`, `2` e `3`, valores que o formulário nunca ofereceu e que iam ao portal como estavam; a migração deles está em `Deprecated`.
 - TJGO `cjsg` e `cjsg_download`: desde 12/11/2026 (Projudi 3.194.1), o portal valida no servidor o token Cloudflare Turnstile, que o raspador não envia, e devolve toda busca vazia, sem mensagem de erro. Toda busca sem resultados passa a emitir `UserWarning` explicando o bloqueio, inclusive a que de fato não tem resultados, porque o portal responde do mesmo jeito. A coleta continua indisponível até o raspador enviar o token.

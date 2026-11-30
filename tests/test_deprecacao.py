@@ -5,9 +5,12 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+import responses
 
-from juscraper.utils import deprecacao, params
+import juscraper as jus
+from juscraper.utils import deprecacao
 from juscraper.utils.deprecacao import pop_deprecated_alias, resolve_deprecated_alias, resolve_deprecated_value
+from tests._helpers import classe_da_sigla
 
 # --- pop_deprecated_alias ---
 
@@ -92,13 +95,6 @@ class TestResolveDeprecatedAlias:
         assert result == "X"
 
 
-@pytest.mark.parametrize("nome", ["pop_deprecated_alias", "resolve_deprecated_alias"])
-def test_params_reexporta_helpers_de_deprecacao(nome: str) -> None:
-    """``juscraper.utils.params`` segue expondo, no ``__all__``, os helpers que foram para ``deprecacao``."""
-    assert getattr(params, nome) is getattr(deprecacao, nome)
-    assert nome in params.__all__
-
-
 # --- resolve_deprecated_value ---
 
 _SUBSTITUTOS = {"2": 151}
@@ -146,7 +142,7 @@ class TestPosicionaisDeprecados:
         with pytest.warns(DeprecationWarning, match=r"exato, ordem por posição a _Busca\.cjsg\(\)") as w:
             resultado = cast(Any, _Busca()).cjsg("dano", 1, True, "asc", extra=2)  # noqa: FBT003 - posição deprecada
         assert resultado == _Busca().cjsg("dano", 1, exato=True, ordem="asc", extra=2)
-        assert "0.7.0" in str(w[0].message)
+        assert "Passe por nome" in str(w[0].message)
         assert w[0].filename == __file__
 
     def test_posicionais_demais(self):
@@ -160,3 +156,51 @@ class TestPosicionaisDeprecados:
     def test_assinatura_publicada_e_a_so_nomeada(self):
         parametros = inspect.signature(_Busca.cjsg).parameters
         assert parametros["exato"].kind is inspect.Parameter.KEYWORD_ONLY
+
+
+# --- filtros só nomeados nos raspadores ---
+
+#: Métodos públicos cujos filtros depois dos primeiros parâmetros só vão por nome desde a 0.7.0.
+_METODOS_SO_NOMEADOS = [
+    ("TJAP", "cjsg"),
+    ("TJAP", "cjsg_download"),
+    ("TJBA", "cjsg"),
+    ("TJBA", "cjsg_download"),
+    ("TJDFT", "cjsg_download"),
+    ("TJES", "cjsg"),
+    ("TJES", "cjsg_download"),
+    ("TJMT", "cjsg"),
+    ("TJMT", "cjsg_download"),
+    ("TJPB", "cjsg"),
+    ("TJPB", "cjsg_download"),
+    ("TJPE", "cpopg"),
+    ("TJRJ", "cjsg_download"),
+    ("TJRO", "cjsg"),
+    ("TJRO", "cjsg_download"),
+    ("TJTO", "cjsg"),
+    ("TJTO", "cjsg_download"),
+    ("TJTO", "cjpg"),
+    ("TJTO", "cjpg_download"),
+    ("TRF1", "cpopg"),
+    ("TRF5", "cpopg"),
+]
+
+_POSICIONAIS = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+
+
+@pytest.mark.parametrize(("sigla", "metodo"), _METODOS_SO_NOMEADOS)
+@responses.activate  # sem stub: uma requisição falharia com ConnectionError, não TypeError
+def test_filtro_so_nomeado_por_posicao_levanta_typeerror(sigla, metodo):
+    """Um argumento posicional além dos que o método aceita levanta ``TypeError`` nativo, sem requisição.
+
+    A contagem vem da assinatura, e o parâmetro seguinte aos posicionais tem de
+    ser só nomeado: sem isso, o teste passaria por um ``*args`` que engolisse a
+    posição a mais.
+    """
+    parametros = list(inspect.signature(getattr(classe_da_sigla(sigla.lower()), metodo)).parameters.values())[1:]
+    posicionais = [parametro for parametro in parametros if parametro.kind in _POSICIONAIS]
+    assert parametros[len(posicionais)].kind is inspect.Parameter.KEYWORD_ONLY
+
+    with pytest.raises(TypeError, match="positional argument"):
+        getattr(jus.scraper(sigla.lower()), metodo)(*[None] * (len(posicionais) + 1))
+    assert not responses.calls

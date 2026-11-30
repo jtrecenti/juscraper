@@ -15,7 +15,7 @@ All scrapers in juscraper follow a unified API convention for parameter names.
 | `pesquisa` | The search query string (canonical name) |
 | `buscar_em` | Where to look for `pesquisa`, when the portal lets you choose |
 
-The old aliases `query` and `termo` were removed in 0.6.0 and raise `TypeError`.
+The old aliases `query` and `termo` were removed in 0.7.0 and raise `TypeError`.
 
 `buscar_em` takes `"ementa"` (only the headnote) or `"inteiro_teor"` (the
 full text of the decision, which includes the headnote). A value only one
@@ -39,7 +39,7 @@ in TJDFT, the *espelho* of the acórdão). TJPA sends the choice to its API,
 which ignored it on 26 Nov 2026, as did the portal's own website: both
 values searched the headnote and the full text. The older names (STM and TJSC
 `campo`, TJPA `query_scope`, STF and TJDFT `inteiro_teor`) were removed in
-0.6.0; see the Migration Guide. In the eSAJ family, TJSP and TRF3,
+0.7.0; see the Migration Guide. In the eSAJ family, TJSP and TRF3,
 `pesquisa` already searches the whole document and `ementa` is a separate
 text filter that combines with it.
 
@@ -56,7 +56,7 @@ DataJud `listar_processos` filters by filing date: use `data_ajuizamento_inicio`
 
 The date filters above (and the other `data_*_inicio`/`data_*_fim` date filters) are inclusive and cover whole days: `data_julgamento_fim="2024-03-15"` includes everything dated March 15. Where a scraper builds the time of a boundary itself (TJMT, STM, TJBA, STF, DataJud), the backend's precision and time zone were measured live and recorded next to the code. STM splits days in UTC, as its own search form does. PDPJ's `data_atualizacao_*` and `data_primeiro_ajuizamento_*` are timestamps (`yyyy-MM-dd'T'HH:mm:ss.SSS`) sent as given, so a whole day needs the end time spelled out.
 
-The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_julgamento_ate` and `data_publicacao_de` / `data_publicacao_ate` were removed in 0.6.0 and raise `TypeError`.
+The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_julgamento_ate` and `data_publicacao_de` / `data_publicacao_ate` were removed in 0.7.0 and raise `TypeError`.
 
 #### Accepted input formats
 
@@ -132,7 +132,7 @@ paginated `cjsg` and `cjpg`, ComunicaCNJ `listar_comunicacoes` and PDPJ
 
 `tamanho_pagina` is the canonical name across all tribunals that expose
 page-size control. The historical name each tribunal accepted until 0.5.0
-was removed in 0.6.0 and raises `TypeError`:
+was removed in 0.7.0 and raises `TypeError`:
 
 | Tribunal | Removed name |
 |----------|--------------|
@@ -156,10 +156,10 @@ was removed in 0.6.0 and raises `TypeError`:
 
 ## Migration Guide
 
-### Deprecated names and values removed in 0.6.0
+### Deprecated names and values removed in 0.7.0
 
-Release 0.6.0 removed every deprecated alias, value and positional shortcut
-at once, including those deprecated in the same release. Old names raise
+Release 0.7.0 removed every deprecated alias, value and positional shortcut
+at once, including those whose announced target was 1.0. Old names raise
 `TypeError` (the message lists the unknown name), old values raise
 `ValidationError`, and a parameter that became keyword-only raises `TypeError`
 when passed by position. Nothing is silently ignored. The sections below show
@@ -340,7 +340,7 @@ df = df.rename(columns={
 ### TJAP, TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed
 
 The filter names renamed in 0.3.0 were deprecated for one release cycle and
-are gone in 0.6.0. Passing an old name raises `TypeError`, listing the name.
+are gone in 0.7.0. Passing an old name raises `TypeError`, listing the name.
 The canonical name sends the same value to the portal.
 
 | Court | Old name | Canonical name |
@@ -855,7 +855,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
 - `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
-`pop_deprecated_alias` and `resolve_deprecated_alias` live in `juscraper.utils.deprecacao`; `juscraper.utils.params` re-exports them. `warn_unsupported` was removed in 0.6.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
+`pop_deprecated_alias` and `resolve_deprecated_alias` live in `juscraper.utils.deprecacao` (until 0.6.0, `juscraper.utils.params` also re-exported them). `warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
 
 ## Per-row failures
 

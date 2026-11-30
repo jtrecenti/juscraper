@@ -492,12 +492,6 @@ def test_rejeita_kwarg_desconhecido_citando_o_metodo_publico(tjpe, metodo):
     )
 
 
-def test_cpopg_recusa_download_pecas_por_posicao(tjpe):
-    """``download_pecas`` é só nomeado desde a 0.6.0: por posição, ``TypeError`` nativo, sem aviso."""
-    with pytest.raises(TypeError, match="positional argument"):
-        tjpe.cpopg(CNJ, True)  # noqa: FBT003 - o teste é justamente o booleano por posição
-
-
 def test_cpopg_download_recusa_os_parametros_das_pecas(tjpe):
     """``cpopg_download`` não baixa peças: o pedido vira ``TypeError``, em vez de sumir."""
     assert_unknown_kwarg_raises(

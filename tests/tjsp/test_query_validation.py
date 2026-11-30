@@ -9,7 +9,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError, validate_pesquisa_length
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
 class TestCJPGQueryValidation:
@@ -59,16 +59,6 @@ class TestQueryValidationBoundary:
         assert issubclass(QueryTooLongError, ValueError)
 
 
-_ALIASES_REMOVIDOS = (
-    "query",
-    "termo",
-    "data_inicio",
-    "data_fim",
-    "data_julgamento_de",
-    "data_julgamento_ate",
-    "data_publicacao_de",
-    "data_publicacao_ate",
-)
 _JANELA_LONGA = {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": "31/12/2024"}
 _CAMINHOS = [
     (metodo, rotulo, extras)
@@ -82,26 +72,26 @@ _CAMINHOS = [
 ]
 
 
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
 @pytest.mark.parametrize(
     "caminho",
     _CAMINHOS,
     ids=[f"{rotulo}-{'janela_longa' if extras is _JANELA_LONGA else 'curta'}" for _, rotulo, extras in _CAMINHOS],
 )
 @responses.activate  # sem stub: uma requisição falharia com ConnectionError, não TypeError
-def test_aliases_removidos_levantam_typeerror(tmp_path, nome_antigo, caminho):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo chega ao schema e levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(caminho):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos chegam ao schema e levantam ``TypeError``.
 
     Sem ``pesquisa`` (o TJSP aceita busca aberta), ``query``/``termo`` com um
     termo acima de 120 caracteres também é ``TypeError``, e não
     ``QueryTooLongError``: o nome antigo não é mais lido como ``pesquisa``.
+    Os nomes de data recebem o mesmo valor; como nenhum chega a ser lido, o
+    formato não importa.
     """
     metodo, rotulo, extras = caminho
-    valor = "a" * 121 if nome_antigo in ("query", "termo") else "01/01/2024"
     assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo),
-        nome_antigo,
-        valor=valor,
+        getattr(jus.scraper("tjsp"), metodo),
+        ALIASES_REMOVIDOS,
+        valor="a" * 121,
         rotulo=f"TJSPScraper.{rotulo}",
         **extras,
     )

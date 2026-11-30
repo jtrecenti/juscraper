@@ -15,13 +15,8 @@ from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 
-# Foram para ``deprecacao``; ficam reexportados (ver ``__all__``) para quem importa daqui.
-from .deprecacao import pop_deprecated_alias, resolve_deprecated_alias
-
-# Canonical date keys produced by ``normalize_datas``. Callers that route dates
-# through ``**kwargs`` (instead of naming them explicitly) must pop these too
-# so the normalized values materialized via ``normalize_datas`` are the only
-# ones propagated downstream.
+# As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
+# as tira de lá com :func:`pop_datas_canonicas` depois de lê-las.
 DATE_CANONICAL: tuple[str, ...] = (
     "data_julgamento_inicio", "data_julgamento_fim",
     "data_publicacao_inicio", "data_publicacao_fim",
@@ -792,9 +787,7 @@ __all__ = [
     "normalize_paginas",
     "normalize_pesquisa",
     "pop_datas_canonicas",
-    "pop_deprecated_alias",
     "raise_on_extra_kwargs",
-    "resolve_deprecated_alias",
     "run_chunked_search",
     "to_br_date",
     "validate_intervalo_datas",

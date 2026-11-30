@@ -9,8 +9,6 @@ o roteamento — o caminho HTTP normal já está coberto em
 * Default em janela longa = N requests + dedup por ``cd_acordao``.
 * ``auto_chunk=True`` + ``paginas != None`` em janela longa = ``ValueError``.
 * ``auto_chunk=True`` + ``paginas != None`` em janela curta = ok (noop).
-* Aliases removidos na 0.6.0 (``query``/``termo``) levantam ``TypeError`` no
-  caminho chunked, antes de qualquer janela.
 * ``auto_chunk`` nao vaza para o schema validator no caminho noop.
 """
 
@@ -157,28 +155,6 @@ def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mock
         "data_publicacao_inicio",
         "dano moral",
         valor="01/03/2023",
-        data_julgamento_inicio="01/01/2022",
-        data_julgamento_fim="31/12/2024",  # > 366 dias -> chunked
-    )
-
-    download.assert_not_called()
-
-
-@pytest.mark.parametrize("alias", ["query", "termo"])
-def test_alias_de_busca_removido_long_window_raises_typeerror(tmp_path, mocker, alias):
-    """``query``/``termo`` sairam na 0.6.0: no caminho chunked, ``TypeError`` antes de qualquer janela.
-
-    O nome antigo nao pode ser descartado pelo orquestrador, o que rodaria a
-    busca so com ``pesquisa``.
-    """
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    assert_unknown_kwarg_raises(
-        scraper.cjsg,
-        alias,
-        "dano moral",
-        valor="outra coisa",
         data_julgamento_inicio="01/01/2022",
         data_julgamento_fim="31/12/2024",  # > 366 dias -> chunked
     )

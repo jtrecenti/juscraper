@@ -12,7 +12,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
 
 
 def _add_post(expected_payload: dict) -> None:
@@ -126,29 +126,13 @@ def test_cjpg_data_publicacao_kwarg_raises():
     )
 
 
-#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa`` e os de datas.
-_ALIASES_REMOVIDOS = (
-    "query", "termo", "data_inicio", "data_fim",
-    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjpg", "cjpg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjto"), metodo),
-        nome_antigo,
+        ALIASES_REMOVIDOS,
         "dano moral",
         paginas=1,
         rotulo=f"TJTOScraper.{metodo}()",
     )
-
-
-@pytest.mark.parametrize("metodo", ["cjpg", "cjpg_download"])
-def test_soementa_por_posicao_levanta_typeerror(metodo):
-    """``soementa`` é só nomeado desde a 0.6.0: por posição, ``TypeError`` nativo, sem aviso."""
-    posicionais = ("dano moral", 1, "acordaos", "DESC", None, None, None)  # Os 7 que continuam posicionais.
-    with pytest.raises(TypeError, match="positional argument"):
-        getattr(jus.scraper("tjto"), metodo)(*posicionais, True)  # noqa: FBT003 - booleano por posição é o caso testado

@@ -8,7 +8,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 
 
 @responses.activate
@@ -169,34 +169,20 @@ def test_cjsg_buscar_em_vai_ao_corpo_como_query_scope(mocker, metodo, buscar_em,
 
 @pytest.mark.parametrize("valor", ["I", "numero", "inteiroTeor", "inteiroteor"])
 def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
-    """Os valores do antigo ``query_scope`` (``"inteiroTeor"``) também são recusados desde a 0.6.0."""
+    """Os valores do antigo ``query_scope`` (``"inteiroTeor"``) também são recusados desde a 0.7.0."""
     with pytest.raises(ValidationError, match="buscar_em"):
         jus.scraper("tjpa").cjsg("dano moral", paginas=1, buscar_em=valor)
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "nome_antigo",
-    [
-        "query",
-        "termo",
-        "query_scope",
-        "data_inicio",
-        "data_fim",
-        "data_julgamento_de",
-        "data_julgamento_ate",
-        "data_publicacao_de",
-        "data_publicacao_ate",
-    ],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
 
     ``query_scope`` virou ``buscar_em``.
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjpa"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "query_scope"],
         "dano moral",
         paginas=1,
         rotulo=f"TJPAScraper.{metodo}()",

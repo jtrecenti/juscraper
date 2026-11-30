@@ -11,7 +11,7 @@ from pydantic import ConfigDict, ValidationError
 from juscraper.schemas.cjsg import SearchBase
 from juscraper.schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, validate_intervalo_datas
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
 class _SchemaSimples(SearchBase):
@@ -140,16 +140,9 @@ def _pipeline_com_ambas(**kwargs):
     )
 
 
-@pytest.mark.parametrize(
-    "nome_antigo",
-    [
-        "query", "termo", "data_inicio", "data_fim", "data_julgamento_de", "data_julgamento_ate",
-        "data_publicacao_de", "data_publicacao_ate",
-    ],
-)
-def test_apply_input_pipeline_aliases_removidos_levantam_typeerror(nome_antigo):
-    """Os aliases de busca e de data saíram na 0.6.0: chegam ao schema e levantam ``TypeError``."""
-    assert_unknown_kwarg_raises(_pipeline_com_ambas, nome_antigo, rotulo=_ROTULO)
+def test_apply_input_pipeline_aliases_removidos_levantam_typeerror():
+    """Os aliases de busca e de data saíram na 0.7.0: chegam ao schema e levantam ``TypeError``."""
+    assert_unknown_kwarg_raises(_pipeline_com_ambas, ALIASES_REMOVIDOS, rotulo=_ROTULO)
 
 
 

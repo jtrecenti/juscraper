@@ -595,7 +595,7 @@ def test_cpopg_busca_sem_lista_de_processos_derruba_o_processo() -> None:
 
 
 def test_cpopg_parse_recusa_alias_removido_htmls() -> None:
-    """O alias ``htmls`` saiu na 0.6.0: levanta ``TypeError``, sozinho ou junto de ``brutos``."""
+    """O alias ``htmls`` saiu na 0.7.0: levanta ``TypeError``, sozinho ou junto de ``brutos``."""
     scraper: Any = jus.scraper("trf3", sleep_time=0)  # o mypy recusaria a chamada errada de propósito
     with pytest.raises(TypeError, match="htmls"):
         scraper.cpopg_parse(htmls=[None], id_cnj_list=[CNJ_PAGINADO])

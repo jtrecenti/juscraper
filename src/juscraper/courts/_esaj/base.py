@@ -379,7 +379,7 @@ class EsajSearchScraper(HTTPScraper):
             shutil.rmtree(path, ignore_errors=True)
 
     def _validate_pesquisa(self, pesquisa: str | None, *, endpoint: Literal["cjsg", "cjpg"]) -> None:
-        """Hook para rejeitar o termo de busca ja resolvido antes de qualquer requisicao.
+        """Hook para rejeitar o termo de busca antes de qualquer requisicao.
 
         Default: no-op. :func:`run_auto_chunk` o chama antes de dividir
         a busca em janelas, para que o erro chegue ao usuario em vez de

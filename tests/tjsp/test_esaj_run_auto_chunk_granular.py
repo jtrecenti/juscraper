@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from juscraper.courts._esaj.base import run_auto_chunk
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
 def test_disabled_auto_chunk_only_removes_control_flag():
@@ -121,31 +122,15 @@ def test_empty_search_is_valid_for_cjpg_long_window():
     assert {call.kwargs["pesquisa"] for call in fetch.call_args_list} == {""}
 
 
-_ALIASES_REMOVIDOS = (
-    "query",
-    "termo",
-    "data_inicio",
-    "data_fim",
-    "data_julgamento_de",
-    "data_julgamento_ate",
-    "data_publicacao_de",
-    "data_publicacao_ate",
-)
 _SCHEMAS = [(InputCJPGEsaj, "id_processo"), (InputCJSGEsajPuro, "cd_acordao")]
 
 
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
 @pytest.mark.parametrize(("input_cls", "dedup_key"), _SCHEMAS)
-def test_alias_removido_em_janela_longa_levanta_type_error_antes_do_fetch(input_cls, dedup_key, nome_antigo):
-    """Na janela longa, o nome antigo chega à validação prévia do schema e levanta ``TypeError``."""
+def test_alias_removido_em_janela_longa_levanta_type_error_antes_do_fetch(input_cls, dedup_key):
+    """Na janela longa, os nomes antigos chegam à validação prévia do schema e levantam ``TypeError``."""
     fetch = Mock()
-    kwargs = {
-        nome_antigo: "01/01/2023",
-        "data_julgamento_inicio": "01/01/2022",
-        "data_julgamento_fim": "31/12/2024",
-    }
 
-    with pytest.raises(TypeError, match=rf"got unexpected keyword argument\(s\): '{nome_antigo}'"):
+    def chamar(**kwargs):
         run_auto_chunk(
             method=fetch,
             method_label="EsajSearchScraper.cjsg()",
@@ -156,18 +141,28 @@ def test_alias_removido_em_janela_longa_levanta_type_error_antes_do_fetch(input_
             kwargs=kwargs,
         )
 
+    assert_unknown_kwarg_raises(
+        chamar,
+        ALIASES_REMOVIDOS,
+        valor="01/01/2023",
+        rotulo="EsajSearchScraper.cjsg()",
+        data_julgamento_inicio="01/01/2022",
+        data_julgamento_fim="31/12/2024",
+    )
     fetch.assert_not_called()
 
 
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_alias_removido_sem_janela_longa_segue_em_kwargs(nome_antigo):
-    """Sem janela longa, o nome antigo não abre o auto-chunk e fica em ``kwargs`` para o schema recusar.
+def test_alias_removido_sem_janela_longa_segue_em_kwargs():
+    """Sem janela longa, os nomes antigos não abrem o auto-chunk e ficam em ``kwargs`` para o schema recusar.
 
-    ``data_inicio="01/01/2022"`` e ``data_fim="31/12/2024"`` não são mais lidos
-    como ``data_julgamento_*``: não há janela a dividir, e nada é descartado.
+    ``data_inicio="01/01/2022"`` e ``data_fim="31/12/2024"`` (e os pares
+    ``data_julgamento_de``/``_ate`` e ``data_publicacao_de``/``_ate``) não são
+    mais lidos como ``data_julgamento_*``: não há janela a dividir, e nada é
+    descartado.
     """
     fetch = Mock()
-    kwargs = {nome_antigo: "01/01/2022"}
+    kwargs = {nome: "31/12/2024" if nome.endswith(("_fim", "_ate")) else "01/01/2022" for nome in ALIASES_REMOVIDOS}
+    enviados = dict(kwargs)
 
     result = run_auto_chunk(
         method=fetch,
@@ -180,7 +175,7 @@ def test_alias_removido_sem_janela_longa_segue_em_kwargs(nome_antigo):
     )
 
     assert result is None
-    assert kwargs[nome_antigo] == "01/01/2022"
+    assert kwargs.items() >= enviados.items()
     fetch.assert_not_called()
 
 

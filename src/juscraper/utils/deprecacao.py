@@ -21,19 +21,16 @@ _P = ParamSpec("_P")  # Assinatura do método decorado por ``posicionais_depreca
 _R = TypeVar("_R")  # Retorno do método decorado por ``posicionais_deprecados``.
 
 _POSICIONAIS = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
-#: Atributo que marca o método embrulhado por :func:`posicionais_deprecados`.
-MARCA_POSICIONAIS_DEPRECADOS = "_posicionais_deprecados"
 
 
 def posicionais_deprecados(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
     """Aceita por posição, com ``DeprecationWarning``, os parâmetros só nomeados de ``metodo``.
 
-    Para os métodos públicos cujos booleanos (e os parâmetros depois deles)
-    passaram a só nomeados na 0.6.0: o ``*`` da assinatura vai antes do
-    primeiro booleano, e quem ainda passa esses argumentos por posição recebe
-    o aviso e a chamada segue como antes, com os valores atribuídos aos
-    parâmetros só nomeados na ordem da assinatura. Remoção prevista na 0.7.0,
-    quando a posição passa a dar ``TypeError``.
+    Para o método público cujos parâmetros passam a só nomeados: o ``*`` da
+    assinatura vai antes do primeiro deles, e quem ainda os passa por posição
+    recebe o aviso e a chamada segue como antes, com os valores atribuídos aos
+    parâmetros só nomeados na ordem da assinatura. Ao fim do ciclo de
+    deprecação, tirar o decorador; a posição passa a dar ``TypeError``.
 
     Args:
         metodo: Método público decorado; o primeiro argumento é ``self``.
@@ -67,13 +64,12 @@ def posicionais_deprecados(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
             raise TypeError(f"{nome_metodo}() recebeu mais de um valor para '{repetido}'.")
         kwargs.update(zip(nomes, extras, strict=True))
         avisar(
-            f"Passar {', '.join(nomes)} por posição a {nome_metodo}() está deprecado e deixa de "
-            f"funcionar na 0.7.0. Passe por nome, como {nomes[0]}=...",
+            f"Passar {', '.join(nomes)} por posição a {nome_metodo}() está deprecado e vai deixar de "
+            f"funcionar. Passe por nome, como {nomes[0]}=...",
             DeprecationWarning,
         )
         return chamar(*args[:n_posicionais], **kwargs)
 
-    setattr(envoltorio, MARCA_POSICIONAIS_DEPRECADOS, True)
     return cast("Callable[_P, _R]", envoltorio)
 
 

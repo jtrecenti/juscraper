@@ -7,7 +7,6 @@ The TJRJ ASPX backend exposes only year-level granularity (``cmbAnoInicio``
 silent ``warn_unsupported`` behaviour now receives a :class:`TypeError`.
 """
 import json
-from typing import Any
 
 import pandas as pd
 import pytest
@@ -16,7 +15,13 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payload, extract_viewstate_fields
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample, urlencoded_body_subset_matcher
+from tests._helpers import (
+    ALIASES_REMOVIDOS,
+    assert_unknown_kwarg_raises,
+    corpo_form_enviado,
+    load_sample,
+    urlencoded_body_subset_matcher,
+)
 
 RESULTS_PAGE_URL = "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
 
@@ -124,30 +129,13 @@ def test_cjsg_download_unknown_kwarg_raises():
     )
 
 
-#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa`` e os de datas.
-_ALIASES_REMOVIDOS = (
-    "query", "termo", "data_inicio", "data_fim",
-    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjrj"), metodo),
-        nome_antigo,
+        ALIASES_REMOVIDOS,
         "dano moral",
         paginas=1,
         rotulo=f"TJRJScraper.{metodo}()",
     )
-
-
-def test_cjsg_download_recusa_tipo_acordao_por_posicao():
-    """``tipo_acordao`` é só nomeado desde a 0.6.0: por posição, ``TypeError`` nativo, sem aviso."""
-    scraper: Any = jus.scraper("tjrj")  # o mypy recusaria a chamada errada de propósito
-    with pytest.raises(TypeError, match="positional argument"):
-        scraper.cjsg_download(
-            "dano moral", 1, 2024, 2024, None, "1", True,  # noqa: FBT003 - booleano por posição é o caso testado
-        )

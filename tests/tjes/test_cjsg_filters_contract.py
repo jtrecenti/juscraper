@@ -7,7 +7,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjes.test_cjsg_contract import _add_page
 
 
@@ -266,38 +266,16 @@ def test_cjpg_data_julgamento_aceita_formato_brasileiro(mocker):
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download", "cjpg", "cjpg_download"])
-@pytest.mark.parametrize(
-    "nome_antigo",
-    [
-        "magistrado",
-        "classe_judicial",
-        "per_page",
-        "query",
-        "termo",
-        "data_inicio",
-        "data_fim",
-        "data_julgamento_de",
-        "data_julgamento_ate",
-    ],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
 
     ``per_page`` virou ``tamanho_pagina`` (refs #211); ``magistrado`` e
     ``classe_judicial`` (0.3.0), ``relator`` e ``classe``.
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjes"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "magistrado", "classe_judicial", "per_page"],
         "dano moral",
         paginas=1,
         rotulo=f"TJESScraper.{metodo}()",
     )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
-    """Desde a 0.6.0, ``busca_exata`` e os filtros depois dele só vão por nome."""
-    posicionais = ("dano moral", 1, "pje2g", True)
-    with pytest.raises(TypeError, match="positional argument"):
-        getattr(jus.scraper("tjes"), metodo)(*posicionais)

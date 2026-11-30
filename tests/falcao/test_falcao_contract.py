@@ -29,6 +29,7 @@ from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from tests._helpers import (
+    ALIASES_REMOVIDOS,
     assert_unknown_kwarg_raises,
     load_sample,
     query_param_subset_matcher,
@@ -592,18 +593,14 @@ def test_listar_decisoes_rejeita_diretorio_com_texto_canonico(falcao):
     )
 
 
-_ALIASES_REMOVIDOS = ["query", "termo", "data_inicio", "data_fim"]
-
-
 @responses.activate
 @pytest.mark.parametrize("metodo", ["listar_decisoes", "listar_decisoes_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(falcao, tmp_path, metodo, nome_antigo):
-    """Os aliases de ``pesquisa`` e das datas saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+def test_aliases_removidos_levantam_typeerror(falcao, tmp_path, metodo):
+    """Os aliases de ``pesquisa`` e das datas saíram na 0.7.0: os nomes antigos levantam ``TypeError``."""
     extra: dict[str, Any] = {"diretorio": str(tmp_path)} if metodo == "listar_decisoes_download" else {}
     assert_unknown_kwarg_raises(
         getattr(falcao, metodo),
-        nome_antigo,
+        ALIASES_REMOVIDOS,
         "dano moral",
         valor="2024-01-01",
         paginas=1,

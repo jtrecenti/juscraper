@@ -24,7 +24,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3, validar_combinacoes
-from tests._helpers import assert_unknown_kwarg_raises, params_enviados, url_enviada
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, params_enviados, url_enviada
 from tests.trf3._cjsg_mock import add_page, add_search
 from tests.trf3._cjsg_mock import corpo_busca as _body
 
@@ -308,22 +308,13 @@ def test_cjsg_download_unknown_kwarg_raises():
     assert_unknown_kwarg_raises(jus.scraper("trf3").cjsg_download, "kwarg_inventado", "medicamento", paginas=1)
 
 
-_ALIASES_REMOVIDOS = [
-    "query", "termo",
-    "data_inicio", "data_fim",
-    "data_julgamento_de", "data_julgamento_ate",
-    "data_publicacao_de", "data_publicacao_ate",
-]
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
 @responses.activate
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases de ``pesquisa`` e das datas saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases de ``pesquisa`` e das datas saíram na 0.7.0: os nomes antigos levantam ``TypeError``."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("trf3"), metodo),
-        nome_antigo,
+        ALIASES_REMOVIDOS,
         "medicamento",
         valor="2026-01-01",
         paginas=1,
@@ -333,13 +324,12 @@ def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", ["query", "termo"])
 @responses.activate
-def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo, nome_antigo):
+def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo):
     """Sem ``pesquisa`` (opcional no TRF3), ``query``/``termo`` não viram o termo da busca: levantam ``TypeError``."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("trf3"), metodo),
-        nome_antigo,
+        ["query", "termo"],
         valor="medicamento",
         paginas=1,
         rotulo=f"TRF3Scraper.{metodo}()",

@@ -7,7 +7,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.stf.download import BASE_URL, build_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.stf._collection_helpers import assert_filtros_no_corpo
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
@@ -120,15 +120,8 @@ def test_buscar_em_fora_do_portal_levanta_validation_error(stf, valor):
         stf.contar_decisoes(PESQUISA, buscar_em=valor)
 
 
-#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa``, os de datas e
-#: ``inteiro_teor`` (hoje ``buscar_em="inteiro_teor"``/``"ementa"``).
-_ALIASES_REMOVIDOS = (
-    "query", "termo", "data_inicio", "data_fim", "data_julgamento_de", "data_julgamento_ate",
-    "data_publicacao_de", "data_publicacao_ate", "inteiro_teor",
-)
-
-
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(stf, nome_antigo):
-    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
-    assert_unknown_kwarg_raises(stf.contar_decisoes, nome_antigo, PESQUISA, rotulo="STFScraper.contar_decisoes()")
+def test_aliases_removidos_levantam_typeerror(stf):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
+    assert_unknown_kwarg_raises(
+        stf.contar_decisoes, [*ALIASES_REMOVIDOS, "inteiro_teor"], PESQUISA, rotulo="STFScraper.contar_decisoes()",
+    )

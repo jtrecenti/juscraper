@@ -1,7 +1,7 @@
 """Filter-propagation contract for TJRN cjsg.
 
 ``id_classe`` is the canonical kwarg in ``TJRNScraper.cjsg`` (refs #129).
-The legacy ``id_classe_judicial`` alias was removed in 0.6.0 and raises
+The legacy ``id_classe_judicial`` alias was removed in 0.7.0 and raises
 ``TypeError``. The backend PJe payload keeps
 the original field name (``id_classe_judicial``) — that is an internal
 detail of the PJe API and not exposed in the public signature.
@@ -16,7 +16,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 
 
 @responses.activate
@@ -418,21 +418,12 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-#: Aliases deprecados que saíram na 0.6.0: os filtros renomeados na 0.3.0, os
-#: de ``pesquisa`` e os de datas.
-_ALIASES_REMOVIDOS = (
-    "nr_processo", "id_classe_judicial", "query", "termo", "data_inicio", "data_fim",
-    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjrn"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "nr_processo", "id_classe_judicial"],
         "dano moral",
         paginas=1,
         rotulo=f"TJRNScraper.{metodo}()",

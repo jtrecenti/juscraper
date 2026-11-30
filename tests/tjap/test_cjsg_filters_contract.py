@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample
 from tests.tjap.test_cjsg_contract import BASE, _payload
 
 
@@ -67,7 +67,7 @@ def test_cjsg_numero_processo_vai_ao_payload(mocker):
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 def test_votacao_unanime_sem_acento_levanta_validation_error(metodo):
-    """``votacao="Unanime"`` (sem acento) saiu na 0.6.0 e é recusado antes da rede.
+    """``votacao="Unanime"`` (sem acento) saiu na 0.7.0 e é recusado antes da rede.
 
     Ao vivo, em 15/11/2026, o Tucujuris devolvia para ``"Unanime"`` os mesmos
     acórdãos de ``"Maioria"``; o canônico é ``"Unânime"``.
@@ -87,30 +87,13 @@ def test_cjsg_unknown_kwarg_raises():
     )
 
 
-@pytest.mark.parametrize(
-    ("metodo", "nome_antigo"),
-    [
-        ("cjsg", "numero_cnj"),
-        ("cjsg_download", "numero_cnj"),
-        ("cjsg", "query"),
-        ("cjsg", "termo"),
-        ("cjsg_download", "query"),
-    ],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjap"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "numero_cnj"],
         "dano moral",
         paginas=1,
         rotulo=f"TJAPScraper.{metodo}()",
     )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
-    """Desde a 0.6.0, ``palavras_exatas`` e os filtros depois dele só vão por nome."""
-    posicionais = ("dano moral", 1, "0", None, None, None, True)
-    with pytest.raises(TypeError, match="positional argument"):
-        getattr(jus.scraper("tjap"), metodo)(*posicionais)

@@ -3,7 +3,7 @@
 Garante que:
 
 1. Os plurais ``classes``/``assuntos``/``varas``, deprecados desde o #232,
-   saíram na 0.6.0: levantam ``TypeError`` em todos os caminhos do cjpg
+   saíram na 0.7.0: levantam ``TypeError`` em todos os caminhos do cjpg
    (janela única, ``count_only``, auto-chunk e ``cjpg_download`` direto).
 2. O body final do GET é idêntico independente do tipo (int/str/list).
 """
@@ -14,7 +14,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample_bytes
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
 BASE = "https://esaj.tjsp.jus.br/cjpg"
@@ -23,7 +23,6 @@ _JANELA_LONGA = {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": 
 
 
 @pytest.mark.parametrize("tribunal", ["tjsp", "tjms"])
-@pytest.mark.parametrize("plural", ["classes", "assuntos", "varas"])
 @pytest.mark.parametrize(
     "caminho",
     [
@@ -35,13 +34,13 @@ _JANELA_LONGA = {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": 
     ids=["janela_unica", "count_only", "auto_chunk", "cjpg_download"],
 )
 @responses.activate  # sem stub: uma requisição falharia com ConnectionError, não TypeError
-def test_plurais_removidos_levantam_typeerror(tmp_path, tribunal, plural, caminho):
-    """O plural chega ao schema e levanta ``TypeError`` antes de qualquer requisição."""
+def test_plurais_removidos_levantam_typeerror(tribunal, caminho):
+    """Os plurais e os aliases de busca e de data chegam ao schema e levantam ``TypeError`` sem requisição."""
     metodo, rotulo, extras = caminho
-    scraper = jus.scraper(tribunal, download_path=str(tmp_path))
+    scraper = jus.scraper(tribunal)
     assert_unknown_kwarg_raises(
         getattr(scraper, metodo),
-        plural,
+        [*ALIASES_REMOVIDOS, "classes", "assuntos", "varas"],
         "dano",
         valor="12728",
         rotulo=f"{type(scraper).__name__}.{rotulo}",

@@ -11,7 +11,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, params_enviados
 
 
 @responses.activate
@@ -136,20 +136,12 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa`` e os de datas.
-_ALIASES_REMOVIDOS = (
-    "query", "termo", "data_inicio", "data_fim",
-    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjpi"), metodo),
-        nome_antigo,
+        ALIASES_REMOVIDOS,
         "dano moral",
         paginas=1,
         rotulo=f"TJPIScraper.{metodo}()",

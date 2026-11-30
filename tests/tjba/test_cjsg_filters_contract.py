@@ -7,7 +7,7 @@ import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample
 from tests.tjba.test_cjsg_contract import BASE, _payload
 
 
@@ -103,27 +103,15 @@ def test_cjsg_data_publicacao_aceita_formato_brasileiro(mocker):
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "nome_antigo",
-    ["query", "termo", "items_per_page", "classes", "data_publicacao_de", "data_publicacao_ate"],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
 
     ``items_per_page`` virou ``tamanho_pagina`` e ``classes``, ``classe`` (refs #211, #232).
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjba"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "items_per_page", "classes"],
         "dano moral",
         paginas=1,
         rotulo=f"TJBAScraper.{metodo}()",
     )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
-    """Desde a 0.6.0, ``segundo_grau`` e os filtros depois dele só vão por nome."""
-    posicionais = ("dano moral", 1, None, None, None, None, None, None, False)
-    with pytest.raises(TypeError, match="positional argument"):
-        getattr(jus.scraper("tjba"), metodo)(*posicionais)

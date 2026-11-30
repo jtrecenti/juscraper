@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, montar_consulta_avancada
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, params_enviados
 
 
 def _add_single_page() -> None:
@@ -222,21 +222,12 @@ def test_cjsg_buscar_em_vai_no_search_filter(mocker, valor):
     assert params_enviados(responses.calls[0].request)["search_filter"] == valor
 
 
-#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa``, os de datas e
-#: ``campo`` (hoje ``buscar_em``, com o mesmo valor).
-_ALIASES_REMOVIDOS = (
-    "query", "termo", "data_inicio", "data_fim", "data_julgamento_de", "data_julgamento_ate",
-    "data_publicacao_de", "data_publicacao_ate", "campo",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("stm"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "campo"],
         "deserção",
         paginas=1,
         rotulo=f"STMScraper.{metodo}()",

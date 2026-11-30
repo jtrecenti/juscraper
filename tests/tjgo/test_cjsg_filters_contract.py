@@ -15,7 +15,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjgo.download import SEARCH_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
 
 
 def _add_get_prime() -> None:
@@ -188,18 +188,14 @@ def test_cjsg_combinacao_fora_do_formulario_falha_antes_da_requisicao(metodo, fi
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "nome_antigo",
-    ["query", "termo", "qtde_itens_pagina", "data_inicio", "data_fim", "data_publicacao_de", "data_publicacao_ate"],
-)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
 
     ``qtde_itens_pagina`` virou ``tamanho_pagina`` (refs #211).
     """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjgo"), metodo),
-        nome_antigo,
+        [*ALIASES_REMOVIDOS, "qtde_itens_pagina"],
         "dano moral",
         paginas=1,
         rotulo=f"TJGOScraper.{metodo}()",
@@ -210,7 +206,7 @@ def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
 @pytest.mark.parametrize("antigo", [1, 2, 3, "1", "2", "3"])
 @responses.activate
 def test_cjsg_id_instancia_fora_do_seletor_falha_antes_da_requisicao(metodo, antigo):
-    """``1``, ``2`` e ``3``, da docstring antiga, saíram na 0.6.0: o seletor
+    """``1``, ``2`` e ``3``, da docstring antiga, saíram na 0.7.0: o seletor
     "Instancia" do Projudi só tem ``0``, ``15`` e ``151``, e o valor antigo
     levanta ``ValidationError`` sem nenhuma requisição."""
     with pytest.raises(ValidationError, match=r"id_instancia\s+Input should be 0, 15, 151"):

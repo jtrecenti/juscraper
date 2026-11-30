@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 from tests.tjrs.test_cjsg_contract import _add_page
 
 
@@ -150,20 +150,12 @@ def test_cjsg_unknown_kwarg_raises():
     )
 
 
-#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa`` e os de datas.
-_ALIASES_REMOVIDOS = (
-    "query", "termo", "data_inicio", "data_fim",
-    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
-)
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
-def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjrs"), metodo),
-        nome_antigo,
+        ALIASES_REMOVIDOS,
         "dano moral",
         paginas=1,
         rotulo=f"TJRSScraper.{metodo}()",

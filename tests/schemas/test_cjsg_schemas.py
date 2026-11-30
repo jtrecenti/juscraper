@@ -143,7 +143,7 @@ class TestInputCJPGEsaj:
 
         ``classe``/``assunto`` agora **sao** aceitos (singular canonico,
         refs #232). Os plurais ``classes``/``assuntos``/``varas`` sairam
-        na 0.6.0 e sao ``extra_forbidden``.
+        na 0.7.0 e sao ``extra_forbidden``.
         """
         for bad in ("ementa", "comarca", "orgao_julgador", "baixar_sg", "tipo_decisao"):
             with pytest.raises(ValidationError, match="extra_forbidden"):
