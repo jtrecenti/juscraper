@@ -44,6 +44,7 @@ def test_pede_as_arvores_de_1o_grau_ao_tjms(label, chamada, path, campo_id):
     df = chamada(jus.scraper("tjms"))
 
     assert set(df.columns) == ARVORE_COLUNAS
+    assert responses.calls[0].request.headers["User-Agent"].startswith("juscraper/")
     id_, caminho = NO_ESPERADO[label]
     no = df.loc[df["id"] == id_].iloc[0]
     assert no["caminho"] == caminho

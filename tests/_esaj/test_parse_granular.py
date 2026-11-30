@@ -209,8 +209,9 @@ class TestCJSGNResults:
 
     @pytest.mark.parametrize("corpo", _SEM_CONTAGEM.values(), ids=_SEM_CONTAGEM.keys())
     def test_pagina_sem_contagem_levanta_em_vez_de_estimar(self, corpo):
-        with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
-            cjsg_n_results(_pagina(corpo))
+        with pytest.raises(PaginaInesperadaError, match="não traz a contagem") as erro:
+            cjsg_n_results(_pagina(corpo), tribunal="TJAL")
+        assert (erro.value.tribunal, erro.value.etapa) == ("TJAL", "contagem")
 
     def test_search_form_without_results_raises_specific_message(self):
         html = _pagina('<form id="consultaForm"><input name="pesquisa" /></form>')

@@ -10,6 +10,7 @@ import json
 from urllib.parse import parse_qsl
 
 import pandas as pd
+import pytest
 import responses
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
@@ -159,6 +160,75 @@ def test_cjpg_filtros_chegam_a_consulta_do_tjms(tmp_path, mocker):
     )
 
     assert df.empty
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_cjpg_count_only_leva_filtros_e_datas_a_consulta(tmp_path, mocker):
+    """O probe do ``count_only`` manda os mesmos filtros e a mesma janela que a busca normal."""
+    mocker.patch("time.sleep")
+    esperado = make_tjsp_cjpg_params(
+        "dano moral",
+        id_processo="08001234520238120001",
+        classes=["7"],
+        assuntos=["10433", "7779"],
+        varas=["1-2-3"],
+        data_inicio="01/01/2024",
+        data_fim="31/03/2024",
+    )
+    responses.add(
+        responses.GET,
+        f"{ESAJ}/cjpg/pesquisar.do",
+        body=load_sample_bytes("tjms", "cjpg/single_page.html"),
+        content_type="text/html; charset=utf-8",
+        match=[query_param_matcher(esperado)],
+    )
+
+    n = jus.scraper("tjms", download_path=str(tmp_path)).cjpg(
+        "dano moral",
+        classe=7,
+        assunto=[10433, 7779],
+        vara="1-2-3",
+        id_processo="0800123-45.2023.8.12.0001",
+        data_julgamento_inicio="01/01/2024",
+        data_julgamento_fim="31/03/2024",
+        auto_chunk=False,
+        count_only=True,
+    )
+
+    assert n == 2
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_cjpg_count_only_sem_auto_chunk_recusa_janela_longa(tmp_path):
+    """``auto_chunk=False`` com mais de um ano levanta antes do pedido, como no caminho normal."""
+    scraper = jus.scraper("tjms", download_path=str(tmp_path))
+
+    with pytest.raises(
+        ValueError, match=r"^O eSAJ aceita no máximo 1 ano.* 'data_julgamento_inicio' e 'data_julgamento_fim'",
+    ):
+        scraper.cjpg(
+            "dano moral",
+            data_julgamento_inicio="01/01/2020",
+            data_julgamento_fim="01/01/2022",
+            auto_chunk=False,
+            count_only=True,
+        )
+
+    assert not responses.calls
+
+
+@responses.activate
+def test_cjpg_count_only_ignora_paginas_com_aviso(tmp_path, mocker):
+    mocker.patch("time.sleep")
+    _add_pesquisar("dano moral", "cjpg/single_page.html")
+    scraper = jus.scraper("tjms", download_path=str(tmp_path))
+
+    with pytest.warns(UserWarning, match=r"^paginas e ignorado quando count_only=True \(probe"):
+        n = scraper.cjpg("dano moral", paginas=[2, 3], count_only=True)
+
+    assert n == 2
     assert len(responses.calls) == 1
 
 

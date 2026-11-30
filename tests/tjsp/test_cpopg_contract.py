@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from bs4 import BeautifulSoup
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
@@ -315,6 +316,31 @@ def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_as_movimentacoes(tmp_path
 
 
 @responses.activate
+def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_uma_pagina_seguinte(tmp_path, mocker):
+    """A recusa no meio da paginação também refaz a busca, em vez de virar falha do processo.
+
+    Sem a checagem da div ``mensagemErroMovimentacoes``, a recusa da página 2
+    seria lida como página sem linhas, e o processo sairia como falha.
+    """
+    mocker.patch("time.sleep")
+    recusa = (
+        '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
+        "requisitada, tente novamente mais tarde.\n</div>\n"
+    )
+    _registrar_busca_incidente()
+    _registrar_pagina_movimentacoes(1)
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=recusa)
+    _registrar_pagina_movimentacoes(1)
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
+    _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
+
+    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE, method="html")
+
+    assert len(chamadas_para("search.do")) == 2
+    assert len(result["movimentacoes"]) == 14
+
+
+@responses.activate
 def test_cpopg_html_para_quando_o_cursor_se_repete(tmp_path, mocker):
     """Cursor repetido não avança a paginação: o processo fica sem arquivo, com o motivo no retorno e no aviso."""
     mocker.patch("time.sleep")
@@ -359,6 +385,28 @@ def test_cpopg_html_para_quando_a_pagina_se_repete_com_cursor_novo(tmp_path, moc
     assert len(chamadas_para("carregarMovimentacoesAjax.do")) == 3
     assert "repetiu a página anterior" in str(erro.call_args.args[-1])
     assert not list((tmp_path / "cpopg").rglob("*.html"))
+
+
+@responses.activate
+def test_cpopg_html_para_quando_a_segunda_pagina_repete_a_primeira(tmp_path, mocker):
+    """A página do cursor igual à primeira, que vem no bloco inicial, também não avança a paginação."""
+    mocker.patch("time.sleep")
+    _registrar_busca_incidente()
+    _registrar_pagina_movimentacoes(1)
+    # Bytes, e não ``load_sample``: a leitura em texto troca o ``\r\n`` do eSAJ por ``\n``, e a página mudaria.
+    primeira = load_sample_bytes("tjsp", "cpopg/movimentacoes_pagina_1.html").decode("utf-8")
+    linhas = "".join(
+        str(linha) for linha in BeautifulSoup(primeira, "html.parser").find_all("tr", class_="containerMovimentacao")
+    )
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=linhas)
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    erro = mocker.patch("juscraper.courts.tjsp.cpopg_download.logger.error")
+
+    with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
+        falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
+
+    assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
+    assert f"o cursor {CURSOR_PAGINA_2!r} repetiu a página anterior" in str(erro.call_args.args[-1])
 
 
 @responses.activate

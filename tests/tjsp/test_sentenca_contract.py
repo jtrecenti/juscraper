@@ -108,6 +108,7 @@ def test_baixar_sentenca_pede_obter_arquivo_com_os_quatro_codigos(tmp_path, mock
         "cdDocumento": CD_DOCUMENTO,
     }
     assert len(chamadas_para("getPDF.do")) == 1
+    assert "Chrome/" in pedido.headers["User-Agent"]
     assert not (tmp_path / "padrao").exists()
 
 

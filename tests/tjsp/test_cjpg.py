@@ -13,7 +13,13 @@ import pytest
 import juscraper
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_download import _TIMEOUT, _normalize_pages, cjpg_download
-from juscraper.courts._esaj.cjpg_parse import cjpg_n_pags, cjpg_n_results, cjpg_parse_manager, cjpg_parse_single
+from juscraper.courts._esaj.cjpg_parse import (
+    cjpg_n_itens,
+    cjpg_n_pags,
+    cjpg_n_results,
+    cjpg_parse_manager,
+    cjpg_parse_single,
+)
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample, load_sample_bytes
@@ -220,6 +226,22 @@ class TestCJPGNResults:
     def test_pagina_sem_contagem_levanta_em_vez_de_estimar(self, corpo):
         with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjpg_n_results(_pagina(corpo))
+
+    @pytest.mark.parametrize(
+        "corpo",
+        [corpo for corpo in _SEM_CONTAGEM.values() if "divDadosResultado" not in corpo],
+        ids=[nome for nome, corpo in _SEM_CONTAGEM.items() if "divDadosResultado" not in corpo],
+    )
+    def test_cjpg_n_itens_de_pagina_que_nao_e_de_resultados_e_none(self, corpo):
+        """Sem ``#divDadosResultado`` e sem o aviso de busca vazia, a página não conta linhas.
+
+        ``None``, e não ``0``: a conferência do download distingue a página que
+        não é de resultados (formulário, erro) da página de resultados vazia.
+        """
+        assert cjpg_n_itens(_pagina(corpo)) is None
+
+    def test_cjpg_n_itens_da_busca_vazia_e_zero(self):
+        assert cjpg_n_itens(load_sample("tjsp", "cjpg/no_results.html")) == 0
 
     @pytest.mark.parametrize("sigla", ["tjsp", "tjms"])
     def test_aviso_de_busca_vazia_so_no_conteiner(self, sigla):
