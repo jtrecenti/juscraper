@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
@@ -168,9 +168,11 @@ class TJPEScraper(HTTPScraper):
         """
         return self._consulta_publica.cpopg_parse(htmls, id_cnj_list)
 
+    @posicionais_deprecados
     def cpopg(
         self,
         id_cnj: str | list[str],
+        *,
         download_pecas: bool = False,
         diretorio: str | None = None,
         **kwargs: Any,

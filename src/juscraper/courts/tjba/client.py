@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import pop_deprecated_alias, resolve_deprecated_alias
+from juscraper.utils.deprecacao import pop_deprecated_alias, posicionais_deprecados, resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
@@ -53,6 +53,7 @@ class TJBAScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJBA.")
 
+    @posicionais_deprecados
     def cjsg_download(
         self,
         pesquisa: str | None = None,
@@ -63,6 +64,7 @@ class TJBAScraper(HTTPScraper):
         classe: list | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
+        *,
         segundo_grau: bool = True,
         turmas_recursais: bool = True,
         tipo_acordaos: bool = True,
@@ -147,6 +149,7 @@ class TJBAScraper(HTTPScraper):
         """
         return cjsg_parse(resultados_brutos)
 
+    @posicionais_deprecados
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -157,6 +160,7 @@ class TJBAScraper(HTTPScraper):
         classe: list | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
+        *,
         segundo_grau: bool = True,
         turmas_recursais: bool = True,
         tipo_acordaos: bool = True,

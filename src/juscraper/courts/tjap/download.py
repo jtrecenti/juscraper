@@ -54,6 +54,7 @@ def _build_payload(
     numero_cnj: str | None = None,
     numero_acordao: str | None = None,
     numero_ano: str | None = None,
+    *,
     palavras_exatas: bool = False,
     relator: str | None = None,
     secretaria: str | None = None,

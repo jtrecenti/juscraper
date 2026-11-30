@@ -96,7 +96,7 @@ def _sync_directory(path: Path) -> None:
 class Checkpoint:
     """Persiste páginas antes do manifesto, com uma única escrita por diretório."""
 
-    def __init__(self, directory: str | Path | None, resume: bool, identity: dict) -> None:
+    def __init__(self, directory: str | Path | None, *, resume: bool, identity: dict) -> None:
         if resume and directory is None:
             raise ValueError("resume=True exige checkpoint_dir.")
         self.directory = Path(directory) if directory is not None else None
@@ -106,12 +106,12 @@ class Checkpoint:
         if self.directory is None:
             return
         try:
-            self._open(self.directory, resume, identity)
+            self._open(self.directory, resume=resume, identity=identity)
         except BaseException:
             self.close()
             raise
 
-    def _open(self, directory: Path, resume: bool, identity: dict) -> None:
+    def _open(self, directory: Path, *, resume: bool, identity: dict) -> None:
         # O bloqueio termina também quando o processo morre. Só existe em Unix: no topo, quebraria o import no Windows.
         import fcntl  # noqa: PLC0415 - só em Unix
 

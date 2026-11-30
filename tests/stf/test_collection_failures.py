@@ -117,7 +117,7 @@ def test_checkpoint_lock_rejects_parallel_resume_before_http(stf, tmp_path):
     source = Source(make_rows(2)).install()
     stf.listar_decisoes(checkpoint_dir=tmp_path)
     state = json.loads((tmp_path / "manifest.json").read_text())
-    store = Checkpoint(tmp_path, True, state["identity"])
+    store = Checkpoint(tmp_path, resume=True, identity=state["identity"])
     source.payloads.clear()
     try:
         with pytest.raises(ValueError, match="em uso"):

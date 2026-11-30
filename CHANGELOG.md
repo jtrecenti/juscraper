@@ -273,6 +273,21 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
   | `id_instancia=2` | `id_instancia=151` (Turma de Uniformização / Turmas Recursais) |
   | `id_instancia=3` | `id_instancia=15` (Tribunal) |
 
+- TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJPE, TJRJ, TJRO, TJTO, TRF1 e TRF5: os parâmetros booleanos de `cjsg`/`cjsg_download` (e de `cjpg`/`cjpg_download` no TJTO, e de `cpopg` no TJPE, no TRF1 e no TRF5), e os que vêm depois deles na assinatura, passam a ser só nomeados. Passá-los por posição ainda funciona, com `DeprecationWarning`. Deprecado a partir da 0.6.0, com remoção prevista na 0.7.0, quando a posição passa a dar `TypeError`.
+
+  | Tribunal e método | Primeiro parâmetro só nomeado | Uso antigo | Uso canônico |
+  | --- | --- | --- | --- |
+  | TJAP `cjsg`/`cjsg_download` | `palavras_exatas` | `cjsg("dano", 1, "0", None, None, None, True)` | `cjsg("dano", 1, palavras_exatas=True)` |
+  | TJBA `cjsg`/`cjsg_download` | `segundo_grau` | 9º argumento em diante por posição | `segundo_grau=...`, `turmas_recursais=...` |
+  | TJDFT `cjsg_download` | `sinonimos` | `cjsg_download("dano", 1, False)` | `cjsg_download("dano", 1, sinonimos=False)` |
+  | TJES `cjsg`/`cjsg_download` | `busca_exata` | `cjsg("dano", 1, "pje2g", True)` | `cjsg("dano", 1, core="pje2g", busca_exata=True)` |
+  | TJMT `cjsg`/`cjsg_download` | `thesaurus` | 7º argumento em diante por posição | `thesaurus=...` |
+  | TJPB `cjsg`/`cjsg_download` | `decisoes` | 8º argumento em diante por posição | `decisoes=...` |
+  | TJPE, TRF1 e TRF5 `cpopg` | `download_pecas` | `cpopg(cnj, True)` | `cpopg(cnj, download_pecas=True)` |
+  | TJRJ `cjsg_download` | `tipo_acordao` | 7º argumento em diante por posição | `tipo_acordao=...` |
+  | TJRO `cjsg`/`cjsg_download` | `termo_exato` | 10º argumento em diante por posição | `termo_exato=...` |
+  | TJTO `cjsg`/`cjsg_download`/`cjpg`/`cjpg_download` | `soementa` | 8º argumento por posição | `soementa=...` |
+
 - TJAP `cjsg`/`cjsg_download`: `votacao="Unanime"`, sem acento, passa a ser alias deprecado de `"Unânime"` e emite `DeprecationWarning` (ver `Fixed`). Deprecado a partir da 0.6.0, com remoção prevista na 0.7.0.
 
   | Valor antigo | Valor canônico |

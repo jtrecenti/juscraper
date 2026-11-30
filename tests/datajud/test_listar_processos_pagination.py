@@ -78,9 +78,9 @@ def test_range_com_passo_retorna_apenas_paginas_pedidas(monkeypatch):
     parsed_pages: list[int] = []
     parse_response = datajud_client.parse_datajud_api_response
 
-    def tracked_parse(response, mostrar_movs):
+    def tracked_parse(response, *, mostrar_movs):
         parsed_pages.append(response["hits"]["hits"][0]["_source"]["pagina_fisica"])
-        return parse_response(response, mostrar_movs)
+        return parse_response(response, mostrar_movs=mostrar_movs)
 
     monkeypatch.setattr(datajud_client, "parse_datajud_api_response", tracked_parse)
 

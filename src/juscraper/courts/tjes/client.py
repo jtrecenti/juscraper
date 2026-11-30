@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
@@ -53,11 +53,13 @@ class TJESScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJES.")
 
+    @posicionais_deprecados
     def cjsg_download(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         core: CoreCJSG = DEFAULT_CORE,
+        *,
         busca_exata: bool = False,
         relator: str | None = None,
         orgao_julgador: str | None = None,
@@ -138,11 +140,13 @@ class TJESScraper(HTTPScraper):
         """
         return cjsg_parse(resultados_brutos)
 
+    @posicionais_deprecados
     def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         core: CoreCJSG = DEFAULT_CORE,
+        *,
         busca_exata: bool = False,
         relator: str | None = None,
         orgao_julgador: str | None = None,

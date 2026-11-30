@@ -63,6 +63,7 @@ def _build_filter(
     classes: list | None = None,
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
+    *,
     segundo_grau: bool = True,
     turmas_recursais: bool = True,
     tipo_acordaos: bool = True,
@@ -132,6 +133,7 @@ def cjsg_download(
     classes: list | None = None,
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
+    *,
     segundo_grau: bool = True,
     turmas_recursais: bool = True,
     tipo_acordaos: bool = True,
@@ -139,7 +141,6 @@ def cjsg_download(
     ordenado_por: str = "dataPublicacao",
     items_per_page: int = 10,
     auto_chunk: bool = True,
-    *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
 ) -> list:
