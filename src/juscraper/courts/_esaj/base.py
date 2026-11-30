@@ -118,12 +118,12 @@ def somar_contagens_por_janela(probe: Callable[[str | None, str | None], int], d
 
 def run_auto_chunk(
     *,
-    method: Callable[..., Any],
+    method: Callable[..., pd.DataFrame],
     method_label: str,
     input_cls: type[BaseModel],
     dedup_key: str,
     pesquisa: str,
-    paginas: Any,
+    paginas: object,
     kwargs: dict,
     validate_pesquisa: Callable[[str | None], None] = _skip_pesquisa_validation,
 ) -> pd.DataFrame | None:
@@ -220,7 +220,7 @@ def run_auto_chunk(
         raise_on_extra_kwargs(exc, method_label)
         raise
 
-    def _fetch(win_i: str | None, win_f: str | None) -> Any:
+    def _fetch(win_i: str | None, win_f: str | None) -> pd.DataFrame:
         return method(
             pesquisa=pesquisa,
             paginas=None,
