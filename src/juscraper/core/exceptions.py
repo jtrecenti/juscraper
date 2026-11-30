@@ -261,7 +261,7 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     quando uma página falha depois das tentativas, com outra pedida já
     baixada (no TJTO, também pelo bloqueio do AWS WAF; no TJRS, também pelo
     erro do Solr no lugar dos resultados): a busca para ali, ``resultado``
-    traz as páginas anteriores, lidas como no retorno completo, e ``falhas``
+    traz as páginas anteriores, já lidas, e ``falhas``
     tem um item ``(None, None, excecao)``; as páginas que faltam estão na
     mensagem.
 
@@ -282,8 +282,7 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
 
         Args:
             mensagem: Texto do erro, com o que faltou coletar.
-            resultado: DataFrame do que foi coletado antes da falha, também
-                quando o método que falhou devolve páginas brutas.
+            resultado: DataFrame do que foi coletado antes da falha.
             falhas: Lista de ``(inicio, fim, excecao)`` das partes que falharam.
         """
         super().__init__(mensagem)
