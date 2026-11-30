@@ -93,7 +93,8 @@ def test_contagem_samples(sample_name: str, expected: int):
 )
 def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
     """Paginador renomeado ou » sumido não pode virar 1: a contagem continua na página."""
-    assert _contagem(variante(_primeira_pagina())) == Contagem(n_pags=5515, n_resultados=137865)
+    esperada = Contagem(n_pags=5515, n_resultados=137865, resultados_por_pagina=25)
+    assert _contagem(variante(_primeira_pagina())) == esperada
 
 
 @pytest.mark.parametrize(

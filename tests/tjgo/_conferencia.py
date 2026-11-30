@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from juscraper.courts.tjgo.download import cjsg_download
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar
+from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar, trocar_o_ultimo
 
 
 def _baixar(pagina_1, paginas=(1,)):
@@ -37,5 +37,12 @@ CASOS = (
         bytes_do_sample("tjgo", "cjsg/single_page.html"),
         trocar(b'<div class="search-result"', b'<div class="outro-resultado"'),
         lambda html: _baixar(html, paginas=None),
+    ),
+    CasoDeConferencia(
+        "página 1 com um resultado a menos que os 10 por página",
+        bytes_do_sample("tjgo", "cjsg/results_normal_page_01.html"),
+        trocar_o_ultimo(b'<div class="search-result"', b'<div class="outro-resultado"'),
+        _baixar,
+        pagina_cheia=True,
     ),
 )

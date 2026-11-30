@@ -358,14 +358,18 @@ def resolve_total_pages(
     ).n_pags
 
 
-def exigir_pagina_cheia(n_pags: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> None:
+def exigir_pagina_cheia(
+    n_pags: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str, url: str | None = None
+) -> None:
     """Levanta se a primeira página de uma busca de várias páginas não traz ``resultados_por_pagina`` linhas.
 
     Confere o tamanho de página com que o raspador divide a contagem
     (:func:`resolve_total_pages`): com outro tamanho, a conta pede páginas
     vazias ou perde resultados, sem erro. Só a página 1 tem de vir cheia; a
-    busca de página única não é conferida. Chame com o total de
-    :func:`resolve_total_pages` e as linhas da página 1 (regra em
+    busca de página única não é conferida. Quem confere as páginas com
+    :class:`ConferenciaDePaginas` passa a ela ``resultados_por_pagina``, e ela
+    chama esta função na página 1 (o laço comum o faz pela :class:`Contagem`);
+    a chamada direta é para quem não confere a página 1 com ela (regra em
     ``CONTRIBUTING.md`` > **Conferência de cada resposta**).
 
     Args:
@@ -374,6 +378,7 @@ def exigir_pagina_cheia(n_pags: int, n_linhas: int | None, *, resultados_por_pag
             de resultados.
         resultados_por_pagina: O tamanho de página usado na conta do total.
         tribunal: Sigla do tribunal, que abre a mensagem.
+        url: Endereço da primeira página, para a mensagem e o erro.
 
     Raises:
         PaginaInesperadaError: Quando ``n_pags > 1`` e ``n_linhas`` não é
@@ -382,11 +387,14 @@ def exigir_pagina_cheia(n_pags: int, n_linhas: int | None, *, resultados_por_pag
     if n_pags <= 1 or n_linhas == resultados_por_pagina:
         return
     linhas = "não é página de resultados" if n_linhas is None else f"traz {n_linhas} linha(s)"
+    origem = f" ({url})" if url else ""
     raise PaginaInesperadaError(
-        f"{tribunal}: a busca tem {n_pags} páginas de {resultados_por_pagina}, mas a primeira {linhas}; "
+        f"{tribunal}: a busca tem {n_pags} páginas de {resultados_por_pagina}, mas a primeira{origem} {linhas}; "
         "o portal mudou o tamanho da página ou a página veio incompleta.",
         tribunal=tribunal,
         etapa="contagem",
+        pagina=1,
+        url=url,
     )
 
 
@@ -417,10 +425,16 @@ class Contagem(Generic[_N_co]):
             busca de página única com resultados tem de trazer item. ``None``
             só quando o portal não o publica, com o motivo num comentário no
             raspador e em ``EXCECOES_N_RESULTADOS`` do gate.
+        resultados_por_pagina: O tamanho de página com que ``n_pags`` foi
+            calculado. Com ele, a página 1 de uma busca de várias páginas tem
+            de vir cheia (:func:`exigir_pagina_cheia`, pela
+            :class:`ConferenciaDePaginas` do laço). ``None`` quando o total de
+            páginas não sai de uma divisão, como no TJRR.
     """
 
     n_pags: int
     n_resultados: _N_co
+    resultados_por_pagina: int | None = None
 
 
 def contagem_pelos_resultados(
@@ -459,4 +473,4 @@ def contagem_pelos_resultados(
             tribunal=tribunal,
             etapa="contagem",
         )
-    return Contagem(n_pags=n_pags, n_resultados=n_resultados)
+    return Contagem(n_pags=n_pags, n_resultados=n_resultados, resultados_por_pagina=resultados_por_pagina)

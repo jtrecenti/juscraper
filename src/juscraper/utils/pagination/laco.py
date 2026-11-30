@@ -89,7 +89,10 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     :meth:`ConferenciaDePaginas.conferir` logo depois de chegar (a primeira,
     antes de qualquer outra requisição): a que não é de resultados, a que vem
     sem item dentro do total e a que repete outra levantam, em vez de virar
-    coleta menor sem erro. A página reprovada depois da
+    coleta menor sem erro. Com o tamanho de página na ``Contagem``
+    (``resultados_por_pagina``, que :func:`contagem_pelos_resultados` guarda),
+    a página 1 de uma busca de várias páginas, quando é conferida, tem de vir
+    cheia (:func:`exigir_pagina_cheia`). A página reprovada depois da
     primeira é uma falha como a de ``buscar`` (``ler_parcial``).
 
     Args:
@@ -156,7 +159,13 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     if teto is not None:
         n_pags = limitar_ao_teto(paginas, n_pags, teto, tribunal=tribunal)
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
-    conferencia = ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=lida.n_resultados, itens=itens)
+    conferencia = ConferenciaDePaginas(
+        tribunal,
+        n_pags=n_pags,
+        n_resultados=lida.n_resultados,
+        itens=itens,
+        resultados_por_pagina=lida.resultados_por_pagina,
+    )
     conferir = _conferidor(conferencia, itens_da_pagina)
     _conferir_primeira(conferir, inicial, first, validas, fixa=pagina_1 is not None)
     parcial = _Parcial(mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal), ler_parcial, inicial, first)

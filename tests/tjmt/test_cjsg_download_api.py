@@ -107,16 +107,23 @@ def _page(resultados, *, acordaos=0, decisoes=0, success=True, error_message=Non
     }
 
 
-def _paginas(n, *, acordaos):
-    """``n`` páginas com um resultado cada, de ``id`` diferente: a conferência recusa página vazia ou repetida."""
-    return [_page([{"id": indice}], acordaos=acordaos) for indice in range(n)]
+def _paginas(n, *, acordaos, por_pagina=10):
+    """``n`` páginas cheias, de ``por_pagina`` resultados de ``id`` diferente.
+
+    A conferência recusa página vazia ou repetida e, numa busca de várias
+    páginas, a página 1 que não traz ``por_pagina`` resultados.
+    """
+    return [
+        _page([{"id": pagina * por_pagina + item} for item in range(por_pagina)], acordaos=acordaos)
+        for pagina in range(n)
+    ]
 
 
 def test_downloads_acordaos_with_zero_based_pagination_and_headers(mocker):
     mocker.patch("time.sleep")
     request = _RequestRecorder([
-        _page([{"tipo": "Acordao", "id": 1}], acordaos=11),
-        _page([{"tipo": "Acordao", "id": 2}], acordaos=11),
+        _page([{"tipo": "Acordao", "id": indice} for indice in range(10)], acordaos=11),
+        _page([{"tipo": "Acordao", "id": 10}], acordaos=11),
     ])
     session = requests.Session()
 
@@ -600,7 +607,7 @@ def _api_calls(request: _RequestRecorder) -> list[tuple[str, str, dict]]:
 def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
     """Com ``auto_chunk=False`` e mais de 10.000 resultados, baixa só as páginas que a API responde e avisa."""
     mocker.patch("time.sleep")
-    request = _RequestRecorder(_paginas(100, acordaos=176269))
+    request = _RequestRecorder(_paginas(100, acordaos=176269, por_pagina=100))
 
     with pytest.warns(UserWarning, match=r"TJMT: a busca tem 1763 páginas, e o portal só entrega as 100 primeiras"):
         pages = cjsg_download(
@@ -620,7 +627,7 @@ def test_paginas_none_para_no_teto_de_resultados_e_avisa(mocker):
 def test_paginas_none_no_teto_exato_nao_avisa(mocker):
     """Exatamente 10.000 resultados cabem no teto: baixa tudo, sem aviso."""
     mocker.patch("time.sleep")
-    request = _RequestRecorder(_paginas(100, acordaos=MAX_RESULTS))
+    request = _RequestRecorder(_paginas(100, acordaos=MAX_RESULTS, por_pagina=100))
 
     pages = cjsg_download(
         "dano moral",

@@ -354,7 +354,10 @@ class _Coleta(Generic[_Pagina]):
                     "de data como esperado, e a coleta foi interrompida."
                 )
             conferencia = ConferenciaDePaginas(
-                busca.tribunal, n_pags=busca.paginas_ao_alcance(total), n_resultados=total
+                busca.tribunal,
+                n_pags=busca.paginas_ao_alcance(total),
+                n_resultados=total,
+                resultados_por_pagina=busca.por_pagina,
             )
             _conferir(busca, conferencia, 1, primeira)
             self.janelas.append([primeira])

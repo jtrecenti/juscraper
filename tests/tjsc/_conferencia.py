@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from juscraper.courts.tjsc.download import _contagem, cjsg_download_manager
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar
+from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar, trocar_o_ultimo
 
 _PAGINA_1 = "cjsg/results_normal_page_01.html"
 
@@ -32,5 +32,14 @@ CASOS = (
         bytes_do_sample("tjsc", "cjsg/single_page.html"),
         trocar(b"resultadoItem", b"outroItem"),
         lambda html: cjsg_download_manager("dano moral", None, request_fn=responder(html), sleep_time=0),
+    ),
+    CasoDeConferencia(
+        "página 1 com um documento a menos que os 10 por página",
+        bytes_do_sample("tjsc", _PAGINA_1),
+        trocar_o_ultimo(b"resultadoItem", b"outroItem"),
+        lambda pagina_1: cjsg_download_manager(
+            "dano moral", selecao_de_paginas([1]), request_fn=responder(pagina_1), sleep_time=0
+        ),
+        pagina_cheia=True,
     ),
 )
