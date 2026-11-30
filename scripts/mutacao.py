@@ -88,8 +88,9 @@ def preparar_pasta(area: str) -> None:
     atualiza depois: sem apagar, os testes rodariam contra a cópia velha.
     """
     marca = f"{area}\n{impressao_do_src()}"
-    if MARCA.exists() and MARCA.read_text(encoding="utf-8") != marca:
-        print("mutants/ é de outra área ou de outra versão de src/; apagando.")
+    marca_atual = MARCA.read_text(encoding="utf-8") if MARCA.exists() else None
+    if PASTA_MUTANTES.exists() and marca_atual != marca:
+        print("mutants/ é de outra área, de outra versão de src/ ou sem marca; apagando.")
         shutil.rmtree(PASTA_MUTANTES)
     PASTA_MUTANTES.mkdir(exist_ok=True)
     MARCA.write_text(marca, encoding="utf-8")
