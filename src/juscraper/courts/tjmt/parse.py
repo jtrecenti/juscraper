@@ -1,6 +1,4 @@
-"""
-Funções de análise dos resultados de pesquisa de jurisprudência do TJMT.
-"""
+"""Funções de análise dos resultados de pesquisa de jurisprudência do TJMT."""
 from datetime import date
 from typing import cast
 

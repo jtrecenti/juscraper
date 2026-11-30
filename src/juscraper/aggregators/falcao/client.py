@@ -109,6 +109,17 @@ class FalcaoScraper(HTTPScraper):
         *,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
+        """Cria o raspador, com um ``sessionId`` próprio para todas as páginas.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, entre as requisições da busca. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"listagem": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__(
             "Falcao",
             verbose=verbose,
@@ -397,6 +408,8 @@ class FalcaoScraper(HTTPScraper):
                 que sem configuração é um diretório temporário criado no
                 primeiro uso). Cria a pasta e seus pais quando não existem.
                 Não combina com ``checkpoint_dir``.
+            **kwargs: Filtros e opções aceitos por :meth:`listar_decisoes`
+                (inclusive ``checkpoint_dir`` e ``resume``); veja lá.
 
         Returns:
             Caminho do subdiretório com os arquivos JSON baixados; com

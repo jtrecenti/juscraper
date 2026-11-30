@@ -20,6 +20,12 @@ class TJAPApiError(_RecriaSemInit, HTTPSemanticError):
     """
 
     def __init__(self, mensagem: str, detalhe: str | None = None) -> None:
+        """Guarda a mensagem do portal e monta o texto do erro.
+
+        Args:
+            mensagem: Mensagem de erro devolvida pelo Tucujuris.
+            detalhe: Detalhe adicional do erro, quando o portal o informa.
+        """
         self.mensagem = mensagem
         self.detalhe = detalhe
         super().__init__(self._build_message(mensagem, detalhe))

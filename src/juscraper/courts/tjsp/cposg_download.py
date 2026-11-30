@@ -1,6 +1,4 @@
-"""
-Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG).
-"""
+"""Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
 import logging
 import re
 import time
@@ -36,8 +34,7 @@ def cposg_download_html(
     download_path: str,
     sleep_time: float = 0.5,
 ) -> dict[str, str]:
-    """
-    Downloads the HTML of one or more processes from the CPOSG.
+    """Downloads the HTML of one or more processes from the CPOSG.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no

@@ -68,8 +68,7 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin):
 
 
 class OutputListarComunicacoesComunicaCNJ(BaseModel):
-    """Colunas observaveis em uma linha do DataFrame de
-    :meth:`ComunicaCNJScraper.listar_comunicacoes`.
+    """Colunas observáveis em uma linha do DataFrame de :meth:`ComunicaCNJScraper.listar_comunicacoes`.
 
     A API devolve cada item com ``numero_processo`` (CNJ formatado) +
     diversos campos camelCase relativos ao tribunal de origem (``siglaTribunal``,

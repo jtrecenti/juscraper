@@ -1,6 +1,4 @@
-"""
-Orchestrates the flow for DATAJUD (user entry point) - API BASED
-"""
+"""Orchestrates the flow for DATAJUD (user entry point) - API BASED."""
 import functools
 import logging
 import time

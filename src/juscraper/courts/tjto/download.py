@@ -1,6 +1,4 @@
-"""
-Downloads raw pages from the TJTO jurisprudence search.
-"""
+"""Downloads raw pages from the TJTO jurisprudence search."""
 import re
 from typing import Any
 
@@ -164,6 +162,15 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         type_minuta: '1' (Acórdãos), '2' (Decisões Monocráticas), '3' (Sentenças).
+        tip_criterio_inst: Instância: ``'2'`` no ``cjsg``, ``'1'`` no ``cjpg``;
+            vazio não filtra.
+        tip_criterio_data: Ordenação: ``'DESC'``, ``'ASC'`` ou ``'RELEV'``.
+        numero_processo: Número do processo; vazio não filtra.
+        dat_jul_ini: Início do intervalo de julgamento; convertido para
+            ``DD/MM/AAAA`` em :func:`build_cjsg_payload`.
+        dat_jul_fim: Fim do intervalo de julgamento; mesmo formato de
+            ``dat_jul_ini``.
+        soementa: Com True, busca só na ementa (``soementa=on``).
 
     Returns:
         List of raw HTML strings, one per page.

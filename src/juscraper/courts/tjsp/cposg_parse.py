@@ -1,6 +1,4 @@
-"""
-Parses downloaded files from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG).
-"""
+"""Parses downloaded files from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
 import re
 from pathlib import Path
 

@@ -1,6 +1,4 @@
-"""
-Functions for downloading specific to TJDFT
-"""
+"""Functions for downloading specific to TJDFT."""
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
@@ -67,11 +65,12 @@ def cjsg_download(
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
 ) -> list[dict]:
-    """
-    Downloads raw results from the TJDFT jurisprudence search.
+    """Downloads raw results from the TJDFT jurisprudence search.
+
     Returns a list of raw results (JSON).
 
     Args:
+        query: Termo de busca livre (campo ``query`` da API).
         paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
@@ -79,6 +78,23 @@ def cjsg_download(
             ``core.http.HTTPScraper``).
         sleep_time: Pausa, em segundos, antes de cada página depois da
             primeira; o client passa ``self.sleep_time``.
+        sinonimos: Inclui sinônimos do termo na busca (campo ``sinonimos``).
+        espelho: Pesquisa no espelho do acórdão (campo ``espelho``).
+        buscar_em: ``"ementa"`` ou ``"inteiro_teor"``; o segundo liga
+            ``inteiroTeor`` (ver :func:`build_cjsg_payload`).
+        quantidade_por_pagina: Resultados por página (campo ``tamanho``),
+            até :data:`MAX_TAMANHO_PAGINA`.
+        base_url: URL do endpoint de pesquisa.
+        data_julgamento_inicio: Início do intervalo de julgamento, em
+            ``%Y-%m-%d``. Só vale com ``data_julgamento_fim``: o par vira o
+            termo acessório ``dataJulgamento``.
+        data_julgamento_fim: Fim do intervalo de julgamento, em ``%Y-%m-%d``.
+            Só vale com ``data_julgamento_inicio``.
+        data_publicacao_inicio: Início do intervalo de publicação, em
+            ``%Y-%m-%d``. Só vale com ``data_publicacao_fim``: o par vira o
+            termo acessório ``dataPublicacao``.
+        data_publicacao_fim: Fim do intervalo de publicação, em ``%Y-%m-%d``.
+            Só vale com ``data_publicacao_inicio``.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida não traz

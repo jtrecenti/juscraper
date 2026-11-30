@@ -142,9 +142,22 @@ def cjsg_download(
     """Run a TJGO search and return the raw HTML of each page.
 
     Args:
+        pesquisa: Termo de busca livre (campo ``Texto`` do formulario).
+        paginas: Paginas 1-based; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJGOScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        id_instancia: Valor de ``Id_Instancia`` no formulario.
+        id_area: Valor de ``Id_Area`` no formulario.
+        id_serventia_subtipo: Valor de ``Id_ServentiaSubTipo`` no formulario.
+        data_publicacao_inicio: ``DataInicial`` do formulario, ja no formato
+            do backend; vazio nao filtra.
+        data_publicacao_fim: ``DataFinal`` do formulario, ja no formato do
+            backend; vazio nao filtra.
+        numero_processo: ``ProcessoNumero`` do formulario; vazio nao filtra.
+        qtde_itens_pagina: Resultados por pagina (``qtdeItensPagina``).
+        sleep_time: Pausa, em segundos, antes de cada pagina depois da
+            primeira.
 
     Raises:
         PaginaInesperadaError: Uma resposta não é a página da busca; a página

@@ -283,6 +283,19 @@ class HTTPScraper(BaseScraper):
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         **kwargs: Any,
     ) -> None:
+        """Cria a sessão HTTP e resolve os perfis de requisição.
+
+        Args:
+            tribunal_name: Sigla do tribunal; vazio usa o nome da classe.
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, entre requisições sucessivas.
+            politica: Ajustes por campo dos perfis de ``perfis_http``, como
+                ``{"cjsg": {"timeout": 60}}``.
+            **kwargs: Não aceita outros nomes; qualquer um levanta ``TypeError``,
+                que orienta a usar ``politica`` quando o nome é de tentativa ou prazo.
+        """
         de_politica = self.perfis_http and _POLICY_FIELDS.intersection(kwargs)
         recusar_argumentos_desconhecidos(
             type(self), kwargs, " Tentativas e prazos são ajustados por perfil, com politica=." if de_politica else "",

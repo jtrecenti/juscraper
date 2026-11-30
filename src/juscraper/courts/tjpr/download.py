@@ -1,6 +1,4 @@
-"""
-Functions for downloading specific to TJPR
-"""
+"""Functions for downloading specific to TJPR."""
 import functools
 import re
 from collections.abc import Callable
@@ -257,8 +255,8 @@ def cjsg_download(
     ler_parcial: Callable[[list[str]], pd.DataFrame],
     sleep_time: float = 1.0,
 ) -> list:
-    """
-    Downloads raw results from the TJPR 'jurisprudence search' (multiple pages).
+    """Downloads raw results from the TJPR 'jurisprudence search' (multiple pages).
+
     Returns a list of HTMLs (one per page).
 
     Raises:
