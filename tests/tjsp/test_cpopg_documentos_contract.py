@@ -400,13 +400,15 @@ def test_todo_pedido_do_cpopg_tem_timeout(tmp_path, mocker):
     assert sem_timeout == []
 
 
-@pytest.mark.parametrize("segunda_vez_falha", [True, False])
 @responses.activate
-def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_path, mocker, segunda_vez_falha):
-    """Documento que estoura o prazo antes de o processo ser refeito por outro erro conta só a última tentativa.
+def test_processo_refeito_nao_pede_de_novo_o_documento_do_incidente_ja_baixado(tmp_path, mocker):
+    """O incidente já completo não é refeito quando outro erro refaz a busca; a falha do documento sai uma vez.
 
-    A busca lista dois incidentes; o ``show.do`` do segundo cai uma vez, depois
-    de o documento do primeiro estourar o prazo, e a busca é refeita.
+    A busca lista dois incidentes; o documento do primeiro estoura o prazo, e
+    o ``show.do`` do segundo cai uma vez. A nova tentativa refaz a busca e só o
+    segundo incidente: o primeiro, com as movimentações e a falha do
+    documento, fica como estava. O documento que falhou é pedido de novo no
+    próximo download com ``download_pecas`` na mesma pasta.
     """
     mocker.patch("time.sleep")
     incidentes = {"1W001AAAA0000": PUBLICOS[1], "1W001BBBB0000": PUBLICOS[0]}
@@ -422,20 +424,17 @@ def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_p
         body=requests.ReadTimeout("prazo"),
         match=[query_param_matcher({"cdDocumento": PUBLICOS[1]}, strict_match=False)],
     )
-    if not segunda_vez_falha:
-        _registrar_documento(PUBLICOS[1])
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE, download_pecas=True)
 
     assert len(chamadas_para("search.do")) == 2
-    assert _documentos_pedidos() == [PUBLICOS[1], PUBLICOS[1], PUBLICOS[0]]
+    assert [dict(parse_qsl(urlsplit(str(c.url)).query))["processo.codigo"] for c in chamadas_para("show.do")] == [
+        "1W001AAAA0000", "1W001BBBB0000", "1W001BBBB0000",
+    ]
+    assert _documentos_pedidos() == [PUBLICOS[1], PUBLICOS[0]]
     mensagens = [str(a.message) for a in avisos if "documento público" in str(a.message)]
-    if segunda_vez_falha:
-        assert len(mensagens) == 1
-        assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
-        assert "1 download(s) de documento público falharam" in mensagens[0]
-    else:
-        assert mensagens == []
-        assert sorted(p.stem for p in tmp_path.rglob("*.pdf")) == sorted(PUBLICOS)
+    assert len(mensagens) == 1
+    assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
+    assert "1 download(s) de documento público falharam" in mensagens[0]

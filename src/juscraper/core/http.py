@@ -114,8 +114,8 @@ _ERROS_DE_CONEXAO: tuple[type[requests.RequestException], ...] = (
 )
 """Falhas que ``RequestPolicy.retry_on_connection_error`` retenta."""
 
-_ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO, requests.Timeout)
-"""Falhas de rede que ``HTTPScraper._send_once`` submete à política."""
+ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO, requests.Timeout)
+"""Falhas de rede que ``HTTPScraper._send_once`` submete à política; o eSAJ as repete nos laços próprios."""
 
 
 @dataclass(frozen=True)
@@ -401,7 +401,7 @@ class HTTPScraper(BaseScraper):
             kwargs = {**kwargs, "timeout": policy.timeout}
         try:
             return sess.request(method, url, **kwargs)
-        except _ERROS_DE_REDE as exc:
+        except ERROS_DE_REDE as exc:
             if not policy.retries_network_error(exc) or attempt == policy.max_retries:
                 raise
             wait = policy.espera(attempt)

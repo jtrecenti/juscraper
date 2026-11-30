@@ -9,7 +9,7 @@ from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
-from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
+from ._falhas import FALHAS_DE_LEITURA, arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
 from .cpopg_parse import _split_incident_header
 
 _FIELD_MAPPING = (
@@ -78,7 +78,7 @@ def cposg_parse_manager(
     for arq in tqdm(arquivos, total=len(arquivos), desc="Processando arquivos"):
         try:
             linhas = cposg_parse_single_html(arq)
-        except (OSError, UnicodeDecodeError, ValueError, AttributeError) as e:
+        except FALHAS_DE_LEITURA as e:
             linhas, erro = [], str(e)
         else:
             # Todo arquivo do download é a página de um processo; a que não

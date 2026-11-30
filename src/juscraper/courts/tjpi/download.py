@@ -1,5 +1,6 @@
 """Downloads raw results from the TJPI jurisprudence search (HTML scraping)."""
 import re
+import time
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -13,6 +14,7 @@ from juscraper.utils.pagination import (
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
+    menor_pagina,
     parse_page_number,
 )
 
@@ -129,7 +131,8 @@ def _contagem(html: str) -> Contagem:
     ``RESULTS_PER_PAGE``, e os links ``»`` da página são conferidos contra ele
     por :func:`~juscraper.utils.pagination.resolve_total_pages`. Toda página de
     resultados traz a contagem, e a busca vazia traz o aviso, que conta ``0``;
-    ``cjsg_download_manager`` a lê na menor página pedida.
+    ``cjsg_download_manager`` a lê na menor página pedida e, se ela vier com o
+    aviso, na página 1.
 
     Raises:
         ValueError: Nos casos de :func:`~juscraper.utils.pagination.resolve_total_pages`
@@ -178,10 +181,15 @@ def cjsg_download_manager(
         ValueError: Quando a menor página pedida (a 1, com ``paginas=None``)
             não permite fixar o total de páginas; os casos estão em
             :func:`_contagem`. O download para depois da primeira
-            requisição, em vez de estimar.
+            requisição, em vez de estimar. A página além do total responde
+            com o aviso de busca vazia ("Sem resultados para:"); quando a menor
+            página pedida passa de 1 e vem com ele, a página 1 é pedida só
+            para ler o total da busca, que vai para o aviso das páginas fora
+            do intervalo.
         PaginaInesperadaError: Quando uma página dentro do total não traz a
-            contagem, vem sem jurisprudência ou repete as de outra. Herda de
-            ``ValueError``.
+            contagem, vem sem jurisprudência ou repete as de outra (inclusive
+            a menor pedida que veio com o aviso, se a página 1 informa um
+            total que a alcança). Herda de ``ValueError``.
     """
     def _get_page(pagina_1based: int) -> str:
         params = build_cjsg_params(pesquisa=pesquisa, page=pagina_1based, **kwargs)
@@ -189,10 +197,20 @@ def cjsg_download_manager(
         resp.encoding = "utf-8"
         return resp.text
 
+    primeira = menor_pagina(paginas)
+
+    def _contagem_da_busca(html: str) -> Contagem:
+        lida = _contagem(html)
+        if primeira == 1 or lida.n_resultados:
+            return lida
+        # A página além do total traz o aviso de busca vazia, que conta 0; o total da busca sai da página 1.
+        time.sleep(sleep_time)
+        return _contagem(_get_page(1))
+
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _contagem,
+        _contagem_da_busca,
         tribunal="TJPI",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
