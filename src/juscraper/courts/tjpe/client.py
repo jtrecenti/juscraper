@@ -249,7 +249,7 @@ class TJPEScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau não implementada para TJPE.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
@@ -315,7 +315,7 @@ class TJPEScraper(HTTPScraper):
         """
         return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
