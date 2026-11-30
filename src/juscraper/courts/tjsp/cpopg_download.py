@@ -27,14 +27,6 @@ from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, regist
 logger = logging.getLogger('juscraper.cpopg_download')
 
 
-class _InvalidProcessCodeError(ValueError):
-    """Erro de validação de identificador recebido do CPOPG."""
-
-
-class _LinkSemCodigoError(PaginaInesperadaError):
-    """Link da busca sem ``processo.codigo``; como o código inválido, não muda com nova tentativa."""
-
-
 # Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas em
 # sequência rápida na mesma sessão. O bloqueio passa em alguns segundos.
 _AVISO_CONSULTAS_SIMULTANEAS = "multiplas consultas simult"
@@ -46,6 +38,16 @@ class _ConsultaBloqueadaError(RuntimeError):
 
 class _ProcessoNaoEncontradoError(LookupError):
     """A busca respondeu "Não existem informações disponíveis" para o CNJ."""
+
+
+# O que pode passar ao refazer a busca: a falha de transporte, o bloqueio por
+# consultas simultâneas (com recuo próprio) e a página fora do formato no
+# show.do e nas movimentações (a página de erro do eSAJ com HTTP 200, a
+# sessão que perdeu o processo). Erro de parse da busca, de código impróprio
+# ou de disco dá o mesmo resultado a cada tentativa e sai na primeira.
+_FALHAS_PASSAGEIRAS: tuple[type[Exception], ...] = (
+    requests.RequestException, _ConsultaBloqueadaError, PaginaInesperadaError,
+)
 
 
 def _verificar_bloqueio(texto: str) -> None:
@@ -64,7 +66,7 @@ def _verificar_bloqueio(texto: str) -> None:
 # cada página até a última. O fragmento só sai com a sessão que abriu o
 # processo: sem ela, o eSAJ devolve a div mensagemErroMovimentacoes.
 _ROTA_MOVIMENTACOES = "cpopg/carregarMovimentacoesAjax.do"
-# PaginaInesperadaError herda de ValueError: o retry de
+# O PaginaInesperadaError destas conferências entra em _FALHAS_PASSAGEIRAS:
 # cpopg_download_html_single refaz a busca, como na falha de rede.
 _PAGINA_DO_PROCESSO = pagina_do_processo("TJSP", "cpopg show.do")
 _PRIMEIRA_PAGINA_DE_MOVIMENTACOES = PaginaEsperada(
@@ -162,21 +164,21 @@ def cpopg_download_html(
     u_base: str,
     download_path: str,
     sleep_time: float = 0.5,
-    get_links_callback: Callable[[requests.Response], list[str]] | None = None,
+    get_links_callback: Callable[[BeautifulSoup], list[str]] | None = None,
     *,
     baixar_movimentacoes: bool = True,
     download_pecas: bool = False,
 ) -> dict[str, str]:
     """
-    Downloads processes in HTML from the TJSP Consulta de Processos Originários do Primeiro Grau (CPOPG).
-    id_cnj_list: list of CNJs
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from HTML
-    baixar_movimentacoes: with False, skips the movements requests
-    download_pecas: with True, also saves the PDF of each public document of the movements
+    Baixa em HTML os processos da Consulta de Processos de 1º Grau (CPOPG) do TJSP.
+    id_cnj_list: lista de CNJs
+    session: requests.Session autenticada
+    u_base: URL base do eSAJ
+    download_path: diretório base dos arquivos
+    sleep_time: pausa entre as tentativas
+    get_links_callback: função que extrai os links da busca já parseada
+    baixar_movimentacoes: com False, não pede as movimentações
+    download_pecas: com True, também grava o PDF de cada documento público das movimentações
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -233,21 +235,23 @@ def cpopg_download_html_single(
     u_base: str,
     download_path: str,
     sleep_time: float = 0.5,
-    get_links_callback: Callable[[requests.Response], list[str]] | None = None,
+    get_links_callback: Callable[[BeautifulSoup], list[str]] | None = None,
     *,
     baixar_movimentacoes: bool = True,
     pecas: _PecasPublicas | None = None,
 ) -> str:
     """
-    Downloads a process in HTML from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
-    id_cnj: CNJ of the process
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from HTML
-    baixar_movimentacoes: with False, skips the movements requests
-    pecas: a _PecasPublicas, when the public documents are wanted too
+    Baixa em HTML um processo da Consulta de Processos de 1º Grau (CPOPG) do TJSP.
+    id_cnj: CNJ do processo
+    session: requests.Session autenticada
+    u_base: URL base do eSAJ
+    download_path: diretório base dos arquivos
+    sleep_time: pausa entre as tentativas
+    get_links_callback: função que extrai os links da busca já parseada
+    baixar_movimentacoes: com False, não pede as movimentações
+    pecas: um _PecasPublicas, quando os documentos públicos também são pedidos
+
+    Refaz a busca só nas :data:`_FALHAS_PASSAGEIRAS`; as demais saem na primeira tentativa.
     """
     id_clean = clean_cnj(id_cnj)
     path = f"{download_path}/cpopg/{id_clean}"
@@ -257,74 +261,87 @@ def cpopg_download_html_single(
     if _ja_baixado(path, baixar_movimentacoes=baixar_movimentacoes, download_pecas=pecas is not None):
         logger.info("O processo %s ja foi baixado.", id_clean)
         return path
+    if get_links_callback is None:
+        raise RuntimeError("get_links_callback precisa ser fornecido para extrair links do HTML.")
     time.sleep(sleep_time)
-    id_format = format_cnj(id_clean)
-    p = split_cnj(id_clean)
-    u = f"{u_base}cpopg/search.do"
-    parms = {
-        'conversationId': '',
-        'cbPesquisa': 'NUMPROC',
-        'numeroDigitoAnoUnificado': f"{p['num']}-{p['dv']}.{p['ano']}",
-        'foroNumeroUnificado': p['orgao'],
-        'dadosConsulta.valorConsultaNuUnificado': id_format,
-        'dadosConsulta.valorConsulta': '',
-        'dadosConsulta.tipoNuProcesso': 'UNIFICADO'
-    }
     ultimo_erro: Exception | None = None
     for tentativa in range(_TENTATIVAS):
         try:
-            r = session.get(u, params=parms, timeout=_TIMEOUT)
-            r.raise_for_status()
-            _verificar_bloqueio(r.text)
-            if 'mensagemRetorno' in r.text and busca_sem_informacoes(BeautifulSoup(r.text, 'html.parser')):
-                raise _ProcessoNaoEncontradoError(id_clean)
-            if get_links_callback is None:
-                raise RuntimeError(
-                    "get_links_callback precisa ser"
-                    "fornecido para extrair links do HTML."
-                )
-            links = get_links_callback(r)
-            codigos_processo = _extrair_codigos_processo(links, id_clean, r.url)
-            _salvar_resultados_html(
-                r, links, id_clean, path, session, u_base, codigos_processo,
+            busca = _buscar(session, u_base, id_clean)
+        except _FALHAS_PASSAGEIRAS as erro:
+            ultimo_erro = erro
+            _esperar_nova_tentativa(erro, tentativa, sleep_time, id_clean)
+            continue
+        # Fora do try: o que sai da leitura da busca não muda com nova tentativa.
+        soup = BeautifulSoup(busca.text, 'html.parser')
+        links, codigos_processo = _ler_busca(soup, busca.url, id_clean, get_links_callback)
+        try:
+            documentos = _baixar_documentos(
+                busca, soup, links, codigos_processo, session, u_base, path, id_clean,
                 baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
             )
-            break
-        except (_InvalidProcessCodeError, _LinkSemCodigoError):
-            # O código inválido ou ausente veio da resposta do tribunal e não
-            # muda com nova tentativa; sai antes do except genérico, que
-            # capturaria o ValueError e repetiria a busca quatro vezes à toa.
-            raise
-        except _ConsultaBloqueadaError as e:
-            ultimo_erro = e
-            _esperar_desbloqueio(tentativa, sleep_time, id_clean)
-        except (OSError, UnicodeDecodeError, ValueError,
-                AttributeError, requests.RequestException) as e:
-            ultimo_erro = e
-            logger.error(
-                "Erro ao conectar ao site (processo %s)."
-                "Tentando novamente em %.1f segundos. (%s)",
-                id_cnj,
-                sleep_time,
-                e
-            )
-            time.sleep(sleep_time)
-    else:
-        raise RuntimeError(
-            f"Processo {id_clean}: {_TENTATIVAS} tentativas sem sucesso; último erro: {ultimo_erro}"
-        ) from ultimo_erro
-    return path
+        except _FALHAS_PASSAGEIRAS as erro:
+            ultimo_erro = erro
+            _esperar_nova_tentativa(erro, tentativa, sleep_time, id_clean)
+            continue
+        _gravar_documentos(documentos, path, id_clean)
+        return path
+    raise RuntimeError(
+        f"Processo {id_clean}: {_TENTATIVAS} tentativas sem sucesso; último erro: {ultimo_erro}"
+    ) from ultimo_erro
 
 
-def _esperar_desbloqueio(tentativa: int, sleep_time: float, id_clean: str) -> None:
-    """Recuo exponencial (piso de 1 s) antes de repetir a busca bloqueada; nenhum depois da última."""
+def _buscar(sessao: requests.Session, url_base: str, id_limpo: str) -> requests.Response:
+    """A busca do CNJ no ``search.do``; status de erro e bloqueio por consultas simultâneas levantam."""
+    partes = split_cnj(id_limpo)
+    resposta = sessao.get(f"{url_base}cpopg/search.do", params={
+        'conversationId': '',
+        'cbPesquisa': 'NUMPROC',
+        'numeroDigitoAnoUnificado': f"{partes['num']}-{partes['dv']}.{partes['ano']}",
+        'foroNumeroUnificado': partes['orgao'],
+        'dadosConsulta.valorConsultaNuUnificado': format_cnj(id_limpo),
+        'dadosConsulta.valorConsulta': '',
+        'dadosConsulta.tipoNuProcesso': 'UNIFICADO'
+    }, timeout=_TIMEOUT)
+    resposta.raise_for_status()
+    _verificar_bloqueio(resposta.text)
+    return resposta
+
+
+def _ler_busca(
+    soup: BeautifulSoup, url: str, id_limpo: str, get_links_callback: Callable[[BeautifulSoup], list[str]],
+) -> tuple[list[str], list[str]]:
+    """Links e códigos dos processos que a busca devolveu.
+
+    Levanta ``_ProcessoNaoEncontradoError`` para a busca sem informações,
+    ``RuntimeError`` para a busca sem links, ``PaginaInesperadaError`` para o
+    link sem código (:func:`codigos_dos_links`, como no cposg) e ``ValueError``
+    para o código impróprio para nome de arquivo. Nenhum deles repete a busca:
+    a leitura da busca fica fora do retry.
+    """
+    if busca_sem_informacoes(soup):
+        raise _ProcessoNaoEncontradoError(id_limpo)
+    links = get_links_callback(soup)
+    if not links:
+        logger.error("Nenhum link encontrado para o processo %s.", id_limpo)
+        raise RuntimeError(f"Nenhum link encontrado para o processo {id_limpo}.")
+    codigos = codigos_dos_links(links, id_limpo, "TJSP", "cpopg search.do", url)
+    return links, [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
+
+
+def _esperar_nova_tentativa(erro: Exception, tentativa: int, sleep_time: float, id_clean: str) -> None:
+    """Pausa antes de refazer a busca; nenhuma depois da última tentativa, pois nada viria depois dela.
+
+    O bloqueio por consultas simultâneas recua exponencialmente, com piso de 1 s;
+    as demais falhas esperam ``sleep_time``.
+    """
     if tentativa == _TENTATIVAS - 1:
         return
-    espera = max(sleep_time, 1) * 2 ** tentativa
+    espera = max(sleep_time, 1) * 2 ** tentativa if isinstance(erro, _ConsultaBloqueadaError) else sleep_time
     logger.warning(
-        "e-SAJ bloqueou a busca do processo %s por consultas simultâneas. "
-        "Tentando novamente em %.1f segundos.",
+        "Processo %s: %s Tentando novamente em %.1f segundos.",
         id_clean,
+        erro,
         espera,
     )
     time.sleep(espera)
@@ -333,7 +350,7 @@ def _esperar_desbloqueio(tentativa: int, sleep_time: float, id_clean: str) -> No
 def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) -> bool:
     """Indica se a pasta do processo já tem o download completo; ver :func:`_incompleto`."""
     # Os documentos de um processo são gravados juntos no fim
-    # (_salvar_resultados_html), então um .html na pasta indica o processo
+    # (_gravar_documentos), então um .html na pasta indica o processo
     # inteiro. O de 0 byte vem de versão que gravava antes de ler a resposta.
     salvos = [
         file for file in Path(path).iterdir() if file.name.endswith('.html') and file.stat().st_size > 0
@@ -343,49 +360,28 @@ def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) 
     )
 
 
-def _extrair_codigos_processo(links: list[str], id_clean: str, url: str) -> list[str]:
-    """Extrai e valida códigos para uso nos nomes dos arquivos.
-
-    O link sem código levanta ``PaginaInesperadaError`` (:func:`codigos_dos_links`),
-    como no cposg, e o código impróprio para nome de arquivo, ``ValueError``.
-    Nenhum dos dois repete a busca.
-    """
-    try:
-        codigos = codigos_dos_links(links, id_clean, "TJSP", "cpopg search.do", url)
-    except PaginaInesperadaError as exc:
-        raise _LinkSemCodigoError(str(exc), tribunal=exc.tribunal, etapa=exc.etapa, url=exc.url) from exc
-    try:
-        return [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
-    except ValueError as exc:
-        raise _InvalidProcessCodeError(str(exc)) from exc
-
-
-def _salvar_resultados_html(
+def _baixar_documentos(
     resposta: requests.Response,
+    soup: BeautifulSoup,
     links: list[str],
-    id_limpo: str,
-    caminho: str,
+    codigos_processo: list[str],
     sessao: requests.Session,
     url_base: str,
-    codigos_processo: list[str],
+    caminho: str,
+    id_limpo: str,
     *,
     baixar_movimentacoes: bool = True,
     pecas: _PecasPublicas | None = None,
-) -> None:
-    """Salva a busca ou os documentos individuais.
+) -> dict[str, str]:
+    """``{código: html}`` da busca que abriu o processo ou de cada ``show.do`` listado.
 
-    Os documentos ficam em memória até o último ser baixado e só então são
-    gravados, cada um por arquivo temporário renomeado: uma falha no meio não
-    deixa na pasta parte dos documentos, nem um ``.html`` vazio, e o teste de
-    "já baixado" em :func:`cpopg_download_html_single` continua valendo.
+    Os documentos ficam em memória até o último ser baixado; quem chama os
+    grava com :func:`_gravar_documentos`.
     """
-    if len(links) == 0:
-        logger.error("Nenhum link encontrado para o processo %s.", id_limpo)
-        raise RuntimeError(f"Nenhum link encontrado para o processo {id_limpo}.")
     documentos = {}
     # Uma lista com um único processo (e o colapso "Incidentes e recursos")
     # não é a página dele: o show.do ainda precisa ser pedido.
-    if len(links) == 1 and listagem_de_processos(BeautifulSoup(resposta.text, 'html.parser')) is None:
+    if len(links) == 1 and listagem_de_processos(soup) is None:
         documentos[codigos_processo[0]] = _completar_documento(
             exigir_pagina(resposta.text, _PAGINA_DO_PROCESSO, url=resposta.url),
             sessao, url_base, codigos_processo[0], caminho, id_limpo,
@@ -408,6 +404,16 @@ def _salvar_resultados_html(
                 sessao, url_base, codigos_processo[indice], caminho, id_limpo,
                 baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
             )
+    return documentos
+
+
+def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) -> None:
+    """Grava os documentos do processo, cada um por arquivo temporário renomeado.
+
+    Uma falha no meio não deixa na pasta parte dos documentos, nem um
+    ``.html`` vazio, e o teste de "já baixado" em
+    :func:`cpopg_download_html_single` continua valendo (#455).
+    """
     # .tmp, e não .html.tmp: o glob do parse ('*.[hj][st]*') pegaria o segundo.
     destinos = {Path(caminho) / f"{id_limpo}_{codigo}.html": html for codigo, html in documentos.items()}
     temporarios = []
@@ -559,9 +565,12 @@ def _pagina_movimentacoes(sessao: requests.Session, url_base: str, codigo_proces
             response=resposta,
         )
     if 'mensagemErroMovimentacoes' in resposta.text:
-        # ValueError: o retry de cpopg_download_html_single refaz a busca,
+        # Em _FALHAS_PASSAGEIRAS: cpopg_download_html_single refaz a busca,
         # que reabre o processo na sessão.
-        raise ValueError(
-            f"O eSAJ recusou as movimentações do processo {codigo_processo}."
+        raise PaginaInesperadaError(
+            f"TJSP {_ROTA_MOVIMENTACOES}: o eSAJ recusou as movimentações do processo {codigo_processo}.",
+            tribunal="TJSP",
+            etapa=_ROTA_MOVIMENTACOES,
+            url=resposta.url,
         )
     return resposta.text
