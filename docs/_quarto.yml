@@ -42,6 +42,8 @@ website:
           text: "Home"
         - href: reference/index.qmd
           text: "Referência da API"
+        - href: condutas-dos-sistemas.qmd
+          text: "O que os sistemas fazem sem avisar"
         - section: "Exemplos"
           contents:
             - section: "Tribunais"
