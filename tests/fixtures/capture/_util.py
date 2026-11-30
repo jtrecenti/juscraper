@@ -32,6 +32,18 @@ from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
 # TJSP (UA de Chrome) são importados direto em ``tjsp.py``.
 from juscraper.courts._esaj.download import _ESAJ_HEADERS as ESAJ_HEADERS
 from juscraper.courts._esaj.parse import _total_declarado
+from juscraper.courts._trf.base import TRFConsultaScraper
+from juscraper.courts._trf.download import (
+    DETAIL_PATH,
+    LISTVIEW_PATH,
+    MOVIMENTACOES,
+    MovsPagination,
+    SessaoExpiradaError,
+    TabelaPaginada,
+    conferir,
+    fetch_movs_page,
+    paginacao_da_tabela,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -513,3 +525,59 @@ def resposta_recusada(
 def rotas(respostas: list[requests.Response]) -> list[str]:
     """``MÉTODO url`` de cada resposta, sem a query string."""
     return [f"{r.request.method} {(r.request.url or '').split('?')[0]}" for r in respostas]
+
+
+def capturar_paginado(
+    scraper: TRFConsultaScraper,
+    cnj: str,
+    contagens: Iterable[tuple[TabelaPaginada, int]],
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> tuple[dict[str, bytes], MovsPagination]:
+    """``detail_paginated.html`` e ``movs_page_2.html`` de um CNJ do PJe, e o paginador das movimentações.
+
+    O CNJ precisa de uma página extra de movimentações e documentos numa
+    página só: o ``cpopg_download`` faz busca, detalhe e um POST do paginador
+    do Richfaces. ``contagens`` traz o total de cada tabela com que os
+    contratos contam; o processo que mudou levanta antes de gravar.
+    """
+    rotulo = f"[{scraper.TRIBUNAL_NAME.lower()}] {cnj}"
+    listview, detalhe = scraper.BASE_URL + LISTVIEW_PATH, scraper.BASE_URL + DETAIL_PATH
+    _, respostas = respostas_do_cpopg(scraper, cnj, descartar)
+    obtidas = rotas(respostas)
+    if obtidas != [f"POST {listview}", f"GET {detalhe}", f"POST {detalhe}"]:
+        raise RuntimeError(
+            f"{rotulo}: esperava busca, detalhe e uma página extra de movimentações, "
+            f"veio {obtidas} (o processo ganhou movimentações ou documentos?)"
+        )
+    html = respostas[1].content.decode("latin-1")
+    for tabela, esperado in contagens:
+        paginacao = paginacao_da_tabela(html, tabela, scraper.TRIBUNAL_NAME)
+        obtido = paginacao.conferencia.n_resultados if paginacao else 0
+        if obtido != esperado:
+            raise RuntimeError(
+                f"{rotulo}: esperava {esperado} {tabela.itens}, veio {obtido} (os contratos contam com o número antigo)"
+            )
+    paginacao = paginacao_da_tabela(html, MOVIMENTACOES, scraper.TRIBUNAL_NAME)
+    if paginacao is None or paginacao.paginador is None:
+        raise RuntimeError(f"{rotulo}: o detalhe veio sem o paginador das movimentações")
+    arquivos = {"detail_paginated.html": respostas[1].content, "movs_page_2.html": respostas[2].content}
+    return arquivos, paginacao.paginador
+
+
+def pagina_2_sem_sessao(
+    sem_sessao: TRFConsultaScraper,
+    paginador: MovsPagination,
+    ca: str,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> bytes:
+    """A página 2 das movimentações pedida numa sessão sem o cookie do formulário: o redirecionamento para o login."""
+    sigla = sem_sessao.TRIBUNAL_NAME
+    return resposta_recusada(
+        sem_sessao.session,
+        f"[{sigla.lower()}] página 2 sem sessão",
+        lambda: conferir(
+            fetch_movs_page(sem_sessao, sem_sessao.BASE_URL, paginador, 2, ca), MOVIMENTACOES.pagina, sigla
+        ),
+        SessaoExpiradaError,
+        descartar,
+    )
