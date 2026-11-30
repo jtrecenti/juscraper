@@ -10,7 +10,6 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
@@ -57,7 +56,6 @@ class TJRJScraper(HTTPScraper):
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
 
-    @posicionais_deprecados
     def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -75,7 +73,7 @@ class TJRJScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas de resultado da busca de jurisprudência do TJRJ.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -92,7 +90,7 @@ class TJRJScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             ano_inicio=ano_inicio,
             ano_fim=ano_fim,
             competencia=competencia,
@@ -181,9 +179,6 @@ class TJRJScraper(HTTPScraper):
                 * ``orgao_codigo`` (str | None): IDs internos do órgão
                   julgador, separados por vírgula. Backend:
                   ``hfCodOrgs``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, **incluindo**

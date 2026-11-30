@@ -10,7 +10,6 @@ import requests
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.waf import USER_AGENT
-from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import TYPE_MINUTA_MAP, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
@@ -125,7 +124,6 @@ class TJTOScraper(HTTPScraper):
 
     # --- cjsg (2o grau) ---
 
-    @posicionais_deprecados
     def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -141,7 +139,7 @@ class TJTOScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -153,7 +151,7 @@ class TJTOScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             tipo_documento=tipo_documento,
@@ -174,7 +172,6 @@ class TJTOScraper(HTTPScraper):
         """
         return cjsg_parse_manager(resultados_brutos)
 
-    @posicionais_deprecados
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -209,15 +206,8 @@ class TJTOScraper(HTTPScraper):
             soementa: Se ``True``, restringe busca ao texto da ementa.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJTO`.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido.
             BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou pede
                 CAPTCHA, o que acontece depois de algumas buscas seguidas do
@@ -259,7 +249,6 @@ class TJTOScraper(HTTPScraper):
 
     # --- cjpg (1o grau) ---
 
-    @posicionais_deprecados
     def cjpg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -275,7 +264,7 @@ class TJTOScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjpg`; veja lá a
         lista completa. É o download de segundo grau com ``instancia='1'``.
 
         Returns:
@@ -287,7 +276,7 @@ class TJTOScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             tipo_documento=tipo_documento,
@@ -308,7 +297,6 @@ class TJTOScraper(HTTPScraper):
         """
         return cjsg_parse_manager(resultados_brutos)
 
-    @posicionais_deprecados
     def cjpg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -340,17 +328,11 @@ class TJTOScraper(HTTPScraper):
                 ``datetime``.
             data_julgamento_fim: Data final, nos mesmos formatos.
             soementa: Se ``True``, restringe a busca ao texto da ementa.
-            **kwargs: Aliases deprecados (ver abaixo).
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
+                levanta ``TypeError``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um parâmetro canônico e seu alias deprecado são
-                passados juntos.
             ValidationError: Quando um filtro tem formato inválido.
             BotChallengeBlockedError: Quando o AWS WAF do portal desafia ou
                 pede CAPTCHA antes de qualquer página.

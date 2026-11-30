@@ -70,12 +70,8 @@ def _regra_none_usa_o_padrao(caso: Caso) -> object:
     return None
 
 
-def _regra_none_via_alias(caso: Caso) -> object:
-    """``pesquisa`` obrigatorio tem default ``None`` para o termo vir por alias deprecado.
-
-    Os aliases sao os de :data:`juscraper.utils.params.SEARCH_ALIASES`, resolvidos
-    antes do pydantic; sem termo nenhum, o pipeline levanta ``TypeError``.
-    """
+def _regra_pesquisa_none(caso: Caso) -> object:
+    """``pesquisa`` obrigatorio pode ter default ``None``: sem termo, o pipeline levanta ``TypeError``."""
     anotacao = caso.info.annotation
     if caso.campo == "pesquisa" and caso.info.is_required() and caso.parametro.default is None and anotacao is not None:
         return anotacao | None
@@ -88,21 +84,16 @@ REGRAS: dict[str, Callable[[Caso], object]] = {
     "data_canonica": _regra_data_canonica,
     "paginas": _regra_paginas,
     "none_usa_o_padrao": _regra_none_usa_o_padrao,
-    "none_via_alias": _regra_none_via_alias,
+    "pesquisa_none": _regra_pesquisa_none,
 }
 
 #: Assinatura mais larga que um ``Literal`` do schema: aceita, alem dos valores
 #: dele, o que o pipeline converte antes do pydantic. Precisa continuar restrita
 #: a ``Literal`` (mais ``None``/``bool``), nunca ``str`` ou ``int`` livres.
 AMPLIADOS: dict[tuple[str, str], str] = {
-    ("tjap", "votacao"): '"Unanime", deprecado, vira "Unânime" antes do schema',
-    ("tjdft", "buscar_em"): "bool do alias deprecado inteiro_teor (por posicao) e None (default do schema)",
-    ("tjgo", "id_instancia"): "2 e 3, deprecados, viram 151 e 15 antes do schema",
     ("tjgo", "id_serventia_subtipo"): "int, que o BeforeValidator do schema converte em str",
-    ("tjpa", "buscar_em"): 'valores do alias deprecado query_scope ("inteiroTeor") e None (default do schema)',
     ("tjrj", "competencia"): "int, que o field_validator do schema converte em str",
     ("tjrj", "origem"): "int, que o field_validator do schema converte em str",
-    ("tjsc", "buscar_em"): 'valores do alias deprecado campo ("E"/"I", por posicao) e None (default do schema)',
 }
 
 #: Anotacao propria de um campo, fora das regras: ``(sigla, campo) -> (anotacao, motivo)``.

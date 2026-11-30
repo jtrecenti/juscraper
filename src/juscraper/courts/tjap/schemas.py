@@ -20,11 +20,8 @@ Votacao = Literal["0", "Unânime", "Maioria"]
 class InputCJSGTJAP(SearchBase):
     """Accepted input for TJAP ``cjsg`` / ``cjsg_download``.
 
-    Endpoint REST JSON da plataforma Tucujuris. ``pesquisa`` aceita os
-    aliases deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
-    sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
+    Endpoint REST JSON da plataforma Tucujuris. Kwargs desconhecidos sao
+    rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     """
 
     orgao: Orgao = "0"
@@ -35,9 +32,8 @@ class InputCJSGTJAP(SearchBase):
     relator: str | None = None
     secretaria: str | None = None
     classe: str | None = None
-    # Opcoes do formulario, como vem no campo ``votacao`` dos acordaos. ``"Unanime"``
-    # e alias deprecado, resolvido pelo client antes deste modelo: o portal o trata
-    # como ``"Maioria"``.
+    # Opcoes do formulario, como vem no campo ``votacao`` dos acordaos. Sem acento,
+    # ``"Unanime"`` e rejeitado: o portal o trata como ``"Maioria"`` (15/11/2026).
     votacao: Votacao = "0"
     origem: str | None = None
 

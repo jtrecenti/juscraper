@@ -7,19 +7,11 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.deprecacao import resolve_buscar_em
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import QUERY_SCOPE, cjsg_download_manager
+from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPA, QueryType, SortBy
-
-#: Valores do alias deprecado ``query_scope`` -> ``buscar_em``; ``"inteiroteor"`` e a grafia da docstring antiga.
-_QUERY_SCOPE_PARA_BUSCAR_EM = {scope: buscar_em for buscar_em, scope in QUERY_SCOPE.items()} | {
-    "inteiroteor": "inteiro_teor",
-}
-#: ``buscar_em`` mais os valores de ``query_scope`` (convertidos, com aviso) e ``None`` (default do schema).
-BuscarEmAceito = BuscarEm | Literal["inteiroTeor", "inteiroteor"] | None
 
 
 class TJPAScraper(HTTPScraper):
@@ -72,12 +64,12 @@ class TJPAScraper(HTTPScraper):
         sort_by: SortBy = "datajulgamento",
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
-        buscar_em: BuscarEmAceito = None,
+        buscar_em: BuscarEm | None = None,
         **kwargs: Any,
     ) -> list:
         """Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -86,14 +78,16 @@ class TJPAScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJPA` — fonte da verdade dos filtros aceitos.
         """
-        resolve_buscar_em(kwargs, "query_scope", buscar_em, _QUERY_SCOPE_PARA_BUSCAR_EM)
+        # ``None`` deixa valer o default do schema.
+        if buscar_em is not None:
+            kwargs["buscar_em"] = buscar_em
         inp = apply_input_pipeline_search(
             InputCJSGTJPA,
             "TJPAScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             relator=relator,
             orgao_julgador_colegiado=orgao_julgador_colegiado,
             classe=classe,
@@ -150,7 +144,7 @@ class TJPAScraper(HTTPScraper):
         sort_by: SortBy = "datajulgamento",
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
-        buscar_em: BuscarEmAceito = None,
+        buscar_em: BuscarEm | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPA (download + parse).
@@ -193,23 +187,12 @@ class TJPAScraper(HTTPScraper):
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): nos mesmos formatos.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``query_scope`` -> ``buscar_em``: ``"ementa"`` continua
-              ``"ementa"``; ``"inteiroTeor"`` e ``"inteiroteor"`` viram
-              ``"inteiro_teor"``, também quando passados em ``buscar_em``
-              (``query_scope`` por posição), com aviso
-
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ValueError: Quando ``query_scope`` e ``buscar_em`` são passados juntos.
 
         Returns:
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão

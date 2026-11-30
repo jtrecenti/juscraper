@@ -7,6 +7,71 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos. Os deprecados na 0.6.0 saem na versão anunciada; os demais, inclusive os que tinham a 1.0 como alvo, saem antes do prazo, por decisão do mantenedor. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.7.0).
+
+  Busca e datas, em todos os métodos de busca que têm o canônico:
+
+  | Nome antigo | Nome canônico |
+  | --- | --- |
+  | `query`, `termo` | `pesquisa` |
+  | `data_inicio` / `data_fim` | `data_julgamento_inicio` / `data_julgamento_fim` |
+  | `data_julgamento_de` / `data_julgamento_ate` | `data_julgamento_inicio` / `data_julgamento_fim` |
+  | `data_publicacao_de` / `data_publicacao_ate` | `data_publicacao_inicio` / `data_publicacao_fim` |
+
+  Nomes próprios de cada tribunal:
+
+  | Tribunal e método | Nome antigo | Nome canônico |
+  | --- | --- | --- |
+  | TJPB, TJRN, TJRO `cjsg` | `nr_processo` | `numero_processo` |
+  | TJAP `cjsg` | `numero_cnj` | `numero_processo` |
+  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `magistrado` | `relator` |
+  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `classe_judicial` | `classe` |
+  | TJPE `cjsg` | `classe_cnj` / `assunto_cnj` | `classe` / `assunto` |
+  | TJPB, TJRN `cjsg` | `id_classe_judicial` | `id_classe` |
+  | TJBA `cjsg` | `items_per_page` | `tamanho_pagina` |
+  | TJDFT, TJMT `cjsg` | `quantidade_por_pagina` | `tamanho_pagina` |
+  | TJES `cjsg`/`cjpg` | `per_page` | `tamanho_pagina` |
+  | TJGO `cjsg` | `qtde_itens_pagina` | `tamanho_pagina` |
+  | TJMG `cjsg` | `linhas_por_pagina` | `tamanho_pagina` |
+  | TJSP e TJMS `cjpg` | `classes` / `assuntos` / `varas` | `classe` / `assunto` / `vara` |
+  | TJBA `cjsg` | `classes` | `classe` |
+  | DataJud `listar_processos`/`contar_processos` | `assuntos` | `assunto` |
+  | STM `cjsg` | `campo` | `buscar_em`, com o mesmo valor |
+  | TJSC `cjsg` | `campo="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TJPA `cjsg` | `query_scope` | `buscar_em` |
+  | STF `listar_decisoes`/`contar_decisoes`, TJDFT `cjsg` | `inteiro_teor=False` / `True` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TRF3 `cpopg_parse` | `htmls` | `brutos` |
+
+  Cada linha vale também para o `*_download` do método. Valores antigos, agora `ValidationError`:
+
+  | Tribunal | Valor antigo | Valor canônico |
+  | --- | --- | --- |
+  | TJGO `cjsg` | `id_instancia=2` / `3` | `id_instancia=151` / `15` |
+  | TJGO `cjsg` | `id_instancia=1` | sem substituto: o formulário do Projudi não tem o 1º grau |
+  | TJAP `cjsg` | `votacao="Unanime"` | `votacao="Unânime"` |
+  | TJSC `cjsg` | `buscar_em="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TJPA `cjsg` | `buscar_em="inteiroTeor"` / `"inteiroteor"` | `buscar_em="inteiro_teor"` |
+  | TJDFT `cjsg` | `buscar_em=True` / `False` | `buscar_em="inteiro_teor"` / `"ementa"` |
+
+  Parâmetros só nomeados, que por posição agora levantam `TypeError`:
+
+  | Tribunal e método | Primeiro parâmetro só nomeado | Uso antigo | Uso canônico |
+  | --- | --- | --- | --- |
+  | TJAP `cjsg`/`cjsg_download` | `palavras_exatas` | `cjsg("dano", 1, "0", None, None, None, True)` | `cjsg("dano", 1, palavras_exatas=True)` |
+  | TJBA `cjsg`/`cjsg_download` | `segundo_grau` | 9º argumento em diante por posição | `segundo_grau=...`, `turmas_recursais=...` |
+  | TJDFT `cjsg_download` | `sinonimos` | `cjsg_download("dano", 1, False)` | `cjsg_download("dano", 1, sinonimos=False)` |
+  | TJES `cjsg`/`cjsg_download` | `busca_exata` | `cjsg("dano", 1, "pje2g", True)` | `cjsg("dano", 1, core="pje2g", busca_exata=True)` |
+  | TJMT `cjsg`/`cjsg_download` | `thesaurus` | 7º argumento em diante por posição | `thesaurus=...` |
+  | TJPB `cjsg`/`cjsg_download` | `decisoes` | 8º argumento em diante por posição | `decisoes=...` |
+  | TJPE, TRF1 e TRF5 `cpopg` | `download_pecas` | `cpopg(cnj, True)` | `cpopg(cnj, download_pecas=True)` |
+  | TJRJ `cjsg_download` | `tipo_acordao` | 7º argumento em diante por posição | `tipo_acordao=...` |
+  | TJRO `cjsg`/`cjsg_download` | `termo_exato` | 10º argumento em diante por posição | `termo_exato=...` |
+  | TJTO `cjsg`/`cjsg_download`/`cjpg`/`cjpg_download` | `soementa` | 8º argumento por posição | `soementa=...` |
+
+  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, e o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`.
+
 ## [0.6.0] - 2026-11-30
 
 As mudanças incompatíveis declaradas estão marcadas com **BREAKING**, com a migração na própria entrada e, para as maiores, no [guia de migração](https://jtrecenti.github.io/juscraper/api-conventions.html#migration-guide). Além delas, muitas correções desta versão trocam uma falha silenciosa (linha sumida, coluna vazia, resultado parcial que parecia completo) por linha de falha, aviso ou erro, o que pode exigir rever o código que chama o raspador: o vocabulário de `motivo_falha`, os métodos que o usam e o `ColetaParcialError` estão em [Per-row failures](https://jtrecenti.github.io/juscraper/api-conventions.html#per-row-failures). Dentro de cada categoria, as entradas estão agrupadas por família de raspadores.

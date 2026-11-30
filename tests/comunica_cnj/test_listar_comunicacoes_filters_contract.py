@@ -10,10 +10,9 @@ querystring no GET ao endpoint, no nome canonico esperado pela API
   **Accepted input formats**);
 - validacao de intervalo de datas (``inicio > fim``) via
   ``validate_intervalo_datas`` antes de qualquer requisicao;
-- ausencia de aliases deprecados (a API ComunicaCNJ e nova; o schema
-  usa ``data_disponibilizacao_inicio``/``_fim`` como nomes canonicos
-  exatamente para evitar colisao com ``data_inicio``/``data_fim``, que
-  no resto do projeto sao aliases deprecados de ``data_julgamento_*``).
+- recusa dos nomes genericos ``data_inicio``/``data_fim`` (o schema
+  usa ``data_disponibilizacao_inicio``/``_fim``, que dizem qual data e
+  filtrada).
 """
 from __future__ import annotations
 
@@ -111,13 +110,10 @@ def test_listar_comunicacoes_intervalo_invertido_levanta_valueerror():
         )
 
 
-def test_listar_comunicacoes_data_inicio_e_alias_desconhecido():
-    """``data_inicio`` (sem prefixo) e alias deprecado em outros
-    scrapers para ``data_julgamento_inicio``. Aqui nao e aceito — o
-    nome canonico do schema e ``data_disponibilizacao_inicio``. Garante
-    que o schema rejeita o alias generico, evitando o caso ambiguo
-    onde o usuario passaria ``data_inicio`` esperando filtro de
-    disponibilizacao mas o normalizador o trataria como julgamento."""
+def test_listar_comunicacoes_data_inicio_e_kwarg_desconhecido():
+    """``data_inicio`` (sem prefixo) nao e aceito: o nome canonico do
+    schema e ``data_disponibilizacao_inicio``, e o generico levanta
+    ``TypeError`` em vez de virar filtro de outra data."""
     assert_unknown_kwarg_raises(
         jus.scraper("comunica_cnj").listar_comunicacoes,
         "data_inicio",

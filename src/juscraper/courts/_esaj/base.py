@@ -29,15 +29,13 @@ from ...core.avisos import avisar
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.params import (
-    DATE_ALIAS_TO_CANONICAL,
-    SEARCH_ALIASES,
     apply_input_pipeline_search,
     converter_intervalo_usuario,
     fill_open_ended_dates,
     iter_date_windows,
     normalize_datas,
     normalize_pesquisa,
-    pop_normalize_aliases,
+    pop_datas_canonicas,
     raise_on_extra_kwargs,
     run_chunked_search,
     validate_intervalo_datas,
@@ -71,8 +69,7 @@ def _normalize_auto_chunk_dates(
         "data_publicacao_fim",
     }.issubset(schema_field_names)
 
-    # ``normalize_datas`` sees a copy created by ``**kwargs``: it emits each
-    # deprecation warning once while leaving the caller's dictionary intact.
+    # ``normalize_datas`` sees a copy created by ``**kwargs``, leaving the caller's dictionary intact.
     sniff = normalize_datas(**kwargs)
 
     # Antes do preenchimento: o limite ilegível não ganha o outro lado nem o aviso de "assumindo".
@@ -86,9 +83,6 @@ def _normalize_auto_chunk_dates(
 
 def _propagate_auto_chunk_noop_dates(kwargs: dict, sniff: dict[str, Any]) -> None:
     """Canonicalize dates in ``kwargs`` before the downstream noop path."""
-    for alias in DATE_ALIAS_TO_CANONICAL:
-        kwargs.pop(alias, None)
-
     kwargs["data_julgamento_inicio"] = sniff["data_julgamento_inicio"]
     kwargs["data_julgamento_fim"] = sniff["data_julgamento_fim"]
     for key in ("data_publicacao_inicio", "data_publicacao_fim"):
@@ -133,17 +127,14 @@ def run_auto_chunk(
     e :meth:`EsajCjpgScraper.cjpg`:
 
     1. Pop ``auto_chunk`` (default ``True``) — se ``False``, retorna ``None``.
-    2. Normaliza datas e emite uma vez o ``DeprecationWarning`` de cada
-       alias; os caminhos seguintes recebem apenas nomes canonicos.
+    2. Normaliza as datas canonicas.
     3. Se a janela cabe em :data:`ESAJ_JANELA_ANOS`, retorna ``None`` (caller cai no
        caminho noop).
-    4. Normaliza ``query/termo`` e preserva o valor retornado antes do
-       :func:`pop_normalize_aliases` consumir o alias. Passa o termo
-       resolvido a ``validate_pesquisa`` (default: aceita qualquer termo)
+    4. Passa o termo a ``validate_pesquisa`` (default: aceita qualquer termo)
        antes de qualquer janela: um erro levantado dentro de uma janela seria engolido por
        :func:`run_chunked_search` como falha de janela, e o usuario
        receberia ``ColetaParcialError`` "N de N janelas" em vez do erro.
-    5. Pop aliases + canonicals de data, monta ``extras`` (dates
+    5. Pop das datas canonicas, monta ``extras`` (dates
        nao-julgamento sniffadas), valida o schema upfront para converter
        ``extra_forbidden`` em ``TypeError`` cedo.
     6. Constroi ``_fetch`` que delega de volta para ``method`` com
@@ -158,7 +149,7 @@ def run_auto_chunk(
     Side effects:
         Sempre remove ``auto_chunk`` de ``kwargs``. No caminho noop,
         canonicaliza datas no proprio dicionario; quando o chunking dispara,
-        remove aliases/canonicals ja absorvidos e os reinjeta nas chamadas
+        remove as datas ja absorvidas e os reinjeta nas chamadas
         internas.
     """
     auto_chunk = kwargs.pop("auto_chunk", True)
@@ -195,13 +186,9 @@ def run_auto_chunk(
         _propagate_auto_chunk_noop_dates(kwargs, sniff)
         return None
 
-    if pesquisa or any(alias in kwargs for alias in SEARCH_ALIASES):
-        # CJPG permits an empty canonical search when only an alias was
-        # supplied, hence ``None`` rather than ``""`` in that case.
-        pesquisa = normalize_pesquisa(pesquisa or None, **kwargs)
     validate_pesquisa(pesquisa)
 
-    pop_normalize_aliases(kwargs, include_canonical=True)
+    pop_datas_canonicas(kwargs)
     extras = {
         k: v for k, v in sniff.items()
         if v is not None and not k.startswith("data_julgamento")
@@ -334,14 +321,13 @@ class EsajSearchScraper(HTTPScraper):
         pesquisa: str,
         paginas: int | np.integer | list | range | None,
         kwargs: dict,
-        pre_normalize: Callable[[dict], None] | None = None,
     ) -> pd.DataFrame | int:
         """Template Method que orquestra um endpoint de busca eSAJ (refs #205).
 
         Compartilhado por :meth:`cjsg` e :meth:`EsajCjpgScraper.cjpg`. O fluxo —
         probe ``count_only`` -> auto-chunk -> download -> parse -> cleanup do
         diretorio temporario — e identico entre os dois endpoints. O que
-        diverge (schema, chave de dedup, normalizacao previa, metodos de
+        diverge (schema, chave de dedup, metodos de
         download/parse/count) entra por parametro ou e resolvido por nome via
         ``getattr``, mantendo este metodo agnostico a HTTP e parsing.
 
@@ -360,16 +346,11 @@ class EsajSearchScraper(HTTPScraper):
             paginas: Paginas 1-based; ``None`` busca todas.
             kwargs: Filtros do endpoint, ainda nao validados; com
                 ``count_only=True``, so conta os resultados.
-            pre_normalize: Hook opcional aplicado a ``kwargs`` antes de tudo —
-                cjpg usa para popar os aliases plurais (#232).
 
         Returns:
             ``pd.DataFrame`` com os resultados parseados, ou ``int`` quando
                 ``count_only=True``.
         """
-        if pre_normalize is not None:
-            pre_normalize(kwargs)
-
         # count_only=True: probe leve antes do run_auto_chunk (issue #92).
         # auto_chunk soma DataFrames com dedup; count_only soma ints brutos.
         if kwargs.get("count_only", False):
@@ -398,10 +379,9 @@ class EsajSearchScraper(HTTPScraper):
             shutil.rmtree(path, ignore_errors=True)
 
     def _validate_pesquisa(self, pesquisa: str | None, *, endpoint: Literal["cjsg", "cjpg"]) -> None:
-        """Hook para rejeitar o termo de busca ja resolvido antes de qualquer requisicao.
+        """Hook para rejeitar o termo de busca antes de qualquer requisicao.
 
-        Default: no-op. Recebe ``pesquisa`` depois de consumidos os aliases
-        ``query``/``termo``. :func:`run_auto_chunk` o chama antes de dividir
+        Default: no-op. :func:`run_auto_chunk` o chama antes de dividir
         a busca em janelas, para que o erro chegue ao usuario em vez de
         virar falha por janela. O hook cobre so o caminho multi-janela: os
         caminhos de janela unica e ``count_only`` passam por
@@ -518,12 +498,6 @@ class EsajSearchScraper(HTTPScraper):
                   ``len(cjsg(...))`` quando há acórdãos republicados.
                   ``paginas`` é ignorado (emite ``UserWarning``).
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (via
                 :func:`raise_on_extra_kwargs`).
@@ -605,8 +579,8 @@ class EsajSearchScraper(HTTPScraper):
 
         # Validacao do schema com max_dias=None — vamos iterar janelas
         # manualmente ou disparar ValueError abaixo conforme auto_chunk.
-        # ``consume_pesquisa_aliases=True`` deixa o helper consumir
-        # ``query``/``termo`` em uma unica passagem; sem ``nullable_pesquisa``
+        # ``conferir_pesquisa=True`` deixa o helper conferir ``pesquisa``;
+        # sem ``nullable_pesquisa``
         # porque o caminho normal de cjsg tambem nao aceita pesquisa vazia
         # sem filtro (excecao TJSP, onde a chamada parte com ``pesquisa=""``
         # e seguiria pelo mesmo fluxo do caminho normal).
@@ -616,7 +590,7 @@ class EsajSearchScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=None,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             max_dias=None,
             origem_mensagem="O eSAJ",
         )
@@ -676,8 +650,8 @@ class EsajSearchScraper(HTTPScraper):
         """Baixa as páginas HTML brutas do CJSG (sem parsear).
 
         Faz o GET inicial, extrai o número de páginas, paga o resto e salva todos os
-        HTMLs em disco. Aceita os mesmos parâmetros e aliases deprecados de
-        :meth:`cjsg`; veja lá a lista completa.
+        HTMLs em disco. Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Args:
             pesquisa: Termo livre buscado.
@@ -687,7 +661,7 @@ class EsajSearchScraper(HTTPScraper):
                 para esta única chamada. Default ``None``.
             **kwargs: Mesmos filtros aceitos por :meth:`cjsg` (validados
                 por :attr:`INPUT_CJSG`). Veja a docstring de :meth:`cjsg`
-                para a lista detalhada e os aliases deprecados.
+                para a lista detalhada.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -696,7 +670,7 @@ class EsajSearchScraper(HTTPScraper):
         Returns:
             Caminho do diretório onde os HTMLs foram salvos.
         """
-        pesquisa = normalize_pesquisa(pesquisa, **kwargs)
+        pesquisa = normalize_pesquisa(pesquisa)
 
         input_model = apply_input_pipeline_search(
             self.INPUT_CJSG,
