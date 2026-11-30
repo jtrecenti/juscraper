@@ -252,7 +252,7 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     na mensagem.
 
     O ``cjpg`` do TJSP também o levanta quando parte das páginas baixadas não
-    pode ser lida: ``resultado`` traz as páginas lidas, e cada item de
+    pode ser lida: ``resultado`` traz o DataFrame das páginas lidas, e cada item de
     ``falhas`` vem como ``(None, None, excecao)``, com o arquivo na mensagem.
 
     O ``cjsg``/``cjpg`` paginado dos demais tribunais (o laço comum de
@@ -261,9 +261,16 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     quando uma página falha depois das tentativas, com outra pedida já
     baixada (no TJTO, também pelo bloqueio do AWS WAF; no TJRS, também pelo
     erro do Solr no lugar dos resultados): a busca para ali, ``resultado``
-    traz as páginas anteriores, lidas como no retorno completo, e ``falhas``
+    traz as páginas anteriores, já lidas, e ``falhas``
     tem um item ``(None, None, excecao)``; as páginas que faltam estão na
     mensagem.
+
+    Em todos esses casos, ``resultado`` é um ``DataFrame``: o parse do que
+    foi baixado, também quando o erro sobe de um ``*_download``, que no
+    retorno completo devolve as páginas brutas. Quem levanta o erro lê antes
+    as páginas (no laço comum, pelo ``ler_parcial``). O filtro que o
+    ``cjsg`` aplica depois do parse, como o de ``data_julgamento`` do TJPB,
+    só vale no parcial do ``cjsg``.
 
     O ``__cause__`` é a exceção da primeira falha.
     """
