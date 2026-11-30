@@ -27,6 +27,7 @@ from tests._helpers import (
     assert_unknown_kwarg_raises,
     chamadas_para,
     corpo_form_enviado,
+    corpo_form_parcial_matcher,
     load_sample,
     load_sample_bytes,
     urls_enviadas,
@@ -45,6 +46,13 @@ CNJ = "00147006920218172370"
 CNJ_FORMATADO = "0014700-69.2021.8.17.2370"
 # Segundo CNJ dos lotes; a busca devolve o mesmo sample.
 OUTRO_CNJ = "00000021220248170001"
+# O processo de ``detail_paginated.html`` e ``movs_page_2.html``
+# (``PAGINATED_CNJ`` do script de captura): 16 movimentações, 15 no detalhe e
+# 1 na página 2 do paginador.
+CNJ_PAGINADO = "00450700820208172001"
+CNJ_PAGINADO_FORMATADO = "0045070-08.2020.8.17.2001"
+# O campo do slider das movimentações em ``detail_paginated.html``, com a página pedida.
+SLIDER_PAGINA_2 = {"j_id147:j_id562:j_id563": "2"}
 
 
 @pytest.fixture
@@ -89,12 +97,29 @@ def _busca(sample: str = "cpopg/search_one_result.html"):
     )
 
 
-def _detalhe():
+def _detalhe(sample: str = "cpopg/detail_normal.html"):
     responses.add(
         responses.GET,
         DETAIL_URL,
-        body=load_sample_bytes("tjpe", "cpopg/detail_normal.html"),
+        body=load_sample_bytes("tjpe", sample),
         content_type="text/html",
+    )
+
+
+def _ate_o_detalhe_paginado():
+    """Formulário, busca e o detalhe com o paginador das movimentações."""
+    _form()
+    _busca()
+    _detalhe("cpopg/detail_paginated.html")
+
+
+def _pagina_2(sample: str = "cpopg/movs_page_2.html"):
+    responses.add(
+        responses.POST,
+        DETAIL_URL,
+        body=load_sample_bytes("tjpe", sample),
+        content_type="text/xml;charset=UTF-8",
+        match=[corpo_form_parcial_matcher(SLIDER_PAGINA_2)],
     )
 
 
@@ -121,6 +146,62 @@ def test_cpopg_sem_desafio_nao_chama_o_playwright(tjpe, obter):
     # IDs JSF do formulário do TJPE, não os do TRF1; ao recapturar, conferir se mudaram.
     assert enviado["fPP:j_id245"] == "fPP:j_id245"
     assert "fPP:j_id163:processoReferenciaInput" in enviado
+
+
+@responses.activate
+def test_cpopg_paginado_junta_a_pagina_2_das_movimentacoes(tjpe, obter):
+    """As 16 movimentações do detalhe paginado: 15 do detalhe e 1 da página 2 do paginador do TJPE."""
+    _ate_o_detalhe_paginado()
+    _pagina_2()
+
+    df = tjpe.cpopg(CNJ_PAGINADO)
+
+    obter.assert_not_called()
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    assert row["processo"] == CNJ_PAGINADO_FORMATADO
+    movimentacoes = row["movimentacoes"]
+    assert len(movimentacoes) == 16
+    assert len({(m["data"], m["descricao"]) for m in movimentacoes}) == 16
+    # A linha da página 2 é a mais antiga, a distribuição.
+    assert movimentacoes[-1]["descricao"] == "Distribuído por sorteio"
+
+
+@responses.activate
+def test_desafio_na_pagina_2_repete_o_mesmo_post_do_paginador(tjpe, obter):
+    """O desafio do WAF no POST do paginador renova o cookie e repete o pedido da página 2, sem perder linhas."""
+    _ate_o_detalhe_paginado()
+    _desafio(responses.POST, DETAIL_URL)
+    _pagina_2()
+
+    df = tjpe.cpopg(CNJ_PAGINADO)
+
+    obter.assert_called_once()
+    assert df.iloc[0]["motivo_falha"] is None
+    assert len(df.iloc[0]["movimentacoes"]) == 16
+    paginas = [r for r in chamadas_para(DETAIL_URL) if r.method == "POST"]
+    assert len(paginas) == 2
+    assert paginas[0].body == paginas[1].body
+    assert f"{WAF_COOKIE}=token-novo" in paginas[1].headers["Cookie"]
+
+
+@responses.activate
+def test_pagina_2_com_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf(tjpe, obter):
+    """A página 2 redirecionada para o login refaz o CNJ desde o formulário, com o ``aws-waf-token``."""
+    _desafio()
+    _ate_o_detalhe_paginado()
+    _pagina_2("cpopg/movs_page_sessao_expirada.html")
+    _pagina_2()
+
+    df = tjpe.cpopg(CNJ_PAGINADO)
+
+    assert df.iloc[0]["motivo_falha"] is None
+    assert len(df.iloc[0]["movimentacoes"]) == 16
+    obter.assert_called_once()
+    # O desafio; depois formulário, busca, detalhe e página 2, duas vezes.
+    assert [c.request.method for c in responses.calls] == ["GET"] + ["GET", "POST", "GET", "POST"] * 2
+    assert len(chamadas_para(DETAIL_URL)) == 4
+    assert all(f"{WAF_COOKIE}=token-novo" in c.request.headers["Cookie"] for c in responses.calls[1:])
 
 
 @responses.activate
