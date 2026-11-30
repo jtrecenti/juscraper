@@ -94,7 +94,9 @@ class TLSNavegadorAdapter(HTTPAdapter):
                 headers={k: v for k, v in request.headers.items() if k.lower() not in _CABECALHOS_DO_CURL},
                 data=request.body,
                 timeout=kwargs.get("timeout"),
-                verify=cast("bool | None", kwargs.get("verify", True)),
+                # O requests pode mandar o caminho de um bundle de CA (str), que o curl_cffi aceita
+                # em execução, mas os tipos dele declaram só bool.
+                verify=kwargs.get("verify", True),  # type: ignore[arg-type]
                 proxies=cast("ProxySpec", proxies) if isinstance(proxies, dict) and proxies else None,
                 allow_redirects=False,
             )

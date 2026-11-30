@@ -200,7 +200,8 @@ def test_corpo_que_nao_e_json_sobe_com_url_status_e_inicio_do_corpo(esperas):
 
     erro = exc_info.value
     assert (erro.url, erro.status_code, erro.attempts) == (URL_TJAC, 200, 1)
-    assert str(erro.content_type).startswith("text/html")
+    assert erro.content_type is not None
+    assert erro.content_type.startswith("text/html")
     assert erro.snippet == CORPO_HTML
     assert isinstance(erro.__cause__, requests.JSONDecodeError)
     assert len(responses.calls) == 1

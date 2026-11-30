@@ -66,6 +66,8 @@ repos:
         # O hook roda num ambiente próprio: biblioteca importada que não
         # estiver aqui vira erro de import (sem --ignore-missing-imports), e a
         # que não tem tipos fica nos overrides do [tool.mypy] do pyproject.toml.
+        # A dependência transitiva que o código importa direto (urllib3,
+        # certifi) também entra, para a versão dela ficar fixa.
         # Versões = uv.lock, conferidas por tests/ci_workflows/test_workflows.py;
         # regras em CONTRIBUTING.md > Gate de tipos.
         additional_dependencies:
@@ -85,6 +87,8 @@ repos:
           - nbformat==5.11.1
           - playwright==1.64.0
           - curl_cffi==0.17.0
+          - urllib3==2.8.0
+          - certifi==2026.10.23
 
   - repo: https://github.com/PyCQA/bandit
     rev: 1.9.4

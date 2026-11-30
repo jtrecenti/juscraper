@@ -1,7 +1,9 @@
 """Prende nos workflows as decisões de CI registradas na #101."""
 
+import functools
 import re
 import tomllib
+from collections import defaultdict
 from pathlib import Path
 
 import yaml
@@ -61,25 +63,25 @@ def test_pre_commit_no_ci_pula_so_o_que_roda_em_outro_passo():
 def test_job_pre_commit_reaproveita_os_caches_entre_execucoes():
     # Sem restore-keys, mudar um hook reinstala todos; sem o .mypy_cache, o
     # hook mypy relê os stubs do numpy e do pandas a cada PR.
-    job = yaml.safe_load((RAIZ / ".github/workflows/lint.yml").read_text(encoding="utf-8"))["jobs"]["pre-commit"]
+    passos = yaml.safe_load((RAIZ / ".github/workflows/lint.yml").read_text(encoding="utf-8"))["jobs"]["pre-commit"]
     caches = {
-        passo["with"]["path"]: passo["with"]
-        for passo in job["steps"]
-        if passo.get("uses", "").startswith("actions/cache@")
+        passo["uses"].split("@")[0]: passo for passo in passos["steps"] if "actions/cache" in passo.get("uses", "")
     }
-    assert caches["~/.cache/pre-commit"]["restore-keys"] == "pre-commit-"
-    assert caches[".mypy_cache"]["key"].endswith("-${{ github.sha }}")
-    assert caches[".mypy_cache"]["restore-keys"].split()[-1] == "mypy-"
+    assert caches["actions/cache"]["with"]["restore-keys"] == "pre-commit-"
+    mypy = caches["actions/cache/restore"]["with"]
+    assert mypy["path"] == ".mypy_cache"
+    assert mypy["restore-keys"].split()[-1] == "mypy-"
+    # Só a main salva; o PR restaura o cache dela.
+    assert caches["actions/cache/save"]["with"]["key"] == "${{ steps.cache-mypy.outputs.cache-primary-key }}"
+    assert caches["actions/cache/save"]["if"] == "github.event_name == 'push'"
 
 
 def test_job_pre_commit_pula_os_hooks_que_usam_o_ambiente_do_projeto():
     # O job roda o pre-commit pelo uvx, sem o extra dev: um hook que roda fora
     # do ambiente próprio montado pelo pre-commit não acharia o projeto.
-    config = yaml.safe_load((RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
     fora_do_ambiente_proprio = {
         hook["id"]
-        for repo in config["repos"]
-        for hook in repo.get("hooks", [])
+        for _, hook in hooks_do_pre_commit()
         if hook.get("language") in {"system", "script", "unsupported", "unsupported_script"}
     }
     (skip,) = [linha.split(":", 1)[1].strip() for linha in linhas("lint.yml") if linha.startswith("SKIP:")]
@@ -169,6 +171,14 @@ def hooks_do_pre_commit():
     return [(repo, hook) for repo in config["repos"] for hook in repo["hooks"]]
 
 
+@functools.cache
+def pacotes_do_lock():
+    pacotes = defaultdict(list)
+    for pacote in tomllib.loads((RAIZ / "uv.lock").read_text(encoding="utf-8"))["package"]:
+        pacotes[pacote["name"]].append(pacote)
+    return pacotes
+
+
 def versao_travada(nome):
     """A versão de ``nome`` no uv.lock para o ``python_version`` do ``[tool.mypy]``.
 
@@ -178,11 +188,7 @@ def versao_travada(nome):
     """
     python = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mypy"]["python_version"]
     ambiente = {"python_version": python, "python_full_version": f"{python}.0", "sys_platform": "linux"}
-    candidatos = [
-        pacote
-        for pacote in tomllib.loads((RAIZ / "uv.lock").read_text(encoding="utf-8"))["package"]
-        if pacote["name"] == canonicalize_name(nome)
-    ]
+    candidatos = pacotes_do_lock().get(canonicalize_name(nome), [])
     versoes = [
         pacote["version"]
         for pacote in candidatos

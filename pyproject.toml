@@ -75,9 +75,9 @@ dev = [
     "ruff==0.15.12",
     "bandit>=1.9.4",
     "types-requests>=2.32.0",
-    # Stubs que o hook mypy instala (ver .pre-commit-config.yaml): estão aqui
-    # para entrar no uv.lock, contra o qual tests/ci_workflows/test_workflows.py
-    # confere as versões do hook. O pandas-stubs segue a série do pandas do lock.
+    # Dependências adicionais dos hooks do pre-commit, aqui para entrar no
+    # uv.lock, contra o qual tests/ci_workflows/test_workflows.py confere as
+    # versões dos hooks. O pandas-stubs segue a série do pandas do lock.
     "pandas-stubs>=3.0,<3.1",
     "types-PyYAML>=6.0",
     "types-tqdm>=4.67",
