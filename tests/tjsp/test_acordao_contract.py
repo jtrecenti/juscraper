@@ -348,7 +348,7 @@ def test_modal_sem_incidente_para_em_vez_de_dizer_que_nao_ha_acordao(tjsp):
     """O modal sem nenhum ``cdProcesso`` não vira processo sem movimentações (antes, ``sem_acordao``)."""
     _trocar_busca('<html><body><div id="modalIncidentes"></div></body></html>')
 
-    with pytest.raises(RespostaInesperadaError, match="sem o código de algum deles") as erro:
+    with pytest.raises(RespostaInesperadaError, match="abriu o modal de incidentes sem nenhum processo") as erro:
         tjsp.baixar_acordao_por_processo(CNJ, "28/10/2026")
 
     assert erro.value.motivo == "resposta_inesperada"
