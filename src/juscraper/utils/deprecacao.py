@@ -50,6 +50,8 @@ def warn_unsupported(param_name: str, tribunal: str) -> None:
 
 
 _POSICIONAIS = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+#: Atributo que marca o método embrulhado por :func:`posicionais_deprecados`.
+MARCA_POSICIONAIS_DEPRECADOS = "_posicionais_deprecados"
 
 
 def posicionais_deprecados(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
@@ -89,9 +91,9 @@ def posicionais_deprecados(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
                 f"posicionais, mas recebeu {len(args) - 1}."
             )
         nomes = nomeados[: len(extras)]
-        repetidos = [nome for nome in nomes if nome in kwargs]
-        if repetidos:
-            raise TypeError(f"{nome_metodo}() recebeu mais de um valor para '{repetidos[0]}'.")
+        repetido = next((nome for nome in nomes if nome in kwargs), None)
+        if repetido is not None:
+            raise TypeError(f"{nome_metodo}() recebeu mais de um valor para '{repetido}'.")
         kwargs.update(zip(nomes, extras, strict=True))
         avisar(
             f"Passar {', '.join(nomes)} por posição a {nome_metodo}() está deprecado e deixa de "
@@ -100,6 +102,7 @@ def posicionais_deprecados(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
         )
         return chamar(*args[:n_posicionais], **kwargs)
 
+    setattr(envoltorio, MARCA_POSICIONAIS_DEPRECADOS, True)
     return cast("Callable[_P, _R]", envoltorio)
 
 
