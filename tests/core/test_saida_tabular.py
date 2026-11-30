@@ -17,7 +17,6 @@ import inspect
 import pickle
 import threading
 from collections.abc import Callable
-from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -336,7 +335,7 @@ def test_todo_metodo_publico_de_raspador_registrado_e_embrulhado(sigla):
 
 
 class _RaspadorParcial(BaseScraper):
-    def __init__(self, parcial):
+    def __init__(self, parcial: pd.DataFrame) -> None:
         super().__init__("teste")
         self.parcial = parcial
 
@@ -365,13 +364,3 @@ def test_resultado_de_coleta_parcial_sai_como_object_no_pandas_3():
 
     assert parcial["texto"].dtype == object
     assert parcial["texto"].tolist() == ["a", None]
-
-
-def test_resultado_de_coleta_parcial_que_nao_e_tabela_passa_intacto():
-    paginas = ["<html>1</html>"]
-
-    with pytest.raises(ColetaParcialError) as erro:
-        _RaspadorParcial(paginas).cjsg()
-
-    # ``resultado`` é anotado como DataFrame, mas o que não é tabela passa como veio.
-    assert cast(object, erro.value.resultado) is paginas

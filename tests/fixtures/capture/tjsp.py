@@ -207,17 +207,17 @@ def capture_cjpg() -> None:
         r2 = _fetch_cjpg_page_n(session, 2)
         dump(dest / "results_normal_page_02.html", r2.content)
         logger.info("[tjsp] cjpg typical ('dano moral') → 2 pages saved")
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg typical FAILED: %s", exc)
 
     try:
         capture_cjpg_single_page()
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg single_page FAILED: %s", exc)
 
     try:
         capture_cjpg_sentenca_sem_bens()
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg sentenca_nao_foram_encontrados FAILED: %s", exc)
 
     try:
@@ -225,7 +225,7 @@ def capture_cjpg() -> None:
         r_none = fetch_cjpg_page1(session, ESAJ_BASE, "juscraper_probe_zero_hits_xyzqwe")
         dump(dest / "no_results.html", r_none.content)
         logger.info("[tjsp] cjpg no_results → saved")
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg no_results FAILED: %s", exc)
 
 
@@ -685,7 +685,7 @@ def main() -> None:
             continue
         try:
             fn()
-        except Exception as exc:  # pylint: disable=broad-except
+        except Exception as exc:
             logger.warning("[tjsp] %s FAILED: %s", name, exc)
 
     root: Path = samples_dir_for("tjsp", "cjsg").parent

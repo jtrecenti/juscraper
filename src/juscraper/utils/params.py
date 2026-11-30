@@ -227,16 +227,6 @@ def to_br_date(date_str: str | None) -> str | None:
     return coerce_brazilian_date(date_str, FORMATO_DATA_BR)
 
 
-def to_iso_date(date_str: _Data) -> _Data | str:
-    """A data do usuário em ``AAAA-MM-DD``, por :func:`coerce_brazilian_date`; ``None`` e o ilegível passam intactos.
-
-    Par de :func:`to_br_date`, para a data crua do usuário. A data que saiu de
-    :func:`apply_input_pipeline_search` já está no ``BACKEND_DATE_FORMAT`` do
-    schema e vai ao portal como está.
-    """
-    return coerce_brazilian_date(date_str, "%Y-%m-%d")
-
-
 # Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
 # (``/`` vs ``-``) times component order (DMY vs YMD).
 _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
@@ -390,19 +380,24 @@ def validate_intervalo_datas(
         )
 
 
-def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> None:
+def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> tuple[date | None, date | None]:
     """Converte ``{rotulo}_inicio``/``_fim`` de ``datas`` para ``formato`` e confere cada limite informado.
 
     O caminho único da data do usuário: lida por :func:`ler_data_usuario` e
     conferida por :func:`validate_intervalo_datas`, sem teto de janela. Muta
     ``datas``; chave ausente continua ausente e o limite aberto não é completado.
 
+    Returns:
+        Os limites ``(inicio, fim)`` lidos, como ``date`` (``None`` no limite
+        aberto), para o raspador que divide o intervalo sem reler o texto.
+
     Raises:
         ValueError: Limite ilegível (``""`` também), mesmo sozinho, com os
             formatos aceitos na mensagem, ou início depois do fim.
     """
     inicio, fim = f"{rotulo}_inicio", f"{rotulo}_fim"
-    for chave in (inicio, fim):
+    lidas: dict[str, date | None] = {inicio: None, fim: None}
+    for chave in lidas:
         valor = datas.get(chave)
         if valor is None:
             continue
@@ -411,8 +406,10 @@ def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> None:
             raise ValueError(
                 f"'{chave}' inválida: {valor!r}. Formato esperado: {_FORMATOS_ACEITOS_TEXTO} ou datetime.date."
             )
+        lidas[chave] = lida
         datas[chave] = lida.strftime(formato)
     validate_intervalo_datas(datas.get(inicio), datas.get(fim), max_dias=None, formato=formato, rotulo=rotulo)
+    return lidas[inicio], lidas[fim]
 
 
 # Data-zero pragmática para o judiciário brasileiro digital: anterior à
@@ -931,6 +928,6 @@ __all__ = [
     "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
     "converter_intervalo_usuario", "fill_open_ended_dates", "iter_date_windows", "ler_data_usuario",
     "normalize_datas", "normalize_paginas", "normalize_pesquisa", "pop_deprecated_alias", "pop_normalize_aliases",
-    "raise_on_extra_kwargs", "resolve_deprecated_alias", "run_chunked_search", "to_br_date", "to_iso_date",
+    "raise_on_extra_kwargs", "resolve_deprecated_alias", "run_chunked_search", "to_br_date",
     "validate_intervalo_datas", "warn_unsupported",
 ]

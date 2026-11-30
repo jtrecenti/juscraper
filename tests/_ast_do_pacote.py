@@ -63,7 +63,7 @@ def nome_chamado(no: ast.AST) -> str | None:
 
 
 # Conversores da data do usuário em ``utils/params.py``.
-CONVERSORES_DA_DATA_DO_USUARIO = frozenset({"coerce_brazilian_date", "to_br_date", "to_iso_date"})
+CONVERSORES_DA_DATA_DO_USUARIO = frozenset({"coerce_brazilian_date", "to_br_date"})
 
 
 def e_formato_br(no: ast.AST) -> bool:

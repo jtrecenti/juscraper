@@ -215,7 +215,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             ValueError: Quando ``classe`` e ``classes`` (ou par equivalente)
                 são passados simultaneamente.
             ColetaParcialError: Quando parte das páginas baixadas não pode
-                ser lida; ``.resultado`` traz as páginas lidas. Ver
+                ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
                 :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_manager`.
 
         Returns:
@@ -419,8 +419,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def cjpg_parse(self, path: str) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjpg_download`.
 
-        Página que falha num diretório levanta ``ColetaParcialError``, com as
-        demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
+        Página que falha num diretório levanta ``ColetaParcialError``, com o
+        DataFrame das demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,

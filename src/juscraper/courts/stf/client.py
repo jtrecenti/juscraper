@@ -208,11 +208,11 @@ class STFScraper(HTTPScraper):
         """
         resolve_buscar_em(kwargs, "inteiro_teor", valores=buscar_em_de_inteiro_teor)
         kwargs["paginas"] = normalize_paginas(paginas)
-        inp = search_input(
+        inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
             _pesquisa_ou_tudo(pesquisa, kwargs), kwargs,
         )
-        df = Collection(self._buscar, self.sleep_time, inp).run()
+        df = Collection(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
         return df
 
@@ -272,7 +272,7 @@ class STFScraper(HTTPScraper):
             >>> df = stf.contar_decisoes("pejotização", base="acordaos")
         """
         resolve_buscar_em(kwargs, "inteiro_teor", valores=buscar_em_de_inteiro_teor)
-        inp = search_input(
+        inp, _ = search_input(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
             _pesquisa_ou_tudo(pesquisa, kwargs), kwargs,
         )

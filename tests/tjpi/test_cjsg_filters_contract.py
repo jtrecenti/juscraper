@@ -20,7 +20,7 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
     """Every TJPI public filter must reach the GET query-string.
 
     Note: ``TJPIScraper.cjsg`` exposes only ``data_julgamento_inicio``/``fim``
-    (wired to ``data_min``/``data_max`` after ``to_iso_date``); ``data_publicacao_*``
+    (wired to ``data_min``/``data_max``, already ISO from the schema); ``data_publicacao_*``
     is not in the public signature, so the publication date filter does not
     enter the matcher.
     """
@@ -110,7 +110,7 @@ def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
 def test_cjsg_data_inicio_alias_maps_to_data_min(mocker):
     """``data_inicio``/``data_fim`` generic aliases map to
     ``data_julgamento_inicio``/``data_julgamento_fim`` via ``normalize_datas``,
-    are converted to ISO by ``to_iso_date``, and reach the GET query-string
+    are converted to ISO by the input pipeline, and reach the GET query-string
     as ``data_min``/``data_max``.
     """
     mocker.patch("time.sleep")

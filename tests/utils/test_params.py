@@ -41,6 +41,14 @@ def test_coerce_brazilian_date_to_iso(entrada):
     assert coerce_brazilian_date(entrada, "%Y-%m-%d") == "2024-03-01"
 
 
+@pytest.mark.parametrize(("entrada", "esperado"), [
+    ("1/2/2024", "2024-02-01"),    # dia e mês com um dígito saem com zero; antes saía "2024-2-1"
+    ("31/02/2024", "31/02/2024"),  # data impossível passa intacta; antes saía "2024-02-31"
+])
+def test_coerce_brazilian_date_to_iso_normaliza_ou_preserva(entrada, esperado):
+    assert coerce_brazilian_date(entrada, "%Y-%m-%d") == esperado
+
+
 def test_coerce_brazilian_date_aceita_date_object():
     """``datetime.date`` é coercido via ``strftime``."""
     assert coerce_brazilian_date(date(2024, 3, 1), "%d/%m/%Y") == "01/03/2024"

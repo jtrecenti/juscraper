@@ -8,8 +8,8 @@ página que falha no meio vira coleta menor, sem erro.
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import cast
 
+import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
@@ -254,13 +254,13 @@ def _portal(paginas: dict[int, list[str] | None], n_pags: int, n_resultados: int
 
 
 def _baixar(buscar, contar, paginas=None, **kwargs):
-    """O laço sobre o portal falso; ``ler_parcial`` devolve as páginas baixadas como vieram, sem ``DataFrame``."""
+    """O laço sobre o portal falso; ``ler_parcial`` faz de cada página baixada uma linha do ``DataFrame``."""
     return baixar_paginas_pedidas(
         paginas,
         buscar,
         contar,
         tribunal="TJXX",
-        ler_parcial=lambda baixadas: baixadas,  # type: ignore[arg-type,return-value]
+        ler_parcial=pd.DataFrame,
         **{"sleep_time": 0, **kwargs},
     )
 
@@ -332,9 +332,7 @@ def test_baixar_paginas_pedidas_pagina_reprovada_vira_coleta_parcial():
     with pytest.raises(ColetaParcialError, match=r"faltam as páginas \[3, 4\]") as erro:
         _baixar(buscar, contar, itens_da_pagina=itens)
 
-    # ``resultado`` é anotado como DataFrame, mas no laço de páginas cru traz a lista das páginas lidas.
-    paginas = cast("list[dict]", erro.value.resultado)
-    assert [pagina["pagina"] for pagina in paginas] == [1, 2]
+    assert erro.value.resultado["pagina"].tolist() == [1, 2]
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
     assert pedidas == [1, 2, 3]
 

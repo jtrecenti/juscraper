@@ -12,6 +12,7 @@ import pandas as pd
 from ...core.parse_utils import tabela
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
 from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
+from ._input import LimitesDatas
 from .download import MAX_REGISTROS, build_payload
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 from .schemas import InputListarDecisoesSTF
@@ -68,7 +69,13 @@ def _bound(value: dict) -> date:
 class Collection:
     """Exige integridade por janela antes de devolver a coleta completa."""
 
-    def __init__(self, buscar: Callable[[dict], dict], intervalo: float, entrada: InputListarDecisoesSTF) -> None:
+    def __init__(
+        self,
+        buscar: Callable[[dict], dict],
+        intervalo: float,
+        entrada: InputListarDecisoesSTF,
+        limites: LimitesDatas,
+    ) -> None:
         self.buscar = buscar
         self.intervalo = intervalo
         self.inp = entrada
@@ -76,8 +83,9 @@ class Collection:
         if self.filters["classe"]:
             classes = self.filters["classe"]
             self.filters["classe"] = sorted(set([classes] if isinstance(classes, str) else classes))
-        tem_publicacao = any(self.filters[f"data_publicacao_{limite}"] for limite in ("inicio", "fim"))
-        self.axis = "publicacao" if tem_publicacao else "julgamento"
+        # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` por ``search_input``.
+        self.axis = "publicacao" if any(limites["publicacao"]) else "julgamento"
+        self.inicio, self.fim = limites[self.axis]
         self.selecao = entrada.paginas_normalizadas
         if self.selecao is not None:  # A maior página valida as demais, sem percorrer o ``range``.
             build_payload(pagina=maior_pagina(self.selecao), tamanho_pagina=entrada.tamanho_pagina)
@@ -99,7 +107,7 @@ class Collection:
         filters = dict(self.filters)
         for end, value in (("inicio", window.lower), ("fim", window.upper)):
             if value is not None:
-                filters[f"data_{self.axis}_{end}"] = date.fromisoformat(value).strftime("%d%m%Y")
+                filters[f"data_{self.axis}_{end}"] = value.strftime(self.inp.BACKEND_DATE_FORMAT)
         payload = build_payload(
             self.inp.pesquisa,
             pagina=page,
@@ -178,22 +186,14 @@ class Collection:
         """Separa dias sem sobreposição e recusa o residual acima do teto."""
         if window.missing:
             raise ValueError("Residual STF sem data excede o limite de registros; não pode ser fatiado.")
-        lower = window.lower or self._input_date("inicio")
-        upper = window.upper or self._input_date("fim")
-        if lower is None or upper is None:
+        start = window.lower or self.inicio
+        end = window.upper or self.fim
+        if start is None or end is None:
             return self.discover(window, total)
-        start, end = date.fromisoformat(lower), date.fromisoformat(upper)
         if start >= end:
-            raise ValueError(f"Dia STF saturado ({lower}): mais de {MAX_REGISTROS} documentos.")
+            raise ValueError(f"Dia STF saturado ({start}): mais de {MAX_REGISTROS} documentos.")
         middle = start + (end - start) // 2
-        return [
-            Window(lower=start.isoformat(), upper=middle.isoformat()),
-            Window(lower=(middle + timedelta(days=1)).isoformat(), upper=end.isoformat()),
-        ]
-
-    def _input_date(self, end: str) -> str | None:
-        value = self.filters[f"data_{self.axis}_{end}"]
-        return datetime.strptime(value, "%d%m%Y").replace(tzinfo=UTC).date().isoformat() if value else None
+        return [Window(lower=start, upper=middle), Window(lower=middle + timedelta(days=1), upper=end)]
 
     def discover(self, window: Window, total: int) -> list[Window]:
         """Descobre limites na fonte sem omitir o residual sem data."""
@@ -215,7 +215,7 @@ class Collection:
                 lower, upper = _bound(bounds["lower"]), _bound(bounds["upper"])
                 if lower > upper:
                     raise ValueError("Limites STF invertidos.")
-                children.append(Window(lower=lower.isoformat(), upper=upper.isoformat()))
+                children.append(Window(lower=lower, upper=upper))
             # Também observa o residual vazio: mudanças posteriores não ficam ocultas.
             children.append(Window(missing=True))
         except (KeyError, TypeError) as exc:
