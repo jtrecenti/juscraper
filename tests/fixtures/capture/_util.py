@@ -394,13 +394,12 @@ def capture_acordao_samples(
     before its first case: a document or page the portal renumbered would
     otherwise stay registered in the contracts next to the new capture.
     """
-    limpos: set[str] = set()
+    casos = list(casos)
+    for cenario in dict.fromkeys(c for c, _, _ in casos):
+        for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
+            antigo.unlink()
     for cenario, cnj, data_julgamento in casos:
         dest = samples_dir_for(tribunal, f"acordao/{cenario}")
-        if cenario not in limpos:
-            for antigo in dest.glob("*.html"):
-                antigo.unlink()
-            limpos.add(cenario)
         paginas: dict[str, int] = {}
         ultimo_documento: list[str] = []
 

@@ -55,17 +55,13 @@ def _consultas(rota, *chaves):
     return [tuple(params_enviados(req).get(chave, "") for chave in chaves) for req in chamadas_para(rota)]
 
 
-@pytest.fixture
-def tjsp_incidente(tmp_path, mocker):
-    mocker.patch("time.sleep")
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    registrar_rota_acordao("tjsp", "embargos_no_incidente", BASE, "cposg/")
-    return scraper
-
-
 @responses.activate
-def test_data_do_cjsg_escolhe_os_embargos_registrados_depois(tjsp_incidente):
-    caminho = tjsp_incidente.baixar_acordao_por_processo(CNJ_INCIDENTE, "25/11/2026")
+def test_data_do_cjsg_escolhe_os_embargos_registrados_depois(tmp_path, mocker):
+    mocker.patch("time.sleep")
+    registrar_rota_acordao("tjsp", "embargos_no_incidente", BASE, "cposg/")
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    caminho = tjsp.baixar_acordao_por_processo(CNJ_INCIDENTE, "25/11/2026")
 
     assert caminho.endswith(f"10419672820258260100_{EMBARGOS_INCIDENTE}_10.pdf")
     assert _consultas("show.do", "processo.codigo") == [(APELACAO_INCIDENTE,), (EMBARGOS_INCIDENTE,)]
@@ -130,7 +126,7 @@ def test_verificar_acesso_sem_url_para_em_vez_de_pular_para_outro_acordao(tmp_pa
         responses.GET,
         f"{BASE}cposg/verificarAcessoMovimentacao.do",
         body=load_sample("tjsp", "acordao/verificar_acesso_nao_listado.html"),
-        content_type="text/html;charset=UTF-8",
+        content_type=_HTML,
         match=[responses.matchers.query_param_matcher({"cdDocumento": "16"}, strict_match=False)],
     )
     registrar_rota_acordao("tjsp", "modal_incidentes", BASE, "cposg/")
@@ -168,7 +164,7 @@ def test_baixar_acordaos_por_processo_registra_movimentacao_fora_do_formato_e_se
     responses.add(
         responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do",
         body=estragar(load_sample("tjsp", _MOVIMENTACOES.format(0))),
-        content_type="text/html;charset=UTF-8",
+        content_type=_HTML,
         match=[responses.matchers.query_param_matcher({"cdProcesso": APELACAO})],
     )
     registrar_rota_acordao("tjsp", "modal_incidentes", BASE, "cposg/")
@@ -208,13 +204,13 @@ def _registrar_paginacao(segunda_pagina: str) -> list[str]:
         if len(pedidos) > _LIMITE_DE_PAGINAS:
             raise AssertionError("a paginação de movimentações não parou")
         corpo = primeira if not cursor else segunda_pagina.replace("CURSOR_INICIAL", cursor_inicial)
-        return 200, {"Content-Type": "text/html;charset=UTF-8"}, corpo
+        return 200, {"Content-Type": _HTML}, corpo
 
     responses.add(
         responses.GET,
         f"{BASE}cposg/search.do",
         body=load_sample("tjsp", f"acordao/modal_incidentes/show_{APELACAO}.html"),
-        content_type="text/html;charset=UTF-8",
+        content_type=_HTML,
     )
     responses.add_callback(responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do", callback=_responder)
     return pedidos
@@ -260,9 +256,8 @@ def test_empate_de_data_entre_incidentes_fica_com_o_primeiro_da_busca_e_avisa(tm
     # embargos em 1: comparar ``ordem`` entre incidentes escolheria os
     # embargos, e a regra escolhe a apelação, listada antes na busca.
     mocker.patch("time.sleep")
-    pasta = Path(__file__).parent / "samples" / "acordao" / "embargos_no_incidente"
     pagina = BeautifulSoup(
-        (pasta / f"movimentacoes_{EMBARGOS_INCIDENTE}_0.html").read_text(encoding="utf-8"), "html.parser"
+        load_sample("tjsp", f"acordao/embargos_no_incidente/movimentacoes_{EMBARGOS_INCIDENTE}_0.html"), "html.parser"
     )
     pagina.select("tr.movimentacaoProcesso")[0].decompose()
     responses.add(
@@ -271,7 +266,7 @@ def test_empate_de_data_entre_incidentes_fica_com_o_primeiro_da_busca_e_avisa(tm
     )
     responses.add(
         responses.GET, f"{BASE}cposg/verificarAcessoMovimentacao.do", content_type=_HTML,
-        body=(pasta / f"verificar_acesso_{EMBARGOS_INCIDENTE}_10.html").read_bytes(),
+        body=load_sample("tjsp", f"acordao/embargos_no_incidente/verificar_acesso_{EMBARGOS_INCIDENTE}_10.html"),
         match=[responses.matchers.query_param_matcher({"cdProcesso": APELACAO_INCIDENTE}, strict_match=False)],
     )
     registrar_rota_acordao("tjsp", "embargos_no_incidente", BASE, "cposg/")
@@ -364,7 +359,7 @@ def test_sleep_time_separa_cada_pedido_da_linha(tmp_path, mocker):
 
 
 def _trocar_busca(corpo: str) -> None:
-    responses.replace(responses.GET, f"{BASE}cposg/search.do", body=corpo, content_type="text/html;charset=UTF-8")
+    responses.replace(responses.GET, f"{BASE}cposg/search.do", body=corpo, content_type=_HTML)
 
 
 @responses.activate
@@ -404,11 +399,11 @@ def test_show_do_do_incidente_com_pagina_de_erro_para_em_vez_de_ler_incidente_va
     mocker.patch("time.sleep")
     responses.add(
         responses.GET, f"{BASE}cposg/search.do",
-        body=load_sample("tjsp", "acordao/modal_incidentes/search.html"), content_type="text/html;charset=UTF-8",
+        body=load_sample("tjsp", "acordao/modal_incidentes/search.html"), content_type=_HTML,
     )
     responses.add(
         responses.GET, f"{BASE}cposg/show.do",
-        body=load_sample("tjsp", "cposg/show.html"), content_type="text/html;charset=UTF-8",
+        body=load_sample("tjsp", "cposg/show.html"), content_type=_HTML,
     )
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
@@ -426,11 +421,11 @@ def test_primeira_pagina_de_movimentacoes_de_outro_tipo_para(tmp_path, mocker):
     responses.add(
         responses.GET, f"{BASE}cposg/search.do",
         body=load_sample("tjsp", f"acordao/modal_incidentes/show_{APELACAO}.html"),
-        content_type="text/html;charset=UTF-8",
+        content_type=_HTML,
     )
     responses.add(
         responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do",
-        body=load_sample("tjsp", "cposg/show.html"), content_type="text/html;charset=UTF-8",
+        body=load_sample("tjsp", "cposg/show.html"), content_type=_HTML,
     )
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
