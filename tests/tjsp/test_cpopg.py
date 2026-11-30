@@ -228,6 +228,7 @@ class TestCPOPGUnit:
             assert isinstance(result, dict)
             assert 'basicos' in result
             assert len(result['basicos']) == 2
+            assert result['basicos'].index.tolist() == [0, 1]  # numeração única entre os arquivos
 
             single_result = cpopg_parse_manager(str(file1))
             assert len(single_result['basicos']) == 1
@@ -274,6 +275,7 @@ class TestCPOPGUnit:
             {'file_path': str(quebrado), 'id_processo': '1009367-76.2017.8.26.0344',
              'motivo_falha': 'resposta_inesperada'},
         ]
+        assert basicos.index.tolist() == [0, 1]  # a linha de falha continua a numeração, sem índice repetido
         assert basicos.iloc[1].drop(['file_path', 'id_processo', 'motivo_falha']).isna().all()
 
     def test_cpopg_parse_empty_file(self):
@@ -701,3 +703,22 @@ class TestCPOPGUnit:
         ]
         assert partes['advogados'].tolist() == [['Advogado do Banco'], ['PROCURADORIA DO MUNICÍPIO DE TANABI']]
         assert result['movimentacoes'].empty
+
+    def test_cpopg_parse_campo_dinamico_tira_acentos_do_rotulo(self, tmp_path):
+        """O rótulo de um campo dinâmico vira a chave sem acento, para todas as vogais acentuadas do português.
+
+        O sample traz só "Área", "Distribuição" e "Valor da ação"; o rótulo aqui
+        troca o texto de "Controle" para exercitar as demais letras.
+        """
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('class="unj-label">Controle<') == 1
+        rotulo = 'Remessa à Câmara Competência até Juízo Órgão Cônjuge Observações Último Freqüência'
+        arquivo = tmp_path / 'processo.html'
+        html = html.replace('class="unj-label">Controle<', f'class="unj-label">{rotulo}<')
+        arquivo.write_text(html, encoding='utf-8')
+
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        chave = 'remessa_a_camara_competencia_ate_juizo_orgao_conjuge_observacoes_ultimo_frequencia'
+        assert basicos[chave] == '2017/006364'
+        assert 'controle' not in basicos.index
