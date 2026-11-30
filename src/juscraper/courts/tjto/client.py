@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -117,7 +118,7 @@ class TJTOScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
@@ -164,7 +165,7 @@ class TJTOScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
@@ -247,7 +248,7 @@ class TJTOScraper(HTTPScraper):
     def cjpg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
@@ -294,7 +295,7 @@ class TJTOScraper(HTTPScraper):
     def cjpg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,

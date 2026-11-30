@@ -5,6 +5,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -49,7 +50,7 @@ class TJRJScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         ano_inicio: str | int | None = None,
         ano_fim: str | int | None = None,
         competencia: CompetenciaAceita | None = None,
@@ -121,7 +122,7 @@ class TJRJScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência (acórdãos + monocráticas) no TJRJ.

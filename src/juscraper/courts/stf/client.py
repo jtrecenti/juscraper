@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar, cast
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -120,7 +121,7 @@ class STFScraper(HTTPScraper):
     def listar_decisoes(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.

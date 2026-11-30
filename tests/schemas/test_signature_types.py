@@ -20,6 +20,7 @@ import typing
 from collections.abc import Callable, Iterable
 from datetime import date
 
+import numpy as np
 import pytest
 from pydantic.fields import FieldInfo
 
@@ -38,9 +39,10 @@ class Caso(typing.NamedTuple):
 
 
 #: Anotacao canonica de ``paginas`` nas assinaturas. ``normalize_paginas`` roda
-#: antes do pydantic e aceita qualquer ``list``; o pydantic coage os itens
-#: (``np.int64(2)``, ``"3"``). ``list[int]`` recusaria ``list[np.int64]`` no mypy.
-PAGINAS_ASSINATURA = int | list | range | None
+#: antes do pydantic, aceita inteiro do numpy e qualquer ``list``; o pydantic
+#: coage os itens (``np.int64(2)``, ``"3"``). ``list[int]`` recusaria
+#: ``list[np.int64]`` no mypy.
+PAGINAS_ASSINATURA = int | np.integer | list | range | None
 
 def _regra_data_canonica(caso: Caso) -> object:
     """Data canonica aceita ``date``, que o pipeline converte antes do pydantic.
@@ -105,15 +107,10 @@ AMPLIADOS: dict[tuple[str, str], str] = {
 
 #: Anotacao propria de um campo, fora das regras: ``(sigla, campo) -> (anotacao, motivo)``.
 ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
-    ("pdpj", "paginas"): (
-        int | list[int] | range | None,
-        "PdpjScraper.pesquisa anota list[int], mais estreito que PAGINAS_ASSINATURA; "
-        "apareceu quando o endpoint entrou no mapa de schemas. Alinhar a assinatura "
-        "fica para um PR proprio, porque muda a API publica",
-    ),
     ("tse", "codigos_decisao"): (
-        Iterable[int | str],
-        "a assinatura anota os códigos válidos; o schema guarda a coleção como lista e não confere os "
+        Iterable[int | np.integer | float | str],
+        "a assinatura anota os códigos válidos (o float de valor inteiro é o código lido de CSV com "
+        "célula vazia); o schema guarda a coleção como lista e não confere os "
         "itens, porque o código inválido (célula vazia) vira linha entrada_invalida, sem erro",
     ),
     ("tjrs", "secao"): (
