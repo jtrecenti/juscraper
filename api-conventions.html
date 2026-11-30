@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-512bcec74111e8715135e0dc993a0cd7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -385,7 +385,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Passing both the canonical name and the alias in the same call raises <code>ValueError</code>. Cross-tribunal aliases (e.g.&nbsp;passing <code>linhas_por_pagina</code> to the TJBA scraper) are rejected with <code>TypeError</code> via <code>extra="forbid"</code>.</p>
+<p>Passing both the canonical name and the alias in the same call raises <code>ValueError</code>. Cross-tribunal aliases (e.g.&nbsp;passing <code>linhas_por_pagina</code> to the TJBA scraper) are rejected with <code>TypeError</code> via <code>extra="forbid"</code>. So is a date alias whose canonical filter the court lacks (e.g. <code>data_inicio</code>, which maps to <code>data_julgamento_inicio</code>, in TJGO): the alias emits its <code>DeprecationWarning</code>, then the schema raises <code>TypeError</code>.</p>
 </section>
 </section>
 <section id="parameter-support-by-tribunal" class="level2">
@@ -411,14 +411,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>data_julgamento_inicio/fim</code></td>
 <td>Yes</td>
-<td>Warned</td>
+<td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
 <tr class="odd">
 <td><code>data_publicacao_inicio/fim</code></td>
 <td>No</td>
-<td>Warned</td>
+<td>Yes</td>
 <td>Yes</td>
 <td>Yes</td>
 </tr>
@@ -779,11 +779,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>normalize_pesquisa(pesquisa, **kwargs)</code> — handles deprecated aliases</li>
 <li><code>normalize_datas(**kwargs)</code> — handles deprecated and generic date aliases</li>
 <li><code>coerce_brazilian_date(value, backend_format)</code> — coerces any of the four supported string formats (or <code>date</code> / <code>datetime</code>) into the backend’s expected format</li>
+<li><code>ler_data_usuario(value)</code> — reads a user-supplied date (the same values <code>coerce_brazilian_date</code> accepts) as a <code>date</code>, or <code>None</code> for anything else</li>
 <li><code>apply_input_pipeline_search(schema_cls, method_name, *, ...)</code> — runs the canonical input pipeline (alias resolution → date coercion → interval validation → pydantic schema) for <code>cjsg</code>/<code>cjpg</code> endpoints</li>
 <li><code>iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)</code> — splits a date range into non-overlapping windows for auto-chunking; <code>max_anos</code> switches to calendar-year windows</li>
 <li><code>run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)</code> — drives a search across windows, concatenates and deduplicates</li>
-<li><code>warn_unsupported(param_name, tribunal)</code> — warns about unsupported parameters; it lives in <code>juscraper.utils.deprecacao</code>, next to the deprecated-alias helpers <code>pop_deprecated_alias</code> and <code>resolve_deprecated_alias</code>, and <code>juscraper.utils.params</code> re-exports the three</li>
+<li><code>pop_deprecated_alias(kwargs, old, new)</code> and <code>resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)</code> — accept the old name of a renamed parameter with a <code>DeprecationWarning</code></li>
+<li><code>warn_unsupported(param_name, tribunal)</code> — <strong>deprecated</strong> since 0.6.0 (removal in 0.7.0), no replacement: an unsupported parameter raises <code>TypeError</code> via the schema’s <code>extra="forbid"</code></li>
 </ul>
+<p><code>pop_deprecated_alias</code>, <code>resolve_deprecated_alias</code> and <code>warn_unsupported</code> live in <code>juscraper.utils.deprecacao</code>; <code>juscraper.utils.params</code> re-exports them.</p>
 </section>
 <section id="per-row-failures" class="level2">
 <h2 class="anchored" data-anchor-id="per-row-failures">Per-row failures</h2>
