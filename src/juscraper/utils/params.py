@@ -241,6 +241,10 @@ _FORMATOS_ACEITOS_TEXTO = ", ".join(
 )
 
 
+# Início e fim inclusivos de um intervalo de datas; ``None`` é o limite aberto.
+IntervaloDeDatas = tuple[date | None, date | None]
+
+
 def ler_data_usuario(value: object) -> date | None:
     """A data do usuário (os valores de :func:`coerce_brazilian_date`) como ``date``; ``None`` fora deles.
 
@@ -380,7 +384,7 @@ def validate_intervalo_datas(
         )
 
 
-def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> tuple[date | None, date | None]:
+def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> IntervaloDeDatas:
     """Converte ``{rotulo}_inicio``/``_fim`` de ``datas`` para ``formato`` e confere cada limite informado.
 
     O caminho único da data do usuário: lida por :func:`ler_data_usuario` e
@@ -389,7 +393,7 @@ def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> tuple
 
     Returns:
         Os limites ``(inicio, fim)`` lidos, como ``date`` (``None`` no limite
-        aberto), para o raspador que divide o intervalo sem reler o texto.
+            aberto), para o raspador que divide o intervalo sem reler o texto.
 
     Raises:
         ValueError: Limite ilegível (``""`` também), mesmo sozinho, com os
@@ -924,10 +928,28 @@ def apply_input_pipeline_search(
 
 
 __all__ = [
-    "DATE_ALIASES", "DATE_ALIAS_TO_CANONICAL", "DATE_CANONICAL", "OPEN_ENDED_DATE_FLOOR",
-    "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
-    "converter_intervalo_usuario", "fill_open_ended_dates", "iter_date_windows", "ler_data_usuario",
-    "normalize_datas", "normalize_paginas", "normalize_pesquisa", "pop_deprecated_alias", "pop_normalize_aliases",
-    "raise_on_extra_kwargs", "resolve_deprecated_alias", "run_chunked_search", "to_br_date",
-    "validate_intervalo_datas", "warn_unsupported",
+    "DATE_ALIASES",
+    "DATE_ALIAS_TO_CANONICAL",
+    "DATE_CANONICAL",
+    "OPEN_ENDED_DATE_FLOOR",
+    "OPEN_ENDED_DATE_FLOOR_DATE",
+    "SEARCH_ALIASES",
+    "IntervaloDeDatas",
+    "apply_input_pipeline_search",
+    "coerce_brazilian_date",
+    "converter_intervalo_usuario",
+    "fill_open_ended_dates",
+    "iter_date_windows",
+    "ler_data_usuario",
+    "normalize_datas",
+    "normalize_paginas",
+    "normalize_pesquisa",
+    "pop_deprecated_alias",
+    "pop_normalize_aliases",
+    "raise_on_extra_kwargs",
+    "resolve_deprecated_alias",
+    "run_chunked_search",
+    "to_br_date",
+    "validate_intervalo_datas",
+    "warn_unsupported",
 ]
