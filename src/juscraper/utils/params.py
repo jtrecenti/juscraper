@@ -393,7 +393,7 @@ def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> Inter
 
     Returns:
         Os limites ``(inicio, fim)`` lidos, como ``date`` (``None`` no limite
-        aberto), para o raspador que divide o intervalo sem reler o texto.
+            aberto), para o raspador que divide o intervalo sem reler o texto.
 
     Raises:
         ValueError: Limite ilegível (``""`` também), mesmo sozinho, com os
@@ -928,10 +928,28 @@ def apply_input_pipeline_search(
 
 
 __all__ = [
-    "DATE_ALIASES", "DATE_ALIAS_TO_CANONICAL", "DATE_CANONICAL", "OPEN_ENDED_DATE_FLOOR",
-    "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
-    "converter_intervalo_usuario", "fill_open_ended_dates", "iter_date_windows", "ler_data_usuario",
-    "normalize_datas", "normalize_paginas", "normalize_pesquisa", "pop_deprecated_alias", "pop_normalize_aliases",
-    "raise_on_extra_kwargs", "resolve_deprecated_alias", "run_chunked_search", "to_br_date",
-    "validate_intervalo_datas", "warn_unsupported",
+    "DATE_ALIASES",
+    "DATE_ALIAS_TO_CANONICAL",
+    "DATE_CANONICAL",
+    "OPEN_ENDED_DATE_FLOOR",
+    "OPEN_ENDED_DATE_FLOOR_DATE",
+    "SEARCH_ALIASES",
+    "IntervaloDeDatas",
+    "apply_input_pipeline_search",
+    "coerce_brazilian_date",
+    "converter_intervalo_usuario",
+    "fill_open_ended_dates",
+    "iter_date_windows",
+    "ler_data_usuario",
+    "normalize_datas",
+    "normalize_paginas",
+    "normalize_pesquisa",
+    "pop_deprecated_alias",
+    "pop_normalize_aliases",
+    "raise_on_extra_kwargs",
+    "resolve_deprecated_alias",
+    "run_chunked_search",
+    "to_br_date",
+    "validate_intervalo_datas",
+    "warn_unsupported",
 ]
