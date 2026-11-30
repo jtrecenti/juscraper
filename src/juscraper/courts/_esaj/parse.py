@@ -449,7 +449,7 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
         try:
             single = _parse_single_page(file)
         except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
-            logger.error("Erro ao processar %s: %s", file, exc)
+            logger.error("Erro ao processar %s: %s", file, exc)  # noqa: TRY400 - falha por item, sem traceback
             continue
         result.append(single)
 

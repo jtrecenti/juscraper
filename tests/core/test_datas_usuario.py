@@ -42,7 +42,7 @@ PERMITIDOS = {
     # ``data_disponibilizacao`` da resposta, em ISO; fora dele, a linha fica sem data.
     ("aggregators/comunica_cnj/client.py", "_data_disponibilizacao"),
     # Estado que a própria coleta gravou no checkpoint (instante de referência e janelas em ISO).
-    ("courts/stf/_checkpoint.py", "Checkpoint._open"),
+    ("courts/stf/_checkpoint.py", "Checkpoint._carregar_manifesto"),
     ("courts/stf/_checkpoint.py", "Checkpoint._validar_limites"),
     ("courts/stf/_checkpoint.py", "Checkpoint._validar_cobertura_particao"),
     # Limites da agregação devolvida pelo portal.

@@ -146,7 +146,7 @@ class FalcaoScraper(HTTPScraper):
         session.headers.update(DEFAULT_HEADERS)
 
     # ------------------------------------------------------------------ #
-    # listar_decisoes (jurisprudencia)
+    # Busca de jurisprudência: listar_decisoes
     # ------------------------------------------------------------------ #
     def listar_decisoes(
         self,

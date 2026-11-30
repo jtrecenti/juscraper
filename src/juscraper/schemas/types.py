@@ -49,7 +49,7 @@ def _coerce_id_filtro(value: object) -> str | None:
     if isinstance(value, bool):
         # bool e subclasse de int em Python; rejeitar explicitamente para
         # nao mascarar uso indevido (``classe=True`` viraria ``"True"``).
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004 - o pydantic só converte ValueError em ValidationError
             f"IdFiltro aceita int, str, list ou None — recebeu bool ({value!r})"
         )
     if isinstance(value, (list, tuple)):
@@ -70,7 +70,8 @@ def _reject_bool(value: object) -> object:
     do mesmo jeito; por isso entra na checagem.
     """
     if isinstance(value, (bool, np.bool_)):
-        raise ValueError("esperado um inteiro, não bool.")
+        # O pydantic só converte ValueError em ValidationError.
+        raise ValueError("esperado um inteiro, não bool.")  # noqa: TRY004 - ver acima
     return value
 
 
@@ -83,7 +84,7 @@ def _coerce_id_filtro_unico(value: object) -> str | None:
     ``ValidationError``.
     """
     if isinstance(value, (list, tuple)):
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004 - o pydantic só converte ValueError em ValidationError
             "Campo single-value: aceita apenas int/str (backend nao suporta CSV aqui)."
         )
     return _coerce_id_filtro(value)
