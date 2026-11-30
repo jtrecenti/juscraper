@@ -241,6 +241,10 @@ _FORMATOS_ACEITOS_TEXTO = ", ".join(
 )
 
 
+# Início e fim inclusivos de um intervalo de datas; ``None`` é o limite aberto.
+IntervaloDeDatas = tuple[date | None, date | None]
+
+
 def ler_data_usuario(value: object) -> date | None:
     """A data do usuário (os valores de :func:`coerce_brazilian_date`) como ``date``; ``None`` fora deles.
 
@@ -380,7 +384,7 @@ def validate_intervalo_datas(
         )
 
 
-def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> tuple[date | None, date | None]:
+def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> IntervaloDeDatas:
     """Converte ``{rotulo}_inicio``/``_fim`` de ``datas`` para ``formato`` e confere cada limite informado.
 
     O caminho único da data do usuário: lida por :func:`ler_data_usuario` e

@@ -31,6 +31,7 @@ from juscraper.utils.pagination import (
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
 )
+from juscraper.utils.params import IntervaloDeDatas
 
 _Pagina = TypeVar("_Pagina")
 # Acrescentado ao aviso da primeira divisão quando a contagem para no teto e o total real é desconhecido.
@@ -38,8 +39,6 @@ _SEM_TOTAL = (
     " A contagem para no teto e não diz o total: um termo amplo pode render o teto em cada dia do intervalo,"
     " numa coleta muito longa."
 )
-# Início e fim inclusivos; ``None`` é o limite aberto da busca original.
-_Janela = tuple[date | None, date | None]
 
 
 class RespostaInesperadaDaDivisaoError(RuntimeError):
@@ -276,7 +275,7 @@ def baixar_dividindo_por_data(
             foi dividida ou ainda não há página baixada.
     """
     coleta = _Coleta(busca)
-    pendentes: list[_Janela] = [(_data(inicio), _data(fim))]
+    pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     while pendentes:
         janela = pendentes.pop()
         try:
@@ -320,11 +319,11 @@ class _Coleta(Generic[_Pagina]):
         """Se a busca já passou do alcance do portal e foi dividida."""
         return self.total_da_busca > 0
 
-    def _pedir(self, janela: _Janela, pagina: int) -> _Pagina:
+    def _pedir(self, janela: IntervaloDeDatas, pagina: int) -> _Pagina:
         with self._intervalo.pedido(self.busca.sleep_time):
             return self.busca.buscar(_iso(janela[0]), _iso(janela[1]), pagina)
 
-    def visitar(self, janela: _Janela) -> list[_Janela]:
+    def visitar(self, janela: IntervaloDeDatas) -> list[IntervaloDeDatas]:
         """Pede a primeira página da janela e a baixa inteira, ou devolve as janelas que a substituem."""
         busca = self.busca
         primeira = self._pedir(janela, 1)
@@ -384,7 +383,7 @@ def _conferir(busca: BuscaComTeto[_Pagina], conferencia: ConferenciaDePaginas, p
     conferencia.conferir_itens(pagina, busca.itens_da_pagina(conteudo))
 
 
-def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: _Janela, primeira: _Pagina) -> None:
+def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: IntervaloDeDatas, primeira: _Pagina) -> None:
     """Levanta se um item da primeira página de uma janela fechada tem data fora dela (``busca.data_do_item``)."""
     inicio, fim = janela
     if busca.data_do_item is None or inicio is None or fim is None:
@@ -406,7 +405,7 @@ def hoje() -> date:
     return datetime.now().astimezone().date()
 
 
-def fechar_janela(janela: _Janela, piso: date) -> tuple[date, date]:
+def fechar_janela(janela: IntervaloDeDatas, piso: date) -> tuple[date, date]:
     """A janela com o limite aberto fechado em ``piso`` (início) e hoje (fim), como a divisão a parte.
 
     A divisão só parte a janela fechada cujo início vem antes do fim; a de
@@ -418,6 +417,21 @@ def fechar_janela(janela: _Janela, piso: date) -> tuple[date, date]:
     return janela[0] or min(piso, fim), fim
 
 
+def partir_ao_meio(inicio: date, fim: date) -> tuple[tuple[date, date], tuple[date, date]]:
+    """As duas metades de ``inicio`` a ``fim`` (inclusivos), contíguas e sem dia em comum; a mais antiga primeiro.
+
+    A divisão daqui e a coleta integral do STF partem a janela por esta regra.
+
+    Raises:
+        ValueError: Se ``inicio`` não vem antes de ``fim``: o dia único não se parte, e quem chama
+            decide antes o que fazer com ele.
+    """
+    if inicio >= fim:
+        raise ValueError(f"Janela de {inicio} a {fim} não pode ser partida ao meio.")
+    meio = inicio + (fim - inicio) // 2
+    return (inicio, meio), (meio + timedelta(days=1), fim)
+
+
 def _data(valor: str | None) -> date | None:
     return date.fromisoformat(valor) if valor else None
 
@@ -426,7 +440,7 @@ def _iso(valor: date | None) -> str | None:
     return valor.isoformat() if valor else None
 
 
-def _janelas_filhas(busca: BuscaComTeto, janela: _Janela, total: int) -> list[_Janela]:
+def _janelas_filhas(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -> list[IntervaloDeDatas]:
     """As janelas que substituem ``janela`` se ela passa do alcance, a mais antiga primeiro; vazio se ela é baixada.
 
     O limite aberto é fechado em ``busca.piso`` e hoje, e a janela é partida
@@ -437,8 +451,7 @@ def _janelas_filhas(busca: BuscaComTeto, janela: _Janela, total: int) -> list[_J
         return []
     inicio, fim = fechar_janela(janela, busca.piso)
     if inicio < fim:
-        meio = inicio + (fim - inicio) // 2
-        return [(inicio, meio), (meio + timedelta(days=1), fim)]
+        return list(partir_ao_meio(inicio, fim))
     if None in janela:
         return [(inicio, fim)]
     avisar(
@@ -449,7 +462,7 @@ def _janelas_filhas(busca: BuscaComTeto, janela: _Janela, total: int) -> list[_J
     return []
 
 
-def _barra(busca: BuscaComTeto, janela: _Janela, total: int) -> tqdm:
+def _barra(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -> tqdm:
     """Barra de progresso sobre as páginas da janela a partir da segunda, até a última que o portal entrega."""
     legenda = "" if janela[0] is None or janela[1] is None else f" ({janela[0]} a {janela[1]})"
     return tqdm(range(2, busca.paginas_ao_alcance(total) + 1), desc=f"Baixando páginas {busca.tribunal}{legenda}")

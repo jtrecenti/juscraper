@@ -13,6 +13,7 @@ from juscraper.utils.divisao_por_data import (
     baixar_com_teto,
     baixar_dividindo_por_data,
     leitores_json,
+    partir_ao_meio,
 )
 from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
 
@@ -442,3 +443,21 @@ def test_baixar_com_teto_recusa_a_contagem_que_para_no_teto():
     with pytest.raises(TypeError, match="laço próprio"):
         baixar_com_teto(_busca(portal), None, None, None, auto_chunk=True)
     assert portal.pedidos == []
+
+
+@pytest.mark.parametrize(
+    ("inicio", "fim", "fim_da_esquerda"),
+    [
+        (date(2024, 1, 1), date(2024, 1, 2), date(2024, 1, 1)),  # dois dias: um para cada metade
+        (date(2024, 1, 1), date(2024, 1, 3), date(2024, 1, 2)),  # dias em número ímpar: o do meio fica na mais antiga
+        (date(2024, 2, 28), date(2024, 3, 1), date(2024, 2, 29)),  # virada de mês em ano bissexto
+    ],
+)
+def test_partir_ao_meio_da_metades_contiguas_sem_dia_em_comum(inicio, fim, fim_da_esquerda):
+    assert partir_ao_meio(inicio, fim) == ((inicio, fim_da_esquerda), (fim_da_esquerda + timedelta(days=1), fim))
+
+
+@pytest.mark.parametrize("fim", [date(2024, 1, 1), date(2023, 12, 31)])
+def test_partir_ao_meio_recusa_dia_unico_ou_janela_invertida(fim):
+    with pytest.raises(ValueError, match="não pode ser partida ao meio"):
+        partir_ao_meio(date(2024, 1, 1), fim)
