@@ -71,9 +71,7 @@ def obter_waf_token(
 
 def _obtain_waf_token(pagina: str, timeout: float, tribunal: str, alternativa: str) -> str:
     try:
-        from playwright.sync_api import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415 - extra [waf]
-            sync_playwright,
-        )
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415 - extra [waf]
     except ImportError as exc:
         mensagem = (
             f"O raspador do {tribunal} precisa do Playwright para obter o cookie {WAF_COOKIE}. "

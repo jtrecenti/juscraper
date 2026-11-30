@@ -166,9 +166,12 @@ def test_pernas_sem_cobertura_rodam_a_suite_offline():
     assert testes[passo - 1] == "if: ${{ !matrix.cobertura }}"
 
 
+def repos_do_pre_commit():
+    return yaml.safe_load((RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8"))["repos"]
+
+
 def hooks_do_pre_commit():
-    config = yaml.safe_load((RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
-    return [(repo, hook) for repo in config["repos"] for hook in repo["hooks"]]
+    return [(repo, hook) for repo in repos_do_pre_commit() for hook in repo["hooks"]]
 
 
 @functools.cache
@@ -220,23 +223,25 @@ def test_dependencias_adicionais_dos_hooks_seguem_o_uv_lock():
 
 def pacote_do_repo(url):
     """O pacote que o repo de hook instala: ``.../mirrors-mypy`` é o mypy."""
-    return canonicalize_name(url.rstrip("/").rsplit("/", 1)[-1].removeprefix("mirrors-").removesuffix("-pre-commit"))
+    return url.rstrip("/").rsplit("/", 1)[-1].removeprefix("mirrors-").removesuffix("-pre-commit")
 
 
 def test_hooks_de_ferramenta_do_lock_seguem_o_uv_lock():
-    # Quem roda a ferramenta pelo ambiente do projeto (uv run isort) tem de ver
-    # a mesma régua do hook. Todo repo remoto cujo pacote está no lock segue a
-    # versão do lock; repo novo fora do lock entra na lista abaixo de propósito.
-    revs = {
-        pacote_do_repo(repo["repo"]): repo["rev"].removeprefix("v")
-        for repo, _ in hooks_do_pre_commit()
-        if repo["repo"] not in ("local", "meta")
-    }
-    travadas = {pacote: versao_travada(pacote) for pacote in revs}
-    assert [pacote for pacote, versao in travadas.items() if versao is None] == ["pre-commit-hooks"]
-    assert {pacote: rev for pacote, rev in revs.items() if travadas[pacote]} == {
-        pacote: versao for pacote, versao in travadas.items() if versao
-    }
+    # Quem roda a ferramenta pelo ambiente do projeto (uv run isort) tem de ter
+    # a versão do hook. Todo repo remoto cujo pacote está no lock segue a versão
+    # do lock; repo novo fora do lock entra na exceção abaixo de propósito.
+    revs = {repo["repo"]: repo["rev"] for repo in repos_do_pre_commit() if repo["repo"] not in ("local", "meta")}
+    travadas = {url: versao_travada(pacote_do_repo(url)) for url in revs}
+    fora_do_lock = [url for url, travada in travadas.items() if travada is None]
+    assert fora_do_lock == ["https://github.com/pre-commit/pre-commit-hooks"], (
+        "repo sem pacote no uv.lock (ou nome que pacote_do_repo não deriva)"
+    )
+    divergentes = [
+        f"{url}: {revs[url]} (uv.lock: {travada})"
+        for url, travada in travadas.items()
+        if travada and revs[url].removeprefix("v") != travada
+    ]
+    assert divergentes == []
 
 
 def test_pandas_stubs_segue_a_serie_do_pandas_do_lock():
