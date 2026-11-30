@@ -1,13 +1,12 @@
-"""
-Orchestrates the flow for DATAJUD (user entry point) - API BASED
-"""
+"""Orchestrates the flow for DATAJUD (user entry point) - API BASED."""
 import functools
 import logging
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -23,8 +22,11 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
+from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
-from ...utils.params import normalize_paginas, pop_deprecated_alias, raise_on_extra_kwargs
+from ...utils.deprecacao import pop_deprecated_alias
+from ...utils.pagination import Paginas, maior_pagina, pagina_pedida, paginas_unicas
+from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .download import (
     STATUS_REPETIVEIS,
     build_contar_processos_payload,
@@ -44,12 +46,13 @@ from .paginacao import (
     _size_do_pedaco,
     _teto_apos_busca,
     _total_primeira_pagina,
+    _verificar_avanco,
     _verificar_data_frame_vazio,
     _verificar_fim_pagina,
     _verificar_pagina_vazia,
     _verificar_resposta_parcial,
 )
-from .parse import contagem_da_resposta, parse_datajud_api_response
+from .parse import COLUNAS_BUSCA_VAZIA, contagem_da_resposta, parse_datajud_api_response
 from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
 
 # Mapping inverso pra rotular o DataFrame devolvido por ``contar_processos``
@@ -223,7 +226,7 @@ class DatajudScraper(HTTPScraper):
     DEFAULT_API_KEY = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw=="
     BASE_API_URL = "https://api-publica.datajud.cnj.jus.br"
 
-    # Schema pydantic detectado por ``tests/schemas/test_signature_parity._is_wired``.
+    # Schema pydantic da API publica (``extra="forbid"``) de ``listar_processos``.
     INPUT_LISTAR_PROCESSOS = InputListarProcessosDataJud
 
     PREFIXO_DIRETORIO_TEMPORARIO = "datajud_api_"
@@ -255,7 +258,7 @@ class DatajudScraper(HTTPScraper):
         download_path: str | None = None,  # For temporary files if needed
         sleep_time: float = 0.5,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ):
+    ) -> None:
         """Cria o raspador do DataJud.
 
         Args:
@@ -331,7 +334,7 @@ class DatajudScraper(HTTPScraper):
                         f"{campo} inválido em politica={{{nome!r}: ...}}: {ajuste[campo]!r}. {dica}"
                     )
 
-    def contar_processos(self, **kwargs) -> pd.DataFrame:
+    def contar_processos(self, **kwargs: Any) -> pd.DataFrame:
         """Conta processos no DataJud sem baixar nenhum documento.
 
         Útil para análise de viabilidade — antes de uma raspagem grande,
@@ -344,16 +347,36 @@ class DatajudScraper(HTTPScraper):
         (``tribunal``, ``numero_processo``, ``ano_ajuizamento``, ``classe``,
         ``assunto``, ``data_ajuizamento_inicio``/``_fim``,
         ``tipos_movimentacao``, ``movimentos_codigo``, ``orgao_julgador``,
-        ``query``), excluindo apenas os parametros de paginacao
-        (``paginas``, ``tamanho_pagina``, ``mostrar_movs``) — nao ha
-        paginacao numa contagem. Veja a docstring de
-        :meth:`listar_processos` para a semantica de cada filtro
+        ``query``), excluindo apenas os parâmetros de paginação
+        (``paginas``, ``tamanho_pagina``, ``mostrar_movs``) — não há
+        paginação numa contagem. Veja a docstring de
+        :meth:`listar_processos` para a semântica de cada filtro
         (formato dual ISO+compacto em ``dataAjuizamento``, mapping
-        amigavel de ``tipos_movimentacao``, escape-hatch ``query``).
+        amigável de ``tipos_movimentacao``, escape-hatch ``query``).
 
         Args:
             **kwargs: Filtros aceitos pelo schema
-                :class:`InputContarProcessosDataJud`.
+                :class:`InputContarProcessosDataJud`, os mesmos de
+                :meth:`listar_processos`, onde está a semântica de cada um:
+
+                * ``numero_processo`` (str | list[str] | None): CNJ ou lista
+                  de CNJs; sem ``tribunal``, o índice vem dos dígitos do CNJ.
+                * ``tribunal`` (str | None): Sigla do tribunal (``"TJSP"``).
+                * ``ano_ajuizamento`` (int | None): Ano de ajuizamento.
+                * ``classe`` (str | None): Código da classe processual CNJ.
+                * ``assunto`` (list[str | int] | None): Códigos de assuntos
+                  CNJ. ``assuntos`` (plural) é aceito como alias deprecado.
+                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim``
+                  (str | date | None): Intervalo de ajuizamento, em
+                  ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
+                * ``tipos_movimentacao`` (list[str] | None): Categorias de
+                  movimentação (``"decisao"``, ``"sentenca"``...).
+                * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
+                  de movimentos.
+                * ``orgao_julgador`` (str | None): Nome do órgão julgador.
+                * ``query`` (dict[str, Any] | None): Query Elasticsearch que
+                  substitui todos os filtros acima.
 
         Returns:
             Uma linha por tribunal consultado, com colunas
@@ -376,10 +399,11 @@ class DatajudScraper(HTTPScraper):
                 contagem; as falhas anteriores vão numa nota do erro.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido (ex.:
-                ``data_ajuizamento_*`` fora de ISO 8601), quando
+                ``data_ajuizamento_*`` ilegível, mesmo sozinho, ou com o
+                início depois do fim), quando
                 ``ano_ajuizamento`` coexiste com ``data_ajuizamento_*``,
-                quando ``query`` coexiste com filtros amigaveis, ou
-                quando um nome em ``tipos_movimentacao`` nao esta mapeado.
+                quando ``query`` coexiste com filtros amigáveis, ou
+                quando um nome em ``tipos_movimentacao`` não está mapeado.
             ValueError: Quando nem ``tribunal`` nem ``numero_processo``
                 são informados, ou quando a sigla não tem alias mapeado.
 
@@ -398,7 +422,7 @@ class DatajudScraper(HTTPScraper):
             ...     tipos_movimentacao=["decisao"],
             ... )
 
-        See also:
+        See Also:
             :meth:`listar_processos` — usa o mesmo conjunto de filtros mas
             baixa os processos.
         """
@@ -501,121 +525,119 @@ class DatajudScraper(HTTPScraper):
 
     def listar_processos(
         self,
-        paginas: int | list[int] | range | None = None,
-        **kwargs,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
-        """Lista processos do DataJud via API publica do CNJ.
+        """Lista processos do DataJud via API pública do CNJ.
 
-        Filtros sao validados pelo schema :class:`InputListarProcessosDataJud`
+        Filtros são validados pelo schema :class:`InputListarProcessosDataJud`
         (``extra="forbid"``); kwargs desconhecidos viram ``TypeError`` com a
         mensagem ``DatajudScraper.listar_processos() got unexpected keyword
         argument(s): '<nome>'`` em vez de serem silenciosamente ignorados.
 
         Args:
+            paginas: Páginas 1-based. Aceita as 4 formas do contrato
+                único (refs #118): ``int`` (``3`` -> ``range(1, 4)``),
+                ``list`` (``[3, 5]`` devolve só as páginas 3 e 5), ``range``
+                (respeita ``start``/``stop``/``step``) e ``None`` (default,
+                todas). Como o cursor ``search_after`` só avança, a coleta
+                percorre as páginas de 1 até a maior pedida e descarta as que
+                não foram pedidas; o resultado vem na ordem do cursor.
             **kwargs: Filtros aceitos pelo schema
                 :class:`InputListarProcessosDataJud`. Listados abaixo (todos
                 opcionais; ``None`` = sem filtro):
 
-                * ``numero_processo`` (str | list[str]): CNJ formatado ou
+                * ``numero_processo`` (str | list[str] | None): CNJ formatado ou
                   lista de CNJs. Quando informado sem ``tribunal``, o alias-
-                  indice e inferido pelos digitos ``id_justica`` (pos. 14) +
-                  ``id_tribunal`` (pos. 15-16). CNJs invalidos ou nao
-                  mapeados emitem ``UserWarning`` e sao ignorados.
-                * ``tribunal`` (str): Sigla do tribunal (ex.: ``"TJSP"``,
+                  índice é inferido pelos dígitos ``id_justica`` (pos. 14) +
+                  ``id_tribunal`` (pos. 15-16). CNJs inválidos ou não
+                  mapeados emitem ``UserWarning`` e são ignorados.
+                * ``tribunal`` (str | None): Sigla do tribunal (ex.: ``"TJSP"``,
                   ``"TRT2"``, ``"TRE-SP"``). Mutuamente exclusivo com
-                  inferencia via ``numero_processo``.
-                * ``ano_ajuizamento`` (int): Filtra por ano de ajuizamento.
+                  inferência via ``numero_processo``.
+                * ``ano_ajuizamento`` (int | None): Filtra por ano de ajuizamento.
                   Backend recebe ``range`` dual em ``dataAjuizamento`` (ISO
                   ``YYYY-01-01`` + compacto ``YYYYMMDDhhmmss``). Mutuamente
                   exclusivo com ``data_ajuizamento_inicio``/``_fim``.
-                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim`` (str):
-                  Range de data de ajuizamento, formato ``YYYY-MM-DD`` (ISO
-                  8601). Backend recebe ``bool.should`` com 2 ``range`` em
-                  ``dataAjuizamento`` (ISO + compacto), mesmo padrao dual-
+                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim`` (str | date | None):
+                  Range de data de ajuizamento, em ``DD/MM/AAAA``,
+                  ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD`` ou ``date``,
+                  como no resto da biblioteca. Backend recebe ``bool.should`` com 2 ``range`` em
+                  ``dataAjuizamento`` (ISO + compacto), mesmo padrão dual-
                   format do ``ano_ajuizamento`` (refs #51). Pode informar
-                  apenas inicio, apenas fim, ou ambos. **Nao** ha alias
-                  ``data_inicio``/``data_fim`` aqui (a convencao generica
+                  apenas início, apenas fim, ou ambos. **Não** há alias
+                  ``data_inicio``/``data_fim`` aqui (a convenção genérica
                   do projeto mapeia esses para ``data_julgamento_*``, e o
-                  DataJud filtra por ajuizamento, nao julgamento).
-                * ``classe`` (str): Codigo da classe processual CNJ.
-                * ``assunto`` (list[str | int]): Lista de codigos de
+                  DataJud filtra por ajuizamento, não julgamento).
+                * ``classe`` (str | None): Código da classe processual CNJ.
+                * ``assunto`` (list[str | int] | None): Lista de códigos de
                   assuntos CNJ (TPU). Aceita int e str — int e a forma
-                  natural (codigos TPU sao inteiros); str e aceita por
+                  natural (códigos TPU são inteiros); str é aceita por
                   compatibilidade. O schema normaliza para str antes do
-                  payload, ja que o Elasticsearch coage int -> str em
+                  payload, já que o Elasticsearch coage int -> str em
                   campos ``keyword``. Backend: ``terms`` em
-                  ``assuntos.codigo``. ``assuntos`` (plural) e aceito como
+                  ``assuntos.codigo``. ``assuntos`` (plural) é aceito como
                   alias deprecado. Refs #232.
-                * ``tipos_movimentacao`` (list[str]): Nomes amigaveis de
-                  categorias de movimentacao (ex.: ``["decisao", "sentenca"]``).
+                * ``tipos_movimentacao`` (list[str] | None): Nomes amigáveis de
+                  categorias de movimentação (ex.: ``["decisao", "sentenca"]``).
                   Resolvidos via ``TIPOS_MOVIMENTACAO`` para uma lista plana
-                  de codigos TPU CNJ. Para nomes nao mapeados, usar
+                  de códigos TPU CNJ. Para nomes não mapeados, usar
                   ``movimentos_codigo`` direto. Categorias atuais:
                   ``decisao``, ``sentenca``, ``julgamento``, ``tutela``,
                   ``transito_julgado``.
-                * ``movimentos_codigo`` (list[int | str]): Codigos TPU
-                  CNJ diretos. Aceita int e str — int e a forma natural;
-                  str e aceita por conveniencia (ex.: vinda de planilha/
-                  CSV) e normalizada para int antes do payload.
+                * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
+                  CNJ diretos. Aceita int e str — int é a forma natural;
+                  str é aceita por conveniência (ex.: vinda de planilha/
+                  CSV) é normalizada para int antes do payload.
                   Concatenado com a lista resolvida de
-                  ``tipos_movimentacao`` (uniao). Backend: ``terms`` em
+                  ``tipos_movimentacao`` (união). Backend: ``terms`` em
                   ``movimentos.codigo``.
-                * ``orgao_julgador`` (str): Nome do orgao julgador (ex.:
+                * ``orgao_julgador`` (str | None): Nome do órgão julgador (ex.:
                   ``"Vara Civel de Brasilia"``). Backend: ``match`` em
                   ``orgaoJulgador.nome``.
-                * ``query`` (dict): **Override total** da query Elasticsearch.
+                * ``query`` (dict[str, Any] | None): **Override total** da query Elasticsearch.
                   Quando fornecido, vira a chave ``query`` do payload
                   literalmente. Mutuamente exclusivo com TODOS os filtros
-                  amigaveis acima (``numero_processo``, ``ano_ajuizamento``,
+                  amigáveis acima (``numero_processo``, ``ano_ajuizamento``,
                   ``classe``, ``assunto``, ``data_ajuizamento_*``,
                   ``tipos_movimentacao``, ``movimentos_codigo``,
-                  ``orgao_julgador``). Exige ``tribunal`` explicito (sem
-                  inferencia via CNJ). Em troca, oferece paridade com
-                  requisicao direta a ``/<alias>/_search`` —
+                  ``orgao_julgador``). Exige ``tribunal`` explícito (sem
+                  inferência via CNJ). Em troca, oferece paridade com
+                  requisição direta a ``/<alias>/_search`` —
                   ``must_not``, ``should`` com ``minimum_should_match``,
-                  ``range`` em campos arbitrarios, ``wildcard``, ``nested``,
-                  etc. ``size``/``sort``/``_source``/``search_after`` (paginacao)
+                  ``range`` em campos arbitrários, ``wildcard``, ``nested``,
+                  etc. ``size``/``sort``/``_source``/``search_after`` (paginação)
                   continuam sendo controlados pela biblioteca. Shape oficial
                   documentado em https://datajud-wiki.cnj.jus.br/api-publica/.
                 * ``mostrar_movs`` (bool): Se ``True``, inclui
                   ``movimentos``/``movimentacoes`` no ``_source``. Default
-                  ``False`` (paginacao mais leve).
-                * ``paginas`` (int | list[int] | range): Intervalo 1-based.
-                  Aceita as 4 formas do contrato unico (refs #118):
-                  ``int`` (``3`` -> ``range(1, 4)``), ``list``
-                  (``[3, 5]`` -> ``range(3, 6)``, baixa 3-5 contiguamente
-                  porque o cursor ``search_after`` e forwards-only),
-                  ``range`` (respeita ``start``/``stop``/``step``) e ``None``
-                  (default, todas). Como o cursor e sequencial, ranges que
-                  comecam depois de 1 percorrem e descartam as paginas
-                  anteriores antes de devolver apenas as solicitadas.
-                * ``tamanho_pagina`` (int): Hits por requisicao (default
-                  5000, range 10-10000 conforme cap da API publica). Em
+                  ``False`` (paginação mais leve).
+                * ``tamanho_pagina`` (int): Hits por requisição (default
+                  5000, range 10-10000 conforme cap da API pública). Em
                   caso de ``HTTP 504``/``Timeout``, o client refaz a
                   chamada com ``size // 4`` automaticamente (1 retry,
-                  ``UserWarning``) e passa a buscar cada pagina em pedacos
-                  desse tamanho; ``paginas`` continua contando paginas de
-                  ``tamanho_pagina``. Ainda assim, valores proximos de
-                  10000 sao instaveis na pratica.
+                  ``UserWarning``) e passa a buscar cada página em pedaços
+                  desse tamanho; ``paginas`` continua contando páginas de
+                  ``tamanho_pagina``. Ainda assim, valores próximos de
+                  10000 são instáveis na pratica.
 
         Aliases deprecados:
-            Sem aliases nesta API — DataJud nao tem ``pesquisa`` nem
-            filtros de data baseados em ``DD/MM/AAAA``, entao o
-            pipeline canonico ``normalize_pesquisa``/``normalize_datas``
-            nao se aplica. Todos os filtros aceitam apenas o nome
-            canonico listado acima.
+            Sem aliases nesta API — DataJud não tem ``pesquisa`` e filtra
+            por ajuizamento, não por julgamento, então o pipeline canônico
+            ``normalize_pesquisa``/``normalize_datas`` não se aplica. Todos os filtros aceitam apenas o nome
+            canônico listado acima.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (traduzido de
+            TypeError: Quando um kwarg desconhecido é passado (traduzido de
                 ``ValidationError`` por ``raise_on_extra_kwargs``).
-            ValidationError: Quando um filtro tem formato invalido (ex.:
-                ``ano_ajuizamento`` nao-int, ``data_ajuizamento_*`` fora de
-                ISO 8601), quando ``ano_ajuizamento`` coexiste com
+            ValidationError: Quando um filtro tem formato inválido (ex.:
+                ``ano_ajuizamento`` não-int, ``data_ajuizamento_*`` ilegível,
+                mesmo sozinho, ou com o início depois do fim), quando ``ano_ajuizamento`` coexiste com
                 ``data_ajuizamento_*``, quando ``query`` coexiste com
-                filtros amigaveis, ou quando um nome em ``tipos_movimentacao``
-                nao esta mapeado.
-            ValueError: Quando nem ``tribunal`` nem ``numero_processo`` sao
-                informados, ou quando a sigla nao tem alias mapeado.
+                filtros amigáveis, ou quando um nome em ``tipos_movimentacao``
+                não está mapeado.
+            ValueError: Quando nem ``tribunal`` nem ``numero_processo`` são
+                informados, ou quando a sigla não tem alias mapeado.
             ColetaParcialError: Se uma falha HTTP, de parsing ou de paginação
                 impedir a conclusão da coleta. ``erro.resultado`` contém os
                 registros preservados e ``erro.falhas`` contém as causas. Na
@@ -623,7 +645,9 @@ class DatajudScraper(HTTPScraper):
                 (status em ``.response.status_code``), ``RetryExhaustedError``
                 (429, 502 ou 503 em todas as tentativas, status em
                 ``.status_code``), ``requests.Timeout``, erro de conexão ou
-                ``requests.JSONDecodeError`` (resposta 200 que não é JSON).
+                ``InvalidJSONResponseError`` (resposta 200 que não é JSON, com
+                URL, status e o começo do corpo em ``.url``, ``.status_code`` e
+                ``.snippet``).
                 O 401 (chave inválida) interrompe a coleta no alias em que
                 ocorre: os aliases seguintes não são consultados, e a mensagem
                 os lista.
@@ -633,6 +657,10 @@ class DatajudScraper(HTTPScraper):
                 ``erro.resultado``. Na página 1, ``hits.total`` fora do
                 formato que :meth:`contar_processos` exige (objeto com
                 ``value`` inteiro e ``relation`` ``"eq"``/``"gte"``) também.
+                A busca cujo último ``sort`` não vem depois do
+                ``search_after`` enviado (o cursor não avançou, e a página
+                repetiria uma anterior) levanta, com causa
+                ``PaginaInesperadaError``.
 
         Returns:
             Um DataFrame com uma linha por processo. ``extra``
@@ -663,7 +691,7 @@ class DatajudScraper(HTTPScraper):
             ...     paginas=1,
             ... )
 
-        See also:
+        See Also:
             :class:`InputListarProcessosDataJud` — fonte da verdade dos
             filtros aceitos.
         """
@@ -674,25 +702,18 @@ class DatajudScraper(HTTPScraper):
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, "DatajudScraper.listar_processos()")
             raise
-        # ``normalize_paginas`` acima garante que ``int`` ja virou ``range``;
-        # o cast registra essa invariante sem repetir a normalizacao. Listas
-        # continuam virando o intervalo contiguo exigido pelo cursor forwards-only.
-        paginas_datajud = cast(list[int] | range | None, inp.paginas)
-        if isinstance(paginas_datajud, list):
-            paginas_datajud = range(min(paginas_datajud), max(paginas_datajud) + 1)
-
         aliases = self._resolve_aliases(
             tribunal=inp.tribunal,
             numero_processo=inp.numero_processo,
         )
-        return self._listar_aliases(aliases, inp, _resolve_movimentos_codigo(inp), paginas_datajud)
+        return self._listar_aliases(aliases, inp, _resolve_movimentos_codigo(inp), inp.paginas_normalizadas)
 
     def _listar_aliases(
         self,
         aliases: list[AliasSelection],
         inp: InputListarProcessosDataJud,
         movimentos_codigo: list[int] | None,
-        paginas: range | None,
+        paginas: Paginas | None,
     ) -> pd.DataFrame:
         """Coleta cada alias; as falhas saem juntas num ``ColetaParcialError``, e o 401 encerra a coleta."""
         frames = []
@@ -719,8 +740,7 @@ class DatajudScraper(HTTPScraper):
         if nao_consultados := aliases[len(frames):]:
             diagnosticos.append(_aliases_nao_consultados(nao_consultados))
 
-        non_empty = [frame for frame in frames if not frame.empty]
-        resultado = pd.concat(non_empty, ignore_index=True) if non_empty else pd.DataFrame()
+        resultado = juntar_tabelas(frames, pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA))
         if falhas:
             mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
             raise ColetaParcialError(mensagem, resultado=resultado, falhas=falhas) from token_recusado or falhas[0][2]
@@ -733,11 +753,11 @@ class DatajudScraper(HTTPScraper):
         numero_processo: str | list[str] | None,
         inp: InputListarProcessosDataJud,
         movimentos_codigo: list[int] | None,
-        paginas: range | None,
+        paginas: Paginas | None,
     ) -> pd.DataFrame:
         """Percorre o cursor físico e agrega somente as páginas solicitadas."""
         frames: list[pd.DataFrame] = []
-        total = None if paginas is None else len(paginas)
+        total = None if paginas is None else len(paginas_unicas(paginas))
         pbar = tqdm(
             total=total,
             desc=f"Paginando {alias}",
@@ -757,7 +777,7 @@ class DatajudScraper(HTTPScraper):
                 movimentos_codigo=movimentos_codigo,
                 paginas=paginas,
             ):
-                if paginas is not None and current_page not in paginas:
+                if not pagina_pedida(paginas, current_page):
                     continue
                 frame = _parse_pagina(
                     api_response,
@@ -795,7 +815,7 @@ class DatajudScraper(HTTPScraper):
         numero_processo: str | list[str] | None,
         inp: InputListarProcessosDataJud,
         movimentos_codigo: list[int] | None,
-        paginas: range | None,
+        paginas: Paginas | None,
     ) -> Iterator[tuple[int, dict[str, Any], dict[str, Any] | None, int]]:
         """Percorre o cursor físico até a última página necessária.
 
@@ -812,7 +832,7 @@ class DatajudScraper(HTTPScraper):
         # Teto de cada busca: começa em ``tamanho_pagina`` e só cai com o fallback.
         size_maximo = tamanho_pagina
         search_after: list[Any] | None = None
-        last_page = None if paginas is None else paginas[-1]
+        last_page = None if paginas is None else maior_pagina(paginas)
         # Alimentam o diagnóstico do ColetaParcialError: quanto já veio das páginas pedidas e
         # quanto a consulta encontrou (``hits.total`` da página 1).
         recebidos = 0
@@ -841,6 +861,8 @@ class DatajudScraper(HTTPScraper):
                 mensagem = _mensagem_falha_parcial(alias, current_page, recebidos, total_info)
                 _falha_pagina(mensagem + _sufixo_causa(exc), exc)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
+            diagnostico = functools.partial(_mensagem_falha_parcial, alias, current_page, recebidos, total_info)
+            _verificar_avanco(search_after, hits, current_page, diagnostico)
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
             effective_size = query_payload["size"]
@@ -852,7 +874,7 @@ class DatajudScraper(HTTPScraper):
                 effective_size=effective_size,
             )
             recebidos_antes = recebidos
-            if paginas is None or current_page in paginas:
+            if pagina_pedida(paginas, current_page):
                 recebidos += len(hits)
             proxima_pagina = percorridos // tamanho_pagina + 1
             contexto = _FimPagina(alias, current_page, recebidos, last_page, proxima_pagina)

@@ -60,14 +60,15 @@ def pytest_runtest_makereport(item, call):
     da suíte transforma em exceção, e o hook reconhece pela categoria, não pelo
     texto, que cita só as primeiras falhas. Isso é
     falha *ambiental* — depende do IP do cliente, não é regressão —, então vira
-    xfail em vez de vermelho. Qualquer outra exceção continua falhando
+    xfail em vez de vermelho. Vale também no ``setup``, onde chega o bloqueio
+    de uma busca compartilhada por fixture. Qualquer outra exceção continua falhando
     normalmente, preservando o sinal de regressão real (parser quebrado, schema
     rejeitando input antes válido, coluna renomeada). De IP residencial, sem
     bloqueio, o teste passa de forma limpa. Ver issue #292.
     """
     report = yield
     if (
-        report.when == "call"
+        report.when in ("setup", "call")
         and call.excinfo is not None
         and item.get_closest_marker("anti_bot") is not None
         and call.excinfo.errisinstance((BotChallengeBlockedError, BloqueioAntiBotWarning))

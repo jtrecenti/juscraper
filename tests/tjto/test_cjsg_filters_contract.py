@@ -1,8 +1,8 @@
 """Filter-propagation contract for TJTO cjsg.
 
 The Solr backend uses ``tempo_julgados='pers'`` (custom interval) when
-``dat_jul_ini``/``dat_jul_fim`` are populated; ``to_br_date`` converts ISO
-``yyyy-mm-dd`` into ``dd/mm/yyyy``. The matchers here mirror that flow.
+``dat_jul_ini``/``dat_jul_fim`` are populated; the pipeline leaves them in
+``dd/mm/yyyy`` (the schema's ``BACKEND_DATE_FORMAT``), as the builder sends them.
 """
 import pandas as pd
 import pytest
@@ -14,11 +14,11 @@ from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
 from tests._helpers import assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
 
 
-def _add_post(expected_payload: dict) -> None:
+def _add_post(expected_payload: dict, sample: str = "cjsg/no_results.html") -> None:
     responses.add(
         responses.POST,
         BASE_URL,
-        body=load_sample("tjto", "cjsg/no_results.html"),
+        body=load_sample("tjto", sample),
         status=200,
         content_type="text/html; charset=utf-8",
         match=[urlencoded_params_matcher(expected_payload, allow_blank=True)],
@@ -36,8 +36,8 @@ def test_cjsg_all_filters_land_in_body(mocker):
         tip_criterio_inst="2",
         tip_criterio_data="ASC",
         numero_processo="0000000-00.0000.0.00.0000",
-        dat_jul_ini="2024-01-01",
-        dat_jul_fim="2024-03-31",
+        dat_jul_ini="01/01/2024",
+        dat_jul_fim="31/03/2024",
         soementa=True,
     ))
 
@@ -70,6 +70,24 @@ def test_cjsg_all_filters_land_in_body(mocker):
 
 
 @responses.activate
+def test_cjsg_tipo_documento_decisoes_le_a_pagina_de_decisoes(mocker):
+    """``tipo_documento="decisoes"`` pede ``type_minuta`` 2 e lê a página real de decisões.
+
+    Fica offline porque a integração do TJTO cabe em 4 POSTs (ver ``test_cjsg.py``).
+    """
+    mocker.patch("time.sleep")
+    _add_post(
+        build_cjsg_payload("direito", start=0, type_minuta="2", tip_criterio_inst="2"),
+        sample="cjsg/decisoes_single_page.html",
+    )
+
+    df = jus.scraper("tjto").cjsg("direito", paginas=1, tipo_documento="decisoes")
+
+    assert len(df) == 3
+    assert df["processo"].notna().all()
+
+
+@responses.activate
 def test_cjsg_query_alias_emits_deprecation_warning(mocker):
     """The deprecated ``query`` alias is normalized to ``pesquisa``."""
     mocker.patch("time.sleep")
@@ -99,7 +117,7 @@ def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
         "dano moral", start=0, tip_criterio_inst="2",
-        dat_jul_ini="2024-01-01", dat_jul_fim="2024-03-31",
+        dat_jul_ini="01/01/2024", dat_jul_fim="31/03/2024",
     ))
 
     with pytest.warns(DeprecationWarning) as warning_list:

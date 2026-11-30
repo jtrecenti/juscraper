@@ -2,29 +2,70 @@
 import re
 import time
 import unicodedata
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
-from tqdm import tqdm
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import extract_count_with_cascade
+from juscraper.utils.pagination import (
+    Contagem,
+    PaginaEsperada,
+    Paginas,
+    baixar_paginas_pedidas,
+    exigir_pagina,
+    extract_count_with_cascade,
+    maior_pagina,
+)
+
+from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
 RESULTS_PER_PAGE = 10
 
+_CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 
-def _extract_cdata(xml_text: str) -> str:
-    """Extract HTML content from a PrimeFaces AJAX XML response."""
-    if not xml_text.startswith("<?xml"):
-        return xml_text
-    cdata_matches: list[str] = re.findall(r"<!\[CDATA\[(.*?)\]\]>", xml_text, re.DOTALL)
-    for cdata in cdata_matches:
-        if "resultados" in cdata:
-            return cdata
-    # If no match with 'resultados', return the largest CDATA block
-    if cdata_matches:
-        return max(cdata_matches, key=len)
-    return xml_text
+_FORMULARIO = PaginaEsperada(
+    "TJRR",
+    "formulário de busca",
+    lambda soup: soup.find("form", {"id": "menuinicial"}),
+    "o formulário de busca (menuinicial)",
+    # Com a sessão JSF de uma busca anterior, o portal devolve a página de
+    # resultados no lugar do formulário, e o POST seguinte traria os
+    # resultados antigos em silêncio.
+    "a sessão pode guardar uma busca anterior",
+)
+_RESULTADOS = PaginaEsperada(
+    "TJRR",
+    "cjsg",
+    lambda html: re.search(r'<form[^>]*\bid="formPesquisa"', html),
+    "a página de resultados (formPesquisa)",
+    "o portal devolveu outra página no lugar da busca, como o formulário ou uma página de erro",
+)
+_TABELA_ATUALIZADA = PaginaEsperada(
+    "TJRR",
+    "paginação",
+    bool,
+    "a resposta parcial JSF com a tabela pedida",
+    "o portal não atualizou a tabela; a sessão JSF pode ter expirado",
+)
+
+
+def _extract_cdata(xml_text: str, datatable_id: str, pagina: int | None = None) -> str:
+    """O HTML da tabela ``datatable_id`` numa resposta parcial do PrimeFaces.
+
+    O HTML vem no ``<update id="<datatable_id>">``, em um ou mais blocos
+    ``CDATA`` (o PrimeFaces parte o bloco que contém ``]]>``). Antes, a
+    resposta que não era XML passava inteira e, sem o ``update`` da tabela,
+    valia o maior bloco ``CDATA``: a página de sessão expirada ou o
+    ``update`` de outro componente viravam página de resultados.
+
+    Raises:
+        PaginaInesperadaError: A resposta não traz o ``update`` da tabela.
+    """
+    updates = re.findall(rf'<update id="{re.escape(datatable_id)}">(.*?)</update>', xml_text, re.DOTALL)
+    exigir_pagina(updates, _TABELA_ATUALIZADA, pagina=pagina, url=BASE_URL)
+    return "".join(_CDATA_RE.findall("".join(updates)))
 
 
 def _collect_form_defaults(soup: BeautifulSoup, form_id: str = "menuinicial") -> dict:
@@ -46,9 +87,9 @@ def _collect_form_defaults(soup: BeautifulSoup, form_id: str = "menuinicial") ->
     form = soup.find("form", {"id": form_id}) or soup
     for tag in form.find_all(["input", "select", "textarea"]):
         name = tag.get("name")
-        if not name or not name.startswith(form_id):
+        if not isinstance(name, str) or not name.startswith(form_id):
             continue
-        ttype = (tag.get("type") or "").lower()
+        ttype = str(tag.get("type") or "").lower()
         if ttype in ("submit", "button", "image", "reset"):
             continue
         if ttype in ("checkbox", "radio"):
@@ -85,7 +126,7 @@ def _collect_relator_map(soup: BeautifulSoup) -> dict[str, str]:
     """
     mapping: dict[str, str] = {}
     for tag in soup.find_all("input", {"name": "menuinicial:relatorList"}):
-        value = tag.get("value") or ""
+        value = str(tag.get("value") or "")
         match = _RELATOR_NOME_RE.search(value)
         if match:
             mapping[match.group(1).strip()] = value
@@ -102,15 +143,7 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
     default so the POST matches what a browser would send.
     """
     resp = request_fn("GET", BASE_URL, perfil="formulario")
-    soup = BeautifulSoup(resp.text, "html.parser")
-    if not soup.find("form", {"id": "menuinicial"}):
-        # Com a sessão JSF de uma busca anterior, o portal devolve a página de
-        # resultados no lugar do form de busca, e o POST seguinte traria os
-        # resultados antigos em silêncio.
-        raise RuntimeError(
-            "TJRR page has no search form (menuinicial); the session may still "
-            "hold a previous search."
-        )
+    soup = exigir_pagina(BeautifulSoup(resp.text, "html.parser"), _FORMULARIO, url=BASE_URL)
     vs_input = soup.find("input", {"name": "javax.faces.ViewState"})
     if not vs_input:
         raise RuntimeError("Could not find ViewState on TJRR page.")
@@ -119,7 +152,7 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
         raise RuntimeError("Could not find TJRR pesquisa input (id=consultaAtual).")
     submit_name = None
     for btn in soup.find_all("button"):
-        name = btn.get("name", "") or ""
+        name = str(btn.get("name") or "")
         if name.startswith("menuinicial:j_idt") and not name.startswith("menuinicial:btn_"):
             submit_name = name
             break
@@ -225,14 +258,28 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 
 
 def _get_total_pages(html: str | Tag) -> int:
-    """Extract total pages from the PrimeFaces paginator."""
+    """Lê o total de páginas no paginador PrimeFaces da tabela.
+
+    O paginador aparece também na busca vazia, com "(1 of 1)".
+
+    Raises:
+        PaginaInesperadaError: Quando o paginador não aparece (markup novo), em
+            vez de assumir uma página só e parar o download na primeira. Herda
+            de ``ValueError``, o erro levantado antes dela.
+    """
     n = extract_count_with_cascade(
         html,
         css_selectors=_PAGINATION_CSS_SELECTORS,
         regex_patterns=_PAGINATION_REGEXES,
-        fallback_max_int=False,
     )
-    return n if n is not None else 1
+    if n is None:
+        raise PaginaInesperadaError(
+            "TJRR: a tabela de resultados não traz o paginador (span.ui-paginator-current); "
+            "o total de páginas não pode ser determinado sem estimar.",
+            tribunal="TJRR",
+            etapa="contagem",
+        )
+    return n
 
 
 # JSF auto-generates the numeric segment of the results datatable id
@@ -241,8 +288,9 @@ def _get_total_pages(html: str | Tag) -> int:
 # in 2026-06). Hardcoding it silently breaks pagination: the AJAX POST targets a
 # component that no longer exists and the backend replies with an opaque,
 # unparseable partial-response, so every page past the first yields zero rows.
-# Discover it from the rendered results page instead. Tried in cascade per the
-# project rule for tribunal-page extraction (see CLAUDE.md). The ``(?!\w)``
+# Discover it from the rendered results page instead, in cascade, as
+# ``CONTRIBUTING.md`` > **Contagem de páginas e resultados em HTML** asks for
+# counts. The ``(?!\w)``
 # lookahead stops the match before ``dataTablePesquisa2`` (the second, distinct
 # results table) and ``dataTablePesquisa_data`` (the tbody), pinning the base id.
 # ``{nome}`` é o nome da tabela: ``dataTablePesquisa`` (acórdãos) ou
@@ -252,8 +300,6 @@ _DATATABLE_ID_SELECTORS: tuple[str, ...] = (
     r"(formPesquisa:j_idt\d+:{nome})(?!\w)",
     r"(formPesquisa:[\w-]+:{nome})(?!\w)",
 )
-_ACORDAOS = "dataTablePesquisa"
-_MONOCRATICAS = "dataTablePesquisa2"
 
 
 def _extract_datatable_id(html: str, nome: str = _ACORDAOS) -> str:
@@ -346,7 +392,34 @@ def _paginate(
     }
     resp = request_fn("POST", BASE_URL, data=data, headers=headers, perfil="cjsg")
     resp.encoding = "utf-8"
-    return _extract_cdata(resp.text)
+    return _extract_cdata(resp.text, datatable_id, page)
+
+
+def _div_da_tabela(soup: BeautifulSoup, dtid: str, nome: str) -> Tag:
+    """O ``div`` da tabela ``nome``, cujo id a cascata leu como ``dtid``.
+
+    A cascata de :func:`_extract_datatable_id` também acha o id fora de um
+    atributo ``id`` (no script do PrimeFaces); se ele não é o do ``div``, vale
+    o ``div`` cujo id termina em ``:<nome>``.
+
+    Raises:
+        PaginaInesperadaError: A página cita a tabela, mas não traz o ``div``
+            dela, onde fica o paginador. Antes, a contagem lia o primeiro
+            paginador da página inteira, que pode ser o da outra tabela: com
+            "(1 of 41)" das monocráticas no lugar de 65 acórdãos, as páginas
+            42 a 65 se perdiam sem erro.
+    """
+    div = soup.find(id=dtid)
+    if not isinstance(div, Tag):
+        div = soup.find(id=re.compile(rf"^formPesquisa:[\w-]+:{nome}$"))
+    if not isinstance(div, Tag):
+        raise PaginaInesperadaError(
+            f"TJRR: a página de resultados cita a tabela {dtid}, mas não traz o elemento dela, "
+            "onde fica o paginador; o total de páginas da tabela não pode ser lido.",
+            tribunal="TJRR",
+            etapa="contagem",
+        )
+    return div
 
 
 def _datatables_with_pages(html: str, soup: BeautifulSoup) -> list[tuple[str, int]]:
@@ -354,10 +427,14 @@ def _datatables_with_pages(html: str, soup: BeautifulSoup) -> list[tuple[str, in
 
     A de acórdãos (``dataTablePesquisa``) vem primeiro; a de decisões
     monocráticas (``dataTablePesquisa2``), quando a página a mostra. Cada
-    tabela tem paginador próprio, lido dentro do ``div`` dela; se o ``div``
-    de acórdãos não aparece, a contagem vem da página inteira, como antes
-    da #319. Página sem tabela de resultados devolve ``[]``. ``soup`` é o
-    próprio ``html`` já parseado.
+    tabela tem paginador próprio, lido dentro do elemento dela
+    (:func:`_div_da_tabela`), e o id devolvido é o desse elemento. Página sem
+    tabela de resultados devolve ``[]``. ``soup`` é o próprio ``html`` já
+    parseado.
+
+    Raises:
+        PaginaInesperadaError: A tabela é citada sem o elemento dela, ou o
+            elemento vem sem o paginador.
     """
     tables = []
     for nome in (_ACORDAOS, _MONOCRATICAS):
@@ -365,12 +442,22 @@ def _datatables_with_pages(html: str, soup: BeautifulSoup) -> list[tuple[str, in
             dtid = _extract_datatable_id(html, nome)
         except RuntimeError:
             continue
-        div = soup.find(id=dtid)
-        if isinstance(div, Tag):
-            tables.append((dtid, _get_total_pages(div)))
-        elif nome == _ACORDAOS:
-            tables.append((dtid, _get_total_pages(html)))
+        div = _div_da_tabela(soup, dtid, nome)
+        tables.append((str(div["id"]), _get_total_pages(div)))
     return tables
+
+
+# Os botões de cada linha levam a tabela e o índice absoluto da linha no id
+# (``formPesquisa:j_idt155:dataTablePesquisa2:10:j_idt222``), na página 1 e nas
+# respostas parciais.
+_LINHA_RE = re.compile(rf'id="formPesquisa:[\w-]+:({_ACORDAOS}|{_MONOCRATICAS}):(\d+):')
+# Como o parser, que lê os ``div`` cujo id começa com ``resultados``.
+_RESULTADO_RE = re.compile(r'<div id="resultados')
+
+
+def _resultados(html: str) -> tuple[int, set[tuple[str, str]]]:
+    """Os resultados (``div#resultadosN``) de uma página, das duas tabelas, e o ``(tabela, índice da linha)`` deles."""
+    return len(_RESULTADO_RE.findall(html)), set(_LINHA_RE.findall(html))
 
 
 def _download_page(
@@ -382,15 +469,10 @@ def _download_page(
 ) -> str:
     """Baixa a página ``page`` (2+) de cada tabela que a tem e junta o HTML.
 
-    A tabela cujo paginador termina antes de ``page`` fica de fora. Se
-    nenhuma chega a ``page`` (``paginas`` explícito além do fim), pede a de
-    acórdãos assim mesmo, como antes da #319, e o backend decide.
+    A tabela cujo paginador termina antes de ``page`` fica de fora; a página
+    além do fim das duas não chega aqui, porque o laço a corta ao total.
     """
-    if not tables:
-        raise RuntimeError(
-            f"No results datatable on the TJRR results page; cannot fetch page {page}."
-        )
-    alvos = [dtid for dtid, n_pags in tables if page <= n_pags] or [tables[0][0]]
+    alvos = [dtid for dtid, n_pags in tables if page <= n_pags]
     partes = []
     for dtid in alvos:
         time.sleep(sleep_time)
@@ -398,35 +480,13 @@ def _download_page(
     return "".join(partes)
 
 
-def _plano_de_paginacao(
-    first_html: str, paginas
-) -> tuple[list[int], list[tuple[str, int]], dict]:
-    """Páginas a baixar, tabelas de resultados e form da paginação.
-
-    O HTML da página 1 é parseado uma vez, para a contagem e para o form, e
-    só quando há o que contar: com ``paginas`` explícito, só se houver
-    página além da 1. Sem tabela, o form fica vazio e ``_download_page``
-    levanta antes de qualquer requisição.
-    """
-    paginas_iter = [] if paginas is None else list(paginas)
-    if paginas is not None and all(p == 1 for p in paginas_iter):
-        return paginas_iter, [], {}
-    soup = BeautifulSoup(first_html, "html.parser")
-    tables = _datatables_with_pages(first_html, soup)
-    if paginas is None:
-        paginas_iter = list(range(1, max([1, *(n for _, n in tables)]) + 1))
-    paginar = any(p != 1 for p in paginas_iter)
-    form = _pagination_form(soup) if tables and paginar else {}
-    return paginas_iter, tables, form
-
-
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw HTML results from the TJRR jurisprudence search.
 
@@ -440,7 +500,8 @@ def cjsg_download_manager(
 
     Args:
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based). A página além do fim da
+            tabela mais longa vai para o log ``juscraper.tjrr``, sem requisição.
         request_fn: HTTP callable que faz retry + raise_for_status — em uso
             normal e ``TJRRScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
@@ -448,18 +509,53 @@ def cjsg_download_manager(
             paginação. Default 1.0; o client normalmente passa
             ``self.sleep_time`` herdado de ``HTTPScraper``.
         **kwargs: Additional filter parameters.
+
+    Raises:
+        PaginaInesperadaError: A resposta da busca não é a página de
+            resultados (formulário, página de erro). Com páginas além da 1:
+            a página de resultados não traz tabela, uma tabela vem sem o
+            elemento dela ou sem o paginador (markup novo), a resposta
+            parcial de uma página não traz a tabela pedida, ou uma página
+            dentro do total vem sem resultados ou repete outra. Herda de
+            ``ValueError`` e ``RuntimeError``, os erros levantados antes dela.
     """
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, pesquisa, **kwargs)
+    exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
+    if paginas is not None and maior_pagina(paginas) == 1:
+        # Só a página 1: nada a contar nem a paginar.
+        return [first_html]
 
-    paginas_iter, tables, form = _plano_de_paginacao(first_html, paginas)
+    # A busca abre na página 1, e dela saem o total e o form das demais: um
+    # parse só para os dois.
+    soup = BeautifulSoup(first_html, "html.parser")
+    tables = _datatables_with_pages(first_html, soup)
+    if not tables:
+        raise PaginaInesperadaError(
+            "TJRR: a página de resultados não traz nenhuma tabela de resultados "
+            f"({_ACORDAOS} ou {_MONOCRATICAS}); o total de páginas não pode ser lido.",
+            tribunal="TJRR",
+            etapa="contagem",
+            pagina=1,
+            url=BASE_URL,
+        )
+    n_pags = max([1, *(n for _, n in tables)])
+    form = _pagination_form(soup) if n_pags > 1 else {}
 
-    resultados = []
-    for pagina_1based in tqdm(paginas_iter, desc="Baixando CJSG TJRR"):
-        if pagina_1based == 1:
-            resultados.append(first_html)
-        else:
-            resultados.append(
-                _download_page(request_fn, form, pagina_1based, tables, sleep_time)
-            )
-    return resultados
+    def buscar(pagina: int) -> str:
+        return _download_page(request_fn, form, pagina, tables, sleep_time)
+
+    # A pausa vai antes de cada requisição de tabela, em ``_download_page``.
+    # Sem total de resultados: o paginador de cada tabela publica só o de
+    # páginas, "(1 of N)", e a busca vazia também traz "(1 of 1)"; por isso a
+    # página única sem linhas não se distingue dela.
+    return baixar_paginas_pedidas(
+        paginas,
+        buscar,
+        Contagem(n_pags=n_pags, n_resultados=None),
+        tribunal="TJRR",
+        sleep_time=0,
+        ler_parcial=cjsg_parse_manager,
+        pagina_1=first_html,
+        itens_da_pagina=_resultados,
+    )

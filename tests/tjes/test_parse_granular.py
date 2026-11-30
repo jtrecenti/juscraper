@@ -3,17 +3,68 @@
 import copy
 import datetime
 import json
+from functools import cache
 
-import pandas as pd
 import pytest
 
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.courts.tjes.parse import cjsg_parse
 from tests._helpers import load_sample
 
+# Páginas mínimas com as bordas do parser que as respostas reais gravadas não
+# reproduzem: campo canônico e campo desconhecido na entrada, listas e escalares
+# misturados, data inválida, página sem ``docs``, documento vazio e processo
+# repetido. Não é resposta do portal; por isso fica aqui e não em ``samples/``.
+PAGINAS_COM_BORDAS = """\
+[
+  {
+    "docs": [
+      {
+        "nr_processo": "0000001-00.2026.8.08.0000",
+        "processo": "campo canônico ignorado na entrada",
+        "ementa": "<p>Texto preservado</p>",
+        "magistrado": ["Relatora A", "Relator B"],
+        "relator": "ignorado",
+        "orgao_julgador": "Câmara Cível",
+        "classe_judicial": "Apelação",
+        "classe_judicial_sigla": "AC",
+        "assunto_principal": ["Dano moral"],
+        "jurisdicao": null,
+        "competencia": [],
+        "dt_juntada": "2026-04-17T20:29:22.764Z",
+        "id": "doc-1",
+        "acordao": false,
+        "lista_assunto": ["Consumidor", 42, null],
+        "localizacao": "Gabinete",
+        "cargo_julgador": ["Desembargador"],
+        "cd_assunto_principal": 0,
+        "cd_classe_judicial": 198,
+        "id_assunto_principal": [1, 2],
+        "id_classe_judicial": 198,
+        "id_jurisdicao": [],
+        "id_localizacao": null,
+        "id_cargo_julgador": 3,
+        "id_bin": 4,
+        "campo_desconhecido": "descartar"
+      },
+      {
+        "nr_processo": "0000002-00.2026.8.08.0000",
+        "dt_juntada": "data inválida",
+        "lista_assunto": [],
+        "localizacao": {"codigo": 7},
+        "competencia": ""
+      }
+    ]
+  },
+  {},
+  {"docs": []},
+  {"docs": [{}, {"nr_processo": "0000001-00.2026.8.08.0000", "dt_juntada": null}]}
+]
+"""
+
 
 def test_parse_preserva_valores_colunas_ordem_e_entrada():
-    paginas = json.loads(load_sample("tjes", "cjsg/parser_edge_cases.json"))
+    paginas = json.loads(PAGINAS_COM_BORDAS)
     original = copy.deepcopy(paginas)
 
     # O parser devolve o que o pandas da vez produzir; o metodo publico passa a
@@ -54,16 +105,30 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
     ]
     assert resultado.loc[1, "localizacao"] == {"codigo": 7}
     assert resultado.loc[1, "competencia"] == ""
-    assert resultado.loc[1, "lista_assunto"] is None
+    assert resultado["lista_assunto"].loc[1] is None
     assert resultado.loc[1:, "dt_juntada"].isna().all()
     assert resultado.loc[2].isna().all()
     assert resultado["dt_juntada"].dtype == object
     assert paginas == original
 
 
+@cache
+def _colunas_do_sample(caminho: str) -> list[str]:
+    return list(cjsg_parse([json.loads(load_sample("tjes", caminho))]).columns)
+
+
 @pytest.mark.parametrize("paginas", [[], [{}], [{"docs": []}], [{}, {"docs": []}]])
-def test_parse_sem_documentos_retorna_dataframe_sem_colunas(paginas):
-    pd.testing.assert_frame_equal(cjsg_parse(paginas), pd.DataFrame())
+def test_parse_sem_documentos_traz_as_colunas_do_core_atual(paginas):
+    resultado = cjsg_parse(paginas)
+    assert resultado.empty
+    assert list(resultado.columns) == _colunas_do_sample("cjsg/results_normal_page_01.json")
+
+
+@pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
+def test_parse_sem_documentos_traz_as_colunas_do_core_legado(core):
+    resultado = cjsg_parse([{"core_used": core, "docs": []}])
+    assert resultado.empty
+    assert list(resultado.columns) == _colunas_do_sample(f"cjsg/results_{core}_page_01.json")
 
 
 @pytest.mark.parametrize(

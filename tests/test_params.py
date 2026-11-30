@@ -1,4 +1,5 @@
 """Tests for the parameter normalization utilities."""
+import ast
 import itertools
 import warnings
 
@@ -7,18 +8,36 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.utils.deprecacao import resolve_deprecated_value
+from juscraper.utils import params
 from juscraper.utils.params import (
     iter_date_windows,
     normalize_datas,
     normalize_paginas,
     normalize_pesquisa,
-    pop_deprecated_alias,
-    resolve_deprecated_alias,
     run_chunked_search,
     validate_intervalo_datas,
-    warn_unsupported,
 )
+from tests._ast_do_pacote import arvores_do_pacote
+
+# --- __all__ ---
+
+def _nomes_publicos_de_params() -> set[str]:
+    """Funções, classes e constantes públicas definidas em ``params.py``, lidas do código-fonte."""
+    nomes: set[str] = set()
+    for no in arvores_do_pacote()["utils/params.py"].body:
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            nomes.add(no.name)
+        elif isinstance(no, ast.Assign):
+            nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
+        elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
+            nomes.add(no.target.id)
+    return {nome for nome in nomes if not nome.startswith("_")}
+
+
+def test_all_de_params_lista_todo_nome_publico():
+    """Nome público novo em ``params.py`` precisa entrar no ``__all__``; os reexports, em ``test_deprecacao.py``."""
+    assert _nomes_publicos_de_params() - set(params.__all__) == set()
+
 
 # --- normalize_paginas ---
 
@@ -249,24 +268,24 @@ class TestNormalizeDatas:
 class TestValidateIntervaloDatas:
 
     def test_both_none_skips(self):
-        # No exception; returns None
-        assert validate_intervalo_datas(None, None) is None
+        # No exception
+        validate_intervalo_datas(None, None)
 
     def test_one_none_skips(self):
-        assert validate_intervalo_datas("01/01/2023", None) is None
-        assert validate_intervalo_datas(None, "31/12/2023") is None
+        validate_intervalo_datas("01/01/2023", None)
+        validate_intervalo_datas(None, "31/12/2023")
 
     def test_one_year_exact_ok(self):
         # 365-day window passes with default max_dias=366.
-        assert validate_intervalo_datas("01/01/2023", "01/01/2024") is None
+        validate_intervalo_datas("01/01/2023", "01/01/2024")
 
     def test_one_year_across_leap_day_ok(self):
         # 2024 is a leap year — 01/01/2024 -> 01/01/2025 spans 366 days, still
         # a calendar year. Must not be rejected client-side.
-        assert validate_intervalo_datas("01/01/2024", "01/01/2025") is None
+        validate_intervalo_datas("01/01/2024", "01/01/2025")
 
     def test_same_day_ok(self):
-        assert validate_intervalo_datas("15/06/2023", "15/06/2023") is None
+        validate_intervalo_datas("15/06/2023", "15/06/2023")
 
     def test_over_one_year_raises(self):
         with pytest.raises(ValueError, match="no máximo 366 dias"):
@@ -277,7 +296,7 @@ class TestValidateIntervaloDatas:
         [("01/01/2013", "31/12/2013"), ("01/03/2015", "29/02/2016"), ("29/02/2016", "27/02/2017")],
     )
     def test_max_anos_aceita_fim_antes_do_aniversario(self, inicio, fim):
-        assert validate_intervalo_datas(inicio, fim, max_anos=1) is None
+        validate_intervalo_datas(inicio, fim, max_anos=1)
 
     @pytest.mark.parametrize(
         ("inicio", "fim"),
@@ -319,9 +338,9 @@ class TestValidateIntervaloDatas:
 
     def test_custom_max_dias(self):
         # 31 days allowed, 32 not.
-        assert validate_intervalo_datas(
+        validate_intervalo_datas(
             "01/01/2023", "01/02/2023", max_dias=31
-        ) is None
+        )
         with pytest.raises(ValueError, match="no máximo 31 dias"):
             validate_intervalo_datas(
                 "01/01/2023", "02/02/2023", max_dias=31
@@ -336,126 +355,6 @@ class TestValidateIntervaloDatas:
             validate_intervalo_datas(
                 "01/01/2020", "31/12/2021", origem="O TJRS"
             )
-
-
-# --- warn_unsupported ---
-
-class TestWarnUnsupported:
-
-    def test_emits_warning(self):
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            warn_unsupported("data_julgamento_inicio", "TJDFT")
-        assert len(w) == 1
-        assert issubclass(w[0].category, UserWarning)
-        assert "TJDFT" in str(w[0].message)
-        assert "data_julgamento_inicio" in str(w[0].message)
-
-
-# --- pop_deprecated_alias ---
-
-class TestPopDeprecatedAlias:
-
-    def test_absent_returns_none(self):
-        kwargs = {"outro": "x"}
-        assert pop_deprecated_alias(kwargs, "magistrado", "relator") is None
-        assert kwargs == {"outro": "x"}
-
-    def test_present_pops_and_warns(self):
-        kwargs = {"magistrado": "Fulano"}
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = pop_deprecated_alias(kwargs, "magistrado", "relator")
-        assert result == "Fulano"
-        assert "magistrado" not in kwargs
-        assert len(w) == 1
-        assert issubclass(w[0].category, DeprecationWarning)
-        assert "magistrado" in str(w[0].message)
-        assert "relator" in str(w[0].message)
-
-
-# --- resolve_deprecated_alias ---
-
-class TestResolveDeprecatedAlias:
-
-    def test_alias_absent_returns_current(self):
-        kwargs: dict = {}
-        result = resolve_deprecated_alias(kwargs, "magistrado", "relator", "Beltrana")
-        assert result == "Beltrana"
-
-    def test_alias_absent_with_none_current(self):
-        kwargs: dict = {}
-        result = resolve_deprecated_alias(kwargs, "magistrado", "relator", None)
-        assert result is None
-
-    def test_alias_present_canonical_unset_returns_alias(self):
-        kwargs = {"magistrado": "Fulano"}
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = resolve_deprecated_alias(kwargs, "magistrado", "relator", None)
-        assert result == "Fulano"
-        assert "magistrado" not in kwargs
-        assert len(w) == 1
-        assert issubclass(w[0].category, DeprecationWarning)
-
-    def test_collision_raises(self):
-        kwargs = {"magistrado": "Fulano"}
-        with warnings.catch_warnings():
-            warnings.simplefilter("always")
-            with pytest.raises(ValueError, match=r"relator.*magistrado"):
-                resolve_deprecated_alias(kwargs, "magistrado", "relator", "Beltrana")
-
-    def test_custom_sentinel_empty_string(self):
-        """Para clients que usam ``str = ""`` como default (TJPB/TJRN/TJRO)."""
-        kwargs = {"nr_processo": "0000000-00.2024.8.15.0001"}
-        with warnings.catch_warnings(record=True):
-            warnings.simplefilter("always")
-            result = resolve_deprecated_alias(
-                kwargs, "nr_processo", "numero_processo", "", sentinel=""
-            )
-        assert result == "0000000-00.2024.8.15.0001"
-
-    def test_custom_sentinel_collision(self):
-        kwargs = {"nr_processo": "A"}
-        with warnings.catch_warnings():
-            warnings.simplefilter("always")
-            with pytest.raises(ValueError, match=r"numero_processo.*nr_processo"):
-                resolve_deprecated_alias(
-                    kwargs, "nr_processo", "numero_processo", "B", sentinel=""
-                )
-
-    def test_custom_sentinel_empty_current_not_collision(self):
-        """``current_value=""`` com sentinel=="" nao colide — trata como nao setado."""
-        kwargs = {"nr_processo": "X"}
-        with warnings.catch_warnings(record=True):
-            warnings.simplefilter("always")
-            result = resolve_deprecated_alias(
-                kwargs, "nr_processo", "numero_processo", "", sentinel=""
-            )
-        assert result == "X"
-
-
-# --- resolve_deprecated_value ---
-
-_SUBSTITUTOS = {"2": 151}
-_MENSAGEM = "x={antigo!r} esta deprecado; use x={novo}."
-
-
-class TestResolveDeprecatedValue:
-
-    @pytest.mark.parametrize("valor", [0, "151", None, [2], 2.0, True])
-    def test_valor_fora_do_mapa_volta_sem_aviso(self, valor):
-        """A busca e por ``str(valor)``: ``2.0`` e ``[2]`` nao casam com ``"2"``."""
-        assert resolve_deprecated_value(valor, _SUBSTITUTOS, _MENSAGEM) is valor
-
-    @pytest.mark.parametrize("valor", [2, "2", np.int64(2)])
-    def test_valor_deprecado_vira_o_novo_com_aviso(self, valor):
-        with pytest.warns(DeprecationWarning, match="esta deprecado") as avisos:
-            resultado = resolve_deprecated_value(valor, _SUBSTITUTOS, _MENSAGEM)
-        assert resultado == 151
-        assert len(avisos) == 1
-        assert str(avisos[0].message) == f"x={valor!r} esta deprecado; use x=151."
-        assert avisos[0].filename == __file__
 
 
 # --- iter_date_windows ---
@@ -555,7 +454,7 @@ class TestIterDateWindows:
             next(iter_date_windows("01/01/2013", "31/12/2014", **limite))
 
     def test_invalid_format_raises(self):
-        with pytest.raises(ValueError, match="data_inicio inválida"):
+        with pytest.raises(ValueError, match="'data_inicio' inválida"):
             list(iter_date_windows("2024-01-01", "31/12/2024"))
 
     def test_inicio_after_fim_raises(self):
@@ -615,6 +514,28 @@ class TestRunChunkedSearch:
         # 3 únicos por janela + 1 "shared" = 4 linhas
         assert len(df) == 4
         assert (df["cd_acordao"] == "shared").sum() == 1
+
+    def test_janela_sem_resultado_nao_muda_tipo_nem_ordem_das_colunas(self):
+        """A busca vazia traz as colunas da busca com resultados, todas ``object``; fora da junção."""
+        cheia = pd.DataFrame({"cd_acordao": ["a"], "n": [1], "data": pd.to_datetime(["2023-01-01"])})
+
+        def fetch(i, f):
+            return cheia if i == "01/01/2023" else pd.DataFrame(columns=["data", "n", "cd_acordao"])
+
+        df = run_chunked_search(
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+        )
+        pd.testing.assert_frame_equal(df, cheia)
+
+    def test_todas_as_janelas_sem_resultado_trazem_as_colunas_da_busca_vazia(self):
+        def fetch(i, f):
+            return pd.DataFrame(columns=["cd_acordao", "ementa"])
+
+        df = run_chunked_search(
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+        )
+        assert df.empty
+        assert list(df.columns) == ["cd_acordao", "ementa"]
 
     def test_multi_window_partial_failure_raises_with_partial(self):
         def fetch(i, f):

@@ -5,7 +5,7 @@ import re
 _SAFE_PATH_COMPONENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
-def safe_path_component(value, *, field: str = "identificador") -> str:
+def safe_path_component(value: object, *, field: str = "identificador") -> str:
     r"""Valida que ``value`` é seguro como um único componente de path.
 
     Identificadores vindos de respostas de tribunais (``cdProcesso``,

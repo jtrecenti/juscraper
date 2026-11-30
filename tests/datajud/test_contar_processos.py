@@ -9,6 +9,8 @@ alias do ``listar_processos``, apenas trocando o payload por
 
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import pytest
 import requests
@@ -16,7 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import RetryExhaustedError
+from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 
 CNJ_TJSP = "0000001-02.2024.8.26.0100"
 CNJ_TJRS = "0000001-02.2024.8.21.0001"
@@ -136,9 +138,8 @@ class TestReturnShape:
             (requests.ReadTimeout("lento"), "timeout"),
             (requests.ConnectTimeout("sem rota"), "conexao"),
             (requests.ConnectionError("recusada"), "conexao"),
-            # ``response.json()`` de um 200 que não é JSON; antes saía
-            # ``"JSONDecodeError: Expecting value: ..."``.
-            (requests.JSONDecodeError("Expecting value", "<html>", 0), "json_invalido"),
+            # Um 200 que não é JSON; antes saía ``"JSONDecodeError: Expecting value: ..."``.
+            (InvalidJSONResponseError("https://api/_search", 200, 1, "text/html", "<html>"), "json_invalido"),
             # Fora do vocabulário de ``motivo_falha``: classe e mensagem.
             (requests.TooManyRedirects("laço"), "TooManyRedirects: laço"),
         ],
@@ -319,6 +320,24 @@ class TestFiltrosNovos176:
                 query={"match_all": {}},
                 ano_ajuizamento=2024,
             )
+
+    def test_data_ajuizamento_aceita_data_br_e_date(self, captured_payloads):
+        """O mesmo caminho do ``listar``: ``DD/MM/AAAA`` e ``date`` vão em ISO ao ``range``."""
+        jus.scraper("datajud").contar_processos(
+            tribunal="TJSP",
+            data_ajuizamento_inicio="01/01/2024",
+            data_ajuizamento_fim=date(2024, 3, 31),
+        )
+
+        shoulds = captured_payloads[0]["payload"]["query"]["bool"]["must"][0]["bool"]["should"]
+        intervalos = [s["range"]["dataAjuizamento"] for s in shoulds]
+        assert {i["gte"] for i in intervalos} == {"2024-01-01", "20240101000000"}
+        assert any(i["lte"].startswith("2024-03-31") for i in intervalos)
+
+    def test_data_ajuizamento_fim_sozinho_ilegivel_levanta(self, captured_payloads):
+        with pytest.raises(ValueError, match="'data_ajuizamento_fim' inválida"):
+            jus.scraper("datajud").contar_processos(tribunal="TJSP", data_ajuizamento_fim="31/02/2024")
+        assert captured_payloads == []
 
     def test_data_e_ano_excluem(self):
         scraper = jus.scraper("datajud")

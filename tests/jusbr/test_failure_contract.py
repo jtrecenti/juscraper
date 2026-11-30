@@ -26,7 +26,7 @@ from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.core.failures import STATUS_CONSULTA_FALHA
 from juscraper.core.http import RETRYABLE_STATUSES
-from tests._helpers import load_sample
+from tests._helpers import chamadas_para, load_sample
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
@@ -193,7 +193,7 @@ def test_cpopg_404_da_listagem_e_ausencia_sem_motivo(recwarn):
     df = scraper.cpopg(CNJ_1)
 
     assert df.loc[0, "status_consulta"] == "Nao encontrado na lista inicial"
-    assert df.loc[0, "motivo_falha"] is None
+    assert df["motivo_falha"].loc[0] is None
     assert not [w for w in recwarn if issubclass(w.category, UserWarning)]
 
 
@@ -219,7 +219,7 @@ def test_download_documents_404_e_falha_http_404():
     with pytest.warns(UserWarning, match="texto: http_404"):
         df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
 
-    assert df.loc[0, "texto"] is None
+    assert df["texto"].loc[0] is None
     assert df.loc[0, "motivo_falha"] == "http_404"
 
 
@@ -280,7 +280,7 @@ def test_texto_falho_binario_bom():
     with pytest.warns(UserWarning, match=r"1 download\(s\) de documento falharam.*texto: http_404"):
         df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
 
-    assert df.loc[0, "texto"] is None
+    assert df["texto"].loc[0] is None
     assert df.loc[0, "_raw_binary_api"] == b"%PDF"
     assert df.loc[0, "motivo_falha"] == "http_404"
 
@@ -295,7 +295,7 @@ def test_binario_falho_texto_bom():
         df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
 
     assert df.loc[0, "texto"] == "conteúdo"
-    assert df.loc[0, "_raw_binary_api"] is None
+    assert df["_raw_binary_api"].loc[0] is None
     assert df.loc[0, "motivo_falha"] == "http_403"
 
 
@@ -322,7 +322,7 @@ def test_download_sem_falha_tem_motivo_none_e_nenhum_aviso(recwarn):
 
     df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
 
-    assert df.loc[0, "motivo_falha"] is None
+    assert df["motivo_falha"].loc[0] is None
     assert not [w for w in recwarn if issubclass(w.category, UserWarning)]
 
 
@@ -381,7 +381,7 @@ def test_listagem_timeout_retentado_recupera():
 
     df = scraper.cpopg(CNJ_1)
 
-    assert df.loc[0, "motivo_falha"] is None
+    assert df["motivo_falha"].loc[0] is None
     assert df.loc[0, "numeroProcesso"] == numero
 
 
@@ -610,6 +610,7 @@ def test_peca_com_arquivo_no_mesmo_lote_continua_baixando():
 
     df = _scraper().download_documents(_base_df([sem_arquivo, _doc(UUID_TEXT_2)]))
 
-    assert [call.request.url.split("?")[0] for call in responses.calls] == [_texto_url(UUID_TEXT_2)]
+    # Só a peça com arquivo chega ao tribunal.
+    assert len(responses.calls) == len(chamadas_para(_texto_url(UUID_TEXT_2))) == 1
     assert df["texto"].tolist() == [None, "texto da peca"]
     assert df["motivo_falha"].tolist() == [None, None]

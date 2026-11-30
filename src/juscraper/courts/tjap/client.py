@@ -1,24 +1,28 @@
 """Scraper for the Tribunal de Justica do Amapa (TJAP)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_deprecated_value
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias, resolve_deprecated_value
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJAP
+from .schemas import InputCJSGTJAP, Orgao, Votacao
+
+# Mais ``"Unanime"``, valor deprecado que ``cjsg_download`` troca por ``"Unânime"``.
+VotacaoAceita = Votacao | Literal["Unanime"]
 
 
 class TJAPScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Amapa (TJAP).
+    """Raspador do Tribunal de Justiça do Amapá (TJAP).
 
-    The TJAP uses the Tucujuris platform with a JSON REST API.
-    Currently supports jurisprudence search (CJSG).
+    O TJAP usa a plataforma Tucujuris, com uma API REST em JSON. Só a busca de
+    jurisprudência (``cjsg``) está implementada.
     """
 
     BASE_URL = "https://tucujuris.tjap.jus.br"
@@ -27,22 +31,39 @@ class TJAPScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJAP", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJAP."""
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
+        super().__init__("TJAP", sleep_time=sleep_time, politica=politica)
+
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJAP.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJAP.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJAP."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJAP.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJAP.")
 
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        orgao: str = "0",
+        paginas: int | np.integer | list | range | None = None,
+        orgao: Orgao = "0",
         numero_processo: str | None = None,
         numero_acordao: str | None = None,
         numero_ano: str | None = None,
@@ -50,53 +71,57 @@ class TJAPScraper(HTTPScraper):
         relator: str | None = None,
         secretaria: str | None = None,
         classe: str | None = None,
-        votacao: str = "0",
+        votacao: VotacaoAceita = "0",
         origem: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
-        """Search TJAP jurisprudence.
+        """Pesquisa jurisprudência do TJAP.
 
-        Parameters
-        ----------
-        pesquisa : str
-            Free-text search term.
-        paginas : int, list, range, or None
-            Pages to download (1-based). None downloads all.
-        orgao : str
-            ``"0"`` for all (default), ``"tj"`` for Tribunal, ``"recursal"`` for Turma Recursal.
-        numero_processo : str, optional
-            CNJ unique case number. Accepts the deprecated alias ``numero_cnj``.
-        numero_acordao : str, optional
-            Decision number.
-        numero_ano : str, optional
-            Number/year (e.g. ``"001858/1999"``).
-        palavras_exatas : bool
-            If True, search for exact words.
-        relator : str, optional
-            Reporting judge name.
-        secretaria : str, optional
-            Court division.
-        classe : str, optional
-            Procedural class.
-        votacao : str
-            ``"0"`` for all (default), ``"Unânime"``, ``"Maioria"``.
-            ``"Unanime"`` (sem acento) e alias deprecado de ``"Unânime"``.
-        origem : str, optional
-            Origin (comarca).
+        Args:
+            pesquisa: Termo de busca livre.
+            paginas: Páginas a baixar (1-based); ``None`` baixa todas.
+            orgao: ``"0"`` para todos (default), ``"tj"`` para o Tribunal e
+                ``"recursal"`` para a Turma Recursal.
+            numero_processo: Número único CNJ do processo. Aceita o alias
+                deprecado ``numero_cnj``.
+            numero_acordao: Número do acórdão.
+            numero_ano: Número/ano (por exemplo, ``"001858/1999"``).
+            palavras_exatas: Se ``True``, busca as palavras exatas.
+            relator: Nome do relator.
+            secretaria: Secretaria do órgão julgador.
+            classe: Classe processual.
+            votacao: ``"0"`` para todas (default), ``"Unânime"`` ou ``"Maioria"``.
+                ``"Unanime"`` (sem acento) é alias deprecado de ``"Unânime"``.
+            origem: Origem (comarca).
+            **kwargs: Aliases deprecados (ver abaixo).
 
-        Returns
-        -------
-        pd.DataFrame
+        Aliases deprecados:
+            * ``query`` / ``termo`` -> ``pesquisa``
+            * ``numero_cnj`` -> ``numero_processo``
+            * ``votacao="Unanime"`` -> ``votacao="Unânime"``
 
-        Raises
-        ------
-        TJAPSecurityCheckError
-            Quando o TJAP devolve "A verificação de segurança falhou" — desde
-            ~2026 a busca exige um CAPTCHA Cloudflare Turnstile, validado
-            server-side, que o raspador HTTP não consegue produzir (issue #279).
-        TJAPApiError
-            Para qualquer outro envelope de erro (``status == "ERRO"``) do
-            Tucujuris. Busca com zero resultados devolve DataFrame vazio.
+        Returns:
+            Uma linha por decisão.
+
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
+            TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
+                falhou" — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile,
+                validado server-side, que o raspador HTTP não consegue produzir
+                (issue #279).
+            TJAPApiError: Para qualquer outro envelope de erro (``status == "ERRO"``)
+                do Tucujuris. Busca com zero resultados devolve DataFrame vazio.
+            PaginaInesperadaError: Quando a resposta não traz ``dados`` nem o
+                envelope de busca vazia, ou quando uma página traz os mesmos
+                itens de uma anterior (o portal ignorou o ``offset``).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjap = jus.scraper("tjap")
+            >>> df = tjap.cjsg("dano moral", paginas=range(1, 3))
         """
         brutos = self.cjsg_download(
             pesquisa=pesquisa,
@@ -118,8 +143,8 @@ class TJAPScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        orgao: str = "0",
+        paginas: int | np.integer | list | range | None = None,
+        orgao: Orgao = "0",
         numero_processo: str | None = None,
         numero_acordao: str | None = None,
         numero_ano: str | None = None,
@@ -127,29 +152,26 @@ class TJAPScraper(HTTPScraper):
         relator: str | None = None,
         secretaria: str | None = None,
         classe: str | None = None,
-        votacao: str = "0",
+        votacao: VotacaoAceita = "0",
         origem: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
-        """Download raw CJSG JSON responses from TJAP.
+        """Baixa as respostas JSON brutas da CJSG do TJAP.
 
-        Parameters are the same as :meth:`cjsg`. ``numero_cnj`` is accepted
-        as a deprecated alias for ``numero_processo``, and ``votacao="Unanime"``
-        as a deprecated alias for ``votacao="Unânime"``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
-        Returns
-        -------
-        list
-            List of raw JSON responses (one per page).
+        Returns:
+            Lista das respostas JSON brutas, uma por página.
 
-        Raises
-        ------
-        TJAPSecurityCheckError
-            Quando o TJAP devolve "A verificação de segurança falhou" (CAPTCHA
-            Cloudflare Turnstile exigido desde ~2026; issue #279).
-        TJAPApiError
-            Para qualquer outro envelope de erro (``status == "ERRO"``) do
-            Tucujuris. Busca com zero resultados devolve lista sem registros.
+        Raises:
+            TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
+                falhou" (CAPTCHA Cloudflare Turnstile exigido desde ~2026; issue #279).
+            TJAPApiError: Para qualquer outro envelope de erro (``status == "ERRO"``)
+                do Tucujuris. Busca com zero resultados devolve lista sem registros.
+            PaginaInesperadaError: Quando a resposta não traz ``dados`` nem o
+                envelope de busca vazia, ou quando uma página traz os mesmos
+                itens de uma anterior.
         """
         numero_processo = resolve_deprecated_alias(
             kwargs, "numero_cnj", "numero_processo", numero_processo
@@ -181,8 +203,9 @@ class TJAPScraper(HTTPScraper):
         )
         return cjsg_download_manager(
             pesquisa=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             orgao=inp.orgao,
             numero_cnj=inp.numero_processo,
             numero_acordao=inp.numero_acordao,
@@ -196,15 +219,12 @@ class TJAPScraper(HTTPScraper):
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """Parse downloaded CJSG JSON responses.
+        """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
-        Parameters
-        ----------
-        resultados_brutos : list
-            List of raw JSON responses from the TJAP API.
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
-        Returns
-        -------
-        pd.DataFrame
+        Returns:
+            Uma linha por decisão.
         """
         return cjsg_parse_manager(resultados_brutos)

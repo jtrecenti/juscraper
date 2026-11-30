@@ -9,6 +9,7 @@ from juscraper.courts.tjes.client import TJESScraper
 from juscraper.courts.tjes.download import cjsg_download
 from juscraper.courts.tjpe.client import TJPEScraper
 from juscraper.courts.tjpr.client import TJPRScraper
+from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample_bytes
 
 
@@ -72,19 +73,19 @@ def test_tjes_requisicao_usa_timeout_ajustado(mocker):
     scraper = TJESScraper(politica={"cjsg": {"timeout": 7}})
     response = requests.Response()
     response.status_code = 200
-    response._content = b'{"docs": [], "total_pages": 1}'  # noqa: SLF001  # resposta sintetica de transporte
+    response._content = b'{"docs": [], "total": 0, "total_pages": 0}'  # noqa: SLF001  # resposta sintetica
     response.headers["Content-Type"] = "application/json"
     request = mocker.patch.object(scraper.session, "request", return_value=response)
 
     # O downloader recebe o método HTTP efetivo do scraper.
     request_fn = scraper._request_with_retry  # noqa: SLF001
-    assert cjsg_download("teste", paginas=[1], request_fn=request_fn) == [response.json()]
+    assert cjsg_download("teste", paginas=selecao_de_paginas([1]), request_fn=request_fn) == [response.json()]
     assert request.call_args.kwargs["timeout"] == 7
 
 
 def test_tjpe_repassa_politica_ao_cliente_cpopg(mocker):
     scraper = TJPEScraper(politica={"cpopg": {"timeout": 7}})
-    consulta = scraper._consulta()  # noqa: SLF001  # cliente delegado do metodo publico
+    consulta = scraper._consulta_publica  # noqa: SLF001  # cliente delegado do metodo publico
     response = requests.Response()
     response.status_code = 200
     request = mocker.patch.object(consulta.session, "request", return_value=response)

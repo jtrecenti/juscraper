@@ -6,7 +6,7 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.parse_utils import coerce_br_date_columns
 
 COLUNAS = [
     "processo",
@@ -46,7 +46,7 @@ def _texto(tag: Tag | None) -> str | None:
 
 
 def _parse_documento(painel: Tag) -> dict[str, str | None]:
-    linha = {coluna: _texto(painel.find(attrs={"data-id": data_id})) for coluna, data_id in _CAMPOS_DATA_ID.items()}
+    linha = {coluna: _texto(painel.find(None, {"data-id": data_id})) for coluna, data_id in _CAMPOS_DATA_ID.items()}
     for coluna, rotulo in _CAMPOS_ROTULO.items():
         dt = painel.find("dt", string=rotulo)
         linha[coluna] = _texto(dt.find_next_sibling("dd")) if dt else None
@@ -69,7 +69,7 @@ def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
         linhas.extend(
             _parse_documento(painel)
             for painel in soup.select("div.panel")
-            if painel.find(attrs={"data-id": "numero_processo"})
+            if painel.find(None, {"data-id": "numero_processo"})
         )
     df = pd.DataFrame(linhas, columns=COLUNAS)
-    return coerce_date_columns(df, _COLUNAS_DE_DATA, date_format="%d/%m/%Y")
+    return coerce_br_date_columns(df, _COLUNAS_DE_DATA)

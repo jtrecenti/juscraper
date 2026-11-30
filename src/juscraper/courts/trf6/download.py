@@ -9,8 +9,9 @@ A single ``cpopg`` lookup is two requests plus captcha solving:
 2. Solve the captcha with :func:`solve_captcha` (delegates to
    :mod:`txtcaptcha`).
 3. ``POST <same controller URL with action params>`` with the search
-   payload — when the CNJ matches a single process, the response is the
-   detail page directly (``Detalhes do Processo`` in the title); when the
+   payload — when the CNJ matches a single process, the POST answers 302
+   to ``acao=processo_seleciona_publica``, and ``requests`` follows it to
+   the detail page (``Detalhes do Processo`` in the title); when the
    CNJ doesn't match, the response is the form again with no error; when
    the captcha was wrong, the response is the form with a hidden
    ``txaInfraValidacao`` textarea carrying ``"Código da imagem (captcha)
@@ -27,6 +28,7 @@ import re
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import requests
 
 from juscraper import __version__
@@ -126,7 +128,7 @@ def solve_captcha(captcha_b64: str) -> str:
     don't need the package installed).
     """
     try:
-        import txtcaptcha
+        import txtcaptcha  # noqa: PLC0415 - extra opcional
     except ImportError as exc:
         raise ImportError(
             "TRF6 requires the optional `txtcaptcha` package "
@@ -220,7 +222,7 @@ def fetch_detail(
     session: requests.Session,
     numero_processo: str,
     *,
-    max_captcha_attempts: int = 3,
+    max_captcha_attempts: int | np.integer = 3,
     timeout: float | tuple[float, float] = 30.0,
 ) -> str | None:
     """Run the full captcha-solving lookup for one CNJ.

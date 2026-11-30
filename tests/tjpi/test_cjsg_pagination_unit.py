@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from juscraper.courts.tjpi.download import _get_total_pages
+from juscraper.courts.tjpi.download import _contagem
+from juscraper.utils.pagination import Contagem
 from tests._helpers import load_sample
 
 # Link de última página exatamente como aparece no sample real da busca
@@ -62,8 +63,8 @@ def _rotulo_com_espaco(link: str) -> str:
         ("no_results.html", 1),
     ],
 )
-def test_get_total_pages_samples(sample_name: str, expected: int):
-    assert _get_total_pages(_sample(sample_name)) == expected
+def test_contagem_samples(sample_name: str, expected: int):
+    assert _contagem(_sample(sample_name)).n_pags == expected
 
 
 @pytest.mark.parametrize(
@@ -90,9 +91,10 @@ def test_get_total_pages_samples(sample_name: str, expected: int):
         pytest.param(lambda html: html.replace("137865", "137.865"), id="contagem-com-separador-de-milhar"),
     ],
 )
-def test_get_total_pages_markup_alterado_continua_lendo_a_contagem(variante):
+def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
     """Paginador renomeado ou » sumido não pode virar 1: a contagem continua na página."""
-    assert _get_total_pages(variante(_primeira_pagina())) == 5515
+    esperada = Contagem(n_pags=5515, n_resultados=137865, resultados_por_pagina=25)
+    assert _contagem(variante(_primeira_pagina())) == esperada
 
 
 @pytest.mark.parametrize(
@@ -153,10 +155,10 @@ def test_get_total_pages_markup_alterado_continua_lendo_a_contagem(variante):
         ),
     ],
 )
-def test_get_total_pages_levanta_quando_nao_fixa_o_total(html, mensagem: str):
+def test_contagem_levanta_quando_nao_fixa_o_total(html, mensagem: str):
     """Sem contagem, ou com » que não bate com ela: levanta em vez de estimar."""
     with pytest.raises(ValueError, match=mensagem):
-        _get_total_pages(html())
+        _contagem(html())
 
 
 def _com_texto_na_ementa(html: str, texto: str) -> str:
@@ -172,59 +174,48 @@ def _sem_rotulo(html: str) -> str:
     return html
 
 
-def test_get_total_pages_contagem_em_ementa_nao_vira_contagem_no_fallback():
+def test_contagem_em_ementa_nao_vira_contagem_no_fallback():
     """Sem o rótulo, a cascata lê o HTML bruto; "de um total de N jurisprudência(s)" numa ementa não conta."""
     html = _sem_rotulo(_primeira_pagina())
     html = _com_texto_na_ementa(html, "de um total de 40 jurisprudência(s)")
     with pytest.raises(ValueError, match="não traz a contagem"):
-        _get_total_pages(html)
+        _contagem(html)
 
 
-def test_get_total_pages_pagina_unica_com_contagem_inteira_na_ementa_continua_um():
+def test_contagem_pagina_unica_com_contagem_inteira_na_ementa_continua_um():
     """A ementa traz uma contagem que a regex de várias páginas aceita; só o seletor a deixa de fora.
 
     O contêiner da página também tem a classe ``pb-3`` e vem antes do rótulo.
     Um seletor que o casasse leria os 40 da ementa e daria 2 páginas.
     """
     html = _com_texto_na_ementa(_sample("single_page.html"), "Exibindo 1 - 25 de um total de 40 jurisprudência(s)")
-    assert _get_total_pages(html) == 1
+    assert _contagem(html).n_pags == 1
 
 
-# Parecido com o marcador, mas sem a caixa nem os dois-pontos dele.
-_EMENTA_PARECIDA = "as diligências restaram sem resultados para a localização de bens"
-# O marcador literal, abrindo o nó de texto da ementa e no meio dele.
-_EMENTA_ABRE_COM_MARCADOR = "Sem resultados para: bens penhoráveis, conforme certidão"
-_EMENTA_MARCADOR_NO_MEIO = "Certidão negativa. Sem resultados para: bens penhoráveis"
+# Ementas com o aviso de busca vazia fora do contêiner dele: parecido (sem a
+# caixa nem os dois-pontos), literal no meio do texto e literal abrindo o nó de
+# texto, que a regra antiga ("o nó de texto começa com o marcador") aceitava.
+_EMENTAS_COM_MARCADOR = [
+    pytest.param("as diligências restaram sem resultados para a localização de bens", id="texto-parecido"),
+    pytest.param("Certidão negativa. Sem resultados para: bens penhoráveis", id="marcador-no-meio"),
+    pytest.param("Sem resultados para: bens penhoráveis, conforme certidão", id="marcador-abre-a-ementa"),
+]
 
 
 @pytest.mark.parametrize("sem_link", [False, True], ids=["com-link-ultima", "sem-link-ultima"])
-@pytest.mark.parametrize(
-    "texto",
-    [
-        pytest.param(_EMENTA_PARECIDA, id="texto-parecido"),
-        pytest.param(_EMENTA_MARCADOR_NO_MEIO, id="marcador-no-meio"),
-        # A ementa abre com o marcador, e a página tem contagem: a contagem vence.
-        pytest.param(_EMENTA_ABRE_COM_MARCADOR, id="marcador-abre-a-ementa"),
-    ],
-)
-def test_get_total_pages_sem_resultados_na_ementa_nao_zera_a_contagem(texto: str, *, sem_link: bool):
+@pytest.mark.parametrize("texto", _EMENTAS_COM_MARCADOR)
+def test_contagem_sem_resultados_na_ementa_nao_zera_a_contagem(texto: str, *, sem_link: bool):
     """Com a contagem na página, o marcador de busca vazia numa ementa não é consultado."""
     html = _com_texto_na_ementa(_primeira_pagina(), texto)
     if sem_link:
         html = html.replace(_LINK_ULTIMA, "")
-    assert _get_total_pages(html) == 5515
+    assert _contagem(html).n_pags == 5515
 
 
-@pytest.mark.parametrize(
-    "texto",
-    [
-        pytest.param(_EMENTA_PARECIDA, id="texto-parecido"),
-        pytest.param(_EMENTA_MARCADOR_NO_MEIO, id="marcador-no-meio"),
-    ],
-)
-def test_get_total_pages_sem_resultados_na_ementa_sem_contagem_nem_link_levanta(texto: str):
-    """Sem contagem nem », só o marcador que abre um nó de texto vale como busca vazia (1 página)."""
+@pytest.mark.parametrize("texto", _EMENTAS_COM_MARCADOR)
+def test_contagem_sem_resultados_na_ementa_sem_contagem_nem_link_levanta(texto: str):
+    """Sem contagem nem », o marcador só vale no contêiner do aviso, mesmo abrindo o texto da ementa."""
     html = _sem_rotulo(_primeira_pagina()).replace(_LINK_ULTIMA, "")
     html = _com_texto_na_ementa(html, texto)
     with pytest.raises(ValueError, match="não traz a contagem"):
-        _get_total_pages(html)
+        _contagem(html)

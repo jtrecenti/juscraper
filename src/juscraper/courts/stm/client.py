@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.utils.deprecacao import resolve_buscar_em
+from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
 
-from .download import cjsg_download_manager
+from .download import avisar_expressao_exata, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGSTM
 
@@ -57,25 +59,26 @@ class STMScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência do STM.
 
         Args:
-            pesquisa (str): Termo de busca. Aceita os operadores do portal:
+            pesquisa: Termo de busca. Aceita os operadores do portal:
                 ``E`` (padrão entre palavras), ``OU``, ``NÃO``, aspas para
                 expressão exata, ``*`` e ``?`` como curingas.
-            paginas (int | list | range | None): Páginas 1-based, de 100
+            paginas: Páginas 1-based, de 100
                 documentos cada; ``None`` baixa todas. Default ``None``.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGSTM`.
                 Os cinco últimos são os da coluna "Filtrar por" do portal:
                 opcionais (``None`` = sem filtro) e comparados com o valor
                 exato que o portal exibe, em maiúsculas.
 
-                * ``campo`` (str): Onde procurar o termo: ``"ementa"``
-                  (default), ``"inteiro_teor"`` ou ``"numero"`` (número do
-                  processo, completo ou parcial).
+                * ``buscar_em`` (Literal["ementa", "inteiro_teor", "numero"]): Onde procurar ``pesquisa``:
+                  ``"ementa"`` (default), ``"inteiro_teor"`` (texto integral
+                  do acórdão, que inclui a ementa) ou ``"numero"`` (número do
+                  processo, completo ou parcial; só o STM tem essa opção).
                 * ``classe`` (str | None): Classe processual
                   (``"APELAÇÃO"``).
                 * ``relator`` (str | None): Ministro relator
@@ -84,20 +87,44 @@ class STMScraper(HTTPScraper):
                   acórdão.
                 * ``revisor`` (str | None): Ministro revisor.
                 * ``assunto`` (str | None): Assunto (``"PECULATO"``).
+                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
+                  (str | date | None): Intervalo de data de julgamento, em
+                  ``DD/MM/AAAA`` ou ``AAAA-MM-DD``.
+                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
+                  (str | date | None): Intervalo de data de publicação.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
+                Com filtro de data, a busca vai pela pesquisa avançada do
+                portal, a única que filtra por intervalo. Ela procura
+                ``pesquisa`` como expressão exata no campo de ``buscar_em``
+                (``"corrupção ativa"`` só casa com as duas palavras juntas,
+                nessa ordem), não aplica ``E``, ``OU``, ``NÃO`` nem os
+                curingas, e aceita ``pesquisa=""`` para trazer tudo o que
+                está no intervalo. Termo com mais de uma palavra ou com
+                curinga, fora de aspas, emite ``UserWarning``. Informado só um lado do intervalo, o
+                outro é preenchido (01/01/1990 ou hoje), com ``UserWarning``.
+
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+            * ``campo`` -> ``buscar_em``, com os mesmos valores
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado (inclusive
-                ``data_julgamento_*`` e ``data_publicacao_*``, que esta busca
-                não filtra).
+            TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem valor inválido, como um
-                ``campo`` fora das três opções.
+                ``buscar_em`` fora das três opções.
+            ValueError: Quando uma data é inválida ou o início vem depois do
+                fim; quando ``campo`` e ``buscar_em`` são passados juntos;
+                quando há filtro de data e ``pesquisa`` tem aspas no
+                meio ou barra invertida, ou, em ``buscar_em="numero"``, algo além
+                do número do processo; quando a página devolvida não traz o
+                contador de documentos nem o aviso de busca vazia, ou uma
+                página dentro do total vem sem documentos
+                (:class:`~juscraper.core.exceptions.PaginaInesperadaError`,
+                subclasse de ``ValueError``).
             BotChallengeBlockedError: Quando o WAF do portal recusa a
                 requisição.
-            ValueError: Quando a página devolvida não traz o contador de
-                documentos nem o aviso de busca vazia.
 
         Returns:
             Uma linha por documento, do julgamento mais recente para o mais
@@ -112,6 +139,7 @@ class STMScraper(HTTPScraper):
             >>> import juscraper as jus
             >>> stm = jus.scraper("stm")
             >>> df = stm.cjsg("deserção", paginas=1)
+            >>> df = stm.cjsg("deserção", data_julgamento_inicio="01/03/2025", data_julgamento_fim="31/03/2025")
 
         See Also:
             :class:`InputCJSGSTM` — schema pydantic é a fonte da verdade dos
@@ -126,16 +154,18 @@ class STMScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> list[str]:
         """Baixa as páginas de resultados da busca de jurisprudência do STM.
 
-        Aceita os mesmos filtros de :meth:`cjsg`; veja lá a lista completa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
             O HTML de cada página, na ordem pedida.
         """
+        resolve_buscar_em(kwargs, "campo")
         inp = apply_input_pipeline_search(
             InputCJSGSTM,
             "STMScraper.cjsg_download()",
@@ -144,12 +174,16 @@ class STMScraper(HTTPScraper):
             kwargs=kwargs,
             consume_pesquisa_aliases=True,
         )
+        datas = inp.model_dump(include=set(DATE_CANONICAL))
+        if any(datas.values()):
+            avisar_expressao_exata(inp.pesquisa, inp.buscar_em)
         return cjsg_download_manager(
             inp.pesquisa,
-            inp.paginas,
+            inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
-            campo=inp.campo,
+            buscar_em=inp.buscar_em,
+            datas=datas,
             classe=inp.classe,
             relator=inp.relator,
             relator_acordao=inp.relator_acordao,
@@ -159,6 +193,9 @@ class STMScraper(HTTPScraper):
 
     def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
         """Extrai os documentos das páginas baixadas por :meth:`cjsg_download`.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
 
         Returns:
             O DataFrame descrito em :meth:`cjsg`.

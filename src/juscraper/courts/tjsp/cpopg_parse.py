@@ -12,8 +12,9 @@ from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
 from ...utils.cnj import CNJ_FORMATADO_RE
 from .._esaj.pasta import documento_vinculado
+from .._esaj.processo import listagem_de_processos
 from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
-from .cpopg_download import caminho_do_documento, listagem_de_processos
+from .cpopg_download import caminho_do_documento
 
 # Mapping from normalized dt/dd labels to canonical dados keys
 _CANONICAL_KEYS = {
@@ -70,40 +71,33 @@ def _normalize_field_name(label: str) -> str:
 def cpopg_parse_manager(
     path: str, metodo: str = "TJSPScraper.cpopg_parse", pedidos: list | None = None,
 ) -> dict[str, pd.DataFrame]:
-    """Parse downloaded files from the first-degree procedural query and return a dict of DataFrames.
+    """Lê os arquivos baixados da consulta processual de primeiro grau e devolve um dicionário de DataFrames.
 
-    Parameters
-    ----------
-    path : str
-        The file path or directory containing the downloaded files.
-    metodo : str
-        Método público que abre o ``UserWarning`` das falhas.
-    pedidos : list, optional
-        CNJs do lote: com eles, só os arquivos e as falhas desses números
-        entram no resultado, e o que um download anterior deixou na pasta
-        fica de fora. ``None`` lê a pasta inteira.
+    Args:
+        path: Arquivo ou diretório com os arquivos baixados.
+        metodo: Método público que abre o ``UserWarning`` das falhas.
+        pedidos: CNJs do lote: com eles, só os arquivos e as falhas desses
+            números entram no resultado, e o que um download anterior deixou na
+            pasta fica de fora. ``None`` lê a pasta inteira.
 
-    Returns
-    -------
-    dict
-        A dictionary where the keys are table names and the values are DataFrames
-        with the parsed data from the case files. Quando ``path`` é um
-        diretório, ``basicos`` ganha a coluna ``motivo_falha``: ``None`` em
-        cada arquivo lido e ``resposta_inesperada`` no arquivo que o parser
-        recusa, que fica numa linha com ``file_path``, ``id_processo`` (o CNJ
-        da pasta do processo) e as demais colunas ``None``. O processo que
-        ``cpopg_download`` não baixou nessa pasta ganha uma linha com
-        ``id_processo`` e o motivo do download. As falhas também saem num
-        único ``UserWarning``.
+    Returns:
+        Dicionário cujas chaves são os nomes das tabelas e cujos valores são
+            DataFrames com os dados lidos dos processos. Quando ``path`` é um
+            diretório, ``basicos`` ganha a coluna ``motivo_falha``: ``None`` em
+            cada arquivo lido e ``resposta_inesperada`` no arquivo que o parser
+            recusa, que fica numa linha com ``file_path``, ``id_processo`` (o CNJ
+            da pasta do processo) e as demais colunas ``None``. O processo que
+            ``cpopg_download`` não baixou nessa pasta ganha uma linha com
+            ``id_processo`` e o motivo do download. As falhas também saem num
+            único ``UserWarning``.
 
-    Raises
-    ------
-    ValueError
-        Quando ``path`` é um diretório sem falha de download registrada e
-        nenhum arquivo dele pôde ser lido, porque todos falharam ou porque
-        não há ``.html``. Devolver ``{}`` esconderia uma falha de leitura atrás
-        de um resultado vazio. Com falha de download registrada, as tabelas
-        saem vazias, com as linhas de falha em ``basicos``.
+    Raises:
+        ValueError: Quando ``path`` é um diretório sem falha de download
+            registrada e nenhum arquivo dele pôde ser lido, porque todos
+            falharam ou porque não há ``.html``. Devolver ``{}`` esconderia uma
+            falha de leitura atrás de um resultado vazio. Com falha de download
+            registrada, as tabelas saem vazias, com as linhas de falha em
+            ``basicos``.
     """
     root = Path(path)
     if root.is_file():
@@ -214,7 +208,7 @@ def _extract_status(soup: BeautifulSoup) -> str | None:
     if tag is None:
         header = soup.find('div', id='containerDadosPrincipaisProcesso')
         larger_tag = header.find('span', class_='unj-larger') if header else None
-        tag = larger_tag.parent.find('span', class_='unj-tag') if larger_tag else None
+        tag = larger_tag.parent.find('span', class_='unj-tag') if larger_tag and larger_tag.parent else None
     return tag.get_text(strip=True) if tag else None
 
 
@@ -246,7 +240,7 @@ def _split_incident_header(text: str) -> tuple[str | None, str | None]:
     return (match.group(0) if match else None), (classe or None)
 
 
-def _extract_labeled_value(label_span) -> tuple[str, str] | None:
+def _extract_labeled_value(label_span: Tag) -> tuple[str, str] | None:
     """Resolve one dynamic label and its sibling value."""
     key = _normalize_field_name(label_span.get_text(strip=True))
     if not key:
@@ -295,7 +289,9 @@ def _split_party_cell(cell: Tag) -> tuple[str, list[str]]:
         if not isinstance(node, NavigableString) or isinstance(node, PreformattedString):
             continue
         parent = node.parent
-        is_label_span = parent is not None and parent.name == 'span' and 'mensagemExibindo' in parent.get('class', [])
+        is_label_span = (
+            parent is not None and parent.name == 'span' and 'mensagemExibindo' in parent.get_attribute_list('class')
+        )
         if is_label_span or _BARE_LAWYER_LABEL.fullmatch(node.strip()):
             groups.append([])
         elif node.strip():
@@ -410,12 +406,12 @@ def _extract_misc_petitions(soup: BeautifulSoup, path: str) -> list[dict]:
     petitions = []
     for row in table.find_all('tr'):
         cells = row.find_all('td')
-        if len(cells) == 2:
-            petitions.append({
-                'file_path': path,
-                'data': cells[0].get_text(strip=True),
-                'tipo': cells[1].get_text(strip=True),
-            })
+        if len(cells) != 2:
+            continue
+        data, tipo = (cell.get_text(strip=True) for cell in cells)
+        # Linha sem conteúdo não é petição: o ``<thead>`` do eSAJ traz um separador com duas ``<td>`` vazias.
+        if data or tipo:
+            petitions.append({'file_path': path, 'data': data, 'tipo': tipo})
     return petitions
 
 
@@ -438,8 +434,11 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
 
 def get_cpopg_download_links(request: requests.Response) -> list[str]:
     """Return the download links for the listed processes."""
-    text = request.text
-    bsoup = BeautifulSoup(text, 'html.parser')
+    return links_da_busca(BeautifulSoup(request.text, 'html.parser'))
+
+
+def links_da_busca(bsoup: BeautifulSoup) -> list[str]:
+    """Links de ``show.do`` da busca do cpopg já parseada: os da listagem ou o do processo aberto."""
     lista = listagem_de_processos(bsoup)
     links: list[str] = []
     if lista is None:

@@ -1,17 +1,22 @@
 """Utility functions for normalizing public API parameters across all scrapers."""
+import contextlib
 import difflib
 from collections.abc import Callable, Iterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from numbers import Integral
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
 from ..core.avisos import avisar
-from ..core.base import rotulo_do_metodo_chamado
+from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
+from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
+
+# Os três últimos foram para ``deprecacao``; ficam reexportados (ver ``__all__``) para quem importa daqui.
+from .deprecacao import avisar_alias_deprecado, pop_deprecated_alias, resolve_deprecated_alias, warn_unsupported
 
 # Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
 # loop inside that function.
@@ -70,7 +75,7 @@ def pop_normalize_aliases(kwargs: dict, *, include_canonical: bool = False) -> N
             kwargs.pop(key, None)
 
 
-def normalize_paginas(paginas) -> list | range | None:
+def normalize_paginas(paginas: object) -> list | range | None:
     """Normaliza ``paginas`` para ``None``, ``list`` ou ``range``.
 
     ``None`` (todas as páginas), ``list`` e ``range`` passam direto; um inteiro
@@ -88,7 +93,7 @@ def normalize_paginas(paginas) -> list | range | None:
     return range(1, int(paginas) + 1)
 
 
-def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
+def normalize_pesquisa(pesquisa: str | None = None, **kwargs: Any) -> str:
     """Normalize the search-term parameter.
 
     Canonical name is ``pesquisa``.  ``query`` and ``termo`` are accepted
@@ -102,7 +107,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         TypeError: If no search term is provided at all.
     """
     deprecated_value = None
-    deprecated_name = None
+    deprecated_name = ""
 
     for name in ("query", "termo"):
         if name in kwargs:
@@ -121,10 +126,7 @@ def normalize_pesquisa(pesquisa: str | None = None, **kwargs) -> str:
         )
 
     if deprecated_value is not None:
-        avisar(
-            f"O parâmetro '{deprecated_name}' está deprecado. Use 'pesquisa' em vez disso.",
-            DeprecationWarning,
-        )
+        avisar_alias_deprecado(deprecated_name, "pesquisa")
         return str(deprecated_value)
 
     if pesquisa is not None:
@@ -176,15 +178,12 @@ def _materialize_normalized_dates(
             continue
         name, value = source_values[0]
         if name != canonical:
-            avisar(
-                f"O parâmetro '{name}' está deprecado. Use '{canonical}' em vez disso.",
-                DeprecationWarning,
-            )
+            avisar_alias_deprecado(name, canonical)
         result[canonical] = value
     return result
 
 
-def normalize_datas(**kwargs) -> dict[str, Any]:
+def normalize_datas(**kwargs: Any) -> dict[str, Any]:
     """Normalize date parameters to canonical names.
 
     Canonical names:
@@ -216,108 +215,107 @@ def normalize_datas(**kwargs) -> dict[str, Any]:
     return _materialize_normalized_dates(sources)
 
 
-def to_br_date(date_str):
-    """Convert ``YYYY-MM-DD`` to ``DD/MM/YYYY``. Passthrough for other formats/None.
+_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
 
-    Most Brazilian court search forms (eSAJ, PJe) reject ISO dates silently and
-    fall back to an unfiltered query, so normalize at the scraper boundary.
+
+def to_br_date(date_str: str | None) -> str | None:
+    """A data do usuário em ``DD/MM/AAAA``, por :func:`coerce_brazilian_date`; ``None`` e o ilegível passam intactos.
+
+    Formulários como os do eSAJ e do PJe ignoram a data ISO sem avisar e buscam
+    sem filtro, por isso a conversão fica na fronteira do raspador.
     """
-    if not date_str:
-        return date_str
-    parts = date_str.split("-")
-    if len(parts) == 3 and len(parts[0]) == 4:
-        return f"{parts[2]}/{parts[1]}/{parts[0]}"
-    return date_str
+    return coerce_brazilian_date(date_str, FORMATO_DATA_BR)
 
 
-def to_iso_date(date_str):
-    """Convert ``DD/MM/YYYY`` to ``YYYY-MM-DD``. Passthrough for other formats/None.
-
-    Counterpart to :func:`to_br_date` — used by scrapers whose backends speak
-    JSON/GraphQL and expect ISO-8601 dates (TJBA, some PJe APIs).
-    """
-    if not date_str:
-        return date_str
-    parts = date_str.split("/")
-    if len(parts) == 3 and len(parts[2]) == 4:
-        return f"{parts[2]}-{parts[1]}-{parts[0]}"
-    return date_str
-
-
-# Date input formats accepted by ``coerce_brazilian_date``. Order matters:
-# parsing tries them sequentially, so the most specific patterns come first.
-# The four string formats cover the combinations of separator (``/`` vs ``-``)
-# and component order (DMY vs YMD) commonly seen in Brazilian web forms and
-# REST/GraphQL backends.
+# Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
+# (``/`` vs ``-``) times component order (DMY vs YMD).
 _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
     "%d/%m/%Y",
     "%d-%m-%Y",
     "%Y-%m-%d",
     "%Y/%m/%d",
 )
-_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
+# Os mesmos formatos para a mensagem de data ilegível: ``"%d/%m/%Y"`` -> ``"DD/MM/AAAA"``.
+_FORMATOS_ACEITOS_TEXTO = ", ".join(
+    fmt.replace("%d", "DD").replace("%m", "MM").replace("%Y", "AAAA") for fmt in _ACCEPTED_DATE_FORMATS
+)
+
+
+def ler_data_usuario(value: object) -> date | None:
+    """A data do usuário (os valores de :func:`coerce_brazilian_date`) como ``date``; ``None`` fora deles.
+
+    Lado tolerante; a data lida do portal passa por ``ler_data_br``, que é estrita.
+    """
+    if value is pd.NaT:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        texto = value.strip()
+        for fmt in _ACCEPTED_DATE_FORMATS:
+            with contextlib.suppress(ValueError):
+                return datetime.strptime(texto, fmt).replace(tzinfo=UTC).date()
+    return None
+
+
+_Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
 
 
 def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
-    """Coerce a user-supplied date into the format the backend expects.
+    """Converte a data informada pelo usuário no formato que o backend espera.
 
-    Accepted inputs:
+    Entradas aceitas:
 
-    * ``None`` / ``""`` → returned unchanged (open-ended searches).
-    * ``datetime.date`` / ``datetime.datetime`` → emitted via
-      :func:`datetime.strftime` using ``backend_format``.
-    * ``str`` matching one of :data:`_ACCEPTED_DATE_FORMATS`
-      (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``) →
-      parsed and re-emitted in ``backend_format``.
-    * Anything else (unparseable string, unsupported type) → returned
-      unchanged. :func:`validate_intervalo_datas` is the single point of
-      truth for "is this date valid?", so we hand the value through and
-      let it raise with a precise ``strptime`` error message.
-
-    The function never raises: passthrough is intentional so the validation
-    error happens once, downstream, with the canonical ``backend_format``
-    in the message.
+    * ``None`` / ``""`` → devolvidos intactos. ``None`` é a busca sem limite;
+      ``""`` como limite de data é recusado por :func:`converter_intervalo_usuario`.
+    * ``datetime.date`` / ``datetime.datetime`` → saem por ``strftime`` em ``backend_format``.
+    * ``str`` num dos formatos de :data:`_ACCEPTED_DATE_FORMATS` (``DD/MM/AAAA``,
+      ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``), com ou sem espaço nas
+      pontas → lida e reescrita em ``backend_format``.
+    * Qualquer outra coisa (texto ilegível, tipo inesperado) → devolvida intacta,
+      sem erro: :func:`validate_intervalo_datas` levanta uma vez, depois, com
+      ``backend_format`` na mensagem.
 
     Args:
-        value: Date as ``str``, :class:`datetime.date`, :class:`datetime.datetime`,
-            or ``None``.
-        backend_format: ``strptime``/``strftime`` format the backend expects
-            (e.g. ``"%d/%m/%Y"`` for eSAJ, ``"%Y-%m-%d"`` for ISO backends).
+        value: Data como ``str``, :class:`datetime.date`, :class:`datetime.datetime` ou ``None``.
+        backend_format: Formato ``strftime`` do backend (``"%d/%m/%Y"`` no eSAJ,
+            ``"%Y-%m-%d"`` nos backends ISO).
 
     Returns:
-        ``None``, an empty string, a ``str`` in ``backend_format`` or the unchanged input.
+        ``None``, ``""``, ``str`` em ``backend_format`` ou a entrada intacta.
 
-    See also:
-        :func:`apply_input_pipeline_search` — applies this coercion to the
-        four canonical date fields before pydantic validation.
+    See Also:
+        :func:`apply_input_pipeline_search`, que aplica esta conversão aos quatro
+        campos de data canônicos antes da validação do pydantic.
     """
-    if value is None or value == "":
-        return value
-    if isinstance(value, datetime):
-        return value.strftime(backend_format)
-    if isinstance(value, date):
-        return value.strftime(backend_format)
-    if isinstance(value, str):
-        for fmt in _ACCEPTED_DATE_FORMATS:
-            try:
-                parsed = datetime.strptime(value, fmt)
-            except ValueError:
-                continue
-            return parsed.strftime(backend_format)
-        return value
-    return value
+    lida = ler_data_usuario(value)
+    return lida.strftime(backend_format) if lida else value
+
+
+def _ler_limite(valor: object, formato: str, nome: str) -> datetime | None:
+    """O limite ``nome`` lido em ``formato``; ``None`` quando não informado."""
+    if valor is None:
+        return None
+    # TypeError tambem cai aqui: coerce_brazilian_date devolve intacto o tipo
+    # nao suportado (ex.: int), e o strptime levanta TypeError.
+    try:
+        return datetime.strptime(cast(str, valor), formato).replace(tzinfo=UTC)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"'{nome}' inválida: {valor!r}. Formato esperado: {formato}.") from exc
 
 
 def validate_intervalo_datas(
-    data_inicio,
-    data_fim,
+    data_inicio: object,
+    data_fim: object,
     *,
     max_dias: int | None = 366,
     max_anos: int | None = None,
-    formato="%d/%m/%Y",
-    rotulo="data",
-    origem="O eSAJ",
-):
+    formato: str = "%d/%m/%Y",
+    rotulo: str = "data",
+    origem: str = "O eSAJ",
+) -> None:
     """Validate a date interval before firing an HTTP request.
 
     Several tribunal search endpoints reject date ranges wider than a
@@ -329,8 +327,8 @@ def validate_intervalo_datas(
 
     Args:
         data_inicio: Start date as a string (``DD/MM/YYYY`` by default) or
-            ``None``. ``None`` skips validation — single-bound searches are
-            left to the server.
+            ``None``. O limite informado sozinho também tem o formato
+            conferido; a ordem e a janela só valem com os dois.
         data_fim: End date as a string or ``None``.
         max_dias: Maximum allowed interval in days (default: 366 to admit a
             full calendar year even across a leap day). ``None`` disables the
@@ -347,28 +345,14 @@ def validate_intervalo_datas(
             ``"O TJRS"``). Appears as ``"{origem} aceita no máximo N dias..."``.
 
     Raises:
-        ValueError: If either string does not match ``formato``, if
-            ``data_inicio > data_fim``, or if the interval exceeds
-            ``max_dias``.
+        ValueError: Se um limite informado, mesmo sozinho, não casa com
+            ``formato``, se ``data_inicio > data_fim`` ou se o intervalo
+            passa de ``max_dias``.
     """
-    if data_inicio is None or data_fim is None:
+    dt_inicio = _ler_limite(data_inicio, formato, f"{rotulo}_inicio")
+    dt_fim = _ler_limite(data_fim, formato, f"{rotulo}_fim")
+    if dt_inicio is None or dt_fim is None:
         return
-
-    # TypeError tambem cai aqui: coerce_brazilian_date faz passthrough de
-    # tipos nao-suportados (ex.: int) e o strptime levanta TypeError em vez
-    # de ValueError. Mensagem amigavel unica vale para ambos.
-    try:
-        dt_inicio = datetime.strptime(data_inicio, formato)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(
-            f"'{rotulo}_inicio' inválida: {data_inicio!r}. Formato esperado: {formato}."
-        ) from exc
-    try:
-        dt_fim = datetime.strptime(data_fim, formato)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(
-            f"'{rotulo}_fim' inválida: {data_fim!r}. Formato esperado: {formato}."
-        ) from exc
 
     if dt_inicio > dt_fim:
         raise ValueError(
@@ -396,12 +380,45 @@ def validate_intervalo_datas(
         )
 
 
+def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> tuple[date | None, date | None]:
+    """Converte ``{rotulo}_inicio``/``_fim`` de ``datas`` para ``formato`` e confere cada limite informado.
+
+    O caminho único da data do usuário: lida por :func:`ler_data_usuario` e
+    conferida por :func:`validate_intervalo_datas`, sem teto de janela. Muta
+    ``datas``; chave ausente continua ausente e o limite aberto não é completado.
+
+    Returns:
+        Os limites ``(inicio, fim)`` lidos, como ``date`` (``None`` no limite
+        aberto), para o raspador que divide o intervalo sem reler o texto.
+
+    Raises:
+        ValueError: Limite ilegível (``""`` também), mesmo sozinho, com os
+            formatos aceitos na mensagem, ou início depois do fim.
+    """
+    inicio, fim = f"{rotulo}_inicio", f"{rotulo}_fim"
+    lidas: dict[str, date | None] = {inicio: None, fim: None}
+    for chave in lidas:
+        valor = datas.get(chave)
+        if valor is None:
+            continue
+        lida = ler_data_usuario(valor)
+        if lida is None:
+            raise ValueError(
+                f"'{chave}' inválida: {valor!r}. Formato esperado: {_FORMATOS_ACEITOS_TEXTO} ou datetime.date."
+            )
+        lidas[chave] = lida
+        datas[chave] = lida.strftime(formato)
+    validate_intervalo_datas(datas.get(inicio), datas.get(fim), max_dias=None, formato=formato, rotulo=rotulo)
+    return lidas[inicio], lidas[fim]
+
+
 # Data-zero pragmática para o judiciário brasileiro digital: anterior à
 # informatização da maioria dos backends. Usada como ``data_*_inicio`` quando
 # o usuário informa apenas ``data_*_fim`` — em vez de amputar a janela, o
 # auto-chunk divide o intervalo e baixa tudo. Definida em BR; convertida para
-# o formato do backend pelo ``fill_open_ended_dates``.
-OPEN_ENDED_DATE_FLOOR = "01/01/1990"
+# o formato do backend pelo ``fill_open_ended_dates``. Em ``date``, piso da divisão por data (TJMT, TJPB, TJRO).
+OPEN_ENDED_DATE_FLOOR_DATE = date(1990, 1, 1)
+OPEN_ENDED_DATE_FLOOR = OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")
 
 
 def fill_open_ended_dates(
@@ -438,7 +455,7 @@ def fill_open_ended_dates(
 
     if val_inicio is None and val_fim is not None:
         # Floor pragmático: 01/01/1990 no formato canônico do backend.
-        floor = datetime.strptime(OPEN_ENDED_DATE_FLOOR, "%d/%m/%Y").strftime(formato)
+        floor = OPEN_ENDED_DATE_FLOOR_DATE.strftime(formato)
         datas[key_inicio] = floor
         avisar(
             f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "
@@ -446,7 +463,7 @@ def fill_open_ended_dates(
             UserWarning,
         )
     elif val_fim is None and val_inicio is not None:
-        hoje = date.today().strftime(formato)
+        hoje = datetime.now().astimezone().strftime(formato)
         datas[key_fim] = hoje
         avisar(
             f"'{key_fim}' não foi informada -- assumindo {hoje!r} (data atual). "
@@ -495,19 +512,8 @@ def iter_date_windows(
         yield (data_inicio, data_fim)
         return
 
-    try:
-        dt_inicio = datetime.strptime(data_inicio, formato)
-    except ValueError as exc:
-        raise ValueError(
-            f"data_inicio inválida: {data_inicio!r}. Formato esperado: {formato}."
-        ) from exc
-    try:
-        dt_fim = datetime.strptime(data_fim, formato)
-    except ValueError as exc:
-        raise ValueError(
-            f"data_fim inválida: {data_fim!r}. Formato esperado: {formato}."
-        ) from exc
-
+    dt_inicio = cast(datetime, _ler_limite(data_inicio, formato, "data_inicio"))
+    dt_fim = cast(datetime, _ler_limite(data_fim, formato, "data_fim"))
     if dt_inicio > dt_fim:
         raise ValueError(
             f"data_inicio ({data_inicio}) é posterior a data_fim ({data_fim})."
@@ -535,31 +541,30 @@ def run_chunked_search(
     dedup_key: str,
     max_dias: int = 366,
     max_anos: int | None = None,
-    paginas=None,
+    paginas: object = None,
     rotulo: str = "data_julgamento",
     origem: str = "O servidor",
     formato: str = "%d/%m/%Y",
 ) -> pd.DataFrame:
     """Drive a search method across date windows and return a deduped DataFrame.
 
-    Single-window case (interval ≤ ``max_dias`` or open-ended): forwards to
-    ``fetch_window`` once and returns its result unchanged. No dedup, no
-    warning — auto-chunking is invisible when not needed.
+    Single-window case (interval ≤ ``max_dias`` or open-ended): forwards to ``fetch_window`` once and
+    returns its result unchanged. No dedup, no warning — auto-chunking is invisible when not needed.
 
     Multi-window case:
         * Rejects ``paginas != None`` (semantic ambiguity — see issue #130).
         * Calls ``fetch_window(win_inicio, win_fim)`` for each window.
         * Captura :class:`Exception` por janela (KeyboardInterrupt/SystemExit propagam) e segue.
-        * Concatena e deduplica por ``dedup_key`` se a coluna existir (``monocratica`` pode omiti-la).
+        * Junta as janelas com linhas (``juntar_tabelas``) e deduplica por ``dedup_key``, se houver a coluna.
         * Se alguma janela falhou, levanta :class:`ColetaParcialError` com esse resultado parcial;
           a janela que já levantou ``ColetaParcialError`` entra nele com o seu ``.resultado``.
 
     Args:
         fetch_window: Callable accepting ``(data_inicio, data_fim)`` strings
             (same format as the inputs) and returning a ``pd.DataFrame``.
-        data_inicio, data_fim: Search interval in ``DD/MM/YYYY`` (or whatever
-            ``formato`` is configured to). Either may be ``None`` — search is
-            then forwarded to the server with no chunking.
+        data_inicio: Start of the interval in ``DD/MM/YYYY`` (or ``formato``).
+            Either bound ``None`` forwards the search with no chunking.
+        data_fim: End of the interval, in the same format.
         dedup_key: Column used to deduplicate concatenated results.
         max_dias: Window cap, in days.
         max_anos: Teto da janela em anos de calendário; substitui ``max_dias`` (ver :func:`iter_date_windows`).
@@ -618,7 +623,7 @@ def run_chunked_search(
             if isinstance(exc, ColetaParcialError):
                 frames.append(exc.resultado)
 
-    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=[dedup_key])
+    df = juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key]))
     if dedup_key in df.columns:
         df = df.drop_duplicates(subset=[dedup_key], keep="first").reset_index(drop=True)
     if falhas:
@@ -631,36 +636,6 @@ def run_chunked_search(
             falhas=falhas,
         ) from falhas[0][2]
     return df
-
-
-def warn_unsupported(param_name, tribunal):
-    """Emit a ``UserWarning`` for an unsupported parameter.
-
-    Args:
-        param_name: Name of the parameter.
-        tribunal: Tribunal identifier (e.g. ``"TJDFT"``).
-    """
-    avisar(
-        f"O parâmetro '{param_name}' não é suportado pelo {tribunal} e será ignorado.",
-        UserWarning,
-    )
-
-
-def pop_deprecated_alias(kwargs: dict, old: str, new: str):
-    """Pop ``old`` from ``kwargs``, emit ``DeprecationWarning``, return the value.
-
-    Returns ``None`` when the alias is absent. Used by scraper clients to
-    accept legacy parameter names for one release cycle after a canonical
-    rename (refs #93 output/input name unification).
-    """
-    if old not in kwargs:
-        return None
-    value = kwargs.pop(old)
-    avisar(
-        f"O parâmetro '{old}' está deprecado. Use '{new}' em vez disso.",
-        DeprecationWarning,
-    )
-    return value
 
 
 def raise_on_extra_kwargs(
@@ -708,9 +683,7 @@ def raise_on_extra_kwargs(
                 parts.append(f"'{name}' (você quis dizer '{close[0]}'?)")
             else:
                 parts.append(repr(name))
-        raise TypeError(
-            f"{method} got unexpected keyword argument(s): {', '.join(parts)}"
-        ) from exc
+        raise TypeError(mensagem_de_kwargs_inesperados(method, parts)) from exc
 
 
 def _reinject_nominal_dates(
@@ -730,10 +703,10 @@ def _reinject_nominal_dates(
 
 
 def _validate_pipeline_schema(
-    schema_cls: type[BaseModel],
+    schema_cls: type[_Modelo],
     method_name: str,
     sources: tuple[dict[str, Any], ...],
-) -> BaseModel:
+) -> _Modelo:
     """Merge unique pipeline sources, instantiate, and translate unknown fields."""
     values: dict[str, Any] = {}
     for source in sources:
@@ -748,30 +721,31 @@ def _validate_pipeline_schema(
         values.update(source)
 
     try:
-        return schema_cls(**values)
+        modelo: _Modelo = schema_cls(**values)
     except ValidationError as exc:
         raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(method_name), schema_cls=schema_cls)
         raise
+    return modelo
 
 
 def apply_input_pipeline_search(
-    schema_cls: type[BaseModel],
+    schema_cls: type[_Modelo],
     method_name: str,
     *,
     pesquisa: str | None,
-    paginas,
+    paginas: object,
     kwargs: dict,
-    data_julgamento_inicio=None,
-    data_julgamento_fim=None,
-    data_publicacao_inicio=None,
-    data_publicacao_fim=None,
+    data_julgamento_inicio: object = None,
+    data_julgamento_fim: object = None,
+    data_publicacao_inicio: object = None,
+    data_publicacao_fim: object = None,
     max_dias: int | None = None,
     max_anos: int | None = None,
     origem_mensagem: str | None = None,
     consume_pesquisa_aliases: bool = False,
     nullable_pesquisa: bool = False,
-    **canonical_filters,
-) -> BaseModel:
+    **canonical_filters: Any,
+) -> _Modelo:
     """Run the canonical input-validation pipeline for search endpoints (cjsg/cjpg).
 
     Order:
@@ -797,13 +771,14 @@ def apply_input_pipeline_search(
     5. :func:`pop_normalize_aliases` — strip from ``kwargs`` everything already
        consumed (search aliases, date aliases, canonical date keys), so the
        same value isn't propagated twice into the schema.
-    6. **Coerce date inputs** via :func:`coerce_brazilian_date` (refs #173).
-       The four canonical dates are coerced into the backend's expected format
-       (``BACKEND_DATE_FORMAT``) before validation. Accepts ``DD/MM/AAAA``,
-       ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, :class:`datetime.date`
-       and :class:`datetime.datetime`.
-    7. :func:`validate_intervalo_datas` for julgamento *and* publicação. Format
-       and ``inicio <= fim`` are always validated; the cap only with ``max_dias``/``max_anos``.
+    6. **Conversão das datas** por :func:`converter_intervalo_usuario` (refs #173),
+       em cada par que o schema declara: vão para o ``BACKEND_DATE_FORMAT`` e
+       cada limite informado é conferido antes de completar o limite aberto.
+       Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
+       :class:`datetime.date` e :class:`datetime.datetime`.
+    7. :func:`validate_intervalo_datas` de julgamento e de publicação, quando o
+       schema declara o par: formato e ``inicio <= fim`` sempre; o teto só com
+       ``max_dias``/``max_anos``.
     8. ``schema_cls(pesquisa, paginas, **datas, **canonical_filters, **kwargs)``
        — pydantic validation with ``extra="forbid"``.
     9. :func:`raise_on_extra_kwargs` translates ``extra_forbidden`` errors into
@@ -825,7 +800,7 @@ def apply_input_pipeline_search(
     rules, instead of forwarding it to the schema via ``**canonical_filters``.
 
     The date format used by :func:`validate_intervalo_datas` (and by
-    :func:`coerce_brazilian_date`) is read from the schema's
+    :func:`converter_intervalo_usuario`) is read from the schema's
     ``BACKEND_DATE_FORMAT`` :class:`ClassVar`, defaulting to ``"%d/%m/%Y"``
     (eSAJ). Tribunals whose backend speaks ISO declare
     ``BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"`` in their schema. This
@@ -845,13 +820,16 @@ def apply_input_pipeline_search(
         kwargs: The caller's local ``kwargs`` dict. Mutated in place: nominal
             dates are merged in, consumed aliases are popped, and what remains
             is forwarded to the schema.
-        data_julgamento_inicio, data_julgamento_fim, data_publicacao_inicio, data_publicacao_fim: Nominal date arguments
-            from the public method signature. Each accepts ``str`` in any of
-            the four supported formats (``DD/MM/AAAA``, ``DD-MM-AAAA``,
-            ``AAAA-MM-DD``, ``AAAA/MM/DD``), :class:`datetime.date`,
-            :class:`datetime.datetime`, or ``None``. Non-``None`` values are
-            merged into ``kwargs`` before normalization; a key present both
-            here and in ``kwargs`` raises :class:`ValueError` (collision).
+        data_julgamento_inicio: Nominal date argument from the public method
+            signature. Accepts ``str`` in any of the four supported formats
+            (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``),
+            :class:`datetime.date`, :class:`datetime.datetime`, or ``None``.
+            A non-``None`` value is merged into ``kwargs`` before
+            normalization; a key present both here and in ``kwargs`` raises
+            :class:`ValueError` (collision).
+        data_julgamento_fim: Como ``data_julgamento_inicio``.
+        data_publicacao_inicio: Como ``data_julgamento_inicio``.
+        data_publicacao_fim: Como ``data_julgamento_inicio``.
         max_dias: Window cap for date intervals, in days. ``None`` (default) disables the cap —
             used by tribunals whose backend has no documented limit (refs #128).
         max_anos: Teto em anos de calendário, repassado a :func:`validate_intervalo_datas` (eSAJ: ``1``).
@@ -915,44 +893,26 @@ def apply_input_pipeline_search(
 
     origem_resolvida = origem_mensagem if origem_mensagem is not None else "O backend"
     date_format = getattr(schema_cls, "BACKEND_DATE_FORMAT", "%d/%m/%Y")
-    for key in DATE_CANONICAL:
-        datas[key] = coerce_brazilian_date(datas[key], date_format)
-
-    # Auto-fill datas parciais antes da validação. Idempotente: para
-    # tribunais que passam por ``run_auto_chunk`` (família eSAJ + TJSP cjpg),
-    # o auto-chunk já preencheu antes do sniff e este é noop. Para os
-    # demais (TJES cjpg, TJTO cjpg, vários cjsg), este é o único ponto
-    # de auto-fill — e cobre ``data_publicacao``, que o auto-chunk não
-    # sniffa.
-    #
-    # Só dispara para schemas que declaram os campos correspondentes:
-    # schemas sem ``DataJulgamentoMixin`` (ou ``DataPublicacaoMixin``)
-    # rejeitarão a chave como ``extra_forbidden`` adiante; emitir warning
-    # antes desse erro seria ruído. Pre-checagem via ``model_fields``.
+    # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
+    # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
+    # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto
+    # e confere a janela. O preenchimento é idempotente: na família eSAJ e no cjpg do TJSP,
+    # ``run_auto_chunk`` já completou o par de julgamento antes.
     schema_field_names = set(schema_cls.model_fields.keys())
-    if {"data_julgamento_inicio", "data_julgamento_fim"}.issubset(schema_field_names):
-        fill_open_ended_dates(datas, formato=date_format, rotulo="data_julgamento")
-    if {"data_publicacao_inicio", "data_publicacao_fim"}.issubset(schema_field_names):
-        fill_open_ended_dates(datas, formato=date_format, rotulo="data_publicacao")
-
-    validate_intervalo_datas(
-        datas["data_julgamento_inicio"],
-        datas["data_julgamento_fim"],
-        rotulo="data_julgamento",
-        max_dias=max_dias,
-        max_anos=max_anos,
-        origem=origem_resolvida,
-        formato=date_format,
-    )
-    validate_intervalo_datas(
-        datas["data_publicacao_inicio"],
-        datas["data_publicacao_fim"],
-        rotulo="data_publicacao",
-        max_dias=max_dias,
-        max_anos=max_anos,
-        origem=origem_resolvida,
-        formato=date_format,
-    )
+    for rotulo in ("data_julgamento", "data_publicacao"):
+        if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
+            continue
+        converter_intervalo_usuario(datas, rotulo, date_format)
+        fill_open_ended_dates(datas, formato=date_format, rotulo=rotulo)
+        validate_intervalo_datas(
+            datas[f"{rotulo}_inicio"],
+            datas[f"{rotulo}_fim"],
+            rotulo=rotulo,
+            max_dias=max_dias,
+            max_anos=max_anos,
+            origem=origem_resolvida,
+            formato=date_format,
+        )
 
     schema_sources = (
         {"pesquisa": pesquisa, "paginas": paginas_norm},
@@ -963,38 +923,11 @@ def apply_input_pipeline_search(
     return _validate_pipeline_schema(schema_cls, method_name, schema_sources)
 
 
-def resolve_deprecated_alias(
-    kwargs: dict,
-    old: str,
-    new: str,
-    current_value,
-    *,
-    sentinel=None,  # pylint: disable=redefined-builtin
-):
-    """Pop ``old`` alias from ``kwargs`` and merge with ``current_value``.
-
-    Centraliza o padrao repetido em cada raspador que deprecou um
-    parametro (refs #93): ``pop_deprecated_alias`` + checagem de colisao
-    + reatribuicao.
-
-    - Alias ausente em ``kwargs``: retorna ``current_value`` inalterado.
-    - Alias presente e ``current_value == sentinel`` (canonico nao
-      setado pelo usuario): emite ``DeprecationWarning`` e retorna o
-      valor do alias.
-    - Ambos setados: levanta ``ValueError`` explicando a colisao **sem
-      emitir o ``DeprecationWarning``** — o uso esta errado (conflito), nao
-      e o caso de uso "alias funcionando ainda" que o warning sinaliza.
-
-    ``sentinel`` descreve o "nao setado" do parametro canonico:
-    ``None`` para ``X | None``, ``""`` para ``str = ""``. Kw-only
-    pra forcar o autor a pensar sobre o default do seu metodo.
-    """
-    if old not in kwargs:
-        return current_value
-    if current_value != sentinel:
-        kwargs.pop(old)
-        raise ValueError(
-            f"Não é possível passar '{new}' e '{old}' ao mesmo tempo. "
-            f"Use apenas '{new}'."
-        )
-    return pop_deprecated_alias(kwargs, old, new)
+__all__ = [
+    "DATE_ALIASES", "DATE_ALIAS_TO_CANONICAL", "DATE_CANONICAL", "OPEN_ENDED_DATE_FLOOR",
+    "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
+    "converter_intervalo_usuario", "fill_open_ended_dates", "iter_date_windows", "ler_data_usuario",
+    "normalize_datas", "normalize_paginas", "normalize_pesquisa", "pop_deprecated_alias", "pop_normalize_aliases",
+    "raise_on_extra_kwargs", "resolve_deprecated_alias", "run_chunked_search", "to_br_date",
+    "validate_intervalo_datas", "warn_unsupported",
+]

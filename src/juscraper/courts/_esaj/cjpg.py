@@ -8,13 +8,14 @@ de cada tribunal: o de 120 caracteres é do TJSP.
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, overload
 
+import numpy as np
 import pandas as pd
-from pydantic import BaseModel
 
 from ...core.avisos import avisar
-from ...utils.params import apply_input_pipeline_search, pop_deprecated_alias, validate_intervalo_datas
+from ...utils.deprecacao import pop_deprecated_alias
+from ...utils.params import apply_input_pipeline_search, validate_intervalo_datas
 from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
@@ -61,7 +62,7 @@ def _pop_cjpg_plural_aliases(kwargs: dict) -> None:
 class EsajCjpgScraper(EsajSentencaScraper):
     """Base eSAJ com ``cjpg`` e o PDF da sentença de cada linha dele (``baixar_sentenca``)."""
 
-    INPUT_CJPG: type[BaseModel] = InputCJPGEsaj
+    INPUT_CJPG: type[InputCJPGEsaj] = InputCJPGEsaj
 
     # Alem das arvores de cjsg herdadas de EsajSearchScraper, as de 1o grau
     # (cjpg). Os stems do cjpg sao no SINGULAR (``classeTreeSelect`` etc.),
@@ -76,21 +77,26 @@ class EsajCjpgScraper(EsajSentencaScraper):
     }
 
     def listar_varas(self, *, grau: str = "1") -> pd.DataFrame:
-        """Lista as varas de primeiro grau disponiveis para filtrar (cjpg).
+        """Lista as varas de primeiro grau disponíveis para filtrar (cjpg).
 
-        Baixa a arvore de varas do eSAJ para descobrir os IDs aceitos pelo
-        filtro ``vara`` de :meth:`cjpg`. A arvore agrupa as varas por
-        comarca/foro, entao ``id_pai``/``caminho`` carregam essa hierarquia.
+        Baixa a árvore de varas do eSAJ para descobrir os IDs aceitos pelo
+        filtro ``vara`` de :meth:`cjpg`. A árvore agrupa as varas por
+        comarca/foro, então ``id_pai``/``caminho`` carregam essa hierarquia.
 
         Args:
-            grau: ``"1"`` (primeiro grau / cjpg). Unico valor aceito.
+            grau: ``"1"`` (primeiro grau / cjpg). Único valor aceito.
 
         Raises:
-            ValueError: Quando ``grau`` nao esta disponivel.
+            ValueError: Quando ``grau`` não está disponível.
 
         Returns:
-            Arvore de varas (colunas ``id``, ``nome``,
+            Árvore de varas (colunas ``id``, ``nome``,
                 ``id_pai``, ``nivel``, ``selecionavel``, ``caminho``).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
+            >>> varas = tjsp.listar_varas()
         """
         return self._listar_arvore(f"varas_{grau}")
 
@@ -101,91 +107,128 @@ class EsajCjpgScraper(EsajSentencaScraper):
     # (``cjpg_download.py`` + ``cjpg_parse.py``) entram em
     # ``_run_search`` como hooks resolvidos por nome.
 
+    # Mesmas overloads de ``EsajSearchScraper.cjsg``, pelo ``count_only``.
+    @overload
     def cjpg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> int: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[False],
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: bool,
+        **kwargs: Any,
+    ) -> pd.DataFrame | int: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    def cjpg(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
-        """Pesquisa jurisprudencia de primeiro grau do tribunal (CJPG).
+        """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretorio temporario antes de retornar. Diferente do CJSG, aqui
-        ``pesquisa`` aceita string vazia — o usuario pode buscar so por
-        filtros (ex.: todas as decisoes de uma vara especifica num
+        o diretório temporário antes de retornar. Diferente do CJSG, aqui
+        ``pesquisa`` aceita string vazia — o usuário pode buscar só por
+        filtros (ex.: todas as decisões de uma vara especifica num
         intervalo de datas).
 
         Args:
-            pesquisa (str): Termo livre buscado na decisao. Default
+            pesquisa: Termo livre buscado na decisão. Default
                 ``""`` (sem termo). No TJSP, limite de 120 caracteres
                 (raises ``QueryTooLongError``).
-            paginas (int | list | range | None): Paginas 1-based;
+            paginas: Páginas 1-based;
                 ``None`` baixa todas. Default ``None``.
             **kwargs: Filtros aceitos por :class:`InputCJPGEsaj` (todos
                 opcionais; ``None`` = sem filtro):
 
-                * ``classe`` (int | str | list[int | str]): ID(s) internos
+                * ``classe`` (int | str | list[int | str] | None): ID(s) internos
                   de classe processual. Backend:
                   ``classeTreeSelection.values`` (CSV).
-                * ``assunto`` (int | str | list[int | str]): ID(s) internos
+                * ``assunto`` (int | str | list[int | str] | None): ID(s) internos
                   de assunto. Backend: ``assuntoTreeSelection.values``
                   (CSV).
-                * ``vara`` (int | str | list[int | str]): ID(s) internos de
-                  vara, no formato em arvore do eSAJ (ex.: ``"1-1-1"``).
+                * ``vara`` (int | str | list[int | str] | None): ID(s) internos de
+                  vara, no formato em árvore do eSAJ (ex.: ``"1-1-1"``).
                   Backend: ``varasTreeSelection.values`` (CSV).
-                * ``id_processo`` (str): Numero CNJ formatado para
-                  filtrar uma instancia especifica. Normalizado via
+                * ``id_processo`` (str | None): Número CNJ formatado para
+                  filtrar uma instância especifica. Normalizado via
                   :func:`clean_cnj` antes do envio.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | datetime): Intervalo de julgamento.
+                  (str | date | None): Intervalo de julgamento.
                   Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
                   ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``auto_chunk`` (bool): Default ``True``. Quando o
                   intervalo ``data_julgamento_*`` excede 1 ano,
                   divide internamente em janelas, baixa cada uma e
-                  concatena com dedup por ``id_processo``. Veja a secao
+                  concatena com dedup por ``id_processo``. Veja a seção
                   "Auto-chunking" abaixo.
                 * ``count_only`` (bool): Default ``False``. Se ``True``,
-                  faz so o GET inicial, extrai o total de resultados via
+                  faz só o GET inicial, extrai o total de resultados via
                   ``cjpg_n_results`` e retorna ``int`` em vez de
-                  ``pd.DataFrame``. Util pra estimar wall-clock antes de
+                  ``pd.DataFrame``. Útil pra estimar wall-clock antes de
                   coleta longa (issue #92). Com ``auto_chunk=True`` +
                   janela > 1 ano, itera janelas disjuntas e soma —
                   soma bruta (sem dedup por ``id_processo``). ``paginas``
                   e ignorado (emite ``UserWarning``).
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do
-        pydantic):
-
+        Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
             * ``classes`` -> ``classe``
             * ``assuntos`` -> ``assunto``
             * ``varas`` -> ``vara``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado (via
+            TypeError: Quando um kwarg desconhecido é passado (via
                 :func:`raise_on_extra_kwargs`).
-            ValidationError: Quando um filtro tem formato invalido.
+            ValidationError: Quando um filtro tem formato inválido.
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
             ValueError: Quando ``classe`` e ``classes`` (ou par equivalente)
-                sao passados simultaneamente.
-            ColetaParcialError: Quando parte das paginas baixadas nao pode
-                ser lida; ``.resultado`` traz as paginas lidas. Ver
+                são passados simultaneamente.
+            ColetaParcialError: Quando parte das páginas baixadas não pode
+                ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
                 :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_manager`.
 
         Returns:
             Resultados parseados (colunas conforme
                 :class:`OutputCJPGEsaj` — ``id_processo``, ``cd_processo`` e
                 campos extras emitidos pelo parser via ``extra='allow'`` —
-                ``classe``, ``assunto``, ``magistrado``, ``comarca``,
+                ``classe``, ``assunto``, ``relator``, ``comarca``,
                 ``foro``, ``vara``, ``data_disponibilizacao``, ``decisao``);
                 ``int`` com o total de resultados quando ``count_only=True``.
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
             >>> # Busca textual + filtro de vara:
             >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3),
             ...                vara="1-1-1")
@@ -203,7 +246,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         Auto-chunking (issue #130):
             Se ``auto_chunk=True`` (default herdado de
             :class:`~juscraper.schemas.AutoChunkMixin`) e o intervalo
-            ``data_julgamento_*`` exceder 1 ano, a busca e dividida em
+            ``data_julgamento_*`` exceder 1 ano, a busca é dividida em
             janelas internas, baixadas e concatenadas com dedup por
             ``id_processo``. Janela que falha levanta
             :class:`~juscraper.core.exceptions.ColetaParcialError`, com as
@@ -228,13 +271,13 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def _cjpg_count_only(
         self,
         pesquisa: str,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         **kwargs: Any,
     ) -> int:
         """Probe leve para ``cjpg(count_only=True)`` — refs #92.
 
         Faz o GET inicial por janela, extrai ``n_results`` via
-        :func:`cjpg_n_results` e retorna a soma. ``paginas`` e ignorado.
+        :func:`cjpg_n_results` e retorna a soma. ``paginas`` é ignorado.
 
         Multi-janela: se o intervalo ``data_julgamento_*`` excede 1 ano
         e ``auto_chunk=True``, itera janelas disjuntas via
@@ -287,7 +330,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 data_inicio=win_i,
                 data_fim=win_f,
             )
-            return cjpg_n_results(r0.content)
+            return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
         if not auto_chunk or di is None or df_ is None:
             return _probe(di, df_)
@@ -297,41 +340,42 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def cjpg_download(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         diretorio: str | None = None,
         **kwargs: Any,
     ) -> str:
-        """Baixa as paginas HTML brutas do CJPG (sem parsear).
+        """Baixa as páginas HTML brutas do CJPG (sem parsear).
 
-        Delega a normalizacao de ``pesquisa`` ao pipeline (via
+        Delega a normalização de ``pesquisa`` ao pipeline (via
         ``consume_pesquisa_aliases=True`` + ``nullable_pesquisa=True`` —
         CJPG admite busca aberta com ``pesquisa=""``). Roda o hook
-        ``_validate_pesquisa`` sobre o valor ja resolvido (apos
+        ``_validate_pesquisa`` sobre o valor já resolvido (após
         consumir ``query``/``termo``), para que o ``QueryTooLongError`` do
-        TJSP propague mesmo quando o alias trouxe a string longa. Aceita os
-        mesmos filtros de :meth:`cjpg`; veja la a lista completa.
+        TJSP propague mesmo quando o alias trouxe a string longa.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa.
 
         Args:
-            pesquisa (str): Termo livre. Default ``""``. No TJSP, limite
+            pesquisa: Termo livre. Default ``""``. No TJSP, limite
                 de 120 chars.
-            paginas (int | list | range | None): Paginas 1-based;
+            paginas: Páginas 1-based;
                 ``None`` baixa todas. Default ``None``.
-            diretorio (str | None): Sobrescreve :attr:`download_path`
-                para esta unica chamada. Default ``None``.
+            diretorio: Sobrescreve :attr:`download_path`
+                para esta única chamada. Default ``None``.
             **kwargs: Mesmos filtros aceitos por :meth:`cjpg` (validados
                 por :class:`InputCJPGEsaj`).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             QueryTooLongError: No TJSP, quando ``pesquisa`` (ou alias
                 resolvido) excede 120 chars.
-            ValueError: Quando o usuario passa um alias deprecado e o nome
-                canonico simultaneamente (ex.: ``classe`` e ``classes``;
+            ValueError: Quando o usuário passa um alias deprecado e o nome
+                canônico simultaneamente (ex.: ``classe`` e ``classes``;
                 refs #232).
 
         Returns:
-            Caminho do diretorio onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos.
         """
         # Aliases plurais ja foram popados em ``cjpg()``; chamada direta a
         # ``cjpg_download()`` precisa fazer a pop tambem. ``_pop_cjpg_plural_aliases``
@@ -367,15 +411,23 @@ class EsajCjpgScraper(EsajSentencaScraper):
             id_processo=inp.id_processo,
             data_inicio=inp.data_julgamento_inicio,
             data_fim=inp.data_julgamento_fim,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             tribunal=self.tribunal_name,
         )
         return path
 
     def cjpg_parse(self, path: str) -> pd.DataFrame:
-        """Parse downloaded CJPG HTML files into a DataFrame.
+        """Lê os arquivos HTML baixados por :meth:`cjpg_download`.
 
-        Pagina que falha num diretorio levanta ``ColetaParcialError``, com as
-        demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
+        Página que falha num diretório levanta ``ColetaParcialError``, com o
+        DataFrame das demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
+
+        Args:
+            path: Arquivo HTML ou diretório com os arquivos baixados,
+                percorrido de forma recursiva.
+
+        Returns:
+            Uma linha por processo; vazio quando o diretório não tem arquivo
+                HTML ou nenhuma página traz resultados.
         """
         return cjpg_parse_manager(path)

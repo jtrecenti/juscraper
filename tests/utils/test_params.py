@@ -3,14 +3,19 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+import pandas as pd
 import pytest
 
 from juscraper.utils.params import (
     DATE_ALIAS_TO_CANONICAL,
     OPEN_ENDED_DATE_FLOOR,
     coerce_brazilian_date,
+    converter_intervalo_usuario,
     fill_open_ended_dates,
+    ler_data_usuario,
     normalize_datas,
+    to_br_date,
+    validate_intervalo_datas,
 )
 
 
@@ -34,6 +39,14 @@ def test_coerce_brazilian_date_to_br(entrada):
 def test_coerce_brazilian_date_to_iso(entrada):
     """4 strings aceitas → coage para ``%Y-%m-%d``."""
     assert coerce_brazilian_date(entrada, "%Y-%m-%d") == "2024-03-01"
+
+
+@pytest.mark.parametrize(("entrada", "esperado"), [
+    ("1/2/2024", "2024-02-01"),    # dia e mês com um dígito saem com zero; antes saía "2024-2-1"
+    ("31/02/2024", "31/02/2024"),  # data impossível passa intacta; antes saía "2024-02-31"
+])
+def test_coerce_brazilian_date_to_iso_normaliza_ou_preserva(entrada, esperado):
+    assert coerce_brazilian_date(entrada, "%Y-%m-%d") == esperado
 
 
 def test_coerce_brazilian_date_aceita_date_object():
@@ -163,3 +176,72 @@ def test_normalize_datas_uses_alias_mapping_as_single_source(monkeypatch):
         result = normalize_datas(data_julgamento_legada="01/01/2024")
 
     assert result["data_julgamento_inicio"] == "01/01/2024"
+
+
+@pytest.mark.parametrize("entrada", [
+    "01/03/2024",
+    "01-03-2024",
+    "2024-03-01",
+    "2024/03/01",
+    " 01/03/2024 ",
+    date(2024, 3, 1),
+    datetime(2024, 3, 1, 15, 30),
+])
+def test_ler_data_usuario_aceita_os_formatos_da_entrada(entrada):
+    """Os mesmos formatos de ``coerce_brazilian_date``, lidos como ``date`` (a hora sai)."""
+    lida = ler_data_usuario(entrada)
+    assert lida == date(2024, 3, 1)
+    assert type(lida) is date
+
+
+@pytest.mark.parametrize("entrada", [None, "", "abc", "31/02/2024", "2024-03-01T10:00", 20240301, pd.NaT])
+def test_ler_data_usuario_devolve_none_fora_dos_formatos(entrada):
+    assert ler_data_usuario(entrada) is None
+
+
+@pytest.mark.parametrize(("entrada", "esperado"), [
+    ("2024-03-01", "01/03/2024"),
+    ("2024-3-1", "01/03/2024"),
+    ("01-03-2024", "01/03/2024"),
+    ("2024/03/01", "01/03/2024"),
+    ("01/03/2024", "01/03/2024"),
+    (date(2024, 3, 1), "01/03/2024"),
+    (None, None),
+    ("", ""),
+    ("abc", "abc"),
+])
+def test_to_br_date_passa_por_coerce_brazilian_date(entrada, esperado):
+    """``"2024-3-1"`` saía ``"1/3/2024"`` pelo ``split("-")``; agora sai no formato do backend."""
+    assert to_br_date(entrada) == esperado
+
+
+@pytest.mark.parametrize("lado", ["inicio", "fim"])
+@pytest.mark.parametrize("valor", ["abc", "", "31/02/2024", 20240301])
+def test_validate_intervalo_datas_confere_o_limite_sozinho(lado, valor):
+    """Com um limite só, o ilegível levanta com o nome dele, em vez de ir ao backend."""
+    limites = {"data_inicio": None, "data_fim": None, f"data_{lado}": valor}
+    with pytest.raises(ValueError, match=f"'data_julgamento_{lado}' inválida"):
+        validate_intervalo_datas(**limites, rotulo="data_julgamento")
+
+
+@pytest.mark.parametrize("limites", [("01/03/2024", None), (None, "01/03/2024"), (None, None)])
+def test_validate_intervalo_datas_aceita_limite_sozinho_valido(limites):
+    validate_intervalo_datas(*limites, max_dias=1)
+
+
+def test_converter_intervalo_usuario_converte_e_nao_completa():
+    datas = {"data_juntada_inicio": date(2024, 3, 1), "outro": "x"}
+    converter_intervalo_usuario(datas, "data_juntada", "%Y-%m-%d")
+    assert datas == {"data_juntada_inicio": "2024-03-01", "outro": "x"}
+
+
+@pytest.mark.parametrize(
+    ("datas", "erro"),
+    [
+        ({"data_x_fim": "abc"}, "'data_x_fim' inválida"),
+        ({"data_x_inicio": "02/03/2024", "data_x_fim": "2024-03-01"}, "posterior"),
+    ],
+)
+def test_converter_intervalo_usuario_levanta(datas, erro):
+    with pytest.raises(ValueError, match=erro):
+        converter_intervalo_usuario(datas, "data_x", "%d/%m/%Y")

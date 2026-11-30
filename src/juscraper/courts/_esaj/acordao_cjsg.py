@@ -7,9 +7,15 @@ no TJCE (sonda de 2026-11-15), essa URL devolve o PDF direto, numa sessão
 nova: um pedido por acórdão. Como o código é do próprio acórdão, não há
 escolha entre os acórdãos do processo.
 
-A mesma URL devolve a página de reCAPTCHA no TJAC, TJAL e TJAM e pede login
-no TJSP; o TJAC e o TJSP baixam o acórdão pela movimentação do processo, em
-:mod:`.acordao`. Por isso a resposta só é gravada quando começa por ``%PDF``.
+No TJSP, a mesma URL devolve uma página que carrega ``sajcas/verificarLogin.js``
+e, sem login no CAS, redireciona por JavaScript para ela mesma com
+``casChecked=true``. Com esse parâmetro, o PDF vem direto (sonda de
+2026-11-19, 315 de 315 acórdãos; sessão nova, sem login).
+
+No TJAC, TJAL e TJAM, a URL devolve a página de reCAPTCHA, com ou sem
+``casChecked`` (sonda de 2026-11-28); o TJAC baixa o acórdão pela movimentação
+do processo, em :mod:`.acordao`. Por isso a resposta só é gravada quando começa
+por ``%PDF``.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ import logging
 import re
 from functools import partial
 from pathlib import Path
+from typing import ClassVar
 
 import pandas as pd
 
@@ -43,18 +50,28 @@ _LOTE_ACORDAO_CJSG = DownloadEmLote(
 
 
 class EsajAcordaoCjsgScraper(EsajSearchScraper):
-    """Base eSAJ que baixa o PDF do acórdão pelo ``cd_acordao`` do cjsg; ver o docstring do módulo."""
+    """Base eSAJ que baixa o PDF do acórdão pelo ``cd_acordao`` do cjsg; ver o docstring do módulo.
 
-    def baixar_acordao(self, cd_acordao: str, cd_foro: str, diretorio: str | None = None) -> str:
+    Atributos que o tribunal define:
+        PARAMS_GETARQUIVO: Parâmetros que vão no ``getArquivo.do`` além de
+            ``cdAcordao`` e ``cdForo``; o TJSP manda ``casChecked=true`` para
+            pular o desvio ao login do CAS.
+    """
+
+    PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {}
+
+    def baixar_acordao(self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | None = None) -> str:
         """Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.
 
         Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
         tribunal o publica; a extração de texto fica com quem usa a biblioteca.
 
         Args:
-            cd_acordao (str): Coluna ``cd_acordao`` do cjsg.
-            cd_foro (str): Coluna ``cd_foro`` do cjsg.
-            diretorio (str | None): Pasta de destino. Default
+            cd_acordao: Coluna ``cd_acordao`` do cjsg; o ``float``
+                inteiro da coluna lida de CSV também vale.
+            cd_foro: Coluna ``cd_foro`` do cjsg, também como
+                ``float`` inteiro.
+            diretorio: Pasta de destino. Default
                 :attr:`download_path`. O PDF vai para
                 ``<diretorio>/acordaos/<cd_acordao>.pdf``.
 
@@ -62,7 +79,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             EntradaInvalidaError: Código vazio ou que não é só dígitos. Herda
                 de ``ValueError``.
             DocumentoNaoPdfError: ``getArquivo.do`` respondeu sem ``%PDF``
-                (página "Arquivo não localizado", captcha ou login); nada é
+                (página "Arquivo não localizado", captcha ou desvio ao login); nada é
                 gravado.
 
         Returns:
@@ -70,15 +87,14 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjms = jus.scraper("tjms")
+            >>> tjms = jus.scraper("tjms")  # ou outro tribunal com esta rota
             >>> df = tjms.cjsg("dano moral", paginas=1)
             >>> caminho = tjms.baixar_acordao(df.cd_acordao[0], df.cd_foro[0])
         """
         acordao = codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
         foro = codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
-        resposta = self._get_espacado(
-            f"{self.BASE_URL}cjsg/getArquivo.do", params={"cdAcordao": acordao, "cdForo": foro}
-        )
+        params = {"cdAcordao": acordao, "cdForo": foro, **self.PARAMS_GETARQUIVO}
+        resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
         conteudo = conteudo_pdf(resposta, "getArquivo.do", partial(DocumentoNaoPdfError, acordao))
         destino = Path(diretorio or self.download_path) / "acordaos" / f"{acordao}.pdf"
         return str(gravar_pdf(conteudo, destino))
@@ -87,9 +103,9 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao`.
 
         Args:
-            cjsg (pd.DataFrame): Saída de ``cjsg``, ou qualquer tabela com as
+            cjsg: Saída de ``cjsg``, ou qualquer tabela com as
                 colunas ``cd_acordao`` e ``cd_foro``.
-            diretorio (str | None): Pasta de destino. Default :attr:`download_path`.
+            diretorio: Pasta de destino. Default :attr:`download_path`.
 
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None`` quando
@@ -98,7 +114,15 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`; as falhas saem
                 também num único ``UserWarning`` ao fim. O primeiro
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
-                com o mesmo motivo, sem pedido ao tribunal.
+                com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
+                o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
+                gravado (disco cheio, pasta sem permissão).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjms = jus.scraper("tjms")  # ou outro tribunal com esta rota
+            >>> cjsg = tjms.cjsg("dano moral", paginas=1)
+            >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """
         return baixar_em_lote(
             cjsg,

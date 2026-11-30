@@ -4,6 +4,8 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjmt
 """
+import json
+import logging
 from typing import cast
 
 import requests
@@ -19,6 +21,21 @@ from juscraper.courts.tjmt.download import (
 )
 
 from ._util import dump, samples_dir_for
+
+logger = logging.getLogger(__name__)
+
+# O parser lê só ``conteudo`` (a ementa); ``documento`` traz o inteiro teor, ~56 KB por acórdão.
+_TRUNCAR = {"documento": 500, "conteudo": 1500}
+
+
+def _minify(raw: bytes) -> bytes:
+    """Corta os textos longos de cada resultado, para o sample com muitos resultados."""
+    data = json.loads(raw)
+    for item in data["value"]["resultados"]:
+        for campo, limite in _TRUNCAR.items():
+            if isinstance(item.get(campo), str) and len(item[campo]) > limite:
+                item[campo] = item[campo][:limite] + "..."
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def _capture_config(session: requests.Session) -> dict:
@@ -49,6 +66,7 @@ def _capture(
     tipo_processo: str | None = None,
     classe: str | list[str] | None = None,
     thesaurus: bool = False,
+    truncar: bool = False,
 ) -> None:
     params = _build_params(
         pesquisa=pesquisa,
@@ -65,8 +83,8 @@ def _capture(
     )
     response = session.get(f"{api_url}/consulta", params=params, timeout=60)
     response.raise_for_status()
-    dump(dest / filename, response.content)
-    print(f"[tjmt] wrote {filename}")
+    dump(dest / filename, _minify(response.content) if truncar else response.content)
+    logger.info("[tjmt] wrote %s", filename)
 
 
 def main() -> None:
@@ -133,6 +151,20 @@ def main() -> None:
         quantidade=2,
         classe=["Exceção de Incompetência, Suspeição e Impedimento"],
     )
+    # Contrato do auto_chunk: 20 acórdãos de dias diferentes, filtrados por
+    # data de publicação pelo portal de mentira.
+    _capture(
+        session,
+        dest,
+        cfg["api_url"],
+        "dano moral",
+        1,
+        "janela_publicacao.json",
+        quantidade=20,
+        data_publicacao_inicio="2025-03-10",
+        data_publicacao_fim="2025-03-21",
+        truncar=True,
+    )
     _capture(
         session,
         dest,
@@ -145,4 +177,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()

@@ -56,9 +56,9 @@ class EsajSentencaScraper(EsajSearchScraper):
     def baixar_sentenca(
         self,
         cd_processo: str,
-        cd_foro: str,
-        cd_documento: str,
-        nm_alias: str | None = None,
+        cd_foro: str | float,
+        cd_documento: str | float,
+        nm_alias: str | float | None = None,
         diretorio: str | None = None,
     ) -> str:
         """Baixa o PDF da sentença de uma linha do cjpg.
@@ -69,12 +69,14 @@ class EsajSentencaScraper(EsajSearchScraper):
         assinaturas).
 
         Args:
-            cd_processo (str): Coluna ``cd_processo`` do cjpg.
-            cd_foro (str): Coluna ``cd_foro`` do cjpg.
-            cd_documento (str): Coluna ``cd_documento`` do cjpg.
-            nm_alias (str | None): Coluna ``nm_alias`` do cjpg, que costuma vir
-                vazia no TJSP. Default ``None``.
-            diretorio (str | None): Pasta de destino. Default
+            cd_processo: Coluna ``cd_processo`` do cjpg.
+            cd_foro: Coluna ``cd_foro`` do cjpg; o ``float``
+                inteiro (``126.0``) da coluna lida de CSV também vale.
+            cd_documento: Coluna ``cd_documento`` do cjpg,
+                também como ``float`` inteiro.
+            nm_alias: Coluna ``nm_alias`` do cjpg, que costuma
+                vir vazia no TJSP (``NaN`` quando lida de CSV). Default ``None``.
+            diretorio: Pasta de destino. Default
                 :attr:`download_path`. O PDF vai para
                 ``<diretorio>/sentencas/<cd_processo>_<cd_documento>.pdf``.
 
@@ -89,7 +91,7 @@ class EsajSentencaScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
             >>> df = tjsp.cjpg("atraso de voo", paginas=1)
             >>> linha = df.iloc[0]
             >>> caminho = tjsp.baixar_sentenca(linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias)
@@ -125,10 +127,10 @@ class EsajSentencaScraper(EsajSearchScraper):
         """Baixa o PDF da sentença de cada linha do cjpg; ver :meth:`baixar_sentenca`.
 
         Args:
-            cjpg (pd.DataFrame): Saída de ``cjpg``, ou qualquer tabela com as
+            cjpg: Saída de ``cjpg``, ou qualquer tabela com as
                 colunas ``cd_processo``, ``cd_foro``, ``nm_alias`` e
                 ``cd_documento``.
-            diretorio (str | None): Pasta de destino. Default :attr:`download_path`.
+            diretorio: Pasta de destino. Default :attr:`download_path`.
 
         Returns:
             As linhas de entrada com ``caminho_sentenca`` (``None``
@@ -137,7 +139,15 @@ class EsajSentencaScraper(EsajSearchScraper):
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`; as falhas saem
                 também num único ``UserWarning`` ao fim. O primeiro
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
-                com o mesmo motivo, sem pedido ao tribunal.
+                com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
+                o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
+                gravado (disco cheio, pasta sem permissão).
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
+            >>> cjpg = tjsp.cjpg("dano moral", paginas=1)
+            >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """
         return baixar_em_lote(
             cjpg,

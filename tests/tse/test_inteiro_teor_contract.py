@@ -161,8 +161,10 @@ def test_lote_devolve_uma_linha_por_codigo_com_o_motivo_da_falha(tmp_path):
     responses.add(responses.GET, f"{INTEIRO_TEOR_URL}/7", status=404)
     _registrar("8", ENVELOPE)
 
+    # O ``np.int64`` é o código lido de um DataFrame.
+    codigos: list[int | np.integer | str] = [2972172, "1", np.int64(3522031), 7, 8]
     with pytest.warns(UserWarning, match=r"3 download\(s\) de inteiro teor falharam.*1: nao_pdf") as avisos:
-        df = jus.scraper("tse").baixar_inteiros_teores([2972172, "1", np.int64(3522031), 7, 8], diretorio=str(tmp_path))
+        df = jus.scraper("tse").baixar_inteiros_teores(codigos, diretorio=str(tmp_path))
 
     assert len(avisos) == 1
     assert list(df.columns) == ["codigo_decisao", "caminho_inteiro_teor", "motivo_falha"]
@@ -240,6 +242,25 @@ def test_lote_para_em_duas_recusas_seguidas(tmp_path):
         "limite_de_requisicoes", None, "limite_de_requisicoes", "limite_de_requisicoes", "limite_de_requisicoes",
     ]
     assert len(responses.calls) == 4
+
+
+@responses.activate
+@pytest.mark.usefixtures("sem_espera")
+def test_lote_erro_ao_gravar_vira_linha_e_preserva_o_que_ja_baixou(tmp_path):
+    for codigo in ("2972172", "3522031"):
+        _registrar(codigo, PDF_PURO)
+    _registrar("8", ENVELOPE)
+    # Uma pasta no lugar do PDF: a gravação do segundo arquivo falha com ``OSError`` de verdade.
+    (tmp_path / "inteiro_teor" / "3522031.pdf").mkdir(parents=True)
+
+    with pytest.warns(UserWarning, match=r"2 download\(s\) de inteiro teor falharam.*3522031: erro_de_gravacao"):
+        df = jus.scraper("tse").baixar_inteiros_teores([2972172, 3522031, 8], diretorio=str(tmp_path))
+
+    # Antes, o ``OSError`` subia e a tabela com o primeiro PDF se perdia. O código 8 não é pedido.
+    assert df["motivo_falha"].tolist() == [None, "erro_de_gravacao", "erro_de_gravacao"]
+    assert df["caminho_inteiro_teor"].tolist() == [str(tmp_path / "inteiro_teor" / "2972172.pdf"), None, None]
+    assert [arquivo.name for arquivo in _pdfs(tmp_path)] == ["2972172.pdf"]
+    assert len(responses.calls) == 2
 
 
 @responses.activate

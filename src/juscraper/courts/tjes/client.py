@@ -2,20 +2,22 @@
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
 from .parse import cjsg_parse
-from .schemas import InputCJPGTJES, InputCJSGTJES
+from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES, OrdenacaoCJSG
 
 
 class TJESScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Espirito Santo."""
+    """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -23,86 +25,58 @@ class TJESScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    def __init__(self, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJES", politica=politica)
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first-instance case lookup not implemented for TJES."""
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
+        super().__init__("TJES", sleep_time=sleep_time, politica=politica)
+
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJES.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJES.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub: second-instance case lookup not implemented for TJES."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJES.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJES.")
 
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        core: str = DEFAULT_CORE,
+        paginas: int | np.integer | list | range | None = None,
+        core: CoreCJSG = DEFAULT_CORE,
         busca_exata: bool = False,
         relator: str | None = None,
         orgao_julgador: str | None = None,
         classe: str | None = None,
         jurisdicao: str | None = None,
         assunto: str | None = None,
-        ordenacao: str | None = None,
+        ordenacao: OrdenacaoCJSG | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
-        """
-        Download raw JSON results from the TJES jurisprudence search.
+        """Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.
 
-        Parameters
-        ----------
-        pesquisa : str, optional
-            Search term. ``query`` and ``termo`` are accepted as deprecated aliases.
-        paginas : int, list, range, or None
-            Pages to download (1-based). ``int`` n means pages 1..n.
-            ``None`` downloads all available pages.
-        core : str
-            Solr core to query: ``pje2g`` (default), ``pje2g_mono``,
-            ``legado``, ``turma_recursal_legado``. For first instance
-            (``pje1g``), use :meth:`cjpg` instead.
-        busca_exata : bool
-            If True, perform exact-match search.
-        relator : str
-            Filter by judge name (exact, uppercase). Accepts the deprecated
-            alias ``magistrado``.
-        orgao_julgador : str
-            Filter by court division.
-        classe : str
-            Filter by judicial class. Accepts the deprecated alias
-            ``classe_judicial``.
-        jurisdicao : str
-            Filter by jurisdiction.
-        assunto : str
-            Filter by subject.
-        ordenacao : str, optional
-            Sort order; ``None`` (default) sorts by relevance. Options depend on
-            ``core``: ``"dt_juntada desc"``, ``"dt_juntada asc"``,
-            ``"nr_processo asc"``, ``"nr_processo desc"`` for ``pje2g``,
-            ``pje2g_mono`` and :meth:`cjpg` (``pje1g``); ``"data_julgamento desc|asc"``,
-            ``"data_publicacao desc|asc"``, ``"numero_processo_legado asc|desc"``
-            for ``legado``; ``"data_julgamento desc|asc"``,
-            ``"num_processo asc|desc"`` for ``turma_recursal_legado``.
-        tamanho_pagina : int
-            Results per page (default 20 — particularidade do backend
-            Elasticsearch do TJES; demais tribunais usam 10). Aceita
-            ``per_page`` como alias deprecado.
-        data_julgamento_inicio / data_julgamento_fim : str, date or None
-            Date range filter: ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
-            ``AAAA/MM/DD``, ``date`` ou ``datetime``, enviado ao backend como
-            ``AAAA-MM-DD``. TJES uses ``dataIni``/``dataFim`` which
-            filters on ``dt_juntada``. The backend does not expose a separate
-            data de publicacao filter; passing ``data_publicacao_*`` raises
-            ``TypeError``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        lista completa.
 
-        Returns
-        -------
-        list
-            Raw JSON responses, one per page.
+        Returns:
+            Respostas JSON brutas, uma por página.
         """
         if core not in CJSG_CORES:
             raise ValueError(
@@ -135,7 +109,7 @@ class TJESScraper(HTTPScraper):
         )
         return cjsg_download(
             pesquisa=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             core=inp.core,
             busca_exata=inp.busca_exata,
             # TJES only supports a single date range (dataIni/dataFim mapped to dt_juntada)
@@ -149,50 +123,103 @@ class TJESScraper(HTTPScraper):
             ordenacao=inp.ordenacao,
             per_page=inp.tamanho_pagina,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """
-        Parse raw TJES search results into a DataFrame.
+        """Converte os resultados brutos da pesquisa do TJES em DataFrame.
 
-        Parameters
-        ----------
-        resultados_brutos : list
-            Raw JSON responses returned by :meth:`cjsg_download`.
+        Args:
+            resultados_brutos: Respostas JSON brutas devolvidas por
+                :meth:`cjsg_download`.
 
-        Returns
-        -------
-        pd.DataFrame
+        Returns:
+            Uma linha por decisão.
         """
         return cjsg_parse(resultados_brutos)
 
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        core: str = DEFAULT_CORE,
+        paginas: int | np.integer | list | range | None = None,
+        core: CoreCJSG = DEFAULT_CORE,
         busca_exata: bool = False,
         relator: str | None = None,
         orgao_julgador: str | None = None,
         classe: str | None = None,
         jurisdicao: str | None = None,
         assunto: str | None = None,
-        ordenacao: str | None = None,
+        ordenacao: OrdenacaoCJSG | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
-        """
-        Search TJES jurisprudence (download + parse).
+        """Pesquisa jurisprudência do TJES (download + parse).
 
-        Returns a ready-to-analyze DataFrame. Accepts all the same parameters
-        as :meth:`cjsg_download`.
+        Devolve um DataFrame pronto para análise.
+
+        Args:
+            pesquisa: Termo de busca. ``query`` e ``termo`` são aceitos como
+                aliases deprecados.
+            paginas: Páginas a baixar (1-based). ``int`` n significa as páginas
+                1..n. ``None`` baixa todas as páginas disponíveis.
+            core: Core do Solr a consultar: ``pje2g`` (default), ``pje2g_mono``,
+                ``legado``, ``turma_recursal_legado``. Para o primeiro grau
+                (``pje1g``), usar :meth:`cjpg`.
+            busca_exata: Se ``True``, faz busca exata.
+            relator: Nome do magistrado (exato, em maiúsculas). Aceita o alias
+                deprecado ``magistrado``.
+            orgao_julgador: Órgão julgador.
+            classe: Classe judicial. Aceita o alias deprecado ``classe_judicial``.
+            jurisdicao: Jurisdição.
+            assunto: Assunto.
+            ordenacao: Ordem dos resultados; ``None`` (default) ordena por
+                relevância. As opções dependem do ``core``: ``"dt_juntada desc"``,
+                ``"dt_juntada asc"``, ``"nr_processo asc"``, ``"nr_processo desc"``
+                para ``pje2g``, ``pje2g_mono`` e :meth:`cjpg` (``pje1g``);
+                ``"data_julgamento desc|asc"``, ``"data_publicacao desc|asc"``,
+                ``"numero_processo_legado asc|desc"`` para ``legado``;
+                ``"data_julgamento desc|asc"``, ``"num_processo asc|desc"`` para
+                ``turma_recursal_legado``.
+            tamanho_pagina: Resultados por página (default 20 — particularidade do
+                backend Elasticsearch do TJES; demais tribunais usam 10). Aceita
+                ``per_page`` como alias deprecado.
+            data_julgamento_inicio: Início do intervalo de datas: ``DD/MM/AAAA``,
+                ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
+                ``datetime``, enviado ao backend como ``AAAA-MM-DD``. O TJES usa
+                ``dataIni``/``dataFim``, que filtram por ``dt_juntada``. O backend
+                não expõe um filtro separado de data de publicação; passar
+                ``data_publicacao_*`` levanta ``TypeError``.
+            data_julgamento_fim: Fim do intervalo de datas (mesmos formatos e mesmo
+                campo do backend).
+            **kwargs: Aliases deprecados (ver abaixo).
 
         Aliases deprecados:
+            * ``query`` / ``termo`` -> ``pesquisa``
             * ``magistrado`` -> ``relator``
             * ``classe_judicial`` -> ``classe``
             * ``per_page`` -> ``tamanho_pagina``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos, inclusive
+                ``data_publicacao_*``.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
+            ValueError: Quando ``core`` não é um dos cores de segundo grau (para
+                ``pje1g``, usar :meth:`cjpg`).
+
+        Returns:
+            Uma linha por decisão.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjes = jus.scraper("tjes")
+            >>> df = tjes.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
         """
         brutos = self.cjsg_download(
             pesquisa=pesquisa,
@@ -214,7 +241,14 @@ class TJESScraper(HTTPScraper):
 
     # --- cjpg (first instance / 1o grau) ---
 
-    def _cjpg_download_internal(self, pesquisa, paginas, kwargs, *, tamanho_pagina):
+    def _cjpg_download_internal(
+        self,
+        pesquisa: str | None,
+        paginas: int | np.integer | list | range | None,
+        kwargs: dict,
+        *,
+        tamanho_pagina: int,
+    ) -> list[dict]:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
         relator = resolve_deprecated_alias(
             kwargs, "magistrado", "relator", kwargs.pop("relator", None)
@@ -249,7 +283,7 @@ class TJESScraper(HTTPScraper):
 
         return cjsg_download(
             pesquisa=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             core=CJPG_CORE,
             busca_exata=inp.busca_exata,
             # TJES only supports a single date range (dataIni/dataFim mapped to dt_juntada)
@@ -263,25 +297,23 @@ class TJESScraper(HTTPScraper):
             ordenacao=inp.ordenacao,
             per_page=inp.tamanho_pagina,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
         )
 
     def cjpg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
-        """
-        Download raw JSON results from the TJES first-instance search (core ``pje1g``).
+        """Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core ``pje1g``).
 
-        Accepts the same filter parameters as :meth:`cjsg_download` (except ``core``).
-        ``per_page`` é aceito como alias deprecado de ``tamanho_pagina``.
+        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        lista completa.
 
-        Returns
-        -------
-        list
-            Raw JSON responses, one per page.
+        Returns:
+            Respostas JSON brutas, uma por página.
         """
         resultados: list = self._cjpg_download_internal(
             pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina
@@ -289,42 +321,74 @@ class TJESScraper(HTTPScraper):
         return resultados
 
     def cjpg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """
-        Parse raw TJES first-instance results into a DataFrame.
+        """Converte os resultados brutos de primeiro grau do TJES em DataFrame.
 
-        Parameters
-        ----------
-        resultados_brutos : list
-            Raw JSON responses returned by :meth:`cjpg_download`.
+        Args:
+            resultados_brutos: Respostas JSON brutas devolvidas por
+                :meth:`cjpg_download`.
 
-        Returns
-        -------
-        pd.DataFrame
+        Returns:
+            Uma linha por decisão.
         """
         return cjsg_parse(resultados_brutos)
 
     def cjpg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
-        """
-        Search TJES first-instance jurisprudence (download + parse).
+        """Pesquisa jurisprudência de primeiro grau do TJES (download + parse).
 
-        Shortcut for :meth:`cjpg_download` + :meth:`cjpg_parse`.
-        Queries the ``pje1g`` core. Accepts the same filter parameters as
-        :meth:`cjsg` (except ``core``).
+        Atalho para :meth:`cjpg_download` + :meth:`cjpg_parse`. Consulta o core
+        ``pje1g``.
+
+        Args:
+            pesquisa: Termo de busca. ``query`` e ``termo`` são aceitos como
+                aliases deprecados.
+            paginas: Páginas a baixar (1-based); ``None`` baixa todas.
+            tamanho_pagina: Resultados por página (default 20). Aceita ``per_page``
+                como alias deprecado.
+            **kwargs: Filtros aceitos por :class:`InputCJPGTJES`, os mesmos de
+                :meth:`cjsg` exceto ``core``; a semântica de cada um está lá:
+
+                * ``busca_exata`` (bool): Se ``True``, faz busca exata.
+                * ``relator`` (str | None): Nome do magistrado (exato, em
+                  maiúsculas).
+                * ``orgao_julgador`` (str | None): Órgão julgador.
+                * ``classe`` (str | None): Classe judicial.
+                * ``jurisdicao`` (str | None): Jurisdição.
+                * ``assunto`` (str | None): Assunto.
+                * ``ordenacao`` (OrdenacaoCJPG | None): Ordem dos resultados:
+                  ``"dt_juntada desc"``, ``"dt_juntada asc"``,
+                  ``"nr_processo asc"`` ou ``"nr_processo desc"``; ``None``
+                  (default) ordena por relevância.
+                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
+                  (str | date | None): Intervalo de datas, que o TJES aplica a
+                  ``dt_juntada``.
 
         Aliases deprecados:
+            * ``query`` / ``termo`` -> ``pesquisa``
             * ``magistrado`` -> ``relator``
             * ``classe_judicial`` -> ``classe``
             * ``per_page`` -> ``tamanho_pagina``
+            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
-        Returns
-        -------
-        pd.DataFrame
+        Raises:
+            TypeError: Quando todos os erros são kwargs desconhecidos.
+            ValidationError: Para os demais erros de validação do schema.
+            ValueError: Quando um parâmetro canônico e seu alias deprecado são
+                passados juntos.
+
+        Returns:
+            Uma linha por decisão.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjes = jus.scraper("tjes")
+            >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
         brutos = self._cjpg_download_internal(pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina)
         return cjsg_parse(brutos)

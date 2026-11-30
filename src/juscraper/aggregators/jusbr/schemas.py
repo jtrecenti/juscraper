@@ -12,6 +12,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...schemas import CnjInputBase
+from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
 class InputAuthJusBR(BaseModel):
@@ -34,9 +35,10 @@ class InputAuthFirefoxJusBR(BaseModel):
     """Accepted input for :meth:`JusbrScraper.auth_firefox`.
 
     O metodo ``auth_firefox()`` nao aceita parametros — usa
-    ``browser_cookie3`` para extrair os cookies da sessao do Firefox e
-    completa o fluxo OAuth sozinho. Este schema existe so para manter a
-    simetria com os demais endpoints (documentacao + ``extra='forbid'``).
+    ``browser_cookie3`` (extra ``juscraper[firefox]``) para extrair os
+    cookies da sessao do Firefox e completa o fluxo OAuth sozinho. Este
+    schema existe so para manter a simetria com os demais endpoints
+    (documentacao + ``extra='forbid'``).
     """
 
     model_config = ConfigDict(
@@ -45,22 +47,8 @@ class InputAuthFirefoxJusBR(BaseModel):
     )
 
 
-class InputAuthGovbrJusBR(BaseModel):
-    """Input aceito por :meth:`JusbrScraper.auth_govbr`.
-
-    ``timeout`` limita a espera pelo login no gov.br; ``salvar`` controla a
-    gravacao da credencial no cache local compartilhado por JusBR e PDPJ;
-    ``navegador`` aponta o executavel do Chrome, Chromium ou Edge.
-    """
-
-    timeout: float = Field(default=300.0, gt=0)
-    salvar: bool = True
-    navegador: str | None = None
-
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
+class InputAuthGovbrJusBR(InputAuthGovbrBase):
+    """Input aceito por :meth:`JusbrScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
 class InputCPOPGJusBR(CnjInputBase):
@@ -75,7 +63,8 @@ class InputCPOPGJusBR(CnjInputBase):
 class OutputCPOPGJusBR(BaseModel):
     """Colunas observaveis em uma linha do DataFrame de :meth:`JusbrScraper.cpopg`.
 
-    ``processo`` (canonico do projeto — ver CLAUDE.md > "Schemas pydantic")
+    ``processo`` (canonico do projeto — ver ``CONTRIBUTING.md`` > **Schemas
+    pydantic** > **Nomes e tipos canônicos**)
     e a coluna pivot que aparece em todo row, tanto no happy path quanto
     nos fallbacks de CNJ invalido / nao encontrado / erro de detalhes. O
     JusBR retorna uma estrutura rica do PDPJ-CNJ com dezenas de campos

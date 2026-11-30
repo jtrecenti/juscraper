@@ -20,6 +20,7 @@ CloudFront, AWS WAF, F5) que derrubou a requisição da linha.
 ``captcha_esgotado`` é o captcha que o portal recusou em todas as tentativas.
 ``limite_de_requisicoes`` é a recusa por excesso de requisições que não vem em
 status HTTP retentável.
+``erro_de_gravacao`` é o arquivo que chegou mas não pôde ser gravado em disco.
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ from juscraper.core.exceptions import (
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
     InvalidJSONResponseError,
+    PaginaInesperadaError,
     RetryExhaustedError,
 )
 
@@ -61,6 +63,8 @@ MOTIVO_NAO_PDF = "nao_pdf"
 
 MOTIVO_RESPOSTA_INESPERADA = "resposta_inesperada"
 """Página HTML fora do formato conhecido, no lugar da que o fluxo espera.
+
+É o motivo de :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
 
 Também é o motivo de erro do item sem motivo próprio no vocabulário, por
 :func:`motivo_falha_ou_inesperada`, para que a linha siga no lote em vez de
@@ -94,6 +98,15 @@ Usado pelo inteiro teor do TSE, que recusa em HTTP 200 com texto. Basta
 esperar e pedir de novo só as linhas que falharam.
 """
 
+MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
+"""O arquivo foi baixado, mas gravá-lo falhou (disco cheio, pasta sem permissão).
+
+É o :class:`~juscraper.core.download.ErroDeGravacaoError` nos downloads em
+lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
+arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
+com este motivo, sem pedido.
+"""
+
 MOTIVOS_FALHA: tuple[str, ...] = (
     "http_<status>",
     "retry_esgotado_<status>",
@@ -108,6 +121,7 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_CAPTCHA_ESGOTADO,
     MOTIVO_LIMITE_DE_REQUISICOES,
+    MOTIVO_ERRO_DE_GRAVACAO,
 )
 """Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP."""
 
@@ -132,15 +146,18 @@ de virar linha: ver :func:`e_token_invalido`. ``BotChallengeBlockedError``
 vira linha: ver :data:`MOTIVO_BLOQUEIO_ANTI_BOT`.
 """
 
-FALHAS_DE_TRANSPORTE: tuple[type[Exception], ...] = (requests.RequestException, RetryExhaustedError)
+FALHAS_DE_TRANSPORTE: tuple[type[Exception], ...] = (
+    requests.RequestException, RetryExhaustedError, InvalidJSONResponseError,
+)
 """Toda falha de transporte de ``HTTPScraper._request_with_retry``, com ou sem motivo no vocabulário.
 
 Mais larga que :data:`EXCECOES_DE_FALHA_POR_LINHA` no transporte: inclui ``TooManyRedirects``,
 ``InvalidURL``, ``requests.JSONDecodeError`` e os demais ``RequestException``, mas
 não ``BotChallengeBlockedError``, que não é falha de transporte. Serve a
 quem converte a falha de um item em resultado parcial mesmo quando
-:func:`motivo_falha` não tem motivo para ela. ``RetryExhaustedError`` entra à
-parte porque não herda de ``RequestException``.
+:func:`motivo_falha` não tem motivo para ela. ``RetryExhaustedError`` e
+``InvalidJSONResponseError`` (o 200 sem JSON de ``expect_json``) entram à parte
+porque não herdam de ``RequestException``.
 """
 
 STATUS_TOKEN_INVALIDO = 401
@@ -173,6 +190,7 @@ _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
     # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
     ((requests.exceptions.ContentDecodingError,), MOTIVO_RESPOSTA_INESPERADA),
+    ((PaginaInesperadaError,), MOTIVO_RESPOSTA_INESPERADA),
 )
 """Motivo das exceções sem status, na ordem em que :func:`motivo_falha` testa."""
 

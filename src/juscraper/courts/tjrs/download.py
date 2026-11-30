@@ -1,12 +1,22 @@
 """Downloads raw files from the TJRS jurisprudence search."""
-import json
-import math
+from typing import Any
 from urllib.parse import urlencode
 
-from tqdm import tqdm
-
-from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
+
+from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
+
+# ``TJRSBuscaError`` mora em ``parse``; este módulo é o caminho documentado dele.
+__all__ = [
+    "BASE_URL",
+    "PERFIL_CJSG",
+    "RESULTS_PER_PAGE",
+    "TJRSBuscaError",
+    "build_cjsg_inner_payload",
+    "cjsg_download_manager",
+]
 
 BASE_URL = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"
 RESULTS_PER_PAGE = 10
@@ -16,46 +26,8 @@ RESULTS_PER_PAGE = 10
 PERFIL_CJSG = "cjsg"
 
 
-class TJRSBuscaError(_RecriaSemInit, HTTPSemanticError):
-    """O portal respondeu HTTP 200 sem ``response``: o Solr recusou a consulta.
-
-    Observado ao vivo com aspas sem fechar e operador solto em ``pesquisa``
-    (código 400 do Solr) e com página absurda (código 500): o corpo vem como
-    ``{"error": "<JSON do Solr em texto>", ...}``. Sem este erro, a busca
-    voltava vazia, como se não houvesse acórdãos.
-
-    ``codigo`` é o código do Solr (``None`` se o envelope não o trouxer) e
-    ``mensagem``, o texto do erro.
-    """
-
-    def __init__(self, mensagem: str, codigo: int | None = None) -> None:
-        """Guarda ``mensagem`` e ``codigo`` e monta o texto do erro."""
-        self.mensagem = mensagem
-        self.codigo = codigo
-        super().__init__(
-            f"TJRS: a busca de jurisprudência devolveu erro em vez de resultados (código {codigo}): {mensagem}"
-        )
-
-
-def _exigir_resultados(dados: object) -> dict:
-    """Devolve ``dados`` se trouxer ``response``; senão, levanta :class:`TJRSBuscaError`."""
-    if isinstance(dados, dict) and isinstance(dados.get("response"), dict):
-        return dados
-    raise _erro_da_busca(dados)
-
-
-def _erro_da_busca(dados: object) -> TJRSBuscaError:
-    """Monta o erro a partir do envelope sem ``response``."""
-    erro = dados.get("error") if isinstance(dados, dict) else None
-    if isinstance(erro, str):
-        try:
-            erro = json.loads(erro)
-        except ValueError:
-            return TJRSBuscaError(erro[:500])
-    detalhe = erro.get("error") if isinstance(erro, dict) else None
-    if isinstance(detalhe, dict) and detalhe.get("msg"):
-        return TJRSBuscaError(str(detalhe["msg"]), detalhe.get("code"))
-    return TJRSBuscaError("resposta sem a chave 'response'")
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("response", "numFound"), ("response", "docs"), "cod_ementa")
 
 
 def build_cjsg_inner_payload(
@@ -72,7 +44,7 @@ def build_cjsg_inner_payload(
     data_publicacao_fim: str | None = None,
     tipo_processo: str | None = None,
     secao: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> dict:
     """Build the inner Solr params sent to the TJRS jurisprudence AJAX endpoint.
 
@@ -125,7 +97,7 @@ def build_cjsg_inner_payload(
 
 def cjsg_download_manager(
     termo: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     classe: int | str | None = None,
@@ -138,22 +110,50 @@ def cjsg_download_manager(
     data_publicacao_fim: str | None = None,
     tipo_processo: str | None = None,
     secao: str | None = None,
-    **kwargs,
+    sleep_time: float = 1.0,
+    **kwargs: Any,
 ) -> list:
-    """
-    Downloads raw files from the TJRS jurisprudence search (multiple pages).
+    """Downloads raw files from the TJRS jurisprudence search (multiple pages).
+
     Returns a list of raw files (JSON).
 
     Args:
-        paginas (list, range, or None): Pages to download (1-based).
+        termo: Termo de busca livre (``q_palavra_chave``).
+        paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJRSScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx. Recebe ``perfil=PERFIL_CJSG`` em toda requisição.
+        classe: Classe CNJ (``filtroClasseCnj``); ``None`` não filtra.
+        assunto: Assunto CNJ (``assuntoCnj``); ``None`` não filtra.
+        orgao_julgador: Órgão julgador (``filtroOrgaoJulgador``); ``None``
+            não filtra.
+        relator: Relator (``filtroRelator``); ``None`` não filtra.
+        data_julgamento_inicio: Início do julgamento (``data_julgamento_de``).
+        data_julgamento_fim: Fim do julgamento (``data_julgamento_ate``).
+        data_publicacao_inicio: Início da publicação (``data_publicacao_de``).
+        data_publicacao_fim: Fim da publicação (``data_publicacao_ate``).
+        tipo_processo: Tipo de processo (``filtroTipoProcesso``); ``None``
+            não filtra.
         secao: 'civel', 'crime', or None.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
+        **kwargs: Campos avulsos do Solr repassados a
+            :func:`build_cjsg_inner_payload` (``conteudo_busca``, ``ordem``,
+            ``filtroNumeroProcesso`` e afins).
+
+    Raises:
+        TJRSBuscaError: Erro do Solr na primeira página pedida.
+        PaginaInesperadaError: Quando a primeira página pedida não traz
+            ``response.numFound``, ou quando a primeira página dentro do total
+            vem sem a lista ``response.docs`` ou sem ementa.
+        ColetaParcialError: Falha numa página seguinte (erro do Solr, rede
+            depois das tentativas, página sem ementa ou com as ementas de
+            outra); ``.resultado`` traz as páginas anteriores, já lidas, em
+            DataFrame.
     """
-    def _fetch_page(pagina_1based):
+    def _fetch_page(pagina_1based: int) -> dict:
         payload = build_cjsg_inner_payload(
             termo,
             pagina_1based,
@@ -176,21 +176,20 @@ def cjsg_download_manager(
             'parametros': parametros_str,
         }
         resp = request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG)
-        return _exigir_resultados(resp.json())
+        return exigir_resultados(exigir_json(resp))
 
-    if paginas is None:
-        first = _fetch_page(1)
-        resultados = [first]
-        num_found = first.get('response', {}).get('numFound', 0)
-        n_pags = math.ceil(num_found / RESULTS_PER_PAGE) if num_found else 1
-        if n_pags > 1:
-            for pagina in tqdm(range(2, n_pags + 1), desc='Baixando páginas TJRS'):
-                # laco de I/O (rede por iteracao sob tqdm): comprehension esconderia o efeito
-                resultados.append(_fetch_page(pagina))  # noqa: PERF401
-        return resultados
+    def _contagem(data: dict) -> Contagem:
+        return _RESPOSTA.contagem(data, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
 
-    paginas_iter = list(paginas)
-    resultados = []
-    for pagina_1based in tqdm(paginas_iter, desc='Baixando páginas TJRS'):
-        resultados.append(_fetch_page(pagina_1based))
-    return resultados
+    # Vale para toda falha da página: rede depois das tentativas, corpo que não
+    # é JSON e o erro do Solr.
+    return baixar_paginas_pedidas(
+        paginas,
+        _fetch_page,
+        _contagem,
+        tribunal="TJRS",
+        sleep_time=sleep_time,
+        ler_parcial=cjsg_parse_manager,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
+        itens="ementas",
+    )

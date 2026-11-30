@@ -5,19 +5,29 @@ residencial, com ``uv run pytest tests/tjms/test_cjpg_integration.py -m integrat
 """
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.courts.tjms.client import TJMSScraper
 from tests.tjsp.test_arvore_integration import ARVORE_COLUNAS
 
 
+@pytest.fixture(scope="module")
+def scraper(tmp_path_factory) -> TJMSScraper:
+    return jus.scraper("tjms", download_path=str(tmp_path_factory.mktemp("tjms")))
+
+
+@pytest.fixture(scope="module")
+def cjpg_dano_moral(scraper: TJMSScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``"dano moral"`` no cjpg, lidas pela paginação e pelo download da sentença."""
+    return scraper.cjpg("dano moral", paginas=range(1, 3))
+
+
 @pytest.mark.integration
-def test_cjpg_pagina_e_conta(tmp_path):
-    scraper = jus.scraper("tjms", download_path=str(tmp_path))
-
-    df = scraper.cjpg("dano moral", paginas=range(1, 3))
+def test_cjpg_pagina_e_conta(scraper: TJMSScraper, cjpg_dano_moral):
+    df = cjpg_dano_moral
     n = scraper.cjpg("dano moral", count_only=True)
-
     assert len(df) > 10
     assert set(df.columns) >= {"id_processo", "decisao", "nm_alias"}
     assert df[["cd_processo", "cd_foro", "cd_documento"]].notna().all().all()
@@ -25,13 +35,9 @@ def test_cjpg_pagina_e_conta(tmp_path):
 
 
 @pytest.mark.integration
-def test_baixar_sentencas_da_primeira_linha_do_cjpg(tmp_path):
+def test_baixar_sentencas_da_primeira_linha_do_cjpg(scraper: TJMSScraper, cjpg_dano_moral):
     """Os quatro códigos do cjpg levam ao PDF da sentença, sem login nem captcha."""
-    scraper = jus.scraper("tjms", download_path=str(tmp_path))
-    df = scraper.cjpg("dano moral", paginas=1).head(1)
-
-    resultado = scraper.baixar_sentencas(df)
-
+    resultado = scraper.baixar_sentencas(cjpg_dano_moral.head(1))
     assert resultado["motivo_falha"].tolist() == [None]
     assert Path(resultado["caminho_sentenca"].iloc[0]).read_bytes().startswith(b"%PDF")
 

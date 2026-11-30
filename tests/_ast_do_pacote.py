@@ -1,0 +1,94 @@
+"""Andaime dos testes estruturais que leem o código de ``src/juscraper`` pela AST.
+
+Os testes que varrem o pacote (``test_notimplemented_so_em_stub.py``,
+``test_docs_interlinks.py``, ``core/test_leitura_json.py``) precisam das mesmas duas coisas: os arquivos do
+pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
+qualificado do escopo em que está.
+"""
+
+import ast
+import functools
+from collections.abc import Iterator
+from pathlib import Path
+from typing import TypeGuard
+
+from juscraper.core.parse_utils import FORMATO_DATA_BR
+
+RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
+
+Funcao = ast.FunctionDef | ast.AsyncFunctionDef
+MODULO = "<módulo>"
+
+
+def arquivos_do_pacote() -> Iterator[tuple[Path, str]]:
+    """``(arquivo, caminho relativo a src/juscraper)`` de cada ``.py`` do pacote, em ordem."""
+    for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
+        yield arquivo, arquivo.relative_to(RAIZ_PACOTE).as_posix()
+
+
+@functools.cache
+def arvores_do_pacote() -> dict[str, ast.Module]:
+    """``{caminho relativo: árvore}`` de cada ``.py`` do pacote, lidas uma vez por processo; só para leitura."""
+    return {rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos_do_pacote()}
+
+
+def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
+    """Cada nó de ``arvore`` com o nome qualificado do escopo e a função mais interna que o contém.
+
+    O nome junta as classes e funções que envolvem o nó (``"C.m"``), ou é
+    ``"<módulo>"`` fora delas. A definição de classe ou função sai com o nome
+    de quem a contém, e o corpo dela, com o nome dela.
+    """
+
+    def visitar(
+        no: ast.AST, nomes: tuple[str, ...], funcao: Funcao | None
+    ) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
+        for filho in ast.iter_child_nodes(no):
+            yield ".".join(nomes) or MODULO, filho, funcao
+            if isinstance(filho, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                yield from visitar(filho, (*nomes, filho.name), filho)
+            elif isinstance(filho, ast.ClassDef):
+                yield from visitar(filho, (*nomes, filho.name), funcao)
+            else:
+                yield from visitar(filho, nomes, funcao)
+
+    yield from visitar(arvore, (), None)
+
+
+def nome_chamado(no: ast.AST) -> str | None:
+    """O nome da função chamada em ``no`` (``f(...)`` ou ``x.f(...)``); ``None`` quando não é chamada."""
+    if not isinstance(no, ast.Call):
+        return None
+    return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+
+
+# Conversores da data do usuário em ``utils/params.py``.
+CONVERSORES_DA_DATA_DO_USUARIO = frozenset({"coerce_brazilian_date", "to_br_date"})
+
+
+def e_formato_br(no: ast.AST) -> bool:
+    """``"%d/%m/%Y..."`` escrito no literal ou ``FORMATO_DATA_BR``."""
+    if isinstance(no, ast.Constant) and isinstance(no.value, str):
+        return no.value.startswith(FORMATO_DATA_BR)
+    return isinstance(no, ast.Name) and no.id == "FORMATO_DATA_BR"
+
+
+def nome_qualificado(escopo: str, definicao: Funcao | ast.ClassDef) -> str:
+    """O nome qualificado de ``definicao``, achada por :func:`nos_com_escopo` em ``escopo``."""
+    return definicao.name if escopo == MODULO else f"{escopo}.{definicao.name}"
+
+
+def levanta_not_implemented(no: ast.AST) -> TypeGuard[ast.Raise]:
+    """``raise NotImplementedError`` ou ``raise NotImplementedError(...)``."""
+    if not isinstance(no, ast.Raise):
+        return False
+    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
+    return isinstance(alvo, ast.Name) and alvo.id == "NotImplementedError"
+
+
+def e_stub(funcao: Funcao) -> bool:
+    """Stub: corpo só com a docstring e ``raise NotImplementedError``."""
+    corpo = funcao.body
+    if isinstance(corpo[0], ast.Expr) and isinstance(corpo[0].value, ast.Constant):
+        corpo = corpo[1:]
+    return len(corpo) == 1 and levanta_not_implemented(corpo[0])

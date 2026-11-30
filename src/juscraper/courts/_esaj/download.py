@@ -30,9 +30,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from bs4 import BeautifulSoup
 from tqdm import tqdm
 
-from ...utils.pagination import paginas_no_intervalo
+from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
+from .parse import _raise_page_error, cjsg_chaves, cjsg_n_itens
 
 if TYPE_CHECKING:
     from ...core.http import HTTPScraper
@@ -102,12 +104,12 @@ def fetch_cjsg_first_page(
 
     # Body do POST descartado: a resposta é só o "ack" do form submit; o HTML
     # com os resultados vem do GET subsequente em ``trocaDePagina.do?pagina=1``.
-    scraper._request_with_retry(
+    scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
     )
 
     time.sleep(sleep_time)
-    first_resp = scraper._request_with_retry(
+    first_resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "GET",
         first_page_url,
         perfil="cjsg",
@@ -124,7 +126,7 @@ def download_cjsg_pages(
     download_path: str,
     body: dict,
     tipo_decisao: str,
-    paginas: "list | range | None" | None,
+    paginas: Paginas | None,
     get_n_pags_callback: Callable[[str], int],
     sleep_time: float = 1.0,
     chrome_ua: bool = False,
@@ -153,9 +155,16 @@ def download_cjsg_pages(
 
     Returns:
         Path to the directory containing the downloaded files.
+
+    Raises:
+        PaginaInesperadaError: Quando uma página a gravar não é página de
+            resultados (formulário, sessão expirada), vem sem linhas dentro
+            do total ou repete os acórdãos de outra. Como a falha HTTP de uma
+            página, interrompe o download.
+        ValueError: Página seguinte com marcador de erro ou captcha.
     """
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
     raiz = Path(download_path) / "cjsg"
     raiz.mkdir(parents=True, exist_ok=True)
     path = Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
@@ -193,9 +202,15 @@ def download_cjsg_pages(
     if not paginas_list:
         return str(path)
 
+    # Cada página gravada tem de ser de resultados, com linhas dentro do total
+    # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+    conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
+    if 1 in validas:
+        primeira = BeautifulSoup(first_html, "html.parser")
+        conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
     for pag in tqdm(paginas_list, desc=progress_desc, total=len(validas), initial=int(1 in validas)):
         time.sleep(sleep_time)
-        resp = scraper._request_with_retry(
+        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
             "GET",
             f"{base_url}cjsg/trocaDePagina.do",
             params={"tipoDeDecisao": tipo_param, "pagina": pag},
@@ -203,6 +218,9 @@ def download_cjsg_pages(
             headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
         )
         resp.encoding = "latin1"
+        soup = BeautifulSoup(resp.text, "html.parser")
+        _raise_page_error(soup)
+        conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
         with (path / f"cjsg_{pag:05d}.html").open("w", encoding="latin1") as fp:
             fp.write(resp.text)
 

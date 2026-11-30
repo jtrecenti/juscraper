@@ -24,19 +24,25 @@ from __future__ import annotations
 import logging
 import math
 import re
-import time
-from collections.abc import Callable, Iterable
 
 import requests
-from bs4 import BeautifulSoup
-from tqdm import tqdm
+from bs4 import BeautifulSoup, Tag
 from unidecode import unidecode
 
 from ...core.http import RequestFn
-from ...utils.pagination import extract_count_with_cascade
-from ...utils.params import normalize_paginas
+from ...utils.pagination import (
+    AvisoVazio,
+    ConferenciaDePaginas,
+    Contagem,
+    PaginaEsperada,
+    Paginas,
+    baixar_paginas_pedidas,
+    exigir_pagina,
+    extract_count_with_cascade,
+    maior_pagina,
+)
 from ._tls import montar_tls_navegador, tls_navegador_disponivel
-from .cjsg_parse import SELETOR_DOCUMENTO
+from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
 from .download import guarda_akamai
 
@@ -369,12 +375,17 @@ def build_cjsg_payload(inp: InputCJSGTRF3) -> dict[str, str]:
     return payload
 
 
+_PAGINA_DA_SESSAO = PaginaEsperada(
+    "TRF3",
+    "cjsg",
+    lambda resp: SESSAO_EXPIRADA_PATH.lower() not in resp.url.lower(),
+    "a página da busca",
+    "o portal respondeu com sessão expirada. A busca precisa ser refeita do início",
+)
+
+
 def _check_sessao(resp: requests.Response) -> None:
-    if SESSAO_EXPIRADA_PATH.lower() in resp.url.lower():
-        raise RuntimeError(
-            "TRF3 cjsg: o portal respondeu com sessão expirada "
-            f"({resp.url}). A busca precisa ser refeita do início."
-        )
+    exigir_pagina(resp, _PAGINA_DA_SESSAO, url=resp.url)
 
 
 _TOTAL_SELECTORS = ("section.secao-total .qtd-total",)
@@ -383,51 +394,69 @@ _TOTAL_PATTERNS = (re.compile(r"^\s*(\d[\d.]*)\s*$"),)
 _CONTAGEM_SELECTORS = (f"{SELETOR_DOCUMENTO} .contagem",)
 _CONTAGEM_PATTERNS = (re.compile(r"^\s*\d+\s*/\s*(\d[\d.]*)\)\s*$"),)
 _ZERO_MARKERS = ("Nenhum Resultado Encontrado",)
+# Na contagem, o aviso só vale no lugar dos links de página, onde o portal o põe.
+_AVISO_VAZIO = AvisoVazio(("section.secao-paginas",), _ZERO_MARKERS)
 
 
-def _check_lista(html: str, url: str, *, total_da_busca: int | None = None) -> None:
-    """Levanta ``RuntimeError`` se a página não for a lista de resultados esperada.
+def _tem_aviso_de_zero(soup: BeautifulSoup) -> bool:
+    texto = soup.get_text(" ", strip=True).lower()
+    return any(marcador.lower() in texto for marcador in _ZERO_MARKERS)
+
+
+# Conferida só na página sem documentos: com documento, a página é a lista.
+_LISTA_SEM_DOCUMENTOS = PaginaEsperada(
+    "TRF3",
+    "cjsg",
+    _tem_aviso_de_zero,
+    "a lista de resultados",
+    "não traz documentos nem o aviso de nenhum resultado. O portal pode estar em manutenção ou ter mudado de layout",
+)
+
+
+def _check_lista(html: str, url: str, *, pagina: int = 1) -> list[Tag]:
+    """Devolve os documentos da página; levanta se ela não for a lista de resultados.
 
     O portal responde 200 também quando devolve outra coisa no lugar da lista
     (o formulário de busca, uma página de manutenção). Sem esta checagem essa
     resposta chegaria ao parser, que não acha documento nenhum e devolve o
     mesmo DataFrame vazio de uma busca sem resultados. A lista é reconhecida
-    por ter ao menos um documento ou o aviso de nenhum resultado.
-
-    O aviso só vale como lista quando combina com a busca. Com
-    ``total_da_busca`` maior que zero, a página foi pedida dentro do total e
-    tem que trazer documento: o aviso de nenhum resultado, nesse caso, também
-    levanta. Sem o total (``None``, o caso da primeira página e o de um total
-    ilegível) ou com total zero, o aviso é aceito.
+    por ter ao menos um documento ou o aviso de nenhum resultado. Se o aviso
+    combina com a busca (a página pedida dentro do total tem que trazer
+    documento), quem confere é a :class:`~juscraper.utils.pagination.ConferenciaDePaginas`
+    da busca, em :func:`cjsg_download_manager`.
 
     Args:
         html: Corpo da resposta.
         url: Endereço da resposta, citado na mensagem de erro.
-        total_da_busca: Total de documentos lido na primeira página, para as
-            páginas seguintes; ``None`` quando não se sabe.
+        pagina: Número da página, para a mensagem.
+
+    Returns:
+        Os documentos (``li.acordao-retorno``); ``[]`` na página com o aviso.
 
     Raises:
-        RuntimeError: A página não traz documentos nem o aviso de nenhum
-            resultado, ou traz o aviso e a busca tem ``total_da_busca``
-            resultados.
+        PaginaInesperadaError: A página não traz documentos nem o aviso de
+            nenhum resultado. Herda de ``RuntimeError``.
     """
     soup = BeautifulSoup(html, "html.parser")
-    if soup.select_one(SELETOR_DOCUMENTO) is not None:
-        return
-    texto = soup.get_text(" ", strip=True).lower()
-    if any(marcador.lower() in texto for marcador in _ZERO_MARKERS):
-        if not total_da_busca:
-            return
-        raise RuntimeError(
-            f"TRF3 cjsg: a resposta de {url} traz o aviso de nenhum resultado, "
-            f"mas deveria trazer documentos, porque a busca tem {total_da_busca} "
-            "resultados."
-        )
-    raise RuntimeError(
-        f"TRF3 cjsg: a resposta de {url} não é a lista de resultados: não traz "
-        "documentos nem o aviso de nenhum resultado. O portal pode estar em "
-        "manutenção ou ter mudado de layout."
-    )
+    documentos: list[Tag] = soup.select(SELETOR_DOCUMENTO)
+    if not documentos:
+        exigir_pagina(soup, _LISTA_SEM_DOCUMENTOS, pagina=pagina, url=url)
+    return documentos
+
+
+def _chaves(documentos: list[Tag]) -> list[tuple[str | None, str | None]]:
+    """``(processo, contador "i/TOTAL)")`` de cada documento, para a conferência de repetição.
+
+    O contador é a posição do documento na busca inteira, e o processo
+    distingue os documentos da página que perdeu o contador. O documento sem
+    os dois fica de fora, para que o markup novo não faça páginas diferentes
+    passarem por repetidas.
+    """
+    chaves = [
+        (_texto(documento.select_one("div.processo > span.info")), _texto(documento.select_one(".contagem")))
+        for documento in documentos
+    ]
+    return [chave for chave in chaves if chave != (None, None)]
 
 
 def cjsg_n_results(html: str) -> int | None:
@@ -449,35 +478,31 @@ def cjsg_n_results(html: str) -> int | None:
         soup,
         css_selectors=_CONTAGEM_SELECTORS,
         regex_patterns=_CONTAGEM_PATTERNS,
-        zero_markers=_ZERO_MARKERS,
+        aviso_vazio=_AVISO_VAZIO,
     )
 
 
-def _paginas_pedidas(paginas: Iterable[int] | None, n_paginas: int | None) -> list[int]:
-    """Resolve a lista de páginas a baixar, 1-based, na ordem pedida.
+def _total_de_paginas(paginas: Paginas | None, n_paginas: int | None) -> int:
+    """O total de páginas que corta a seleção, para :func:`baixar_paginas_pedidas`.
 
-    Com ``paginas=None`` baixa todas; exige o total. Páginas além do total são
-    descartadas sem requisição: o portal não tem o que devolver para elas.
+    Com o total lido, as páginas além dele vão para o log, sem requisição: o
+    portal não tem o que devolver para elas. ``n_paginas=None`` só chega aqui
+    para uma primeira página que já passou por :func:`_check_lista` e traz
+    documentos, mas cujo resumo e contador não foram lidos: o pedido explícito
+    é mantido sem corte (o total vale a maior página pedida), e cada página
+    baixada passa pela mesma checagem.
 
-    ``n_paginas=None`` só chega aqui para uma primeira página que já passou por
-    :func:`_check_lista` e traz documentos, mas cujo resumo e contador não
-    foram lidos. Nesse caso o pedido explícito é mantido sem corte, e cada
-    página baixada passa pela mesma checagem.
+    Raises:
+        ValueError: ``paginas=None`` sem o total, que não diz até onde ir.
     """
+    if n_paginas is not None:
+        return max(n_paginas, 1)
     if paginas is None:
-        if n_paginas is None:
-            raise ValueError(
-                "TRF3 cjsg: a primeira página traz documentos, mas o total de "
-                "resultados não pôde ser lido; passe 'paginas' explicitamente."
-            )
-        return list(range(1, max(n_paginas, 1) + 1))
-    pedidas = list(paginas)
-    if n_paginas is None:
-        return pedidas
-    fora = [p for p in pedidas if p > max(n_paginas, 1)]
-    if fora:
-        logger.info("TRF3 cjsg: páginas %s além do total (%s); ignoradas.", fora, n_paginas)
-    return [p for p in pedidas if p <= max(n_paginas, 1)]
+        raise ValueError(
+            "TRF3 cjsg: a primeira página traz documentos, mas o total de "
+            "resultados não pôde ser lido; passe 'paginas' explicitamente."
+        )
+    return maior_pagina(paginas)
 
 
 def cjsg_download_manager(
@@ -486,7 +511,6 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     session: requests.Session,
     sleep_time: float = 1.0,
-    progress: Callable[..., Iterable[int]] = tqdm,
 ) -> list[str]:
     """Executa uma busca e devolve o HTML das páginas pedidas da lista resumida.
 
@@ -507,7 +531,6 @@ def cjsg_download_manager(
             ``perfil=PERFIL_CJSG`` em toda requisição.
         session: Sessão isolada da busca (:func:`build_cjsg_session`).
         sleep_time: Pausa, em segundos, entre páginas.
-        progress: Iterador com barra de progresso (``tqdm``).
 
     Returns:
         Lista de HTML, uma entrada por página baixada, na ordem pedida. A
@@ -517,13 +540,16 @@ def cjsg_download_manager(
     Raises:
         BotChallengeBlockedError: 403 do Akamai (``Access Denied`` ou sensor
             de bot); sem retry, porque o bloqueio vale para o IP inteiro.
-        RuntimeError: O portal redirecionou para a página de sessão expirada,
-            ou respondeu 200 com uma página que não é a lista de resultados
-            (formulário de busca, manutenção); vale para a primeira página e
-            para as seguintes. Também quando ``sistema_interamericano`` traz
-            o nome do caso e a aba não tem o dropdown. Da página 2 em diante, também quando a página
-            traz o aviso de nenhum resultado e o total lido na primeira é
-            maior que zero.
+        PaginaInesperadaError: O portal redirecionou para a página de sessão
+            expirada, ou respondeu 200 com uma página que não é a lista de
+            resultados (formulário de busca, manutenção); vale para a primeira
+            página e para as seguintes. Da página 2 em diante, também quando a
+            página traz o aviso de nenhum resultado e o total lido na primeira
+            é maior que zero. Na página 1 de uma busca de várias páginas,
+            também quando ela não traz ``tamanho_pagina`` documentos. Herda
+            de ``RuntimeError``, o erro levantado antes dela.
+        RuntimeError: ``sistema_interamericano`` traz o nome do caso e a aba
+            não tem o dropdown.
         ValueError: ``orgao_julgador`` corresponde a mais de uma opção do
             dropdown da aba; o nome do caso em ``sistema_interamericano``
             não corresponde a uma opção só; ou ``paginas=None`` e a primeira página traz
@@ -552,29 +578,44 @@ def cjsg_download_manager(
     primeira = resp.text
     # Antes de ler o total: uma página que não é a lista também não tem total,
     # e o erro dela é mais específico que o de total ilegível.
-    _check_lista(primeira, resp.url)
+    documentos = _check_lista(primeira, resp.url)
 
     total = cjsg_n_results(primeira)
-    n_paginas = None if total is None else math.ceil(total / inp.tamanho_pagina)
-    # O pipeline do client já entrega ``paginas`` como lista, range ou None; a
-    # normalização só muda o inteiro de um modelo montado fora dele.
-    pedidas = _paginas_pedidas(normalize_paginas(inp.paginas), n_paginas)
+    n_paginas = _total_de_paginas(
+        inp.paginas_normalizadas, None if total is None else math.ceil(total / inp.tamanho_pagina)
+    )
+    # Uma conferência para a busca inteira: guarda os documentos de cada página
+    # e levanta na que repete outra. Com o total lido, toda página que chega a
+    # ``buscar`` está dentro dele e tem que trazer documento. Com o total
+    # ilegível, a página pode estar além do fim da busca, e o aviso de nenhum
+    # resultado continua aceito. Com ele, a página 1 de uma busca de várias
+    # páginas tem de trazer ``tamanho_pagina`` documentos.
+    conferencia = ConferenciaDePaginas(
+        "TRF3",
+        n_pags=None if total is None else n_paginas,
+        n_resultados=total,
+        itens="documentos",
+        resultados_por_pagina=inp.tamanho_pagina,
+    )
+    conferencia.conferir(1, len(documentos), chaves=_chaves(documentos), url=resp.url)
 
-    resultados: list[str] = []
-    for pagina in progress(pedidas, desc="Baixando CJSG TRF3", disable=len(pedidas) <= 1):
-        if pagina == 1:
-            resultados.append(primeira)
-            continue
-        # Toda página além da 1 vem depois de ao menos uma requisição (o POST).
-        time.sleep(sleep_time)
+    def buscar(pagina: int) -> str:
         page = request_fn("GET", PAGE_URL, params={"np": pagina}, **comum)
         page.encoding = "utf-8"
         _check_sessao(page)
-        html = page.text
-        # Com o total lido, toda página que chega aqui está dentro dele
-        # (``_paginas_pedidas`` cortou as demais) e tem que trazer documento.
-        # Com o total ilegível, a página pode estar além do fim da busca, e o
-        # aviso de nenhum resultado continua aceito.
-        _check_lista(html, page.url, total_da_busca=total)
-        resultados.append(html)
-    return resultados
+        documentos = _check_lista(page.text, page.url, pagina=pagina)
+        conferencia.conferir(pagina, len(documentos), chaves=_chaves(documentos), url=page.url)
+        return page.text
+
+    # A página 1 é a resposta do POST, que abre a busca; ela vai ao laço comum
+    # em ``pagina_1`` e só entra no retorno se foi pedida. Sem ``itens_da_pagina``,
+    # o laço não confere: a conferência da busca é a de ``buscar``.
+    return baixar_paginas_pedidas(
+        inp.paginas_normalizadas,
+        buscar,
+        Contagem(n_pags=n_paginas, n_resultados=total),
+        tribunal="TRF3",
+        ler_parcial=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        pagina_1=primeira,
+    )

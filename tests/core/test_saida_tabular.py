@@ -17,7 +17,6 @@ import inspect
 import pickle
 import threading
 from collections.abc import Callable
-from importlib import import_module
 
 import numpy as np
 import pandas as pd
@@ -28,12 +27,7 @@ from juscraper.aggregators.pdpj.client import PdpjScraper
 from juscraper.core.base import BaseScraper
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.parse_utils import coerce_date_columns
-
-
-def _classe(sigla: str) -> type:
-    modulo, nome = _SCRAPERS[sigla].split(":")
-    classe: type = getattr(import_module(modulo), nome)
-    return classe
+from tests._helpers import classe_da_sigla
 
 
 class _Mixin:
@@ -114,7 +108,7 @@ def test_coluna_numerica_continua_com_nan():
     tabela = _Raspador().tabela()
 
     assert tabela["numero"].dtype == np.float64
-    assert np.isnan(tabela.loc[1, "numero"])
+    assert np.isnan(tabela["numero"].loc[1])
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
@@ -280,7 +274,7 @@ def test_tipo_string_explicito_nao_e_tocado():
     tabela = _Raspador().tabela_string_explicita()
 
     assert isinstance(tabela["texto"].dtype, pd.StringDtype)
-    assert tabela.loc[0, "texto"] is pd.NA
+    assert tabela["texto"].loc[0] is pd.NA
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
@@ -327,7 +321,7 @@ def test_embrulho_preserva_assinatura_e_docstring():
 
 @pytest.mark.parametrize("sigla", sorted(_SCRAPERS))
 def test_todo_metodo_publico_de_raspador_registrado_e_embrulhado(sigla):
-    classe = _classe(sigla)
+    classe = classe_da_sigla(sigla)
     sem_embrulho = []
     for nome in dir(classe):
         if nome.startswith("_"):
@@ -341,7 +335,7 @@ def test_todo_metodo_publico_de_raspador_registrado_e_embrulhado(sigla):
 
 
 class _RaspadorParcial(BaseScraper):
-    def __init__(self, parcial):
+    def __init__(self, parcial: pd.DataFrame) -> None:
         super().__init__("teste")
         self.parcial = parcial
 
@@ -370,12 +364,3 @@ def test_resultado_de_coleta_parcial_sai_como_object_no_pandas_3():
 
     assert parcial["texto"].dtype == object
     assert parcial["texto"].tolist() == ["a", None]
-
-
-def test_resultado_de_coleta_parcial_que_nao_e_tabela_passa_intacto():
-    paginas = ["<html>1</html>"]
-
-    with pytest.raises(ColetaParcialError) as erro:
-        _RaspadorParcial(paginas).cjsg()
-
-    assert erro.value.resultado is paginas

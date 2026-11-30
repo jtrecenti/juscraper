@@ -17,6 +17,7 @@ import responses
 import juscraper as jus
 from juscraper.courts.tjsp.cpopg_download import cpopg_download_html, cpopg_download_html_single
 from juscraper.courts.tjsp.cposg_download import _cposg_download_html_single
+from tests._helpers import urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -34,7 +35,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_no_link_unico(
     """``processo.codigo`` inválido deve falhar antes de gravar o HTML."""
     mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
     sessao = Mock()
-    sessao.get.return_value = Mock(text="<html>Busca</html>", status_code=200)
+    sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(return_value=[f"/cpopg/show.do?processo.codigo={codigo_invalido}"])
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
@@ -57,7 +58,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
     """Todos os códigos devem ser validados antes de qualquer GET de documento."""
     mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
     sessao = Mock()
-    sessao.get.return_value = Mock(text="<html>Busca</html>", status_code=200)
+    sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     links = [
         "/cpopg/show.do?processo.codigo=PROCESSO_VALIDO",
         "/cpopg/show.do?processo.codigo=..%2F..%2Fevil",
@@ -82,7 +83,7 @@ def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
     """Um processo inválido não interrompe o lote nem causa cinco retries."""
     mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
     sessao = Mock()
-    sessao.get.return_value = Mock(text="<html>Busca</html>", status_code=200)
+    sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(side_effect=[
         ["/cpopg/show.do?processo.codigo=PROCESSO_PRIMEIRO"],
         ["/cpopg/show.do?processo.codigo=..%2F..%2Fevil"],
@@ -114,32 +115,33 @@ def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
     assert extrair.call_count == 3
 
 
-def test_cpopg_html_repete_value_error_durante_gravacao(tmp_path, mocker):
-    """ValueError de gravação mantém o retry anterior à sanitização."""
+def test_cpopg_html_value_error_na_gravacao_nao_repete_a_busca(tmp_path, mocker):
+    """ValueError de gravação sai na primeira tentativa: gravar de novo daria o mesmo erro."""
     pausa = mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
     sessao = Mock()
-    sessao.get.return_value = Mock(text="<html>Busca</html>", status_code=200)
+    sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(return_value=[
         "/cpopg/show.do?processo.codigo=PROCESSO_VALIDO",
     ])
-    salvar = mocker.patch(
-        "juscraper.courts.tjsp.cpopg_download._salvar_resultados_html",
-        side_effect=[ValueError("erro de gravação"), None],
+    gravar = mocker.patch(
+        "juscraper.courts.tjsp.cpopg_download._gravar_documentos",
+        side_effect=ValueError("erro de gravação"),
     )
 
-    cpopg_download_html_single(
-        CNJ,
-        sessao,
-        ESAJ + "/",
-        str(tmp_path),
-        0,
-        extrair,
-    )
+    with pytest.raises(ValueError, match="erro de gravação"):
+        cpopg_download_html_single(
+            CNJ,
+            sessao,
+            ESAJ + "/",
+            str(tmp_path),
+            0,
+            extrair,
+        )
 
-    assert sessao.get.call_count == 2
-    assert extrair.call_count == 2
-    assert salvar.call_count == 2
-    assert pausa.call_count == 2
+    assert sessao.get.call_count == 1
+    assert extrair.call_count == 1
+    assert gravar.call_count == 1
+    assert pausa.call_count == 1
 
 
 # ---------- cposg (HTML) ------------------------------------------------
@@ -157,7 +159,7 @@ _MODAL_MALICIOSO = (
 )
 
 _SIMPLES_MALICIOSO = (
-    '<html><body>'
+    '<html><body><div class="unj-entity-header"></div>'
     f'<input name="cdProcesso" value="{EVIL}"/>'
     '</body></html>'
 )
@@ -233,7 +235,7 @@ _MODAL_ACORDAO_MALICIOSO = (
 )
 
 _MOVIMENTACAO_MALICIOSA = (
-    '<table><tbody><tr class="fundoClaro movimentacaoProcesso">'
+    '<table><tbody id="tabelaMovimentacoesAjax"><tr class="fundoClaro movimentacaoProcesso">'
     '<td class="dataMovimentacaoProcesso">30/10/2026</td><td></td>'
     '<td class="descricaoMovimentacaoProcesso">'
     f'<a class="linkMovVincProc" href="#?cdDocumento=1" cdDocumento="{EVIL}">Julgado virtualmente</a>'
@@ -248,7 +250,7 @@ def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
     responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_MODAL_ACORDAO_MALICIOSO, status=200)
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        scraper.baixar_acordao(CNJ, "01/10/2026")
+        scraper.baixar_acordao_por_processo(CNJ, "01/10/2026")
 
     assert len(responses.calls) == 1
     assert not list(tmp_path.rglob("*.pdf"))
@@ -262,7 +264,7 @@ def test_acordao_rejeita_cd_documento_malicioso(tmp_path):
     responses.add(responses.GET, f"{ESAJ}/cposg/carregarMovimentacoesAjax.do", body=_MOVIMENTACAO_MALICIOSA, status=200)
 
     with pytest.raises(ValueError, match="cdDocumento"):
-        scraper.baixar_acordao(CNJ, "01/10/2026")
+        scraper.baixar_acordao_por_processo(CNJ, "01/10/2026")
 
-    assert not any("verificarAcesso" in c.request.url for c in responses.calls)
+    assert not any("verificarAcesso" in url for url in urls_enviadas())
     assert not list(tmp_path.rglob("*.pdf"))

@@ -6,7 +6,8 @@ querystring no GET ao endpoint, no nome canonico esperado pela API
 ``dataDisponibilizacaoFim``). Cobre tambem:
 
 - conversao automatica de datas em ``DD/MM/YYYY`` para ISO ``YYYY-MM-DD``
-  via ``to_iso_date`` (regra 4 do CLAUDE.md "Convencao de API");
+  via ``converter_intervalo_usuario`` (``docs/api-conventions.qmd`` > **Date Filters** >
+  **Accepted input formats**);
 - validacao de intervalo de datas (``inicio > fim``) via
   ``validate_intervalo_datas`` antes de qualquer requisicao;
 - ausencia de aliases deprecados (a API ComunicaCNJ e nova; o schema
@@ -24,7 +25,8 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
 
 
 @responses.activate
@@ -58,7 +60,7 @@ def test_listar_comunicacoes_all_filters_land_in_querystring(mocker):
 
     assert isinstance(df, pd.DataFrame)
     # O matcher deriva do builder; os nomes de parametro da API ficam pinados aqui.
-    assert responses.calls[0].request.params == {
+    assert params_enviados(responses.calls[0].request) == {
         "itensPorPagina": "50",
         "pagina": "1",
         "texto": "resolucao",
@@ -70,7 +72,7 @@ def test_listar_comunicacoes_all_filters_land_in_querystring(mocker):
 @responses.activate
 def test_listar_comunicacoes_aceita_data_em_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` sao convertidas para ISO antes do GET.
-    Cobre a integracao do ``to_iso_date`` com o schema."""
+    Cobre a integracao do ``converter_intervalo_usuario`` com o schema."""
     mocker.patch("time.sleep")
     params = build_listar_comunicacoes_params(
         pesquisa="resolucao",
@@ -135,12 +137,29 @@ def test_listar_comunicacoes_itens_por_pagina_acima_do_cap():
 
 
 def test_listar_comunicacoes_itens_por_pagina_zero():
-    """``itens_por_pagina < 1`` e rejeitado pelo schema (``ge=1``)."""
+    """``itens_por_pagina=0`` e rejeitado pelo schema (``ge=5``)."""
     with pytest.raises(ValidationError):
         jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",
             itens_por_pagina=0,
         )
+
+
+@pytest.mark.parametrize("itens", [1, 2, 3, 4])
+def test_listar_comunicacoes_itens_por_pagina_abaixo_do_minimo(itens):
+    """A API serve 5 itens por pagina quando se pede de 1 a 4 (medido em
+    29/11/2026); o schema recusa antes da requisicao."""
+    with pytest.raises(ValidationError, match="greater than or equal to 5"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(
+            pesquisa="resolucao",
+            itens_por_pagina=itens,
+        )
+
+
+def test_listar_comunicacoes_itens_por_pagina_no_minimo():
+    """``itens_por_pagina=5``, o menor tamanho que a API atende, e aceito."""
+    inp = InputListarComunicacoesComunicaCNJ(pesquisa="resolucao", itens_por_pagina=5)
+    assert inp.itens_por_pagina == 5
 
 
 # ---------------------------------------------------------------------------

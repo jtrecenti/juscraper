@@ -27,12 +27,13 @@ import numbers
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
-from typing import Any, ClassVar, TypeAlias
+from typing import Any, ClassVar, TypeAlias, TypeVar
 
+import numpy as np
 import requests
 
 from juscraper import __version__
-from juscraper.core.base import BaseScraper
+from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 
 logger = logging.getLogger("juscraper.core.http")
@@ -88,6 +89,18 @@ def timeout_valido(valor: object, *, aceita_none: bool = True) -> bool:
     if isinstance(valor, (list, tuple)):
         return len(valor) == 2 and all(_parte_valida(parte) for parte in valor)
     return _parte_valida(valor)
+
+
+_T = TypeVar("_T")
+
+
+def timeout_em_tupla(valor: _T | list[float]) -> _T | tuple[float, float]:
+    """``valor`` com o par ``(conexão, leitura)`` em tupla, a forma que o ``requests`` aceita.
+
+    A lista chega de ``politica=`` ou de opção lida de JSON, já conferida por
+    :func:`timeout_valido`; o que não é lista volta como veio.
+    """
+    return (valor[0], valor[1]) if isinstance(valor, list) else valor
 
 
 def _max_retries_valido(valor: object) -> bool:
@@ -152,7 +165,7 @@ class RequestPolicy:
     """
 
     timeout: float | tuple[float, float] | None = None
-    max_retries: int = 3
+    max_retries: int | np.integer = 3
     base_backoff: float = 2.0
     max_backoff: float = 300.0
     max_retry_after: float = 300.0
@@ -178,16 +191,15 @@ class RequestPolicy:
             if not numero_positivo(valor):
                 raise ValueError(f"{campo} deve ser um número positivo e finito, recebido {valor!r}")
         if not isinstance(self.expect_json, bool):
-            raise ValueError(f"expect_json deve ser bool, recebido {self.expect_json!r}")
+            raise ValueError(  # noqa: TRY004 - toda política inválida sai como ValueError
+                f"expect_json deve ser bool, recebido {self.expect_json!r}"
+            )
         if not timeout_valido(self.timeout):
             raise ValueError(
                 "timeout deve ser None, um número positivo e finito de segundos ou o par "
                 f"(conexão, leitura), recebido {self.timeout!r}"
             )
-        # ``politica=`` vinda de JSON traz lista; ``requests`` só aceita tupla (connect, read).
-        timeout: Any = self.timeout  # a anotação não cobre a lista que chega em runtime
-        if isinstance(timeout, list):
-            object.__setattr__(self, "timeout", tuple(timeout))
+        object.__setattr__(self, "timeout", timeout_em_tupla(self.timeout))
         # Aceita set/list vindos de ``politica=`` sem deixar a política mutável.
         object.__setattr__(self, "retryable_statuses", frozenset(self.retryable_statuses))
 
@@ -237,8 +249,9 @@ refactor #194) para centralizar retry + ``raise_for_status`` sem expor a
 
 A response retornada e garantida com ``status_code < 400`` (4xx ja foi
 via ``raise_for_status``; 5xx/429 ja esgotou ``max_retries`` ->
-``RetryExhaustedError``). O caller pode chamar ``.json()`` / ler ``.text``
-sem se preocupar com retry de transitorios.
+``RetryExhaustedError``). O caller le o corpo JSON com ``exigir_json`` ou
+``corpo_json`` (``juscraper.core.parse_utils``), ou le ``.text``, sem se
+preocupar com retry de transitorios.
 
 Com ``expect_json=True``, na chamada ou no perfil, a response retornada tem ainda corpo JSON valido
 garantido: 200 com corpo vazio/nao-JSON e tratado como transitorio (retry com
@@ -271,7 +284,24 @@ class HTTPScraper(BaseScraper):
         sleep_time: float = 1.0,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         **kwargs: Any,
-    ):
+    ) -> None:
+        """Cria a sessão HTTP e resolve os perfis de requisição.
+
+        Args:
+            tribunal_name: Sigla do tribunal; vazio usa o nome da classe.
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, entre requisições sucessivas.
+            politica: Ajustes por campo dos perfis de ``perfis_http``, como
+                ``{"cjsg": {"timeout": 60}}``.
+            **kwargs: Não aceita outros nomes; qualquer um levanta ``TypeError``,
+                que orienta a usar ``politica`` quando o nome é de tentativa ou prazo.
+        """
+        de_politica = self.perfis_http and _POLICY_FIELDS.intersection(kwargs)
+        recusar_argumentos_desconhecidos(
+            type(self), kwargs, " Tentativas e prazos são ajustados por perfil, com politica=." if de_politica else "",
+        )
         super().__init__(tribunal_name or type(self).__name__)
         self._perfis_http = self._merge_politica(politica)
         self.session = requests.Session()
@@ -282,7 +312,6 @@ class HTTPScraper(BaseScraper):
         self.set_verbose(verbose)
         self.set_download_path(download_path)
         self.sleep_time = sleep_time
-        self.args = kwargs
 
     @classmethod
     def _merge_politica(
@@ -312,7 +341,7 @@ class HTTPScraper(BaseScraper):
                     f"Perfil HTTP desconhecido em {cls.__name__}: {nome!r}. Perfis declarados: {sorted(perfis)}."
                 )
             if not isinstance(ajuste, Mapping):
-                raise ValueError(
+                raise ValueError(  # noqa: TRY004 - toda política inválida sai como ValueError
                     f"Ajuste do perfil {nome!r} deve ser um dict de campos, recebido {type(ajuste).__name__}."
                 )
             desconhecidos = set(ajuste) - _POLICY_FIELDS
@@ -325,7 +354,12 @@ class HTTPScraper(BaseScraper):
         return perfis
 
     def _resolve_policy(
-        self, perfil: str | None, max_retries: int | None, base_backoff: float | None, *, expect_json: bool | None,
+        self,
+        perfil: str | None,
+        max_retries: int | np.integer | None,
+        base_backoff: float | None,
+        *,
+        expect_json: bool | None,
     ) -> RequestPolicy:
         """Política efetiva da chamada: perfil (ou default) com os kwargs explícitos por cima."""
         if perfil is None:
@@ -393,7 +427,7 @@ class HTTPScraper(BaseScraper):
         *,
         session: requests.Session | None = None,
         perfil: str | None = None,
-        max_retries: int | None = None,
+        max_retries: int | np.integer | None = None,
         base_backoff: float | None = None,
         expect_json: bool | None = None,
         on_response: Callable[[requests.Response], None] | None = None,
@@ -419,9 +453,9 @@ class HTTPScraper(BaseScraper):
                 status < 400 é JSON. Corpo vazio/não-JSON é tratado como
                 transitório (retry com backoff); persistindo, levanta
                 ``InvalidJSONResponseError``. ``None`` usa o valor da política,
-                ``False`` no default: o caller chama ``.json()`` por conta
-                própria e um corpo inválido propaga ``json.JSONDecodeError`` na
-                primeira ocorrência (#275).
+                ``False`` no default: o caller lê o corpo com ``exigir_json``,
+                e um corpo inválido levanta ``InvalidJSONResponseError`` na
+                primeira ocorrência, sem nova tentativa (#275).
             on_response: Callback opcional invocado em cada resposta crua, antes
                 de qualquer decisão de retry/``raise_for_status``. Use para
                 inspeção que precisa curto-circuitar o retry — se o callback
@@ -468,13 +502,7 @@ class HTTPScraper(BaseScraper):
             if resp.status_code < 400:
                 if policy.expect_json and not self._response_is_json(resp):
                     if attempt == max_retries:
-                        raise InvalidJSONResponseError(
-                            url,
-                            resp.status_code,
-                            attempt,
-                            resp.headers.get("Content-Type"),
-                            resp.text[:200],
-                        )
+                        raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
                     backoff_wait = policy.espera(attempt)
                     logger.warning(
                         "Corpo nao-JSON em HTTP %s %s %s (tentativa %d/%d). Aguardando %.2fs.",
@@ -507,7 +535,7 @@ class HTTPScraper(BaseScraper):
         Usado por ``_request_with_retry(expect_json=True)`` para distinguir um
         200 legítimo de um 200 com corpo vazio/não-JSON (transitório do backend).
 
-        O caller chama ``resp.json()`` de novo após esta validação; isso é
+        O caller lê o corpo de novo (``exigir_json``) após esta validação; isso é
         intencional e barato: ``resp.content`` fica em cache no objeto
         ``Response``, então não há requisição extra, apenas um reparse do corpo
         já em memória.

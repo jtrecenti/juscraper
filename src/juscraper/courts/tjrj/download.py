@@ -1,13 +1,16 @@
 """HTTP-level helpers for the TJRJ jurisprudence search."""
 from __future__ import annotations
 
-import math
 import re
-import time
+from functools import partial
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import paginas_no_intervalo
+from juscraper.core.parse_utils import corpo_json
+from juscraper.utils.pagination import PaginaEsperada, Paginas, RespostaJson, baixar_paginas_pedidas, exigir_pagina
+
+from .parse import cjsg_parse
 
 FORM_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
 RESULT_URL = (
@@ -28,6 +31,24 @@ _HIDDEN_RE = re.compile(
 _OPTION_RE = re.compile(r'<option[^>]*value="(?P<value>[^"]*)"', re.IGNORECASE)
 _SELECTED_OPTION_RE = re.compile(
     r'<option[^>]*selected="selected"[^>]*value="(?P<value>[^"]*)"', re.IGNORECASE
+)
+
+
+_FORMULARIO = PaginaEsperada(
+    "TJRJ",
+    "formulário de busca",
+    lambda html: "__VIEWSTATE" in extract_viewstate_fields(html),
+    "o formulário de busca (com __VIEWSTATE)",
+    "o POST da busca precisa dos campos ocultos do formulário, e sem eles o servidor responde com erro",
+)
+# Onde a página (o objeto ``d`` do JSON) traz o total de documentos, os documentos e o id de cada um.
+_RESPOSTA = RespostaJson(("TotalDocs",), ("DocumentosConsulta",), "CodDoc")
+_RESULTADOS = PaginaEsperada(
+    "TJRJ",
+    "cjsg",
+    _RESPOSTA.tem_lista,
+    "a página de resultados (DocumentosConsulta)",
+    "o portal respondeu sem a lista de documentos; a busca pode ter se perdido na sessão",
 )
 
 
@@ -203,7 +224,7 @@ def _init_session(
     levanta ``ValueError``.
     """
     resp = request_fn("GET", FORM_URL, perfil="formulario")
-    html = resp.text
+    html = exigir_pagina(resp.text, _FORMULARIO, url=FORM_URL)
     # Anos e competencia aqui sao os padroes do form inicial e so alimentam o
     # postback de origem; os da busca saem do form da origem, mais abaixo. O
     # backend exige anos nao-vazios (refs #278).
@@ -228,7 +249,8 @@ def _init_session(
         # anos e a competencia padrao do form inicial: a ``"3"`` (Fazendaria),
         # por exemplo, so existe depois que a Turma Recursal carrega.
         postback = dict(data, __EVENTTARGET=f"{_FIELD_PREFIX}cmbOrigem")
-        html = request_fn("POST", FORM_URL, data=postback, perfil="formulario").text
+        resp = request_fn("POST", FORM_URL, data=postback, perfil="formulario")
+        html = exigir_pagina(resp.text, _FORMULARIO, url=FORM_URL)
         data.update(extract_viewstate_fields(html))
     # Cada origem tem seus combos: os Tribunais de Alcada vao de 1975 a 1998,
     # o de Alcada Criminal so tem a competencia "2" e o Conselho da
@@ -255,7 +277,13 @@ def _init_session(
     return page_seq[0]
 
 
-def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict:
+def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict[str, Any]:
+    """A página ``num_pagina_0`` (0-based) da busca ``page_seq``: o objeto ``d`` do JSON.
+
+    Raises:
+        PaginaInesperadaError: A resposta não traz ``d.DocumentosConsulta``.
+            Antes, o ``d`` ausente valia ``{}``, e a página saía vazia.
+    """
     payload = {"numPagina": num_pagina_0, "pageSeq": page_seq}
     resp = request_fn(
         "POST",
@@ -268,13 +296,14 @@ def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict
         perfil="cjsg",
     )
     resp.encoding = "utf-8"
-    data: dict = resp.json().get("d", {})
-    return data
+    corpo = corpo_json(resp)  # ``None`` também na sessão perdida, que volta em HTML
+    dados = corpo.get("d") if isinstance(corpo, dict) else None
+    return cast("dict[str, Any]", exigir_pagina(dados, _RESULTADOS, pagina=num_pagina_0 + 1, url=RESULT_URL))
 
 
 def cjsg_download(
     pesquisa: str,
-    paginas,
+    paginas: Paginas | None,
     *,
     request_fn: RequestFn,
     ano_inicio: str | None,
@@ -290,9 +319,24 @@ def cjsg_download(
     """Run a TJRJ search and return the raw JSON page payloads.
 
     Args:
+        pesquisa: Termo de busca livre (``txtTextoPesq``).
+        paginas: Paginas 1-based; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJRJScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        ano_inicio: Ano inicial (``cmbAnoInicio``); vazio fica com o padrao
+            do form da origem (ver :func:`_init_session`).
+        ano_fim: Ano final (``cmbAnoFim``); vazio fica com o padrao do form
+            da origem.
+        competencia: Codigo da competencia (``cmbCompetencia``); vazio fica
+            com o padrao do form da origem.
+        origem: Codigo da origem (``cmbOrigem``).
+        tipo_acordao: Marca ``chkAcordao`` (inclui acordaos).
+        tipo_monocratica: Marca ``chkDecMon`` (inclui decisoes monocraticas).
+        magistrado_codigo: Codigo do magistrado (``hfCodMags``).
+        orgao_codigo: Codigo do orgao julgador (``hfCodOrgs``).
+        sleep_time: Pausa, em segundos, antes de cada pagina depois da
+            primeira.
     """
     page_seq = _init_session(
         request_fn=request_fn,
@@ -306,16 +350,17 @@ def cjsg_download(
         magistrado_codigo=magistrado_codigo,
         orgao_codigo=orgao_codigo,
     )
+    # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
+    # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
     first = _fetch_page(request_fn, 0, page_seq)
-    total = int(first.get("TotalDocs") or 0)
-    n_pags = max(1, math.ceil(total / RESULTS_PER_PAGE)) if total else 1
-
-    results: list = []
-    for pagina in paginas_no_intervalo(paginas, n_pags, tribunal="TJRJ"):
-        if pagina == 1:
-            results.append(first)
-            continue
-        time.sleep(sleep_time)
-        data = _fetch_page(request_fn, pagina - 1, page_seq)
-        results.append(data)
-    return results
+    return baixar_paginas_pedidas(
+        paginas,
+        lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
+        partial(_RESPOSTA.contagem, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRJ"),
+        tribunal="TJRJ",
+        ler_parcial=cjsg_parse,
+        sleep_time=sleep_time,
+        pagina_1=first,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
+        itens="documentos",
+    )

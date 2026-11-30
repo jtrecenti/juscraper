@@ -1,10 +1,10 @@
 """Páginas da busca do TJMG sem a lista de resultados.
 
-O portal responde HTTP 200 com o erro ``ORA-20000 ... DRG-10599`` nas buscas
-sem filtro de data, e com a busca categorizada quando há acórdãos de
-repetitivos no resultado. As duas viravam um DataFrame vazio, sem aviso. O
-erro do banco levanta logo depois da página 1; a busca categorizada é seguida
-nas listas de cada categoria. Samples capturados ao vivo por
+O portal respondeu HTTP 200 com o erro ``ORA-20000 ... DRG-10599`` nas buscas
+sem filtro de data (em 15/11/2026), e responde com a busca categorizada quando
+há acórdãos de repetitivos no resultado. As duas viravam um DataFrame vazio,
+sem aviso. O erro do banco levanta logo depois da página 1; a busca
+categorizada é seguida nas listas de cada categoria. Samples capturados ao vivo por
 ``python -m tests.fixtures.capture.tjmg``.
 
 A busca comum com resultados demais também volta sem lista, com o aviso
@@ -15,6 +15,7 @@ limite do portal à consulta, não um erro disfarçado, e o download o checa
 from __future__ import annotations
 
 import re
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
@@ -28,10 +29,10 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, HTTPSemanticError
 from juscraper.courts.tjmg import TJMGScraper
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError, cjsg_parse
-from tests._helpers import load_sample, load_sample_bytes, query_param_subset_matcher
+from tests._helpers import load_sample, load_sample_bytes, query_param_subset_matcher, urls_enviadas
 from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
 
-_DATAS = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/12/2025"}
+_DATAS: dict[str, Any] = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/12/2025"}
 
 
 def _pagina(nome: str) -> str:
@@ -57,7 +58,7 @@ def _add_sessao() -> None:
 
 
 def _consultas_da_busca() -> list[dict[str, list[str]]]:
-    return [parse_qs(urlsplit(c.request.url).query) for c in responses.calls if c.request.url.startswith(SEARCH_URL)]
+    return [parse_qs(urlsplit(url).query) for url in urls_enviadas() if url.startswith(SEARCH_URL)]
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
@@ -178,6 +179,20 @@ def test_lista_da_busca_categorizada_com_erro_do_banco_levanta(mocker):
     """A página 1 de cada lista passa pela mesma checagem da página 1 da busca."""
     mocker.patch("time.sleep")
     _add_busca_categorizada(repetitivos="erro_ora.html")
+
+    with pytest.raises(TJMGBuscaSemListaError, match="ORA-20000"):
+        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_erro_do_banco_numa_lista_seguinte_sobe_sem_virar_parcial(mocker):
+    """Com a lista de repetitivos já baixada, o erro do banco na de acórdãos sobe como ``TJMGBuscaSemListaError``."""
+    mocker.patch("time.sleep")
+    _add_sessao()
+    _add_busca("categorizada.html", {"numeroRegistro": "1"})
+    _add_busca("categorizada_repetitivos.html", {"listaClasse": "600", "numeroRegistro": "1"})
+    _add_busca("erro_ora.html", {"excluirRepetitivos": "true", "numeroRegistro": "1"})
 
     with pytest.raises(TJMGBuscaSemListaError, match="ORA-20000"):
         jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)

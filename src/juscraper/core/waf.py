@@ -51,10 +51,10 @@ def obter_waf_token(
     """Abre ``pagina`` num Chromium headless e devolve o ``aws-waf-token``.
 
     Args:
-        pagina (str): URL que o WAF protege; o desafio roda ao carrega-la.
-        timeout (float): Segundos de espera pela pagina e pelo cookie. Default ``60``.
-        tribunal (str): Nome usado nas mensagens de erro (ex.: ``"STF"``).
-        alternativa (str): Frase acrescentada ao ``ImportError`` para indicar
+        pagina: URL que o WAF protege; o desafio roda ao carrega-la.
+        timeout: Segundos de espera pela pagina e pelo cookie. Default ``60``.
+        tribunal: Nome usado nas mensagens de erro (ex.: ``"STF"``).
+        alternativa: Frase acrescentada ao ``ImportError`` para indicar
             outro caminho sem Playwright (ex.: passar um cookie ja obtido).
 
     Returns:
@@ -71,7 +71,7 @@ def obter_waf_token(
 
 def _obtain_waf_token(pagina: str, timeout: float, tribunal: str, alternativa: str) -> str:
     try:
-        from playwright.sync_api import sync_playwright  # pylint: disable=import-outside-toplevel
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415 - extra [waf]
     except ImportError as exc:
         mensagem = (
             f"O raspador do {tribunal} precisa do Playwright para obter o cookie {WAF_COOKIE}. "

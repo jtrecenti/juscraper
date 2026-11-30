@@ -3,20 +3,36 @@ from __future__ import annotations
 
 import functools
 import logging
-import math
 import re
 import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import NamedTuple
 
 import requests
 
 from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import paginas_no_intervalo
+from juscraper.utils.pagination import (
+    Contagem,
+    PaginaEsperada,
+    Paginas,
+    baixar_paginas_pedidas,
+    contagem_pelos_resultados,
+    descrever_paginas,
+    exigir_pagina,
+    menor_pagina,
+    pagina_pedida,
+)
 
-from .parse import cjsg_parse, levantar_se_muitos_resultados, levantar_se_sem_lista, listas_da_busca_categorizada
+from .parse import (
+    INICIO_DO_ACORDAO,
+    cjsg_parse,
+    levantar_se_muitos_resultados,
+    levantar_se_sem_lista,
+    listas_da_busca_categorizada,
+)
 
 logger = logging.getLogger("juscraper.tjmg")
 
@@ -35,6 +51,42 @@ RESULTS_PER_PAGE = 10
 
 _TOTAL_RE = re.compile(r"totalLinhas=(\d+)")
 _MUITOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
+# O aviso de nenhum resultado, no lugar da lista: "Nenhum Espelho do Acórdão foi encontrado".
+_AVISO_VAZIO_RE = re.compile(r'<p class="aviso">\s*Nenhum Espelho do Ac', re.IGNORECASE)
+# Posição de cada acórdão na busca, no link dele ("numeroRegistro=11").
+_NUMERO_REGISTRO_RE = re.compile(r"numeroRegistro=(\d+)")
+
+_FORMULARIO = PaginaEsperada(
+    "TJMG",
+    "formulário de busca",
+    lambda resp: 'id="PalavrasEspelhoAcordaoForm"' in resp.text,
+    "o formulário de busca de acórdãos",
+    "a sessão aberta nele é a que valida o captcha",
+)
+
+
+def _n_acordaos(html: str) -> int | None:
+    """Acórdãos da página: ``0`` no aviso de nenhum resultado, ``None`` se ela não é a lista."""
+    n = html.count(INICIO_DO_ACORDAO)
+    if n:
+        return n
+    return 0 if _AVISO_VAZIO_RE.search(html) else None
+
+
+def _acordaos(html: str) -> tuple[int, list[str]] | None:
+    """Acórdãos da página (:func:`_n_acordaos`) e a posição na busca (``numeroRegistro``) de cada um."""
+    n_itens = _n_acordaos(html)
+    return None if n_itens is None else (n_itens, _NUMERO_REGISTRO_RE.findall(html))
+
+
+_LISTA = PaginaEsperada(
+    "TJMG",
+    "cjsg",
+    lambda html: _n_acordaos(html) is not None,
+    "a lista de acórdãos",
+    "não traz acórdãos nem o aviso de nenhum resultado. A validação do captcha pode ter "
+    "expirado, ou o portal mudou de layout",
+)
 
 
 def _solve_captcha(
@@ -52,7 +104,7 @@ def _solve_captcha(
     dropped connections.
     """
     try:
-        import txtcaptcha
+        import txtcaptcha  # noqa: PLC0415 - extra opcional
     except ImportError as exc:  # pragma: no cover - dependency check
         raise RuntimeError(
             "TJMG requires txtcaptcha to decode its image captcha. "
@@ -166,7 +218,7 @@ def _validate_session(
         CaptchaEsgotadoError: O portal recusou o captcha nas ``max_attempts``
             tentativas (motivo ``captcha_esgotado``).
     """
-    request_fn("GET", FORM_URL, perfil=PERFIL_CJSG)
+    exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
     if not _solve_captcha(request_fn, session, max_attempts=max_attempts):
         raise CaptchaEsgotadoError(
             f"TJMG captcha validation failed after {max_attempts} attempts."
@@ -208,9 +260,26 @@ def _extract_total(html: str) -> int | None:
     return None
 
 
+def _contagem(primeira: str, linhas_por_pagina: int) -> Contagem[int]:
+    """Os totais de acórdãos e de páginas de uma lista, lidos na página 1 dela.
+
+    Raises:
+        PaginaInesperadaError: A página não é a lista (:data:`_LISTA`), traz
+            acórdãos sem o total (``totalLinhas``) ou mais acórdãos que ele.
+    """
+    exigir_pagina(primeira, _LISTA, pagina=1, url=SEARCH_URL)
+    n_linhas = _n_acordaos(primeira)
+    total = _extract_total(primeira)
+    if total is None and not n_linhas:
+        total = 0  # o aviso de nenhum resultado
+    return contagem_pelos_resultados(
+        total, resultados_por_pagina=linhas_por_pagina, tribunal="TJMG", n_linhas=n_linhas
+    )
+
+
 def cjsg_download(
     pesquisa: str,
-    paginas,
+    paginas: Paginas | None,
     pesquisar_por: str,
     order_by: str,
     data_julgamento_inicial: str,
@@ -223,20 +292,33 @@ def cjsg_download(
     request_fn: RequestFn,
     session: requests.Session,
 ) -> list:
-    """Run the TJMG acórdão search and return the raw HTML of each page.
+    """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
-    Parameters
-    ----------
-    request_fn : RequestFn
-        HTTP callable that handles retry + raise_for_status — em uso normal e
-        ``TJMGScraper._request_with_retry`` (via ``core.http.HTTPScraper``),
-        chamado com o perfil :data:`PERFIL_CJSG`, que centraliza o backoff
-        exponencial para 403/429/500/502/503/504, timeout e
-        conexao derrubada.
-    session : requests.Session
-        Compartilhada com ``request_fn`` (mesma session do
-        :class:`HTTPScraper`). Precisamos do handle direto para ler o
-        ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
+    Args:
+        pesquisa: Termo de busca livre.
+        paginas: Páginas a baixar (1-based), em
+            cada lista da busca; ``None`` baixa todas.
+        pesquisar_por: Campo em que buscar: ``"ementa"`` ou ``"acordao"``.
+        order_by: Ordem, como o portal a recebe (``"2"``, ``"1"`` ou ``"0"``).
+        data_julgamento_inicial: Início do intervalo de julgamento
+            (``DD/MM/AAAA``).
+        data_julgamento_final: Fim do intervalo de julgamento (``DD/MM/AAAA``).
+        data_publicacao_inicial: Início do intervalo de publicação
+            (``DD/MM/AAAA``).
+        data_publicacao_final: Fim do intervalo de publicação (``DD/MM/AAAA``).
+        linhas_por_pagina: Resultados por página.
+        sleep_time: Pausa, em segundos, entre as páginas.
+        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
+            uso normal, ``TJMGScraper._request_with_retry`` (via
+            ``core.http.HTTPScraper``), chamada com o perfil
+            :data:`PERFIL_CJSG`, que centraliza o backoff exponencial para
+            403/429/500/502/503/504, timeout e conexão derrubada.
+        session: Compartilhada com ``request_fn`` (mesma session do
+            :class:`HTTPScraper`). Precisamos do handle direto para ler o
+            ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
+
+    Returns:
+        HTML bruto de cada página baixada.
     """
     _validate_session(request_fn, session)
 
@@ -261,11 +343,11 @@ def cjsg_download(
     listas = _listas(first_html, base)
     results: list = []
     for posicao, (nome, extra) in enumerate(listas):
+        lista = _Lista(nome, [s for s, _ in listas[posicao + 1:]], first_html if nome is None else None)
         _baixar_lista(
             results,
             functools.partial(_buscar_pagina, request_fn, session, functools.partial(params, extra=extra)),
-            functools.partial(_coleta_parcial, results, lista=nome, seguintes=[s for s, _ in listas[posicao + 1:]]),
-            first_html if nome is None else None,
+            lista,
             paginas,
             linhas_por_pagina,
             sleep_time,
@@ -296,78 +378,101 @@ def _buscar_pagina(
     return _fetch_page_revalidating(request_fn, session, params(pagina, total))
 
 
+class _Lista(NamedTuple):
+    """Uma lista da busca: o nome na busca categorizada (``None`` na comum), as seguintes e a página 1 já baixada."""
+
+    nome: str | None
+    seguintes: list[str | None]
+    primeira: str | None
+
+
 def _baixar_lista(
     results: list,
     buscar: Callable[[int, int], str],
-    erro: Callable[[int, list | None, Exception], ColetaParcialError],
-    primeira: str | None,
-    paginas,
+    lista: _Lista,
+    paginas: Paginas | None,
     linhas_por_pagina: int,
     sleep_time: float,
 ) -> None:
     """Acrescenta a ``results`` as ``paginas`` de uma lista, a partir da página 1.
 
-    ``buscar(pagina, total)`` baixa uma página da lista. ``primeira`` é a
-    página 1 já baixada, ou ``None`` para baixá-la aqui (listas da busca
-    categorizada). A página que falha com outra já em ``results`` levanta
-    ``erro(pagina, faltando, exc)``, um :class:`ColetaParcialError`.
+    ``buscar(pagina, total)`` baixa uma página da lista. A página 1 sai antes
+    das demais, porque elas mandam o total lido nela. A página que falha com
+    outra já em ``results`` (inclusive de uma lista anterior) levanta
+    :class:`ColetaParcialError`.
     """
-    def baixar(pagina: int, total: int, faltando: list | None) -> str:
-        try:
-            return buscar(pagina, total)
-        except Exception as exc:  # vai para ColetaParcialError, como no auto-chunk
-            if not results:
-                raise
-            raise erro(pagina, faltando, exc) from exc
+    primeira = _primeira_da_lista(results, buscar, lista, sleep_time)
+    pagina = 1
+    try:
+        contagem = _contagem(primeira, linhas_por_pagina)
+        total = contagem.n_resultados
+        if total == 0:
+            logger.info("TJMG: nenhum resultado para a pesquisa.")
+            if pagina_pedida(paginas, 1):
+                results.append(primeira)
+            return
+        # Sem página desta lista baixada, a que falha é a primeira requisição do laço, a menor pedida.
+        pagina = menor_pagina(paginas)
+        results.extend(baixar_paginas_pedidas(
+            paginas,
+            lambda pagina: buscar(pagina, total),
+            contagem,
+            tribunal="TJMG",
+            sleep_time=sleep_time,
+            pagina_1=primeira,
+            ler_parcial=lambda baixadas: cjsg_parse([*results, *baixadas]),
+            # Na busca comum, o texto padrão; na categorizada, o que nomeia as listas.
+            mensagem_parcial=None if lista.nome is None else lambda faltando, n_baixadas, exc: _mensagem_parcial(
+                lista, faltando[0], faltando, len(results) + n_baixadas, exc
+            ),
+            itens_da_pagina=_acordaos,
+            itens="acórdãos",
+        ))
+    except ColetaParcialError:
+        raise
+    except Exception as exc:
+        if not results:
+            raise
+        raise _falha_da_lista(results, lista, pagina, exc) from exc
 
-    if primeira is None:
-        time.sleep(sleep_time)
-        primeira = baixar(1, 1, None)
-        levantar_se_sem_lista(primeira)
-    total = _extract_total(primeira) or 0
-    if total == 0:
-        logger.info("TJMG: nenhum resultado para a pesquisa.")
-        results.append(primeira)
-        return
 
-    validas = paginas_no_intervalo(paginas, max(1, math.ceil(total / linhas_por_pagina)), tribunal="TJMG")
-    for posicao, pagina in enumerate(validas):
-        if pagina == 1:
-            results.append(primeira)
-            continue
-        time.sleep(sleep_time)
-        results.append(baixar(pagina, total, validas[posicao:]))
+def _primeira_da_lista(results: list, buscar: Callable[[int, int], str], lista: _Lista, sleep_time: float) -> str:
+    """A página 1 da lista: a já baixada na busca comum, ou a baixada aqui na categorizada."""
+    if lista.primeira is not None:
+        return lista.primeira
+    time.sleep(sleep_time)
+    try:
+        primeira = buscar(1, 1)
+    except Exception as exc:  # vai para ColetaParcialError se uma lista anterior já trouxe páginas
+        if not results:
+            raise
+        raise _falha_da_lista(results, lista, 1, exc) from exc
+    levantar_se_sem_lista(primeira)
+    return primeira
 
 
-def _coleta_parcial(
-    results: list,
-    pagina: int,
-    faltando: list | None,
-    exc: Exception,
-    *,
-    lista: str | None,
-    seguintes: list[str | None],
-) -> ColetaParcialError:
-    """``ColetaParcialError`` com as paginas baixadas antes de ``pagina`` falhar.
+def _falha_da_lista(results: list, lista: _Lista, pagina: int, exc: Exception) -> ColetaParcialError:
+    """O ``ColetaParcialError`` da lista de que nada entrou: falta a lista inteira, como foi pedida."""
+    mensagem = _mensagem_parcial(lista, pagina, None, len(results), exc)
+    return ColetaParcialError(mensagem, resultado=cjsg_parse(results), falhas=[(None, None, exc)])
+
+
+def _mensagem_parcial(lista: _Lista, pagina: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
+    """Texto do ``ColetaParcialError`` da busca categorizada quando ``pagina`` falha com ``n_baixadas`` já baixadas.
 
     A pagina que falha encerra a paginacao, ao contrario do auto-chunk do
     eSAJ, que tenta as janelas seguintes: depois das tentativas do perfil
     ``"cjsg"``, o portal costuma seguir fora do ar, e as paginas seguintes
-    custariam as mesmas tentativas. Por isso ``falhas`` tem um item so, e a
-    mensagem lista todas as paginas que faltam. Na busca categorizada, a
-    mensagem nomeia a lista da pagina (``faltando`` ``None`` quando falhou a
-    pagina 1 dela) e as listas seguintes, nao baixadas; ``paginas=`` vale para
-    todas as listas, entao a mensagem nao sugere pedir de novo so as que faltam.
+    custariam as mesmas tentativas. A mensagem nomeia a lista da pagina
+    (``faltando`` ``None`` quando nada dela foi baixado) e as listas
+    seguintes, nao baixadas; ``paginas=`` vale para todas as listas, entao a
+    mensagem nao sugere pedir de novo so as que faltam. A busca comum usa o
+    texto padrão de :func:`~juscraper.utils.pagination.mensagem_de_coleta_parcial`.
     """
+    faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
     mensagem = (
-        f"TJMG cjsg: a página {pagina}{f' da lista {lista!r}' if lista else ''} falhou ({exc!r}), "
-        f"e a busca parou. As {len(results)} página(s) baixadas antes estão, já lidas, no "
-        "atributo .resultado do erro; "
+        f"TJMG cjsg: a página {pagina} da lista {lista.nome!r} falhou ({exc!r}), e a busca parou. "
+        f"As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
+        f"da lista {lista.nome!r}, faltam {faltam}"
     )
-    if lista is None:
-        mensagem += f"faltam as páginas {faltando}, que podem ser pedidas de novo com paginas=."
-    else:
-        faltam = "a lista inteira" if faltando is None else f"as páginas {faltando}"
-        mensagem += f"da lista {lista!r}, faltam {faltam}"
-        mensagem += f", e as listas seguintes, {seguintes}, não foram baixadas." if seguintes else "."
-    return ColetaParcialError(mensagem, resultado=cjsg_parse(results), falhas=[(None, None, exc)])
+    return mensagem + (f", e as listas seguintes, {lista.seguintes}, não foram baixadas." if lista.seguintes else ".")

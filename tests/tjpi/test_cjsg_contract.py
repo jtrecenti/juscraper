@@ -5,6 +5,7 @@ read from the last-page link (``»``) of the ``ul.pagination`` paginator;
 ``single_page`` has no paginator at all, which is the 1-page path.
 """
 import logging
+from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import pytest
@@ -12,7 +13,8 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.courts.tjpi.download import BASE_URL, _get_total_pages, build_cjsg_params
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.courts.tjpi.download import BASE_URL, _contagem, build_cjsg_params
 from tests._helpers import load_sample
 
 CJSG_MIN_COLUMNS = {"processo", "tipo", "classe", "assunto", "data_publicacao", "ementa"}
@@ -58,10 +60,10 @@ def test_cjsg_single_page(mocker):
 
 @responses.activate
 def test_cjsg_paginas_none_descobre_via_html(mocker):
-    r"""``paginas=None`` exercises ``_get_total_pages`` against the HTML.
+    r"""``paginas=None`` exercises ``_contagem`` against the HTML.
 
     The ``single_page`` sample has no ``ul.pagination``, so
-    ``_get_total_pages`` returns 1. Only one request must hit the wire.
+    ``_contagem`` returns 1. Only one request must hit the wire.
     """
     mocker.patch("time.sleep")
     _add_page("mandado de seguranca usucapiao extraordinario", 1, "cjsg/single_page.html")
@@ -137,21 +139,17 @@ def test_cjsg_no_results(mocker):
     assert df.empty
 
 
-def _paginas_pedidas() -> list[str]:
-    return [chamada.request.params["page"] for chamada in responses.calls]
+def _paginas_pedidas() -> list[int]:
+    return [int(parse_qs(urlparse(str(chamada.request.url)).query)["page"][0]) for chamada in responses.calls]
 
 
 @responses.activate
 def test_cjsg_download_alem_do_total_avisa_com_o_total_da_busca(mocker, caplog):
-    """A página além do total responde "Sem resultados para:"; o total do aviso sai da página 1.
-
-    ``no_results.html`` é a resposta real a uma busca vazia, que traz o mesmo
-    marcador da resposta à página além do total.
-    """
+    """A página além do total responde "Sem resultados para:"; o total do aviso sai da página 1."""
     mocker.patch("time.sleep")
-    _add_page("dano moral", 10**6, "cjsg/no_results.html")
+    _add_page("dano moral", 10**6, "cjsg/alem_do_total.html")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.html")
-    total = _get_total_pages(load_sample("tjpi", "cjsg/results_normal_page_01.html"))
+    total = _contagem(load_sample("tjpi", "cjsg/results_normal_page_01.html")).n_pags
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjpi"):
         brutos = jus.scraper("tjpi").cjsg_download("dano moral", paginas=[10**6, 10**6 + 1])
@@ -159,7 +157,7 @@ def test_cjsg_download_alem_do_total_avisa_com_o_total_da_busca(mocker, caplog):
     assert brutos == []
     assert total > 1
     assert caplog.messages == [f"TJPI: páginas 1000000, 1000001 fora do intervalo 1-{total}"]
-    assert _paginas_pedidas() == ["1000000", "1"]
+    assert _paginas_pedidas() == [10**6, 1]
 
 
 @responses.activate
@@ -174,17 +172,17 @@ def test_cjsg_download_pagina_2_de_busca_vazia_avisa_uma_pagina(mocker, caplog):
 
     assert brutos == []
     assert caplog.messages == ["TJPI: página 2 fora do intervalo 1-1"]
-    assert _paginas_pedidas() == ["2", "1"]
+    assert _paginas_pedidas() == [2, 1]
 
 
 @responses.activate
 def test_cjsg_download_pagina_vazia_dentro_do_total_levanta(mocker):
-    """Página 2 sem resultados numa busca cuja página 1 informa várias páginas: não dá para fixar o total."""
+    """Página 2 sem resultados numa busca cuja página 1 informa várias páginas: a conferência levanta."""
     mocker.patch("time.sleep")
-    _add_page("dano moral", 2, "cjsg/no_results.html")
+    _add_page("dano moral", 2, "cjsg/alem_do_total.html")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.html")
 
-    with pytest.raises(ValueError, match="a página 2 veio sem resultados, mas a página 1 informa"):
+    with pytest.raises(PaginaInesperadaError, match="página 2 da busca veio sem jurisprudências"):
         jus.scraper("tjpi").cjsg_download("dano moral", paginas=[2, 3])
 
-    assert _paginas_pedidas() == ["2", "1"]
+    assert _paginas_pedidas() == [2, 1]

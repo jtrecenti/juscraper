@@ -63,7 +63,7 @@ Before you submit a pull request, check that it meets these guidelines:
 2. If the pull request adds functionality, the docs should be updated.
 3. The pull request should work for all currently supported operating systems and versions of Python.
 
-Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](CLAUDE.md#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
+Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
 
 ## Code of Conduct
 
@@ -82,10 +82,22 @@ As seções a seguir são notas internas para quem contribui com novos raspadore
 
 - Organizar testes em `tests/<tribunal>/`, com `__init__.py` para manter os módulos de tribunais distintos como pacotes.
 - Guardar respostas reais em `tests/<tribunal>/samples/<endpoint>/<cenario>.<ext>`. Toda mudança no parser exige sample e teste do formato afetado; o procedimento de captura está em **Adding a new tribunal**.
+- Formato que o parser trata e que aparece em mais de um tribunal de uma família precisa de sample de cada um deles. Antes de capturar, procurar nos samples existentes pelos marcadores do formato, que variam entre tribunais (no eSAJ, o texto sem formatação traz `N/A` no TJSP e `Ementa: N/A` no TJAM). O que faltar, gravar pelo script de `tests/fixtures/capture/<sigla>.py`, com o cenário no script, em vez de deixar a resposta só na sondagem.
 - Carregar samples com `tests/_helpers.py::load_sample`; usar `load_sample_bytes` quando o parser deve tratar o encoding, como no eSAJ em latin-1.
 - Contratos verificam colunas obrigatórias do DataFrame por subset e o payload enviado por matchers. Marcar testes que acessam rede com `integration`; registrar novos markers em `pyproject.toml`, pois `--strict-markers` está ativo.
 
 `uv run pytest` exclui integração por padrão. Para executar todas as camadas, inclusive rede, usar `uv run pytest -m ""`.
+
+### Workflows de CI
+
+Os workflows ficam em `.github/workflows/` e seus passos são testados em `tests/ci_workflows/`:
+
+- `Testes` (`tests.yml`): suíte offline em cada versão de Python da matriz, mais a perna do piso do pandas; a perna `cobertura` aplica o piso de cobertura. Ver **CI da suíte offline**.
+- `Lint` (`lint.yml`): `uv.lock`, Ruff, controle de dispensas e pre-commit. Ver **Política de lint e adoção gradual** > **CI**.
+- `Qualidade` (`quality.yml`): gate de complexidade e Semgrep. Ver **Complexidade de código (lizard + complexipy)**.
+- `Changelog` (`changelog.yml`): reprova o PR que muda `src/juscraper/` sem tocar o `CHANGELOG.md`. Ver **Changelog**.
+- `Integração` (`integration.yml`): testes ao vivo e notebooks contra os tribunais, só por disparo manual. Ver **Workflow `Integração` (disparo manual)**.
+- `Docs - Publish` (`docs.yml`) publica o site em push para a `main` que muda `docs/`; `Publish to PyPI` (`publish.yml`) gera e publica o pacote na release.
 
 ### CI da suíte offline
 
@@ -154,7 +166,16 @@ Notas:
 - O extra `[tjmg]` não instala no Python 3.15: o `txtcaptcha` depende do `torch`, que ainda não publica wheel para essa versão. Para rodar o TJMG localmente, recriar o `.venv` com o 3.14: `uv sync --python 3.14 --extra dev --extra docs --extra tjmg`. Para voltar ao 3.15, `uv sync --python 3.15 --extra dev`. O workflow `Integração` fixa a própria versão do Python e não é afetado.
 - Falha 5xx em um único notebook normalmente é instabilidade do tribunal — re-rodar o notebook isolado antes de reportar regressão (`pytest --nbmake docs/notebooks/<tribunal>.ipynb`).
 - No DataJud, o mesmo vale para `ColetaParcialError` com HTTP 429 (`es_rejected_execution_exception`), timeout ou resposta parcial de shards: é a fila de busca do cluster cheia. Em 15/11/2026, a busca de um único CNJ levou de 30 a 60 s, o índice do TJSP respondeu 429 e o do TJRJ contou 1 processo e devolveu a página vazia, com um shard rejeitado.
-- Quando o resultado real divergir do output cacheado (ex.: coluna nova, ementa em formato diferente), o notebook deve ser **commitado com outputs limpos** (`jupyter nbconvert --clear-output --inplace docs/notebooks/<tribunal>.ipynb`) para que `git diff` futuro fique focado em código.
+- Os notebooks ficam no repositório **com os outputs gravados**: são a documentação que o site Quarto mostra, e um notebook sem output mostra só o código. Quando o resultado real divergir do output gravado (ex.: coluna nova ou renomeada, ementa em formato diferente), reexecutar o notebook localmente, de IP residencial (ver **Integração local**), e fazer commit com os outputs novos. Antes do commit, tirar o ruído da execução com `scripts/limpar_notebooks.py`:
+
+  ```bash
+  uv sync --extra dev --extra docs
+  uv run jupyter nbconvert --to notebook --execute --inplace docs/notebooks/<tribunal>.ipynb
+  uv run python scripts/limpar_notebooks.py docs/notebooks/<tribunal>.ipynb
+  ```
+
+  O script tira os carimbos de horário das células e as atualizações intermediárias das barras do tqdm; o resto do notebook fica como está. Detalhes e a opção `--check` estão na docstring do script.
+- Se o portal bloquear a reexecução e a mudança for só de nome (ex.: coluna renomeada), é aceitável editar o nome nos outputs gravados sem reexecutar, desde que a descrição do PR diga que o notebook não foi reexecutado, como no #719. Mudança de conteúdo (linhas, valores, formato da ementa) exige reexecução.
 
 ### Integração local
 
@@ -176,6 +197,8 @@ uv run pytest tests/test_release_date_filter.py -m release -k <nome>
 git fetch origin
 uv run python scripts/integration_report.py alvo-pr --base-ref origin/main   # na raiz do repositório
 ```
+
+No TJTO, esperar 15 minutos entre um comando e o seguinte. O AWS WAF do portal desafia quem volta a buscar logo depois de uma sequência de buscas: de IP residencial, em 16/11/2026, os três comandos passaram com 600 s e com 900 s entre eles, e com 300 s o primeiro POST do comando seguinte já recebeu o desafio (`BotChallengeBlockedError`). Os 900 s deixam folga sobre o menor valor que passou; de IP de datacenter o cooldown não foi medido. O workflow `Integração` faz a mesma espera (`PAUSA_TJTO`) antes dos notebooks e antes do teste `release` quando o TJTO está no alvo. O desafio vem depois de 6 ou 7 requisições (buscas ou GETs de ementa) em uns 10 minutos: em 27/11/2026, de IP residencial, com 90 s entre as buscas a 7ª recebeu o desafio, e com 120 s duas sequências de 14 buscas passaram. Por isso o script de captura (`tests/fixtures/capture/tjto.py`) espera 120 s entre uma requisição e a seguinte (`--pausa`).
 
 Código comum, como `core/` e `utils/`, não aponta tribunal; nesse caso, e antes de versão ou depois de refatoração ampla, rodar a execução completa: `uv run pytest tests -m "integration and not release"` e os notebooks pelo comando de **Notebooks como sanity check**.
 
@@ -211,6 +234,31 @@ Um comentário `# noqa` silencia a regra só naquela linha, sem passar pela list
 
 Os testes têm uma política permanente própria: aceitam `assert`, dispensam anotações de tipo e não exigem docstrings. Uma docstring existente continua sujeita às regras de formato selecionadas. A tabela correspondente em `pyproject.toml` é a fonte dessa política.
 
+### Estado-alvo de `src/` e definição de pronto
+
+O estado-alvo de `src/` é nenhuma entrada em `ruff.toml`: o código do pacote cumpre a régua inteira, e o que fica de fora dela é exceção deliberada, escrita na própria linha. A área está pronta quando:
+
+- `ruff.toml` não tem nenhum caminho de `src/`, e o `lint-policy` recusa caminho de `src/` na lista, além da dispensa nova que já recusava;
+- cada exceção restante é um `# noqa: CÓDIGO - justificativa` na linha que viola a regra, como o `# noqa: PLR0913 - laço comum; ...` de `baixar_paginas_pedidas` em `utils/pagination/laco.py`;
+- cada regra que tem exceção recorrente segue o critério abaixo, e o que não valeu a pena corrigir está em **Limites conhecidos**.
+
+Critérios por regra:
+
+- **Docstrings (`D1xx`, `D2xx`, `D4xx`):** corrigir sempre, inclusive no `__init__` público, na forma de "Docstrings de métodos públicos com kwargs".
+- **`ANN401`:** `Any` só em `*args` e `**kwargs` (`allow-star-arg-any`). Validador pydantic `mode="before"` recebe e devolve `object`, como o `_coerce_int` do TJRJ.
+- **`FBT001`/`FBT002`:** booleano em função interna e nas funções de `download.py`/`parse.py` fora de `docs/_quarto.yml` vira keyword-only (depois de `*`), com as chamadas atualizadas. Nos métodos públicos, tornar keyword-only quebra a API publicada; o tratamento deles fica em **Limites conhecidos** enquanto não houver decisão de deprecação.
+- **`PLR0913`:** função interna agrupa argumentos em estrutura que já existe (o `inp` pydantic do endpoint, uma dataclass do pacote) em vez de repassar filtros soltos. Método público cujos filtros nomeados são a assinatura da API leva `# noqa: PLR0913 - filtros da API pública`.
+- **Demais regras** (`DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas): corrigir no código. `# noqa` só quando a correção mudaria o comportamento em execução, com o motivo na justificativa. Data lida sem hora leva `.replace(tzinfo=UTC)`, que não muda o dia nem as comparações; hora local sai de `datetime.now().astimezone()`. As exceções aceitas são estas:
+  - `SLF001` na chamada de `scraper._request_with_retry` por código do pacote, que é API interna (#201);
+  - `PLC0415` no import de extra opcional (`playwright`, `txtcaptcha`) e de módulo que só existe em Unix (`fcntl`);
+  - `TRY004` onde o `ValueError` é o contrato: validador pydantic, que só converte `ValueError` em `ValidationError`, e validação de `politica=`;
+  - `TRY400` no erro por item que já vai para o registro de falhas, em que o traceback de cada item poluiria a saída.
+  - `ARG002`/`ARG004` no override que ignora um argumento, mas mantém a assinatura do método-base.
+
+#### Limites conhecidos
+
+Nenhum até aqui.
+
 ### Comandos locais e pre-commit
 
 ```bash
@@ -222,7 +270,7 @@ uv run pytest tests/lint_policy -q
 uv run pre-commit install
 ```
 
-O hook Ruff mantém o autofix seguro nos arquivos Python alterados. O hook `lint-policy` roda em todo commit, inclusive quando só a configuração muda, e confere todo o código de `src/` e `tests/`. O script usa `origin/main` como referência local e compara com o ancestral comum de `HEAD` e dessa referência. Para outra base, executar `uv run python scripts/check_lint_policy.py --base-ref <referência>`. No CI, o PR é comparado com a ponta atual da branch de destino (`origin/<branch>`), e não com o `pull_request.base.sha` do evento, que só muda quando o PR é aberto ou troca de destino e atribuiria ao PR as dispensas que o destino ganhou depois. O script nunca faz fetch; uma referência ausente faz o gate falhar com orientação para atualizá-la. O script usa `tomllib`, então o pre-commit precisa rodar em Python 3.11 ou mais recente; `uv run pre-commit` usa o ambiente do projeto e atende a isso. O hook `pytest` roda a suíte offline inteira com `pytest -n auto` em todo commit (cerca de 30 s); para pular só ele num commit, usar `SKIP=pytest git commit ...`.
+O hook Ruff mantém o autofix seguro nos arquivos Python alterados. O hook `lint-policy` roda em todo commit, inclusive quando só a configuração muda, e confere todo o código de `src/` e `tests/`. O script usa `origin/main` como referência local e compara com o ancestral comum de `HEAD` e dessa referência. Para outra base, executar `uv run python scripts/check_lint_policy.py --base-ref <referência>`. No CI, o PR é comparado com a ponta atual da branch de destino (`origin/<branch>`), e não com o `pull_request.base.sha` do evento, que só muda quando o PR é aberto ou troca de destino e atribuiria ao PR as dispensas que o destino ganhou depois. O script nunca faz fetch; uma referência ausente faz o gate falhar com orientação para atualizá-la. O script usa `tomllib`, então o pre-commit precisa rodar em Python 3.11 ou mais recente; `uv run pre-commit` usa o ambiente do projeto e atende a isso. Os hooks não rodam a suíte de testes; ela roda no workflow `Testes` de cada PR.
 
 ### Retirada de dispensas
 
@@ -238,9 +286,26 @@ As correções automáticas desse comando exigem revisão antes de salvar; sem `
 
 ### CI
 
-O workflow `Lint` roda em todo PR e em pushes para `main`, sem coletar dados externos. Ele confere o `uv.lock` e executa Ruff, o controle de dispensas e os testes do próprio gate, comparando o PR com a ponta da branch de destino e o push com o SHA anterior, com histórico Git completo. O job `pre-commit` do mesmo workflow roda todos os hooks em todos os arquivos (`pre-commit run --all-files`), o que leva mypy, pylint, flake8, isort e bandit ao PR; `lint-policy`, `complexity` e `pytest` ficam de fora dele: os dois primeiros têm passo próprio, com a base de cada evento, e a suíte offline do `pytest` já roda no workflow `Testes`, em todas as versões. Os hooks rodam nas versões fixadas no `.pre-commit-config.yaml`, em ambientes próprios, e não nas do `uv.lock`; as dependências adicionais deles também têm versão fixa. Como nenhum hook do job usa o ambiente do projeto, o job não instala o extra `dev`: roda o pre-commit com `uvx`, restrito pelo `uv export` às versões do `uv.lock`, as mesmas de quem roda os hooks localmente. O `check-added-large-files` só olha arquivo acrescentado no commit, então não confere nada nesse job. O job precisa ser selecionado nas regras de proteção da branch para que uma falha impeça o merge; adicionar o workflow não altera essas regras do GitHub.
+O workflow `Lint` roda em todo PR e em pushes para `main`, sem coletar dados externos. Ele confere o `uv.lock` e executa Ruff, o controle de dispensas e os testes do próprio gate, comparando o PR com a ponta da branch de destino e o push com o SHA anterior, com histórico Git completo. O job `pre-commit` do mesmo workflow roda todos os hooks em todos os arquivos (`pre-commit run --all-files`), o que leva mypy, pylint, flake8, isort e bandit ao PR; `lint-policy`, `complexity` e `pytest` ficam de fora dele: os dois primeiros têm passo próprio, com a base de cada evento, e a suíte offline do `pytest` já roda no workflow `Testes`, em todas as versões. Os hooks rodam nas versões fixadas no `.pre-commit-config.yaml`, em ambientes próprios; as dependências adicionais deles têm a versão do `uv.lock`, e o ambiente do hook `mypy` está descrito em **Gate de tipos**. Com o `responses` tipado, `request.url` (`str | None`), `request.body` (`bytes | str | None`) e os atributos que ele acrescenta em tempo de execução (`params`, `req_kwargs`) reprovam no hook quando lidos direto de `responses.calls`; nesses casos, os testes leem a requisição enviada pelos helpers de `tests/_helpers.py` (`url_enviada`, `corpo_json_enviado`, `params_enviados` e afins). Como nenhum hook do job usa o ambiente do projeto, o job não instala o extra `dev`: roda o pre-commit com `uvx`, restrito pelo `uv export` às versões do `uv.lock`, as mesmas de quem roda os hooks localmente. O job guarda em cache os ambientes dos hooks (`~/.cache/pre-commit`) e o cache incremental do mypy (`.mypy_cache`, salvo só em push para a `main` e restaurado nos PRs); com `restore-keys`, uma mudança no `.pre-commit-config.yaml` reinstala só os hooks que mudaram, e o `pre-commit gc` ao fim tira do cache os ambientes que o config não usa mais. O `check-added-large-files` só olha arquivo acrescentado no commit, então não confere nada nesse job. O job precisa ser selecionado nas regras de proteção da branch para que uma falha impeça o merge; adicionar o workflow não altera essas regras do GitHub.
 
 A comparação usa a lista de `ruff.toml` versionada na base. Uma base sem `ruff.toml` é anterior à adoção da régua ([#396](https://github.com/jtrecenti/juscraper/pull/396)): a referência local está desatualizada ou a branch ainda não integrou a `main`. Nesse caso o gate falha e orienta a atualizar a referência e integrar a `main`.
+
+### Gate de tipos
+
+O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`), o mesmo que o job `pre-commit` roda no CI. `uv run mypy src` usa o ambiente do projeto, com outras bibliotecas instaladas, e não é gate. O gate está pronto quando os itens abaixo valem; mudar o hook fora deles (outra flag, outra regra de versões) é mudança de política, a decidir no PR, e não ajuste de rotina.
+
+1. **O hook instala toda biblioteca tipada que o código importa.** O ambiente do hook é próprio, e o que não está em `additional_dependencies` não existe para o mypy. Hoje: os stubs `types-requests`, `types-PyYAML`, `types-tqdm` e `pandas-stubs`, e as bibliotecas com tipos próprios (`py.typed`) `responses`, `beautifulsoup4`, `pydantic`, `numpy`, `pytest`, `pyjwt`, `griffe`, `packaging`, `unidecode`, `nbformat`, `playwright`, `curl_cffi`, `urllib3` e `certifi`. A dependência transitiva que o código importa direto (`urllib3`, `certifi`) também entra, porque sem isso a versão dela no hook muda com cada release. O juscraper entra pelo `mypy_path = "src"` de `[tool.mypy]`, mesmo quando o hook recebe só arquivos de `tests/`.
+2. **Sem `--ignore-missing-imports`.** Import de biblioteca que o hook não instala reprova (`import-not-found` ou `import-untyped`) em vez de virar `Any` sem aviso. Biblioteca sem tipos (sem `py.typed` e sem stubs no typeshed) entra nos `[[tool.mypy.overrides]]` com `ignore_missing_imports` do `pyproject.toml`: hoje `browser_cookie3`, `nbconvert` e `txtcaptcha`. Ao importar uma biblioteca nova, a tipada vai para o hook (e para o extra `dev`, item 3) e a sem tipos, para o override. Medição de 29/11/2026: tirar a flag sem mudar o hook dava 352 erros de import em 15 módulos (294 do `pytest`); com as bibliotecas tipadas no hook, sobraram 24 erros de tipo, corrigidos no mesmo PR.
+3. **Versões = `uv.lock`.** Todo pacote de `additional_dependencies`, de qualquer hook, está no `uv.lock` (pelo extra `dev`, se preciso) e fixado com `==` na versão do lock. Quando o lock tem mais de uma versão (o numpy tem uma para Python 3.11 e outra para 3.12+), vale a do `python_version` de `[tool.mypy]`, o Python contra o qual o mypy confere o código. O `pandas-stubs` segue a série do pandas do lock: stubs de outra série descrevem outra API, e o piso (pandas 2.0) é conferido em execução pela perna `piso do pandas` do workflow `Testes`. O `rev` de todo repo de hook cuja ferramenta está no lock também é o do lock, para que `uv run <ferramenta>` rode a versão do hook; repo novo fora do lock reprova até entrar no extra `dev` ou, de propósito, na exceção do teste (hoje só o `pre-commit-hooks`). A configuração do isort e do pylint fica só no `pyproject.toml`. O `uv run pylint` ainda pode dar aviso que o hook não dá, porque o ambiente do hook não tem as bibliotecas do projeto e a inferência muda sem elas; a régua que barra o PR é a do hook. Confere: `tests/ci_workflows/test_workflows.py`, que aponta o hook a atualizar quando o lock sobe.
+4. **`# type: ignore` só com código e motivo.** O mypy exige o código (`ignore-without-code`, como em `# type: ignore[arg-type]`) e reprova o ignore que sobrou (`warn_unused_ignores`). Em `src/`, o motivo vai num comentário na linha de cima (ou logo depois do ignore, quando curto), e os casos aceitos são a lacuna de stub externo (item 5) e o desvio deliberado do próprio tipo: campo de schema que alarga o tipo herdado, entrada fora do tipo de propósito, atributo que as classes declaram sem base comum. Em `tests/`, o dublê no lugar do tipo real e a entrada inválida de propósito; o motivo fica implícito quando o `pytest.raises` ou o dublê o mostram. Tipo público mais estreito que a execução não é motivo de ignore: a anotação é que se corrige (item 6).
+5. **Limites conhecidos dos stubs do pandas** (`pandas-stubs` 3.0), cada um com ignore e motivo no código (`git grep "type: ignore" src/`):
+   - `None` numa lista de valores de coluna em `assign` (`core/lote.py`, `courts/tjsp/client.py`);
+   - coluna de listas em `df[coluna] = [...]` (`courts/_trf/base.py`, `courts/trf3/client.py`);
+   - `DataFrame.isetitem` com `Series` (`core/base.py`);
+   - `pd.to_datetime` com `object` (`courts/tjmt/parse.py`).
+
+   Ao subir o `pandas-stubs`, o `warn_unused_ignores` acusa o limite que deixou de existir. Fora do pandas, o único limite é o `verify` do `curl_cffi`, tipado só como `bool`, que recebe também o caminho de um bundle de CA (`courts/trf3/_tls.py`).
+6. **Os tipos públicos aceitam o inteiro do numpy que a execução aceita.** O parâmetro que recebe inteiro do numpy por contrato (validado com `numbers.Integral`, como em `exigir_inteiro_positivo`, ou com teste de `np.int64`) é anotado `int | np.integer`: `paginas`, `RequestPolicy.max_retries`, os limites de captcha do TRF6, `max_renovacoes_falhas_seguidas` (TRFs e TJPE) e os códigos de decisão do TSE, que aceitam também o `float` de valor inteiro. `SupportsIndex` aceitaria `bool`, que esses parâmetros recusam. O parâmetro `float` já aceita `np.float64`, subclasse de `float`. Limites: o inteiro do numpy num parâmetro `float` (`timeout`, `base_backoff`) passa em execução, mas não no mypy, que promove `int` a `float` e não `np.integer` (converter com `float()`); e o campo validado só pelo pydantic, que no modo lax também converte `np.int64`, `"3"` e `3.0`, mantém o tipo canônico na assinatura.
 
 ## Complexidade de código (lizard + complexipy)
 
@@ -366,15 +431,171 @@ Checklist obrigatória para o PR que adiciona o raspador:
 4. **Pydantic schema** de Input em `src/juscraper/courts/<xx>/schemas.py` ou no diretório compartilhado da família, com `extra="forbid"`. Escolher a base pelo tipo de endpoint em **Schemas pydantic** e declarar apenas filtros aceitos pelo método público.
 5. **Teste de schema** em `tests/<xx>/test_<endpoint>_schema_contract.py` ou em `tests/schemas/`: validar parâmetros documentados, defaults e rejeição de valores fora do domínio. A instanciação direta do modelo rejeita kwargs desconhecidos com `ValidationError`; o contrato do método público deve conferir a conversão para `TypeError` quando todos os erros são `extra_forbidden`.
 6. **Teste de propagação de filtros** em `tests/<xx>/test_<endpoint>_filters_contract.py`: chama o método público passando **todos** os filtros simultaneamente e o matcher (`urlencoded_params_matcher`/`json_params_matcher`/`query_param_matcher`) confirma que cada filtro chegou no body/params. Fecha o gap onde o happy-path com filtros vazios não detecta uma quebra de propagação.
-7. **Cobertura mínima de aliases deprecados** no `test_<endpoint>_filters_contract.py`: um teste para **cada** alias que o scraper aceita em `normalize_pesquisa`/`normalize_datas`, assertando o `DeprecationWarning` + (quando aplicável) que o valor cai no body/params como o canônico. Exemplos: `query`/`termo` se o endpoint tem busca textual; `data_inicio`/`data_fim` se o endpoint tem filtro de data. Quando o alias vira noop silencioso (ex.: `data_inicio` num tribunal que só suporta `data_publicacao`), testar que o `DeprecationWarning` + o `UserWarning` de `warn_unsupported` são emitidos juntos.
+7. **Cobertura mínima de aliases deprecados** no `test_<endpoint>_filters_contract.py`: um teste para **cada** alias que o scraper aceita em `normalize_pesquisa`/`normalize_datas`, assertando o `DeprecationWarning` + (quando aplicável) que o valor cai no body/params como o canônico. Exemplos: `query`/`termo` se o endpoint tem busca textual; `data_inicio`/`data_fim` se o endpoint tem filtro de data. Quando o tribunal não tem o filtro canônico do alias (ex.: `data_inicio`, que vira `data_julgamento_inicio`, num tribunal que só filtra por `data_publicacao`), o schema (`extra="forbid"`) recusa o canônico e o método levanta `TypeError`: testar o `DeprecationWarning` do alias e o `TypeError` com o nome canônico na mensagem, como em `tests/tjgo/test_cjsg_filters_contract.py`.
 8. **Sem `@pytest.mark.integration`** no contrato.
 9. **Sem dependência de rede, relógio ou TLS real**. Adapter TLS custom: testar só montagem (`isinstance`).
 10. **Fluxos multi-step com ordem obrigatória** usam `responses.registries.OrderedRegistry`.
 11. **Captchas, tokens dinâmicos e libs externas** (`txtcaptcha`, `browser_cookie3`) são **mockados** — nunca invocados. Injetar fakes via `mocker.patch.dict(sys.modules, ...)` para lazy imports ausentes das deps.
 12. **Entry no CHANGELOG** em `[Unreleased]/Added`, sob o `####` da família do raspador (ou em `Demais tribunais`, `Núcleo`), consolidando o mesmo efeito numa só entrada. O workflow `Changelog` reprova o PR que muda `src/juscraper/` sem tocar o `CHANGELOG.md`. Mudança sem efeito público (refatoração interna, teste, tooling) passa com a etiqueta `sem-changelog`; em PR de fork, quem aplica a etiqueta é um mantenedor.
-13. **Payload builders públicos** em `courts/<xx>/download.py` sempre que o script de captura precisar reusar o dict/body enviado ao backend. Extrair como função de nome público (`build_<endpoint>_payload` — **sem underscore inicial**) + constante da URL base (`BASE_URL`, `RESULTS_PER_PAGE`, etc.). O script em `tests/fixtures/capture/<xx>.py` importa esses helpers em vez de redefinir o payload inline — qualquer mudança no scraper quebra a captura, evitando drift silencioso. Helpers privados (`_`) em módulos de download ficam reservados para lógica interna não reusada pelo capture script.
+13. **Payload builders públicos** em `courts/<xx>/download.py` sempre que o script de captura precisar reusar o dict/body enviado ao backend. Extrair como função de nome público (`build_<endpoint>_payload` — **sem underscore inicial**) + constante da URL base (`BASE_URL`, `RESULTS_PER_PAGE`, etc.). O script em `tests/fixtures/capture/<xx>.py` importa esses helpers em vez de redefinir o payload inline — qualquer mudança no scraper quebra a captura, evitando drift silencioso. `tests/test_capture_drift.py` reprova o script que não importa do pacote do raspador (ou de uma família que ele herda), não chama `jus.scraper("<sigla>")` nem usa um helper de captura de `_util` (`capture_*`, `make_*`, `fetch_*`), e o script cujo nome não é `<sigla>.py` ou `<sigla>_<endpoint>.py`. Helpers privados (`_`) em módulos de download ficam reservados para lógica interna não reusada pelo capture script.
 14. **Base recomendada: `juscraper.core.http.HTTPScraper`** (em vez de `BaseScraper` direto) para raspadores **novos**. Ela cria `self.session = requests.Session()`, expõe o hook `_configure_session(session)` (mesmo contrato do `EsajSearchScraper`), oferece `_request_with_retry(method, url, *, session=None, max_retries=3)` com backoff exponencial para 429/5xx + respeito a `Retry-After` numérico, e centraliza a validação de `session=` (resolve #185). Tribunais existentes ainda em `BaseScraper` migram pelas Fases 1-4 do refactor #194 — tribunais novos já podem (e devem) herdar de `HTTPScraper`.
 15. **Tabela de cobertura** do `README.md` e de `docs/index.qmd`: rodar `uv run python scripts/tabela_cobertura.py`, que a deriva de `juscraper._SCRAPERS` e dos métodos de cada classe. Vale também quando um endpoint passa de stub a implementado, ou o contrário; `tests/test_tabela_cobertura.py` reprova enquanto a tabela divergir do código.
+16. **Página na referência da API**: incluir a classe na seção de raspadores de `quartodoc.sections` em `docs/_quarto.yml`. As duas seções de raspadores declaram `include_inherited: true` nas `options`, para que a página traga também o que a classe herda de outra classe do pacote (a família `_esaj/` ou `_trf/`, um mixin como o de `_pdpj_sso/`); sem isso, a página omite os herdados e o `quartodoc build` passa assim mesmo. `tests/test_docs_referencia.py` reprova raspador de `juscraper._SCRAPERS` sem página ou com herdados omitidos; os métodos de `juscraper.core` o teste não exige.
+
+## Falhas HTTP, falhas por linha e coleta parcial
+
+O comportamento visível a quem usa a biblioteca está em `docs/api-conventions.qmd` > **Per-row failures** e **Rate limiting and retry behaviour**. O contrato de cada peça está nas docstrings de `RequestPolicy` e `RETRYABLE_STATUSES` (`src/juscraper/core/http.py`), de `src/juscraper/core/failures.py` e de `ColetaParcialError` (`src/juscraper/core/exceptions.py`). Esta seção reúne as regras para quem escreve ou altera um raspador.
+
+### Política HTTP por perfil
+
+- Declarar timeout, tentativas, backoff, `Retry-After`, status retentáveis e exigência de JSON em `RequestPolicy`, nos `perfis_http` do raspador, quando mais de um endpoint da família compartilha o comportamento; as chamadas escolhem o perfil com `perfil=`. O core limita as esperas (`max_backoff` e `max_retry_after`).
+- **Retry de rede** (`retry_on_timeout`/`retry_on_connection_error`): desligado no padrão do core. Ligar por perfil só no raspador cujo portal derruba conexões ou trava respostas, com contrato que simule a falha (ex.: `FALHAS_DE_REDE` em `tests/tjmg/_helpers.py`). O motivo está na docstring de `RequestPolicy`.
+- O core inclui o 403 entre os status retentáveis por causa do WAF intermitente do eSAJ. PDPJ e JusBR o retiram dos perfis porque lá o 403 pode negar acesso a um recurso.
+- `expect_json=True` só vale para resposta de sucesso que obrigatoriamente contém JSON. JusBR retenta 200 vazio ou inválido no perfil `listagem`; PDPJ valida a forma no endpoint e falha na primeira resposta inválida, preservando `InvalidJSONResponseError`, porque seus documentos podem ser texto ou binário. Os perfis que já exigem JSON aparecem numa busca por `expect_json=True` em `src/`.
+
+### Corpo JSON
+
+- Ler o corpo JSON só pelos helpers de `core/parse_utils.py`, nunca com `.json()` cru, que solta `requests.JSONDecodeError` sem URL nem corpo quando um 200 traz HTML (manutenção, proxy, WAF). `tests/core/test_leitura_json.py` reprova `.json()` e `json.loads(resp.text)` em `src/` fora deles.
+  - `exigir_json(resp, url=...)`: o corpo que precisa ser JSON. O que não é JSON levanta `InvalidJSONResponseError`, com a URL, o status, o `Content-Type` e o começo do corpo, sem nova tentativa.
+  - `corpo_json(resp)`: devolve `None` no lugar do que não é JSON. Serve à conferência da página por `exigir_pagina`, que levanta `PaginaInesperadaError` com tribunal, página e URL, e ao corpo opcional, como a mensagem de um 403 ou de um 404.
+- Escolher entre retentar e falhar na primeira: o perfil com `expect_json=True` retenta o 200 sem JSON e lê o corpo duas vezes, então convém onde a falha é transitória e o corpo é pequeno (buscas paginadas). Depois dele, ler com `exigir_json`. Onde um 200 sem JSON não é transitório, ou o corpo é grande, basta `exigir_json`.
+- O JSON válido na forma que o endpoint não usa (lista no lugar de objeto) também sai `InvalidJSONResponseError`, construído por `InvalidJSONResponseError.da_resposta(resp)`, e não com os argumentos do construtor.
+- `InvalidJSONResponseError` herda de `HTTPSemanticError` e de `ValueError`, como o `requests.JSONDecodeError` que substitui, e vira `json_invalido` em `motivo_falha`.
+
+### Falha por linha
+
+- Nos lotes cujo contrato devolve uma linha por entrada, capturar `core.failures.EXCECOES_DE_FALHA_POR_LINHA`, preencher `motivo_falha` e emitir aviso agregado, mantendo as linhas anteriores no retorno normal. `ChunkedEncodingError` é falha de conexão; `ContentDecodingError` é resposta inesperada.
+- Falha fora dessa lista e autenticação inválida propagam o erro. No HTTP 401 ou na falha de renovação SSO, PDPJ e JusBR anotam as falhas anteriores no erro, mas não oferecem nele as linhas já coletadas.
+- O bloqueio anti-bot reconhecido pode virar linha de falha se o lote continuar. Não transformar JSON válido com envelope de erro, captcha ou página ausente em busca vazia.
+
+### Coleta de páginas
+
+- Todo raspador do laço comum preserva as páginas já baixadas em `ColetaParcialError.resultado` pelo `ler_parcial=` de `baixar_paginas_pedidas`, obrigatório (**Seleção de páginas**). `ler_parcial` devolve o mesmo DataFrame que o método público devolveria com aquelas páginas: o parse do módulo e, quando o `cjsg` faz mais que parsear (TJDFT e TJMT montam a tabela; o TJPB filtra `data_julgamento`), a mesma etapa, numa função compartilhada ou aplicada a `.resultado` antes de relançar. O PDPJ, de cursor próprio, faz o mesmo no `_paginar`. O TJMG converte também a falha de uma lista da busca categorizada quando as anteriores já trouxeram páginas, e o TJTO acrescenta à mensagem o aviso do bloqueio do WAF.
+- `ColetaParcialError.resultado` é sempre um `DataFrame`, nos dois tipos de laço. No laço tabular (auto-chunk, divisão por data, aliases do DataJud), é a junção das tabelas das partes que passaram. No laço de páginas (`baixar_paginas_pedidas`, os laços próprios e os `*_download`, que no retorno completo devolvem as páginas brutas), é o que `ler_parcial` ou o parse do raspador leu nas páginas baixadas. Página bruta não vai no erro; a anotação de `ColetaParcialError.__init__` e de `ler_parcial` faz o hook do mypy reprovar outra coisa.
+- O auto-chunk do eSAJ pode seguir após falhas múltiplas e registra cada uma em `.falhas`; ele e o DataJud podem levantar `ColetaParcialError` com resultado vazio.
+- Só extrair laços de coleta para código comum quando dois portais tiverem o mesmo contrato de parada, ordem e dados parciais. O laço de páginas comum é `baixar_paginas_pedidas`; o laço próprio lê a seleção pelos helpers de **Seleção de páginas**.
+- Toda página baixada passa pela conferência de **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta** antes de entrar no resultado. O `PaginaInesperadaError` de `ConferenciaDePaginas.conferir` ou `exigir_pagina` é uma falha como a HTTP: no laço comum com `ler_parcial=` e no laço próprio, vai para o `ColetaParcialError` com as páginas anteriores, sem contrato novo.
+- `PaginaInesperadaError` (`core/exceptions.py`) é a resposta 200 que não é a página esperada ou contradiz a contagem. Herda de `HTTPSemanticError`, `ValueError` e `RuntimeError`, os erros que esses caminhos levantavam antes, e vira `resposta_inesperada` em `motivo_falha`. Não entra em `EXCECOES_DE_FALHA_POR_LINHA`: quem converte em linha de falha usa `motivo_falha_ou_inesperada`.
+
+## Seleção de páginas (`paginas`)
+
+O contrato de `paginas` explícito: a página repetida é baixada uma vez só, na posição em que aparece primeiro, e o passo do `range` é respeitado. Quando o portal informa o total, a página além dele também não é pedida e sai num aviso só no logger do tribunal (`juscraper.<sigla>`), e o `range` não é percorrido (`paginas=range(1, 10**7)` custa o mesmo que `range(1, 8)`). Sem o total (TJAP) ou com cursor que só avança (PDPJ e DataJud, que devolvem só as páginas pedidas), a seleção é percorrida até a maior página pedida, sem esse aviso. No portal com teto de resultados (TJBA, TJMT, TJPB, TJRO e Falcão), a página pedida além do teto levanta `ValueError` antes de qualquer requisição.
+
+O raspador recebe a seleção de `PaginasMixin.paginas_normalizadas` como `Paginas | None` (`src/juscraper/utils/pagination/selecao.py`). `Paginas` é opaca: não tem `__iter__`, `__len__`, índice nem `in`, e o laço, `max`, `list` ou `.start` escritos à mão são erro no mypy e `TypeError` ao rodar, que os contratos com `paginas` explícito pegam. O contrato mora nos helpers do pacote `utils/pagination/`, que leem o interior só por `selecao.py`; os raspadores importam tudo de `juscraper.utils.pagination`:
+
+- `baixar_paginas_pedidas(paginas, buscar, contagem, tribunal=...)`: o laço comum. Pede a menor página, lê nela os totais (`contagem(primeira)` devolve uma `Contagem(n_pags=, n_resultados=)`) e baixa as demais, com `sleep_time` antes de cada requisição. `teto=` recusa a página além do teto e, com `paginas=None`, avisa e corta nele. O portal que informa o total inteiro e filtra por data (TJBA, TJMT, TJPB e TJRO) só chega a esse corte com `auto_chunk=False`: com `paginas=None` e `auto_chunk=True`, a busca acima do teto é dividida por data (`baixar_dividindo_por_data`, em `utils/divisao_por_data.py`). Esses raspadores declaram a busca uma vez numa `BuscaComTeto` (no portal JSON, `BuscaComTeto(**leitores_json(_RESPOSTA), ...)` lê contagem, itens e chave nos caminhos da `RespostaJson`) e chamam `baixar_com_teto(busca, paginas, inicio, fim, auto_chunk=)`, que escolhe entre a divisão e o laço comum com os mesmos ganchos (contagem, `itens_da_pagina`, teto, `ler_parcial`). O ComunicaCNJ, cuja contagem para no teto, e o Falcão, com checkpoint, também dividem por data: montam a `BuscaComTeto` e chamam `baixar_dividindo_por_data` direto, com laço próprio para a busca sem divisão (`baixar_com_teto` recusa `contagem_para_no_teto`). Configuração e token da busca (TJMT, TJPB) são lidos antes, uma vez só, e não em `buscar`. `ler_parcial=`, obrigatório, faz a falha com página pedida já baixada levantar `ColetaParcialError`, com as baixadas lidas em `.resultado` e as que faltam na mensagem (`mensagem_parcial=` troca o texto, como no TJMG e no TJPR; o TJTO acrescenta o aviso do WAF). Toda resposta sai de `buscar`, e é ali que entra a conferência do tipo da página (`exigir_pagina`); `itens_da_pagina=` confere itens e repetição em cada página dentro do total (**Contagem de páginas e resultados em HTML** > **Conferência de cada resposta**), e a página reprovada numa delas é uma falha como a HTTP para `ler_parcial`. O portal que abre a busca numa página fixa (a página 1 em TJGO, TJMG, TJPE, TJRJ, TJRR e TRF3) a baixa antes e a passa em `pagina_1=`, com o gancho da contagem ou a `Contagem` já lida nela: o laço corta a seleção ao total antes de chamar `buscar`, que só baixa as demais, e devolve a 1 quando ela é pedida. O eSAJ, que grava cada página em disco ao baixá-la, e o Falcão, com checkpoint por página, mantêm laço próprio.
+- `paginas_no_intervalo(paginas, n_pags, tribunal=...)`: o total já é conhecido e o laço é próprio (checkpoint, janelas de data). Devolve as páginas a baixar, na ordem pedida.
+- `menor_pagina`, `maior_pagina` e `pagina_pedida`: a página a pedir primeiro, até onde ir antes de ler o total e se uma página está na seleção (cursor que só avança).
+- `paginas_unicas`: o portal não informa o total no pedido explícito, ou a seleção vai para a identidade de um checkpoint (STF). Tira só as repetidas.
+- `recusar_alem_do_teto`: o teto, para o laço próprio (Falcão) ou antes de uma requisição que não é página (token do TJPB).
+- `avisar_contagem_no_teto`: o portal cuja contagem para no teto (ComunicaCNJ e Falcão, com `ContagemComTeto`). No teto, o total real é desconhecido e o número de páginas fecha na última do teto, então o `teto=` do laço comum, que só avisa quando o total passa dele, não dispara. O helper avisa com `paginas=None` e com a seleção que passa da última página do teto, e sugere o filtro de data que divide a busca.
+
+Caso novo que os helpers não cobrem entra no módulo do assunto em `utils/pagination/` (`contagem`, `selecao`, `conferencia`, `teto` ou `laco`), com teste em `tests/utils/test_pagination_util.py`, e não no raspador; gancho novo no laço comum só com duas ocorrências concretas (**Regra de generalização**). O contrato de cada portal fica em `tests/test_contrato_paginas_explicitas.py`, quando a busca é de uma URL só, ou no `test_cjsg_contract.py` do tribunal.
+
+### Definição de pronto da paginação
+
+A área está pronta quando cada item abaixo vale para todo raspador de `courts/` e `aggregators/`. A divisão por data e o checkpoint do Falcão têm lista própria, na seção seguinte. Cada item diz o que o confere; o que não está na lista nem em **Limites conhecidos da paginação** não é pendência da área. A revisão de um PR de paginação confere o diff contra esta lista e não abre sessão nova por item que já está aqui como limite.
+
+1. **Um laço só.** Toda busca paginada por `paginas` passa por `baixar_paginas_pedidas`, direto ou por `baixar_com_teto`. Laço próprio só nos casos de **Limites conhecidos da paginação**, cada um com o motivo. Confere: a revisão, por esta lista.
+2. **Seleção opaca.** O raspador lê `paginas` só pelos helpers de `utils/pagination/`. Confere: o mypy (`Paginas` não tem `__iter__` nem `__len__`) e os contratos com `paginas` explícito.
+3. **Coleta parcial.** Todo laço comum passa `ler_parcial=`, e o laço próprio levanta `ColetaParcialError` com as páginas já baixadas. Confere: a assinatura de `baixar_paginas_pedidas`, em que o argumento é obrigatório.
+4. **Contagem lida uma vez, sem default.** O gancho `contagem` lê os dois totais numa leitura só da primeira resposta e devolve `Contagem(n_pags=, n_resultados=)`, em geral por `contagem_pelos_resultados`. A contagem ausente vai como `None` e levanta. `n_resultados=None` só no TJRR. Confere: `test_contagem_sem_default` e `test_contagem_com_n_resultados` (gate de AST) e o gate de comportamento.
+5. **Cada página conferida.** Todo `baixar_paginas_pedidas` passa `itens_da_pagina=`, que devolve `(n_itens, chaves)` numa leitura só da página, e todo laço próprio confere cada página com `ConferenciaDePaginas`. Confere: `test_baixar_paginas_pedidas_com_itens_da_pagina` e os casos de `tests/<sigla>/_conferencia.py`.
+6. **Portal JSON pela `RespostaJson`.** O portal JSON que publica a contagem e a lista de itens em caminhos fixos declara uma `RespostaJson` (regra e uso em **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta**) e lê contagem, itens e chaves só por ela: `.contagem`, `.itens_da_pagina`, `BuscaComTeto(**leitores_json(...))` e `.tem_lista` na `PaginaEsperada`. A declaração fica no módulo que baixa, como `_RESPOSTA`. Quando o parse ou o checkpoint também a leem, ela vai para `parse.py` como `RESPOSTA` (ComunicaCNJ e Falcão). Quando o tipo de consulta muda o caminho da contagem, há uma por tipo, num dicionário (`_RESPOSTAS` no TJMT). Confere: `test_portal_json_le_pela_resposta` (o que ele não vê está na docstring do gate) e as exceções de `EXCECOES_LEITURA_JSON`, que são o TJRO e o `pageInfo` do TRF3, em **Limites conhecidos da paginação**.
+7. **Portal HTML sem parse duplo.** Contagem, itens e chaves da página saem de regex no HTML bruto ou de um parse só, e o gancho de itens não parseia de novo o que a contagem já parseou. Confere: a revisão. A exceção é o TJTO, em **Limites conhecidos da paginação**.
+8. **Teto e divisão por data.** O portal com teto de resultados que informa o total inteiro e filtra por data (TJBA, TJMT, TJPB e TJRO) declara uma `BuscaComTeto` e chama `baixar_com_teto`. O portal cuja contagem para no teto (ComunicaCNJ e Falcão) chama `baixar_dividindo_por_data`. Confere: os contratos de `auto_chunk` de cada tribunal.
+9. **Casos de comportamento.** Cada raspador tem `tests/<sigla>/_conferencia.py`, ou o motivo em `EXCECOES` de `tests/test_conferencia_de_paginas_comportamento.py`. Confere: `test_todo_raspador_tem_casos_ou_excecao`.
+10. **Página cheia.** O raspador que divide a contagem por um tamanho de página confere, numa busca de várias páginas, que a página 1 traz exatamente esse número de itens (regra em **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta**). No laço comum, a conferência sai da `Contagem` de `contagem_pelos_resultados`, sem chamada no raspador; o laço próprio passa `resultados_por_pagina=` à `ConferenciaDePaginas` ou, no Falcão, chama `exigir_pagina_cheia` na página 1 recebida. Confere: o caso `pagina_cheia=True` de cada `tests/<sigla>/_conferencia.py` (a página 1 real de uma busca de várias páginas como veio passa, o que prova que o sample vem cheio no tamanho do raspador; com um item a menos, levanta pela regra) e `test_todo_raspador_que_divide_a_contagem_confere_a_pagina_cheia`, com o motivo de cada exceção em `EXCECOES_PAGINA_CHEIA`.
+
+### Limites conhecidos da paginação
+
+O que fica fora da definição de pronto por decisão, com o motivo. Não é pendência, e a revisão não o reabre sem fato novo, como um portal que muda ou um defeito medido.
+
+- **Laços próprios.** eSAJ (`cjsg` e `cjpg`): grava cada página em disco ao baixá-la. Falcão: checkpoint por página, com retomada que confere as páginas gravadas. STF: checkpoint por janela de data. TJAP: o portal não informa o total, e a seleção é percorrida até a maior página pedida. PDPJ e DataJud: cursor que só avança, e o DataJud tem a contagem própria `contagem_da_resposta`. Detalhe do processo no TRF3 e na família `_trf`: tabelas de um processo (movimentações, documentos), sem seleção `paginas`; a página que falha derruba o processo.
+- **Busca do TRF3 (`trf3/cjsg_download.py`).** A conferência fica em `buscar`, com o total de documentos e a URL na mensagem, e por isso o laço comum vai sem `itens_da_pagina=` (`EXCECOES_ITENS_DA_PAGINA`).
+- **TJPE.** Fica fora dos itens 4 e 5 enquanto estiver em `EXCECOES_DEFAULT` e `EXCECOES_ITENS_DA_PAGINA`. As listas do gate são a referência e trazem o PR que retira cada exceção.
+- **TJRO.** Item 6: a contagem vem em duas formas, o inteiro ou o objeto do Elasticsearch 7 (`hits.total.value`), lidas por `_total`; itens e chave saem da `RespostaJson`. Uma `RespostaJson` com caminhos alternativos teria um uso só (**Regra de generalização**).
+- **Detalhe do processo no TRF3.** Item 6: `size` e `last` do `pageInfo` (o tamanho da página e a última página, conferidos com a contagem) são lidos com `contagem_json`. Não são a contagem nem a lista de itens, que saem da `RespostaJson`.
+- **TJAP.** O envelope da busca vazia não traz `dados`, e não há total: a `RespostaJson`, que exige o caminho da contagem, não serve, e a lista é lida por `_n_itens` e `_ids`.
+- **TJTO.** A página 1 é parseada duas vezes, uma para a contagem da aba (`_get_total_results`) e outra para os ids (`ids_dos_documentos`). Juntar os dois parses exige um gancho de contagem que receba a página já parseada, só para este caso.
+- **Parse do tribunal.** O parse de cada tribunal relê a lista de itens à mão (`.get("docs", [])`). As páginas que ele recebe já passaram pela conferência, que recusa a página sem a lista, e o default ali não esconde página. Trocar a leitura pela `RespostaJson` mexeria em uma dezena de parsers sem defeito.
+- **Página cheia (item 10).** Só a página 1 é conferida, e só quando ela é baixada: com `paginas` sem a 1 (e sem `pagina_1`), a contagem é lida numa página que pode ser a última e vir curta, e o tamanho não é conferido. Ficam fora: TJAP, que não informa o total; TJRR, cujo total de páginas vem do paginador ("(1 of N)") e não de uma divisão; STF, cujo laço próprio já exige de cada página o número exato de itens (`min(size, total - from)`); DataJud e PDPJ, de cursor; e o cjsg do TJPE enquanto o #832 (conferência no TJPE) não mesclar. O motivo de cada um está em `EXCECOES_PAGINA_CHEIA`. No portal em que o tamanho de página vem do usuário (`tamanho_pagina` do TJMT, TJDFT, TRF3 e Falcão, `itens_por_pagina` do ComunicaCNJ), a conferência usa o tamanho pedido, e o portal que o corta levanta.
+- **Fragilidades dos gates.** Estão na docstring de `tests/test_conferencia_de_paginas_gates.py`.
+
+### Divisão por data e checkpoint do Falcão
+
+Área fechada em 29/11/2026, depois de #406, #845, #856, #697 e #867. Mudança nela confere a lista abaixo; cada item tem a guarda em `tests/falcao/` (`test_falcao_divisao_contract.py`, `test_falcao_divisao_checkpoint_contract.py`, `test_falcao_checkpoint_contract.py` e `test_falcao_contract.py`). Item novo entra aqui com o seu contrato.
+
+Estado-alvo (definição de pronto):
+
+- [x] Com `paginas=None` e `auto_chunk=True`, a busca cuja contagem chega ao teto de 10000 é dividida por `data_juntada` pelo helper comum (`baixar_dividindo_por_data`, com `contagem_para_no_teto`), da janela mais recente para a mais antiga, a partir de `DATA_INICIO_PISO` (01/01/1900) quando a busca não tem data. `precedentes`, sem data de juntada, não divide (`test_busca_no_teto_e_dividida_por_data_juntada_e_baixada_inteira`, `test_busca_sem_data_divide_a_partir_do_piso`, `test_precedentes_nao_divide`).
+- [x] Sem `ordenacao`, a coleta integral e a com `checkpoint_dir` pedem `menos_recente`, salvo em `precedentes`, que segue na relevância com o aviso de ordem instável (`test_precedentes_sem_ordenacao_segue_a_relevancia_e_avisa`, `test_retomada_sem_ordenacao_e_a_mesma_busca_de_menos_recente`).
+- [x] A página 1 da busca, que diz que ela passa do teto, não é pedida duas vezes: sem checkpoint ela sai do disco na divisão, e com checkpoint vai para a pasta da primeira janela, também sem `data_juntada_fim` (a divisão só lê nela a contagem). A exceção é a janela de um dia só (`data_juntada_inicio` igual a hoje, ou depois), que não é partida e baixaria o conteúdo da página pedida sem o fim (`test_checkpoint_divide_a_busca_no_teto_e_baixa_inteira`, `test_retomada_em_outro_dia_refaz_as_mesmas_janelas`, `test_checkpoint_sem_fim_de_um_dia_so_pede_a_pagina_1_com_o_fim`).
+- [x] O checkpoint dividido fixa o fim das janelas em `divisao` no `manifest.json`, fora da identidade da busca; a retomada, em qualquer dia, refaz as mesmas janelas de `janelas/{inicio}_{fim}/` e só requisita o que falta, e a página lida do disco não espera `sleep_time` (`test_retomada_da_divisao_requisita_so_o_que_falta`, `test_retomada_em_outro_dia_refaz_as_mesmas_janelas`, `test_so_a_requisicao_espera_o_sleep_time`).
+- [x] O `UserWarning` da divisão sai uma vez por coleta: a retomada de checkpoint dividido não o repete (`BuscaComTeto.anunciar_divisao=False`), porque o número seria o da busca inteira (`test_retomada_da_divisao_requisita_so_o_que_falta`).
+- [x] A data de hoje e o fechamento da janela têm fonte única, `utils.divisao_por_data` (`hoje` e `fechar_janela`): o checkpoint fixa o fim e decide se a página 1 serve à primeira janela pela mesma regra com que a divisão parte as janelas, e os testes trocam `hoje` num lugar só.
+- [x] A página reprovada na divisão com checkpoint (documento de fora da janela, contagem desatualizada) apaga a janela inteira, e a retomada a baixa de novo (`test_pagina_reprovada_na_divisao_e_requisitada_de_novo_na_retomada`, `test_janela_com_contagem_desatualizada_e_baixada_de_novo`).
+- [x] O checkpoint dividido só retoma com `paginas=None` e `auto_chunk=True`, e o que tem páginas de coleta sem divisão segue sem dividir (`test_checkpoint_dividido_so_retoma_dividindo`, `test_checkpoint_com_paginas_de_coleta_sem_divisao_segue_sem_dividir`).
+- [x] A falha depois da divisão levanta `ColetaParcialError` com o resultado e preserva as páginas recebidas (`test_falha_depois_da_divisao_preserva_as_paginas_baixadas`, `test_interrupcao_na_divisao_preserva_as_paginas_recebidas`).
+- [x] A docstring de `listar_decisoes` e `docs/api-conventions.qmd` > "Result caps" descrevem esses comportamentos.
+
+Limites conhecidos (não são defeito a corrigir sem fato novo):
+
+- `menos_recente` em `precedentes` não foi medida: em 29/11/2026 o IP estava bloqueado pelo backend (429), e a coleção segue na relevância. Para tirar a exceção (`_SEM_DATA_DE_JUNTADA` em `client.py`), pedir a mesma página de `precedentes` em `menos_recente` duas vezes, com espera entre elas, comparar os ids e registrar a mudança no CHANGELOG. `mais_recente` também não foi medida.
+- A contagem para no teto: o aviso da divisão dá o mínimo de requisições, e a retomada não diz quantas faltam, porque a contagem de cada janela só se conhece ao visitá-la.
+- O que foi juntado depois do fim fixado no manifesto fica de fora; o registro sem data de juntada, ou fora de 01/01/1900 a esse fim, não entra em janela nenhuma, e como as janelas quase sempre somam mais que a contagem no teto, sai sem o aviso de diferença.
+- Mudança do índice entre sessões que conserva a contagem não é detectada, e não há trava contra duas execuções no mesmo `checkpoint_dir`.
+- O dia que sozinho fica no teto vem até 10000 documentos, com `UserWarning`.
+
+## Intervalo de datas enviado ao backend
+
+Regra: **o intervalo pedido em dias (`data_*_inicio`/`data_*_fim`) é fechado e cobre os dias inteiros no backend.** O início vale desde a meia-noite do primeiro dia e o fim inclui o último instante do último dia, na precisão (segundo, milissegundo, 100 ns) e no fuso em que o backend guarda e compara a data. A busca dividida por data depende disso: duas janelas vizinhas não podem perder nem repetir um dia.
+
+- **Data sem hora** (`DD/MM/AAAA` ou `AAAA-MM-DD` no campo do formulário ou da API, como no eSAJ, TJGO, TJMG, TJRS, TJSC, TJPR, TJPA, TJPI, TJRO, TJDFT, TRF3, ComunicaCNJ e Falcão): quem fecha o dia é o backend, do mesmo jeito que no portal, e o raspador só repassa a data.
+- **Limite montado no código** (hora como `T23:59:59` ou `235959`, `lte` de `range` do Elasticsearch, recorte de fuso): mede-se ao vivo antes, e a medição fica num comentário ao lado do código, com a data. O que se mede:
+  - **Soma dos dias:** com um dia útil movimentado `D`, o total de `D..D` mais o de `D+1..D+1` é igual ao de `D..D+1`, e nenhum deles é zero.
+  - **Precisão:** o instante guardado (segundo inteiro, milissegundo) e se há documento no último segundo, ou na última fração, do dia. Foi o que pegou o TJMT: o fim em `T23:59:59` perdia o publicado depois desse instante (#858).
+  - **Fuso:** se o instante guardado está em UTC ou na hora de Brasília, e se o dia em que o documento cai bate com a data que o portal mostra. Um documento guardado entre 00:00 e 03:00 UTC mostra se a data sem hora fica à meia-noite UTC ou se é um ato da noite anterior em Brasília.
+- **Guarda:** `tests/core/test_intervalo_datas_backend.py` reprova, em `src/juscraper`, a hora de limite num literal fora de docstring (`T00:00`, `T23:59:59.9999999`, `000000`, `235959`, `||/d`) e o `lte`/`lt` como chave de dicionário, salvo nos pontos de `PERMITIDOS`, cada um com a referência da medição. Ponto novo entra na lista junto com a medição, e o que deixa de montar limite sai dela.
+- **Pronto:** cada limite montado no código tem comentário com a medição da soma dos dias, da precisão e do fuso, e o ponto está em `PERMITIDOS`. Na correção, um teste de contrato confere o corpo ou a query enviada (falha antes e passa depois) e o `CHANGELOG.md` registra o efeito.
+
+Medições registradas:
+
+| Backend | Como vai o limite | Medição |
+| --- | --- | --- |
+| TJMT | `periodoDataAte` em `T23:59:59.9999999` | Compara até a fração de segundo (`_to_end_of_day`, #858) |
+| STM | `[<dia>T00:00:00.000Z TO <dia>T23:59:59.000Z]`, recorte em UTC igual ao do formulário do portal | Instantes em segundos inteiros e UTC; a data sem hora fica à meia-noite UTC e bate com a data mostrada (`montar_consulta_avancada`, #865 e 29/11/2026) |
+| TJBA | `dataInicial`/`dataFinal` em `T03:00:00.000Z`, como o portal | Guarda só a data, sempre em `T03:00:00Z`; soma dos dias exata (`_to_iso`, 29/11/2026) |
+| STF | `range` com `format: ddMMyyyy` e `lte` | O Elasticsearch completa o fim do dia; soma dos dias exata nos dois campos (`_adicionar_filtro_data`, 29/11/2026) |
+| DataJud | `range` de `dataAjuizamento` em ISO (`lte` só com a data) ou na forma compacta (`235959`) | O Elasticsearch completa o fim do dia no ISO, e o compacto vai em segundos inteiros; soma dos dias exata no TJAC (os dois formatos) e no TRF4 (`_build_query_amigavel`, 29/11/2026) |
+
+Limites conhecidos:
+
+- **STM:** o dia é recortado em UTC, como no portal. Um ato com hora entre 21:00 e 23:59 de Brasília cairia no dia UTC seguinte. Em 29/11/2026, nos 40 dias medidos, nenhum documento tinha hora nessa faixa: os que caem entre 00:00 e 03:00 UTC estão à meia-noite UTC, que é como a data sem hora é guardada. O recorte fica igual ao do formulário, para a busca devolver o mesmo que o portal.
+- **PDPJ:** `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são instantes (`yyyy-MM-dd'T'HH:mm:ss.SSS`) passados pelo usuário e vão à API como vieram. Quem pede um dia inteiro precisa mandar a hora do fim.
+
+## Contagem de páginas e resultados em HTML
+
+Ao alterar contagens, usar seleção e extração em cascata para os formatos observados nos samples. Consultar `src/juscraper/courts/_esaj/parse.py::cjsg_n_results` para eSAJ e `src/juscraper/utils/pagination/contagem.py::extract_count_with_cascade` para o helper compartilhado. Cada formato suportado precisa de sample e teste.
+
+- Ler o número na célula cujo texto inteiro é o resumo ("Resultados 1 a 10 de 25", com `fullmatch`), e não na primeira que contém uma palavra-chave nem só pelo tamanho do texto: a célula de layout que envolve a página também contém "Resultados" e termina nos links de paginação, e no `cjpg` do eSAJ um `\d+$` lia ali o link "1".
+- Procurar os marcadores de busca vazia ("não foram encontrados", "nenhum resultado") fora das linhas de resultado. Ementas e sentenças citam essas frases, e uma contagem 0 faz o download parar na primeira página sem aviso. No helper, `aviso_vazio` (`AvisoVazio(seletores, marcadores)`) só vale depois da cascata, quando nenhum seletor nem regex acha a contagem, e só no texto dos elementos dos seletores dele, o contêiner do aviso que os samples `no_results*` mostram.
+- Não rodar regex de contagem no HTML inteiro, onde estão as ementas: com seletores, o helper não cai no HTML bruto quando nenhum casa, e o caller decide o default (ou levanta). `fallback_html=True` só quando todas as regex exigem as palavras do rótulo do resumo ("Documentos encontrados: N", "N registro(s) encontrado(s)", "N documentos encontrados"), nunca com regex de número solto: `de\s+(\d+)\)` no HTML bruto do TJRR leu "(fevereiro de 2009)" de uma ementa como 2009 páginas. No HTML bruto, a regex roda antes de `aviso_vazio`, e por isso ela não pode casar com o aviso de busca vazia.
+- Conferir a contagem em samples reais de uma página só e de página cheia: no layout do eSAJ, a página cheia acertava por acaso.
+
+### Conferência de cada resposta
+
+Regra: **toda resposta é conferida como a página esperada antes de se ler algo dela; contagem ausente levanta; página pedida dentro do total traz ao menos um item e não repete outra.** Sem ela, a página de erro com HTTP 200 vira busca vazia, e a página que falha no meio da paginação vira coleta menor, os dois sem erro. Os helpers ficam em `src/juscraper/utils/pagination/conferencia.py` e levantam `PaginaInesperadaError`; o reconhecimento de cada página (seletor, URL, chave) fica no tribunal, nunca num `if tribunal == "X"` do helper.
+
+- Tipo da página: declarar no módulo do tribunal `_LISTA = PaginaEsperada(tribunal, etapa, reconhece, descricao, motivo)`, como o `AvisoVazio`, e chamar `exigir_pagina(resposta, _LISTA, pagina=, url=)`, que devolve a resposta quando `reconhece` a aceita e levanta quando não. Vale para cada etapa de um fluxo (escolha de tipo, ViewState, sessão expirada) e para a página de resultados.
+- Contagem: nunca `or 0`, `or 1`, `.get("total", 0)` ou `n if n is not None else 0`. A contagem ausente vai como `None` para `resolve_total_pages`, que levanta; no JSON, ler com `contagem_json(dados, "hits", "total")`, que devolve `None` para chave ausente ou valor que não é inteiro >= 0, e a lista de itens com `itens_json`, que devolve `None` sem a lista (nunca `.get("docs", [])`). O portal JSON declara uma vez no módulo `_RESPOSTA = RespostaJson(caminho_da_contagem, caminho_dos_itens, campo_do_id)`, e a contagem (`_RESPOSTA.contagem`) e o gancho abaixo (`_RESPOSTA.itens_da_pagina`) saem dos mesmos caminhos. Com as linhas da página lida em `n_linhas=`, `resolve_total_pages` levanta também quando elas passam da contagem (contagem 0 numa página com linhas).
+- Página cheia: o raspador que divide a contagem por um tamanho de página confere esse tamanho na página 1. Numa busca de várias páginas, a página 1 tem de trazer exatamente `resultados_por_pagina` itens; com outro tamanho, a conta pede páginas vazias ou perde resultados, sem erro (o TJAM serve 10 acórdãos por página e o TJMS 100, e o eSAJ dividia os dois por 20). Só vale para a página 1: a última vem curta, e a página lida além do total também. Quem confere é `exigir_pagina_cheia(n_pags, n_linhas, resultados_por_pagina=, tribunal=)`, chamada pela `ConferenciaDePaginas` criada com `resultados_por_pagina=` quando ela confere a página 1. No laço comum, isso vem da `Contagem`: `contagem_pelos_resultados` (e `RespostaJson.contagem`, que a chama) guarda nela o tamanho com que dividiu (`Contagem.resultados_por_pagina`), e `baixar_paginas_pedidas` o passa à conferência. Por isso a regra só vale quando a página 1 é conferida: quando ela é a menor pedida, ou a `pagina_1` de quem abre a busca nela. Com `paginas=range(3, 6)`, a contagem é lida na página 3, que pode ser a última, e a página cheia não é conferida. O laço próprio passa `resultados_por_pagina=` à sua `ConferenciaDePaginas` (eSAJ em `paginas_da_busca`, `_trf` em `paginacao_da_tabela`, a janela da divisão por data e a busca do TRF3); a chamada direta de `exigir_pagina_cheia` fica para quem não confere a página 1 só quando ela chega. É o Falcão: a conferência dele passa também pelas páginas do checkpoint, conferidas quando chegaram, com o total de então, e a retomada de uma busca que cresceu recusaria a página 1 gravada curta. A `Contagem` montada à mão leva o tamanho só quando o total de páginas é uma divisão.
+- Itens e repetição: `baixar_paginas_pedidas(..., itens_da_pagina=)` confere cada página dentro do total. `itens_da_pagina(pagina)` lê a página uma vez e devolve `(n_itens, chaves)`: quantos itens ela traz e os identificadores deles (número do processo, id do documento), `(0, [])` no aviso de busca vazia e `None` na página que não é de resultados nem o aviso. `None` levanta, e `0` itens levanta numa página dentro do total. Exigir ao menos um item, e não a página cheia, mantém válidas a última página e as tabelas que paginam em ritmos diferentes. A página com o mesmo conjunto de chaves de uma anterior levanta; chave `None` ou `""` (item sem o identificador) não conta. O número de itens não precisa ser `len(chaves)`: o portal em que o item e o id são achados por marcadores diferentes (STM, TJGO, TJMG, TJPI, TJRR) conta um e lê o outro na mesma função, sem ler a página duas vezes nem guardar cache. O laço próprio cria uma `ConferenciaDePaginas(tribunal, n_pags=, n_resultados=, itens=)` por busca e chama `.conferir(pagina, n_itens, chaves=, url=)` a cada página; com `n_resultados`, a regra vale também para a página 1 de uma busca de página única. No laço comum, os dois totais saem de uma leitura só da primeira resposta, na `Contagem(n_pags=, n_resultados=)` que o gancho `contagem` devolve: quem publica o total de resultados usa `contagem_pelos_resultados(n_resultados, resultados_por_pagina=, tribunal=, totais_links=, n_linhas=)`, que deriva o de páginas por `resolve_total_pages`, sem ler a página duas vezes nem guardar cache. `n_resultados` é obrigatório, e o mypy reprova a `Contagem` sem ele; `n_resultados=None` só no portal que não o publica (TJRR, que mostra só o total de páginas de cada tabela), com o motivo num comentário e em `EXCECOES_N_RESULTADOS`. Com `pagina_1`, o gancho pode ser a `Contagem` já lida nela, e só então. A busca dividida por data (`BuscaComTeto` em `utils/divisao_por_data.py`) confere cada janela assim: `contar_resultados` devolve `None` sem a contagem, e `itens`, `None` na página que não é de resultados.
+- Cursor: o laço que segue um cursor (`search_after` do Elasticsearch, `searchAfter` do PDPJ) não conhece o total nem o número da página que o portal entrega, e o portal que ignora o cursor devolve a mesma página sem fim. A cada resposta, antes de guardar as linhas, chamar `exigir_avanco_do_cursor(cursor_enviado, cursor_devolvido, tribunal=, pagina=)`, que levanta quando o cursor devolvido é o enviado (a página vazia, que encerra o laço, vai com `None`); com `crescente=True`, quando o raspador manda ordenar pelo próprio cursor em ordem crescente, levanta também quando ele vem antes do enviado (a requisição de `size` menor que recomeça do início). Comparar só com o cursor da requisição não guarda nada da coleta, ao contrário das `chaves` de `ConferenciaDePaginas`, que crescem com o total. Usam: DataJud (cada busca, inclusive os pedaços de uma página depois do fallback de 504, com `crescente`) e PDPJ.
+
+`tests/test_conferencia_de_paginas_gates.py` reprova, em `courts/` e `aggregators/`, a contagem com default 0 ou 1, o `baixar_paginas_pedidas` sem `itens_da_pagina=`, a `Contagem` com `n_resultados=None` e a resposta JSON lida à mão, fora da `RespostaJson` (**Seleção de páginas** > **Definição de pronto da paginação**). Os achados anteriores à regra ficam nas listas `EXCECOES_*` do teste, com quantos são e a sessão de adoção que os retira; a fragilidade de cada gate está na docstring.
+
+O gate de comportamento (`tests/test_conferencia_de_paginas_comportamento.py`) pega o que o AST não vê (`max(n, 1)`, `try/except` que devolve 1, `getattr(r, "total", 0)`, `or default`). Cada raspador de `courts/` e `aggregators/` declara em `tests/<sigla>/_conferencia.py` a tupla `CASOS` de `CasoDeConferencia` (`tests/_conferencia.py`): um sample real, uma mutação em memória que tira a contagem ou troca a lista de itens por página de erro, e a função de contagem ou o download (com `responder(*respostas)` no lugar do `request_fn`). O sample como veio passa; a mutação levanta `PaginaInesperadaError` (no `ColetaParcialError`, como causa). Raspador novo, ou que passa a paginar, entra com ao menos o caso da contagem e o da página seguinte sem a lista; raspador sem casos reprova, salvo em `EXCECOES` do teste, com o motivo.
 
 ## Schemas pydantic
 
@@ -386,19 +607,46 @@ Checklist obrigatória para o PR que adiciona o raspador:
 - `src/juscraper/courts/_<familia>/schemas.py`: schemas compartilhados pela família, sujeitos à **Regra de generalização** em `CLAUDE.md` > **Arquitetura**.
 - `src/juscraper/courts/<xx>/schemas.py` / `aggregators/<yy>/schemas.py` — um arquivo por tribunal/agregador com Input/Output de todos os endpoints.
 
+### Campos comuns entre endpoints da mesma família
+
+Quando dois endpoints da mesma família aceitam os mesmos filtros (`listar`/`contar`, `cjsg`/`cjpg`, eSAJ puro/TJSP), os filtros e os validators que valem para os dois ficam numa base comum, e cada schema concreto declara só o que é dele. A base fica no `schemas.py` do pacote quando os dois endpoints são do mesmo tribunal ou agregador (`_InputFiltrosDataJud`, `_InputFiltrosSTF`, `_InputFiltrosTJTO`), ou em `_<familia>/schemas.py` quando atravessa tribunais (`InputCJSGEsajBase`). Isso aplica a **Regra de generalização**: dois schemas que repetem o bloco já são as 2 ocorrências concretas.
+
+`tests/schemas/test_campos_repetidos.py` cobra a regra; a docstring dele diz o que conta como família, repetição e exceção.
+
 ### Registro, paridade e wiring
 
-`tests/schemas/test_schema_coverage.py` mantém `EXPECTED_COURT_SCHEMAS` e `EXPECTED_AGGREGATOR_SCHEMAS`, os registros de endpoints com modelos Input. Métodos stub com `NotImplementedError` ficam fora desse contrato. O schema pode existir como documentação executável antes de ser usado pelo método em runtime.
+`tests/schemas/_registro.py` mantém os registros de endpoints: `EXPECTED_COURT_SCHEMAS` e `EXPECTED_AGGREGATOR_SCHEMAS` para os modelos Input, `EXPECTED_COURT_OUTPUT_SCHEMAS` e `EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS` para os Output. Os testes de `tests/schemas/` derivam os casos desses mapas e dos helpers do mesmo módulo, que falham alto quando um raspador não importa ou um schema não resolve. `tests/schemas/test_schema_coverage.py` reprova método público implementado sem entrada e entrada sem método. Os candidatos saem das próprias classes: todo método público do raspador que não vem de `juscraper.core` precisa de entrada, salvo os `<endpoint>_download`/`_parse` e os nomes de `FORA_DO_REGISTRO` (tabelas de códigos, download de documento de uma linha, configuração), cada um com o motivo. O mesmo arquivo reprova atributo `INPUT_<ENDPOINT>` que diverge do mapa e `Input*`/`Output*` público que não está mapeado nem é base de um mapeado. `tests/schemas/test_output_parity.py` exige Output mapeado para todo endpoint mapeado cujo retorno anotado contém `pd.DataFrame`, e só para eles. No download em lote (`juscraper.core.lote.baixar_em_lote`), o Output declara a coluna do caminho e `motivo_falha` e, quando a entrada é o DataFrame de outro endpoint (`cjsg`, `cjpg`), herda o Output dele; a paridade confere só o que o lote acrescenta, contra o `DownloadEmLote` que o método usa. Métodos stub com `NotImplementedError` ficam fora desse contrato.
 
-`tests/schemas/test_signature_parity.py` compara campos e parâmetros explícitos, descontando infraestrutura e aliases conhecidos. Em métodos com `**kwargs`, verifica se os parâmetros explícitos estão no schema, permitindo filtros adicionais no modelo. `_is_wired` reconhece atributos `INPUT_<ENDPOINT>`, inclusive herdados, e as exceções declaradas em `WIRED_WITHOUT_CLASS_ATTR`; esses casos são pulados na paridade. A presença no registro não comprova wiring: conferir o método e seus contratos de validação.
+`tests/schemas/test_signature_parity.py` compara campos e parâmetros explícitos, descontando só `self` e `diretorio` (infraestrutura). Em métodos com `**kwargs`, verifica se os parâmetros explícitos estão no schema, permitindo filtros adicionais no modelo. Vale também para endpoints que validam pelo atributo `INPUT_<ENDPOINT>`. A presença no registro não comprova wiring: conferir o método e seus contratos de validação.
+
+`tests/schemas/test_signature_types.py` compara a anotação de cada parâmetro explícito com a do campo no schema. A assinatura só difere quando o pipeline converte o valor antes do pydantic; essas diferenças ficam nas regras por categoria do arquivo (`REGRAS`) e, campo a campo, em `AMPLIADOS` e `ESPECIFICAS`, cada uma com o motivo. Ao divergir, usar na assinatura o tipo do schema; regra ou exceção nova só quando o runtime aceita mais do que o schema declara.
 
 Para decidir quando conectar o schema ao método, seguir `CLAUDE.md` > **Testes**, que separa o PR de contratos da mudança de runtime.
 
 ### Nomes e tipos canônicos
 
-As bases e os mixins em `src/juscraper/schemas/` definem os tipos compartilhados. `tests/schemas/test_canonical_types.py::DEPRECATED_SYNONYMS` mapeia os nomes substituídos; `TYPE_GRACE_PERIOD` e `SYNONYM_GRACE_PERIOD` registram exceções com justificativa. Consultar essas fontes ao criar campos, sem copiar suas listas para documentação.
+As bases e os mixins em `src/juscraper/schemas/` definem os tipos compartilhados. `tests/schemas/test_canonical_types.py::DEPRECATED_SYNONYMS` mapeia os nomes substituídos; `TYPE_GRACE_PERIOD` registra exceções com justificativa. Consultar essas fontes ao criar campos, sem copiar suas listas para documentação.
 
 O Output reflete o shape real do parser e usa `extra="allow"` para campos auxiliares do backend. Renomear chaves brutas para os nomes canônicos antes de construir o DataFrame; não preencher lacunas com valores provisórios. Campos específicos, como texto integral ou datas próprias do tribunal, continuam no schema concreto quando não representam o mesmo conceito de um campo compartilhado.
+
+### Colunas entregues
+
+`extra="allow"` deixa passar qualquer coluna, inclusive um sinônimo que o parser gera sem declarar: assim escaparam `relatora` no `cjsg` do eSAJ (#717) e `magistrado` no `cjpg`. `tests/schemas/test_output_columns.py` roda o parser público de cada endpoint de `EXPECTED_*_OUTPUT_SCHEMAS` sobre os samples de `tests/<sigla>/samples/` e confere as colunas efetivamente entregues:
+
+1. Nenhuma coluna tem nome de `DEPRECATED_SYNONYMS`, em todos os endpoints.
+2. Toda coluna está declarada no `Output*` do endpoint. Ficam só com a conferência 1 os endpoints de `SO_NOMES_DEPRECADOS`, que repassam o JSON do backend ou cujo Output cobre só o pivot.
+
+Quando o teste reprovar:
+
+- Coluna com nome canônico (conteúdo para quem usa o DataFrame): declarar o campo no `Output*`.
+- Sinônimo de um nome canônico: renomear no parser, como breaking change no `CHANGELOG.md`. Se a renomeação vier em outro PR, ou se o nome tiver outro sentido naquela saída (como `assuntos`, a lista de assuntos do processo, ao lado do `assunto` em texto), registrar `(tribunal, endpoint, coluna)` em `SINONIMOS_TOLERADOS` com o PR ou o motivo.
+- Código interno do backend, ao lado de um nome já declarado: registrar em `AUXILIARES_NAO_DECLARADAS` com o motivo.
+- Sample novo que não é página de resultado (formulário, captcha, script, README, erro que o parser levanta de propósito) ou que foi escrito à mão com rótulos inventados: pôr em `Leitura.ignorar` com o motivo. O teste lê todo arquivo da pasta, qualquer que seja a extensão; arquivo que o parser não lê e não está ali reprova o teste.
+- Endpoint novo em `EXPECTED_*_OUTPUT_SCHEMAS`: incluir em `LEITURAS` ou, sem sample que o parser leia sozinho, em `SEM_LEITURA` com o motivo.
+
+Exceção cuja coluna sumiu dos samples reprova `test_excecoes_ainda_sao_necessarias`: remover a entrada no PR que faz a correção.
+
+A busca sem resultados traz as colunas da busca com resultados, na mesma ordem, para que `df["processo"]` não levante `KeyError`. Parser de colunas fixas monta o DataFrame com a lista delas (`pd.DataFrame(linhas, columns=_COLUNAS)`); o que monta as colunas pelos rótulos do portal devolve essa lista só quando não há linha; o que repassa as chaves do backend devolve, sem linha, as colunas canônicas que garante (`core.parse_utils.tabela`). `tests/test_contrato_colunas_busca_vazia.py` confere sobre os samples de `LEITURAS`: todo sample lido sem linhas é uma busca vazia. Endpoint sem sample assim vai em `SEM_BUSCA_VAZIA` com o motivo; quando o `*_parse` devolve lista de dicts, `Leitura.parser` aponta a função que monta o DataFrame do método público.
 
 ### Modelos são irmãos de `SearchBase`
 
@@ -406,12 +654,12 @@ Modelos de endpoints diferentes herdam da base apropriada e de mixins, não de o
 
 ### `paginas`: contrato único, redeclaração é drift
 
-`PaginasMixin` em `src/juscraper/schemas/mixins.py` declara o campo e seus validadores; `SearchBase` o herda. Schemas concretos herdam esse contrato sem redeclarar `paginas`, evitando divergências de tipo, default e validação. `tests/schemas/test_paginas_acceptance.py` verifica as formas aceitas; limitações de runtime devem ser tratadas no contrato do endpoint.
+`PaginasMixin` em `src/juscraper/schemas/mixins.py` declara o campo e seus validadores; `SearchBase` o herda. Schemas concretos herdam esse contrato sem redeclarar `paginas`, evitando divergências de tipo, default e validação. `tests/schemas/test_paginas_acceptance.py` verifica as formas aceitas em todo schema mapeado com `PaginasMixin` e exige que o método exponha `paginas` se e somente se o schema herda o mixin; limitações de runtime devem ser tratadas no contrato do endpoint.
 
 ### Tratamento de divergências de nome
 
 - **Output**: divergências são corrigidas no parser via renomeação. Isso é **breaking change** declarado em `CHANGELOG.md`. Output bate o nome canônico após a renomeação.
-- **Input**: divergências viram **alias deprecado** via `pop_deprecated_alias` (`src/juscraper/utils/params.py`), emitindo `DeprecationWarning`. O campo canônico não é removido do Input ao deprecar um alias.
+- **Input**: divergências viram **alias deprecado** via `pop_deprecated_alias` (`src/juscraper/utils/deprecacao.py`), emitindo `DeprecationWarning`. O campo canônico não é removido do Input ao deprecar um alias.
 
 ### Pipeline canônico (wiring)
 
@@ -425,17 +673,32 @@ Métodos públicos que aceitam `session: requests.Session | None = None` (caminh
 
 Cada `Input*` declara um `BACKEND_DATE_FORMAT: ClassVar[str]` (default `"%d/%m/%Y"` para eSAJ; tribunais com backend ISO declaram `"%Y-%m-%d"`). Esse formato governa **apenas** o que sai para o backend — o que o pydantic guarda no campo e o que `validate_intervalo_datas` usa para parsear. Na **entrada** (kwargs vindos do usuário), o pipeline aceita as quatro variações de string (`DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD`, `AAAA/MM/DD`) e também `datetime.date` / `datetime.datetime`, e coage para `BACKEND_DATE_FORMAT` antes da validação (refs #173). O autor de schema só precisa escolher o formato de saída e declarar; a tolerância de entrada é gratuita.
 
+A data do usuário segue um caminho só, em `juscraper.utils.params`:
+
+- **Conversão:** `coerce_brazilian_date` (ou `to_br_date`, que a embrulha para `DD/MM/AAAA`) para texto no formato do backend; `ler_data_usuario` quando o raspador precisa de `date` (pós-filtro local, como no TJPB e no TJMT).
+- **Validação:** `validate_intervalo_datas`, que confere o formato de cada limite informado, também do limite sozinho, e, com os dois, a ordem e a janela. O valor ilegível levanta `ValueError` antes da requisição, em vez de ir ao backend.
+- **Par de datas:** `converter_intervalo_usuario(datas, rotulo, BACKEND_DATE_FORMAT)` converte e confere o par sem completar o limite aberto; o limite ilegível levanta `ValueError` com os formatos aceitos na mensagem. Devolve os limites lidos, `(inicio, fim)` em `date`, para quem divide o intervalo sem reler o texto convertido (STF). Chamam-no o método que não passa por `apply_input_pipeline_search` (ComunicaCNJ, Falcão, STF), o próprio pipeline e o auto-chunk do eSAJ (`_normalize_auto_chunk_dates`), os dois antes de completar o limite aberto e só nos pares que o schema declara; o par que o schema não declara sai como `TypeError` de campo desconhecido.
+- **Sem reconversão:** depois do pipeline, a data já está no `BACKEND_DATE_FORMAT`, e o cliente a repassa como está; `to_br_date(inp.x)` ou `coerce_brazilian_date(inp.x, ...)` sobre ela não faz nada e esconde de quem lê qual é o formato do portal. Se o portal recebe outro formato, o schema declara esse formato (TJGO, TJRN com `"%d-%m-%Y"`, TJTO). A exceção é o raspador com divisão por data (`baixar_com_teto` lê os limites em `AAAA-MM-DD`): o schema fica em ISO e o payload converte, como no `build_cjsg_payload` do TJPB.
+- **Validador de schema:** o schema que recebe a data direto do usuário, sem o pipeline, a converte num `model_validator(mode="before")` que chama `converter_intervalo_usuario` com o `BACKEND_DATE_FORMAT` dele (DataJud, `data_ajuizamento_*`); o `ValueError` sai como `ValidationError`, subclasse dele.
+- **Guarda:** `tests/core/test_datas_usuario.py` reprova, em `courts/` e `aggregators/` (validadores de schema incluídos), `strftime("%d/%m/%Y")` e a reescrita de `AAAA-MM-DD` por fatias, toda leitura de data com `strptime` ou `fromisoformat`, o conversor aplicado a um campo de `inp` (a reconversão) e a função que chama `coerce_brazilian_date` e `validate_intervalo_datas` juntas. A data do usuário é lida por `ler_data_usuario` ou `converter_intervalo_usuario`, e a do portal, por `ler_data_br` (parágrafo abaixo). Ficam em `PERMITIDOS`, com a justificativa, só as leituras que não são da data do usuário: a data ISO de resposta (TRF3, ComunicaCNJ, a agregação do STF) e o instante de referência do checkpoint do STF. As janelas da divisão do STF guardam `date` (o pydantic as grava e lê como `AAAA-MM-DD` no checkpoint), e o limite do usuário chega a elas em `date`, devolvido por `converter_intervalo_usuario`.
+- **Pronto:** a data nova do usuário entra pelo pipeline ou por `converter_intervalo_usuario`, e um teste de contrato confere que o limite sozinho ilegível levanta sem requisição.
+- **Limites conhecidos:** instantes com hora passados pelo usuário (PDPJ, `data_atualizacao_*`) não passam por esse caminho e vão à API como vieram (ver **Intervalo de datas enviado ao backend**). A guarda só vê a reconversão escrita sobre `inp.<campo>`; um conversor próprio do raspador sobre a data do schema escapa dela.
+
+Na **saída** (datas `DD/MM/AAAA` lidas do portal), a leitura é estrita e passa por `ler_data_br` (valor solto, com `com_hora=True` para `DD/MM/AAAA HH:MM[:SS]`) ou `coerce_br_date_columns` (colunas do DataFrame), de `juscraper.core.parse_utils`: dia e mês com dois dígitos, ano com quatro e data possível. `strptime` ou `pd.to_datetime` com `"%d/%m/%Y"` escrito na chamada, tupla de formatos com ele e `dayfirst=True` fora deles reprovam em `tests/core/test_datas_br.py`; a coerção da entrada do usuário em `utils/params.py` é a exceção. A trava de documento fora da janela (`data_do_item` em `utils/divisao_por_data.py`) depende dessa leitura.
+
 ### Checklist ao adicionar um tribunal novo
 
 1. Criar `courts/<xx>/schemas.py` com Input+Output para cada método **implementado**.
 2. Herdar `SearchBase` + mixins aplicáveis; Output herda `OutputCJSGBase` + `OutputRelatoriaMixin`/`OutputDataPublicacaoMixin` conforme o parser entregue. Campos não-herdados do Output são declarados Optional.
 3. Se o parser usa nomes divergentes do canônico (`classe_cnj`, `magistrado`, `nr_processo`, ...), renomear no parser antes de commitar — Output fica com o nome canônico.
-4. Registrar em `tests/schemas/test_schema_coverage.py::EXPECTED_COURT_SCHEMAS` **e** `tests/schemas/test_output_parity.py::EXPECTED_COURT_OUTPUT_SCHEMAS`, rodar `pytest tests/schemas/`.
+4. Registrar em `tests/schemas/_registro.py`, em `EXPECTED_COURT_SCHEMAS` **e** `EXPECTED_COURT_OUTPUT_SCHEMAS`, e rodar `pytest tests/schemas/`.
 5. Se já refatorado, wirar o schema no método público seguindo o pipeline canônico de `_esaj/base.py`.
 
 ## Docstrings de métodos públicos com kwargs
 
 Métodos públicos que recebem filtros em `**kwargs` precisam documentá-los, pois `inspect.signature` não mostra os campos aceitos pelo schema. Escrever docstrings em português, no estilo Google (`Args:`, `Returns:`, `Raises:`), seguindo o método `EsajSearchScraper.cjsg` em `src/juscraper/courts/_esaj/base.py`. Para override com schema próprio, usar `TJSPScraper.cjsg` como referência.
+
+Toda docstring do pacote segue o estilo Google, inclusive em funções de módulo e métodos sem filtros em `**kwargs`. O estilo numpy, com o título da seção sublinhado por traços (`Parameters` seguido de `----------` e entradas como `orgao : str`), sai quebrado na referência: o quartodoc lê as docstrings com o parser Google do griffe (`parser: google` em `docs/_quarto.yml`), que não reconhece essas seções e as publica como texto corrido, sem a tabela de parâmetros e com o tipo escrito à mão no lugar da anotação. O `quartodoc build` passa assim mesmo. O Ruff, configurado com `convention = "google"`, acusa `Returns` e `Raises` sublinhados como D416, por falta dos dois-pontos, mas não `Parameters` nem `Notes`, que não são nomes de seção do estilo Google; a correção é converter a docstring, não dispensar a regra. Quem reprova é `tests/test_docstring_griffe.py`, que recusa, em qualquer docstring do pacote, uma linha de texto seguida de uma linha só de `-` (três ou mais), inclusive com título próprio, como `Aliases deprecados`, e título em Markdown sublinhado.
 
 O nome das seções que o estilo Google reconhece fica em inglês, porque é por ele que o griffe, parser usado pelo quartodoc, identifica a seção; `tests/test_docstring_secoes.py` reprova o nome traduzido, como `Argumentos:` ou `Retorno:`. Na seção de exemplos, escrever `Examples: Exemplo`: `Examples` faz o griffe ler as linhas `>>>` como código, e `Exemplo`, depois dos dois-pontos, é o título que a referência publica. Escrita só como `Exemplo:`, a seção vira texto livre, o Pandoc lê cada `>>>` como três citações aninhadas e o código sai colado num parágrafo, com aspas tipográficas. `tests/test_docstring_examples.py` reprova linha `>>>` fora dessa seção.
 
@@ -443,11 +706,27 @@ Em `Args:` e `Raises:`, a primeira linha de cada entrada traz o nome inteiro at�
 
 A entrada de `Returns:` traz só a descrição: o tipo vem da anotação de retorno da assinatura. Escrito antes dos dois-pontos, como em `pd.DataFrame: ...` ou `str: ...`, ele sai repetido na tabela. Só quando a assinatura não anota o retorno, escrever o tipo entre parênteses, como em `(dict[str, str]): ...`; numa função anotada, os parênteses sobrepõem a anotação. Sem anotação e sem parênteses, a referência sai sem tipo.
 
+Em `Args:`, o parâmetro anotado na assinatura leva só o nome e a descrição, como em `pesquisa: Termo de busca livre.`: a referência mostra o tipo da anotação. Escrito entre parênteses, como em `pesquisa (str): ...`, ele se sobrepõe à anotação e passa a divergir dela na primeira mudança da assinatura. O tipo entre parênteses fica só para parâmetro sem anotação. Parâmetros anotados não se agrupam numa entrada (`inicio, fim: ...`): o griffe não acha o nome agrupado na assinatura e a referência sai sem tipo; escrever uma entrada para cada um. A descrição continua citando os valores aceitos, inclusive os deprecados, porque a anotação de um `Literal` aparece pelo nome do alias (`TipoDecisao`).
+
 O `quartodoc build` passa em todos esses casos; quem reprova é `tests/test_docstring_griffe.py`.
+
+Na API publicada (as classes de `quartodoc.sections` e os métodos públicos que a página delas mostra), todo parâmetro da assinatura tem entrada em `Args:`, inclusive `*args` e `**kwargs`, e todo retorno anotado, exceto `None`, tem seção `Returns:`: sem eles, a tabela da referência sai sem a linha, e o `quartodoc build` não avisa. O método com `**kwargs` também lista `TypeError` em `Raises:`, porque o schema recusa o nome desconhecido. Todo método principal publicado (fora stub, `*_download` e `*_parse`, que remetem a ele) traz `Examples: Exemplo`, com uma chamada curta e plausível, pelos nomes canônicos e sem depender de rede para fazer sentido (CNJ de exemplo como `"0000000-00.0000.0.00.0000"`, token como `"eyJhbGciOi..."`). Ficam de fora o stub (corpo só com a docstring e `raise NotImplementedError`) e o `*_download` com método principal, que remete a ele com `:meth:` (ver "Métodos de download"): neste, o `TypeError` e os parâmetros que a docstring do principal documenta, numa entrada de `Args:` ou num bullet de `**kwargs`, ficam documentados lá. Quem reprova é `tests/test_docs_secoes_publicadas.py`, que lê o pacote pelo griffe, como o quartodoc; o helper `tests/_api_publicada.py` diz o que a referência publica.
+
+Na API publicada, a docstring é em português e com acento, inclusive a da classe (`"""Raspador do Tribunal de Justiça do Acre, ..."""`). `tests/test_docs_lingua.py` olha o texto corrido, fora de código entre crases, papel Sphinx, valor entre aspas, `Literal[...]`, nome de entrada de `Args:` e linhas `>>>`, e reprova palavra em inglês (`the`, `and`, `with`...), palavra que sem acento não existe em português (`nao`, `pagina`, `decisao`, a lista `SEM_ACENTO`, e todo final `-ao`, `-aos` e `-oes`) e alguns contextos de palavra que existe com e sem acento (`não e`, `não esta`, `API publica`). A lista é heurística: palavra nova que aparecer sem acento entra em `SEM_ACENTO`. O stub publicado diz no resumo que o endpoint não está implementado e lista o `NotImplementedError` em `Raises:`:
+
+```text
+"""Consulta processual de primeiro grau: não implementada para o TJAP.
+
+Raises:
+    NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+"""
+```
+
+As docstrings fora da API publicada (módulos internos, funções de `parse.py` e `download.py`) ainda não seguem essa regra, e o teste não as cobre (#415).
 
 ### Filtros e aliases
 
-- Listar em `**kwargs` os filtros do schema correspondente, com os mesmos nomes e tipos; citar o schema em `See Also:`, com A maiúsculo, porque é o nome de seção que a regra D405 do Ruff aceita e arquivo novo não tem dispensa dela. Mudanças de campos e docstring devem entrar juntas.
+- Listar em `**kwargs` os filtros do schema correspondente, com os mesmos nomes e tipos (ver "Tipo dos filtros em `**kwargs`" abaixo); citar o schema em `See Also:`, com A maiúsculo, porque é o nome de seção que a regra D405 do Ruff aceita e arquivo novo não tem dispensa dela. Mudanças de campos e docstring devem entrar juntas.
 - Acrescentar a semântica que o modelo não expressa: interpretação do filtro, formato exigido pelo backend e exemplo de uso. Indicar nomes de campos do backend quando isso explicar por que um filtro exige IDs internos.
 - Documentar defaults não óbvios e o significado de `None` para cada filtro; não presumir que todo campo seja opcional.
 - Listar aliases deprecados em seção própria, conforme os que o endpoint realmente consome em `normalize_pesquisa`, `normalize_datas` e `pop_deprecated_alias`. As constantes em `src/juscraper/utils/params.py` são a fonte dos aliases compartilhados; conferir também a normalização específica do scraper. Informar o `DeprecationWarning` sem remover o campo canônico da documentação.
@@ -460,9 +739,8 @@ Estrutura para o método principal, adaptando parâmetros explícitos, filtros e
 <Efeitos específicos, como delegação e limpeza de downloads.>
 
 Args:
-    pesquisa (str): <Semântica e restrições da busca.>
-    paginas (int | list | range | None): Páginas 1-based;
-        None busca todas.
+    pesquisa: <Semântica e restrições da busca; o tipo vem da assinatura.>
+    paginas: Páginas 1-based; None busca todas.
     **kwargs: Filtros aceitos por :class:`<InputDoEndpoint>`:
 
         * ``<campo_do_schema>`` (<tipo>): <Semântica do filtro.>
@@ -492,21 +770,47 @@ See Also:
 
 Avisos que o método emite com `warnings.warn` vão em `Avisos:`, em texto livre e só quando houver o que documentar. Não usar `Warns:`, a seção do estilo Google para isso: o quartodoc, até a 0.11.1, não a renderiza, o `quartodoc build` termina em `NotImplementedError: Unsupported type: ...DocstringSectionWarns` e o site deixa de ser publicado. `Avisos:` sai na referência como cabeçalho seguido do texto da seção, como `Aliases deprecados:`. Para conferir antes do PR: `uv sync --extra dev --extra docs` e `cd docs && uv run quartodoc build`. O build reescreve `docs/objects.json`, que é versionado; descartar essa alteração antes do commit.
 
+Uma lista em Markdown (itens com `*` ou `-`) só sai como lista se tiver linha em branco antes ou abrir uma seção que o griffe reconhece; colada a uma linha de texto, o Pandoc a junta ao parágrafo, com os `*` no meio da frase. Por isso o título da seção de aliases é exatamente `Aliases deprecados:`, sozinho na linha e sem linha em branco logo abaixo (com ela, o griffe também não abre a seção): com texto a mais, como `Aliases deprecados (popados com DeprecationWarning):`, o griffe não o reconhece e a lista de aliases sai como texto corrido. Pelo mesmo motivo de título publicado, a seção de remissões é `See Also:`, com A maiúsculo: o título da página copia o da docstring, e `See also:` sairia diferente das demais. `tests/test_docstring_griffe.py` reprova a lista colada ao texto, em texto livre e em seção como `Aliases deprecados:` e `Avisos:`, e qualquer título `Nome:` que o griffe deixa de abrir como seção por causa de linha em branco abaixo dele ou da falta dela acima (o griffe registra o caso em DEBUG como "Possible section skipped" ou "Possible admonition skipped"); `tests/test_docs_interlinks.py` reprova `See also:`. Ainda sai como texto corrido a lista de filtros dentro da entrada `**kwargs:` de `Args:`, porque o quartodoc publica cada parâmetro numa célula de tabela, que não comporta lista; a forma de corrigir isso está em aberto.
+
 Em `See Also:`, o quartodoc transforma cada papel Sphinx, como `` :class:`InputCJSGTJMG` ``, em link Markdown, e quem resolve esse link é o filtro `interlinks`, guardado em `docs/_extensions/interlinks/` e declarado em `docs/_quarto.yml` depois de `quarto`. Com o nome curto, que é a convenção, o papel sai na referência como código, sem link, exceto `:meth:`, descrito abaixo. Um nome com dígito, como `InputCJSGTRF5`, fica fora da conversão do quartodoc e passa pelo `docs/sphinx_roles.lua`, descrito abaixo, com o mesmo resultado. O título `See Also:` ocupa a linha sozinho, com linha em branco acima e o conteúdo recuado logo abaixo; fora disso o griffe lê o bloco como texto e a seção não aparece na referência. `tests/test_docs_interlinks.py` reprova o título fora do formato e o `docs/_quarto.yml` sem o filtro; o CI roda esses testes no workflow `Testes`.
 
 Fora de `See Also:`, e dentro dela quando o nome tem dígito, o quartodoc deixa o papel como está, e o Markdown o publicaria cru, `:meth:` seguido do nome em código. É o caso da linha `**kwargs: Filtros aceitos por` do modelo acima, da referência ao método principal nos pares de download e do texto livre. Quem converte esses papéis é `docs/sphinx_roles.lua`, filtro do projeto declarado em `docs/_quarto.yml` entre `quarto` e `interlinks`: ele escreve o mesmo link que o quartodoc escreve em See Also, então as duas seções saem iguais, e aceita nome com dígito. O filtro reconhece só os papéis da tabela `ROLES` dele, sem letra ASCII, dígito ou sublinhado colado antes; fora disso o papel sai cru. O nome também não pode ter título explícito, como `` :meth:`texto <alvo>` ``, nem dois-pontos, porque o `interlinks` não os interpreta e a página mostra código com o texto errado ou vazio. `tests/test_docs_papeis_sphinx.py` reprova esses casos em qualquer docstring do pacote, de módulo, classe, função ou atributo, e o `docs/_quarto.yml` sem o filtro ou com ele fora de ordem. O CI roda esse gate sem o Quarto, e aí o teste que executa o filtro real é pulado; quem alterar `docs/sphinx_roles.lua` roda `uv run pytest tests/test_docs_papeis_sphinx.py` com o Quarto instalado antes do PR.
 
 O `:meth:` com nome curto, como `` :meth:`cjsg` ``, vira link para o método da classe que a página documenta, nas duas seções, porque o filtro qualifica o nome pela classe antes de o `interlinks` procurá-lo. Isso só funciona quando o método é público e definido na própria classe, que é o que o quartodoc documenta; herdado ou privado sai como código, sem aviso no build, e `tests/test_docs_papeis_sphinx.py` reprova esse caso nas classes publicadas. O nome curto é, então, a forma certa de citar outro método da mesma classe, inclusive o método principal num par `*_download`. Método de outra classe pede o caminho completo, `` :meth:`juscraper.courts.tjsp.client.TJSPScraper.cjsg` ``, e só vira link se a classe estiver na referência (com `~` na frente, o texto do link mostra só o nome do método); nome com ponto mas sem o caminho completo, como `` :meth:`EsajSearchScraper.cjsg` ``, sai como código.
 
+### Tipo dos filtros em `**kwargs`
+
+Os filtros em `**kwargs` não têm anotação, então o tipo entre parênteses de cada bullet é o que a referência mostra, e ele copia o que o schema aceita:
+
+- a anotação do campo, com `| None` quando o campo aceita `None` (`str | None`, `bool`, `Literal["T", "R"]`);
+- o `json_schema_input_type` do `BeforeValidator`, quando o campo o declara: em `IdFiltro`, `int | str | list[int | str] | None`;
+- `str | date | None` nos campos de data que o cliente converte de `date` antes do pydantic: os de `DATE_CANONICAL` (`src/juscraper/utils/params.py`) e, no Falcão, `data_juntada_*` (`datetime` é subclasse de `date`; a descrição cita os dois).
+
+`Literal` curto vai por extenso, em aspas duplas: `Literal["ementa", "inteiro_teor"]`. Quando ele não cabe na linha do bullet, escrever o nome do alias definido no módulo do schema ou do scraper, como `BaseCJSGTRF3` no TRF3 ou `CompetenciaAceita | None` no TJRJ, e listar os valores na descrição: a referência mostra o nome como texto, sem link nem valores. Valores deprecados não entram no tipo.
+
+Campo que aceita mais do que a anotação por um `field_validator(mode="before")` ou por conversão no cliente, como o `int` que o TJRJ converte em `str`, entra em `AMPLIADOS` de `tests/schemas/test_docstring_parity.py`, com o tipo aceito e o motivo, pela classe que declara o validador.
+
 ### Métodos de download
 
-Exemplos e a lista de filtros ficam no método principal, como `cjsg` ou `cjpg`. O par `*_download` descreve somente suas diferenças, como `diretorio` e o retorno do caminho, e referencia a lista de filtros com `:meth:` apontando para o método principal. Isso evita manter uma segunda lista que pode divergir do schema.
+Exemplos e a lista de filtros ficam no método principal, como `cjsg` ou `cjpg`. O par `*_download` descreve somente suas diferenças, como `diretorio` e o retorno do caminho, e remete ao principal sempre com a mesma frase, em geral logo depois do resumo:
+
+```text
+Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a lista completa.
+```
+
+Isso evita manter uma segunda lista que pode divergir do schema, e a remissão se lê igual em todas as páginas. Diferença do download vem na frase seguinte, como "Levanta nos mesmos casos de :meth:`cjsg`.". A frase só vale quando o principal tem a lista que ela promete, numa seção `Aliases deprecados:` ou em bullets de filtros na entrada `**kwargs`. O `cpopg_download` do PJe (TRF1, TRF5, TJPE), do TRF3 e do TRF6 e o `cposg_download` do TRF3 e do TJMG não têm essa lista no principal e recusam parâmetros dele (`download_pecas`, `diretorio`): documentam os próprios parâmetros em `Args:` e citam o principal com `:meth:`. Eles ficam em `DOWNLOAD_SEM_FRASE`, em `tests/schemas/test_docstring_parity.py`, cada um com o motivo. O `*_parse` diz de onde vem a entrada citando o `*_download` irmão com `:meth:`, em geral na entrada de `Args:` (`resultados_brutos: Lista devolvida por :meth:`cjsg_download`.`).
 
 ### Cobertura de paridade
 
-`tests/schemas/test_docstring_parity.py::test_docstring_lists_schema_fields` exige igualdade entre os filtros documentados e os campos do modelo nos endpoints registrados em `CASES`. Ao adicionar um método ou override com schema próprio e filtros em `**kwargs`, registrar o caso. O teste não descobre automaticamente novos endpoints.
+`tests/schemas/test_docstring_parity.py::test_docstring_lists_schema_fields` confere, nos endpoints de `CASES`, que cada campo do schema está documentado: o parâmetro explícito da assinatura numa entrada de `Args:`, o filtro de `**kwargs` num bullet com o mesmo nome, sem bullet a mais.
 
-`test_download_docstring_references_toplevel` verifica a referência `:meth:` nos pares registrados em `DOWNLOAD_REFERENCE_CASES`. Registrar novos pares nessa lista. Se houver necessidade de listar filtros também em um download, justificar a exceção no PR e incluir o método em `CASES`, para que a lista tenha cobertura de paridade.
+`CASES` não é escrito à mão: sai dos mapas `EXPECTED_COURT_SCHEMAS` e `EXPECTED_AGGREGATOR_SCHEMAS` de `tests/schemas/_registro.py`, um caso por método com `**kwargs`, na classe que o define. `test_metodo_publico_com_kwargs_tem_paridade_registrada` reprova método público com `**kwargs` de qualquer classe na hierarquia de um raspador registrado em `juscraper._SCRAPERS` (inclusive base e mixin) que não esteja em `CASES` nem em `SEM_PARIDADE`. Método novo com schema entra no mapa; `SEM_PARIDADE` é só para quem não tem filtros a conferir, como um `**kwargs` que só recebe alias, com o motivo. Stubs e `*_download` ficam de fora (estes, com o teste de remissão, abaixo).
+
+`test_docstring_declares_schema_types` aplica aos mesmos casos as regras de "Tipo dos filtros em `**kwargs`".
+
+`test_docstring_cita_aliases_aceitos` exige que a docstring cite, pelo nome inteiro (`data_julgamento_ate`, não `_ate`), os aliases que o pipeline de entrada consome para o endpoint: `query` e `termo` quando há `pesquisa`, e cada alias de `DATE_ALIAS_TO_CANONICAL` cujo nome canônico é campo do schema ou parâmetro da assinatura. Os aliases próprios do tribunal, de `pop_deprecated_alias` e `resolve_deprecated_alias`, continuam a cargo de quem os cria. Endpoint que não consome um alias presumido entra em `ALIASES_NAO_CONSUMIDOS`, com o motivo.
+
+`test_download_docstring_references_toplevel` exige, em todo método público `*_download` cujo método principal (o mesmo nome sem `_download`) recebe `**kwargs`, a frase de remissão acima, com o texto corrido (a quebra de linha não conta); nos de `DOWNLOAD_SEM_FRASE`, só o `:meth:` para o principal. `test_download_sem_frase_nao_tem_entrada_obsoleta` reprova entrada de `DOWNLOAD_SEM_FRASE` que deixou de ser par. Os pares saem do próprio pacote, em `DOWNLOAD_REFERENCE_CASES`, sem registro manual. `test_parse_cita_o_download` exige, em todo `*_parse` público com `*_download` irmão, o `:meth:` para ele. Se houver necessidade de listar filtros também em um download, justificar a exceção no PR e estender `_casos` para que a lista tenha cobertura de paridade.
 
 Executar `uv run pytest tests/schemas/test_docstring_parity.py` após alterar esses contratos.
 
@@ -538,6 +842,25 @@ class TJXXScraper(EsajSearchScraper):
         session.mount("https://", CustomTLSAdapter())
 ```
 
+O adaptador herda de `juscraper.core.tls.ContextoTLSAdapter` e define só o contexto. A base o aplica na conexão direta (`init_poolmanager`) e na conexão via proxy (`proxy_manager_for`): com `HTTPS_PROXY` definido, o `requests` não usa o pool de `init_poolmanager`, e um adaptador que sobrescreva só esse método perde o contexto atrás de proxy.
+
+```python
+import ssl
+
+from urllib3.util.ssl_ import create_urllib3_context
+
+from juscraper.core.tls import ContextoTLSAdapter
+
+
+class CustomTLSAdapter(ContextoTLSAdapter):
+    def contexto_ssl(self) -> ssl.SSLContext:
+        ctx = create_urllib3_context()
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
+        return ctx
+```
+
+O teste do adaptador confere o contexto nos dois caminhos, como `tests/tjce/test_tls_granular.py`.
+
 ### 3. API divergente (TJSP)
 
 ```python
@@ -564,3 +887,36 @@ class TJXXScraper(EsajSearchScraper):
 ### 5. Quando generalizar algo para `_esaj/` (regra de promoção sob demanda)
 
 Aplicar a **Regra de generalização** em `CLAUDE.md` > **Arquitetura**. Validators, exceções e helpers específicos permanecem no diretório do tribunal enquanto não houver evidência para compartilhá-los. Os hooks de `EsajSearchScraper` permitem essas diferenças sem condicionar o código comum ao nome do tribunal.
+
+## Política de deprecação
+
+Ao alterar uma API pública, aplicar esta política, definida a partir da [issue #150](https://github.com/jtrecenti/juscraper/issues/150) e dos [estágios do lifecycle do tidyverse](https://lifecycle.r-lib.org/articles/stages.html). O juscraper adota os estágios, mas usa transições curtas, proporcionais ao uso e ao custo de manter compatibilidade em uma biblioteca de raspagem. Não há prazo mínimo em meses ou anos.
+
+### Estágios
+
+O estágio pode se aplicar a um endpoint, parâmetro ou valor aceito. Registrar exceções na docstring e na documentação da API; `stable` é o padrão quando não houver indicação explícita.
+
+| Estágio | Contrato |
+| --- | --- |
+| `experimental` | Interface em avaliação, identificada como tal na documentação. Pode mudar ou desaparecer sem ciclo prévio de aviso; registrar a quebra e a migração no changelog. |
+| `stable` | Interface recomendada. Quebras deliberadas passam pelo fluxo de deprecação abaixo. A estabilidade da API não garante disponibilidade do portal do tribunal. |
+| `superseded` | Há alternativa recomendada, mas a API continua suportada, sem aviso e sem retirada prevista. Recebe correções críticas, sem novas funcionalidades. Para retirá-la, passar antes a `deprecated`. |
+| `deprecated` | Retirada prevista. O uso ainda funciona e emite `DeprecationWarning` com a alternativa, quando existir. |
+
+### Fluxo de mudança
+
+1. No PR que inicia a deprecação, justificar a quebra, identificar os endpoints afetados e registrar a versão de início e a versão-alvo de remoção em `CHANGELOG.md`, na categoria `Deprecated` de `[Unreleased]`. Para aliases, incluir a tabela nome antigo → nome canônico. Descrever a migração em `docs/api-conventions.qmd` ou na documentação do endpoint; se não houver substituto, dizer isso explicitamente.
+2. Enquanto houver compatibilidade, emitir `DeprecationWarning` e testar tanto o aviso quanto o resultado ou payload equivalente ao uso canônico. Para aliases, reutilizar `normalize_pesquisa`, `normalize_datas`, `pop_deprecated_alias` ou `resolve_deprecated_alias`, conforme o caso. Para um valor deprecado de parâmetro (o nome continua, o valor muda), usar `resolve_deprecated_value` (`src/juscraper/utils/deprecacao.py`). Emitir o aviso por `juscraper.core.avisos.avisar`, que o atribui ao código de quem chamou a biblioteca sem `stacklevel` contado à mão; `warnings.warn` direto reprova em `tests/core/test_avisos.py`. O aviso deve orientar a migração; o changelog é a fonte das versões. O Python pode ocultar essa categoria por padrão: conferir a migração com `uv run python -W default::DeprecationWarning script.py`.
+3. Como regra, publicar o aviso em pelo menos uma versão antes da remoção. Antes da 1.0, a próxima versão menor pode encerrar a transição; a partir da 1.0, reservar remoções de API estável para versões maiores. Exceções ao aviso prévio ficam restritas a APIs experimentais ou mudanças externas que tornem impossível manter o comportamento anterior, com motivo e impacto registrados no PR e no changelog. Correções de bugs não exigem preservar o comportamento incorreto.
+4. No PR de remoção, conferir a versão anunciada, excluir a compatibilidade e atualizar testes, docstrings e guia de migração juntos. Testar que o uso antigo falha, sem ser ignorado pelos helpers que consomem `**kwargs`, e que a alternativa continua funcionando. Registrar em `Removed` de `[Unreleased]`, preservando entradas de versões já publicadas. Usar uma etapa `defunct`, com erro explicativo e indicação do substituto, somente quando a mensagem ajudar a migração; não manter wrappers sem prazo apenas para adiar a remoção.
+
+### Transição para a 1.0
+
+Os aliases legados já deprecados pela padronização da API têm a 1.0 como alvo de remoção. Na preparação dessa versão, inventariar os avisos no código e as tabelas de migração, conferir quais deprecações chegaram a uma versão publicada e retirar os aliases com os testes do fluxo acima. Deprecações introduzidas depois recebem versão-alvo própria; a 1.0 não autoriza apagar indiscriminadamente todos os warnings. Até o PR de remoção, os aliases continuam aceitos com aviso. Esta política não remove compatibilidade nem altera a versão do pacote por si só.
+
+## Changelog
+
+- Registrar apenas efeitos para quem usa a API pública: funcionalidades, filtros, correções observáveis, breaking changes e deprecações. Deprecações incluem a tabela de aliases. Correção de docstring que orientava o usuário incorretamente também entra.
+- Refatorações internas, testes, tooling e documentação sem efeito público não precisam de entrada. O workflow `Changelog` (`.github/workflows/changelog.yml`) reprova o PR que muda `src/juscraper/` sem tocar o `CHANGELOG.md`; quando a mudança não tem efeito público, a etiqueta `sem-changelog` dispensa a entrada.
+- Seguir as categorias de Keep a Changelog já usadas no arquivo. Novas entradas ficam em `[Unreleased]`, acima das versões publicadas, que são imutáveis.
+- Consolidar o mesmo efeito em uma entrada com a lista de tribunais afetados, inclusive em PRs com vários commits. Separar apenas quando o efeito divergir entre tribunais.

@@ -26,10 +26,15 @@ import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.client import PdpjScraper
 from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, fetch_documento_binario_url
-from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError, WafChallengeError
+from juscraper.core.exceptions import (
+    ColetaParcialError,
+    InvalidJSONResponseError,
+    RetryExhaustedError,
+    WafChallengeError,
+)
 from juscraper.core.failures import STATUS_CONSULTA_FALHA
 from juscraper.core.http import RequestPolicy
-from tests._helpers import load_sample
+from tests._helpers import load_sample, timeout_enviado, urls_enviadas
 
 FAKE_TOKEN = (
     "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
@@ -60,9 +65,6 @@ def _mock(path: str, status: int = 200, body: str | bytes | Exception = "", cont
 def _mock_sample(path: str, sample: str) -> None:
     _mock(path, body=load_sample("pdpj", sample))
 
-
-def _urls() -> list[str]:
-    return [call.request.url for call in responses.calls]
 
 
 # ---------------------------------------------------------------------
@@ -103,7 +105,7 @@ def test_timeout_de_cada_perfil_chega_a_requisicao():
     s.documentos(PROC)
     s.download_documents(pd.DataFrame([{"processo": PROC, "numero_processo": PROC, "id_documento": "doc-a"}]))
 
-    assert [call.request.req_kwargs["timeout"] for call in responses.calls] == [30.0, 60.0]
+    assert [timeout_enviado(call.request) for call in responses.calls] == [30.0, 60.0]
 
 
 # Cada ``fetch_*`` com o perfil que usa e uma chamada que o exercita. Um
@@ -137,7 +139,7 @@ def test_politica_sobrepoe_o_timeout_do_perfil_em_cada_endpoint(fetch):
 
     chamar(s)
 
-    assert responses.calls[0].request.req_kwargs["timeout"] == 7
+    assert timeout_enviado(responses.calls[0].request) == 7
     # Os perfis mesclados não têm acessor público.
     assert s._perfis_http[perfil].max_retries == 6  # noqa: SLF001
 
@@ -291,7 +293,7 @@ def test_corpo_comprimido_corrompido_no_meio_do_lote_vira_linha(metodo):
 
     assert df.loc[df["processo"] == OUTRO, "motivo_falha"].tolist() == ["resposta_inesperada"]
     assert df[df["processo"] == PROC]["motivo_falha"].isna().all()
-    assert len(_urls()) == 3
+    assert len(urls_enviadas()) == 3
 
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
@@ -307,7 +309,7 @@ def test_desafio_anti_bot_no_meio_do_lote_vira_linha(metodo):
 
     assert df.loc[df["processo"] == OUTRO, "motivo_falha"].tolist() == ["bloqueio_anti_bot"]
     assert df[df["processo"] == PROC]["motivo_falha"].isna().all()
-    assert len(_urls()) == 3
+    assert len(urls_enviadas()) == 3
 
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
@@ -441,7 +443,31 @@ def test_contar_zero_legitimo():
 
 @responses.activate
 def test_pesquisa_levanta_na_falha_da_pagina_2():
-    """Antes, a página que falhava virava lista vazia e encerrava o laço com as anteriores."""
+    """Antes, a página que falhava virava lista vazia e encerrava o laço com as anteriores.
+
+    Agora a falha sobe como ``ColetaParcialError``, com a página 1 no ``resultado``.
+    """
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos",
+        body=load_sample("pdpj", "pesquisa/single_page.json"),
+        status=200,
+        content_type="application/json",
+    )
+    responses.add(responses.GET, f"{BASE_URL}/processos", status=500)
+
+    with pytest.raises(ColetaParcialError) as parcial:
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
+
+    assert isinstance(parcial.value.__cause__, RetryExhaustedError)
+    assert len(parcial.value.resultado) == 1
+    assert "faltam as pedidas da 2 em diante" in str(parcial.value)
+    assert "searchAfter" in urls_enviadas()[1]
+
+
+@responses.activate
+def test_pesquisa_falha_antes_de_pagina_pedida_sobe_como_veio():
+    """Com ``paginas=[2]``, a página 1 só passa o cursor: sem linha lida, a falha da 2 não vira parcial."""
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos",
@@ -452,9 +478,7 @@ def test_pesquisa_levanta_na_falha_da_pagina_2():
     responses.add(responses.GET, f"{BASE_URL}/processos", status=500)
 
     with pytest.raises(RetryExhaustedError):
-        _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
-
-    assert "searchAfter" in _urls()[1]
+        _mk_scraper().pesquisa(tribunal="TRF1", paginas=[2])
 
 
 @responses.activate
@@ -468,8 +492,10 @@ def test_pesquisa_pagina_sem_content_levanta_em_vez_de_truncar():
     )
     responses.add(responses.GET, f"{BASE_URL}/processos", json={"content": None, "searchAfter": None}, status=200)
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(ColetaParcialError) as parcial:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=2)
+
+    assert isinstance(parcial.value.__cause__, InvalidJSONResponseError)
 
 
 @responses.activate

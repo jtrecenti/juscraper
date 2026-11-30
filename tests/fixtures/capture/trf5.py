@@ -1,79 +1,105 @@
-"""Capture cpopg samples for TRF5 against the live PJe deployment.
+"""Captura os samples do ``cpopg`` do TRF5 (PJe de 1º grau) no ar.
 
-Run from repo root::
+Rodar da raiz do repositório::
 
-    python -m tests.fixtures.capture.trf5
+    uv run python -m tests.fixtures.capture.trf5
 
-Writes ``form_initial.html``, ``search_one_result.html``,
-``search_no_results.html`` and ``detail_normal.html`` to
-``tests/trf5/samples/cpopg/``.
+Grava em ``tests/trf5/samples/cpopg/`` ``form_initial.html``,
+``search_one_result.html``, ``detail_normal.html``, ``search_no_results.html``,
+``detail_paginated.html`` e ``movs_page_2.html`` (o detalhe com o paginador e
+a página 2 dele, da mesma consulta), e as páginas que o PJe devolve com HTTP
+200 no lugar da pedida: ``search_sessao_expirada.html`` e
+``movs_page_sessao_expirada.html`` (o redirecionamento Ajax para o login,
+pedidos numa sessão sem o cookie do formulário), ``peca_sessao_expirada.html``
+(o formulário de busca, aonde a peça pedida nessa sessão chega depois de
+passar pelo ``login.seam``) e ``detail_acesso_negado.html`` (o detalhe com um
+token ``ca`` que não é de nenhuma busca).
 
-Goes through the *real* scraper helpers in
-:mod:`juscraper.courts._trf.download` — using the same payload-builder and
-field-extraction code as the production code path, so any drift between the
-scraper and what the live tribunal actually accepts breaks this script first
-(instead of silently producing stale samples).
+Os arquivos saem do ``cpopg_download`` de :class:`TRF5Scraper`, o fluxo de
+produção, por um hook de resposta na sessão: se o TRF5 deixar de aceitar o que
+o raspador manda, este script quebra antes, em vez de gravar samples velhos.
+Os bytes são gravados como vieram, sem decodificar, e só depois de
+conferidas todas as respostas.
 """
 from __future__ import annotations
 
-from pathlib import Path
+import logging
 
-import juscraper as jus
-from juscraper.courts._trf.download import (
-    build_search_payload,
-    extract_ca_token,
-    extract_form_field_ids,
-    fetch_detail,
-    fetch_form,
-    submit_search,
+from juscraper.courts._trf.download import DETAIL_PATH, DOCUMENTOS, LISTVIEW_PATH, MOVIMENTACOES, MovsPagination
+from juscraper.courts.trf5.client import TRF5Scraper
+
+from ._util import (
+    capturar_busca_sem_resultado,
+    capturar_paginado,
+    capturar_paginas_de_erro,
+    dump,
+    respostas_do_cpopg,
+    rotas,
+    samples_dir_for,
 )
-from juscraper.utils.cnj import clean_cnj, format_cnj
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+logger = logging.getLogger(__name__)
 
-# Single-result CNJ taken from data/amostra_jf_primeiro_grau.csv —
-# CEJUSC Maceió (AL).
+# CNJ com um único resultado, de data/amostra_jf_primeiro_grau.csv: CEJUSC
+# Maceió (AL).
 FOUND_CNJ = "00584573120254058000"
 
-# Synthetic CNJ shaped like a TRF5 process so the form mask validation passes;
-# backend returns an empty Ajax fragment with no ca token.
+# Execução fiscal da ANP contra uma pessoa jurídica (posto de combustível),
+# na Seção Judiciária de Pernambuco: processo público, sem pessoa física nas
+# partes, com 16 a 30 movimentações (uma página extra no paginador do
+# Richfaces, de 15 linhas) e documentos numa página só. Achado em 27/11/2026
+# sondando CNJs vizinhos no PJe. Os contratos contam com 24 movimentações e
+# 3 documentos.
+PAGINATED_CNJ = "08102157820254058300"
+CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 24), (DOCUMENTOS, 3))
+
+# CNJ com a forma de um processo do TRF5, para passar pela máscara do
+# formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020994050000"
 
 
-def main() -> None:
-    """Capture cpopg samples for TRF5."""
-    dest = REPO_ROOT / "tests" / "trf5" / "samples" / "cpopg"
-    dest.mkdir(parents=True, exist_ok=True)
-    scraper = jus.scraper("trf5", sleep_time=0.5)
+def capturar_consulta(scraper: TRF5Scraper) -> tuple[dict[str, bytes], MovsPagination, dict[str, str]]:
+    """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``.
 
-    form_html = fetch_form(scraper, scraper.BASE_URL)
-    (dest / "form_initial.html").write_text(form_html, encoding="utf-8")
-    field_ids = extract_form_field_ids(form_html, scraper.CLASSE_FIELD_NAME)
-    print(f"[trf5] field ids: {field_ids}")
+    Devolve também o paginador das movimentações e o formulário da busca sem
+    resultado, que as páginas de erro repetem sem consultar o portal de novo.
+    """
+    listview = scraper.BASE_URL + LISTVIEW_PATH
+    detalhe = scraper.BASE_URL + DETAIL_PATH
 
-    found_payload = build_search_payload(
-        format_cnj(clean_cnj(FOUND_CNJ)), field_ids, scraper._classe_payload_fields(field_ids)
-    )
-    found_html = submit_search(scraper, scraper.BASE_URL, found_payload)
-    (dest / "search_one_result.html").write_text(found_html, encoding="utf-8")
-    ca = extract_ca_token(found_html)
-    if not ca:
+    html, respostas = respostas_do_cpopg(scraper, FOUND_CNJ)
+    # Sem página extra de movimentações ou documentos: o contrato só registra estas três.
+    esperado = [f"GET {listview}", f"POST {listview}", f"GET {detalhe}"]
+    obtidas = rotas(respostas)
+    if html is None or obtidas != esperado:
         raise RuntimeError(
-            f"[trf5] sample capture failed: no ca token for {FOUND_CNJ!r} — "
-            "process may have been archived or sigilo-protected."
+            f"[trf5] {FOUND_CNJ}: esperava formulário, busca e detalhe numa página só, "
+            f"veio {obtidas} (processo arquivado, em segredo ou grande demais?)"
         )
-    print(f"[trf5]   found ca token: {ca}")
+    nomes = ("form_initial.html", "search_one_result.html", "detail_normal.html")
+    arquivos = {nome: resp.content for nome, resp in zip(nomes, respostas, strict=True)}
 
-    detail_html = fetch_detail(scraper, scraper.BASE_URL, ca)
-    (dest / "detail_normal.html").write_text(detail_html, encoding="latin-1")
+    # Sem token ``ca``, o download para na busca: só um POST.
+    arquivos["search_no_results.html"], busca = capturar_busca_sem_resultado(scraper, MISSING_CNJ)
 
-    missing_payload = build_search_payload(
-        format_cnj(clean_cnj(MISSING_CNJ)), field_ids, scraper._classe_payload_fields(field_ids)
-    )
-    missing_html = submit_search(scraper, scraper.BASE_URL, missing_payload)
-    (dest / "search_no_results.html").write_text(missing_html, encoding="utf-8")
-    print(f"[trf5] ALL samples written to {dest}")
+    # Mais de 15 movimentações: o detalhe pede a página 2 num POST do Richfaces.
+    paginado, paginador = capturar_paginado(scraper, PAGINATED_CNJ, CONTAGENS_DO_PAGINADO)
+    return arquivos | paginado, paginador, busca
+
+
+
+def main() -> None:
+    """Grava os samples do ``cpopg`` do TRF5, só depois de conferir todas as respostas."""
+    dest = samples_dir_for("trf5", "cpopg")
+    scraper = TRF5Scraper(sleep_time=0.5)
+    arquivos, paginador, busca = capturar_consulta(scraper)
+    detail_paginated = arquivos["detail_paginated.html"].decode("latin-1")
+    arquivos |= capturar_paginas_de_erro(scraper, busca, detail_paginated, paginador)
+    for nome, conteudo in arquivos.items():
+        dump(dest / nome, conteudo)
+        logger.info("[trf5] cpopg/%s (%d bytes)", nome, len(conteudo))
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()
