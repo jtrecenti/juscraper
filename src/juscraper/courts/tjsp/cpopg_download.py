@@ -314,9 +314,10 @@ def _ler_busca(
     """Links e códigos dos processos que a busca devolveu.
 
     Levanta ``_ProcessoNaoEncontradoError`` para a busca sem informações,
-    ``RuntimeError`` para a busca sem links e, por :func:`_extrair_codigos_processo`,
-    ``PaginaInesperadaError`` ou ``ValueError`` para o link sem código ou com
-    código impróprio. Nenhum deles repete a busca.
+    ``RuntimeError`` para a busca sem links, ``PaginaInesperadaError`` para o
+    link sem código (:func:`codigos_dos_links`, como no cposg) e ``ValueError``
+    para o código impróprio para nome de arquivo. Nenhum deles repete a busca:
+    a leitura da busca fica fora do retry.
     """
     if busca_sem_informacoes(soup):
         raise _ProcessoNaoEncontradoError(id_limpo)
@@ -324,37 +325,23 @@ def _ler_busca(
     if not links:
         logger.error("Nenhum link encontrado para o processo %s.", id_limpo)
         raise RuntimeError(f"Nenhum link encontrado para o processo {id_limpo}.")
-    return links, _extrair_codigos_processo(links, id_limpo, url)
+    codigos = codigos_dos_links(links, id_limpo, "TJSP", "cpopg search.do", url)
+    return links, [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
 
 
 def _esperar_nova_tentativa(erro: Exception, tentativa: int, sleep_time: float, id_clean: str) -> None:
-    """Pausa antes de refazer a busca: recuo exponencial no bloqueio, ``sleep_time`` nas demais falhas.
+    """Pausa antes de refazer a busca; nenhuma depois da última tentativa, pois nada viria depois dela.
 
-    Nenhuma pausa depois da última tentativa: nada viria depois dela.
+    O bloqueio por consultas simultâneas recua exponencialmente, com piso de 1 s;
+    as demais falhas esperam ``sleep_time``.
     """
-    if isinstance(erro, _ConsultaBloqueadaError):
-        _esperar_desbloqueio(tentativa, sleep_time, id_clean)
-        return
     if tentativa == _TENTATIVAS - 1:
         return
-    logger.error(
-        "Erro ao baixar o processo %s. Tentando novamente em %.1f segundos. (%s)",
-        id_clean,
-        sleep_time,
-        erro,
-    )
-    time.sleep(sleep_time)
-
-
-def _esperar_desbloqueio(tentativa: int, sleep_time: float, id_clean: str) -> None:
-    """Recuo exponencial (piso de 1 s) antes de repetir a busca bloqueada; nenhum depois da última."""
-    if tentativa == _TENTATIVAS - 1:
-        return
-    espera = max(sleep_time, 1) * 2 ** tentativa
+    espera = max(sleep_time, 1) * 2 ** tentativa if isinstance(erro, _ConsultaBloqueadaError) else sleep_time
     logger.warning(
-        "e-SAJ bloqueou a busca do processo %s por consultas simultâneas. "
-        "Tentando novamente em %.1f segundos.",
+        "Processo %s: %s Tentando novamente em %.1f segundos.",
         id_clean,
+        erro,
         espera,
     )
     time.sleep(espera)
@@ -371,17 +358,6 @@ def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) 
     return bool(salvos) and not _incompleto(
         salvos, baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
     )
-
-
-def _extrair_codigos_processo(links: list[str], id_clean: str, url: str) -> list[str]:
-    """Extrai e valida códigos para uso nos nomes dos arquivos.
-
-    O link sem código levanta ``PaginaInesperadaError`` (:func:`codigos_dos_links`),
-    como no cposg, e o código impróprio para nome de arquivo, ``ValueError``.
-    Nenhum dos dois repete a busca: a leitura da busca fica fora do retry.
-    """
-    codigos = codigos_dos_links(links, id_clean, "TJSP", "cpopg search.do", url)
-    return [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
 
 
 def _baixar_documentos(

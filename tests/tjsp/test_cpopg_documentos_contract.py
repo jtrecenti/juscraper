@@ -314,11 +314,8 @@ def _show_antigo(codigo, cd_documento):
     )
 
 
-@responses.activate
-def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_path, mocker):
-    """Com a busca em lista, o PDF de cada incidente sai antes de a sessão abrir o incidente seguinte."""
-    mocker.patch("time.sleep")
-    incidentes = {"1W001AAAA0000": PUBLICOS[0], "1W001BBBB0000": PUBLICOS[1]}
+def _registrar_listagem(incidentes):
+    """Busca em lista, com um link de ``show.do`` por incidente."""
     listagem = "".join(f'<a href="/cpopg/show.do?processo.codigo={codigo}">x</a>' for codigo in incidentes)
     responses.add(
         responses.GET,
@@ -326,13 +323,20 @@ def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_
         body=f'<div id="listagemDeProcessos">{listagem}</div>',
         content_type=_HTML,
     )
+
+
+def _url_show(codigo):
+    return re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$")
+
+
+@responses.activate
+def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_path, mocker):
+    """Com a busca em lista, o PDF de cada incidente sai antes de a sessão abrir o incidente seguinte."""
+    mocker.patch("time.sleep")
+    incidentes = {"1W001AAAA0000": PUBLICOS[0], "1W001BBBB0000": PUBLICOS[1]}
+    _registrar_listagem(incidentes)
     for codigo, cd_documento in incidentes.items():
-        responses.add(
-            responses.GET,
-            re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$"),
-            body=_show_antigo(codigo, cd_documento),
-            content_type=_HTML,
-        )
+        responses.add(responses.GET, _url_show(codigo), body=_show_antigo(codigo, cd_documento), content_type=_HTML)
         responses.add(
             responses.GET,
             f"{ESAJ}/cpopg/{ROTA_DOCUMENTO}",
@@ -406,18 +410,11 @@ def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_p
     """
     mocker.patch("time.sleep")
     incidentes = {"1W001AAAA0000": PUBLICOS[1], "1W001BBBB0000": PUBLICOS[0]}
-    listagem = "".join(f'<a href="/cpopg/show.do?processo.codigo={codigo}">x</a>' for codigo in incidentes)
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cpopg/search.do",
-        body=f'<div id="listagemDeProcessos">{listagem}</div>',
-        content_type=_HTML,
-    )
+    _registrar_listagem(incidentes)
     for indice, (codigo, cd_documento) in enumerate(incidentes.items()):
-        show = re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$")
         if indice == 1:
-            responses.add(responses.GET, show, body=requests.ConnectionError("rede"))
-        responses.add(responses.GET, show, body=_show_antigo(codigo, cd_documento), content_type=_HTML)
+            responses.add(responses.GET, _url_show(codigo), body=requests.ConnectionError("rede"))
+        responses.add(responses.GET, _url_show(codigo), body=_show_antigo(codigo, cd_documento), content_type=_HTML)
     _registrar_documento(PUBLICOS[0])
     responses.add(
         responses.GET,
