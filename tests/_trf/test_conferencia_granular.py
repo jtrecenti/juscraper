@@ -161,6 +161,25 @@ def test_paginacao_sem_paginador_com_mais_de_uma_pagina_levanta() -> None:
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF1")
 
 
+@pytest.mark.parametrize(
+    ("tribunal", "tabela", "n_pags"),
+    [("_trf", MOVIMENTACOES, 11), ("_trf", DOCUMENTOS, 2), ("trf1", MOVIMENTACOES, 4), ("trf5", MOVIMENTACOES, 2)],
+)
+def test_paginacao_com_a_pagina_1_incompleta_levanta(tribunal, tabela, n_pags) -> None:
+    """A página 1 de uma tabela de várias páginas sem as 15 linhas da conta: o tamanho de página mudou.
+
+    O detalhe real perde a última linha da tabela; contagem e slider ficam
+    como vieram. Antes, a conferência da página 1 só exigia uma linha.
+    """
+    detalhe = _detalhe(tribunal, "detail_paginated.html")
+    inicio = tabela.tbody.search(detalhe).end()
+    fim = detalhe.find("</tbody>", inicio)
+    ultima = detalhe.rfind("<tr", inicio, fim)
+    detalhe = detalhe[:ultima] + detalhe[fim:]
+    with pytest.raises(PaginaInesperadaError, match=rf"{n_pags} páginas de 15, mas a primeira traz 14 linha"):
+        paginacao_da_tabela(detalhe, tabela, tribunal)
+
+
 @pytest.mark.parametrize("tribunal", FAMILIA)
 def test_detalhe_sem_o_painel_de_documentos_nao_tem_o_que_paginar(tribunal: str) -> None:
     """Sem o painel da tabela, o detalhe (já conferido como detalhe) sai como veio, sem pedido nem erro."""

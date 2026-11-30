@@ -1,6 +1,7 @@
 """Testes dos utils de paginação.
 
-``extract_count_with_cascade`` (refs #87), ``resolve_total_pages`` e ``parse_page_number``.
+``extract_count_with_cascade`` (refs #87), ``resolve_total_pages``, ``exigir_pagina_cheia``,
+``exigir_avanco_do_cursor`` e ``parse_page_number``.
 """
 from __future__ import annotations
 
@@ -21,6 +22,8 @@ from juscraper.utils.pagination import (
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     descrever_paginas,
+    exigir_avanco_do_cursor,
+    exigir_pagina_cheia,
     extract_count_with_cascade,
     maior_pagina,
     menor_pagina,
@@ -333,6 +336,52 @@ def test_contagem_pelos_resultados_levanta_como_resolve_total_pages(n_resultados
 def test_resolve_total_pages_sem_contagem_levanta_mesmo_com_link():
     with pytest.raises(ValueError, match="TJXX: a página lida não traz a contagem"):
         resolve_total_pages(None, resultados_por_pagina=50, totais_links={96}, tribunal="TJXX")
+
+
+@pytest.mark.parametrize(("n_pags", "n_linhas"), [(1, 7), (1, 0), (1, None), (5, 20)])
+def test_exigir_pagina_cheia_aceita_pagina_unica_e_primeira_cheia(n_pags, n_linhas):
+    """Busca de página única não é conferida; a de várias passa com a primeira cheia."""
+    exigir_pagina_cheia(n_pags, n_linhas, resultados_por_pagina=20, tribunal="TJXX")
+
+
+@pytest.mark.parametrize(
+    ("n_linhas", "trecho"),
+    [(10, "traz 10 linha"), (100, "traz 100 linha"), (0, "traz 0 linha"), (None, "não é página de resultados")],
+)
+def test_exigir_pagina_cheia_levanta_com_outro_tamanho(n_linhas, trecho):
+    """10 linhas (TJAM) ou 100 (TJMS) numa conta de 20 por página: o total de páginas estaria errado."""
+    with pytest.raises(PaginaInesperadaError, match=f"5 páginas de 20, mas a primeira {trecho}") as erro:
+        exigir_pagina_cheia(5, n_linhas, resultados_por_pagina=20, tribunal="TJXX")
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJXX", "contagem")
+
+
+@pytest.mark.parametrize(
+    ("atual", "seguinte", "crescente"),
+    [
+        (None, ["a"], False),  # primeira página: nada a comparar
+        (["a"], None, False),  # fim da busca
+        (["a"], ["b"], False),
+        (["b"], ["a"], False),  # sem ``crescente``, só o cursor igual levanta
+        ([1, "x"], (2, "y"), True),  # lista e tupla comparam pelos valores
+    ],
+)
+def test_exigir_avanco_do_cursor_aceita_cursor_que_avanca(atual, seguinte, crescente):
+    exigir_avanco_do_cursor(atual, seguinte, tribunal="XX", pagina=2, crescente=crescente)
+
+
+@pytest.mark.parametrize(
+    ("atual", "seguinte", "crescente", "trecho"),
+    [
+        (["a", 1], ["a", 1], False, "mesmo cursor da requisição"),
+        (["a", 1], ("a", 1), True, "mesmo cursor da requisição"),
+        (["m"], ["c"], True, r"cursor anterior ao da requisição \(\['m'\]\)"),
+    ],
+)
+def test_exigir_avanco_do_cursor_levanta_cursor_parado(atual, seguinte, crescente, trecho):
+    """O portal que ignora o cursor devolve a mesma página (cursor igual) ou volta ao início (cursor anterior)."""
+    with pytest.raises(PaginaInesperadaError, match=trecho) as erro:
+        exigir_avanco_do_cursor(atual, seguinte, tribunal="XX", pagina=3, crescente=crescente)
+    assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina) == ("XX", "paginação", 3)
 
 
 def test_parse_page_number_aceita_digitos_ascii():

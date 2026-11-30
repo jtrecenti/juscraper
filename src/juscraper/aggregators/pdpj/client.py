@@ -30,7 +30,7 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import ConferenciaDePaginas, Paginas, maior_pagina, pagina_pedida
+from ...utils.pagination import Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj, anotar_falhas_antes_do_sso
@@ -42,7 +42,6 @@ from .download import (
     USER_AGENT,
     ProcessoAusenteError,
     buscar_conteudo,
-    conferir_pagina_da_pesquisa,
     confirmador_de_ausencia,
     e_status,
     fetch_contar,
@@ -647,9 +646,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         também: os dois encerram a coleta com o que já foi lido. Outro status
         de erro levanta.
 
-        A página com os mesmos ``id`` de uma anterior levanta
-        ``PaginaInesperadaError``: é o cursor que não avançou, e sem ``paginas``
-        a coleta repetiria a mesma página sem fim.
+        A página que devolve o mesmo ``searchAfter`` que recebeu levanta
+        ``PaginaInesperadaError`` (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`):
+        é o cursor que não avançou, e sem ``paginas`` a coleta repetiria a
+        mesma página sem fim.
 
         Raises:
             ColetaParcialError: Quando uma página falha depois de linhas lidas
@@ -658,11 +658,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         rows: list[dict[str, Any]] = []
         pagina = 1
         search_after: list[Any] | None = None
-        conferencia = ConferenciaDePaginas("PDPJ", itens="processos")
         while True:
             try:
                 lida = self._pagina_da_pesquisa(base_params, search_after)
-                conferir_pagina_da_pesquisa(conferencia, pagina, lida)
+                if lida is not None:
+                    exigir_avanco_do_cursor(search_after, lida[1], tribunal="PDPJ", pagina=pagina)
             except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
                 levantar_parcial_da_pesquisa(rows, pagina, exc)
                 raise

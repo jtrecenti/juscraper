@@ -13,7 +13,7 @@ import pandas as pd
 
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
 from ...core.failures import exemplos_do_aviso
-from ...utils.pagination import ConferenciaDePaginas
+from ...utils.pagination import exigir_avanco_do_cursor
 from .parse import contagem_da_resposta
 
 logger = logging.getLogger(__name__)
@@ -150,24 +150,36 @@ def _hits_da_pagina(
     return hits
 
 
-def _verificar_repeticao(
-    conferencia: ConferenciaDePaginas,
+def _verificar_avanco(
+    search_after: list[Any] | None,
     hits: list[dict[str, Any]],
     pagina: int,
     diagnostico: Callable[[], str],
 ) -> None:
-    """Sinaliza a página com os mesmos ``_id`` de uma anterior: o cursor ``search_after`` não avançou.
+    """Sinaliza a busca cujo último ``sort`` não vem depois do ``search_after`` enviado: o cursor não avançou.
 
-    ``diagnostico`` monta o começo da mensagem, só quando a página falha.
+    ``diagnostico`` monta o começo da mensagem, só quando a busca falha.
 
-    Sem a conferência, a página entraria duplicada e, sem ``paginas``, a
-    coleta a pediria sem fim, porque o cursor dela é o da anterior. A busca
-    sem vazios nem páginas curtas não passa por :func:`_verificar_termino_prematuro`.
-    Só compara páginas diferentes: um pedaço que repete outro da mesma
-    página, depois do fallback, não é pego.
+    O payload ordena por ``id.keyword`` crescente
+    (:func:`~juscraper.aggregators.datajud.download.build_listar_processos_payload`),
+    então o cursor de cada busca vem depois do da anterior
+    (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor` com
+    ``crescente``). Vale para cada busca, inclusive os pedaços de uma mesma
+    página depois do fallback de 504: o pedaço que repete o anterior, ou
+    que recomeça do início com ``size`` menor, levanta antes de entrar no
+    resultado. Sem a conferência, a página entraria duplicada e, sem
+    ``paginas``, a coleta a pediria sem fim, porque o cursor dela é o da
+    anterior.
     """
+    ultimo = hits[-1].get("sort") if hits else None
     try:
-        conferencia.conferir(pagina, len(hits), chaves=[hit["_id"] for hit in hits if "_id" in hit])
+        exigir_avanco_do_cursor(
+            search_after,
+            ultimo if isinstance(ultimo, list) else None,
+            tribunal="DataJud",
+            pagina=pagina,
+            crescente=True,
+        )
     except PaginaInesperadaError as causa:
         _falha_pagina(f"{diagnostico()} {causa}", causa)
 
