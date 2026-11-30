@@ -6,7 +6,18 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from juscraper.courts.tjap.client import TJAPScraper
+from juscraper.courts.tjba.client import TJBAScraper
+from juscraper.courts.tjdft.client import TJDFTScraper
+from juscraper.courts.tjes.client import TJESScraper
+from juscraper.courts.tjmt.client import TJMTScraper
+from juscraper.courts.tjpb.client import TJPBScraper
+from juscraper.courts.tjpe.client import TJPEScraper
+from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjro.client import TJROScraper
+from juscraper.courts.tjto.client import TJTOScraper
+from juscraper.courts.trf1.client import TRF1Scraper
+from juscraper.courts.trf5.client import TRF5Scraper
 from juscraper.utils import deprecacao, params
 from juscraper.utils.deprecacao import (
     buscar_em_de_inteiro_teor,
@@ -274,3 +285,33 @@ class TestPosicionaisDeprecados:
         with pytest.warns(DeprecationWarning, match="termo_exato por posição a TJROScraper.cjsg_download"):
             scraper.cjsg_download(*posicionais)
         assert baixar.call_args == canonico
+
+
+#: Métodos públicos cujos booleanos passaram a só nomeados na 0.6.0 (ver ``CHANGELOG.md``).
+_METODOS_COM_POSICAO_DEPRECADA = [
+    (TJAPScraper, "cjsg"), (TJAPScraper, "cjsg_download"),
+    (TJBAScraper, "cjsg"), (TJBAScraper, "cjsg_download"),
+    (TJDFTScraper, "cjsg_download"),
+    (TJESScraper, "cjsg"), (TJESScraper, "cjsg_download"),
+    (TJMTScraper, "cjsg"), (TJMTScraper, "cjsg_download"),
+    (TJPBScraper, "cjsg"), (TJPBScraper, "cjsg_download"),
+    (TJPEScraper, "cpopg"),
+    (TJRJScraper, "cjsg_download"),
+    (TJROScraper, "cjsg"), (TJROScraper, "cjsg_download"),
+    (TJTOScraper, "cjsg"), (TJTOScraper, "cjsg_download"), (TJTOScraper, "cjpg"), (TJTOScraper, "cjpg_download"),
+    (TRF1Scraper, "cpopg"), (TRF5Scraper, "cpopg"),
+]
+
+
+@pytest.mark.parametrize(("classe", "nome"), _METODOS_COM_POSICAO_DEPRECADA)
+def test_metodo_publico_aceita_a_posicao_deprecada(classe: type, nome: str) -> None:
+    """Sem o decorador, quem ainda passa o booleano por posição levaria ``TypeError`` sem aviso."""
+    metodo = getattr(classe, nome)
+    camadas = [metodo.__code__.co_qualname]  # A base também embrulha os métodos públicos (``core/base.py``).
+    while hasattr(metodo, "__wrapped__"):
+        metodo = metodo.__wrapped__
+        camadas.append(metodo.__code__.co_qualname)
+    assert "posicionais_deprecados.<locals>.envoltorio" in camadas
+    assinatura = inspect.signature(metodo).parameters.values()
+    primeiro_so_nomeado = next(p for p in assinatura if p.kind is inspect.Parameter.KEYWORD_ONLY)
+    assert primeiro_so_nomeado.annotation in (bool, "bool")
