@@ -120,14 +120,14 @@ def _chave_precedente(doc: dict[str, Any]) -> str | None:
     return "-".join(partes)
 
 
-def _texto_limpo(html: Any) -> str | None:
+def _texto_limpo(html: object) -> str | None:
     """Converte a ementa HTML em texto, um parágrafo por linha; vazia vira ``None``."""
     if not isinstance(html, str):
         return None
     return html_para_texto(html) or None
 
 
-def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> Any:
+def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> object:
     for chave in chaves:
         valor = doc.get(chave)
         if valor not in (None, ""):

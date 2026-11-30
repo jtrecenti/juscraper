@@ -367,7 +367,7 @@ def fetch_form(
 ) -> str:
     """``GET`` the form page and return its UTF-8 text, conferida como :data:`FORMULARIO`."""
     url = base_url + LISTVIEW_PATH
-    resp = scraper._request_with_retry(
+    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "GET", url, perfil="cpopg", on_response=_bot_challenge_guard(scraper)
     )
     return conferir(resp.text, FORMULARIO, scraper.TRIBUNAL_NAME, url=resp.url)
@@ -384,7 +384,7 @@ def submit_search(
         SessaoExpiradaError: A busca voltou como o redirecionamento para o login.
     """
     url = base_url + LISTVIEW_PATH
-    resp = scraper._request_with_retry(
+    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "POST",
         url,
         data=payload,
@@ -411,7 +411,7 @@ def fetch_detail(
     lossless for ISO-8859-1 / Windows-1252 content. Conferido como :data:`DETALHE`.
     """
     url = base_url + DETAIL_PATH
-    resp = scraper._request_with_retry(
+    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "GET",
         url,
         params={"ca": ca_token},
@@ -545,7 +545,7 @@ def fetch_movs_page(
         info.ajax_source_name: info.ajax_source_name,
         "AJAX:EVENTS_COUNT": "1",
     }
-    resp = scraper._request_with_retry(
+    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "POST",
         url,
         data=data,
@@ -622,7 +622,7 @@ def fetch_documento(
     :class:`SessaoExpiradaError` quando o redirecionamento passou pelo login.
     """
     url = base_url + DOC_HTML_PATH
-    resp = scraper._request_with_retry(
+    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "GET",
         url,
         params={"ca": ca_token, "idProcessoDoc": id_processo_doc, "codigo": ""},

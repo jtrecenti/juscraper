@@ -49,7 +49,7 @@ class TJAPSecurityCheckError(TJAPApiError):
     """
 
     @staticmethod
-    def _build_message(mensagem: str, detalhe: str | None) -> str:
+    def _build_message(mensagem: str, detalhe: str | None) -> str:  # noqa: ARG004 - assinatura do método-base
         return (
             f"TJAP (Tucujuris) bloqueou a consulta de jurisprudência: {mensagem!r}. "
             "O tribunal passou a exigir um CAPTCHA Cloudflare Turnstile na busca, "

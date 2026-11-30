@@ -104,7 +104,7 @@ def _solve_captcha(
     dropped connections.
     """
     try:
-        import txtcaptcha
+        import txtcaptcha  # noqa: PLC0415 - extra opcional
     except ImportError as exc:  # pragma: no cover - dependency check
         raise RuntimeError(
             "TJMG requires txtcaptcha to decode its image captcha. "

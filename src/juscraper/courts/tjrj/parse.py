@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
-from typing import Any
 
 import pandas as pd
 
@@ -12,7 +11,7 @@ from juscraper.core.parse_utils import html_para_texto
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 
 
-def _parse_aspnet_date(raw: Any) -> date | None:
+def _parse_aspnet_date(raw: object) -> date | None:
     if not isinstance(raw, str):
         return None
     match = _DATE_RE.search(raw)
