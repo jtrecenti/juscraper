@@ -71,6 +71,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
   - O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período.
   - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
   - O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.
+  - Nas contagens por ano que o TJRS devolve junto com cada busca aparecem julgamentos nos anos 2995 e 2996 e uma publicação em 26/04/2055 (sondagem de 30/11/2026).
 - **Janela máxima.** Os tribunais do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) só aceitam buscas de até um ano de calendário, e não de 365 ou 366 dias. Num caso do TJAC, uma busca de 2010 a 2016, dividida em blocos de 366 dias, trouxe só o acórdão de 2016: todos os outros blocos foram recusados.
 
 **Por que passa despercebido.** "Nenhum resultado" ou "resultados fora do período" parecem respostas legítimas. A data impossível vem num campo preenchido.
@@ -137,7 +138,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **Contagem travada.** No ComunicaCNJ (as comunicações processuais) e no Falcão, a própria contagem trava em 10.000, sem o "pelo menos".
 - **Total certo, entrega parcial.** No TJBA, no TJRO, no TJMT e no TJPB, o portal informa o total verdadeiro (116.350 no TJRO, 230.639 no TJMT), mas só deixa ver os 10.000 primeiros. Depois disso vem erro, ou, no TJBA, uma resposta de sucesso sem nenhum dado.
 
-O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entrega só os 1.000 primeiros.
+O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decisões monocráticas (8.000). Ele ao menos avisa, num campo da resposta (`excedeuLimiteTecnico`) e na mensagem "Mais de 10.000 resultados encontrados. Exibindo os primeiros 10.000 registros" (sondagem de 30/11/2026). O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entrega só os 1.000 primeiros.
 
 **Por que passa despercebido.** A coleta para quando as páginas acabam, e acabar em 10.000 parece coincidência.
 
@@ -166,6 +167,8 @@ O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entr
 - **TJTO.** Depois de cerca de 7 buscas seguidas, o firewall responde com uma página vazia.
 - **STM e TJSC.** Servem a página de bloqueio ("Request Rejected" no STM; "Verificação de segurança", com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.
 - **TJRS e TJMG.** O erro do motor de busca vem dentro de uma resposta de sucesso. No TJMG, toda busca sem data respondia "ORA-20000: Oracle Text error", em 8 de 8 tentativas (novembro de 2026).
+- **TJRO.** Em 30/11/2026, o firewall respondeu já ao primeiro pedido com a página "STIC - Página Bloqueada" ("Seu acesso a esta página foi bloqueado por suspeita de robotização"), também com sinal de sucesso.
+- **TJPI.** A busca sem termo volta com sinal de sucesso e só a moldura da página: sem resultados e sem o aviso de "nenhum resultado".
 - **TJPE.** Em 15/11/2026, o portal respondia "Nenhum documento encontrado" a qualquer busca, inclusive num navegador comum.
 - **eSAJ do TJSP.** Consultas em sequência rápida recebem "Foram identificadas multiplas consultas simultâneas" no lugar do processo. Num teste, 0 de 5 processos criminais reais voltaram.
 - **PJe (TRF1, TRF5, TJPE).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
@@ -271,6 +274,12 @@ O STF tem o mesmo teto. O novo buscador de jurisprudência do TJSP no eproc entr
 **O efeito na pesquisa.** No TJPR, 20% das linhas não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.
 
 *Fontes:* [#494](https://github.com/jtrecenti/juscraper/issues/494) (TJPR), [#319](https://github.com/jtrecenti/juscraper/issues/319) e [#826](https://github.com/jtrecenti/juscraper/pull/826) (TJRR), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG).
+
+### Resposta que pesa mais que o conteúdo
+
+**O que os sistemas fazem.** O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 10 decisões tem cerca de 2,2 MB, e o portal ignora o pedido de páginas maiores (sondagem de 30/11/2026).
+
+**O efeito na pesquisa.** Baixar a base inteira do TJRS, cerca de 11,6 milhões de documentos, significaria trafegar algo como 16 TB, a maior parte repetida. O custo de coletar recai sobre quem pesquisa, e também sobre o próprio tribunal, que serve esse volume.
 
 ### Identificador que não identifica
 
