@@ -218,19 +218,25 @@ def test_dependencias_adicionais_dos_hooks_seguem_o_uv_lock():
     assert divergentes == []
 
 
+def pacote_do_repo(url):
+    """O pacote que o repo de hook instala: ``.../mirrors-mypy`` é o mypy."""
+    return canonicalize_name(url.rstrip("/").rsplit("/", 1)[-1].removeprefix("mirrors-").removesuffix("-pre-commit"))
+
+
 def test_hooks_de_ferramenta_do_lock_seguem_o_uv_lock():
-    # O isort e o pylint dos hooks seguem revs antigos, fora desta regra
-    # (CONTRIBUTING.md > Gate de tipos).
-    pacotes = {
-        "https://github.com/astral-sh/ruff-pre-commit": "ruff",
-        "https://github.com/pre-commit/mirrors-mypy": "mypy",
-    }
+    # Quem roda a ferramenta pelo ambiente do projeto (uv run isort) tem de ver
+    # a mesma régua do hook. Todo repo remoto cujo pacote está no lock segue a
+    # versão do lock; repo novo fora do lock entra na lista abaixo de propósito.
     revs = {
-        pacotes[repo["repo"]]: repo["rev"].removeprefix("v")
+        pacote_do_repo(repo["repo"]): repo["rev"].removeprefix("v")
         for repo, _ in hooks_do_pre_commit()
-        if repo["repo"] in pacotes
+        if repo["repo"] not in ("local", "meta")
     }
-    assert revs == {nome: versao_travada(nome) for nome in pacotes.values()}
+    travadas = {pacote: versao_travada(pacote) for pacote in revs}
+    assert [pacote for pacote, versao in travadas.items() if versao is None] == ["pre-commit-hooks"]
+    assert {pacote: rev for pacote, rev in revs.items() if travadas[pacote]} == {
+        pacote: versao for pacote, versao in travadas.items() if versao
+    }
 
 
 def test_pandas_stubs_segue_a_serie_do_pandas_do_lock():

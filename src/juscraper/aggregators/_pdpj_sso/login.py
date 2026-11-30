@@ -259,13 +259,9 @@ def _encerrar(processo: subprocess.Popen[bytes]) -> None:
 def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogin) -> CredencialPdpj:
     # Import tardio: o Playwright e dependencia opcional, do extra ``govbr``.
     try:
-        from playwright.sync_api import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
-            Error as ErroPlaywright,
-        )
-        from playwright.sync_api import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
-            TimeoutError as TimeoutPlaywright,
-        )
-        from playwright.sync_api import sync_playwright  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+        from playwright.sync_api import Error as ErroPlaywright  # noqa: PLC0415
+        from playwright.sync_api import TimeoutError as TimeoutPlaywright  # noqa: PLC0415
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415
     except ImportError as exc:
         raise ImportError(
             "O login pelo gov.br precisa do Playwright. Instale com "
