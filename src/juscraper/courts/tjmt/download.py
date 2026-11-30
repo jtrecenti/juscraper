@@ -3,7 +3,6 @@ import re
 import unicodedata
 from collections import deque
 from collections.abc import Callable, Iterator
-from datetime import date
 from urllib.parse import urljoin, urlparse
 
 import requests
@@ -13,7 +12,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import Paginas, RespostaJson, recusar_alem_do_teto
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, coerce_brazilian_date
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario
 
 from .parse import cjsg_tabela
 
@@ -328,18 +327,17 @@ def _normalize_tipo_processo(value: str | None) -> str | None:
 
 
 def _to_tjmt_date(value: object) -> str | None:
-    """Converte uma data aceita pelo projeto para ISO e valida seu valor."""
-    normalized = coerce_brazilian_date(value, "%Y-%m-%d")
-    if normalized is None:
+    """A data do usuário em ISO, por :func:`ler_data_usuario`; ``None`` e ``""`` passam intactos."""
+    if value is None:
         return None
-    if normalized == "":
+    if value == "":
         return ""
-    if not isinstance(normalized, str):
+    lida = ler_data_usuario(value)
+    if lida is not None:
+        return lida.isoformat()
+    if not isinstance(value, str):
         raise TypeError(f"Data deve ser texto ou data, recebido: {value!r}.")
-    try:
-        return date.fromisoformat(normalized).isoformat()
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"Data inválida para o TJMT: {value!r}.") from exc
+    raise ValueError(f"Data inválida para o TJMT: {value!r}.")
 
 
 def _to_end_of_day(value: object) -> str | None:

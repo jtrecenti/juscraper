@@ -113,8 +113,8 @@ class TJGOScraper(HTTPScraper):
             id_instancia=str(inp.id_instancia),
             id_area=str(inp.id_area),
             id_serventia_subtipo=str(inp.id_serventia_subtipo),
-            data_publicacao_inicio=_br_date(inp.data_publicacao_inicio),
-            data_publicacao_fim=_br_date(inp.data_publicacao_fim),
+            data_publicacao_inicio=inp.data_publicacao_inicio or "",
+            data_publicacao_fim=inp.data_publicacao_fim or "",
             numero_processo=inp.numero_processo or "",
             qtde_itens_pagina=inp.tamanho_pagina,
             sleep_time=self.sleep_time,
@@ -261,19 +261,3 @@ def _resolver_id_instancia(id_instancia: int | str) -> int | str:
         "id_instancia={antigo!r} esta deprecado: " + _SO_OPCOES_DO_FORM
         + " O juscraper passa a enviar {novo}; use id_instancia={novo}.",
     )
-
-
-def _br_date(value: object) -> str:
-    """Normalize a date-like value to TJGO's ``dd/mm/yyyy`` format."""
-    if value is None:
-        return ""
-    if hasattr(value, "strftime"):
-        formatted: str = value.strftime("%d/%m/%Y")
-        return formatted
-    text = str(value).strip()
-    if not text:
-        return ""
-    # yyyy-mm-dd → dd/mm/yyyy
-    if len(text) == 10 and text[4] == "-" and text[7] == "-":
-        return f"{text[8:10]}/{text[5:7]}/{text[0:4]}"
-    return text

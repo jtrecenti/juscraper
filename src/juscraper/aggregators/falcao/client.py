@@ -18,7 +18,7 @@ import math
 import shutil
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -53,13 +53,7 @@ from ...utils.pagination import (
     paginas_unicas,
     recusar_alem_do_teto,
 )
-from ...utils.params import (
-    coerce_brazilian_date,
-    normalize_paginas,
-    normalize_pesquisa,
-    raise_on_extra_kwargs,
-    validate_intervalo_datas,
-)
+from ...utils.params import converter_intervalo_usuario, normalize_paginas, normalize_pesquisa, raise_on_extra_kwargs
 from . import _checkpoint
 from .download import (
     DATA_INICIO_PISO,
@@ -75,7 +69,6 @@ from .schemas import COLECOES, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
-_FORMATO_BACKEND = InputListarDecisoesFalcao.BACKEND_DATE_FORMAT
 
 # Teto imposto pelo backend Elasticsearch: ``page*size`` acima de 10000 e
 # rejeitado, e ``quantidadeTotal`` tambem para em 10000, entao o total
@@ -772,10 +765,7 @@ class FalcaoScraper(HTTPScraper):
         aliases = {nome: kwargs.pop(nome) for nome in ("query", "termo") if nome in kwargs}
         if aliases:
             pesquisa = normalize_pesquisa(pesquisa, **aliases)
-        for nome in ("data_juntada_inicio", "data_juntada_fim"):
-            if kwargs.get(nome) is not None:
-                kwargs[nome] = coerce_brazilian_date(kwargs[nome], _FORMATO_BACKEND)
-                _validar_data(kwargs[nome], nome)
+        converter_intervalo_usuario(kwargs, "data_juntada", InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
         try:
             # ``model_validate`` porque ``pesquisa`` chega como ``str | None``:
             # quem recusa ``None`` (sem termo nem alias) e o proprio schema.
@@ -785,14 +775,6 @@ class FalcaoScraper(HTTPScraper):
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, metodo, schema_cls=InputListarDecisoesFalcao)
             raise
-        validate_intervalo_datas(
-            inp.data_juntada_inicio,
-            inp.data_juntada_fim,
-            rotulo="data_juntada",
-            max_dias=None,
-            origem="O Falcao",
-            formato=_FORMATO_BACKEND,
-        )
         # Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
         # As duas datas já estão validadas em ISO, que ordena como texto.
         fim = inp.data_juntada_fim
@@ -939,19 +921,3 @@ def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:
     """Confere a página dentro do total: traz documento e não repete outra desta coleta."""
     conferencia.conferir_itens(pagina, RESPOSTA.itens_da_pagina(dados))
-
-
-def _validar_data(valor: object, nome: str) -> None:
-    """Rejeita a data que ``coerce_brazilian_date`` nao conseguiu converter.
-
-    ``validate_intervalo_datas`` so confere o formato quando os dois limites
-    estao presentes. Com um limite so, o valor cru (``""``, ``"abc"``,
-    ``"31/02/2024"``) ia para o backend e voltava como HTTP 400 generico.
-    """
-    try:
-        # Valor fora de ``str`` levanta TypeError, tratado abaixo como data inválida.
-        datetime.strptime(cast(str, valor), _FORMATO_BACKEND)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(
-            f"'{nome}' inválida: {valor!r}. Use DD/MM/AAAA, AAAA-MM-DD ou datetime.date."
-        ) from exc

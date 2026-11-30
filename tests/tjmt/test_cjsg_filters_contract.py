@@ -1,10 +1,13 @@
 """Contrato de propagação de filtros do cjsg do TJMT."""
+from datetime import date
+
 import pandas as pd
 import pytest
 import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.courts.tjmt.download import _to_tjmt_date
 from tests._helpers import assert_unknown_kwarg_raises
 from tests.tjmt.test_cjsg_contract import _add_config, _add_page
 
@@ -256,3 +259,26 @@ def test_cjsg_tamanho_pagina_collision_raises():
         jus.scraper("tjmt").cjsg(
             "dano moral", paginas=1, tamanho_pagina=5, quantidade_por_pagina=10
         )
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        (None, None),
+        ("", ""),
+        ("01/03/2024", "2024-03-01"),
+        (" 2024-03-01 ", "2024-03-01"),
+        (date(2024, 3, 1), "2024-03-01"),
+    ],
+)
+def test_data_do_usuario_vai_em_iso(valor, esperado):
+    assert _to_tjmt_date(valor) == esperado
+
+
+@pytest.mark.parametrize(
+    ("valor", "erro"),
+    [("abc", ValueError), ("31/02/2024", ValueError), ("  ", ValueError), (20240301, TypeError), (pd.NaT, TypeError)],
+)
+def test_data_do_usuario_ilegivel_mantem_o_erro(valor, erro):
+    with pytest.raises(erro, match="TJMT" if erro is ValueError else "texto ou data"):
+        _to_tjmt_date(valor)

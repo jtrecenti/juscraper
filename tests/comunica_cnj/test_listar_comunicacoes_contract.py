@@ -548,3 +548,14 @@ def test_sem_aviso_de_teto_quando_a_coleta_nao_passa_dele(mocker, sample, pagina
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         jus.scraper("comunica_cnj").listar_comunicacoes(paginas=paginas, **filtros)
+
+
+@pytest.mark.parametrize("campo", ["data_disponibilizacao_inicio", "data_disponibilizacao_fim"])
+@pytest.mark.parametrize("valor", ["abc", "", "31/02/2024"])
+@responses.activate
+def test_limite_de_data_ilegivel_sozinho_levanta_antes_da_rede(campo, valor):
+    """O limite sozinho é conferido: o ilegível não vai à API, que o ignora ou responde HTTP 400."""
+    with pytest.raises(ValueError, match=f"'{campo}' inválida"):
+        jus.scraper("comunica_cnj").listar_comunicacoes("liminar", **{campo: valor})
+
+    assert len(responses.calls) == 0

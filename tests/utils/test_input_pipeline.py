@@ -618,3 +618,23 @@ def test_apply_input_pipeline_nullable_pesquisa_resolve_alias():
             nullable_pesquisa=True,
         )
     assert inp.pesquisa == "habeas corpus"
+
+
+@pytest.mark.parametrize("campo", ["data_julgamento_inicio", "data_julgamento_fim"])
+@pytest.mark.parametrize("valor", ["abc", "", "31/02/2024"])
+def test_apply_input_pipeline_limite_ilegivel_sozinho_levanta_sem_preencher(campo, valor):
+    """O limite ilegível sozinho levanta antes do preenchimento, sem o aviso de "assumindo" o outro lado."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ValueError, match=f"'{campo}' inválida"):
+            apply_input_pipeline_search(
+                _SchemaIsoBackend, _ROTULO, pesquisa="x", paginas=1, kwargs={campo: valor},
+            )
+
+
+def test_apply_input_pipeline_nao_confere_par_que_o_schema_nao_declara():
+    """O par ausente do schema sai como campo desconhecido (``TypeError``), não como data inválida."""
+    with pytest.raises(TypeError, match="data_publicacao_inicio"):
+        apply_input_pipeline_search(
+            _SchemaComJulgamento, _ROTULO, pesquisa="x", paginas=1, kwargs={"data_publicacao_inicio": "abc"},
+        )
