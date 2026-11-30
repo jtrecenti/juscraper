@@ -17,9 +17,15 @@ import pandas as pd
 import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
-from juscraper.core.parse_utils import FORMATO_DATA_BR, coerce_br_date_columns, ler_data_br
+from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br
 from juscraper.utils.params import to_iso_date
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
+from tests._ast_do_pacote import (
+    CONVERSORES_DA_DATA_DO_USUARIO,
+    arvores_do_pacote,
+    e_formato_br,
+    nome_chamado,
+    nos_com_escopo,
+)
 
 
 @pytest.mark.parametrize(
@@ -127,12 +133,6 @@ PERMITIDOS = {
 }
 
 
-def _e_formato_br(no: ast.AST) -> bool:
-    if isinstance(no, ast.Constant) and isinstance(no.value, str):
-        return no.value.startswith(FORMATO_DATA_BR)
-    return isinstance(no, ast.Name) and no.id == "FORMATO_DATA_BR"
-
-
 def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]:
     """Leitura de ``DD/MM/AAAA`` fora do helper.
 
@@ -141,14 +141,14 @@ def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]
     (o laço de ``strptime`` por formato).
     """
     if isinstance(no, ast.Tuple | ast.List):
-        return any(_e_formato_br(elt) for elt in no.elts)
+        return any(e_formato_br(elt) for elt in no.elts)
     if not isinstance(no, ast.Call):
         return False
     if any(kw.arg == "dayfirst" and getattr(kw.value, "value", None) is True for kw in no.keywords):
         return True
-    if nome_chamado(no) == "strptime" and len(no.args) >= 2 and _e_formato_br(no.args[1]):
+    if nome_chamado(no) == "strptime" and len(no.args) >= 2 and e_formato_br(no.args[1]):
         return True
-    return any(kw.arg in {"format", "date_format"} and _e_formato_br(kw.value) for kw in no.keywords)
+    return any(kw.arg in {"format", "date_format"} and e_formato_br(kw.value) for kw in no.keywords)
 
 
 def test_data_br_do_portal_so_por_ler_data_br():
@@ -179,16 +179,13 @@ def test_regra_contra_parser_solto_pega_os_formatos_antigos():
     assert achados == [1, 2, 3, 4, 6]
 
 
-_CONVERSORES_DA_ENTRADA = frozenset({"coerce_brazilian_date", "to_br_date", "to_iso_date"})
-
-
 def _le_entrada_pelo_leitor_do_portal(no: ast.AST) -> TypeGuard[ast.Call]:
     """``ler_data_br(coerce_brazilian_date(...))``: a entrada do usuário lida pelo leitor estrito do portal."""
     return (
         isinstance(no, ast.Call)
         and nome_chamado(no) == "ler_data_br"
         and bool(no.args)
-        and nome_chamado(no.args[0]) in _CONVERSORES_DA_ENTRADA
+        and nome_chamado(no.args[0]) in CONVERSORES_DA_DATA_DO_USUARIO
     )
 
 
