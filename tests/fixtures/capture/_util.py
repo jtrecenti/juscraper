@@ -41,9 +41,14 @@ from juscraper.courts._trf.download import (
     SessaoExpiradaError,
     TabelaPaginada,
     conferir,
+    extract_documento_urls,
+    fetch_detail,
+    fetch_documento,
     fetch_movs_page,
     paginacao_da_tabela,
+    submit_search,
 )
+from tests._helpers import corpo_form_enviado
 
 logger = logging.getLogger(__name__)
 
@@ -527,6 +532,35 @@ def rotas(respostas: list[requests.Response]) -> list[str]:
     return [f"{r.request.method} {(r.request.url or '').split('?')[0]}" for r in respostas]
 
 
+# Token ``ca`` no formato dos verdadeiros (48 dígitos hexadecimais) que não
+# vem de nenhuma busca: o detalhe do PJe responde "Acesso negado!", como com o
+# token vencido.
+CA_INEXISTENTE = "0" * 48
+
+
+def capturar_busca_sem_resultado(
+    scraper: TRFConsultaScraper,
+    cnj: str,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> tuple[bytes, dict[str, str]]:
+    """``search_no_results.html`` de um CNJ do PJe que não existe, e o formulário que a busca enviou.
+
+    O ``scraper`` precisa já ter feito uma consulta, que deixa o formulário na
+    sessão: sem token ``ca``, o ``cpopg_download`` faz então só o POST da
+    busca. O formulário devolvido serve para repetir a mesma busca numa sessão
+    sem o cookie dele, sem consultar o portal de novo.
+    """
+    listview = scraper.BASE_URL + LISTVIEW_PATH
+    _, respostas = respostas_do_cpopg(scraper, cnj, descartar)
+    obtidas = rotas(respostas)
+    if obtidas != [f"POST {listview}"]:
+        raise RuntimeError(
+            f"[{scraper.TRIBUNAL_NAME.lower()}] {cnj}: esperava só o POST de uma busca sem resultado, "
+            f"numa sessão que já tem o formulário; veio {obtidas}"
+        )
+    return respostas[0].content, corpo_form_enviado(respostas[0].request)
+
+
 def capturar_paginado(
     scraper: TRFConsultaScraper,
     cnj: str,
@@ -581,3 +615,52 @@ def pagina_2_sem_sessao(
         SessaoExpiradaError,
         descartar,
     )
+
+
+def capturar_paginas_de_erro(
+    com_sessao: TRFConsultaScraper,
+    busca: dict[str, str],
+    detalhe: str,
+    paginador: MovsPagination,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> dict[str, bytes]:
+    """O que o PJe responde com HTTP 200 no lugar da busca, do detalhe, da página 2 das movimentações e da peça.
+
+    ``com_sessao`` é o raspador da consulta, e ``busca``, o formulário que na
+    sessão dele volta sem resultado (de :func:`capturar_busca_sem_resultado`)
+    e aqui é repetido sem a sessão. A peça pedida é a primeira de ``detalhe``,
+    e a página 2, a de ``paginador``. O que ``descartar`` apontar (o desafio
+    do WAF, no TJPE) fica de fora de cada resposta.
+    """
+    rotulo = f"[{com_sessao.TRIBUNAL_NAME.lower()}]"
+    # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
+    sem_sessao = type(com_sessao)(sleep_time=0.5)
+    pecas = extract_documento_urls(detalhe)
+    if not pecas:
+        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
+    id_peca = pecas[0][1]
+    return {
+        "search_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            f"{rotulo} busca sem sessão",
+            lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, busca),
+            SessaoExpiradaError,
+            descartar,
+        ),
+        "detail_acesso_negado.html": resposta_recusada(
+            com_sessao.session,
+            f"{rotulo} detalhe com ca inexistente",
+            lambda: fetch_detail(com_sessao, com_sessao.BASE_URL, CA_INEXISTENTE),
+            descartar=descartar,
+        ),
+        "movs_page_sessao_expirada.html": pagina_2_sem_sessao(sem_sessao, paginador, CA_INEXISTENTE, descartar),
+        # A peça segue os redirecionamentos HTTP (documentoSemLoginHTML.seam →
+        # login.seam?cid=... → listView.seam); grava-se a página final.
+        "peca_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            f"{rotulo} peça sem sessão",
+            lambda: fetch_documento(sem_sessao, sem_sessao.BASE_URL, CA_INEXISTENTE, id_peca),
+            SessaoExpiradaError,
+            descartar=lambda resp: resp.is_redirect or descartar(resp),
+        ),
+    }

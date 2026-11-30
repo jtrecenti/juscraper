@@ -49,6 +49,7 @@ from ...utils.pagination import (
     Paginas,
     avisar_contagem_no_teto,
     exigir_pagina,
+    exigir_pagina_cheia,
     paginas_no_intervalo,
     paginas_unicas,
     recusar_alem_do_teto,
@@ -145,7 +146,7 @@ class FalcaoScraper(HTTPScraper):
         session.headers.update(DEFAULT_HEADERS)
 
     # ------------------------------------------------------------------ #
-    # listar_decisoes (jurisprudencia)
+    # Busca de jurisprudência: listar_decisoes
     # ------------------------------------------------------------------ #
     def listar_decisoes(
         self,
@@ -702,6 +703,15 @@ class FalcaoScraper(HTTPScraper):
         if primeira <= total_paginas:
             try:
                 _conferir(conferencia, primeira, dados)
+                # Só a página 1 recebida agora: a do checkpoint foi conferida quando chegou, com o total de então,
+                # e a busca que tinha uma página só pode ter crescido.
+                if primeira == 1:
+                    exigir_pagina_cheia(
+                        total_paginas,
+                        RESPOSTA.n_itens(dados),
+                        resultados_por_pagina=inp.tamanho_pagina,
+                        tribunal="Falcao",
+                    )
             except PaginaInesperadaError:
                 # No checkpoint, o arquivo com a lista ``documentos`` conta como página concluída.
                 arquivo.unlink()

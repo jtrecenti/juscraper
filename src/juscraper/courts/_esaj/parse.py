@@ -24,13 +24,7 @@ from tqdm import tqdm
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
-from ...utils.pagination import (
-    AvisoVazio,
-    ConferenciaDePaginas,
-    exigir_pagina_cheia,
-    extract_count_with_cascade,
-    resolve_total_pages,
-)
+from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -215,8 +209,10 @@ def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pag
     n_pags = resolve_total_pages(
         n_results, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal, n_linhas=n_linhas
     )
-    ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_results).conferir(1, n_linhas)
-    exigir_pagina_cheia(n_pags, n_linhas, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal)
+    conferencia = ConferenciaDePaginas(
+        tribunal, n_pags=n_pags, n_resultados=n_results, resultados_por_pagina=resultados_por_pagina
+    )
+    conferencia.conferir(1, n_linhas)
     return n_pags
 
 
@@ -453,7 +449,7 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
         try:
             single = _parse_single_page(file)
         except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
-            logger.error("Erro ao processar %s: %s", file, exc)
+            logger.error("Erro ao processar %s: %s", file, exc)  # noqa: TRY400 - falha por item, sem traceback
             continue
         result.append(single)
 

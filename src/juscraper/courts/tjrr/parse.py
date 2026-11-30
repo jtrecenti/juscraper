@@ -44,8 +44,8 @@ def _parse_result_div(div: Tag) -> dict:
         if "PROCESSO" in title.upper():
             # Extract process number and class
             lines = text_div.get_text(separator="\n").strip().split("\n")
-            for line in lines:
-                line = line.strip()
+            for linha in lines:
+                line = linha.strip()
                 if re.match(r"^\d{20}$", line):
                     result["processo"] = format_cnj(line, strict=False)
                 elif re.match(r"^[A-Z]", line) and "Segredo" not in line:

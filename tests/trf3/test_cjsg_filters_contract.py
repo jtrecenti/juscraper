@@ -508,7 +508,9 @@ def test_cjsg_tamanho_pagina_chega_ao_payload_e_a_conta_de_paginas(mocker):
     chosen size requests ``np=13`` and finds no mock.
     """
     mocker.patch("time.sleep")
-    add_search(_body(txtPesquisaLivre="medicamento", opcaoQtdePagina="50"), "results_normal_page_01.html")
+    add_search(
+        _body(txtPesquisaLivre="medicamento", opcaoQtdePagina="50"), "results_normal_page_01.html", documentos=50
+    )
     for pagina in range(2, 13):
         add_page(pagina, "results_normal_page_02.html", distinta=True)
 

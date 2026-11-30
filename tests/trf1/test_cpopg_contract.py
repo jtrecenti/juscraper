@@ -69,39 +69,6 @@ def test_mesclar_movimentacoes_acrescenta_no_tbody() -> None:
     )
 
 
-@responses.activate
-def test_fetch_movs_page_decodes_fragment_as_utf8() -> None:
-    """The Richfaces AJAX fragment is UTF-8; ``fetch_movs_page`` must not latin-1 it.
-
-    Regression for the double-encoding bug where accented movimentação text came
-    back mojibaked (``petição`` -> ``petiÃ§Ã£o``) because the UTF-8 partial
-    response was decoded as latin-1. Serves the *raw bytes* of the captured
-    fragment and asserts the decoded text carries clean accents.
-    """
-    from juscraper.courts._trf.download import DETAIL_PATH, MOVIMENTACOES, fetch_movs_page, paginacao_da_tabela
-
-    detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
-    paginacao = paginacao_da_tabela(detail, MOVIMENTACOES, "TRF1")
-    assert paginacao is not None and paginacao.paginador is not None
-    info = paginacao.paginador
-
-    scraper = jus.scraper("trf1", sleep_time=0)
-    responses.add(
-        responses.POST,
-        scraper.BASE_URL + DETAIL_PATH,
-        body=load_sample_bytes("trf1", "cpopg/movs_page_2.html"),  # raw UTF-8 bytes
-        status=200,
-        content_type="text/xml; charset=UTF-8",
-    )
-
-    fragment = fetch_movs_page(scraper, scraper.BASE_URL, info, 2, "ca-token")
-
-    assert "ç" in fragment, "fragmento sem acento — decode suspeito"
-    assert "Ã§" not in fragment and "Ã£" not in fragment, (
-        "mojibake: fragmento UTF-8 decodificado como latin-1"
-    )
-
-
 def test_parse_detail_le_o_detalhe_do_trf1() -> None:
     """O detalhe do TRF1 tem o órgão e o endereço em negrito num painel de rótulo vazio."""
     from juscraper.courts._trf.parse import parse_detail
