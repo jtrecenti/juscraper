@@ -119,7 +119,7 @@ def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
             "dano moral", data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2025"
         )
 
-    fim_da_janela_que_falhou = date.fromisoformat(erro.value.falhas[0][1])
+    fim_da_janela_que_falhou = date.fromisoformat(str(erro.value.falhas[0][1]))
     assert 0 < len(erro.value.resultado) < len(_hits())
     assert {"processo", "ementa", "data_julgamento"} <= set(erro.value.resultado.columns)
     assert erro.value.resultado["data_julgamento"].min() > fim_da_janela_que_falhou

@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -46,7 +47,7 @@ class TJESScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         core: CoreCJSG = DEFAULT_CORE,
         busca_exata: bool = False,
         relator: str | None = None,
@@ -131,7 +132,7 @@ class TJESScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         core: CoreCJSG = DEFAULT_CORE,
         busca_exata: bool = False,
         relator: str | None = None,
@@ -232,7 +233,12 @@ class TJESScraper(HTTPScraper):
     # --- cjpg (first instance / 1o grau) ---
 
     def _cjpg_download_internal(
-        self, pesquisa: str | None, paginas: int | list | range | None, kwargs: dict, *, tamanho_pagina: int,
+        self,
+        pesquisa: str | None,
+        paginas: int | np.integer | list | range | None,
+        kwargs: dict,
+        *,
+        tamanho_pagina: int,
     ) -> list[dict]:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
         relator = resolve_deprecated_alias(
@@ -288,7 +294,7 @@ class TJESScraper(HTTPScraper):
     def cjpg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
         **kwargs: Any,
     ) -> list:
@@ -320,7 +326,7 @@ class TJESScraper(HTTPScraper):
     def cjpg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
         **kwargs: Any,
     ) -> pd.DataFrame:

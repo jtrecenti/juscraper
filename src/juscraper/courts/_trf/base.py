@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple, TypeVar
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -136,7 +137,7 @@ class TRFConsultaScraper(HTTPScraper):
         verbose: int = 0,
         download_path: str | None = None,
         sleep_time: float = 1.0,
-        max_renovacoes_falhas_seguidas: int | None = 2,
+        max_renovacoes_falhas_seguidas: int | np.integer | None = 2,
         **kwargs: Any,
     ) -> None:
         """Configura a sessão da consulta pública.

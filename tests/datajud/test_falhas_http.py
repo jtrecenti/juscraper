@@ -200,7 +200,7 @@ def test_corpo_que_nao_e_json_sobe_com_url_status_e_inicio_do_corpo(esperas):
 
     erro = exc_info.value
     assert (erro.url, erro.status_code, erro.attempts) == (URL_TJAC, 200, 1)
-    assert erro.content_type.startswith("text/html")
+    assert str(erro.content_type).startswith("text/html")
     assert erro.snippet == CORPO_HTML
     assert isinstance(erro.__cause__, requests.JSONDecodeError)
     assert len(responses.calls) == 1
@@ -297,7 +297,9 @@ def test_401_interrompe_a_coleta_nos_aliases_seguintes():
     erro = exc_info.value
     assert [chamada.request.url for chamada in responses.calls] == [url.format("tjac"), url.format("tjal")]
     assert len(erro.resultado) == 2
-    assert [causa.response.status_code for *_, causa in erro.falhas] == [401]
+    ((*_, causa),) = erro.falhas
+    assert isinstance(causa, requests.HTTPError)
+    assert causa.response.status_code == 401
     assert str(erro).endswith(
         "HTTP 401 (chave da API recusada): alias(es) não consultado(s): 'api_publica_tjap', 'api_publica_tjam'"
     )

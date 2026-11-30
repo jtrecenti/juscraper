@@ -22,13 +22,14 @@ from __future__ import annotations
 import importlib
 import io
 from types import ModuleType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
 if TYPE_CHECKING:
+    from curl_cffi.requests import HttpMethod, ProxySpec
     from curl_cffi.requests import Response as CurlResponse
     from curl_cffi.requests import Session as CurlSession
 
@@ -88,13 +89,13 @@ class TLSNavegadorAdapter(HTTPAdapter):
         proxies = kwargs.get("proxies")
         try:
             resposta = self._sessao_curl.request(
-                request.method or "GET",
+                cast("HttpMethod", request.method or "GET"),
                 request.url or "",
                 headers={k: v for k, v in request.headers.items() if k.lower() not in _CABECALHOS_DO_CURL},
                 data=request.body,
                 timeout=kwargs.get("timeout"),
-                verify=kwargs.get("verify", True),
-                proxies=proxies if isinstance(proxies, dict) and proxies else None,
+                verify=cast("bool | None", kwargs.get("verify", True)),
+                proxies=cast("ProxySpec", proxies) if isinstance(proxies, dict) and proxies else None,
                 allow_redirects=False,
             )
         except curl.exceptions.ConnectTimeout as exc:
@@ -135,7 +136,7 @@ def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
     cabecalhos = HTTPHeaderDict()
     for chave, valor in resposta.headers.multi_items():
         if chave.lower() not in ("content-encoding", "content-length"):
-            cabecalhos.add(chave, valor)
+            cabecalhos.add(chave, cast(str, valor))
     return HTTPResponse(
         body=io.BytesIO(resposta.content),
         headers=cabecalhos,

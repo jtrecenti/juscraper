@@ -137,10 +137,10 @@ def test_griffe_nao_deixa_exemplo_fora_de_secao_de_exemplos_no_pacote():
     """
     pacote = carregar_pacote()
     violacoes = []
-    pendentes = [pacote]
+    pendentes: list[griffe.Object] = [pacote]
     while pendentes:
         objeto = pendentes.pop()
-        pendentes.extend(membro for membro in objeto.members.values() if not membro.is_alias)
+        pendentes.extend(membro for membro in objeto.members.values() if not isinstance(membro, griffe.Alias))
         if objeto.docstring is None:
             continue
         for secao in objeto.docstring.parsed:

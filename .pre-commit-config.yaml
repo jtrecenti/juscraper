@@ -63,19 +63,28 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
-        # O hook roda num ambiente próprio: biblioteca tipada que não estiver
-        # aqui vira Any, e o código que passa por ela fica sem conferência.
-        # Versões do uv.lock; o pandas-stubs é a série do pandas do lock (o
-        # piso, pandas 2.0, é conferido em execução no job "piso do pandas").
+        # O hook roda num ambiente próprio: biblioteca importada que não
+        # estiver aqui vira erro de import (sem --ignore-missing-imports), e a
+        # que não tem tipos fica nos overrides do [tool.mypy] do pyproject.toml.
+        # Versões = uv.lock, conferidas por tests/ci_workflows/test_workflows.py;
+        # regras em CONTRIBUTING.md > Gate de tipos.
         additional_dependencies:
           - types-requests==2.33.0.20261006
-          - types-PyYAML==6.0.12.20260906
+          - types-PyYAML==6.0.12.20261122
+          - types-tqdm==4.70.0.20261122
           - responses==0.26.3
           - beautifulsoup4==4.15.0
           - pydantic==2.14.1
           - pandas-stubs==3.0.5.260914
           - numpy==2.4.6
-        args: [--ignore-missing-imports]
+          - pytest==9.1.1
+          - pyjwt==2.15.1
+          - griffe==2.3.2
+          - packaging==26.3
+          - unidecode==1.4.0
+          - nbformat==5.11.1
+          - playwright==1.64.0
+          - curl_cffi==0.17.0
 
   - repo: https://github.com/PyCQA/bandit
     rev: 1.9.4

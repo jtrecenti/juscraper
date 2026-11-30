@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any, ClassVar, cast
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -522,7 +523,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
     def pesquisa(
         self,
-        paginas: int | list[int] | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca profunda em ``GET /api/v1/processos`` (com paginação).

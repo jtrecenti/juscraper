@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -86,7 +87,7 @@ class TJMGScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         pesquisar_por: Literal["ementa", "acordao"] = "ementa",
         order_by: Literal[0, 1, 2, "0", "1", "2"] = 2,
         tamanho_pagina: Literal[10, 20, 50] = 10,
@@ -157,7 +158,7 @@ class TJMGScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         pesquisar_por: Literal["ementa", "acordao"] = "ementa",
         order_by: Literal[0, 1, 2, "0", "1", "2"] = 2,
         tamanho_pagina: Literal[10, 20, 50] = 10,

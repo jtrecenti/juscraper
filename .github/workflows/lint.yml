@@ -45,10 +45,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.0
+      # Com o .pre-commit-config.yaml mudado, a chave exata falha e o
+      # restore-keys traz o cache anterior: o pre-commit reaproveita os
+      # ambientes dos hooks que não mudaram e instala só os novos.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+          restore-keys: pre-commit-
+      # Cache incremental do mypy: sem ele, o hook relê a cada PR os stubs do
+      # numpy e do pandas. O mypy confere o hash de cada arquivo e refaz só o
+      # que mudou, então um cache de outro commit serve; um salvo com outro
+      # .pre-commit-config.yaml fica para o fim, porque os stubs podem ter mudado.
+      - uses: actions/cache@v4
+        with:
+          path: .mypy_cache
+          key: mypy-${{ hashFiles('.pre-commit-config.yaml', 'pyproject.toml') }}-${{ github.sha }}
+          restore-keys: |
+            mypy-${{ hashFiles('.pre-commit-config.yaml', 'pyproject.toml') }}-
+            mypy-
       - name: Rodar os hooks em todos os arquivos
         env:
           # A política de lint e a complexidade têm passo próprio, com a base de
@@ -62,3 +77,6 @@ jobs:
         run: |
           uv export --extra dev --no-hashes --no-emit-project --quiet -o "$RUNNER_TEMP/restricoes.txt"
           uvx --python 3.12 --constraints "$RUNNER_TEMP/restricoes.txt" pre-commit run --all-files --show-diff-on-failure
+          # Tira do cache os ambientes que o config atual não usa mais, que o
+          # restore-keys traria de volta a cada mudança de hook.
+          uvx --python 3.12 --constraints "$RUNNER_TEMP/restricoes.txt" pre-commit gc
