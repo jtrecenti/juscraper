@@ -222,7 +222,7 @@ A execução completa disparada da `main` com `-f atualizar_issue=true` reescrev
 
 Cobertura diz que a linha rodou; o teste de mutação diz se algum teste repara quando ela muda. O `mutmut` altera o código de propósito (troca `<` por `<=`, inverte uma condição, troca um valor, apaga uma chamada) e roda os testes que passam por aquela função. O mutante **morto** (algum teste falhou) mostra comportamento protegido; o **sobrevivente** mostra código que nenhum teste confere de verdade.
 
-A rodada é por área, com os módulos mutados, os testes e os testes deixados de fora em `AREAS`, no `scripts/mutacao.py`. O `[tool.mutmut]` do `pyproject.toml` guarda só o que vale para todas as áreas. Para uma área nova, acrescente uma entrada em `AREAS`. Da raiz do repositório:
+A rodada é por área, com os módulos mutados, os testes e os testes deixados de fora em `AREAS`, no `scripts/mutacao.py`; para uma área nova, acrescente uma entrada ali. Da raiz do repositório, em segundo plano e com o log em arquivo:
 
 ```bash
 uv run --with mutmut==3.9.0 python -u scripts/mutacao.py utils-core run --max-children 2 > mutacao.log 2>&1
@@ -230,10 +230,12 @@ uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core results --all t
 uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core show <nome do mutante>  # diff do mutante
 ```
 
-- O mutmut copia `src/` e `tests/` para `mutants/` (no `.gitignore`) e roda os testes lá dentro, com `mutants/src` à frente do `sys.path` no lugar do `src/` da instalação editável. O mutmut não atualiza a cópia dos arquivos que não muta; por isso, no `run`, o script apaga `mutants/` quando ele foi gerado para outra área ou antes de alguma mudança em `src/`, e a rodada seguinte recomeça do zero.
-- Com máquina compartilhada, `--max-children 2`; sem a opção, o mutmut abre um processo por núcleo. Rodar em segundo plano, com o log em arquivo.
+- O mutmut copia `src/` e `tests/` para `mutants/` (no `.gitignore`) e roda os testes lá dentro, com `mutants/src` à frente do `sys.path` no lugar do `src/` da instalação editável. A cada `run`, ele recopia os módulos e refaz só os mutantes das funções que mudaram; trocar de área na mesma pasta refaz a coleta de quais testes passam por qual função.
+- Com máquina compartilhada, `--max-children 2`; sem a opção, o mutmut abre um processo por núcleo.
 - Antes de confiar no número de uma área nova, conferir a montagem: escolher um mutante morto e um sobrevivente, aplicar cada um à mão no `src/` (a mudança que o `show` mostra; desfazer depois com `git checkout src/`) e rodar o `pytest` da área. Com o morto, a suíte tem de falhar; com o sobrevivente, passar. Se tudo sobrevive ou tudo morre, os testes estão importando o código original. O `mutmut apply` serve para isso, exceto em função com `@overload`: na 3.9.0 ele escreve a função mutada no lugar da primeira assinatura, e a definição original, que vem depois, prevalece.
 - Teste que falha com o código reescrito, antes de qualquer mutante, impede a rodada (`failed to collect stats`) e vai para `fora`, com o motivo. Na área `utils-core` foram dois tipos: o que lê o fonte ou lista as funções do pacote (o mutmut acrescenta cópias `x_<função>__mutmut_<n>`) e o que confere o arquivo apontado por um aviso (o trampolim é um quadro a mais na pilha, e o `stacklevel` aponta para ele). Os mutantes que só esses testes matariam aparecem como sobreviventes.
+- O script desliga o escape de não-ASCII nos ids de teste: o pytest guarda o id escapado na marca `parametrize` e, na segunda coleta do mesmo processo, escapa de novo; o mutmut não acha o teste e marca o mutante como `suspicious`. Com o escape desligado, o pytest não monta id a partir de `bytes`: parâmetro `bytes` em `parametrize` precisa de `ids=` explícito.
+- O script também troca a trava do `tqdm` por uma de threads: a de multiprocessing é herdada pelos filhos forkados, e um filho que morre com ela na mão trava os seguintes, que saem como `timeout` falso.
 
 **Como ler.** Para cada sobrevivente:
 
