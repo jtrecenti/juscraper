@@ -102,9 +102,8 @@ def build_cjsg_payload(
     (page = ``start // RESULTS_PER_PAGE + 1``). The backend only applies
     ``dat_jul_ini``/``dat_jul_fim`` when ``tempo_julgados="pers"`` (the
     "Intervalo personalizado" option in the UI); an empty value silently
-    falls back to "all dates". The dates go as given, in ``DD/MM/AAAA``:
-    the ``BACKEND_DATE_FORMAT`` that ``apply_input_pipeline_search`` leaves
-    them in.
+    falls back to "all dates". As datas vão como chegam, em ``DD/MM/AAAA``,
+    o ``BACKEND_DATE_FORMAT`` em que ``apply_input_pipeline_search`` as deixa.
     """
     tempo_julgados = "pers" if (dat_jul_ini or dat_jul_fim) else ""
     payload: dict[str, str] = {

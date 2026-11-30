@@ -38,19 +38,19 @@ _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
 # escrever ``DD/MM/AAAA`` sem os helpers: nenhum lê a data crua do usuário.
 PERMITIDOS = {
     # Data do portal (ISO na resposta) escrita na tabela.
-    ("courts/trf3/parse.py", "_data_iso_para_br"): "data do portal",
+    ("courts/trf3/parse.py", "_data_iso_para_br"),
     # ``data_disponibilizacao`` da resposta, em ISO; fora dele, a linha fica sem data.
-    ("aggregators/comunica_cnj/client.py", "_data_disponibilizacao"): "data do portal",
+    ("aggregators/comunica_cnj/client.py", "_data_disponibilizacao"),
     # Estado que a própria coleta gravou no checkpoint (instante de referência e janelas em ISO).
-    ("courts/stf/_checkpoint.py", "Checkpoint._open"): "checkpoint gravado pela biblioteca",
-    ("courts/stf/_checkpoint.py", "Checkpoint._validar_limites"): "checkpoint gravado pela biblioteca",
-    ("courts/stf/_checkpoint.py", "Checkpoint._validar_cobertura_particao"): "checkpoint gravado pela biblioteca",
+    ("courts/stf/_checkpoint.py", "Checkpoint._open"),
+    ("courts/stf/_checkpoint.py", "Checkpoint._validar_limites"),
+    ("courts/stf/_checkpoint.py", "Checkpoint._validar_cobertura_particao"),
     # Limites da agregação devolvida pelo portal.
-    ("courts/stf/_collection.py", "_bound"): "data do portal",
+    ("courts/stf/_collection.py", "_bound"),
     # Janelas da divisão em ISO e o filtro ``DDMMAAAA`` que ``converter_intervalo_usuario`` já deixou.
-    ("courts/stf/_collection.py", "Collection.payload"): "janela da divisão",
-    ("courts/stf/_collection.py", "Collection.split"): "janela da divisão",
-    ("courts/stf/_collection.py", "Collection._input_date"): "data já convertida no formato do backend",
+    ("courts/stf/_collection.py", "Collection.payload"),
+    ("courts/stf/_collection.py", "Collection.split"),
+    ("courts/stf/_collection.py", "Collection._input_date"),
 }
 
 

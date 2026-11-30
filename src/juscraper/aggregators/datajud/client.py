@@ -369,7 +369,8 @@ class DatajudScraper(HTTPScraper):
                   CNJ. ``assuntos`` (plural) é aceito como alias deprecado.
                 * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim``
                   (str | date | None): Intervalo de ajuizamento, em
-                  ``DD/MM/AAAA``, ``AAAA-MM-DD`` ou ``date``.
+                  ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``tipos_movimentacao`` (list[str] | None): Categorias de
                   movimentação (``"decisao"``, ``"sentenca"``...).
                 * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU

@@ -323,6 +323,12 @@ def test_data_ajuizamento_ilegivel_levanta_antes_da_requisicao(campo, valor):
     assert len(responses.calls) == 0
 
 
+def test_kwarg_desconhecido_vence_a_data_ilegivel():
+    """O nome desconhecido sai como ``TypeError`` mesmo com uma data ilegível ao lado."""
+    with pytest.raises(TypeError, match="foo"):
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", data_ajuizamento_inicio="abacate", foo=1)
+
+
 def test_data_ajuizamento_range_invertido():
     with pytest.raises(ValidationError, match=r"'data_ajuizamento_inicio' \(2024-12-31\) é posterior"):
         jus.scraper("datajud").listar_processos(

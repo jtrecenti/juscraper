@@ -116,7 +116,8 @@ class _InputFiltrosDataJud(BaseModel):
         ``DD/MM/AAAA``, ``AAAA-MM-DD``, ``date`` etc.; limite ilegível, mesmo
         sozinho, ou início depois do fim levantam ``ValueError``.
         """
-        if not isinstance(dados, dict):
+        # Com campo desconhecido, a conversão espera: o ``extra_forbidden`` sai antes, como ``TypeError``.
+        if not isinstance(dados, dict) or not dados.keys() <= cls.model_fields.keys():
             return dados
         dados = dict(dados)
         converter_intervalo_usuario(dados, "data_ajuizamento", cls.BACKEND_DATE_FORMAT)
