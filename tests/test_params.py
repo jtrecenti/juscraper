@@ -21,6 +21,7 @@ from tests._ast_do_pacote import arvores_do_pacote
 
 # --- __all__ ---
 
+
 def _nomes_publicos_de_params() -> set[str]:
     """Funções, classes e constantes públicas definidas em ``params.py``, lidas do código-fonte."""
     nomes: set[str] = set()
@@ -105,7 +106,6 @@ class TestNormalizePesquisa:
 
     def test_string_vazia_vale_como_termo(self):
         assert normalize_pesquisa("") == ""
-
 
 
 # --- normalize_datas ---
