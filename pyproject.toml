@@ -91,6 +91,7 @@ dev = [
     # Parser de docstring do quartodoc; aqui para os testes de docstring que
     # conferem o parser real rodarem no CI, que instala só este extra.
     "griffe>=2.3.2",
+    "hypothesis>=6.100",
 ]
 waf = [
     # Obtem o cookie aws-waf-token dos portais atras do desafio JavaScript do AWS WAF (STF, TJPE).
