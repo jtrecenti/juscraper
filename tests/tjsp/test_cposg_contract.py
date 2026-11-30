@@ -486,7 +486,11 @@ def test_cposg_pagina_que_nao_e_de_processo_sai_como_falha(tmp_path, mocker):
 
 @responses.activate
 def test_cposg_pausa_entre_processos_tambem_depois_de_um_erro(tmp_path, mocker):
-    """O processo que falha não encurta o intervalo até a busca seguinte: o eSAJ bloqueia buscas em sequência."""
+    """O processo que falha não encurta o intervalo até a busca seguinte: o eSAJ bloqueia buscas em sequência.
+
+    Cada processo faz as cinco tentativas, com ``sleep_time`` entre elas, e a
+    pausa depois da última vale também para o que falhou.
+    """
     pausas = mocker.patch("juscraper.courts.tjsp.cposg_download.time.sleep")
     sem_conexao = "1000000-00.2024.8.26.0001"
     responses.add(
@@ -499,7 +503,7 @@ def test_cposg_pausa_entre_processos_tambem_depois_de_um_erro(tmp_path, mocker):
     with pytest.warns(UserWarning, match=f"{sem_conexao}: conexao"):
         jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.7).cposg_download([sem_conexao, sem_conexao])
 
-    assert [c.args for c in pausas.call_args_list] == [(0.7,), (0.7,)]
+    assert [c.args for c in pausas.call_args_list] == [(0.7,)] * 10
 
 
 @responses.activate

@@ -471,6 +471,42 @@ O comportamento visível a quem usa a biblioteca está em `docs/api-conventions.
 - Toda página baixada passa pela conferência de **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta** antes de entrar no resultado. O `PaginaInesperadaError` de `ConferenciaDePaginas.conferir` ou `exigir_pagina` é uma falha como a HTTP: no laço comum com `ler_parcial=` e no laço próprio, vai para o `ColetaParcialError` com as páginas anteriores, sem contrato novo.
 - `PaginaInesperadaError` (`core/exceptions.py`) é a resposta 200 que não é a página esperada ou contradiz a contagem. Herda de `HTTPSemanticError`, `ValueError` e `RuntimeError`, os erros que esses caminhos levantavam antes, e vira `resposta_inesperada` em `motivo_falha`. Não entra em `EXCECOES_DE_FALHA_POR_LINHA`: quem converte em linha de falha usa `motivo_falha_ou_inesperada`.
 
+### Download cpopg e cposg do TJSP
+
+Área fechada em 30/11/2026, depois de #835, #846, #849, #870, #880 e #883. Mudança nela confere a lista abaixo, e cada item diz o que o confere. O que não está na lista nem em **Limites conhecidos do download cpopg e cposg** não é pendência da área, e a revisão não abre sessão nova por item que já está lá.
+
+1. **Um laço, o mesmo nos dois graus.** `cpopg_download_html` e `cposg_download_html` percorrem o lote por `tjsp/_falhas.py::baixar_em_lote` e refazem cada processo por `tjsp/_tentativas.py::com_novas_tentativas`. Confere: `tests/tjsp/test_download_processo_politica_contract.py`, em que cada caso roda nos dois graus.
+2. **O que repete.** Até `TENTATIVAS` (5, em `_esaj/prazos.py`) tentativas por processo, cada uma com a busca refeita, porque é ela que reabre o processo na sessão do eSAJ. Repete o que `falha_passageira` aceita: status de `RETRYABLE_STATUSES` (403, 429, 500, 502, 503 e 504), `ConnectionError`, `Timeout`, `ChunkedEncodingError`, o aviso de consultas simultâneas (`ConsultaBloqueadaError`) e a página de outro tipo com HTTP 200 (`PaginaInesperadaError` da conferência da busca, do `show.do` e das movimentações). Confere: o contrato do item 1.
+3. **Espera.** `sleep_time` entre as tentativas; depois do aviso de consultas simultâneas, `max(sleep_time, 1) * 2 ** n` (1, 2, 4 e 8 s com o default). Nenhuma espera depois da última tentativa. Fora dela, o cpopg pausa `sleep_time` antes da busca de cada processo que ainda não está na pasta, e o cposg, depois de cada processo, também do que falhou. Confere: os testes de pausa do contrato do item 1 e de `test_cposg_contract.py`.
+4. **O que falha na hora.** Os demais status 4xx, `TooManyRedirects`, URL inválida e `ContentDecodingError`; a `MarcacaoInesperadaError` (`_esaj/processo.py`), página do tipo certo com marcação que o código não lê (busca sem link, link sem `processo.codigo`, listagem ou modal vazios, processo sem `cdProcesso`, cursor de movimentações que não avança); o `ValueError` do código impróprio para nome de arquivo; e o `OSError` de disco. A busca "Não existem informações disponíveis" sai `nao_encontrado` sem nova tentativa. Confere: o contrato do item 1 e `tests/tjsp/test_cpopg_download_single_granular.py`.
+5. **Exceção e `motivo_falha`.** `motivo_do_processo` lê o último erro (`__cause__` do `TentativasEsgotadasError`) quando as tentativas se esgotam. Confere: o contrato do item 1.
+
+   | Exceção | `motivo_falha` |
+   | --- | --- |
+   | `requests.HTTPError` | `http_<status>` |
+   | `ConnectionError`, `ChunkedEncodingError` | `conexao` |
+   | `Timeout` | `timeout` |
+   | `ConsultaBloqueadaError` | `limite_de_requisicoes` |
+   | `PaginaInesperadaError` (com a `MarcacaoInesperadaError`), outro `ValueError`, `ContentDecodingError`, `TooManyRedirects` e os demais `RequestException` | `resposta_inesperada` |
+   | `OSError` que não é de `requests` | `erro_de_gravacao` |
+   | CNJ que não é texto com 20 dígitos | `entrada_invalida`, sem pedido |
+   | busca sem informações | `nao_encontrado` |
+
+6. **`except` por linha único.** O lote dos dois graus captura `FALHAS_DO_PROCESSO` (`OSError`, que inclui todo erro de `requests`, `ValueError` e `TentativasEsgotadasError`), mais larga que `EXCECOES_DE_FALHA_POR_LINHA` porque toda falha de pedido vira linha, como em `FALHAS_DE_TRANSPORTE`. O resto (`AttributeError`, `KeyError`, `TypeError`) é erro do raspador: propaga, depois de `registrar_falhas` gravar as falhas dos CNJs já tentados. A leitura dos dois graus captura `FALHAS_DE_LEITURA`. Confere: `test_except_do_lote_usa_constante_e_nao_tupla_escrita_a_mao` (gate de AST) e `test_erro_do_raspador_propaga_depois_de_registrar_as_falhas`.
+7. **Documento completo não é refeito.** A tentativa seguinte não pede de novo o documento que já saiu inteiro: no cpopg, o `show.do`, as movimentações e os PDFs; no cposg, as movimentações. Confere: `test_falha_parcial_repete_busca_sem_refazer_o_documento_completo` e `test_processo_refeito_nao_pede_de_novo_o_documento_do_incidente_ja_baixado`.
+8. **Família eSAJ.** O critério de transporte (`_esaj/prazos.py::falha_de_transporte_passageira`) é o mesmo no cpopg, no cposg e no `cjpg` do eSAJ (TJSP e TJMS), que dá a página como perdida na primeira falha que não passa. Confere: `test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa`.
+
+#### Limites conhecidos do download cpopg e cposg
+
+O que fica fora da definição de pronto por decisão, com o motivo. A revisão não o reabre sem fato novo, como um portal que muda ou um defeito medido.
+
+- **`show.do` do cposg.** A nova tentativa do cposg pede de novo o `show.do` de cada incidente, porque `processos_da_busca` (compartilhada com o acórdão por processo do TJAC e do TJSP) busca e abre os processos numa chamada só. Só as movimentações já baixadas ficam.
+- **Página de erro que não passa.** O eSAJ usa a mesma marcação (o formulário com `#mensagemRetorno`) para o erro passageiro ("Não foi possível executar esta operação") e para o permanente ("O tipo de pesquisa informado é inválido"), e os dois repetem cinco vezes. O raspador não envia o pedido que provoca o segundo; distinguir pelo texto quebraria na primeira mudança de redação.
+- **Erro de disco.** Sai `erro_de_gravacao` e o lote segue, ao contrário de `core/lote.py`, que encerra o lote. Cada processo seguinte faz os pedidos e falha de novo ao gravar. Encerrar o lote exigiria marcar os CNJs restantes sem pedido, e o registro de falhas também é gravado em disco.
+- **Leitura.** `FALHAS_DE_LEITURA` mantém o `AttributeError`, o sinal usual da marcação que o parser do BeautifulSoup não lê, e deixa o `KeyError` e o `TypeError` propagarem. Os parsers do `cjsg` e do `cjpg` do eSAJ têm tupla própria, fora desta área.
+- **`open.do` do cposg.** O status da página inicial não é conferido; só a falha de rede dela conta como tentativa.
+- **Ritmo do eSAJ.** A espera fixa e o recuo do aviso de consultas simultâneas não se ajustam ao limite real do portal, que segue em aberto em #687.
+
 ## Seleção de páginas (`paginas`)
 
 O contrato de `paginas` explícito: a página repetida é baixada uma vez só, na posição em que aparece primeiro, e o passo do `range` é respeitado. Quando o portal informa o total, a página além dele também não é pedida e sai num aviso só no logger do tribunal (`juscraper.<sigla>`), e o `range` não é percorrido (`paginas=range(1, 10**7)` custa o mesmo que `range(1, 8)`). Sem o total (TJAP) ou com cursor que só avança (PDPJ e DataJud, que devolvem só as páginas pedidas), a seleção é percorrida até a maior página pedida, sem esse aviso. No portal com teto de resultados (TJBA, TJMT, TJPB, TJRO e Falcão), a página pedida além do teto levanta `ValueError` antes de qualquer requisição.

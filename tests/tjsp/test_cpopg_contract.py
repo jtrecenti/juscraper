@@ -323,7 +323,7 @@ def test_cpopg_html_para_quando_o_cursor_se_repete(tmp_path, mocker):
     pagina_2 = load_sample("tjsp", "cpopg/movimentacoes_pagina_2.html").replace(CURSOR_PAGINA_3, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=pagina_2)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    erro = mocker.patch("juscraper.courts.tjsp.cpopg_download.logger.error")
+    erro = mocker.patch("juscraper.courts.tjsp._falhas.logger.error")
 
     with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
         falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
@@ -349,7 +349,7 @@ def test_cpopg_html_para_quando_a_pagina_se_repete_com_cursor_novo(tmp_path, moc
     pagina_2 = load_sample_bytes("tjsp", "cpopg/movimentacoes_pagina_2.html")
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_3, body=pagina_2.replace(CURSOR_PAGINA_3.encode(), b"cursor-novo"))
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    erro = mocker.patch("juscraper.courts.tjsp.cpopg_download.logger.error")
+    erro = mocker.patch("juscraper.courts.tjsp._falhas.logger.error")
 
     with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
         falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
@@ -369,7 +369,7 @@ def test_cpopg_html_para_quando_a_pagina_seguinte_vem_sem_linhas(tmp_path, mocke
     _registrar_pagina_movimentacoes(1)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body="")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    erro = mocker.patch("juscraper.courts.tjsp.cpopg_download.logger.error")
+    erro = mocker.patch("juscraper.courts.tjsp._falhas.logger.error")
 
     with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
         falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")

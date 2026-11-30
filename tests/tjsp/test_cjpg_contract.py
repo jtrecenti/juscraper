@@ -350,7 +350,24 @@ def test_cjpg_pagina_que_falha_em_todas_as_tentativas_levanta_coleta_parcial(tmp
     _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
     responses.add(responses.GET, f"{BASE}/trocarDePagina.do", body="<html>erro</html>", status=500)
 
-    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*página 2 não baixada após 5 tentativas.*500"):
+    with pytest.raises(ColetaParcialError, match=r"cjpg_00002\.html.*página 2 não baixada após 5 tentativa\(s\).*500"):
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
 
     assert len(responses.calls) == 1 + 5
+
+
+@pytest.mark.parametrize("resposta", [{"status": 404, "body": ""}, {"body": requests.TooManyRedirects("laço")}])
+@responses.activate
+def test_cjpg_pagina_com_falha_que_nao_passa_desiste_na_primeira_tentativa(tmp_path, mocker, resposta):
+    """404 e ``TooManyRedirects`` dariam o mesmo a cada pedido: a página sai na primeira, como no cpopg e no cposg.
+
+    Antes, o cjpg repetia todo ``RequestException`` cinco vezes.
+    """
+    mocker.patch("time.sleep")
+    _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
+    responses.add(responses.GET, f"{BASE}/trocarDePagina.do", **resposta)
+
+    with pytest.raises(ColetaParcialError, match=r"página 2 não baixada após 1 tentativa\(s\)"):
+        jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
+
+    assert len(responses.calls) == 1 + 1

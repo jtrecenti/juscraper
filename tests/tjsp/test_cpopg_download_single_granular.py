@@ -7,7 +7,8 @@ import requests
 from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts.tjsp._falhas import motivo_do_processo
+from juscraper.courts._esaj.processo import MarcacaoInesperadaError
+from juscraper.courts.tjsp._falhas import ARQUIVO_FALHAS, motivo_do_processo
 from juscraper.courts.tjsp.cpopg_download import _TIMEOUT, cpopg_download_html, cpopg_download_html_single
 from juscraper.courts.tjsp.cpopg_parse import links_da_busca
 from tests._helpers import load_sample
@@ -102,9 +103,10 @@ def test_varios_links_baixam_html_individual_em_ordem(tmp_path, contexto):
 
 
 def test_busca_sem_links_nao_repete_busca(tmp_path, contexto):
+    """A página do processo sem link é marcação que o código não lê: nova busca daria o mesmo."""
     sessao, _, extrair, pausa, diretorio = contexto
     extrair.return_value = []
-    with pytest.raises(RuntimeError, match="Nenhum link encontrado"):
+    with pytest.raises(MarcacaoInesperadaError, match="nenhum link de processo"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
@@ -115,7 +117,7 @@ def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
     """O link sem ``processo.codigo`` sai como no cposg (``PaginaInesperadaError``) e não muda com nova busca."""
     sessao, _, extrair, pausa, diretorio = contexto
     extrair.return_value = ["/cpopg/show.do?processo.foro=346"]
-    with pytest.raises(PaginaInesperadaError, match="sem o código") as excinfo:
+    with pytest.raises(MarcacaoInesperadaError, match="sem o código") as excinfo:
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     erro = excinfo.value
     assert (erro.tribunal, erro.etapa) == ("TJSP", "cpopg search.do")
@@ -127,12 +129,13 @@ def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
     pausa.assert_called_once_with(0.2)
 
 
-def test_callback_ausente_falha_antes_da_requisicao(tmp_path, contexto):
-    sessao, _, _, pausa, _ = contexto
-    with pytest.raises(RuntimeError, match="get_links_callback precisa ser fornecido"):
-        cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2)
-    sessao.get.assert_not_called()
-    pausa.assert_not_called()
+def test_callback_ausente_usa_os_links_da_busca(tmp_path, contexto):
+    """Sem ``get_links_callback``, o download lê a busca com ``links_da_busca``, a única implementação."""
+    sessao, resposta, _, _, diretorio = contexto
+    resposta.text = f'<div id="listagemDeProcessos"><a href="{LINKS[0]}">1000000-00.2024</a></div>'
+    sessao.get.side_effect = [resposta, _documento("Processo")]
+    cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0)
+    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Processo")
 
 
 def test_bloqueio_por_consultas_simultaneas_espera_e_repete_busca(tmp_path, contexto):
@@ -191,33 +194,45 @@ def test_cinco_falhas_de_rede_levantam_erro_com_diretorio_vazio(tmp_path, contex
     extrair.assert_not_called()
 
 
-@pytest.mark.parametrize("erro", [
-    ValueError("valor"), OSError("disco"), AttributeError("atributo"),
-    UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "byte inválido"),
+@pytest.mark.parametrize(("erro", "motivo"), [
+    (ValueError("valor"), "resposta_inesperada"),
+    (OSError(28, "No space left on device"), "erro_de_gravacao"),
+    (AttributeError("atributo"), "resposta_inesperada"),
+    (UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "byte inválido"), "resposta_inesperada"),
+    (requests.TooManyRedirects("laço"), "resposta_inesperada"),
+    (requests.HTTPError("404", response=Mock(status_code=404)), "http_404"),
 ])
-def test_erro_que_nao_e_de_rede_nao_repete_a_busca(tmp_path, contexto, erro):
-    """Fora a rede, o bloqueio e a página fora do formato, a nova tentativa daria o mesmo erro."""
+def test_erro_que_nao_e_passageiro_nao_repete_a_busca(tmp_path, contexto, erro, motivo):
+    """Fora a falha passageira (rede, status retentável, bloqueio, página de outro tipo), nova busca dá o mesmo."""
     sessao, _, extrair, pausa, diretorio = contexto
     sessao.get.side_effect = erro
     with pytest.raises(type(erro)) as excinfo:
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert excinfo.value is erro
-    assert motivo_do_processo(excinfo.value) == "resposta_inesperada"
+    assert motivo_do_processo(excinfo.value) == motivo
     assert sessao.get.call_count == 1
     pausa.assert_called_once_with(0.2)
     assert list(diretorio.iterdir()) == []
     extrair.assert_not_called()
 
 
-def test_erro_de_parse_da_busca_falha_na_primeira_tentativa(tmp_path, contexto):
-    """O parser que quebra na busca sai ``resposta_inesperada`` sem pedir a busca de novo."""
-    sessao, _, extrair, pausa, diretorio = contexto
-    extrair.side_effect = AttributeError("'NoneType' object has no attribute 'get'")
-    falhas = cpopg_download_html([CNJ], sessao, BASE, str(tmp_path), 0.2, extrair)
-    assert falhas == {CNJ: "resposta_inesperada"}
+@pytest.mark.parametrize("erro", [
+    AttributeError("'NoneType' object has no attribute 'get'"), KeyError("href"), TypeError("not subscriptable"),
+])
+def test_erro_do_raspador_encerra_o_lote_depois_de_registrar_as_falhas(tmp_path, contexto, erro):
+    """Erro de programação propaga, nos dois graus, sem nova busca; as falhas dos CNJs já tentados ficam no registro.
+
+    Antes, o ``AttributeError`` saía ``resposta_inesperada`` e o ``KeyError``
+    encerrava o lote sem gravar as falhas anteriores, que o parse lê.
+    """
+    sessao, _, extrair, _, diretorio = contexto
+    extrair.side_effect = erro
+    with pytest.raises(type(erro)):
+        cpopg_download_html(["123", CNJ, "456"], sessao, BASE, str(tmp_path), 0.2, extrair)
     assert sessao.get.call_count == 1
-    extrair.assert_called_once()
-    pausa.assert_called_once_with(0.2)
+    registro = (tmp_path / "cpopg" / ARQUIVO_FALHAS).read_text(encoding="utf-8")
+    assert '"123": "entrada_invalida"' in registro
+    assert "456" not in registro
     assert not list(diretorio.glob("*.html"))
 
 
@@ -248,18 +263,19 @@ def test_busca_parseada_uma_vez(tmp_path, contexto, mocker):
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Processo")
 
 
-def test_falha_parcial_repete_busca_e_sobrescreve_arquivo(tmp_path, contexto):
+def test_falha_parcial_repete_busca_sem_refazer_o_documento_completo(tmp_path, contexto):
+    """A nova tentativa refaz a busca, que reabre o processo na sessão, e só o documento que faltou."""
     sessao, resposta, extrair, pausa, diretorio = contexto
     extrair.return_value = LINKS
     sessao.get.side_effect = [
-        resposta, _documento("Versão antiga"), Mock(status_code=500),
-        resposta, _documento("Versão atualizada"), _documento("Petição"),
+        resposta, _documento("Decisão"), Mock(status_code=500),
+        resposta, _documento("Petição"),
     ]
     cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert [chamada.args[0] for chamada in sessao.get.call_args_list] == [
-        BASE + "cpopg/search.do", *URLS_DOCUMENTOS,
-    ] * 2
-    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Versão atualizada")
+        BASE + "cpopg/search.do", *URLS_DOCUMENTOS, BASE + "cpopg/search.do", URLS_DOCUMENTOS[1],
+    ]
+    assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Decisão")
     assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == _processo("Petição")
     assert pausa.call_args_list == [call(0.2)] * 2
 
@@ -277,7 +293,8 @@ def test_falha_no_segundo_documento_nao_deixa_o_primeiro_gravado(tmp_path, conte
     """Processo com vários documentos é gravado inteiro ou não é gravado (#455)."""
     sessao, resposta, extrair, _, diretorio = contexto
     extrair.return_value = LINKS
-    sessao.get.side_effect = [resposta, _documento("Decisão"), requests.ConnectionError("rede")] * 5
+    falha = requests.ConnectionError("rede")
+    sessao.get.side_effect = [resposta, _documento("Decisão"), falha, *[resposta, falha] * 4]
     with pytest.raises(RuntimeError, match="5 tentativas"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
     assert list(diretorio.iterdir()) == []

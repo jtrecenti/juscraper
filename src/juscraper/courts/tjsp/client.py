@@ -438,7 +438,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 e ``None`` no processo lido; o CNJ que não foi baixado ganha uma
                 linha só com ``id_processo`` e o motivo (``nao_encontrado`` quando
                 a consulta diz não ter o número, ``entrada_invalida``,
-                ``http_<status>``, ``conexao``, ``timeout`` ou
+                ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
                 ``resposta_inesperada``), e o arquivo baixado que não pode ser
                 lido sai ``resposta_inesperada``. As falhas de download e as de
                 leitura saem juntas num único ``UserWarning``.
@@ -572,7 +572,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         ``None`` no processo lido; o CNJ que não foi baixado ganha uma linha
         só com ``processo`` e o motivo (``nao_encontrado`` quando a consulta
         de 2º grau não mostra o número, ``entrada_invalida``,
-        ``http_<status>``, ``conexao``, ``timeout`` ou
+        ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
         ``resposta_inesperada``), e o arquivo baixado que não pode ser lido
         sai ``resposta_inesperada``. As falhas de download e as de leitura
         saem juntas num único ``UserWarning``.
