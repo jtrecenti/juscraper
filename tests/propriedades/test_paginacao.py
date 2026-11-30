@@ -112,17 +112,26 @@ def test_contagem_json_so_aceita_inteiro_nao_negativo(dados: Any, caminho: list[
     assert valor is None or (type(valor) is int and valor >= 0)
 
 
+@given(st.one_of(_JSON, st.integers(0, 10**9)))
+def test_contagem_json_devolve_o_inteiro_presente(total: object) -> None:
+    """O inteiro >= 0 no caminho volta como está; qualquer outro valor nele, ou a chave ausente, volta ``None``."""
+    valido = isinstance(total, int) and not isinstance(total, bool) and total >= 0
+    assert contagem_json({"hits": {"total": total}}, "hits", "total") == (total if valido else None)
+    assert contagem_json({"hits": {}}, "hits", "total") is None
+
+
 @given(st.integers(min_value=0, max_value=10**7), st.integers(min_value=1, max_value=500))
 def test_total_de_paginas_cobre_os_resultados_sem_pagina_vazia(n_resultados: int, por_pagina: int) -> None:
     """As páginas cabem todos os resultados, a última tem ao menos um, e a busca vazia tem uma página.
 
-    Corrigido em 0ea3c90d e e3343d36: o total vinha do link de última página,
-    que some quando o tribunal troca o tema do paginador, e a contagem ausente
-    virava o total padrão.
+    Corrigido em 0ea3c90d: o total vinha do link de última página, que some
+    quando o tribunal troca o tema do paginador, e passou a sair da contagem.
     """
     n_pags = resolve_total_pages(n_resultados, resultados_por_pagina=por_pagina, tribunal="TJXX")
-    assert n_pags == max(1, math.ceil(n_resultados / por_pagina))
-    assert (n_pags - 1) * por_pagina < max(n_resultados, 1) <= n_pags * por_pagina or n_resultados == 0
+    if n_resultados == 0:
+        assert n_pags == 1
+    else:
+        assert (n_pags - 1) * por_pagina < n_resultados <= n_pags * por_pagina
 
 
 @given(st.integers(min_value=0, max_value=10**5), st.integers(min_value=1, max_value=100), st.integers(1, 2000))

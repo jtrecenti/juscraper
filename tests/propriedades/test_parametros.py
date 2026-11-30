@@ -123,8 +123,8 @@ def test_uma_fonte_de_data_vai_para_o_canonico(nome: str) -> None:
 def test_alias_de_pesquisa_vira_texto_com_aviso(alias: str, valor: object) -> None:
     """``query``/``termo`` viram a ``pesquisa`` em texto com ``DeprecationWarning``; com ``pesquisa`` junto, erro.
 
-    Corrigido em 66a0b538 e ec9ed01c: o auto-chunk do eSAJ perdia o alias, e o
-    cjsg do TJSP buscava sem termo em janela curta.
+    É o contrato em que se apoiam as correções do alias no auto-chunk do eSAJ
+    (66a0b538) e na janela curta do cjsg do TJSP (ec9ed01c).
     """
     with pytest.warns(DeprecationWarning, match=alias):
         assert normalize_pesquisa(None, **{alias: valor}) == str(valor)

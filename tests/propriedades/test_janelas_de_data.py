@@ -70,8 +70,8 @@ def test_partir_ao_meio_cobre_a_janela_com_duas_metades_menores(inicio: date, di
     """As duas metades são contíguas, sem dia em comum, a mais antiga primeiro, e cada uma menor que a janela.
 
     É a regra da divisão por data do TJBA, TJRO, TJMT, TJPB, ComunicaCNJ e da
-    coleta integral do STF. Metade do tamanho da janela garante que a divisão
-    termina no dia único (f82c8a39).
+    coleta integral do STF; metades menores garantem que a divisão chega ao
+    dia único e termina.
     """
     fim = inicio + timedelta(days=dias)
     (a, b), (c, d) = partir_ao_meio(inicio, fim)

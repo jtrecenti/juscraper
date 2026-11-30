@@ -67,7 +67,8 @@ def test_ler_data_br_recusa_digitos_fora_do_ascii(dia: date) -> None:
 @given(st.one_of(st.text(), st.integers(), st.none(), st.floats()))
 def test_ler_data_br_nunca_levanta(valor: object) -> None:
     """Qualquer valor de célula vira ``date`` ou ``None``; ``"31/02/2024"`` não derruba o parser."""
-    assert ler_data_br(valor) is None or isinstance(ler_data_br(valor), date)
+    lida = ler_data_br(valor)
+    assert lida is None or isinstance(lida, date)
 
 
 @given(_DATAS, st.sampled_from(sorted(_GRAFIAS_DO_USUARIO)))

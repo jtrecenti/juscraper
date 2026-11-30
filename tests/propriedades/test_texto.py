@@ -75,7 +75,7 @@ def test_conteudo_que_o_navegador_nao_mostra_nao_vaza(molde: str, escondido: str
 
 
 @given(st.integers(min_value=0, max_value=999), st.sampled_from(["<", "< ", "<=", "<<"]))
-def test_menor_que_que_nao_abre_tag_fica(numero: int, sinal: str) -> None:
+def test_sinal_de_menor_que_nao_abre_tag_fica(numero: int, sinal: str) -> None:
     """``"(<18 anos)"`` fica como está: só ``<`` seguido de letra, ``/`` ou ``!`` abre tag (e98acfe6)."""
     texto = f"(idade {sinal}{numero} anos)"
     assert clean_html(texto) == " ".join(texto.split())
