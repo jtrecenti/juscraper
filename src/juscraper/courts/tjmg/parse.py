@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date, datetime
 from html import unescape
 from urllib.parse import parse_qsl, urlsplit
 
@@ -40,6 +41,8 @@ _CATEGORIA_RE = re.compile(
     r"<td>([^<]+?):</td>\s*<td><a ([^>]*)>(\d+) documento\(s\) encontrado\(s\)</a>",
     re.IGNORECASE,
 )
+# A busca comum com resultados demais: "Sua pesquisa encontrou muitos resultados (11.170) e não pode ser exibida".
+MUITOS_RESULTADOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
 _HREF_RE = re.compile(r"""href=["']([^"']*)["']""", re.IGNORECASE)
 _PROC_ID_RE = re.compile(
     r"procAno=(\d+)&procCodigo=(\d+)&procCodigoOrigem=(\d+)"
@@ -101,17 +104,41 @@ def _busca_sem_lista(html: str) -> str | None:
     return None
 
 
+def total_de_muitos_resultados(html: str) -> int | None:
+    """O total da busca comum que o portal recusa por ter resultados demais ("muitos resultados (N)").
+
+    ``None`` quando ``html`` não é essa página. O ``N`` é o total real:
+    medido em 30/11/2026, os 11.170 de "dano moral" de 01/01 a 31/03/2025 são a
+    soma das buscas de cada mês (1.905, 5.124 e 4.141).
+    """
+    m = MUITOS_RESULTADOS_RE.search(html)
+    return int(m.group(1).replace(".", "").replace(",", "")) if m else None
+
+
+def total_da_busca_categorizada(html: str) -> int | None:
+    """A soma das contagens das categorias da busca categorizada; ``None`` quando ``html`` não é ela."""
+    if not _CATEGORIZADA_RE.search(html):
+        return None
+    return sum(int(n) for _, _, n in _CATEGORIA_RE.findall(html))
+
+
 def levantar_se_muitos_resultados(html: str) -> None:
     """Levanta ``ValueError`` se a busca comum teve resultados demais para o portal listar.
 
     É um limite do portal à consulta, e não um erro disfarçado como os de
-    :func:`levantar_se_sem_lista`: o download e o parse o checam à parte.
+    :func:`levantar_se_sem_lista`: o download e o parse o checam à parte. O
+    ``cjsg`` com ``paginas=None`` e ``auto_chunk=True`` não chega aqui: divide a
+    busca por data de julgamento.
     """
-    if "muitos resultados" in html:
-        raise ValueError(
-            "TJMG returned 'muitos resultados' — refine the search "
-            "(add date range or narrower terms)."
-        )
+    if "muitos resultados" not in html:
+        return
+    total = total_de_muitos_resultados(html)
+    tem = f"tem {total} resultados" if total is not None else "tem resultados demais"
+    raise ValueError(
+        f"TJMG: a busca {tem}, mais do que o portal lista (\"muitos resultados\"). Com paginas=None e "
+        "auto_chunk=True (o padrão), o cjsg divide a busca por data de julgamento e a baixa inteira; ou "
+        "restrinja a busca por data_julgamento_inicio/data_julgamento_fim ou pelos termos."
+    )
 
 
 def levantar_se_sem_lista(html: str) -> None:
@@ -123,6 +150,22 @@ def levantar_se_sem_lista(html: str) -> None:
 
 #: Abertura de cada acórdão da lista; o download conta os acórdãos por ela.
 INICIO_DO_ACORDAO = '<div class="caixa_processo"'
+
+
+def id_do_acordao(bloco: str) -> str | None:
+    """O identificador interno de um acórdão da lista (``procAno=...&procSeqAcordao=...``), estável entre buscas.
+
+    ``bloco`` é o trecho de um acórdão, depois de :data:`INICIO_DO_ACORDAO`.
+    Diferente do ``numeroRegistro``, que é a posição na busca.
+    """
+    m = _PROC_ID_RE.search(bloco)
+    return m.group(0) if m else None
+
+
+def data_de_julgamento(bloco: str) -> date | None:
+    """A data de julgamento de um acórdão da lista; ``None`` quando o trecho não a traz."""
+    m = _DJULG_RE.search(bloco)
+    return datetime.strptime(m.group(1), "%d/%m/%Y").date() if m else None  # noqa: DTZ007 - data sem hora
 
 
 def _split_blocks(html: str) -> list:

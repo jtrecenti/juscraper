@@ -8,9 +8,11 @@ categorizada é seguida nas listas de cada categoria. Samples capturados ao vivo
 ``python -m tests.fixtures.capture.tjmg``.
 
 A busca comum com resultados demais também volta sem lista, com o aviso
-"muitos resultados" (11.170 no sample; 1.905 ainda são listados). Esse é um
-limite do portal à consulta, não um erro disfarçado, e o download o checa
-à parte, com ``ValueError``.
+"muitos resultados" (11.170 no sample; a busca comum só é listada até 5.000).
+Esse é um limite do portal à consulta, não um erro disfarçado: com
+``paginas=None`` o ``cjsg`` divide a busca por data
+(``test_cjsg_auto_chunk_contract.py``), e com ``paginas`` explícito ou
+``auto_chunk=False`` o download levanta ``ValueError``.
 """
 from __future__ import annotations
 
@@ -78,18 +80,33 @@ def test_erro_ora_levanta_logo_depois_da_pagina_1(mocker, metodo):
     assert len(_consultas_da_busca()) == 1
 
 
+_MUITOS_RESULTADOS = (
+    'TJMG: a busca tem 11170 resultados, mais do que o portal lista ("muitos resultados"). Com paginas=None e '
+    "auto_chunk=True (o padrão), o cjsg divide a busca por data de julgamento e a baixa inteira; ou restrinja a "
+    "busca por data_julgamento_inicio/data_julgamento_fim ou pelos termos."
+)
+
+
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize(
+    "selecao",
+    [{"paginas": range(1, 4)}, {"paginas": None, "auto_chunk": False}],
+    ids=["paginas-explicito", "auto_chunk-false"],
+)
 @pytest.mark.usefixtures("mock_txtcaptcha")
 @responses.activate(registry=OrderedRegistry)
-def test_muitos_resultados_levanta_value_error_logo_depois_da_pagina_1(mocker, metodo):
-    """O aviso "muitos resultados" da busca comum levanta ``ValueError`` sem pedir outras páginas."""
+def test_muitos_resultados_levanta_value_error_logo_depois_da_pagina_1(mocker, metodo, selecao):
+    """Sem a divisão por data, o aviso "muitos resultados" levanta ``ValueError`` sem pedir outras páginas.
+
+    A mensagem traz o total e sugere ``paginas=None``, que divide a busca
+    (``test_cjsg_auto_chunk_contract.py``).
+    """
     mocker.patch("time.sleep")
     _add_sessao()
     _add_busca("muitos_resultados.html")
 
-    mensagem = "TJMG returned 'muitos resultados' — refine the search (add date range or narrower terms)."
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
-        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 4), **_DATAS)
+    with pytest.raises(ValueError, match=f"^{re.escape(_MUITOS_RESULTADOS)}$"):
+        getattr(jus.scraper("tjmg"), metodo)("dano moral", **selecao, **_DATAS)
 
     assert len(_consultas_da_busca()) == 1
 
@@ -240,8 +257,7 @@ def test_cjsg_parse_da_pagina_muitos_resultados_levanta_o_mesmo_value_error():
     Antes, devolvia um DataFrame vazio, como se a busca não tivesse resultados.
     A busca sem resultados continua vazia, e a categorizada, ``TJMGBuscaSemListaError``.
     """
-    mensagem = "TJMG returned 'muitos resultados' — refine the search (add date range or narrower terms)."
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$") as exc:
+    with pytest.raises(ValueError, match=f"^{re.escape(_MUITOS_RESULTADOS)}$") as exc:
         cjsg_parse([_pagina("muitos_resultados.html")])
 
     assert not isinstance(exc.value, TJMGBuscaSemListaError)
