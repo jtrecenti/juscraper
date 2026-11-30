@@ -119,7 +119,7 @@ def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
 
 def test_callback_ausente_falha_depois_da_requisicao(tmp_path, contexto):
     sessao, _, _, pausa, _ = contexto
-    with pytest.raises(RuntimeError, match="get_links_callback precisa serfornecido"):
+    with pytest.raises(RuntimeError, match="get_links_callback precisa ser fornecido"):
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2)
     assert sessao.get.call_count == 1
     pausa.assert_called_once_with(0.2)

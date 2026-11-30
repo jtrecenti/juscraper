@@ -165,17 +165,17 @@ def cpopg_download_html(
     baixar_movimentacoes: bool = True,
     download_pecas: bool = False,
 ) -> dict[str, str]:
-    """Downloads processes in HTML from the TJSP Consulta de Processos Originários do Primeiro Grau (CPOPG).
+    """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
 
     Args:
-        id_cnj_list: List of CNJs.
-        session: Authenticated ``requests.Session``.
-        u_base: Base URL of ESAJ.
-        download_path: Base directory to save.
-        sleep_time: Interval between attempts.
-        get_links_callback: Function to extract links from HTML.
-        baixar_movimentacoes: With False, skips the movements requests.
-        download_pecas: With True, also saves the PDF of each public document of the movements.
+        id_cnj_list: Números CNJ dos processos.
+        session: Sessão ``requests.Session`` autenticada.
+        u_base: URL base do eSAJ.
+        download_path: Pasta base onde os arquivos são gravados.
+        sleep_time: Pausa, em segundos, entre tentativas.
+        get_links_callback: Função que extrai os links do HTML.
+        baixar_movimentacoes: Com ``False``, não pede as movimentações.
+        download_pecas: Com ``True``, grava também o PDF de cada documento público das movimentações.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -237,20 +237,20 @@ def cpopg_download_html_single(
     baixar_movimentacoes: bool = True,
     pecas: _PecasPublicas | None = None,
 ) -> str:
-    """Downloads a process in HTML from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
+    """Baixa em HTML um processo da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
 
     Args:
-        id_cnj: CNJ of the process.
-        session: Authenticated ``requests.Session``.
-        u_base: Base URL of ESAJ.
-        download_path: Base directory to save.
-        sleep_time: Interval between attempts.
-        get_links_callback: Function to extract links from HTML.
-        baixar_movimentacoes: With False, skips the movements requests.
-        pecas: A ``_PecasPublicas``, when the public documents are wanted too.
+        id_cnj: Número CNJ do processo.
+        session: Sessão ``requests.Session`` autenticada.
+        u_base: URL base do eSAJ.
+        download_path: Pasta base onde os arquivos são gravados.
+        sleep_time: Pausa, em segundos, entre tentativas.
+        get_links_callback: Função que extrai os links do HTML.
+        baixar_movimentacoes: Com ``False``, não pede as movimentações.
+        pecas: Um ``_PecasPublicas``, quando os documentos públicos também são pedidos.
 
     Returns:
-        Directory where the process files were saved.
+        Pasta onde os arquivos do processo foram gravados.
     """
     id_clean = clean_cnj(id_cnj)
     path = f"{download_path}/cpopg/{id_clean}"
@@ -283,7 +283,7 @@ def cpopg_download_html_single(
                 raise _ProcessoNaoEncontradoError(id_clean)
             if get_links_callback is None:
                 raise RuntimeError(
-                    "get_links_callback precisa ser"
+                    "get_links_callback precisa ser "
                     "fornecido para extrair links do HTML."
                 )
             links = get_links_callback(r)
@@ -305,7 +305,7 @@ def cpopg_download_html_single(
                 AttributeError, requests.RequestException) as e:
             ultimo_erro = e
             logger.error(
-                "Erro ao conectar ao site (processo %s)."
+                "Erro ao conectar ao site (processo %s). "
                 "Tentando novamente em %.1f segundos. (%s)",
                 id_cnj,
                 sleep_time,

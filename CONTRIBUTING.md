@@ -250,7 +250,7 @@ Critérios por regra:
 - **`PLR0913`:** função interna agrupa argumentos em estrutura que já existe (o `inp` pydantic do endpoint, uma dataclass do pacote) em vez de repassar filtros soltos. Método público cujos filtros nomeados são a assinatura da API leva `# noqa: PLR0913 - filtros da API pública`.
 - **Demais regras** (`DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas): corrigir no código. `# noqa` só quando a correção mudaria o comportamento em execução, com o motivo na justificativa.
 
-A dívida de `src/` foi paga numa série de PRs, um por grupo de regras, cada um mesclado antes do seguinte: (a) docstrings; (b) `ANN401`, `DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas; (c) `FBT001`/`FBT002`; (d) `PLR0913` e a guarda que recusa caminho de `src/` em `ruff.toml`.
+A dívida de `src/` está sendo paga numa série de PRs, um por grupo de regras, cada um mesclado antes do seguinte: (a) docstrings; (b) `ANN401`, `DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas; (c) `FBT001`/`FBT002`; (d) `PLR0913` e a guarda que recusa caminho de `src/` em `ruff.toml`.
 
 #### Limites conhecidos
 

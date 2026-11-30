@@ -185,14 +185,20 @@ def build_pesquisa_params(
         pagina: Numero da pagina **1-based** da API publica do juscraper —
             convertido aqui para o ``page`` 0-based do backend.
         tamanho_pagina: ``size`` (5 ou 10 para nao autenticado).
-        tribunais: Filtro multivalorado; lista serializada como CSV.
-        relator: Filtro multivalorado; lista serializada como CSV.
-        orgao_julgador: Filtro multivalorado; lista serializada como CSV.
-        classe: Filtro multivalorado; lista serializada como CSV. Vai para
+        tribunais: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        relator: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        orgao_julgador: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        classe: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV. Vai para
             ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``); o
             nome por extenso devolve zero resultados sem erro.
-        fase_processual: Filtro multivalorado; lista serializada como CSV.
-        prioridade: Filtro multivalorado; lista serializada como CSV.
+        fase_processual: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        prioridade: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
         tem_ementa: Flag booleana ``temEmenta``.
         somente_ementa: Flag booleana ``pesquisaSomenteNasEmentas``.
         ordenacao: ``ordenacao`` (``mais_relevante``/``mais_recente``/
