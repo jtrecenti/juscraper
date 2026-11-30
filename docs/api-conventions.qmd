@@ -928,9 +928,9 @@ case in the eSAJ session. A new attempt follows a status in
 served with HTTP 200, and the "multiplas consultas simultâneas" notice. The
 pause between attempts is `sleep_time`; after that notice it grows to 1, 2, 4
 and 8 seconds. Any other `4xx` and too many redirects fail on the first
-attempt. A document already downloaded in an attempt (its page, movements
-and, with `download_pecas=True`, its PDFs) is not requested again in the
-next one. eSAJ `cjpg` (TJSP and TJMS) applies the same transport rule to
+attempt. In `cpopg`, a document already downloaded in an attempt (its page,
+movements and, with `download_pecas=True`, its PDFs) is not requested again
+in the next one; in `cposg`, only its movements are kept. eSAJ `cjpg` (TJSP and TJMS) applies the same transport rule to
 pages 2 onward, with up to five requests per page.
 
 Every scraper rejects an unknown constructor argument with `TypeError`, so

@@ -6,6 +6,7 @@ import pytest
 import requests
 from bs4 import BeautifulSoup
 
+from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
 from juscraper.courts.tjsp._falhas import ARQUIVO_FALHAS, motivo_do_processo
@@ -196,7 +197,9 @@ def test_cinco_falhas_de_rede_levantam_erro_com_diretorio_vazio(tmp_path, contex
 
 @pytest.mark.parametrize(("erro", "motivo"), [
     (ValueError("valor"), "resposta_inesperada"),
-    (OSError(28, "No space left on device"), "erro_de_gravacao"),
+    # Só o erro da gravação do processo sai erro_de_gravacao; o OSError de outra origem, não.
+    (ErroDeGravacaoError(28, "No space left on device"), "erro_de_gravacao"),
+    (PermissionError(13, "Permission denied"), "resposta_inesperada"),
     (AttributeError("atributo"), "resposta_inesperada"),
     (UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "byte inválido"), "resposta_inesperada"),
     (requests.TooManyRedirects("laço"), "resposta_inesperada"),
@@ -338,8 +341,9 @@ def test_erro_ao_gravar_o_segundo_documento_nao_deixa_o_primeiro(tmp_path, conte
         return gravar(caminho, *args, **kwargs)
 
     mocker.patch.object(Path, "write_text", gravar_falhando_no_segundo)
-    with pytest.raises(OSError, match="No space left"):
+    with pytest.raises(ErroDeGravacaoError, match="No space left") as excinfo:
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0, extrair)
+    assert motivo_do_processo(excinfo.value) == "erro_de_gravacao"
     assert sessao.get.call_count == 3
     assert list(diretorio.iterdir()) == []
 
@@ -359,3 +363,39 @@ def test_status_de_erro_do_documento_cita_processo_codigo_e_status(tmp_path, con
         f"A consulta ao site falhou. Processo: {CNJ_LIMPO}; código: PRIMEIRO; status code 500."
     )
     assert str(causa) in str(excinfo.value)
+
+
+def test_arquivo_salvo_ilegivel_nao_sai_erro_de_gravacao(tmp_path, contexto, mocker):
+    """O ``OSError`` ao ler o processo já salvo não é erro de gravação: sai ``resposta_inesperada``."""
+    sessao, _, extrair, _, diretorio = contexto
+    diretorio.mkdir(parents=True)
+    (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").write_text(_processo('<div id="containerMovimentacoes"></div>'))
+    mocker.patch.object(Path, "read_text", side_effect=PermissionError(13, "Permission denied"))
+    falhas = cpopg_download_html([CNJ], sessao, BASE, str(tmp_path), 0, extrair)
+    assert falhas == {CNJ: "resposta_inesperada"}
+    sessao.get.assert_not_called()
+
+
+def test_erro_do_raspador_sobe_mesmo_quando_o_registro_de_falhas_falha(tmp_path, contexto, mocker):
+    """O disco que recusa o registro não troca o erro do raspador pelo ``OSError`` do registro."""
+    sessao, _, extrair, _, _ = contexto
+    extrair.side_effect = KeyError("href")
+    mocker.patch("juscraper.courts.tjsp._falhas.registrar_falhas", side_effect=OSError(28, "No space left on device"))
+    with pytest.raises(KeyError, match="href"):
+        cpopg_download_html(["123", CNJ], sessao, BASE, str(tmp_path), 0, extrair)
+
+
+def test_aviso_dos_documentos_sai_tambem_quando_o_lote_para_num_erro_do_raspador(tmp_path, mocker):
+    """A falha de documento do processo já baixado sai no aviso mesmo se o processo seguinte levanta ``TypeError``."""
+    def baixar(*args, **kwargs):
+        id_cnj, pecas = args[0], kwargs["pecas"]
+        if id_cnj == CNJ:
+            pecas.falhas[f"{CNJ_LIMPO}/123"] = "timeout"
+            return ""
+        raise TypeError("erro do raspador")
+
+    mocker.patch("juscraper.courts.tjsp.cpopg_download.cpopg_download_html_single", side_effect=baixar)
+    with pytest.warns(UserWarning, match=f"{CNJ_LIMPO}/123: timeout"), pytest.raises(TypeError):
+        cpopg_download_html(
+            [CNJ, "2000000-00.2024.8.26.0001"], Mock(), BASE, str(tmp_path), 0, links_da_busca, download_pecas=True,
+        )

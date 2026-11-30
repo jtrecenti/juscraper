@@ -217,6 +217,34 @@ def test_erro_do_raspador_propaga_depois_de_registrar_as_falhas(grau, tmp_path, 
     assert registro == {"123": "entrada_invalida"}
 
 
+@responses.activate
+def test_erro_de_disco_no_segundo_incidente_nao_deixa_o_primeiro(tmp_path, mocker):
+    """No cposg, como no cpopg, os incidentes são gravados juntos: o erro de disco não deixa parte do processo.
+
+    Antes, o cposg gravava cada incidente direto no ``.html``; o primeiro
+    ficava na pasta e era lido como o processo inteiro, sem linha de falha.
+    """
+    mocker.patch("time.sleep")
+    paginas = [("CD1", "<html>primeiro</html>"), ("CD2", "<html>segundo</html>")]
+    mocker.patch("juscraper.courts.tjsp.cposg_download.processos_da_busca", return_value=paginas)
+    mocker.patch("juscraper.courts.tjsp.cposg_download._incluir_movimentacoes", side_effect=lambda html, *_: html)
+    responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body="")
+    gravar = Path.write_text
+
+    def gravar_falhando_no_segundo(caminho: Path, *args: Any, **kwargs: Any) -> int:
+        if "CD2" in caminho.name:
+            raise OSError(28, "No space left on device")
+        return gravar(caminho, *args, **kwargs)
+
+    mocker.patch.object(Path, "write_text", gravar_falhando_no_segundo)
+    with pytest.warns(UserWarning, match=f"{CNJ}: erro_de_gravacao"):
+        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download(CNJ)
+
+    assert falhas == {CNJ: "erro_de_gravacao"}
+    assert not list((tmp_path / "cposg").rglob("*.html"))
+    assert not list((tmp_path / "cposg").rglob("*.tmp"))
+
+
 _MODULOS_DO_LOTE = [
     "cpopg_download.py", "cposg_download.py", "cpopg_parse.py", "cposg_parse.py", "_falhas.py", "_tentativas.py",
 ]

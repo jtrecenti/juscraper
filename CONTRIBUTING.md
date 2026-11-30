@@ -483,7 +483,7 @@ O comportamento visível a quem usa a biblioteca está em `docs/api-conventions.
 1. **Um laço, o mesmo nos dois graus.** `cpopg_download_html` e `cposg_download_html` percorrem o lote por `tjsp/_falhas.py::baixar_em_lote` e refazem cada processo por `tjsp/_tentativas.py::com_novas_tentativas`. Confere: `tests/tjsp/test_download_processo_politica_contract.py`, em que cada caso roda nos dois graus.
 2. **O que repete.** Até `TENTATIVAS` (5, em `_esaj/prazos.py`) tentativas por processo, cada uma com a busca refeita, porque é ela que reabre o processo na sessão do eSAJ. Repete o que `falha_passageira` aceita: status de `RETRYABLE_STATUSES` (403, 429, 500, 502, 503 e 504), `ConnectionError`, `Timeout`, `ChunkedEncodingError`, o aviso de consultas simultâneas (`ConsultaBloqueadaError`) e a página de outro tipo com HTTP 200 (`PaginaInesperadaError` da conferência da busca, do `show.do` e das movimentações). Confere: o contrato do item 1.
 3. **Espera.** `sleep_time` entre as tentativas; depois do aviso de consultas simultâneas, `max(sleep_time, 1) * 2 ** n` (1, 2, 4 e 8 s com o default). Nenhuma espera depois da última tentativa. Fora dela, o cpopg pausa `sleep_time` antes da busca de cada processo que ainda não está na pasta, e o cposg, depois de cada processo, também do que falhou. Confere: os testes de pausa do contrato do item 1 e de `test_cposg_contract.py`.
-4. **O que falha na hora.** Os demais status 4xx, `TooManyRedirects`, URL inválida e `ContentDecodingError`; a `MarcacaoInesperadaError` (`_esaj/processo.py`), página do tipo certo com marcação que o código não lê (busca sem link, link sem `processo.codigo`, listagem ou modal vazios, processo sem `cdProcesso`, cursor de movimentações que não avança); o `ValueError` do código impróprio para nome de arquivo; e o `OSError` de disco. A busca "Não existem informações disponíveis" sai `nao_encontrado` sem nova tentativa. Confere: o contrato do item 1 e `tests/tjsp/test_cpopg_download_single_granular.py`.
+4. **O que falha na hora.** Os demais status 4xx, `TooManyRedirects`, URL inválida e `ContentDecodingError`; a `MarcacaoInesperadaError` (`_esaj/processo.py`), página do tipo certo com marcação que o código não lê (busca sem link, link sem `processo.codigo`, listagem ou modal vazios, processo sem `cdProcesso`, cursor de movimentações que não avança); o `ValueError` do código impróprio para nome de arquivo; e o `OSError` de disco. Os documentos de um processo são gravados juntos, por `core/download.py::gravar_textos`, nos dois graus: o erro de disco não deixa parte deles na pasta. A busca "Não existem informações disponíveis" sai `nao_encontrado` sem nova tentativa. Confere: o contrato do item 1 e `tests/tjsp/test_cpopg_download_single_granular.py`.
 5. **Exceção e `motivo_falha`.** `motivo_do_processo` lê o último erro (`__cause__` do `TentativasEsgotadasError`) quando as tentativas se esgotam. Confere: o contrato do item 1.
 
    | Exceção | `motivo_falha` |
@@ -493,7 +493,8 @@ O comportamento visível a quem usa a biblioteca está em `docs/api-conventions.
    | `Timeout` | `timeout` |
    | `ConsultaBloqueadaError` | `limite_de_requisicoes` |
    | `PaginaInesperadaError` (com a `MarcacaoInesperadaError`), outro `ValueError`, `ContentDecodingError`, `TooManyRedirects` e os demais `RequestException` | `resposta_inesperada` |
-   | `OSError` que não é de `requests` | `erro_de_gravacao` |
+   | `ErroDeGravacaoError` (`core/download.py`), da gravação do processo ou de um PDF | `erro_de_gravacao` |
+   | outro `OSError` que não é de `requests` (a leitura de um arquivo já salvo) | `resposta_inesperada` |
    | CNJ que não é texto com 20 dígitos | `entrada_invalida`, sem pedido |
    | busca sem informações | `nao_encontrado` |
 
@@ -510,6 +511,7 @@ O que fica fora da definição de pronto por decisão, com o motivo. A revisão 
 - **Erro de disco.** Sai `erro_de_gravacao` e o lote segue, ao contrário de `core/lote.py`, que encerra o lote. Cada processo seguinte faz os pedidos e falha de novo ao gravar. Encerrar o lote exigiria marcar os CNJs restantes sem pedido, e o registro de falhas também é gravado em disco.
 - **Leitura.** `FALHAS_DE_LEITURA` mantém o `AttributeError`, o sinal usual da marcação que o parser do BeautifulSoup não lê, e deixa o `KeyError` e o `TypeError` propagarem. Os parsers do `cjsg` e do `cjpg` do eSAJ têm tupla própria, fora desta área.
 - **`open.do` do cposg.** O status da página inicial não é conferido; só a falha de rede dela conta como tentativa.
+- **Erro de TLS e de proxy.** `SSLError` e `ProxyError` herdam de `ConnectionError` e repetem como ela. O certificado recusado e o proxy mal configurado não passam, mas a conexão cortada no meio do handshake ("EOF occurred in violation of protocol") costuma passar, e o tipo não separa os casos.
 - **Ritmo do eSAJ.** A espera fixa e o recuo do aviso de consultas simultâneas não se ajustam ao limite real do portal, que segue em aberto em #687.
 
 ## Seleção de páginas (`paginas`)

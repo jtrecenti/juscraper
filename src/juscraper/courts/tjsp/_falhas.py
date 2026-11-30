@@ -17,10 +17,10 @@ from contextlib import suppress
 from pathlib import Path
 
 import pandas as pd
-import requests
 from tqdm import tqdm
 
 from ...core.avisos import avisar
+from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import BloqueioAntiBotWarning
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -36,12 +36,11 @@ from ...core.failures import (
 from ...utils.cnj import clean_cnj, format_cnj
 from ._tentativas import ConsultaBloqueadaError, TentativasEsgotadasError
 
-logger = logging.getLogger(__name__)
-
 FALHAS_DO_PROCESSO: tuple[type[Exception], ...] = (OSError, ValueError, TentativasEsgotadasError)
 """Exceções do download de um processo que viram falha da linha, as mesmas nos dois graus.
 
-``OSError`` cobre todo erro de ``requests``, que herda dele, e o de disco;
+``OSError`` cobre todo erro de ``requests``, que herda dele, e o de disco
+(``ErroDeGravacaoError`` na gravação do processo);
 ``ValueError``, a página inesperada (``PaginaInesperadaError``), o código
 impróprio para nome de arquivo e o texto que não decodifica. O motivo de cada
 uma sai de :func:`motivo_do_processo`. O resto (``AttributeError``,
@@ -72,30 +71,33 @@ def motivo_do_processo(erro: BaseException) -> str:
 
     O :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
     ``__cause__``, e é dele que sai o motivo. O bloqueio por consultas
-    simultâneas sai ``limite_de_requisicoes``, e o erro de disco,
-    ``erro_de_gravacao``. Erro sem motivo no vocabulário (página fora do
-    formato, código de processo inválido, ``TooManyRedirects``) vira
+    simultâneas sai ``limite_de_requisicoes``, e o erro ao gravar o processo
+    (``ErroDeGravacaoError``), ``erro_de_gravacao``. Erro sem motivo no
+    vocabulário (página fora do formato, código de processo inválido,
+    ``TooManyRedirects``, a leitura de um arquivo já salvo) vira
     ``resposta_inesperada``.
     """
     causa = erro.__cause__ if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None else erro
     if isinstance(causa, ConsultaBloqueadaError):
         return MOTIVO_LIMITE_DE_REQUISICOES
-    if isinstance(causa, OSError) and not isinstance(causa, requests.RequestException):
+    if isinstance(causa, ErroDeGravacaoError):
         return MOTIVO_ERRO_DE_GRAVACAO
     with suppress(TypeError):
         return motivo_falha_ou_inesperada(causa)
     return MOTIVO_RESPOSTA_INESPERADA
 
 
-def baixar_em_lote(ids: list, pasta: Path, baixar: Callable[[str], bool]) -> dict[str, str]:
+def baixar_em_lote(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:
     """Baixa cada CNJ de ``ids`` com ``baixar`` e grava em ``pasta`` as falhas, o mesmo laço nos dois graus.
 
     ``baixar`` devolve ``False`` quando a consulta diz não ter o número
     (``nao_encontrado``). A entrada sem 20 dígitos sai ``entrada_invalida``
     sem chamar ``baixar``. As :data:`FALHAS_DO_PROCESSO` saem com o motivo de
-    :func:`motivo_do_processo`, e o lote segue. Outra exceção é erro do
-    raspador e propaga, mas antes as falhas dos CNJs já tentados vão para o
-    registro que o parse lê (:func:`registrar_falhas`).
+    :func:`motivo_do_processo`, e o lote segue; o erro de cada uma sai em
+    ``logger``, o do módulo do grau. Outra exceção é erro do raspador e
+    propaga, mas antes as falhas dos CNJs já tentados vão para o registro que
+    o parse lê (:func:`registrar_falhas`); se o disco recusar o registro, o
+    erro do raspador continua sendo o que sobe.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo.
@@ -104,16 +106,21 @@ def baixar_em_lote(ids: list, pasta: Path, baixar: Callable[[str], bool]) -> dic
     tentados = 0
     try:
         for id_cnj in tqdm(ids, desc="Baixando processos"):
-            motivo = _baixar_um(id_cnj, baixar)
+            motivo = _baixar_um(id_cnj, baixar, logger)
             if motivo is not None:
                 falhas[chave_do_registro(id_cnj)] = motivo
             tentados += 1
-    finally:
-        registrar_falhas(pasta, ids[:tentados], falhas)
+    except BaseException:
+        try:
+            registrar_falhas(pasta, ids[:tentados], falhas)
+        except OSError as erro:
+            logger.warning("Falhas do lote não gravadas em %s: %s", pasta, erro)
+        raise
+    registrar_falhas(pasta, ids[:tentados], falhas)
     return falhas
 
 
-def _baixar_um(id_cnj: object, baixar: Callable[[str], bool]) -> str | None:
+def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
     """Motivo de falha de um CNJ do lote, ou ``None`` quando ele foi baixado."""
     if not isinstance(id_cnj, str) or cnj_invalido(id_cnj):
         return MOTIVO_ENTRADA_INVALIDA

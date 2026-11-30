@@ -18,8 +18,6 @@ from ...core.exceptions import PaginaInesperadaError
 from .._esaj.prazos import TENTATIVAS, falha_de_transporte_passageira
 from .._esaj.processo import MarcacaoInesperadaError
 
-logger = logging.getLogger(__name__)
-
 _Resultado = TypeVar("_Resultado")
 
 # Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas em
@@ -69,7 +67,9 @@ def falha_passageira(erro: BaseException) -> bool:
 _CANDIDATAS: tuple[type[Exception], ...] = (requests.RequestException, ConsultaBloqueadaError, PaginaInesperadaError)
 
 
-def com_novas_tentativas(baixar: Callable[[], _Resultado], id_limpo: str, sleep_time: float) -> _Resultado:
+def com_novas_tentativas(
+    baixar: Callable[[], _Resultado], id_limpo: str, sleep_time: float, logger: logging.Logger,
+) -> _Resultado:
     """Chama ``baixar`` até ele dar certo, em até ``TENTATIVAS`` vezes, enquanto a falha for passageira.
 
     Cada chamada refaz a busca, que reabre o processo na sessão do eSAJ: sem
@@ -77,6 +77,7 @@ def com_novas_tentativas(baixar: Callable[[], _Resultado], id_limpo: str, sleep_
     uma tentativa e outra, a espera é ``sleep_time``; no bloqueio por
     consultas simultâneas, ela recua exponencialmente, com piso de 1 s.
     Nenhuma espera depois da última tentativa, pois nada viria depois dela.
+    O aviso de cada nova tentativa sai em ``logger``, o do módulo do grau.
 
     Raises:
         TentativasEsgotadasError: Todas as tentativas falharam; o último erro

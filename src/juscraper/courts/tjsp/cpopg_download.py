@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
+from ...core.download import erro_de_gravacao, gravar_textos
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, avisar_falhas
 from ...utils import safe_path_component
@@ -181,14 +182,17 @@ def cpopg_download_html(
             return False
         return True
 
-    falhas = baixar_em_lote(id_cnj_list, Path(download_path, 'cpopg'), baixar)
-    if pecas is not None:
-        avisar_falhas(
-            [f"{chave}: {motivo}" for chave, motivo in pecas.falhas.items()],
-            "TJSPScraper.cpopg_download",
-            "download(s) de documento público",
-        )
-    return falhas
+    try:
+        return baixar_em_lote(id_cnj_list, Path(download_path, 'cpopg'), baixar, logger)
+    finally:
+        # Também quando um erro do raspador encerra o lote: a falha do
+        # documento não fica registrada em outro lugar.
+        if pecas is not None:
+            avisar_falhas(
+                [f"{chave}: {motivo}" for chave, motivo in pecas.falhas.items()],
+                "TJSPScraper.cpopg_download",
+                "download(s) de documento público",
+            )
 
 
 def cpopg_download_html_single(
@@ -226,8 +230,10 @@ def cpopg_download_html_single(
     id_clean = clean_cnj(id_cnj)
     path = f"{download_path}/cpopg/{id_clean}"
     logger.info("Salvando em %s", path)
-    if not Path(path).is_dir():
-        Path(path).mkdir(parents=True)
+    try:
+        Path(path).mkdir(parents=True, exist_ok=True)
+    except OSError as erro:
+        raise erro_de_gravacao(erro) from erro
     if _ja_baixado(path, baixar_movimentacoes=baixar_movimentacoes, download_pecas=pecas is not None):
         logger.info("O processo %s ja foi baixado.", id_clean)
         return path
@@ -245,7 +251,7 @@ def cpopg_download_html_single(
             baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos,
         )
 
-    _gravar_documentos(com_novas_tentativas(baixar, id_clean, sleep_time), path, id_clean)
+    _gravar_documentos(com_novas_tentativas(baixar, id_clean, sleep_time, logger), path, id_clean)
     return path
 
 
@@ -389,29 +395,17 @@ def _show_do(sessao: requests.Session, url: str, id_limpo: str, codigo: str) -> 
 
 
 def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) -> None:
-    """Grava os documentos do processo, cada um por arquivo temporário renomeado.
+    """Grava os documentos do processo juntos (:func:`~juscraper.core.download.gravar_textos`).
 
     Uma falha no meio não deixa na pasta parte dos documentos, nem um
     ``.html`` vazio, e o teste de "já baixado" em
-    :func:`cpopg_download_html_single` continua valendo (#455).
+    :func:`cpopg_download_html_single` continua valendo (#455). O erro de
+    disco sai ``ErroDeGravacaoError`` (``erro_de_gravacao``).
     """
-    # .tmp, e não .html.tmp: o glob do parse ('*.[hj][st]*') pegaria o segundo.
+    # O temporário é .tmp, e não .html.tmp: o glob do parse ('*.[hj][st]*') pegaria o segundo.
     destinos = {Path(caminho) / f"{id_limpo}_{codigo}.html": html for codigo, html in documentos.items()}
-    temporarios = []
-    try:
-        # Todos os .tmp primeiro: um erro de disco no segundo documento não
-        # pode deixar o primeiro já renomeado para .html.
-        for destino, html in destinos.items():
-            temporario = destino.with_suffix('.tmp')
-            temporarios.append(temporario)
-            temporario.write_text(html, encoding='utf-8')
-    except OSError:
-        for temporario in temporarios:
-            temporario.unlink(missing_ok=True)
-        raise
-    for destino in destinos:
-        logger.info("Salvando em %s", destino)
-        destino.with_suffix('.tmp').replace(destino)
+    logger.info("Salvando em %s", ", ".join(map(str, destinos)))
+    gravar_textos(destinos)
 
 
 def _completar_documento(

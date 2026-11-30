@@ -1,4 +1,5 @@
 """Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
+import logging
 import re
 import time
 from collections.abc import Callable
@@ -9,11 +10,14 @@ from typing import Any, cast
 import requests
 from bs4 import BeautifulSoup, Tag
 
+from ...core.download import gravar_textos
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
 from ._falhas import baixar_em_lote
 from ._tentativas import com_novas_tentativas, verificar_bloqueio
+
+logger = logging.getLogger('juscraper.cposg_download')
 
 # A página do processo traz o container de movimentações vazio e o link
 # "Exibir movimentações"; o JavaScript do eSAJ busca a lista em
@@ -56,7 +60,7 @@ def cposg_download_html(
             # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
             time.sleep(sleep_time)
 
-    return baixar_em_lote(id_cnj_list, Path(download_path, 'cposg'), baixar)
+    return baixar_em_lote(id_cnj_list, Path(download_path, 'cposg'), baixar, logger)
 
 
 def _cposg_download_html_single(
@@ -84,16 +88,15 @@ def _cposg_download_html_single(
                 concluidos[cd] = _incluir_movimentacoes(html, cd, get, url_movimentacoes)
         return {cd: concluidos[cd] for cd, _ in paginas}
 
-    documentos = com_novas_tentativas(baixar, id_clean, sleep_time)
+    documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
     if documentos is None:
         return None
-    # Os arquivos só são gravados depois do último documento: a falha de um
-    # incidente não deixa os outros na pasta, lidos como o processo completo.
-    # id_clean vem de clean_cnj (so digitos), seguro como componente de path.
+    # Os arquivos só são gravados depois do último documento, e juntos: a
+    # falha de um incidente, na rede ou no disco, não deixa os outros na
+    # pasta, lidos como o processo completo. id_clean vem de clean_cnj (só
+    # dígitos), seguro como componente de path.
     path = Path(download_path, 'cposg', id_clean)
-    path.mkdir(parents=True, exist_ok=True)
-    for codigo, html in documentos.items():
-        (path / f"{id_clean}_cd_processo_{codigo}.html").write_text(html, encoding='utf-8')
+    gravar_textos({path / f"{id_clean}_cd_processo_{codigo}.html": html for codigo, html in documentos.items()})
     return str(path)
 
 
