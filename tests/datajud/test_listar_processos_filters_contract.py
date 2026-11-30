@@ -7,9 +7,11 @@ the canonical names from day one.
 
 ``InputListarProcessosDataJud`` is wired into the client — unknown
 kwargs are converted to ``TypeError`` via ``raise_on_extra_kwargs``;
-other validation errors (bad date format, mutually-exclusive filters,
+other validation errors (unreadable or inverted dates, mutually-exclusive filters,
 out-of-range ``tamanho_pagina``) surface as ``ValidationError``.
 """
+from datetime import date, datetime, timezone
+
 import pandas as pd
 import pytest
 import responses
@@ -265,23 +267,67 @@ def test_data_e_ano_ajuizamento_excluem():
         )
 
 
+@responses.activate
+@pytest.mark.parametrize(
+    "inicio, fim",
+    [
+        ("15/01/2024", "31/03/2024"),
+        ("15-01-2024", "2024/03/31"),
+        (date(2024, 1, 15), datetime(2024, 3, 31, 18, 30, tzinfo=timezone.utc)),
+    ],
+)
+def test_data_ajuizamento_aceita_os_formatos_da_biblioteca(mocker, inicio, fim):
+    """``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA/MM/DD``, ``date`` e ``datetime`` chegam ao body em ISO."""
+    mocker.patch("time.sleep")
+    responses.add(
+        responses.POST,
+        f"{BASE}/api_publica_tjsp/_search",
+        body=load_sample("datajud", "listar_processos/single_page.json"),
+        status=200,
+        content_type="application/json",
+        match=[
+            json_params_matcher(_payload(
+                data_ajuizamento_inicio="2024-01-15",
+                data_ajuizamento_fim="2024-03-31",
+                tamanho_pagina=10,
+            )),
+        ],
+    )
+    df = jus.scraper("datajud").listar_processos(
+        tribunal="TJSP",
+        data_ajuizamento_inicio=inicio,
+        data_ajuizamento_fim=fim,
+        tamanho_pagina=10,
+        paginas=1,
+    )
+    assert isinstance(df, pd.DataFrame)
+
+
+@responses.activate
+@pytest.mark.parametrize("campo", ["data_ajuizamento_inicio", "data_ajuizamento_fim"])
 @pytest.mark.parametrize(
     "valor",
-    ["2023-13-01", "01/01/2023", "2023-1-1", "2023", "abacate"],
+    # ``20240115`` e ``2024-W03-1`` passavam por ``date.fromisoformat`` e iam ao backend como vieram.
+    ["2023-13-01", "2023", "abacate", "", "20240115", "2024-W03-1"],
 )
-def test_data_ajuizamento_formato_invalido(valor):
-    with pytest.raises(ValidationError, match="YYYY-MM-DD"):
-        jus.scraper("datajud").listar_processos(
-            tribunal="TJSP",
-            data_ajuizamento_inicio=valor,
-        )
+def test_data_ajuizamento_ilegivel_levanta_antes_da_requisicao(campo, valor):
+    """Limite ilegível, mesmo informado sozinho, levanta ``ValueError`` com os formatos aceitos.
+
+    É ``ValidationError`` (subclasse de ``ValueError``), como antes; sem
+    ``responses.add``, uma requisição falharia com ``ConnectionError``.
+    """
+    with pytest.raises(ValidationError, match=r"inválida.*DD/MM/AAAA") as excinfo:
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", **{campo: valor})
+    assert isinstance(excinfo.value, ValueError)
+    assert campo in str(excinfo.value)
+    assert len(responses.calls) == 0
 
 
 def test_data_ajuizamento_range_invertido():
-    with pytest.raises(ValidationError, match=r"deve ser <="):
+    with pytest.raises(ValidationError, match=r"'data_ajuizamento_inicio' \(2024-12-31\) é posterior"):
         jus.scraper("datajud").listar_processos(
             tribunal="TJSP",
-            data_ajuizamento_inicio="2024-12-31",
+            data_ajuizamento_inicio="31/12/2024",
             data_ajuizamento_fim="2024-01-01",
         )
 

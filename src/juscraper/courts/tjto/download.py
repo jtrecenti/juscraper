@@ -21,7 +21,6 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     mensagem_de_coleta_parcial,
 )
-from juscraper.utils.params import to_br_date
 
 from .parse import cjsg_parse_manager, ids_dos_documentos
 
@@ -103,11 +102,11 @@ def build_cjsg_payload(
     (page = ``start // RESULTS_PER_PAGE + 1``). The backend only applies
     ``dat_jul_ini``/``dat_jul_fim`` when ``tempo_julgados="pers"`` (the
     "Intervalo personalizado" option in the UI); an empty value silently
-    falls back to "all dates".
+    falls back to "all dates". The dates go as given, in ``DD/MM/AAAA``:
+    the ``BACKEND_DATE_FORMAT`` that ``apply_input_pipeline_search`` leaves
+    them in.
     """
-    dat_ini_br = to_br_date(dat_jul_ini) or ""
-    dat_fim_br = to_br_date(dat_jul_fim) or ""
-    tempo_julgados = "pers" if (dat_ini_br or dat_fim_br) else ""
+    tempo_julgados = "pers" if (dat_jul_ini or dat_jul_fim) else ""
     payload: dict[str, str] = {
         "start": str(start),
         "rows": str(RESULTS_PER_PAGE),
@@ -117,8 +116,8 @@ def build_cjsg_payload(
         "tip_criterio_data": tip_criterio_data,
         "numero_processo": numero_processo,
         "tempo_julgados": tempo_julgados,
-        "dat_jul_ini": dat_ini_br,
-        "dat_jul_fim": dat_fim_br,
+        "dat_jul_ini": dat_jul_ini,
+        "dat_jul_fim": dat_jul_fim,
     }
     if soementa:
         payload["soementa"] = "on"

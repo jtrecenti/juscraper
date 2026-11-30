@@ -7,7 +7,7 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.deprecacao import resolve_deprecated_alias
-from juscraper.utils.params import apply_input_pipeline_search, to_iso_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -232,8 +232,8 @@ class TJROScraper(HTTPScraper):
                 inp.orgao_julgador_colegiado if inp.orgao_julgador_colegiado is not None else ""
             ),
             classe=inp.classe or "",
-            data_julgamento_inicio=to_iso_date(inp.data_julgamento_inicio) or "",
-            data_julgamento_fim=to_iso_date(inp.data_julgamento_fim) or "",
+            data_julgamento_inicio=inp.data_julgamento_inicio or "",
+            data_julgamento_fim=inp.data_julgamento_fim or "",
             instancia=inp.instancia,
             termo_exato=inp.termo_exato,
         )

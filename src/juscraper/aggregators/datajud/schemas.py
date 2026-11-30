@@ -8,12 +8,12 @@ campos bate byte-a-byte com a assinatura publica do metodo.
 """
 from __future__ import annotations
 
-from datetime import date
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import PaginasMixin, TamanhoPagina
+from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO
 
 
@@ -77,6 +77,9 @@ class _InputFiltrosDataJud(BaseModel):
     antes da validacao de tipo (refs #217).
     """
 
+    # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+
     numero_processo: str | list[str] | None = None
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
@@ -104,6 +107,21 @@ class _InputFiltrosDataJud(BaseModel):
     def _normalize_movimentos_codigo(cls, v: Any) -> Any:
         return _coerce_to_int_list(v)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _converter_datas(cls, dados: Any) -> Any:
+        """Lê ``data_ajuizamento_*`` nos formatos de toda a biblioteca e as reescreve em ISO.
+
+        O caminho único da data do usuário (:func:`converter_intervalo_usuario`):
+        ``DD/MM/AAAA``, ``AAAA-MM-DD``, ``date`` etc.; limite ilegível, mesmo
+        sozinho, ou início depois do fim levantam ``ValueError``.
+        """
+        if not isinstance(dados, dict):
+            return dados
+        dados = dict(dados)
+        converter_intervalo_usuario(dados, "data_ajuizamento", cls.BACKEND_DATE_FORMAT)
+        return dados
+
     @model_validator(mode="after")
     def _validar_datas_e_ano_excluem(self) -> Self:
         if self.ano_ajuizamento is not None and (
@@ -114,36 +132,6 @@ class _InputFiltrosDataJud(BaseModel):
                 "'ano_ajuizamento' e 'data_ajuizamento_inicio'/'data_ajuizamento_fim' "
                 "sao mutuamente exclusivos. Use apenas um dos dois."
             )
-        return self
-
-    @model_validator(mode="after")
-    def _validar_formato_datas(self) -> Self:
-        for campo in ("data_ajuizamento_inicio", "data_ajuizamento_fim"):
-            valor = getattr(self, campo)
-            if valor is None:
-                continue
-            try:
-                date.fromisoformat(valor)
-            except ValueError as exc:
-                raise ValueError(
-                    f"'{campo}' deve estar no formato 'YYYY-MM-DD' (ISO 8601). "
-                    f"Recebido: {valor!r}."
-                ) from exc
-        return self
-
-    @model_validator(mode="after")
-    def _validar_range_datas(self) -> Self:
-        if (
-            self.data_ajuizamento_inicio is not None
-            and self.data_ajuizamento_fim is not None
-        ):
-            inicio = date.fromisoformat(self.data_ajuizamento_inicio)
-            fim = date.fromisoformat(self.data_ajuizamento_fim)
-            if inicio > fim:
-                raise ValueError(
-                    f"'data_ajuizamento_inicio' ({self.data_ajuizamento_inicio}) deve "
-                    f"ser <= 'data_ajuizamento_fim' ({self.data_ajuizamento_fim})."
-                )
         return self
 
     @model_validator(mode="after")

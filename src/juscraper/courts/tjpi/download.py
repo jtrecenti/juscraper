@@ -34,9 +34,9 @@ def build_cjsg_params(
 ) -> dict:
     """Build the query-string params dict for the TJPI CJSG search endpoint.
 
-    ``data_min``/``data_max`` are the BFF date filter (ISO ``YYYY-MM-DD``);
-    they are wired by ``TJPIScraper.cjsg`` after going through
-    ``normalize_datas`` + ``to_iso_date``.
+    ``data_min``/``data_max`` are the BFF date filter (ISO ``YYYY-MM-DD``),
+    the ``BACKEND_DATE_FORMAT`` of :class:`InputCJSGTJPI`: ``TJPIScraper.cjsg``
+    passes them as ``apply_input_pipeline_search`` left them.
     """
     params = {"q": pesquisa, "page": str(page)}
     if tipo:

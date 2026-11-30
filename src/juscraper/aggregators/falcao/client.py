@@ -18,7 +18,6 @@ import math
 import shutil
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
-from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -53,10 +52,17 @@ from ...utils.pagination import (
     paginas_unicas,
     recusar_alem_do_teto,
 )
-from ...utils.params import converter_intervalo_usuario, normalize_paginas, normalize_pesquisa, raise_on_extra_kwargs
+from ...utils.params import (
+    converter_intervalo_usuario,
+    ler_data_usuario,
+    normalize_paginas,
+    normalize_pesquisa,
+    raise_on_extra_kwargs,
+)
 from . import _checkpoint
 from .download import (
     DATA_INICIO_PISO,
+    DATA_INICIO_PISO_DATE,
     DEFAULT_HEADERS,
     SEARCH_URL,
     build_pesquisa_params,
@@ -512,8 +518,8 @@ class FalcaoScraper(HTTPScraper):
             # O checkpoint com páginas de uma coleta sem divisão segue sem ela: dividir apagaria essas páginas.
             if not self._coletar(inp, checkpoint.diretorio, checkpoint, dividir=dividir and not checkpoint.gravadas):
                 return
-            pedida = (_data_iso(inp.data_juntada_inicio), _data_iso(inp.data_juntada_fim))
-            inicio, fim = divisao_por_data.fechar_janela(pedida, date.fromisoformat(DATA_INICIO_PISO))
+            pedida = (ler_data_usuario(inp.data_juntada_inicio), ler_data_usuario(inp.data_juntada_fim))
+            inicio, fim = divisao_por_data.fechar_janela(pedida, DATA_INICIO_PISO_DATE)
             # Sem o fim pedido, a página 1 é de outra busca e só serve à janela que a divisão parte, pela
             # contagem; a de um dia é baixada como está, e a página é pedida de novo com o fim.
             reaproveitar = inp.data_juntada_fim is not None or inicio < fim
@@ -623,7 +629,7 @@ class FalcaoScraper(HTTPScraper):
             teto=_MAX_RESULTADOS,
             por_pagina=inp.tamanho_pagina,
             # O mesmo ``dataInicio`` da busca só com o fim: as janelas cobrem o que ela cobre.
-            piso=date.fromisoformat(DATA_INICIO_PISO),
+            piso=DATA_INICIO_PISO_DATE,
             buscar=buscar,
             **leitores_json(RESPOSTA),
             parse=parse,
@@ -878,10 +884,6 @@ def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
     """O DataFrame de pares (página, coleção), com as colunas de :meth:`FalcaoScraper.listar_decisoes_parse`."""
     return tabela([linha for dados, colecao in paginas for linha in parse_documentos(dados, colecao)],
                   COLUNAS_GARANTIDAS)
-
-
-def _data_iso(valor: str | None) -> date | None:
-    return date.fromisoformat(valor) if valor else None
 
 
 def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:

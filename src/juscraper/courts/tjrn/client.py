@@ -8,24 +8,11 @@ import pandas as pd
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
 from juscraper.utils.deprecacao import resolve_deprecated_alias
-from juscraper.utils.params import apply_input_pipeline_search, to_br_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import Decisoes, Grau, InputCJSGTJRN, Jurisdicoes, Sistema
-
-
-def _to_tjrn_date(date_str: str | None) -> str:
-    """Convert BR or ISO dates to TJRN's DD-MM-YYYY format.
-
-    The UI at jurisprudencia.tjrn.jus.br sends ``dt_inicio``/``dt_fim`` as
-    ``DD-MM-YYYY`` (dashes, not slashes); slashes are silently ignored and
-    the backend returns unfiltered results.
-    """
-    if not date_str:
-        return ""
-    br = to_br_date(date_str)
-    return br.replace("/", "-") if br else ""
 
 
 class TJRNScraper(HTTPScraper):
@@ -257,8 +244,8 @@ class TJRNScraper(HTTPScraper):
             id_orgao_julgador=inp.id_orgao_julgador or "",
             id_relator=inp.id_relator or "",
             id_colegiado=inp.id_colegiado or "",
-            dt_inicio=_to_tjrn_date(inp.data_julgamento_inicio),
-            dt_fim=_to_tjrn_date(inp.data_julgamento_fim),
+            dt_inicio=inp.data_julgamento_inicio or "",
+            dt_fim=inp.data_julgamento_fim or "",
             sistema=inp.sistema or "",
             decisoes=inp.decisoes or "",
             jurisdicoes=inp.jurisdicoes or "",

@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import secrets
 import string
+from datetime import date
 from typing import Any
 
 import requests
@@ -64,7 +65,8 @@ _ESPERA_MAXIMA_RETRY = 60
 # tambem preenche o fim com a data de hoje, que mudaria a identidade do
 # checkpoint a cada dia, e avisa a cada chamada. 1900-01-01 e o valor
 # conferido ao vivo.
-DATA_INICIO_PISO = "1900-01-01"
+DATA_INICIO_PISO_DATE = date(1900, 1, 1)  # Em ``date``, o piso da divisão por data.
+DATA_INICIO_PISO = DATA_INICIO_PISO_DATE.isoformat()
 
 # Mapeamento nome-canonico (juscraper) -> parametro do backend. Cada valor e
 # uma lista no schema; a querystring espera CSV.
