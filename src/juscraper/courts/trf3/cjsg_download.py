@@ -545,8 +545,9 @@ def cjsg_download_manager(
             resultados (formulário de busca, manutenção); vale para a primeira
             página e para as seguintes. Da página 2 em diante, também quando a
             página traz o aviso de nenhum resultado e o total lido na primeira
-            é maior que zero. Herda de ``RuntimeError``, o erro levantado
-            antes dela.
+            é maior que zero. Na página 1 de uma busca de várias páginas,
+            também quando ela não traz ``tamanho_pagina`` documentos. Herda
+            de ``RuntimeError``, o erro levantado antes dela.
         RuntimeError: ``sistema_interamericano`` traz o nome do caso e a aba
             não tem o dropdown.
         ValueError: ``orgao_julgador`` corresponde a mais de uma opção do

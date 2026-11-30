@@ -161,7 +161,7 @@ class ConferenciaDePaginas:
             )
         if pagina == 1 and self.resultados_por_pagina is not None and self.n_pags is not None:
             exigir_pagina_cheia(
-                self.n_pags, n_itens, resultados_por_pagina=self.resultados_por_pagina, tribunal=self.tribunal
+                self.n_pags, n_itens, resultados_por_pagina=self.resultados_por_pagina, tribunal=self.tribunal, url=url
             )
         conjunto = frozenset(chaves) - {None, ""}
         if conjunto and (repetida := self._vistas.setdefault(conjunto, pagina)) != pagina:

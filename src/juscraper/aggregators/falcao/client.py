@@ -49,6 +49,7 @@ from ...utils.pagination import (
     Paginas,
     avisar_contagem_no_teto,
     exigir_pagina,
+    exigir_pagina_cheia,
     paginas_no_intervalo,
     paginas_unicas,
     recusar_alem_do_teto,
@@ -677,17 +678,20 @@ class FalcaoScraper(HTTPScraper):
         # O total ou um aviso convertido em erro não pode apagar a resposta recebida.
         _checkpoint.gravar_json(arquivo, dados)
         total, total_paginas = self._total_da_resposta(dados, inp.tamanho_pagina)
-        conferencia = ConferenciaDePaginas(
-            "Falcao",
-            n_pags=total_paginas,
-            n_resultados=total,
-            itens="documentos",
-            resultados_por_pagina=inp.tamanho_pagina,
-        )
+        conferencia = ConferenciaDePaginas("Falcao", n_pags=total_paginas, n_resultados=total, itens="documentos")
         _conhecer_gravadas(conferencia, arquivo.parent, inp.colecao, gravadas)
         if primeira <= total_paginas:
             try:
                 _conferir(conferencia, primeira, dados)
+                # Só a página 1 recebida agora: a do checkpoint foi conferida quando chegou, com o total de então,
+                # e a busca que tinha uma página só pode ter crescido.
+                if primeira == 1:
+                    exigir_pagina_cheia(
+                        total_paginas,
+                        RESPOSTA.n_itens(dados),
+                        resultados_por_pagina=inp.tamanho_pagina,
+                        tribunal="Falcao",
+                    )
             except PaginaInesperadaError:
                 # No checkpoint, o arquivo com a lista ``documentos`` conta como página concluída.
                 arquivo.unlink()

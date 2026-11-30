@@ -245,8 +245,9 @@ def _paginacao(primeira: dict[str, Any], recurso: str, url: str) -> tuple[int, C
 
     Raises:
         PaginaInesperadaError: ``count``, ``size`` ou ``last`` ausente (ou
-            ``size`` 0), ``last`` diferente do total da conta, ou primeira
-            página sem itens com ``count`` positivo.
+            ``size`` 0), ``last`` diferente do total da conta, primeira
+            página sem itens com ``count`` positivo ou, com mais de uma
+            página, sem ``size`` itens.
     """
     tamanho = contagem_json(primeira, "pageInfo", "size")
     ultima = contagem_json(primeira, "pageInfo", "last")
