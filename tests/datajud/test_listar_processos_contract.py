@@ -194,3 +194,24 @@ def test_listar_processos_mostrar_movs_true(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
+
+
+@responses.activate
+def test_listar_processos_mostrar_movs_devolve_as_movimentacoes(mocker):
+    """Com ``mostrar_movs=True``, o ``_source`` vem inteiro e as movimentações chegam ao DataFrame."""
+    mocker.patch("time.sleep")
+    resposta = json.loads(load_sample("datajud", "listar_processos/single_page.json"))
+    movimento = {"codigo": 26, "nome": "Distribuição", "dataHora": "2017-03-02T10:52:26.000Z"}
+    resposta["hits"]["hits"][0]["_source"]["movimentos"] = [movimento]
+    responses.add(
+        responses.POST,
+        f"{BASE}/api_publica_tjsp/_search",
+        json=resposta,
+        match=[json_params_matcher(_payload(numero_processo=CNJ_TJSP_CLEAN, mostrar_movs=True, tamanho_pagina=5000))],
+    )
+
+    df = jus.scraper("datajud").listar_processos(
+        tribunal="TJSP", numero_processo=CNJ_TJSP_FORMATTED, mostrar_movs=True, paginas=1,
+    )
+
+    assert df["movimentos"].tolist() == [[movimento]]

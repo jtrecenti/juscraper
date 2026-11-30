@@ -68,3 +68,42 @@ def test_cada_hit_vira_uma_linha_com_o_source_como_veio():
     df = parse_datajud_api_response(resposta)
 
     assert df.to_dict("records") == [hit["_source"] for hit in resposta["hits"]["hits"]]
+
+
+# Formato do item de ``movimentos`` da API pública do DataJud (código e nome TPU, data e complementos).
+MOVIMENTO = {
+    "codigo": 26,
+    "nome": "Distribuição",
+    "dataHora": "2017-03-02T10:52:26.000Z",
+    "complementosTabelados": [{"codigo": 2, "valor": 1, "nome": "sorteio", "descricao": "tipo_de_distribuicao"}],
+}
+
+
+def _com_movimentos() -> dict:
+    """``single_page.json`` real com as duas chaves de movimentação que o ``_source`` pode trazer."""
+    resposta = _single_page()
+    for hit in resposta["hits"]["hits"]:
+        hit["_source"]["movimentos"] = [MOVIMENTO]
+        hit["_source"]["movimentacoes"] = [MOVIMENTO]
+    return resposta
+
+
+def test_mostrar_movs_mantem_as_movimentacoes():
+    df = parse_datajud_api_response(_com_movimentos(), mostrar_movs=True)
+
+    assert df["movimentos"].tolist() == [[MOVIMENTO]]
+    assert df["movimentacoes"].tolist() == [[MOVIMENTO]]
+
+
+def test_movimentacoes_vem_por_default():
+    assert "movimentos" in parse_datajud_api_response(_com_movimentos()).columns
+
+
+def test_sem_mostrar_movs_tira_as_duas_chaves_de_movimentacao():
+    resposta = _com_movimentos()
+
+    df = parse_datajud_api_response(resposta, mostrar_movs=False)
+
+    source = resposta["hits"]["hits"][0]["_source"]
+    assert df.columns.tolist() == [c for c in source if c not in {"movimentos", "movimentacoes"}]
+    assert source["movimentos"] == [MOVIMENTO]  # o original fica intacto

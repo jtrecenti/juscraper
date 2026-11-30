@@ -62,6 +62,31 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_por_posicao_vira_nome_com_aviso",
         ],
     },
+    "agregadores": {
+        "mutar": ["src/juscraper/aggregators/*"],
+        "testes": [
+            "tests/datajud",
+            "tests/pdpj",
+            "tests/pdpj_sso",
+            "tests/falcao",
+            "tests/jusbr",
+            "tests/comunica_cnj",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            "tests/test_contrato_json_listagem_agregadores.py",
+            "tests/test_contrato_corpo_nao_json.py",
+            "tests/test_contrato_paginas_explicitas.py",
+            "tests/test_contrato_filtros_pina_corpo.py",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+        ],
+        "fora": [
+            # Lê docs/notebooks, que o mutmut não copia para mutants/.
+            "tests/datajud/test_notebook_volume.py",
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_aponta_para_quem_chamou_o_metodo",
+            "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_do_download_aponta_para_quem_chamou_o_metodo",
+            "tests/jusbr/test_failure_contract.py::test_aviso_agregado_aponta_para_quem_chamou",
+        ],
+    },
 }
 
 
