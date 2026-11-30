@@ -34,6 +34,8 @@ if TYPE_CHECKING:
 
 _SEM_INFORMACOES = "Não existem informações disponíveis"
 _ETAPA_DA_BUSCA = "cposg search.do"
+_LINK_DA_LISTAGEM = "a.linkProcesso"
+_INCIDENTE_DO_MODAL = "input#processoSelecionado"
 
 # A página do processo, nos dois graus, traz o cabeçalho ``.unj-entity-header``;
 # a de erro, o formulário e as páginas da pasta digital, não. Uma busca no HTML
@@ -168,11 +170,13 @@ def processos_da_busca(
             processo ausente vira.
 
     Raises:
-        PaginaInesperadaError: A busca respondeu com outra mensagem do eSAJ,
-            com modal ou listagem sem algum código (ver :func:`codigos_dos_links`), ou com uma página que não
-            é a do processo (página de erro com HTTP 200, formulário, página
-            sem ``cdProcesso``, outro processo). Lida ou gravada, daria
-            processo sem partes nem movimentações.
+        PaginaInesperadaError: A busca respondeu com outra mensagem do eSAJ;
+            com a listagem ou o modal sem nenhum processo; com um link sem
+            ``processo.codigo`` (ver :func:`codigos_dos_links`) ou um incidente
+            sem ``value``; ou com uma página que não é a do processo (página
+            de erro com HTTP 200, formulário, página sem ``cdProcesso``, outro
+            processo). Lida ou gravada, daria processo sem partes nem
+            movimentações. Nenhum ``show.do`` sai antes dessas conferências.
         ValueError: Código impróprio para URL e nome de arquivo (ver
             :func:`~juscraper.utils.safe_path_component`).
     """
@@ -200,7 +204,7 @@ def processos_da_busca(
     esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
     if codigos is None and esperada.reconhece(resposta.text):
         return [_processo_aberto_pela_busca(resposta, cnj, tribunal)]
-    if codigos and all(codigos):
+    if codigos:
         # Todos validados antes do primeiro show.do; o código repetido abre uma vez.
         seguros = [safe_path_component(codigo, field="processo.codigo") for codigo in dict.fromkeys(codigos)]
         return [_abrir_pelo_codigo(get, url_cposg, codigo, tribunal) for codigo in seguros]
@@ -209,8 +213,12 @@ def processos_da_busca(
         problema = f'o eSAJ respondeu à busca de {cnj} com "{mensagem.get_text(" ", strip=True)}"'
     elif codigos is None:
         problema = f"a resposta não é {esperada.descricao}: {esperada.motivo}"
+    # Listagem ou modal vazios. O seletor na mensagem evita que a marcação
+    # mudada passe por processo inexistente.
+    elif listagem_de_processos(soup) is not None:
+        problema = f"a busca de {cnj} abriu a listagem sem nenhum processo (nenhum {_LINK_DA_LISTAGEM})"
     else:
-        problema = f"a busca de {cnj} listou processos, mas sem o código de algum deles"
+        problema = f"a busca de {cnj} abriu o modal de incidentes sem nenhum processo (nenhum {_INCIDENTE_DO_MODAL})"
     raise _erro_da_busca(tribunal, problema, resposta.url)
 
 
@@ -222,15 +230,23 @@ def _erro_da_busca(tribunal: str, problema: str, url: str) -> PaginaInesperadaEr
 def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) -> list[str] | None:
     """Códigos da listagem ou do modal de incidentes; ``None`` fora dos dois.
 
-    O incidente sem valor sai ``""``; o link da listagem sem código levanta em
-    :func:`codigos_dos_links`.
+    A listagem ou o modal sem nenhum processo dá lista vazia.
+
+    Raises:
+        PaginaInesperadaError: Link da listagem sem ``processo.codigo`` (ver
+            :func:`codigos_dos_links`) ou incidente do modal sem ``value``.
     """
     if listagem_de_processos(soup) is not None:
-        hrefs = (str(link.get("href") or "") for link in soup.select("a.linkProcesso"))
+        hrefs = (str(link.get("href") or "") for link in soup.select(_LINK_DA_LISTAGEM))
         return codigos_dos_links(hrefs, cnj, tribunal, _ETAPA_DA_BUSCA, url)
-    if soup.select_one("#modalIncidentes") is not None:
-        return [str(entrada.get("value") or "") for entrada in soup.select("input#processoSelecionado")]
-    return None
+    if soup.select_one("#modalIncidentes") is None:
+        return None
+    codigos = [str(entrada.get("value") or "") for entrada in soup.select(_INCIDENTE_DO_MODAL)]
+    if "" in codigos:
+        posicao = codigos.index("") + 1
+        problema = f"a busca de {cnj} listou processos, mas sem o código (value) do {posicao}º incidente do modal"
+        raise _erro_da_busca(tribunal, problema, url)
+    return codigos
 
 
 def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal: str) -> tuple[str, str]:
