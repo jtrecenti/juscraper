@@ -94,6 +94,31 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
         ],
     },
+    "trf": {
+        # TRF1, TRF5 e o cpopg do TJPE herdam do `_trf` (PJe JSF); TRF3 (API JSON e cjsg) e TRF6 (eproc) são próprios.
+        "mutar": [
+            "src/juscraper/courts/_trf/*",
+            "src/juscraper/courts/trf1/*",
+            "src/juscraper/courts/trf3/*",
+            "src/juscraper/courts/trf5/*",
+            "src/juscraper/courts/trf6/*",
+        ],
+        "testes": [
+            "tests/_trf",
+            "tests/trf1",
+            "tests/trf3",
+            "tests/trf5",
+            "tests/trf6",
+            "tests/tjpe/test_cpopg_contract.py",
+        ],
+        "fora": [
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
+            "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+        ],
+    },
 }
 
 
