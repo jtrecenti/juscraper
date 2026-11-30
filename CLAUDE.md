@@ -13,7 +13,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 
 - Em mudança de API ou schema, incluir `tests/schemas/` nos testes afetados, além do `tests/<sigla>/` do tribunal (as regras de um tribunal só ficam em `tests/<sigla>/test_cjsg_schema.py`).
 - Testes importam o pacote instalado, sem alterar `sys.path`.
-- O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outra versão e não é gate.
+- O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate (regras em `CONTRIBUTING.md` > **Gate de tipos**).
 - `# noqa` só para exceção deliberada, com código completo e justificativa. Dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`.
 
 ## Arquitetura
@@ -43,7 +43,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida) | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta** |
 | Raspador novo ou que passa a paginar: casos em `tests/<sigla>/_conferencia.py` | `CONTRIBUTING.md` > **Conferência de cada resposta** (gate de comportamento) |
 | Samples, integração, CI | `CONTRIBUTING.md` > **Tests** |
-| Lint e complexidade | `CONTRIBUTING.md` > **Política de lint e adoção gradual** e **Complexidade de código (lizard + complexipy)** |
+| Lint, tipos e complexidade | `CONTRIBUTING.md` > **Política de lint e adoção gradual** (com **Gate de tipos**) e **Complexidade de código (lizard + complexipy)** |
 
 ## API pública e changelog
 

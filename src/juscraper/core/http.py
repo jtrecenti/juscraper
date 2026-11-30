@@ -29,6 +29,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from typing import Any, ClassVar, TypeAlias, TypeVar
 
+import numpy as np
 import requests
 
 from juscraper import __version__
@@ -164,7 +165,7 @@ class RequestPolicy:
     """
 
     timeout: float | tuple[float, float] | None = None
-    max_retries: int = 3
+    max_retries: int | np.integer = 3
     base_backoff: float = 2.0
     max_backoff: float = 300.0
     max_retry_after: float = 300.0
@@ -338,7 +339,12 @@ class HTTPScraper(BaseScraper):
         return perfis
 
     def _resolve_policy(
-        self, perfil: str | None, max_retries: int | None, base_backoff: float | None, *, expect_json: bool | None,
+        self,
+        perfil: str | None,
+        max_retries: int | np.integer | None,
+        base_backoff: float | None,
+        *,
+        expect_json: bool | None,
     ) -> RequestPolicy:
         """Política efetiva da chamada: perfil (ou default) com os kwargs explícitos por cima."""
         if perfil is None:
@@ -406,7 +412,7 @@ class HTTPScraper(BaseScraper):
         *,
         session: requests.Session | None = None,
         perfil: str | None = None,
-        max_retries: int | None = None,
+        max_retries: int | np.integer | None = None,
         base_backoff: float | None = None,
         expect_json: bool | None = None,
         on_response: Callable[[requests.Response], None] | None = None,

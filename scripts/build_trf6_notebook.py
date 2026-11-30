@@ -12,6 +12,7 @@ on first call (cached afterwards in the global ``huggingface_hub`` cache).
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import nbformat
 from nbconvert.preprocessors import ExecutePreprocessor
@@ -22,17 +23,17 @@ DOCS_NB = REPO_ROOT / "docs" / "notebooks"
 
 def md(source: str) -> nbformat.NotebookNode:
     """Build a markdown notebook cell from ``source`` (outer newlines stripped)."""
-    return nbformat.v4.new_markdown_cell(source.strip("\n"))
+    return cast("nbformat.NotebookNode", nbformat.v4.new_markdown_cell(source.strip("\n")))
 
 
 def code(source: str) -> nbformat.NotebookNode:
     """Build a code notebook cell from ``source`` (outer newlines stripped)."""
-    return nbformat.v4.new_code_cell(source.strip("\n"))
+    return cast("nbformat.NotebookNode", nbformat.v4.new_code_cell(source.strip("\n")))
 
 
 def make_trf6() -> nbformat.NotebookNode:
     """Assemble the TRF6 tutorial notebook (markdown + code cells)."""
-    nb = nbformat.v4.new_notebook()
+    nb: nbformat.NotebookNode = nbformat.v4.new_notebook()
     nb.cells = [
         md(
             """

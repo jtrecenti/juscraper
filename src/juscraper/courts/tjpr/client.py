@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -56,7 +57,7 @@ class TJPRScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         data_publicacao_inicio: str | date | None = None,
@@ -105,7 +106,7 @@ class TJPRScraper(HTTPScraper):
     def _baixar(
         self,
         pesquisa: str | None,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         data_julgamento_inicio: str | date | None,
         data_julgamento_fim: str | date | None,
         data_publicacao_inicio: str | date | None,
@@ -182,7 +183,7 @@ class TJPRScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         data_publicacao_inicio: str | date | None = None,

@@ -55,7 +55,7 @@ class _Coletor(logging.Handler):
 def _objetos(objeto: griffe.Object):
     yield objeto
     for membro in objeto.members.values():
-        if not membro.is_alias:
+        if not isinstance(membro, griffe.Alias):
             yield from _objetos(membro)
 
 
@@ -148,7 +148,7 @@ def _motivo_dos_parametros(objeto: griffe.Object, entradas: list[griffe.Docstrin
 
 def _itens_esperados(objeto: griffe.Object) -> int | None:
     """Itens que o griffe distribui pelos elementos da ``tuple`` devolvida; ``None`` se variádica."""
-    retorno = objeto.returns if objeto.is_function else None
+    retorno = objeto.returns if isinstance(objeto, griffe.Function) else None
     # ``tuple[int]`` tem um elemento só, sem ``elements``; o griffe não o distribui.
     elementos = getattr(retorno, "is_tuple", False) and getattr(getattr(retorno, "slice", None), "elements", None)
     if not elementos:
@@ -174,7 +174,7 @@ def _motivo_dos_retornos(objeto: griffe.Object, retornos: list[griffe.DocstringR
             )
     if any(not retorno.annotation for retorno in retornos):
         return "Returns sem tipo; anotar o retorno da função ou, sem anotação, pôr o tipo entre parênteses"
-    assinatura = objeto.returns if objeto.is_function else None
+    assinatura = objeto.returns if isinstance(objeto, griffe.Function) else None
     if len(retornos) == 1 and assinatura is not None and str(retornos[0].annotation) != str(assinatura):
         return (
             f"Returns com '({retornos[0].annotation}):' em função anotada com '{assinatura}';"

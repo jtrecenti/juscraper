@@ -20,6 +20,7 @@ import shutil
 from collections.abc import Callable, Mapping
 from typing import Any, ClassVar, Literal, overload
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import BaseModel, ValidationError
@@ -331,7 +332,7 @@ class EsajSearchScraper(HTTPScraper):
         input_cls: type[BaseModel],
         dedup_key: str,
         pesquisa: str,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         kwargs: dict,
         pre_normalize: Callable[[dict], None] | None = None,
     ) -> pd.DataFrame | int:
@@ -416,7 +417,7 @@ class EsajSearchScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[True],
         **kwargs: Any,
@@ -426,7 +427,7 @@ class EsajSearchScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[False],
         **kwargs: Any,
@@ -436,7 +437,7 @@ class EsajSearchScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: bool,
         **kwargs: Any,
@@ -446,14 +447,14 @@ class EsajSearchScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame: ...
 
     def cjsg(
         self,
         pesquisa: str,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de segundo grau do tribunal (CJSG).
@@ -568,7 +569,7 @@ class EsajSearchScraper(HTTPScraper):
     def _cjsg_count_only(
         self,
         pesquisa: str,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         **kwargs: Any,
     ) -> int:
         """Probe leve para ``cjsg(count_only=True)`` — refs #92.
@@ -664,7 +665,7 @@ class EsajSearchScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         diretorio: str | None = None,
         **kwargs: Any,
     ) -> str:
