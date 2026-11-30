@@ -12,15 +12,15 @@ def _single_page() -> dict:
     return resposta
 
 
-def test_resposta_none_vira_tabela_vazia_com_a_coluna_garantida():
-    df = parse_datajud_api_response(None)
-
-    assert df.empty
-    assert df.columns.tolist() == ["numeroProcesso"]
-
-
-def test_hits_vazio_vira_tabela_vazia_com_a_coluna_garantida():
-    df = parse_datajud_api_response(json.loads(load_sample("datajud", "listar_processos/no_results.json")))
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        pytest.param(None, id="none"),
+        pytest.param(json.loads(load_sample("datajud", "listar_processos/no_results.json")), id="hits-vazio"),
+    ],
+)
+def test_sem_resultado_vira_tabela_vazia_com_a_coluna_garantida(resposta):
+    df = parse_datajud_api_response(resposta)
 
     assert df.empty
     assert df.columns.tolist() == ["numeroProcesso"]
@@ -33,32 +33,19 @@ def test_hits_ausente_ou_fora_do_formato_levanta(resposta):
 
 
 @pytest.mark.parametrize(
-    ("hit", "mensagem"),
+    ("hit", "erro", "mensagem"),
     [
-        ({"_id": "TJSP_123"}, r"^Hit sem campo '_source': TJSP_123$"),
-        ({}, r"^Hit sem campo '_source': N/A$"),
+        ({"_id": "TJSP_123"}, ValueError, r"^Hit sem campo '_source': TJSP_123$"),
+        ({}, ValueError, r"^Hit sem campo '_source': N/A$"),
+        ({"_id": "TJSP_123", "_source": "texto"}, TypeError, r"^Campo '_source' do hit TJSP_123 deve ser um objeto\.$"),
+        ({"_source": ["lista"]}, TypeError, r"^Campo '_source' do hit N/A deve ser um objeto\.$"),
     ],
 )
-def test_hit_sem_source_levanta_com_o_id(hit, mensagem):
+def test_hit_sem_source_objeto_levanta_com_o_id(hit, erro, mensagem):
     resposta = _single_page()
     resposta["hits"]["hits"].append(hit)
 
-    with pytest.raises(ValueError, match=mensagem):
-        parse_datajud_api_response(resposta)
-
-
-@pytest.mark.parametrize(
-    ("hit", "mensagem"),
-    [
-        ({"_id": "TJSP_123", "_source": "texto"}, r"^Campo '_source' do hit TJSP_123 deve ser um objeto\.$"),
-        ({"_source": ["lista"]}, r"^Campo '_source' do hit N/A deve ser um objeto\.$"),
-    ],
-)
-def test_source_que_nao_e_objeto_levanta_com_o_id(hit, mensagem):
-    resposta = _single_page()
-    resposta["hits"]["hits"].append(hit)
-
-    with pytest.raises(TypeError, match=mensagem):
+    with pytest.raises(erro, match=mensagem):
         parse_datajud_api_response(resposta)
 
 
@@ -88,15 +75,12 @@ def _com_movimentos() -> dict:
     return resposta
 
 
-def test_mostrar_movs_mantem_as_movimentacoes():
-    df = parse_datajud_api_response(_com_movimentos(), mostrar_movs=True)
+@pytest.mark.parametrize("kwargs", [pytest.param({}, id="default"), pytest.param({"mostrar_movs": True}, id="true")])
+def test_mostrar_movs_mantem_as_movimentacoes(kwargs):
+    df = parse_datajud_api_response(_com_movimentos(), **kwargs)
 
     assert df["movimentos"].tolist() == [[MOVIMENTO]]
     assert df["movimentacoes"].tolist() == [[MOVIMENTO]]
-
-
-def test_movimentacoes_vem_por_default():
-    assert "movimentos" in parse_datajud_api_response(_com_movimentos()).columns
 
 
 def test_sem_mostrar_movs_tira_as_duas_chaves_de_movimentacao():

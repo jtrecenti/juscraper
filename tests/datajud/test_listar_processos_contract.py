@@ -23,6 +23,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from tests._helpers import load_sample, url_enviada
+from tests.datajud.test_parse import MOVIMENTO
 from tests.fixtures.capture.datajud import build_payload as _payload
 
 BASE = DatajudScraper.BASE_API_URL
@@ -35,11 +36,12 @@ CNJ_TJSP_FORMATTED = "1000413-22.2017.8.26.0415"
 CNJ_TJSP_CLEAN = "10004132220178260415"
 
 
-def _add_page(alias: str, sample_path: str, **payload_kwargs) -> None:
+def _add_page(alias: str, sample: str | dict, **payload_kwargs) -> None:
+    """Registra a resposta do ``_search``: o caminho de um sample ou o corpo já montado."""
     responses.add(
         responses.POST,
         f"{BASE}/{alias}/_search",
-        body=load_sample("datajud", sample_path),
+        body=load_sample("datajud", sample) if isinstance(sample, str) else json.dumps(sample),
         status=200,
         content_type="application/json",
         match=[
@@ -179,39 +181,15 @@ def test_listar_processos_filtro_tribunal_explicito_size_custom(mocker):
 @responses.activate
 def test_listar_processos_mostrar_movs_true(mocker):
     """``mostrar_movs=True`` flips ``_source`` from ``{excludes: [...]}`` to
-    ``True`` — DataJud-specific behaviour the matcher must catch."""
+    ``True`` — DataJud-specific behaviour the matcher must catch — and the
+    movements reach the DataFrame."""
     mocker.patch("time.sleep")
-    _add_page(
-        "api_publica_tjsp",
-        "listar_processos/single_page.json",
-        mostrar_movs=True,
-        tamanho_pagina=5000,
-    )
+    resposta = json.loads(load_sample("datajud", "listar_processos/single_page.json"))
+    resposta["hits"]["hits"][0]["_source"]["movimentos"] = [MOVIMENTO]
+    _add_page("api_publica_tjsp", resposta, mostrar_movs=True, tamanho_pagina=5000)
 
     df = jus.scraper("datajud").listar_processos(
         tribunal="TJSP", paginas=range(1, 2), mostrar_movs=True
     )
 
-    assert isinstance(df, pd.DataFrame)
-    assert len(df) == 1
-
-
-@responses.activate
-def test_listar_processos_mostrar_movs_devolve_as_movimentacoes(mocker):
-    """Com ``mostrar_movs=True``, o ``_source`` vem inteiro e as movimentações chegam ao DataFrame."""
-    mocker.patch("time.sleep")
-    resposta = json.loads(load_sample("datajud", "listar_processos/single_page.json"))
-    movimento = {"codigo": 26, "nome": "Distribuição", "dataHora": "2017-03-02T10:52:26.000Z"}
-    resposta["hits"]["hits"][0]["_source"]["movimentos"] = [movimento]
-    responses.add(
-        responses.POST,
-        f"{BASE}/api_publica_tjsp/_search",
-        json=resposta,
-        match=[json_params_matcher(_payload(numero_processo=CNJ_TJSP_CLEAN, mostrar_movs=True, tamanho_pagina=5000))],
-    )
-
-    df = jus.scraper("datajud").listar_processos(
-        tribunal="TJSP", numero_processo=CNJ_TJSP_FORMATTED, mostrar_movs=True, paginas=1,
-    )
-
-    assert df["movimentos"].tolist() == [[movimento]]
+    assert df["movimentos"].tolist() == [[MOVIMENTO]]

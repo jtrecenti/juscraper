@@ -30,11 +30,15 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
 
 # Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
 # decoder do PyJWT em ``PdpjScraper.auth``. Nao bate com nenhuma chave real --
 # os testes mockam a rede e nunca enviam ele para fora.
+#: Processo dos samples, como a API o pesquisa e como ela o formata.
+CNJ = "10029886420194014100"
+NUMERO_PROCESSO = "1002988-64.2019.4.01.4100"
+
 FAKE_TOKEN = (
     "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
     "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
@@ -231,10 +235,10 @@ def test_pesquisa_single_page():
         status=200,
         content_type="application/json",
         # Querystring exata: o filtro e o tamanho da página, sem ``paginas`` nem nome interno.
-        match=[query_param_matcher({"numeroProcesso": "10029886420194014100", "maxElementsSize": "100"})],
+        match=[query_param_matcher({"numeroProcesso": CNJ, "maxElementsSize": "100"})],
     )
-    df = _mk_scraper().pesquisa(numero_processo="10029886420194014100", paginas=1)
-    assert df["numero_processo"].tolist() == ["1002988-64.2019.4.01.4100"]
+    df = _mk_scraper().pesquisa(numero_processo=CNJ, paginas=1)
+    assert df["numero_processo"].tolist() == [NUMERO_PROCESSO]
 
 
 @responses.activate
@@ -301,9 +305,9 @@ def test_range_com_passo_para_na_ultima_pedida_e_guarda_so_as_pedidas():
     assert len(responses.calls) == 7
     assert len(df) == 3 * len(pagina["content"])
     # Cada página leva o cursor da anterior como CSV ``timestamp,id``; a primeira vai sem cursor.
-    cursores = [parse_qs(urlparse(str(call.request.url)).query).get("searchAfter") for call in responses.calls]
+    cursores = [params_enviados(call.request).get("searchAfter") for call in responses.calls]
     timestamp, id_processo = pagina["searchAfter"]
-    assert cursores == [None, *([f"{timestamp},{id_processo}-{n}"] for n in range(6))]
+    assert cursores == [None, *(f"{timestamp},{id_processo}-{n}" for n in range(6))]
 
 
 @pytest.mark.parametrize("paginas", [True, [True], [1, True]])
@@ -322,7 +326,7 @@ def test_pesquisa_kwarg_desconhecido_raises_typeerror():
 @pytest.mark.parametrize("metodo", ["pesquisa", "contar"])
 def test_kwarg_com_erro_de_digitacao_sugere_o_nome_certo(metodo):
     with pytest.raises(TypeError, match=r"'numero_processso' \(você quis dizer 'numero_processo'\?\)"):
-        getattr(_mk_scraper(), metodo)(numero_processso="10029886420194014100")
+        getattr(_mk_scraper(), metodo)(numero_processso=CNJ)
 
 
 @responses.activate
@@ -333,9 +337,9 @@ def test_contar_returns_int():
         body="42",
         status=200,
         content_type="application/json",
-        match=[query_param_matcher({"numeroProcesso": "10029886420194014100"})],
+        match=[query_param_matcher({"numeroProcesso": CNJ})],
     )
-    total = _mk_scraper().contar(numero_processo="10029886420194014100")
+    total = _mk_scraper().contar(numero_processo=CNJ)
     assert total == 42
 
 
@@ -436,10 +440,6 @@ def test_auth_que_falha_mantem_o_token_anterior(recusado):
 # ---------------------------------------------------------------------
 # parse module: testes granulares (sem rede)
 # ---------------------------------------------------------------------
-
-CNJ = "10029886420194014100"
-NUMERO_PROCESSO = "1002988-64.2019.4.01.4100"
-
 
 def test_build_processo_row_extrai_top_level_e_mantem_detalhes_completos():
     sample = json.loads(load_sample("pdpj", "cpopg/processo_encontrado.json"))[0]

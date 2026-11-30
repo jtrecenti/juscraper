@@ -9,6 +9,7 @@ ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
 import importlib
 import sys
 import threading
+from pathlib import Path
 
 VERSAO_MUTMUT = "3.9.0"
 
@@ -79,8 +80,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_conferencia_de_paginas_comportamento.py",
         ],
         "fora": [
-            # Lê docs/notebooks, que o mutmut não copia para mutants/.
-            "tests/datajud/test_notebook_volume.py",
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_aponta_para_quem_chamou_o_metodo",
             "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_do_download_aponta_para_quem_chamou_o_metodo",
@@ -101,6 +100,8 @@ def main() -> None:
 
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = area["mutar"]
+    # Há testes que leem docs/ (notebooks, _quarto.yml); o mutmut só copia tests/ e os arquivos de projeto.
+    configuracao.also_copy.append(Path("docs"))
     configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
     configuracao.pytest_add_cli_args_test_selection = [
         *area["testes"],
