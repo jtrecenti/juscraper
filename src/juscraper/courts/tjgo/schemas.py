@@ -53,7 +53,7 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin):
 
     A API publica do TJGO aceita datas em ISO (``YYYY-MM-DD``); o client
     converte para o formato BR (``DD/MM/YYYY``) esperado pelo Projudi via
-    ``_br_date`` antes do POST.
+    ``to_br_date`` antes do POST.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

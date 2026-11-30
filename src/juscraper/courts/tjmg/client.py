@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.deprecacao import resolve_deprecated_alias
-from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
+from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, to_br_date
 
 from .cposg_download import PERFIL_CPOSG
 from .cposg_download import cposg_download as _cposg_download
@@ -129,10 +129,10 @@ class TJMGScraper(HTTPScraper):
             paginas=inp.paginas_normalizadas,
             pesquisar_por=inp.pesquisar_por,
             order_by=str(inp.order_by),
-            data_julgamento_inicial=_br_date(inp.data_julgamento_inicio),
-            data_julgamento_final=_br_date(inp.data_julgamento_fim),
-            data_publicacao_inicial=_br_date(inp.data_publicacao_inicio),
-            data_publicacao_final=_br_date(inp.data_publicacao_fim),
+            data_julgamento_inicial=to_br_date(inp.data_julgamento_inicio) or "",
+            data_julgamento_final=to_br_date(inp.data_julgamento_fim) or "",
+            data_publicacao_inicial=to_br_date(inp.data_publicacao_inicio) or "",
+            data_publicacao_final=to_br_date(inp.data_publicacao_fim) or "",
             linhas_por_pagina=inp.tamanho_pagina,
             sleep_time=self.sleep_time,
             request_fn=self._request_with_retry,
@@ -367,17 +367,3 @@ class TJMGScraper(HTTPScraper):
             :class:`InputCPOSGTJMG` / :class:`OutputCPOSGTJMG`.
         """
         return self.cposg_parse(self._download_cposg(id_cnj, kwargs))
-
-
-def _br_date(value: object) -> str:
-    if value is None:
-        return ""
-    if hasattr(value, "strftime"):
-        formatted: str = value.strftime("%d/%m/%Y")
-        return formatted
-    text = str(value).strip()
-    if not text:
-        return ""
-    if len(text) == 10 and text[4] == "-" and text[7] == "-":
-        return f"{text[8:10]}/{text[5:7]}/{text[0:4]}"
-    return text

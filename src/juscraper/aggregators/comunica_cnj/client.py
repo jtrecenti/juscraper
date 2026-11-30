@@ -31,7 +31,7 @@ from ...utils.pagination import (
     exigir_pagina,
     menor_pagina,
 )
-from ...utils.params import coerce_brazilian_date, normalize_paginas, raise_on_extra_kwargs, validate_intervalo_datas
+from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import RESPOSTA, ler_resposta, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ
@@ -187,10 +187,9 @@ class ComunicaCNJScraper(HTTPScraper):
         _exigir_pesquisa_ou_numero(pesquisa, kwargs.get("numero_processo"))
         # Aceita ``DD/MM/YYYY`` na entrada por conveniencia, mas a API
         # espera o ``BACKEND_DATE_FORMAT`` do schema (ISO ``YYYY-MM-DD``).
-        formato = InputListarComunicacoesComunicaCNJ.BACKEND_DATE_FORMAT
-        for nome in ("data_disponibilizacao_inicio", "data_disponibilizacao_fim"):
-            if kwargs.get(nome) is not None:
-                kwargs[nome] = coerce_brazilian_date(kwargs[nome], formato)
+        converter_intervalo_usuario(
+            kwargs, "data_disponibilizacao", InputListarComunicacoesComunicaCNJ.BACKEND_DATE_FORMAT
+        )
 
         try:
             inp = InputListarComunicacoesComunicaCNJ(
@@ -205,15 +204,6 @@ class ComunicaCNJScraper(HTTPScraper):
                 schema_cls=InputListarComunicacoesComunicaCNJ,
             )
             raise
-
-        validate_intervalo_datas(
-            inp.data_disponibilizacao_inicio,
-            inp.data_disponibilizacao_fim,
-            rotulo="data_disponibilizacao",
-            max_dias=None,
-            origem="O ComunicaCNJ",
-            formato=formato,
-        )
 
         if inp.paginas_normalizadas is None and inp.auto_chunk:
             return _comunicacoes(baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp)))

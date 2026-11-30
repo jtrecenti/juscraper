@@ -299,6 +299,18 @@ def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
     return lida.strftime(backend_format) if lida else value
 
 
+def _ler_limite(valor: object, formato: str, nome: str) -> datetime | None:
+    """O limite ``nome`` lido em ``formato``; ``None`` quando não informado."""
+    if valor is None:
+        return None
+    # TypeError tambem cai aqui: coerce_brazilian_date devolve intacto o tipo
+    # nao suportado (ex.: int), e o strptime levanta TypeError.
+    try:
+        return datetime.strptime(cast(str, valor), formato)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"'{nome}' inválida: {valor!r}. Formato esperado: {formato}.") from exc
+
+
 def validate_intervalo_datas(
     data_inicio: object,
     data_fim: object,
@@ -320,8 +332,8 @@ def validate_intervalo_datas(
 
     Args:
         data_inicio: Start date as a string (``DD/MM/YYYY`` by default) or
-            ``None``. ``None`` skips validation — single-bound searches are
-            left to the server.
+            ``None``. Um limite informado sozinho tem o formato conferido; a
+            ordem e a janela só valem com os dois.
         data_fim: End date as a string or ``None``.
         max_dias: Maximum allowed interval in days (default: 366 to admit a
             full calendar year even across a leap day). ``None`` disables the
@@ -338,28 +350,14 @@ def validate_intervalo_datas(
             ``"O TJRS"``). Appears as ``"{origem} aceita no máximo N dias..."``.
 
     Raises:
-        ValueError: If either string does not match ``formato``, if
+        ValueError: If a bound given (even alone) does not match ``formato``, if
             ``data_inicio > data_fim``, or if the interval exceeds
             ``max_dias``.
     """
-    if data_inicio is None or data_fim is None:
+    dt_inicio = _ler_limite(data_inicio, formato, f"{rotulo}_inicio")
+    dt_fim = _ler_limite(data_fim, formato, f"{rotulo}_fim")
+    if dt_inicio is None or dt_fim is None:
         return
-
-    # TypeError tambem cai aqui: coerce_brazilian_date faz passthrough de
-    # tipos nao-suportados (ex.: int) e o strptime levanta TypeError em vez
-    # de ValueError. Mensagem amigavel unica vale para ambos.
-    try:
-        dt_inicio = datetime.strptime(cast(str, data_inicio), formato)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(
-            f"'{rotulo}_inicio' inválida: {data_inicio!r}. Formato esperado: {formato}."
-        ) from exc
-    try:
-        dt_fim = datetime.strptime(cast(str, data_fim), formato)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(
-            f"'{rotulo}_fim' inválida: {data_fim!r}. Formato esperado: {formato}."
-        ) from exc
 
     if dt_inicio > dt_fim:
         raise ValueError(
@@ -385,6 +383,23 @@ def validate_intervalo_datas(
             f"{data_fim}). Divida a consulta em janelas menores ou mantenha "
             "auto_chunk=True (default) para dividir automaticamente."
         )
+
+
+def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> None:
+    """Converte ``{rotulo}_inicio``/``_fim`` de ``datas`` para ``formato`` e confere cada limite informado.
+
+    O caminho único da data do usuário: :func:`coerce_brazilian_date` e
+    :func:`validate_intervalo_datas`, sem teto de janela. Muta ``datas``;
+    chave ausente continua ausente e o limite aberto não é completado.
+
+    Raises:
+        ValueError: Limite ilegível, mesmo sozinho, ou início depois do fim.
+    """
+    inicio, fim = f"{rotulo}_inicio", f"{rotulo}_fim"
+    for chave in (inicio, fim):
+        if datas.get(chave) is not None:
+            datas[chave] = coerce_brazilian_date(datas[chave], formato)
+    validate_intervalo_datas(datas.get(inicio), datas.get(fim), max_dias=None, formato=formato, rotulo=rotulo)
 
 
 # Data-zero pragmática para o judiciário brasileiro digital: anterior à
@@ -757,13 +772,14 @@ def apply_input_pipeline_search(
     5. :func:`pop_normalize_aliases` — strip from ``kwargs`` everything already
        consumed (search aliases, date aliases, canonical date keys), so the
        same value isn't propagated twice into the schema.
-    6. **Coerce date inputs** via :func:`coerce_brazilian_date` (refs #173).
-       The four canonical dates are coerced into the backend's expected format
-       (``BACKEND_DATE_FORMAT``) before validation. Accepts ``DD/MM/AAAA``,
-       ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, :class:`datetime.date`
-       and :class:`datetime.datetime`.
-    7. :func:`validate_intervalo_datas` for julgamento *and* publicação. Format
-       and ``inicio <= fim`` are always validated; the cap only with ``max_dias``/``max_anos``.
+    6. **Coerce date inputs** via :func:`converter_intervalo_usuario` (refs #173).
+       The dates of each pair the schema declares are coerced into the backend's format
+       (``BACKEND_DATE_FORMAT``) and each bound given is checked, before the
+       open-ended fill. Accepts ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+       ``AAAA/MM/DD``, :class:`datetime.date` and :class:`datetime.datetime`.
+    7. :func:`validate_intervalo_datas` for julgamento *and* publicação, when the
+       schema declares the pair. Format and ``inicio <= fim`` are always
+       validated; the cap only with ``max_dias``/``max_anos``.
     8. ``schema_cls(pesquisa, paginas, **datas, **canonical_filters, **kwargs)``
        — pydantic validation with ``extra="forbid"``.
     9. :func:`raise_on_extra_kwargs` translates ``extra_forbidden`` errors into
@@ -878,44 +894,26 @@ def apply_input_pipeline_search(
 
     origem_resolvida = origem_mensagem if origem_mensagem is not None else "O backend"
     date_format = getattr(schema_cls, "BACKEND_DATE_FORMAT", "%d/%m/%Y")
-    for key in DATE_CANONICAL:
-        datas[key] = coerce_brazilian_date(datas[key], date_format)
-
-    # Auto-fill datas parciais antes da validação. Idempotente: para
-    # tribunais que passam por ``run_auto_chunk`` (família eSAJ + TJSP cjpg),
-    # o auto-chunk já preencheu antes do sniff e este é noop. Para os
-    # demais (TJES cjpg, TJTO cjpg, vários cjsg), este é o único ponto
-    # de auto-fill — e cobre ``data_publicacao``, que o auto-chunk não
-    # sniffa.
-    #
-    # Só dispara para schemas que declaram os campos correspondentes:
-    # schemas sem ``DataJulgamentoMixin`` (ou ``DataPublicacaoMixin``)
-    # rejeitarão a chave como ``extra_forbidden`` adiante; emitir warning
-    # antes desse erro seria ruído. Pre-checagem via ``model_fields``.
+    # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
+    # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
+    # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto
+    # e confere a janela. O preenchimento é idempotente: na família eSAJ e no cjpg do TJSP,
+    # ``run_auto_chunk`` já completou o par de julgamento antes.
     schema_field_names = set(schema_cls.model_fields.keys())
-    if {"data_julgamento_inicio", "data_julgamento_fim"}.issubset(schema_field_names):
-        fill_open_ended_dates(datas, formato=date_format, rotulo="data_julgamento")
-    if {"data_publicacao_inicio", "data_publicacao_fim"}.issubset(schema_field_names):
-        fill_open_ended_dates(datas, formato=date_format, rotulo="data_publicacao")
-
-    validate_intervalo_datas(
-        datas["data_julgamento_inicio"],
-        datas["data_julgamento_fim"],
-        rotulo="data_julgamento",
-        max_dias=max_dias,
-        max_anos=max_anos,
-        origem=origem_resolvida,
-        formato=date_format,
-    )
-    validate_intervalo_datas(
-        datas["data_publicacao_inicio"],
-        datas["data_publicacao_fim"],
-        rotulo="data_publicacao",
-        max_dias=max_dias,
-        max_anos=max_anos,
-        origem=origem_resolvida,
-        formato=date_format,
-    )
+    for rotulo in ("data_julgamento", "data_publicacao"):
+        if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
+            continue
+        converter_intervalo_usuario(datas, rotulo, date_format)
+        fill_open_ended_dates(datas, formato=date_format, rotulo=rotulo)
+        validate_intervalo_datas(
+            datas[f"{rotulo}_inicio"],
+            datas[f"{rotulo}_fim"],
+            rotulo=rotulo,
+            max_dias=max_dias,
+            max_anos=max_anos,
+            origem=origem_resolvida,
+            formato=date_format,
+        )
 
     schema_sources = (
         {"pesquisa": pesquisa, "paginas": paginas_norm},
@@ -929,6 +927,7 @@ def apply_input_pipeline_search(
 __all__ = [
     "DATE_ALIASES", "DATE_ALIAS_TO_CANONICAL", "DATE_CANONICAL", "OPEN_ENDED_DATE_FLOOR",
     "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
+    "converter_intervalo_usuario",
     "fill_open_ended_dates", "iter_date_windows", "normalize_datas", "normalize_paginas", "normalize_pesquisa",
     "pop_deprecated_alias", "pop_normalize_aliases", "raise_on_extra_kwargs", "resolve_deprecated_alias",
     "run_chunked_search", "to_br_date", "to_iso_date", "validate_intervalo_datas", "warn_unsupported",
