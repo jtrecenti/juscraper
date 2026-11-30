@@ -896,9 +896,9 @@ instead of returning a partial result as if it were complete: the eSAJ
 auto-chunk, TJSP and TJMS `cjpg`, the paginated `cjsg` and `cjpg` of the
 other courts (see **Pagination**), ComunicaCNJ `listar_comunicacoes`, PDPJ
 `pesquisa` and DataJud `listar_processos`.
-`erro.resultado` has what was collected, always as a DataFrame in the same
-format as the full parsed return (also when a `*_download` method, which
-returns raw pages, raises it), and `erro.falhas` the failed units with their exceptions (see the
+`erro.resultado` has what was collected, always as a DataFrame of the parsed
+pages, rows or windows (also when a `*_download` method, which returns raw
+pages, raises it), and `erro.falhas` the failed units with their exceptions (see the
 `cjpg` example in the migration guide above).
 
 ## Rate limiting and retry behaviour

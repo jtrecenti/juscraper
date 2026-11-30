@@ -265,11 +265,12 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     tem um item ``(None, None, excecao)``; as páginas que faltam estão na
     mensagem.
 
-    Em todos esses casos, ``resultado`` é um ``DataFrame``, no formato do
-    retorno do método que lê as páginas (``cjsg``, ``cjpg``), também quando
-    o erro sobe de um ``*_download``, que no retorno completo devolve as
-    páginas brutas. Quem levanta o erro lê antes o que foi baixado (no laço
-    comum, pelo ``ler_parcial``).
+    Em todos esses casos, ``resultado`` é um ``DataFrame``: o parse do que
+    foi baixado, também quando o erro sobe de um ``*_download``, que no
+    retorno completo devolve as páginas brutas. Quem levanta o erro lê antes
+    as páginas (no laço comum, pelo ``ler_parcial``). O filtro que o
+    ``cjsg`` aplica depois do parse, como o de ``data_julgamento`` do TJPB,
+    só vale no parcial do ``cjsg``.
 
     O ``__cause__`` é a exceção da primeira falha.
     """

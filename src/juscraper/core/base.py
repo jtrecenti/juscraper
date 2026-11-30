@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from numbers import Integral
 from pathlib import Path
-from typing import Any, ClassVar, ParamSpec, TypeVar, cast, overload
+from typing import Any, ClassVar, ParamSpec, TypeVar, cast
 
 import pandas as pd
 from pydantic import BaseModel
@@ -78,14 +78,6 @@ _R = TypeVar("_R")
 _MARCA_SAIDA_NORMALIZADA = "_normaliza_saida"
 
 
-@overload
-def _normalizar_saida(resultado: pd.DataFrame) -> pd.DataFrame: ...
-
-
-@overload
-def _normalizar_saida(resultado: object) -> object: ...
-
-
 def _normalizar_saida(resultado: object) -> object:
     if isinstance(resultado, pd.DataFrame):
         return _texto_ausente_como_none(resultado)
@@ -123,8 +115,9 @@ def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
         try:
             return cast("_R", _normalizar_saida(metodo(*args, **kwargs)))
         except ColetaParcialError as erro:
-            # O parcial que sobe no erro sai no mesmo formato do retorno completo.
-            erro.resultado = _normalizar_saida(erro.resultado)
+            # O parcial que sobe no erro é sempre DataFrame (também no ``*_download``),
+            # e sai normalizado como o retorno tabular.
+            erro.resultado = _texto_ausente_como_none(erro.resultado)
             raise
         finally:
             if token is not None:
