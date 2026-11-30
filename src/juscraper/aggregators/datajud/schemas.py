@@ -109,7 +109,7 @@ class _InputFiltrosDataJud(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _converter_datas(cls, dados: Any) -> Any:
+    def _converter_datas(cls, dados: object) -> object:
         """Lê ``data_ajuizamento_*`` nos formatos de toda a biblioteca e as reescreve em ISO.
 
         O caminho único da data do usuário (:func:`converter_intervalo_usuario`):
