@@ -434,8 +434,11 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
 
 def get_cpopg_download_links(request: requests.Response) -> list[str]:
     """Return the download links for the listed processes."""
-    text = request.text
-    bsoup = BeautifulSoup(text, 'html.parser')
+    return links_da_busca(BeautifulSoup(request.text, 'html.parser'))
+
+
+def links_da_busca(bsoup: BeautifulSoup) -> list[str]:
+    """Links de ``show.do`` da busca do cpopg já parseada: os da listagem ou o do processo aberto."""
     lista = listagem_de_processos(bsoup)
     links: list[str] = []
     if lista is None:
