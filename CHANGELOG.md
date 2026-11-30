@@ -7,6 +7,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
 As mudanças incompatíveis declaradas estão marcadas com **BREAKING**, com a migração na própria entrada e, para as maiores, no [guia de migração](https://jtrecenti.github.io/juscraper/api-conventions.html#migration-guide). Além delas, muitas correções desta versão trocam uma falha silenciosa (linha sumida, coluna vazia, resultado parcial que parecia completo) por linha de falha, aviso ou erro, o que pode exigir rever o código que chama o raspador: o vocabulário de `motivo_falha`, os métodos que o usam e o `ColetaParcialError` estão em [Per-row failures](https://jtrecenti.github.io/juscraper/api-conventions.html#per-row-failures). Dentro de cada categoria, as entradas estão agrupadas por família de raspadores.
 
 ### Added
@@ -884,7 +886,8 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 - First release of `juscraper`!
 
-[Unreleased]: https://github.com/jtrecenti/juscraper/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jtrecenti/juscraper/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jtrecenti/juscraper/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jtrecenti/juscraper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jtrecenti/juscraper/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jtrecenti/juscraper/compare/v0.2.1...v0.3.0
