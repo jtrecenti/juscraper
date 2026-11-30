@@ -135,7 +135,7 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
         try:
             resultado["credencial"] = _obter_credencial(timeout, navegador, sessao)
         # Tudo, inclusive ``SystemExit``: o erro e levantado de novo na thread do chamador.
-        except BaseException as exc:  # pylint: disable=broad-except  # noqa: BLE001
+        except BaseException as exc:  # noqa: BLE001
             resultado["erro"] = exc
 
     worker = threading.Thread(target=trabalhar, name="juscraper-govbr", daemon=True)
@@ -259,13 +259,9 @@ def _encerrar(processo: subprocess.Popen[bytes]) -> None:
 def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogin) -> CredencialPdpj:
     # Import tardio: o Playwright e dependencia opcional, do extra ``govbr``.
     try:
-        from playwright.sync_api import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
-            Error as ErroPlaywright,
-        )
-        from playwright.sync_api import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
-            TimeoutError as TimeoutPlaywright,
-        )
-        from playwright.sync_api import sync_playwright  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+        from playwright.sync_api import Error as ErroPlaywright  # noqa: PLC0415
+        from playwright.sync_api import TimeoutError as TimeoutPlaywright  # noqa: PLC0415
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415
     except ImportError as exc:
         raise ImportError(
             "O login pelo gov.br precisa do Playwright. Instale com "
@@ -449,7 +445,7 @@ def _conferir_janela(page: Page, cancelar: threading.Event | None) -> None:
 def _aguardar(page: Page) -> None:
     try:
         page.wait_for_timeout(500)
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         if page.is_closed():
             raise RuntimeError(_JANELA_FECHADA) from exc
         raise

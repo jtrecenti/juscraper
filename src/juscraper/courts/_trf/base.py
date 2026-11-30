@@ -9,7 +9,6 @@ diverges, the classe form-field shape). Mirrors ``courts/_esaj/base.py``:
 * the only per-tribunal divergences are class attributes / one hook, never
   ``if tribunal == ...`` in shared code.
 """
-# pylint: disable=protected-access
 from __future__ import annotations
 
 import logging

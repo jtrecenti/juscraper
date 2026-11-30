@@ -16,9 +16,10 @@ resposta na sessão: se o TJPE deixar de aceitar o que o raspador manda, este
 script quebra antes. Quando o WAF desafia, o raspador obtém o cookie pelo
 Playwright e repete a requisição, e o arquivo guarda só a resposta repetida,
 com os bytes como vieram. O desafio em si (``waf_challenge.html``) vem de um
-cliente de linha de comando, que o WAF desafia sempre (conferido em
-26/11/2026); as chaves ``key``, ``iv`` e ``context`` mudam a cada resposta e
-não identificam ninguém. ``detail_paginated.html`` e ``movs_page_2.html`` são
+cliente de linha de comando, que o WAF costuma desafiar; quando ele deixa
+passar, o script mantém o sample gravado (ver :func:`capturar_desafio`). As
+chaves ``key``, ``iv`` e ``context`` mudam a cada resposta e não identificam
+ninguém. ``detail_paginated.html`` e ``movs_page_2.html`` são
 o detalhe com o paginador das movimentações e a página 2 dele, da mesma
 consulta. Nada é gravado antes de todas as respostas serem conferidas.
 """
@@ -32,9 +33,11 @@ from juscraper.core.waf import eh_desafio_waf
 from juscraper.courts._trf.download import (
     DETAIL_PATH,
     DOCUMENTOS,
+    FORMULARIO,
     LISTVIEW_PATH,
     MOVIMENTACOES,
     MovsPagination,
+    conferir,
     extract_documento_urls,
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
@@ -70,24 +73,38 @@ CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 16), (DOCUMENTOS, 4))
 # para passar pela máscara do formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020998170001"
 
-# Cliente sem cara de navegador que pede HTML: o WAF desafia toda vez. Só estes
-# dois cabeçalhos; com os padrões do ``requests`` (``Accept-Encoding``,
-# ``Connection``) o WAF deixa passar.
+# Cliente sem cara de navegador que pede HTML: o WAF costuma desafiar, mas nem
+# sempre (HTTP 200 em 26/11 e 30/11/2026). Só estes dois cabeçalhos; com os
+# padrões do ``requests`` (``Accept-Encoding``, ``Connection``) o WAF deixa
+# passar.
 HEADERS_DESAFIO = {"User-Agent": "curl/8.7.1", "Accept": "text/html"}
 
 
-def capturar_desafio() -> bytes:
-    """A página de desafio do WAF do TJPE."""
+def capturar_desafio() -> dict[str, bytes]:
+    """``waf_challenge.html``, a página de desafio do WAF do TJPE; vazio quando o WAF deixa passar.
+
+    Se o WAF responder o formulário com HTTP 200, avisa e não devolve nada: o
+    ``waf_challenge.html`` gravado fica como está.
+
+    Raises:
+        PaginaInesperadaError: HTTP 200 com outra página que não o formulário.
+        RuntimeError: Qualquer outro status, ou HTTP 202 sem o desafio.
+    """
     url = TJPEConsultaPublicaScraper.BASE_URL + LISTVIEW_PATH
     session = requests.Session()
     session.headers.clear()
     session.headers.update(HEADERS_DESAFIO)
     resp = session.get(url, timeout=30)
-    if not eh_desafio_waf(resp) or resp.status_code != 202:
-        raise RuntimeError(
-            f"[tjpe] esperava o desafio do WAF (HTTP 202) em {url}, veio HTTP {resp.status_code}"
+    if resp.status_code == 202 and eh_desafio_waf(resp):
+        return {"waf_challenge.html": resp.content}
+    if resp.status_code == 200:
+        conferir(resp.text, FORMULARIO, TJPEConsultaPublicaScraper.TRIBUNAL_NAME, url=resp.url)
+        logger.warning(
+            "[tjpe] o WAF não desafiou o cliente de linha de comando (HTTP 200, formulário); "
+            "waf_challenge.html fica como está"
         )
-    return resp.content
+        return {}
+    raise RuntimeError(f"[tjpe] esperava o desafio do WAF (HTTP 202) em {url}, veio HTTP {resp.status_code} sem ele")
 
 
 def capturar_consulta(scraper: TJPEConsultaPublicaScraper) -> tuple[dict[str, bytes], MovsPagination, dict[str, str]]:
@@ -132,7 +149,7 @@ def main() -> None:
     arquivos, paginador, busca = capturar_consulta(scraper)
     detail_normal = arquivos["detail_normal.html"].decode("latin-1")
     arquivos |= capturar_paginas_de_erro(scraper, busca, detail_normal, paginador, eh_desafio_waf)
-    arquivos["waf_challenge.html"] = desafio
+    arquivos |= desafio
     dest = samples_dir_for("tjpe", "cpopg")
     for nome, conteudo in arquivos.items():
         dump(dest / nome, conteudo)

@@ -101,6 +101,10 @@ samples `cposg/resultado_*.html` e `cposg/partes_*.html`; as particularidades
 consulta pública do PJe de 1º grau. Precisa do extra `waf` (`uv sync --extra
 dev --extra waf` e `uv run playwright install chromium`): quando o AWS WAF
 desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
+Às vezes o WAF não desafia nem o cliente de linha de comando e responde o
+formulário com HTTP 200: o script avisa (`logger.warning`), mantém o
+`waf_challenge.html` já gravado e grava os demais samples. Outro status (403,
+5xx) ou uma página que não é desafio nem formulário interrompe a captura.
 
 | Arquivo | Conteúdo |
 |---|---|
