@@ -35,7 +35,7 @@ jobs:
           # ganhou depois. Em push para a main, before é a ponta anterior.
           LINT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: |
-          uv run ruff check --config ruff.toml src tests
+          uv run ruff check
           uv run python scripts/check_lint_policy.py --base-ref "$LINT_BASE"
       - name: Testar a política de lint
         run: uv run pytest tests/lint_policy -q

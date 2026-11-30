@@ -415,6 +415,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputCPOPGJusBR`, ``extra="forbid"``).
+            ValidationError: Quando ``id_cnj`` não é texto nem lista de textos.
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as

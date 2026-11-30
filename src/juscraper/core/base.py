@@ -31,7 +31,7 @@ def _coluna_com_ausente_a_trocar(coluna: pd.Series) -> bool:
     tipo = coluna.dtype
     if isinstance(tipo, pd.StringDtype):
         return tipo.na_value is not pd.NA
-    if tipo == object:
+    if pd.api.types.is_object_dtype(tipo):
         ausentes = coluna.isna()
         if not ausentes.any() or all(valor is None for valor in coluna[ausentes]):
             return False

@@ -1,6 +1,7 @@
 """Contratos offline dos catálogos do TSE (classes, relatores, eleições e normas)."""
 import json
 
+import pandas as pd
 import pytest
 import responses
 from responses import matchers
@@ -78,7 +79,7 @@ def test_catalogo_vazio_mantem_as_colunas(metodo, sub_rota, colunas):
 
     assert df.empty
     assert list(df.columns) == colunas
-    assert all(tipo == object for tipo in df.dtypes)
+    assert all(pd.api.types.is_object_dtype(tipo) for tipo in df.dtypes)
 
 
 @responses.activate
