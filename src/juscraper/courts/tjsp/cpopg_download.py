@@ -170,15 +170,15 @@ def cpopg_download_html(
     download_pecas: bool = False,
 ) -> dict[str, str]:
     """
-    Downloads processes in HTML from the TJSP Consulta de Processos Originários do Primeiro Grau (CPOPG).
-    id_cnj_list: list of CNJs
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from the parsed search page
-    baixar_movimentacoes: with False, skips the movements requests
-    download_pecas: with True, also saves the PDF of each public document of the movements
+    Baixa em HTML os processos da Consulta de Processos de 1º Grau (CPOPG) do TJSP.
+    id_cnj_list: lista de CNJs
+    session: requests.Session autenticada
+    u_base: URL base do eSAJ
+    download_path: diretório base dos arquivos
+    sleep_time: pausa entre as tentativas
+    get_links_callback: função que extrai os links da busca já parseada
+    baixar_movimentacoes: com False, não pede as movimentações
+    download_pecas: com True, também grava o PDF de cada documento público das movimentações
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -241,15 +241,17 @@ def cpopg_download_html_single(
     pecas: _PecasPublicas | None = None,
 ) -> str:
     """
-    Downloads a process in HTML from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
-    id_cnj: CNJ of the process
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from the parsed search page
-    baixar_movimentacoes: with False, skips the movements requests
-    pecas: a _PecasPublicas, when the public documents are wanted too
+    Baixa em HTML um processo da Consulta de Processos de 1º Grau (CPOPG) do TJSP.
+    id_cnj: CNJ do processo
+    session: requests.Session autenticada
+    u_base: URL base do eSAJ
+    download_path: diretório base dos arquivos
+    sleep_time: pausa entre as tentativas
+    get_links_callback: função que extrai os links da busca já parseada
+    baixar_movimentacoes: com False, não pede as movimentações
+    pecas: um _PecasPublicas, quando os documentos públicos também são pedidos
+
+    Refaz a busca só nas :data:`_FALHAS_PASSAGEIRAS`; as demais saem na primeira tentativa.
     """
     id_clean = clean_cnj(id_cnj)
     path = f"{download_path}/cpopg/{id_clean}"
@@ -326,9 +328,14 @@ def _ler_busca(
 
 
 def _esperar_nova_tentativa(erro: Exception, tentativa: int, sleep_time: float, id_clean: str) -> None:
-    """Pausa antes de refazer a busca: recuo exponencial no bloqueio, ``sleep_time`` nas demais falhas."""
+    """Pausa antes de refazer a busca: recuo exponencial no bloqueio, ``sleep_time`` nas demais falhas.
+
+    Nenhuma pausa depois da última tentativa: nada viria depois dela.
+    """
     if isinstance(erro, _ConsultaBloqueadaError):
         _esperar_desbloqueio(tentativa, sleep_time, id_clean)
+        return
+    if tentativa == _TENTATIVAS - 1:
         return
     logger.error(
         "Erro ao baixar o processo %s. Tentando novamente em %.1f segundos. (%s)",
@@ -356,7 +363,7 @@ def _esperar_desbloqueio(tentativa: int, sleep_time: float, id_clean: str) -> No
 def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) -> bool:
     """Indica se a pasta do processo já tem o download completo; ver :func:`_incompleto`."""
     # Os documentos de um processo são gravados juntos no fim
-    # (_salvar_resultados_html), então um .html na pasta indica o processo
+    # (_gravar_documentos), então um .html na pasta indica o processo
     # inteiro. O de 0 byte vem de versão que gravava antes de ler a resposta.
     salvos = [
         file for file in Path(path).iterdir() if file.name.endswith('.html') and file.stat().st_size > 0

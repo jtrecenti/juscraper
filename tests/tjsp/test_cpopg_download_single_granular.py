@@ -185,7 +185,8 @@ def test_cinco_falhas_de_rede_levantam_erro_com_diretorio_vazio(tmp_path, contex
         cpopg_download_html_single(CNJ, sessao, BASE, str(tmp_path), 0.2, extrair)
     assert excinfo.value.__cause__ is erro
     assert sessao.get.call_count == 5
-    assert pausa.call_args_list == [call(0.2)] * 6
+    # A pausa inicial e uma entre cada par de tentativas; nenhuma depois da última.
+    assert pausa.call_args_list == [call(0.2)] * 5
     assert list(diretorio.iterdir()) == []
     extrair.assert_not_called()
 
