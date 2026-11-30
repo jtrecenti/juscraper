@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
@@ -96,7 +97,7 @@ class TJPBScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_processo: str | None = None,
         id_classe: str | None = None,
         id_orgao_julgador: str | None = None,
@@ -217,7 +218,7 @@ class TJPBScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_processo: str | None = None,
         id_classe: str | None = None,
         id_orgao_julgador: str | None = None,

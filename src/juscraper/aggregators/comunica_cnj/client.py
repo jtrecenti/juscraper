@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -108,7 +109,7 @@ class ComunicaCNJScraper(HTTPScraper):
     def listar_comunicacoes(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista comunicações processuais publicadas pelos tribunais via PJe.

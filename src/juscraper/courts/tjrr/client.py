@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 from requests.cookies import remove_cookie_by_name
 
@@ -73,7 +74,7 @@ class TJRRScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: list | None = None,
         orgao_julgador: list | None = None,
         especie: list | None = None,
@@ -159,7 +160,7 @@ class TJRRScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: list | None = None,
         orgao_julgador: list | None = None,
         especie: list | None = None,

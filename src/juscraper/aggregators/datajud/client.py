@@ -6,6 +6,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any, ClassVar
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -521,7 +522,7 @@ class DatajudScraper(HTTPScraper):
 
     def listar_processos(
         self,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista processos do DataJud via API pública do CNJ.

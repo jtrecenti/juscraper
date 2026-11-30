@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -69,7 +70,7 @@ class TJGOScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         id_instancia: IdInstancia = 0,
         id_area: Literal[0, 1, 2, "0", "1", "2"] = 0,
         id_serventia_subtipo: IdServentiaSubtipoAceito = 0,
@@ -134,7 +135,7 @@ class TJGOScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         id_instancia: IdInstancia = 0,
         id_area: Literal[0, 1, 2, "0", "1", "2"] = 0,
         id_serventia_subtipo: IdServentiaSubtipoAceito = 0,

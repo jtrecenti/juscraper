@@ -22,6 +22,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -143,7 +144,7 @@ class FalcaoScraper(HTTPScraper):
     def listar_decisoes(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta a Jurisprudência Nacional da Justiça do Trabalho.
@@ -378,7 +379,7 @@ class FalcaoScraper(HTTPScraper):
     def listar_decisoes_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         diretorio: str | None = None,
         **kwargs: Any,
     ) -> str:
@@ -461,7 +462,7 @@ class FalcaoScraper(HTTPScraper):
     def _baixar(
         self,
         pesquisa: str | None,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         base: str | Path | None,
         kwargs: dict,
         metodo: str,

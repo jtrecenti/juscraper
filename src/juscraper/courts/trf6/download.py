@@ -28,6 +28,7 @@ import re
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import requests
 
 from juscraper import __version__
@@ -221,7 +222,7 @@ def fetch_detail(
     session: requests.Session,
     numero_processo: str,
     *,
-    max_captcha_attempts: int = 3,
+    max_captcha_attempts: int | np.integer = 3,
     timeout: float | tuple[float, float] = 30.0,
 ) -> str | None:
     """Run the full captcha-solving lookup for one CNJ.

@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -61,7 +62,7 @@ class TJPAScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: str | None = None,
         orgao_julgador_colegiado: str | None = None,
         classe: str | None = None,
@@ -139,7 +140,7 @@ class TJPAScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: str | None = None,
         orgao_julgador_colegiado: str | None = None,
         classe: str | None = None,

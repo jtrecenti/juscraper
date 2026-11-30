@@ -464,7 +464,7 @@ def test_cancelamento_encerra_a_espera(mocker):
     page = types.SimpleNamespace(is_closed=lambda: False)
 
     with pytest.raises(RuntimeError, match="cancelado"):
-        _esperar_credencial(page, _Captura(), 5, cancelar, _ErroFalso)
+        _esperar_credencial(page, _Captura(), 5, cancelar, _ErroFalso)  # type: ignore[arg-type]  # dublê da Page
 
 
 @pytest.fixture
@@ -801,7 +801,7 @@ def test_captura_guarda_o_primeiro_bearer_e_ignora_cabecalho_que_nao_e_bearer():
     primeiro, segundo = token(sub="primeiro"), token(sub="segundo")
     basic = types.SimpleNamespace(url=_API, headers={"authorization": "Basic abc"})
 
-    captura.ao_requisitar(basic)
+    captura.ao_requisitar(basic)  # type: ignore[arg-type]  # dublê do Request
     assert captura.bearer is None
     captura.ao_requisitar(_requisicao(_API, primeiro)[1])
     captura.ao_requisitar(_requisicao(_API, segundo)[1])
