@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 
@@ -34,11 +34,12 @@ def exact_total(response: dict) -> int:
         result = response["result"]
         total = result["hits"]["total"]
         valor = total["value"]
-        if total["relation"] != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
-            raise ValueError("A coleta STF exige total exato, com relation='eq'.")
-        return valor
+        relacao = total["relation"]
     except (KeyError, TypeError) as exc:
         raise ValueError("Resposta STF sem contagem exata válida.") from exc
+    if relacao != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
+        raise ValueError("A coleta STF exige total exato, com relation='eq'.")
+    return valor
 
 
 def bounds_payload(payload: dict, field: str) -> dict:
@@ -60,7 +61,7 @@ def _bound(value: dict) -> date:
     try:
         if "value_as_string" in value:
             return date.fromisoformat(value["value_as_string"])
-        return datetime.fromtimestamp(value["value"] / 1000, tz=timezone.utc).date()
+        return datetime.fromtimestamp(value["value"] / 1000, tz=UTC).date()
     except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
         raise ValueError("Limite de data inválido na agregação STF.") from exc
 
@@ -218,9 +219,9 @@ class Collection:
                 children.append(Window(lower=lower, upper=upper))
             # Também observa o residual vazio: mudanças posteriores não ficam ocultas.
             children.append(Window(missing=True))
-            return children
         except (KeyError, TypeError) as exc:
             raise ValueError("Resposta STF sem agregação de limites/missing válida.") from exc
+        return children
 
     def collect_pages(self, window: Window, total: int) -> None:
         """Persiste páginas e confirma a janela após reconciliar contagens."""

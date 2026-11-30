@@ -64,10 +64,9 @@ def _parse_item(item_div: Tag) -> dict:
         ementa_match = re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL)
         if ementa_match:
             result["ementa"] = ementa_match.group(1).strip()
-        else:
+        elif summary_div:
             # Fallback: use visible summary as ementa
-            if summary_div:
-                result["ementa"] = normalizar_texto(summary_div.get_text(strip=True)[:2000])
+            result["ementa"] = normalizar_texto(summary_div.get_text(strip=True)[:2000])
 
     return result
 

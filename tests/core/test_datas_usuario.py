@@ -44,7 +44,7 @@ PERMITIDOS = {
     # ``data_disponibilizacao`` da resposta, em ISO; fora dele, a linha fica sem data.
     ("aggregators/comunica_cnj/client.py", "_data_disponibilizacao"),
     # Instante de referência que a própria coleta gravou no checkpoint (as janelas o pydantic lê como ``date``).
-    ("courts/stf/_checkpoint.py", "Checkpoint._open"),
+    ("courts/stf/_checkpoint.py", "Checkpoint._carregar_manifesto"),
     # Limites da agregação devolvida pelo portal.
     ("courts/stf/_collection.py", "_bound"),
 }
