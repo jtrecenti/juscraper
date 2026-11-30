@@ -78,8 +78,8 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """
-    Extrai os dados relevantes dos resultados brutos retornados pelo TJRS.
+    """Extrai os dados relevantes dos resultados brutos retornados pelo TJRS.
+
     Retorna um DataFrame com as decisões.
 
     Raises:

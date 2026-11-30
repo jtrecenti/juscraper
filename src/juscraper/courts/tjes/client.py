@@ -25,6 +25,15 @@ class TJESScraper(HTTPScraper):
     }
 
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJES", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:

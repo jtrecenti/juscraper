@@ -1,6 +1,4 @@
-"""
-Functions for parsing specific to TJDFT
-"""
+"""Functions for parsing specific to TJDFT."""
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto, tabela

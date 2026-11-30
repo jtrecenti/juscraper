@@ -355,6 +355,10 @@ class EsajSearchScraper(HTTPScraper):
                 ``INPUT_CJPG``), repassado ao auto-chunk.
             dedup_key: Coluna usada para deduplicar resultados cross-janela no
                 auto-chunk (``cd_acordao`` no cjsg, ``id_processo`` no cjpg).
+            pesquisa: Termo de busca, repassado ao endpoint.
+            paginas: Paginas 1-based; ``None`` busca todas.
+            kwargs: Filtros do endpoint, ainda nao validados; com
+                ``count_only=True``, so conta os resultados.
             pre_normalize: Hook opcional aplicado a ``kwargs`` antes de tudo —
                 cjpg usa para popar os aliases plurais (#232).
 

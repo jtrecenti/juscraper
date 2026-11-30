@@ -1,6 +1,4 @@
-"""
-Downloads raw results from the TJBA jurisprudence search (GraphQL API).
-"""
+"""Downloads raw results from the TJBA jurisprudence search (GraphQL API)."""
 
 from datetime import date
 from functools import partial

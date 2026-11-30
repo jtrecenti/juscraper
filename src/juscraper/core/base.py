@@ -1,6 +1,4 @@
-"""
-Base scraper class for court data extraction.
-"""
+"""Base scraper class for court data extraction."""
 import datetime
 import functools
 import inspect
@@ -237,6 +235,11 @@ class BaseScraper(ABC):
                 setattr(dono, nome, embrulhado)
 
     def __init__(self, tribunal_name: str) -> None:
+        """Guarda o nome do tribunal; o nível de log começa em ``0`` e a pasta de download, vazia.
+
+        Args:
+            tribunal_name: Sigla do tribunal ou nome do agregador.
+        """
         self.tribunal_name = tribunal_name
         self.verbose = 0
         self._download_path = None

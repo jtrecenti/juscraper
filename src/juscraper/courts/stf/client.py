@@ -78,6 +78,9 @@ class STFScraper(HTTPScraper):
                 Playwright (extra ``juscraper[waf]``) e o renova a cada novo desafio.
             verbose: Nivel de log.
             sleep_time: Pausa em segundos entre paginas. Default ``1.0``.
+            **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
+                (``download_path`` e ``politica``); nome desconhecido levanta
+                ``TypeError``.
         """
         self._waf_token = waf_token
         super().__init__("STF", verbose=verbose, sleep_time=sleep_time, **kwargs)

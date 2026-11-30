@@ -1,6 +1,4 @@
-"""
-Baixa resultados brutos da pesquisa de jurisprudência do TJMT.
-"""
+"""Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
 import re
 import unicodedata
 from collections import deque

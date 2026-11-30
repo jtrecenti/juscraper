@@ -1,6 +1,4 @@
-"""
-Downloads of processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
-"""
+"""Downloads of processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG)."""
 import logging
 import re
 import time
@@ -167,16 +165,17 @@ def cpopg_download_html(
     baixar_movimentacoes: bool = True,
     download_pecas: bool = False,
 ) -> dict[str, str]:
-    """
-    Downloads processes in HTML from the TJSP Consulta de Processos Originários do Primeiro Grau (CPOPG).
-    id_cnj_list: list of CNJs
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from HTML
-    baixar_movimentacoes: with False, skips the movements requests
-    download_pecas: with True, also saves the PDF of each public document of the movements
+    """Downloads processes in HTML from the TJSP Consulta de Processos Originários do Primeiro Grau (CPOPG).
+
+    Args:
+        id_cnj_list: List of CNJs.
+        session: Authenticated ``requests.Session``.
+        u_base: Base URL of ESAJ.
+        download_path: Base directory to save.
+        sleep_time: Interval between attempts.
+        get_links_callback: Function to extract links from HTML.
+        baixar_movimentacoes: With False, skips the movements requests.
+        download_pecas: With True, also saves the PDF of each public document of the movements.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -238,16 +237,20 @@ def cpopg_download_html_single(
     baixar_movimentacoes: bool = True,
     pecas: _PecasPublicas | None = None,
 ) -> str:
-    """
-    Downloads a process in HTML from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
-    id_cnj: CNJ of the process
-    session: requests.Session authenticated
-    u_base: base URL of ESAJ
-    download_path: base directory to save
-    sleep_time: interval between attempts
-    get_links_callback: function to extract links from HTML
-    baixar_movimentacoes: with False, skips the movements requests
-    pecas: a _PecasPublicas, when the public documents are wanted too
+    """Downloads a process in HTML from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
+
+    Args:
+        id_cnj: CNJ of the process.
+        session: Authenticated ``requests.Session``.
+        u_base: Base URL of ESAJ.
+        download_path: Base directory to save.
+        sleep_time: Interval between attempts.
+        get_links_callback: Function to extract links from HTML.
+        baixar_movimentacoes: With False, skips the movements requests.
+        pecas: A ``_PecasPublicas``, when the public documents are wanted too.
+
+    Returns:
+        Directory where the process files were saved.
     """
     id_clean = clean_cnj(id_cnj)
     path = f"{download_path}/cpopg/{id_clean}"

@@ -185,18 +185,24 @@ def build_pesquisa_params(
         pagina: Numero da pagina **1-based** da API publica do juscraper —
             convertido aqui para o ``page`` 0-based do backend.
         tamanho_pagina: ``size`` (5 ou 10 para nao autenticado).
-        tribunais..prioridade: Filtros multivalorados (str ou list[str]);
-            serializados como CSV. ``classe`` vai para ``classeProcesso``,
-            que so aceita a sigla (``ROT``, ``ATOrd``); o nome por extenso
-            devolve zero resultados sem erro.
-        tem_ementa / somente_ementa: Flags booleanas (``temEmenta`` /
-            ``pesquisaSomenteNasEmentas``).
+        tribunais: Filtro multivalorado; lista serializada como CSV.
+        relator: Filtro multivalorado; lista serializada como CSV.
+        orgao_julgador: Filtro multivalorado; lista serializada como CSV.
+        classe: Filtro multivalorado; lista serializada como CSV. Vai para
+            ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``); o
+            nome por extenso devolve zero resultados sem erro.
+        fase_processual: Filtro multivalorado; lista serializada como CSV.
+        prioridade: Filtro multivalorado; lista serializada como CSV.
+        tem_ementa: Flag booleana ``temEmenta``.
+        somente_ementa: Flag booleana ``pesquisaSomenteNasEmentas``.
         ordenacao: ``ordenacao`` (``mais_relevante``/``mais_recente``/
             ``menos_recente``).
-        data_juntada_inicio / data_juntada_fim: Intervalo de ``dataJuntada``
-            em ISO ``AAAA-MM-DD`` (``dataInicio`` / ``dataFim`` no backend).
-            O backend rejeita ``dataFim`` sozinho: sem ``data_juntada_inicio``,
-            ``dataInicio`` vai com :data:`DATA_INICIO_PISO`.
+        data_juntada_inicio: Inicio do intervalo de ``dataJuntada``, em ISO
+            ``AAAA-MM-DD`` (``dataInicio`` no backend).
+        data_juntada_fim: Fim do intervalo de ``dataJuntada``, em ISO
+            ``AAAA-MM-DD`` (``dataFim`` no backend). O backend rejeita
+            ``dataFim`` sozinho: sem ``data_juntada_inicio``, ``dataInicio``
+            vai com :data:`DATA_INICIO_PISO`.
     """
     params: dict[str, Any] = {
         "texto": pesquisa,

@@ -1,6 +1,4 @@
-"""
-Parse raw HTML results from the TJTO jurisprudence search.
-"""
+"""Parse raw HTML results from the TJTO jurisprudence search."""
 import re
 
 import pandas as pd

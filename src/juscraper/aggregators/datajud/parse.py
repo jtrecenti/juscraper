@@ -1,6 +1,4 @@
-"""
-Functions for parsing DATAJUD API responses
-"""
+"""Functions for parsing DATAJUD API responses."""
 import logging
 from typing import Any
 
@@ -42,8 +40,7 @@ def parse_datajud_api_response(
     api_response_json: dict[str, Any] | None,
     mostrar_movs: bool = True
 ) -> pd.DataFrame:
-    """
-    Converte a resposta JSON do DataJud em um DataFrame.
+    """Converte a resposta JSON do DataJud em um DataFrame.
 
     Respostas malformadas geram exceção de parsing, em vez de serem tratadas
     como buscas sem resultados.

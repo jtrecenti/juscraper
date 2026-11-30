@@ -256,8 +256,7 @@ class OutputContarProcessosDataJud(BaseModel):
 
 
 class OutputListarProcessosDataJud(BaseModel):
-    """Colunas observaveis em uma linha do DataFrame de
-    :meth:`DatajudScraper.listar_processos`.
+    """Colunas observáveis em uma linha do DataFrame de :meth:`DatajudScraper.listar_processos`.
 
     O DataJud devolve documentos do Elasticsearch com muitos campos
     aninhados (``classe``, ``assuntos``, ``movimentos``, ...); a coluna

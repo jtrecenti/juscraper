@@ -1,6 +1,4 @@
-"""
-Parse raw HTML results from the TJPE jurisprudence search.
-"""
+"""Parse raw HTML results from the TJPE jurisprudence search."""
 
 import re
 import warnings
@@ -99,8 +97,7 @@ _COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
 
 
 def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
-    """
-    Parse a list of raw HTML pages from cjsg_download into a DataFrame.
+    """Parse a list of raw HTML pages from cjsg_download into a DataFrame.
 
     Each page contains up to 5 result blocks structured as label/value
     table rows.

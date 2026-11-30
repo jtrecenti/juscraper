@@ -87,6 +87,16 @@ class ComunicaCNJScraper(HTTPScraper):
         *,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 0,5.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"listagem": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("ComunicaCNJ", verbose=verbose, sleep_time=sleep_time, politica=politica)
         logger.info("ComunicaCNJScraper initialized.")
 
