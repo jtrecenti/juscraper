@@ -396,27 +396,28 @@ def test_todo_pedido_do_cpopg_tem_timeout(tmp_path, mocker):
     assert sem_timeout == []
 
 
-def _gravacao_falha_uma_vez(mocker):
-    """O primeiro ``.tmp`` do processo falha por disco cheio: o processo é refeito depois dos documentos."""
-    gravar = Path.write_text
-    falhou: list[Path] = []
-
-    def gravar_falhando_uma_vez(caminho, *args, **kwargs):
-        if caminho.suffix == ".tmp" and not falhou:
-            falhou.append(caminho)
-            raise OSError(28, "No space left on device")
-        return gravar(caminho, *args, **kwargs)
-
-    mocker.patch.object(Path, "write_text", gravar_falhando_uma_vez)
-
-
 @pytest.mark.parametrize("segunda_vez_falha", [True, False])
 @responses.activate
 def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_path, mocker, segunda_vez_falha):
-    """Documento que estoura o prazo antes de o processo ser refeito por outro erro conta só a última tentativa."""
+    """Documento que estoura o prazo antes de o processo ser refeito por outro erro conta só a última tentativa.
+
+    A busca lista dois incidentes; o ``show.do`` do segundo cai uma vez, depois
+    de o documento do primeiro estourar o prazo, e a busca é refeita.
+    """
     mocker.patch("time.sleep")
-    _gravacao_falha_uma_vez(mocker)
-    _registrar_processo()
+    incidentes = {"1W001AAAA0000": PUBLICOS[1], "1W001BBBB0000": PUBLICOS[0]}
+    listagem = "".join(f'<a href="/cpopg/show.do?processo.codigo={codigo}">x</a>' for codigo in incidentes)
+    responses.add(
+        responses.GET,
+        f"{ESAJ}/cpopg/search.do",
+        body=f'<div id="listagemDeProcessos">{listagem}</div>',
+        content_type=_HTML,
+    )
+    for indice, (codigo, cd_documento) in enumerate(incidentes.items()):
+        show = re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$")
+        if indice == 1:
+            responses.add(responses.GET, show, body=requests.ConnectionError("rede"))
+        responses.add(responses.GET, show, body=_show_antigo(codigo, cd_documento), content_type=_HTML)
     _registrar_documento(PUBLICOS[0])
     responses.add(
         responses.GET,
@@ -432,7 +433,7 @@ def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_p
         jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE, download_pecas=True)
 
     assert len(chamadas_para("search.do")) == 2
-    assert _documentos_pedidos() == [*PUBLICOS, PUBLICOS[1]]
+    assert _documentos_pedidos() == [PUBLICOS[1], PUBLICOS[1], PUBLICOS[0]]
     mensagens = [str(a.message) for a in avisos if "documento público" in str(a.message)]
     if segunda_vez_falha:
         assert len(mensagens) == 1
