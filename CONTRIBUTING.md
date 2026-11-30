@@ -253,6 +253,7 @@ Critérios por regra:
   - `PLC0415` no import de extra opcional (`playwright`, `txtcaptcha`) e de módulo que só existe em Unix (`fcntl`);
   - `TRY004` onde o `ValueError` é o contrato: validador pydantic, que só converte `ValueError` em `ValidationError`, e validação de `politica=`;
   - `TRY400` no erro por item que já vai para o registro de falhas, em que o traceback de cada item poluiria a saída.
+  - `ARG002`/`ARG004` no override que ignora um argumento, mas mantém a assinatura do método-base.
 
 #### Limites conhecidos
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 
@@ -60,7 +60,7 @@ def _bound(value: dict) -> date:
     try:
         if "value_as_string" in value:
             return date.fromisoformat(value["value_as_string"])
-        return datetime.fromtimestamp(value["value"] / 1000, tz=timezone.utc).date()
+        return datetime.fromtimestamp(value["value"] / 1000, tz=UTC).date()
     except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
         raise ValueError("Limite de data inválido na agregação STF.") from exc
 
@@ -193,7 +193,7 @@ class Collection:
 
     def _input_date(self, end: str) -> str | None:
         value = self.filters[f"data_{self.axis}_{end}"]
-        return datetime.strptime(value, "%d%m%Y").replace(tzinfo=timezone.utc).date().isoformat() if value else None
+        return datetime.strptime(value, "%d%m%Y").replace(tzinfo=UTC).date().isoformat() if value else None
 
     def discover(self, window: Window, total: int) -> list[Window]:
         """Descobre limites na fonte sem omitir o residual sem data."""
