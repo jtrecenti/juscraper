@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_deprecated_alias
+from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
@@ -67,6 +67,7 @@ class TJMTScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJMT.")
 
+    @posicionais_deprecados
     def cjsg_download(
         self,
         pesquisa: str | None = None,
@@ -75,6 +76,7 @@ class TJMTScraper(HTTPScraper):
         relator: str | None = None,
         orgao_julgador: str | None = None,
         tipo_processo: str | None = None,
+        *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
         data_publicacao_inicio: str | date | None = None,
@@ -149,6 +151,7 @@ class TJMTScraper(HTTPScraper):
         """
         return cjsg_tabela(resultados_brutos, tipo_consulta=tipo_consulta)
 
+    @posicionais_deprecados
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -157,6 +160,7 @@ class TJMTScraper(HTTPScraper):
         relator: str | None = None,
         orgao_julgador: str | None = None,
         tipo_processo: str | None = None,
+        *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
         data_publicacao_inicio: str | date | None = None,

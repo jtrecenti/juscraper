@@ -8,7 +8,12 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar_em, resolve_deprecated_alias
+from juscraper.utils.deprecacao import (
+    buscar_em_de_inteiro_teor,
+    posicionais_deprecados,
+    resolve_buscar_em,
+    resolve_deprecated_alias,
+)
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
@@ -54,10 +59,12 @@ class TJDFTScraper(HTTPScraper):
         """
         raise NotImplementedError("TJDFT does not implement cposg.")
 
+    @posicionais_deprecados
     def cjsg_download(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
+        *,
         sinonimos: bool = True,
         espelho: bool = True,
         buscar_em: BuscarEmAceito = None,

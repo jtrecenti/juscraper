@@ -1,9 +1,12 @@
 """Testes dos helpers de parâmetros deprecados ou sem suporte (``juscraper.utils.deprecacao``)."""
+import inspect
 import warnings
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
+from juscraper.courts.tjro.client import TJROScraper
 from juscraper.utils import deprecacao, params
 from juscraper.utils.deprecacao import (
     buscar_em_de_inteiro_teor,
@@ -220,3 +223,54 @@ class TestResolveBuscarEm:
         with pytest.raises(ValueError, match="'buscar_em' e 'campo' ao mesmo tempo"):
             resolve_buscar_em(kwargs, "campo", "ementa" if no_argumento else None, _E_I)
         assert not recwarn.list
+
+
+# --- posicionais_deprecados ---
+
+class _Busca:
+    """Método com dois parâmetros que passaram a só nomeados, como os ``cjsg`` decorados."""
+
+    @deprecacao.posicionais_deprecados
+    def cjsg(self, pesquisa, paginas=None, *, exato=False, ordem="desc", **kwargs):
+        return {"pesquisa": pesquisa, "paginas": paginas, "exato": exato, "ordem": ordem, **kwargs}
+
+
+class TestPosicionaisDeprecados:
+    """A posição deprecada passa por objetos ``Any``: o mypy já recusa a chamada."""
+
+    def test_por_nome_sem_aviso(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert _Busca().cjsg("dano", 1, exato=True) == {
+                "pesquisa": "dano", "paginas": 1, "exato": True, "ordem": "desc",
+            }
+
+    def test_por_posicao_vira_nome_com_aviso(self):
+        with pytest.warns(DeprecationWarning, match=r"exato, ordem por posição a _Busca\.cjsg\(\)") as w:
+            resultado = cast(Any, _Busca()).cjsg("dano", 1, True, "asc", extra=2)  # noqa: FBT003 - posição deprecada
+        assert resultado == _Busca().cjsg("dano", 1, exato=True, ordem="asc", extra=2)
+        assert "0.7.0" in str(w[0].message)
+        assert w[0].filename == __file__
+
+    def test_posicionais_demais(self):
+        with pytest.raises(TypeError, match=r"no máximo 4 argumentos posicionais, mas recebeu 5"):
+            cast(Any, _Busca()).cjsg("dano", 1, True, "asc", "x")  # noqa: FBT003 - posição deprecada
+
+    def test_mesmo_parametro_por_posicao_e_por_nome(self):
+        with pytest.raises(TypeError, match="mais de um valor para 'exato'"):
+            cast(Any, _Busca()).cjsg("dano", 1, True, exato=False)  # noqa: FBT003 - posição deprecada
+
+    def test_assinatura_publicada_e_a_so_nomeada(self):
+        parametros = inspect.signature(_Busca.cjsg).parameters
+        assert parametros["exato"].kind is inspect.Parameter.KEYWORD_ONLY
+
+    def test_metodo_de_tribunal_monta_o_mesmo_pedido(self, mocker):
+        """``termo_exato`` do TJRO por posição chega ao download como por nome."""
+        baixar = mocker.patch("juscraper.courts.tjro.client.cjsg_download_manager", return_value=[])
+        scraper: Any = TJROScraper()
+        scraper.cjsg_download("dano", 1, None, None, None, None, None, None, None, termo_exato=True)
+        canonico = baixar.call_args
+        posicionais = ("dano", 1, None, None, None, None, None, None, None, True)
+        with pytest.warns(DeprecationWarning, match="termo_exato por posição a TJROScraper.cjsg_download"):
+            scraper.cjsg_download(*posicionais)
+        assert baixar.call_args == canonico

@@ -267,6 +267,18 @@ tjap.cjsg("dano", votacao="Unanime")
 tjap.cjsg("dano", votacao="Unânime")
 ```
 
+### Boolean filters are keyword-only
+
+Boolean parameters of `cjsg`/`cjsg_download` in TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also `cjpg`/`cjpg_download` in TJTO), of `cpopg` in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position still works with a `DeprecationWarning`, and will raise `TypeError` from 0.7.0.
+
+```python
+# Before
+trf1.cpopg("0000000-00.0000.4.01.0000", True)
+
+# After
+trf1.cpopg("0000000-00.0000.4.01.0000", download_pecas=True)
+```
+
 ### TJGO `cjsg`: `id_instancia` takes the Projudi form values
 
 The "Instância" dropdown of the Projudi search form offers `0` (all), `15` (Tribunal) and `151` (Turma de Uniformização / Turmas Recursais). The docstring suggested `1`, `2` and `3`, which the form never offered. `2` and `3` are now sent as `151` and `15` with a `DeprecationWarning`, and will be removed in 0.7.0. `1` (first degree) has no replacement, because the current form has no first-degree option: it is still sent as is, with a `DeprecationWarning`, until 0.7.0.
