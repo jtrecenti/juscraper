@@ -222,7 +222,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>paginas</td>
-<td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
+<td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
 <td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; <code>range(1, 4)</code>), <code>list</code>, <code>range</code> ou <code>None</code> (default = todas as páginas). A API para a contagem (<code>count</code>) em 10000: quando ela chega lá, <code>None</code> divide a busca por data de disponibilização (ver <code>auto_chunk</code>). Com <code>auto_chunk=False</code>, <code>None</code> baixa só as páginas desses 10000 resultados e emite <code>UserWarning</code>, assim como a seleção que passa da última delas. A página pedida além dessa última não é requisitada e vai para o log; se nenhuma pedida fica dentro dela, a página 1 é requisitada só para ler a contagem.</td>
 <td><code>None</code></td>
 </tr>

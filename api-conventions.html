@@ -775,7 +775,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="normalization-utilities">Normalization Utilities</h2>
 <p>The <code>juscraper.utils.params</code> module provides normalization functions used internally by all scrapers:</p>
 <ul>
-<li><code>normalize_paginas(paginas)</code> — normalizes <code>int | list | range | None</code></li>
+<li><code>normalize_paginas(paginas)</code> — normalizes <code>int | np.integer | list | range | None</code></li>
 <li><code>normalize_pesquisa(pesquisa, **kwargs)</code> — handles deprecated aliases</li>
 <li><code>normalize_datas(**kwargs)</code> — handles deprecated and generic date aliases</li>
 <li><code>coerce_brazilian_date(value, backend_format)</code> — coerces any of the four supported string formats (or <code>date</code> / <code>datetime</code>) into the backend’s expected format</li>

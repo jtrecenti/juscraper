@@ -1018,7 +1018,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>paginas</td>
-<td><code>int</code> | <code>list</code>[<code>int</code>] | <code>range</code> | None</td>
+<td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
 <td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; primeiras 3 páginas), <code>list</code>, <code>range</code> ou <code>None</code> (todas).</td>
 <td><code>None</code></td>
 </tr>
@@ -1109,7 +1109,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando uma página traz os mesmos processos (<code>id</code>) de uma anterior: o cursor <code>searchAfter</code> não avançou. Herda de <code>ValueError</code>; depois de linhas lidas, vem no <code>ColetaParcialError</code>.</td>
+<td>Quando uma página devolve o mesmo cursor <code>searchAfter</code> que recebeu: o cursor não avançou. Herda de <code>ValueError</code>; depois de linhas lidas, vem no <code>ColetaParcialError</code>.</td>
 </tr>
 </tbody>
 </table>

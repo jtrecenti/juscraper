@@ -244,7 +244,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>paginas</td>
-<td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
+<td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
 <td>Páginas 1-based; <code>None</code> baixa todas. O backend para a contagem (<code>quantidadeTotal</code>) em 10000 e só entrega esses resultados: quando a contagem chega lá, <code>None</code> divide a busca por data de juntada (ver <code>auto_chunk</code>). Sem a divisão, <code>None</code> baixa os 10000 primeiros e emite <code>UserWarning</code>. Default <code>None</code>. Página selecionada além do teto levanta <code>ValueError</code> antes de qualquer requisição.</td>
 <td><code>None</code></td>
 </tr>
@@ -391,7 +391,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>paginas</td>
-<td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
+<td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
 <td>Páginas 1-based; <code>None</code> = todas. Default <code>None</code>.</td>
 <td><code>None</code></td>
 </tr>

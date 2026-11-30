@@ -245,7 +245,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>paginas</td>
-<td><code>int</code> | <code>list</code> | <code>range</code> | None</td>
+<td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
 <td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal só entrega os 10.000 primeiros resultados de uma busca (1000 páginas): página pedida além da 1000 levanta <code>ValueError</code> antes de qualquer requisição, e <code>None</code> numa busca maior divide a busca por data (ver <code>auto_chunk</code>).</td>
 <td><code>None</code></td>
 </tr>

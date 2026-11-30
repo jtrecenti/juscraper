@@ -284,7 +284,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>codigo_decisao</td>
-<td><code>int</code> | <code>str</code></td>
+<td><code>int</code> | <code>np</code>.<code>integer</code> | <code>float</code> | <code>str</code></td>
 <td>Código da decisão no portal (o <code>codigoDecisao</code> da busca, que também aparece no fim do link de inteiro teor, <code>.../rest/download/pdf/&lt;codigo&gt;</code>).</td>
 <td><em>required</em></td>
 </tr>
@@ -374,7 +374,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>codigos_decisao</td>
-<td><code>Iterable</code>[<code>int</code> | <code>str</code>]</td>
+<td><code>Iterable</code>[<code>int</code> | <code>np</code>.<code>integer</code> | <code>float</code> | <code>str</code>]</td>
 <td>Códigos das decisões, como em <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>; uma lista ou a coluna de um DataFrame. Código repetido é baixado de novo.</td>
 <td><em>required</em></td>
 </tr>
