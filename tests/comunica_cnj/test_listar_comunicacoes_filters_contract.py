@@ -6,7 +6,7 @@ querystring no GET ao endpoint, no nome canonico esperado pela API
 ``dataDisponibilizacaoFim``). Cobre tambem:
 
 - conversao automatica de datas em ``DD/MM/YYYY`` para ISO ``YYYY-MM-DD``
-  via ``to_iso_date`` (``docs/api-conventions.qmd`` > **Date Filters** >
+  via ``converter_intervalo_usuario`` (``docs/api-conventions.qmd`` > **Date Filters** >
   **Accepted input formats**);
 - validacao de intervalo de datas (``inicio > fim``) via
   ``validate_intervalo_datas`` antes de qualquer requisicao;
@@ -72,7 +72,7 @@ def test_listar_comunicacoes_all_filters_land_in_querystring(mocker):
 @responses.activate
 def test_listar_comunicacoes_aceita_data_em_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` sao convertidas para ISO antes do GET.
-    Cobre a integracao do ``to_iso_date`` com o schema."""
+    Cobre a integracao do ``converter_intervalo_usuario`` com o schema."""
     mocker.patch("time.sleep")
     params = build_listar_comunicacoes_params(
         pesquisa="resolucao",

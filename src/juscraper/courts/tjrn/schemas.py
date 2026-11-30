@@ -52,13 +52,12 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin):
     nao e suportado pelo backend e fica fora do schema). Filtro de data
     de julgamento herdado de :class:`DataJulgamentoMixin`.
 
-    ``BACKEND_DATE_FORMAT`` (``YYYY-MM-DD``) e so o formato interno do
-    pipeline. O portal espera ``DD-MM-YYYY`` com hifens: a conversao fica em
-    :func:`juscraper.courts.tjrn.client._to_tjrn_date`, porque o backend
-    ignora datas com barras ou em ISO e devolve resultados sem filtro.
+    ``BACKEND_DATE_FORMAT`` (``DD-MM-YYYY``, com hifens) e o formato que o
+    portal espera em ``dt_inicio``/``dt_fim``: o backend ignora datas com
+    barras ou em ISO e devolve resultados sem filtro.
     """
 
-    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%d-%m-%Y"
 
     numero_processo: str | None = None
     id_classe: str | None = None

@@ -18,9 +18,9 @@ class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin):
 
     Os dois endpoints tem a mesma assinatura; so muda a ``instancia`` que o
     download manager envia. Filtro de data de julgamento herdado de
-    :class:`DataJulgamentoMixin`; o backend espera ``DD/MM/YYYY``
-    (convertido por ``to_br_date`` em
-    :func:`juscraper.courts.tjto.download.build_cjsg_payload`).
+    :class:`DataJulgamentoMixin`; o backend espera ``DD/MM/YYYY``, o
+    ``BACKEND_DATE_FORMAT`` em que o pipeline deixa as datas e
+    :func:`juscraper.courts.tjto.download.build_cjsg_payload` as envia.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"

@@ -228,11 +228,11 @@ def to_br_date(date_str: str | None) -> str | None:
 
 
 def to_iso_date(date_str: _Data) -> _Data | str:
-    """Convert a user-supplied date to ``YYYY-MM-DD``; passthrough for None and unparseable input.
+    """A data do usuário em ``AAAA-MM-DD``, por :func:`coerce_brazilian_date`; ``None`` e o ilegível passam intactos.
 
-    Counterpart to :func:`to_br_date` — used by scrapers whose backends speak
-    JSON/GraphQL and expect ISO-8601 dates (TJBA, some PJe APIs). Accepts the
-    same inputs as :func:`coerce_brazilian_date`.
+    Par de :func:`to_br_date`, para a data crua do usuário. A data que saiu de
+    :func:`apply_input_pipeline_search` já está no ``BACKEND_DATE_FORMAT`` do
+    schema e vai ao portal como está.
     """
     return coerce_brazilian_date(date_str, "%Y-%m-%d")
 

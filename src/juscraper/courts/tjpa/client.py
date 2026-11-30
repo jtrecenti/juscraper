@@ -8,7 +8,7 @@ import pandas as pd
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
 from juscraper.utils.deprecacao import resolve_buscar_em
-from juscraper.utils.params import apply_input_pipeline_search, to_iso_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import QUERY_SCOPE, cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -116,10 +116,10 @@ class TJPAScraper(HTTPScraper):
             assunto=inp.assunto,
             origem=inp.origem,
             tipo=inp.tipo,
-            data_julgamento_inicio=to_iso_date(inp.data_julgamento_inicio),
-            data_julgamento_fim=to_iso_date(inp.data_julgamento_fim),
-            data_publicacao_inicio=to_iso_date(inp.data_publicacao_inicio),
-            data_publicacao_fim=to_iso_date(inp.data_publicacao_fim),
+            data_julgamento_inicio=inp.data_julgamento_inicio,
+            data_julgamento_fim=inp.data_julgamento_fim,
+            data_publicacao_inicio=inp.data_publicacao_inicio,
+            data_publicacao_fim=inp.data_publicacao_fim,
             sort_by=inp.sort_by,
             sort_order=inp.sort_order,
             query_type=inp.query_type,

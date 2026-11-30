@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, to_iso_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -179,8 +179,8 @@ class TJPIScraper(HTTPScraper):
             relator=inp.relator or "",
             classe=inp.classe or "",
             orgao=inp.orgao or "",
-            data_min=to_iso_date(inp.data_julgamento_inicio) or "",
-            data_max=to_iso_date(inp.data_julgamento_fim) or "",
+            data_min=inp.data_julgamento_inicio or "",
+            data_max=inp.data_julgamento_fim or "",
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
