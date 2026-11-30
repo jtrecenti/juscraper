@@ -358,6 +358,38 @@ def resolve_total_pages(
     ).n_pags
 
 
+def exigir_pagina_cheia(n_pags: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> None:
+    """Levanta se a primeira página de uma busca de várias páginas não traz ``resultados_por_pagina`` linhas.
+
+    Confere o tamanho de página com que o raspador divide a contagem
+    (:func:`resolve_total_pages`): com outro tamanho, a conta pede páginas
+    vazias ou perde resultados, sem erro. Só a página 1 tem de vir cheia; a
+    busca de página única não é conferida. Chame com o total de
+    :func:`resolve_total_pages` e as linhas da página 1 (regra em
+    ``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+
+    Args:
+        n_pags: Total de páginas da busca.
+        n_linhas: Linhas da primeira página; ``None`` quando ela não é página
+            de resultados.
+        resultados_por_pagina: O tamanho de página usado na conta do total.
+        tribunal: Sigla do tribunal, que abre a mensagem.
+
+    Raises:
+        PaginaInesperadaError: Quando ``n_pags > 1`` e ``n_linhas`` não é
+            ``resultados_por_pagina``.
+    """
+    if n_pags <= 1 or n_linhas == resultados_por_pagina:
+        return
+    linhas = "não é página de resultados" if n_linhas is None else f"traz {n_linhas} linha(s)"
+    raise PaginaInesperadaError(
+        f"{tribunal}: a busca tem {n_pags} páginas de {resultados_por_pagina}, mas a primeira {linhas}; "
+        "o portal mudou o tamanho da página ou a página veio incompleta.",
+        tribunal=tribunal,
+        etapa="contagem",
+    )
+
+
 if TYPE_CHECKING:
     # ``default`` (PEP 696) só chega ao ``typing`` no 3.13: o mypy o lê nos stubs de ``typing_extensions``, sem
     # depender do pacote em tempo de execução. Com ele, ``Contagem`` sem parâmetro é ``Contagem[int | None]``.
