@@ -853,11 +853,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>limite_de_requisicoes</code></td>
-<td>The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text). Wait and ask again for the failed rows.</td>
+<td>The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in <code>cpopg</code> and <code>cposg</code>, answers “multiplas consultas simultâneas” in every attempt). Wait and ask again for the failed rows.</td>
 </tr>
 <tr class="even">
 <td><code>erro_de_gravacao</code></td>
-<td>The file arrived, but writing it to disk failed with <code>OSError</code> (disk full, no permission on the folder). Used by <code>baixar_acordaos</code>, <code>baixar_acordaos_por_processo</code>, <code>baixar_sentencas</code> and TSE <code>baixar_inteiros_teores</code>.</td>
+<td>The file arrived, but writing it to disk failed with <code>OSError</code> (disk full, no permission on the folder). Used by <code>baixar_acordaos</code>, <code>baixar_acordaos_por_processo</code>, <code>baixar_sentencas</code>, TSE <code>baixar_inteiros_teores</code> and TJSP <code>cpopg</code>/<code>cposg</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -920,6 +920,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>TRF6 <code>cpopg</code> does not inherit from <code>HTTPScraper</code> (its lookup is a captcha loop on its own session) and has no HTTP profiles: its request deadline is the constructor argument <code>timeout</code> (default 30 s), as in <code>jus.scraper("trf6", timeout=90)</code>, and <code>politica=</code> raises <code>TypeError</code>.</p>
+<p>TJSP <code>cpopg</code> and <code>cposg</code> (and their <code>*_download</code>) do not use <code>HTTPScraper</code> either, and both follow the same rule. Each case is tried up to five times, and every attempt runs the search again, because the search is what opens the case in the eSAJ session. A new attempt follows a status in <code>RETRYABLE_STATUSES</code>, a timeout, a dropped connection, the eSAJ error page served with HTTP 200, and the “multiplas consultas simultâneas” notice. The pause between attempts is <code>sleep_time</code>; after that notice it grows to 1, 2, 4 and 8 seconds. Any other <code>4xx</code> and too many redirects fail on the first attempt. In <code>cpopg</code>, a document already downloaded in an attempt (its page, movements and, with <code>download_pecas=True</code>, its PDFs) is not requested again in the next one; in <code>cposg</code>, only its movements are kept. eSAJ <code>cjpg</code> (TJSP and TJMS) applies the same transport rule to pages 2 onward, with up to five requests per page.</p>
 <p>Every scraper rejects an unknown constructor argument with <code>TypeError</code>, so a mistyped name such as <code>sleep_tim=</code> fails at construction instead of being silently ignored.</p>
 <p>The exponential backoff (<code>2s</code> then <code>4s</code> across the three default attempts) resolves transient WAF blocks but does <strong>not</strong> always escape longer cooldowns. If you see <code>RetryExhaustedError(status_code=403)</code> (or <code>429</code>) repeatedly on the same scraper:</p>
 <ul>
