@@ -58,7 +58,7 @@ class TJRJScraper(HTTPScraper):
         session.headers["User-Agent"] = self.USER_AGENT
 
     @posicionais_deprecados
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
