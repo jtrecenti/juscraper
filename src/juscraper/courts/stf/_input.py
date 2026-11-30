@@ -1,11 +1,11 @@
 """Validação local sem preencher limites de datas que o STF aceita abertos."""
 
-from datetime import date
 from typing import Any, TypeVar
 
 from pydantic import ValidationError
 
 from juscraper.utils.params import (
+    IntervaloDeDatas,
     converter_intervalo_usuario,
     normalize_datas,
     normalize_pesquisa,
@@ -18,7 +18,7 @@ from .schemas import _InputFiltrosSTF
 _Input = TypeVar("_Input", bound=_InputFiltrosSTF)
 
 # Limites ``(inicio, fim)`` de cada eixo de data (``"julgamento"``, ``"publicacao"``), como ``date``.
-LimitesDatas = dict[str, tuple[date | None, date | None]]
+LimitesDatas = dict[str, IntervaloDeDatas]
 
 
 def search_input(

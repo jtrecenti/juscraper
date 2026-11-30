@@ -5,11 +5,12 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 
 import pandas as pd
 
 from ...core.parse_utils import tabela
+from ...utils.divisao_por_data import partir_ao_meio
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
 from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
 from ._input import LimitesDatas
@@ -192,8 +193,7 @@ class Collection:
             return self.discover(window, total)
         if start >= end:
             raise ValueError(f"Dia STF saturado ({start}): mais de {MAX_REGISTROS} documentos.")
-        middle = start + (end - start) // 2
-        return [Window(lower=start, upper=middle), Window(lower=middle + timedelta(days=1), upper=end)]
+        return [Window(lower=lower, upper=upper) for lower, upper in partir_ao_meio(start, end)]
 
     def discover(self, window: Window, total: int) -> list[Window]:
         """Descobre limites na fonte sem omitir o residual sem data."""
