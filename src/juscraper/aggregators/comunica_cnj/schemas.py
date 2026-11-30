@@ -39,12 +39,8 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin):
     confere antes do schema.
 
     Os nomes ``data_inicio``/``data_fim`` ficaram **fora** do canonico de
-    proposito: no resto do juscraper, esses dois sao aliases deprecados que
-    ``normalize_datas`` mapeia para ``data_julgamento_inicio``/
-    ``data_julgamento_fim``. O ComunicaCNJ filtra por data de
-    disponibilizacao (semantica diferente), entao usar nome explicito evita
-    colisao com o pipeline canonico (``DATE_ALIASES``
-    em ``utils/params.py``).
+    proposito: o ComunicaCNJ filtra por data de disponibilizacao, e o nome
+    explicito diz qual data e.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

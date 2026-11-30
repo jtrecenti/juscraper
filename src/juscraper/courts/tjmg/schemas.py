@@ -25,11 +25,8 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     """Accepted input for TJMG ``cjsg`` / ``cjsg_download``.
 
     Endpoint HTML com captcha numerico de 5 digitos decodificado via
-    ``txtcaptcha``. ``pesquisa`` aceita os aliases deprecados ``query`` /
-    ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`, que
-    roda *antes* deste modelo. Apos a normalizacao, os kwargs que sobram
-    caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
-    :class:`SearchBase`. Filtros de data herdados dos mixins.
+    ``txtcaptcha``. Kwargs desconhecidos sao rejeitados por
+    ``extra="forbid"`` herdado de :class:`SearchBase`. Filtros de data herdados dos mixins.
     """
 
     pesquisar_por: Literal["ementa", "acordao"] = "ementa"

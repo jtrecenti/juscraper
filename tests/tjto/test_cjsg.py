@@ -9,7 +9,7 @@ com ``test_cjpg.py``, faz 4 POSTs: as colunas, a paginação e o parse vêm de
 uma única busca de 2 páginas; o filtro de data, numa busca de uma página; e
 o cjpg baixa uma página (a paginação dele é o mesmo laço do cjsg, coberto
 offline em ``test_cjpg_contract.py``). ``tipo_documento="decisoes"`` e o
-resto do contrato (filtros no payload, ``paginas`` inteiro, aliases) ficam
+resto do contrato (filtros no payload, ``paginas`` inteiro, nomes recusados) ficam
 nos testes offline. Rodar a suíte duas vezes em menos de 10 minutos cai no
 bloqueio: ``BotChallengeBlockedError`` na primeira página, ou
 ``ColetaParcialError`` com ele em ``__cause__`` numa página seguinte. Sem

@@ -27,11 +27,7 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     desconhecidos viram :class:`TypeError` em ambos ``cjsg`` e
     ``cjsg_download``. ``cjsg`` e wrapper trivial (``download → parse``).
 
-    Endpoint REST JSON (BFF). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Datas aceitam os aliases
-    ``data_inicio``/``data_fim`` via :func:`juscraper.utils.params.normalize_datas`.
-    Filtros de data herdados dos mixins. Backend espera ``YYYY-MM-DD``.
+    Endpoint REST JSON (BFF). Filtros de data herdados dos mixins. Backend espera ``YYYY-MM-DD``.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

@@ -34,16 +34,13 @@ def test_tjgo_id_serventia_subtipo_bate_com_o_seletor_do_projudi():
 
 
 def test_tjgo_id_instancia_bate_com_o_seletor_do_projudi():
-    """O ``Literal`` traz as opções do seletor "Instância" do formulário atual.
-
-    ``1`` (1º grau) fica fora da comparação: deprecado, segue aceito até a 0.7.0.
-    """
+    """O ``Literal`` traz as opções do seletor "Instância" do formulário atual."""
     html = load_sample("tjgo", "cjsg/blocked_turnstile.html", encoding="latin-1")
     select = re.search(r'<select id="Id_Instancia".*?</select>', html, re.S)
     assert select is not None
     opcoes = set(re.findall(r'<option value="(\d+)"', select.group(0)))
     aceitos = {str(v) for v in get_args(InputCJSGTJGO.model_fields["id_instancia"].annotation)}
-    assert aceitos - {"1"} == opcoes
+    assert aceitos == opcoes
 
 
 def test_tjgo_orgaos_por_instancia_e_area_batem_com_o_script_do_projudi():
@@ -81,8 +78,6 @@ def test_tjgo_recusa_combinacao_que_o_formulario_nao_monta(filtros):
         {"id_instancia": 0, "id_serventia_subtipo": 27},
         {"id_instancia": 0, "id_area": 2, "id_serventia_subtipo": 42},
         {"id_instancia": 0, "id_area": 1},
-        # ``1`` (deprecado, fora do formulario) fica sem conferencia.
-        {"id_instancia": 1, "id_area": 2, "id_serventia_subtipo": 14},
     ],
 )
 def test_tjgo_aceita_combinacao_que_o_formulario_monta(filtros):

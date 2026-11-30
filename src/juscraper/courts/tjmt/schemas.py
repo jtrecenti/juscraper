@@ -25,19 +25,12 @@ TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
 class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin):
     """Entradas aceitas por ``cjsg`` e ``cjsg_download`` do TJMT.
 
-    Endpoint REST JSON de produção. ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo.
+    Endpoint REST JSON de produção.
 
     A API filtra datas só por publicação (``periodoDataDe``/``periodoDataAte``),
     e o fim do intervalo é inclusivo. Ela não filtra por data de julgamento,
     então o modelo não declara ``data_julgamento_*``: passá-los levanta
-    ``TypeError`` por ``extra="forbid"``, antes de qualquer requisição. Os
-    aliases genéricos ``data_inicio``/``data_fim`` apontam para
-    ``data_julgamento_*`` em
-    :func:`juscraper.utils.params.normalize_datas` e por isso também terminam
-    em ``TypeError``, depois do ``DeprecationWarning`` do alias.
+    ``TypeError`` por ``extra="forbid"``, antes de qualquer requisição.
 
     ``relator``, ``orgao_julgador`` e ``classe`` recebem o nome, não o
     identificador numérico; o downloader tira acentos, junta espaços e passa a

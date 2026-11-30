@@ -15,7 +15,7 @@ All scrapers in juscraper follow a unified API convention for parameter names.
 | `pesquisa` | The search query string (canonical name) |
 | `buscar_em` | Where to look for `pesquisa`, when the portal lets you choose |
 
-**Deprecated aliases:** `query`, `termo` — accepted with `DeprecationWarning`, will be removed in v1.0.
+The old aliases `query` and `termo` were removed in 0.7.0 and raise `TypeError`.
 
 `buscar_em` takes `"ementa"` (only the headnote) or `"inteiro_teor"` (the
 full text of the decision, which includes the headnote). A value only one
@@ -38,8 +38,8 @@ goes beyond the headnote (in STF, the decision text, indexing and parties;
 in TJDFT, the *espelho* of the acórdão). TJPA sends the choice to its API,
 which ignored it on 26 Nov 2026, as did the portal's own website: both
 values searched the headnote and the full text. The older names (STM and TJSC
-`campo`, TJPA `query_scope`, STF and TJDFT `inteiro_teor`) are deprecated
-aliases; see the Migration Guide. In the eSAJ family, TJSP and TRF3,
+`campo`, TJPA `query_scope`, STF and TJDFT `inteiro_teor`) were removed in
+0.7.0; see the Migration Guide. In the eSAJ family, TJSP and TRF3,
 `pesquisa` already searches the whole document and `ementa` is a separate
 text filter that combines with it.
 
@@ -52,13 +52,11 @@ text filter that combines with it.
 | `data_publicacao_inicio` | Start date for publication filtering |
 | `data_publicacao_fim` | End date for publication filtering |
 
-**Generic aliases:** `data_inicio` / `data_fim` map to `data_julgamento_inicio` / `data_julgamento_fim`.
-Cannot be used together with the specific names — raises `ValueError`.
-They do not apply to DataJud `listar_processos`, which filters by filing date: use `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
+DataJud `listar_processos` filters by filing date: use `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
 
 The date filters above (and the other `data_*_inicio`/`data_*_fim` date filters) are inclusive and cover whole days: `data_julgamento_fim="2024-03-15"` includes everything dated March 15. Where a scraper builds the time of a boundary itself (TJMT, STM, TJBA, STF, DataJud), the backend's precision and time zone were measured live and recorded next to the code. STM splits days in UTC, as its own search form does. PDPJ's `data_atualizacao_*` and `data_primeiro_ajuizamento_*` are timestamps (`yyyy-MM-dd'T'HH:mm:ss.SSS`) sent as given, so a whole day needs the end time spelled out.
 
-**Deprecated aliases:** `data_julgamento_de` / `data_julgamento_ate`, `data_publicacao_de` / `data_publicacao_ate` — accepted with `DeprecationWarning`.
+The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_julgamento_ate` and `data_publicacao_de` / `data_publicacao_ate` were removed in 0.7.0 and raise `TypeError`.
 
 #### Accepted input formats
 
@@ -133,12 +131,11 @@ paginated `cjsg` and `cjpg`, ComunicaCNJ `listar_comunicacoes` and PDPJ
 | `tamanho_pagina` | `int` | Results per page (default `10`; **TJES uses `20`** because of the Elasticsearch backend) |
 
 `tamanho_pagina` is the canonical name across all tribunals that expose
-page-size control. Each tribunal accepts exactly one deprecated alias —
-the historical name from its specific backend — emitting
-`DeprecationWarning`:
+page-size control. The historical name each tribunal accepted until 0.5.0
+was removed in 0.7.0 and raises `TypeError`:
 
-| Tribunal | Deprecated alias |
-|----------|------------------|
+| Tribunal | Removed name |
+|----------|--------------|
 | TJBA | `items_per_page` |
 | TJDFT | `quantidade_por_pagina` |
 | TJES (`cjsg` and `cjpg`) | `per_page` |
@@ -146,12 +143,6 @@ the historical name from its specific backend — emitting
 | TJMG | `linhas_por_pagina` |
 | TJMT | `quantidade_por_pagina` |
 
-Passing both the canonical name and the alias in the same call raises
-`ValueError`. Cross-tribunal aliases (e.g. passing `linhas_por_pagina`
-to the TJBA scraper) are rejected with `TypeError` via `extra="forbid"`.
-So is a date alias whose canonical filter the court lacks (e.g.
-`data_inicio`, which maps to `data_julgamento_inicio`, in TJGO): the alias
-emits its `DeprecationWarning`, then the schema raises `TypeError`.
 
 ## Parameter Support by Tribunal
 
@@ -165,6 +156,15 @@ emits its `DeprecationWarning`, then the schema raises `TypeError`.
 
 ## Migration Guide
 
+### Deprecated names and values removed in 0.7.0
+
+Release 0.7.0 removed every deprecated alias, value and positional shortcut
+at once, including those whose announced target was 1.0. Old names raise
+`TypeError` (the message lists the unknown name), old values raise
+`ValidationError`, and a parameter that became keyword-only raises `TypeError`
+when passed by position. Nothing is silently ignored. The sections below show
+the replacement for each one; the full list is in the changelog.
+
 ### From `query` / `termo` to `pesquisa`
 
 ```python
@@ -177,28 +177,23 @@ scraper.cjsg(pesquisa="direito civil")
 scraper.cjsg_download(pesquisa="direito civil")
 ```
 
-### From `_de/_ate` to `_inicio/_fim`
+### From `_de/_ate` and `data_inicio/fim` to `_inicio/_fim`
 
 ```python
 # Before
-scraper.cjsg(query="teste", data_julgamento_de="01/01/2023", data_julgamento_ate="31/12/2023")
+scraper.cjsg("teste", data_julgamento_de="01/01/2023", data_julgamento_ate="31/12/2023")
+scraper.cjsg("teste", data_inicio="01/01/2023", data_fim="31/12/2023")
 
 # After
-scraper.cjsg(pesquisa="teste", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023")
-```
-
-### From `data_inicio/fim` to `data_julgamento_inicio/fim` (TJSP)
-
-```python
-# Before
-scraper.cjsg("teste", data_inicio="01/01/2023", data_fim="31/12/2023")
-
-# After (canonical)
 scraper.cjsg("teste", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023")
-
-# Or (generic alias still works with DeprecationWarning)
-scraper.cjsg("teste", data_inicio="01/01/2023", data_fim="31/12/2023")
 ```
+
+### Page size and plural filter names
+
+Use `tamanho_pagina` instead of the tribunal-specific names listed in
+**Page Size**, and the singular `classe` / `assunto` / `vara` instead of
+`classes` / `assuntos` / `varas` (eSAJ `cjpg` in TJSP and TJMS, TJBA `cjsg`,
+DataJud `listar_processos` / `contar_processos`).
 
 ### Pagination default change
 
@@ -215,7 +210,7 @@ scraper.cjsg(pesquisa="teste", paginas=3) # downloads pages 1-3
 
 ### TRF3 `cpopg_parse`: from `htmls` to `brutos`
 
-The TRF3 public portal stopped serving the JSF detail page, so `cpopg_download` now returns one dict of JSON API envelopes per CNJ instead of HTML. `cpopg_parse` takes those dicts as `brutos`; `htmls=` still works with a `DeprecationWarning`, but HTML saved from the old portal raises `TypeError` and must be downloaded again.
+The TRF3 public portal stopped serving the JSF detail page, so `cpopg_download` now returns one dict of JSON API envelopes per CNJ instead of HTML. `cpopg_parse` takes those dicts as `brutos`; `htmls=` raises `TypeError`, and HTML saved from the old portal must be downloaded again.
 
 ```python
 # Before
@@ -231,12 +226,10 @@ df = trf3.cpopg_parse(brutos, cnjs)
 
 STM, TJSC, TJPA, STF and TJDFT used their own names and values to pick
 where to look for `pesquisa`. They now take `buscar_em`, with `"ementa"` or
-`"inteiro_teor"`. The old names still work with a `DeprecationWarning`,
-which names the new value, and will be removed in 0.7.0. Passing an old name
-together with `buscar_em` raises `ValueError`. Where the old name was an
-explicit parameter (TJSC, TJPA and TJDFT `cjsg_download`), an old value given
-to `buscar_em`, which is where the old parameter lands when passed by
-position (`tjsc.cjsg("dano moral", 1, "I")`), is converted with a warning too.
+`"inteiro_teor"`. The old names raise `TypeError`, and an old value given to
+`buscar_em` (`"I"`, `"inteiroTeor"`, `True`), which is where the old parameter
+lands when passed by position (`tjsc.cjsg("dano moral", 1, "I")`), raises
+`ValidationError`.
 
 | Tribunal | Before | After |
 |----------|--------|-------|
@@ -257,7 +250,7 @@ stf.listar_decisoes("pejotização", buscar_em="inteiro_teor", paginas=1)
 
 ### TJAP `cjsg`: from `votacao="Unanime"` to `votacao="Unânime"`
 
-The Tucujuris portal only recognizes `"Unânime"`, with the accent. On 15 Nov 2026, `votacao="Unanime"`, the spelling the docstring suggested up to 0.5.0, returned the same decisions as `"Maioria"`. It is now sent as `"Unânime"` with a `DeprecationWarning`, and will be removed in 0.7.0.
+The Tucujuris portal only recognizes `"Unânime"`, with the accent. On 15 Nov 2026, `votacao="Unanime"`, the spelling the docstring suggested up to 0.5.0, returned the same decisions as `"Maioria"`. `"Unanime"` now raises `ValidationError` before any request.
 
 ```python
 # Before
@@ -269,7 +262,7 @@ tjap.cjsg("dano", votacao="Unânime")
 
 ### Boolean filters are keyword-only
 
-Boolean parameters of `cjsg`/`cjsg_download` in TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also `cjpg`/`cjpg_download` in TJTO), of `cpopg` in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position still works with a `DeprecationWarning`, and will raise `TypeError` from 0.7.0.
+Boolean parameters of `cjsg`/`cjsg_download` in TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also `cjpg`/`cjpg_download` in TJTO), of `cpopg` in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position raises `TypeError`.
 
 ```python
 # Before
@@ -281,7 +274,7 @@ trf1.cpopg("0000000-00.0000.4.01.0000", download_pecas=True)
 
 ### TJGO `cjsg`: `id_instancia` takes the Projudi form values
 
-The "Instância" dropdown of the Projudi search form offers `0` (all), `15` (Tribunal) and `151` (Turma de Uniformização / Turmas Recursais). The docstring suggested `1`, `2` and `3`, which the form never offered. `2` and `3` are now sent as `151` and `15` with a `DeprecationWarning`, and will be removed in 0.7.0. `1` (first degree) has no replacement, because the current form has no first-degree option: it is still sent as is, with a `DeprecationWarning`, until 0.7.0.
+The "Instância" dropdown of the Projudi search form offers `0` (all), `15` (Tribunal) and `151` (Turma de Uniformização / Turmas Recursais). The docstring suggested `1`, `2` and `3`, which the form never offered. They now raise `ValidationError` before any request: use `151` for `2` and `15` for `3`. `1` (first degree) has no replacement, because the current form has no first-degree option.
 
 ```python
 # Before
@@ -342,6 +335,30 @@ df = df.rename(columns={
     "dataJulgamento": "data_julgamento",
     "dataPublicacao": "data_publicacao",
 })
+```
+
+### TJAP, TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed
+
+The filter names renamed in 0.3.0 were deprecated for one release cycle and
+are gone in 0.7.0. Passing an old name raises `TypeError`, listing the name.
+The canonical name sends the same value to the portal.
+
+| Court | Old name | Canonical name |
+| --- | --- | --- |
+| TJPB, TJRN, TJRO | `nr_processo` | `numero_processo` |
+| TJAP | `numero_cnj` | `numero_processo` |
+| TJES, TJRO | `magistrado` | `relator` |
+| TJES, TJRO | `classe_judicial` | `classe` |
+| TJPE | `classe_cnj` | `classe` |
+| TJPE | `assunto_cnj` | `assunto` |
+| TJPB, TJRN | `id_classe_judicial` | `id_classe` |
+
+```python
+# Before
+tjro.cjsg("dano moral", nr_processo="0000000-00.0000.8.22.0000", magistrado="FULANO")
+
+# After
+tjro.cjsg("dano moral", numero_processo="0000000-00.0000.8.22.0000", relator="FULANO")
 ```
 
 ### TJSP `cpopg`/`cposg`: `method="api"` removed
@@ -830,17 +847,15 @@ measured. `listar_varas` and `grau="1"` in `listar_classes` and
 The `juscraper.utils.params` module provides normalization functions used internally by all scrapers:
 
 - `normalize_paginas(paginas)` — normalizes `int | np.integer | list | range | None`
-- `normalize_pesquisa(pesquisa, **kwargs)` — handles deprecated aliases
-- `normalize_datas(**kwargs)` — handles deprecated and generic date aliases
+- `normalize_pesquisa(pesquisa)` — returns `pesquisa`, or raises `TypeError` when it is `None`
+- `normalize_datas(**kwargs)` — reads the four canonical date filters
 - `coerce_brazilian_date(value, backend_format)` — coerces any of the four supported string formats (or `date` / `datetime`) into the backend's expected format
 - `ler_data_usuario(value)` — reads a user-supplied date (the same values `coerce_brazilian_date` accepts) as a `date`, or `None` for anything else
-- `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (alias resolution → date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
+- `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
 - `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
-- `warn_unsupported(param_name, tribunal)` — **deprecated** since 0.6.0 (removal in 0.7.0), no replacement: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`
-
-`pop_deprecated_alias`, `resolve_deprecated_alias` and `warn_unsupported` live in `juscraper.utils.deprecacao`; `juscraper.utils.params` re-exports them.
+`pop_deprecated_alias` and `resolve_deprecated_alias` live in `juscraper.utils.deprecacao` (until 0.6.0, `juscraper.utils.params` also re-exported them). `warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
 
 ## Per-row failures
 

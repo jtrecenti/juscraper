@@ -15,10 +15,7 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin):
     ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
     (``download → parse``).
 
-    Endpoint HTML (JusPI, server-rendered). ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. ``data_julgamento_inicio``/``data_julgamento_fim``
+    Endpoint HTML (JusPI, server-rendered). ``data_julgamento_inicio``/``data_julgamento_fim``
     (ISO ``YYYY-MM-DD``) sao mapeados para ``data_min``/``data_max`` no
     GET pelo client (refs #94, #125). O backend nao expoe filtro de data
     de publicacao, entao ``DataPublicacaoMixin`` nao e herdado: passar

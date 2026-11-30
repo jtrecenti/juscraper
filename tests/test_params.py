@@ -100,37 +100,12 @@ class TestNormalizePesquisa:
     def test_standard(self):
         assert normalize_pesquisa("teste") == "teste"
 
-    def test_from_query_deprecated(self):
-        kwargs = {"query": "teste"}
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = normalize_pesquisa(**kwargs)
-        assert result == "teste"
-        assert len(w) == 1
-        assert issubclass(w[0].category, DeprecationWarning)
-        assert "query" in str(w[0].message)
-
-    def test_from_termo_deprecated(self):
-        kwargs = {"termo": "teste"}
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = normalize_pesquisa(**kwargs)
-        assert result == "teste"
-        assert len(w) == 1
-        assert issubclass(w[0].category, DeprecationWarning)
-        assert "termo" in str(w[0].message)
-
-    def test_conflict_pesquisa_and_query(self):
-        with pytest.raises(ValueError, match=r"pesquisa.*query"):
-            normalize_pesquisa(pesquisa="a", query="b")
-
-    def test_conflict_pesquisa_and_termo(self):
-        with pytest.raises(ValueError, match=r"pesquisa.*termo"):
-            normalize_pesquisa(pesquisa="a", termo="b")
-
     def test_missing(self):
         with pytest.raises(TypeError, match="pesquisa"):
             normalize_pesquisa()
+
+    def test_string_vazia_vale_como_termo(self):
+        assert normalize_pesquisa("") == ""
 
 
 # --- normalize_datas ---
@@ -147,108 +122,10 @@ class TestNormalizeDatas:
         assert result["data_publicacao_inicio"] is None
         assert result["data_publicacao_fim"] is None
 
-    def test_canonical_none_does_not_conflict_with_deprecated_alias(self):
-        with pytest.warns(DeprecationWarning, match="'data_julgamento_de'"):
-            result = normalize_datas(
-                data_julgamento_inicio=None,
-                data_julgamento_de="01/01/2023",
-            )
-
-        assert result == {
-            "data_julgamento_inicio": "01/01/2023",
-            "data_julgamento_fim": None,
-            "data_publicacao_inicio": None,
-            "data_publicacao_fim": None,
-        }
-
-    def test_deprecated_de_ate(self):
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = normalize_datas(
-                data_julgamento_de="01/01/2023",
-                data_julgamento_ate="31/12/2023",
-            )
-        assert result["data_julgamento_inicio"] == "01/01/2023"
-        assert result["data_julgamento_fim"] == "31/12/2023"
-        assert len(w) == 2
-        assert all(issubclass(x.category, DeprecationWarning) for x in w)
-
-    def test_generic_alias(self):
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = normalize_datas(
-                data_inicio="01/01/2023",
-                data_fim="31/12/2023",
-            )
-        assert result["data_julgamento_inicio"] == "01/01/2023"
-        assert result["data_julgamento_fim"] == "31/12/2023"
-        assert len(w) == 2
-
-    def test_conflict_generic_and_specific(self):
-        with pytest.raises(ValueError, match=r"data_inicio.*data_julgamento_inicio"):
-            normalize_datas(
-                data_inicio="01/01/2023",
-                data_julgamento_inicio="01/01/2023",
-            )
-
-    def test_conflict_deprecated_and_canonical(self):
-        with pytest.raises(ValueError, match=r"data_julgamento_de.*data_julgamento_inicio"):
-            normalize_datas(
-                data_julgamento_de="01/01/2023",
-                data_julgamento_inicio="01/01/2023",
-            )
-
-    def test_conflict_two_aliases_same_canonical_inicio(self):
-        # Reprodução literal da issue #193: usuário passou só aliases (não
-        # passou o canônico). A mensagem deve citar os dois aliases que ele
-        # de fato escreveu, e o canônico só aparece como sugestão.
-        # Adicionalmente trava: nenhum DeprecationWarning é emitido antes
-        # do raise. A colisão é erro do chamador, não evento de migração;
-        # emitir warning + raise no mesmo fluxo confunde o tracebacks.
-        with warnings.catch_warnings(record=True) as captured:
-            warnings.simplefilter("always")
-            with pytest.raises(ValueError) as excinfo:
-                normalize_datas(
-                    data_julgamento_de="02/01/2023",
-                    data_inicio="01/01/2023",
-                )
-        assert not any(
-            issubclass(w.category, DeprecationWarning) for w in captured
-        ), "colisão alias+alias não deve emitir DeprecationWarning antes do raise"
-        msg = str(excinfo.value)
-        assert "'data_julgamento_de'" in msg
-        assert "'data_inicio'" in msg
-        # canônico aparece apenas no trecho "Use apenas 'X'"; antes desse
-        # trecho a mensagem só pode citar o que o usuário escreveu.
-        antes_use_apenas, _, depois = msg.partition("Use apenas")
-        assert "'data_julgamento_inicio'" not in antes_use_apenas
-        assert "'data_julgamento_inicio'" in depois
-
-    def test_conflict_two_aliases_same_canonical_fim(self):
-        with pytest.raises(ValueError) as excinfo:
-            normalize_datas(
-                data_julgamento_ate="31/12/2023",
-                data_fim="30/12/2023",
-            )
-        msg = str(excinfo.value)
-        assert "'data_julgamento_ate'" in msg
-        assert "'data_fim'" in msg
-        antes_use_apenas, _, _ = msg.partition("Use apenas")
-        assert "'data_julgamento_fim'" not in antes_use_apenas
-
-    def test_conflict_three_sources_same_canonical(self):
-        # Canônico + alias _de + alias genérico → mensagem cita os três.
-        with pytest.raises(ValueError) as excinfo:
-            normalize_datas(
-                data_julgamento_inicio="01/01/2023",
-                data_julgamento_de="02/01/2023",
-                data_inicio="03/01/2023",
-            )
-        assert str(excinfo.value) == (
-            "Não é possível passar 'data_julgamento_inicio', "
-            "'data_julgamento_de' e 'data_inicio' ao mesmo tempo. "
-            "Use apenas 'data_julgamento_inicio'."
-        )
+    def test_nomes_removidos_ficam_de_fora(self):
+        """``data_inicio``, ``data_julgamento_de`` etc. não viram data canônica: o schema os recusa adiante."""
+        result = normalize_datas(data_inicio="01/01/2023", data_julgamento_de="01/01/2023", data_fim="31/12/2023")
+        assert all(v is None for v in result.values())
 
     def test_all_none(self):
         result = normalize_datas()

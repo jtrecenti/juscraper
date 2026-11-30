@@ -27,17 +27,9 @@ import pytest
 from pydantic_core import PydanticUndefined
 
 from juscraper import _SCRAPERS
-from juscraper.utils.params import DATE_ALIAS_TO_CANONICAL, DATE_CANONICAL, SEARCH_ALIASES
+from juscraper.utils.params import DATE_CANONICAL
 from tests._helpers import classe_da_sigla
-from tests.schemas._registro import (
-    ALIASES_DEPRECADOS,
-    aceita_kwargs,
-    is_stub,
-    modulos,
-    parametros_explicitos,
-    resolve,
-    schemas_mapeados,
-)
+from tests.schemas._registro import aceita_kwargs, is_stub, modulos, parametros_explicitos, resolve, schemas_mapeados
 
 # Parametros explicitos da assinatura — citados na docstring na secao
 # ``Args:`` mas nao sao filtros via ``**kwargs``.
@@ -145,11 +137,7 @@ def test_docstring_lists_schema_fields(
     explicitos = parametros_explicitos(method)
     todos = set(resolve(schema_module, schema_class).model_fields)
     fields = todos - EXPLICIT_PARAMS - explicitos
-    # Um nome em ``ALIASES_DEPRECADOS`` so e subtraido quando NAO e um campo
-    # real do schema do caso atual. Cobre colisoes onde o mesmo nome e
-    # alias deprecado em outros tribunais (``query`` -> ``pesquisa``) mas
-    # campo real aqui (``query`` no DataJud e o override Elasticsearch).
-    bullets = set(docstring_bullets(inspect.getdoc(method) or "")) - EXPLICIT_PARAMS - (ALIASES_DEPRECADOS - fields)
+    bullets = set(docstring_bullets(inspect.getdoc(method) or "")) - EXPLICIT_PARAMS
 
     schema_only = fields - bullets
     docstring_only = bullets - fields
@@ -335,7 +323,7 @@ DOWNLOAD_REFERENCE_CASES = _casos_irmaos(
 )
 
 #: Remissão do download ao principal, numa redação só (CONTRIBUTING > Métodos de download).
-FRASE_DE_REMISSAO = "Aceita os mesmos parâmetros e aliases deprecados de :meth:`{principal}`; veja lá a lista completa."
+FRASE_DE_REMISSAO = "Aceita os mesmos parâmetros de :meth:`{principal}`; veja lá a lista completa."
 
 #: Download que cita o principal só com ``:meth:``, sem a frase, com o motivo.
 _MOTIVO_PJE = (
@@ -399,11 +387,7 @@ def test_parse_cita_o_download(module_path, class_name, parse_method, download_m
 #: Método público com ``**kwargs`` que fica fora de ``CASES``, com o motivo.
 #: Só entra aqui o que não tem filtros a conferir contra um schema; método com
 #: schema entra no mapa ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro``.
-SEM_PARIDADE: dict[tuple[str, str, str], str] = {
-    ("juscraper.courts.trf3.client", "TRF3Scraper", "cpopg_parse"): (
-        "``**kwargs`` só recebe o alias deprecado ``htmls`` (-> ``brutos``); não há filtros nem schema"
-    ),
-}
+SEM_PARIDADE: dict[tuple[str, str, str], str] = {}
 
 
 def _metodos_com_kwargs() -> set[tuple[str, str, str]]:
@@ -441,45 +425,4 @@ def test_metodo_publico_com_kwargs_tem_paridade_registrada():
         + "".join(f"  {'.'.join(m)}\n" for m in sorted(faltam))
         + ("Entradas de SEM_PARIDADE que não existem mais:\n" if sobram else "")
         + "".join(f"  {'.'.join(m)}\n" for m in sorted(sobram))
-    )
-
-
-def _aliases_aceitos(method, schema) -> set[str]:
-    """Aliases que o pipeline de entrada consome para os campos deste endpoint.
-
-    ``query``/``termo`` quando há ``pesquisa``; o alias de data cujo nome
-    canônico é campo do schema ou parâmetro da assinatura (``DATE_ALIAS_TO_CANONICAL``).
-    """
-    nomes = set(schema.model_fields) | parametros_explicitos(method)
-    aceitos = {a for a, canonico in DATE_ALIAS_TO_CANONICAL.items() if canonico in nomes}
-    if "pesquisa" in nomes:
-        aceitos |= set(SEARCH_ALIASES)
-    return aceitos
-
-
-#: Endpoint que não consome um alias que :func:`_aliases_aceitos` presume, com o motivo.
-ALIASES_NAO_CONSUMIDOS: dict[tuple[str, str], tuple[frozenset[str], str]] = {
-    ("ComunicaCNJScraper", "listar_comunicacoes"): (
-        frozenset(SEARCH_ALIASES),
-        "chama ``normalize_paginas``, não ``normalize_pesquisa``: ``query``/``termo`` são kwargs desconhecidos",
-    ),
-}
-
-
-@_POR_CASO
-def test_docstring_cita_aliases_aceitos(
-    scraper_module, scraper_class, endpoint, schema_module, schema_class,
-):
-    """Cada alias deprecado que o endpoint consome aparece na docstring, pelo nome inteiro."""
-    mod = importlib.import_module(scraper_module)
-    method = getattr(getattr(mod, scraper_class), endpoint)
-    schema = resolve(schema_module, schema_class)
-    excluidos = ALIASES_NAO_CONSUMIDOS.get((scraper_class, endpoint), (frozenset(), ""))[0]
-    citados = set(_NAME_RE.findall(inspect.getdoc(method) or ""))
-    faltam = _aliases_aceitos(method, schema) - excluidos - citados
-    assert not faltam, (
-        f"{scraper_class}.{endpoint} aceita, com DeprecationWarning, aliases que a "
-        f"docstring não cita: {sorted(faltam)}.\n"
-        "Listar em 'Aliases deprecados:' pelo nome inteiro (``data_julgamento_ate``, "
-        "não ``_ate``). Endpoint que não consome o alias entra em ALIASES_NAO_CONSUMIDOS."
     )

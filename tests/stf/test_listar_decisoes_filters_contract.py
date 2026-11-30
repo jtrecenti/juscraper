@@ -1,4 +1,4 @@
-"""Filter propagation, deprecated aliases and payload shape for STF listar_decisoes."""
+"""Filter propagation, removed aliases and payload shape for STF listar_decisoes."""
 from datetime import date, datetime, timezone
 
 import pytest
@@ -6,7 +6,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.stf.download import build_payload, traduzir_operadores
-from tests._helpers import corpo_json_enviado
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado
 from tests.stf._collection_helpers import Source, add_sample, assert_filtros_no_corpo, make_rows
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
@@ -82,60 +82,6 @@ def test_date_e_datetime_geram_o_mesmo_corpo_que_a_string(stf, mocker):
 
     # Contagem antes e depois; a busca vazia não pede página.
     assert len(responses.calls) == 2
-
-
-@responses.activate
-def test_alias_query_vira_pesquisa(stf, mocker):
-    mocker.patch("time.sleep")
-    _add_no_results(pesquisa=PESQUISA, pagina=1, tamanho_pagina=250)
-
-    with pytest.warns(DeprecationWarning):
-        stf.listar_decisoes(query=PESQUISA, paginas=1)
-
-
-@responses.activate
-def test_alias_data_inicio_fim_vira_data_julgamento(stf, mocker):
-    mocker.patch("time.sleep")
-    _add_no_results(
-        pesquisa=PESQUISA,
-        pagina=1,
-        tamanho_pagina=250,
-        data_julgamento_inicio="01012024",
-        data_julgamento_fim="31122024",
-    )
-
-    with pytest.warns(DeprecationWarning):
-        stf.listar_decisoes(PESQUISA, paginas=1, data_inicio="01/01/2024", data_fim="31/12/2024")
-
-
-@responses.activate
-def test_alias_termo_vira_pesquisa(stf, mocker):
-    mocker.patch("time.sleep")
-    _add_no_results(pesquisa=PESQUISA, pagina=1, tamanho_pagina=250)
-
-    with pytest.warns(DeprecationWarning):
-        stf.listar_decisoes(termo=PESQUISA, paginas=1)
-
-
-@pytest.mark.parametrize(
-    "aliases,campo",
-    [
-        ({"data_julgamento_de": "01/01/2024", "data_julgamento_ate": "31/12/2024"}, "julgamento"),
-        ({"data_publicacao_de": "01/01/2024", "data_publicacao_ate": "31/12/2024"}, "publicacao"),
-    ],
-)
-@responses.activate
-def test_aliases_de_ate_viram_datas_canonicas(stf, mocker, aliases, campo):
-    mocker.patch("time.sleep")
-    _add_no_results(
-        pesquisa=PESQUISA,
-        pagina=1,
-        tamanho_pagina=250,
-        **{f"data_{campo}_inicio": "01012024", f"data_{campo}_fim": "31122024"},
-    )
-
-    with pytest.warns(DeprecationWarning):
-        stf.listar_decisoes(PESQUISA, paginas=1, **aliases)
 
 
 def test_kwarg_desconhecido_levanta_type_error(stf):
@@ -278,25 +224,12 @@ def test_traduzir_operadores_como_o_portal(digitado, enviado):
     assert traduzir_operadores(digitado) == enviado
 
 
-@pytest.mark.parametrize(("inteiro_teor", "buscar_em"), [(True, "inteiro_teor"), (False, "ementa")])
-@responses.activate
-def test_alias_inteiro_teor_avisa_e_manda_o_mesmo_que_buscar_em(stf, mocker, inteiro_teor, buscar_em):
-    """``inteiro_teor``, nome antigo de ``buscar_em``, gera o mesmo corpo."""
-    mocker.patch("time.sleep")
-    _add_no_results(pesquisa=PESQUISA, pagina=1, tamanho_pagina=250, buscar_em=buscar_em)
-
-    with pytest.warns(DeprecationWarning, match=f"buscar_em='{buscar_em}' em vez de inteiro_teor={inteiro_teor}"):
-        stf.listar_decisoes(PESQUISA, paginas=1, inteiro_teor=inteiro_teor)
-    n_chamadas = len(responses.calls)
-    stf.listar_decisoes(PESQUISA, paginas=1, buscar_em=buscar_em)
-
-    assert n_chamadas > 0
-    corpos = [corpo_json_enviado(chamada.request) for chamada in responses.calls]
-    for antigo, novo in zip(corpos[:n_chamadas], corpos[n_chamadas:], strict=True):
-        antigo["query"]["function_score"]["functions"] = novo["query"]["function_score"]["functions"]
-        assert antigo == novo
-
-
-def test_alias_inteiro_teor_junto_com_buscar_em_levanta(stf):
-    with pytest.raises(ValueError, match="'buscar_em' e 'inteiro_teor' ao mesmo tempo"):
-        stf.listar_decisoes(PESQUISA, paginas=1, inteiro_teor=True, buscar_em="inteiro_teor")
+def test_aliases_removidos_levantam_typeerror(stf):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
+    assert_unknown_kwarg_raises(
+        stf.listar_decisoes,
+        [*ALIASES_REMOVIDOS, "inteiro_teor"],
+        PESQUISA,
+        rotulo="STFScraper.listar_decisoes()",
+        paginas=1,
+    )

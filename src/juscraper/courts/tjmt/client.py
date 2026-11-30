@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
@@ -67,7 +66,6 @@ class TJMTScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJMT.")
 
-    @posicionais_deprecados
     def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -87,23 +85,20 @@ class TJMTScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa. Levanta nos mesmos casos de :meth:`cjsg`. Cada página
         baixada é uma resposta da API, sem parsear.
 
         Returns:
             Resposta JSON de cada página, na ordem pedida.
         """
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "quantidade_por_pagina", "tamanho_pagina", tamanho_pagina, sentinel=10
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJMT,
             "TJMTScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
             tipo_consulta=tipo_consulta,
@@ -151,7 +146,6 @@ class TJMTScraper(HTTPScraper):
         """
         return cjsg_tabela(resultados_brutos, tipo_consulta=tipo_consulta)
 
-    @posicionais_deprecados
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -246,16 +240,9 @@ class TJMTScraper(HTTPScraper):
                 sozinho passa do teto vem até o teto, com ``UserWarning``.
                 Com ``False``, ``None`` baixa até o teto e emite
                 ``UserWarning``. Sem efeito com ``paginas`` explícito.
-            **kwargs: Só os aliases deprecados abaixo. Qualquer outro nome,
+            **kwargs: Nenhum nome extra é aceito. Qualquer nome,
                 inclusive ``data_julgamento_inicio``/``data_julgamento_fim``,
                 que a API não filtra, levanta ``TypeError``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``quantidade_por_pagina`` -> ``tamanho_pagina``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``,
-              que o TJMT não aceita: depois do aviso, levanta ``TypeError``.
 
         Raises:
             TypeError: Kwarg desconhecido ou sem suporte na API

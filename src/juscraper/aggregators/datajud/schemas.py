@@ -59,10 +59,9 @@ class _InputFiltrosDataJud(BaseModel):
 
     **Filtros de data**: o DataJud filtra por ``dataAjuizamento``, nao por
     julgamento. Por isso o nome canonico aqui e ``data_ajuizamento_inicio``/
-    ``_fim`` em vez do alias generico ``data_inicio``/``_fim`` (que
-    ``normalize_datas`` mapeia para ``data_julgamento_*`` no mundo
-    jurisprudencia). ``extra='forbid'`` faz quem usar o nome generico
-    receber um erro explicito.
+    ``_fim``, e nao um nome generico como ``data_inicio``/``_fim``.
+    ``extra='forbid'`` faz quem usar um nome generico receber um erro
+    explicito.
 
     **Override Elasticsearch**: ``query`` recebe um ``dict`` literal que
     vira a chave ``query`` do payload. Mutuamente exclusivo com todos os

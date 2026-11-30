@@ -90,9 +90,8 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
 
     Os nomes ``data_juntada_*`` sao explicitos de proposito: o backend filtra
     por data de juntada do documento (nao julgamento nem publicacao), entao
-    reusar ``data_julgamento_*``/``data_publicacao_*`` ou o alias generico
-    ``data_inicio/fim`` (que ``normalize_datas`` mapeia para julgamento)
-    induziria o usuario a erro. Mesmo racional da excecao do
+    reusar ``data_julgamento_*``/``data_publicacao_*`` induziria o usuario a
+    erro. Mesmo racional da excecao do
     ``DatajudScraper`` (``data_ajuizamento_*``).
     """
 

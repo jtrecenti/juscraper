@@ -16,7 +16,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -82,92 +82,6 @@ def test_cjsg_all_filters_land_in_body(mocker):
     }
 
 
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized to ``pesquisa``."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(pesquisa="dano moral", page=1))
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjpb").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(pesquisa="dano moral", page=1))
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjpb").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_nr_processo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``nr_processo`` alias maps to ``numero_processo``."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(
-        pesquisa="dano moral", page=1,
-        nr_processo="0000000-00.0000.0.00.0000",
-    ))
-
-    with pytest.warns(DeprecationWarning, match="nr_processo.*deprecado"):
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1,
-            nr_processo="0000000-00.0000.0.00.0000",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_id_classe_judicial_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``id_classe_judicial`` alias maps to ``id_classe`` and
-    the backend body keeps the ``id_classe_judicial`` field (refs #129)."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(
-        pesquisa="dano moral", page=1, id_classe="C123",
-    ))
-
-    with pytest.warns(DeprecationWarning, match="id_classe_judicial.*id_classe"):
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1,
-            id_classe_judicial="C123",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` via ``normalize_datas``."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(
-        pesquisa="dano moral", page=1,
-        dt_inicio="2024-01-01", dt_fim="2024-03-31",
-    ))
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1,
-            data_inicio="2024-01-01", data_fim="2024-03-31",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-
-
 def test_cjsg_data_publicacao_kwarg_raises():
     """TJPB backend nao expoe filtro de data de publicacao;
     :class:`InputCJSGTJPB` so herda :class:`DataJulgamentoMixin`, entao
@@ -178,4 +92,20 @@ def test_cjsg_data_publicacao_kwarg_raises():
         "data_publicacao_inicio",
         "dano moral",
         paginas=1,
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
+
+    No ``cjsg``, o alias de data também não alimenta mais o pós-filtro local de
+    ``data_julgamento``: chega ao schema e é recusado.
+    """
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjpb"), metodo),
+        [*ALIASES_REMOVIDOS, "nr_processo", "id_classe_judicial"],
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJPBScraper.{metodo}()",
     )

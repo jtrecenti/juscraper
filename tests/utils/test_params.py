@@ -7,13 +7,11 @@ import pandas as pd
 import pytest
 
 from juscraper.utils.params import (
-    DATE_ALIAS_TO_CANONICAL,
     OPEN_ENDED_DATE_FLOOR,
     coerce_brazilian_date,
     converter_intervalo_usuario,
     fill_open_ended_dates,
     ler_data_usuario,
-    normalize_datas,
     to_br_date,
     validate_intervalo_datas,
 )
@@ -162,20 +160,6 @@ def test_fill_open_ended_publicacao_rotulo():
 def test_open_ended_date_floor_constant():
     """A constante de floor é a data zero pragmática do judiciário digital."""
     assert OPEN_ENDED_DATE_FLOOR == "01/01/1990"
-
-
-def test_normalize_datas_uses_alias_mapping_as_single_source(monkeypatch):
-    """An alias added to the canonical mapping is consumed without another registry."""
-    monkeypatch.setitem(
-        DATE_ALIAS_TO_CANONICAL,
-        "data_julgamento_legada",
-        "data_julgamento_inicio",
-    )
-
-    with pytest.warns(DeprecationWarning, match="data_julgamento_legada"):
-        result = normalize_datas(data_julgamento_legada="01/01/2024")
-
-    assert result["data_julgamento_inicio"] == "01/01/2024"
 
 
 @pytest.mark.parametrize("entrada", [

@@ -8,7 +8,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
-from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 
 
 @responses.activate
@@ -83,79 +83,6 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     }
 
 
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized before the request body is built."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjpa", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", pagina_0based=0))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjpa").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized before the request body is built."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjpa", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", pagina_0based=0))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjpa").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio``/``data_fim`` generic aliases map to
-    ``data_julgamento_inicio``/``data_julgamento_fim`` via ``normalize_datas``
-    and reach the BFF body as ``dataJulgamentoInicio``/``dataJulgamentoFim``.
-    """
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjpa", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
-            pagina_0based=0,
-            data_julgamento_inicio="2024-01-01",
-            data_julgamento_fim="2024-03-31",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjpa").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="2024-01-01",
-            data_fim="2024-03-31",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-
-
 def test_cjsg_unknown_kwarg_raises():
     """Kwargs not declared in :class:`InputCJSGTJPA` raise ``TypeError`` with
     the field and the public method name, although the pipeline runs in
@@ -220,43 +147,43 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-@pytest.mark.parametrize(
-    ("query_scope", "buscar_em"),
-    [("ementa", "ementa"), ("inteiroTeor", "inteiro_teor"), ("inteiroteor", "inteiro_teor")],
-)
+@pytest.mark.parametrize(("buscar_em", "query_scope"), [("ementa", "ementa"), ("inteiro_teor", "inteiroTeor")])
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate
-def test_cjsg_alias_query_scope_avisa_e_manda_o_mesmo_que_buscar_em(mocker, metodo, query_scope, buscar_em):
-    """``query_scope`` vira ``buscar_em``, e o corpo leva o ``queryScope`` do
-    front do portal (``"inteiroTeor"``) nas duas grafias antigas."""
+def test_cjsg_buscar_em_vai_ao_corpo_como_query_scope(mocker, metodo, buscar_em, query_scope):
+    """``buscar_em`` chega ao corpo como o ``queryScope`` do front do portal."""
     mocker.patch("time.sleep")
-    for _ in range(2):
-        responses.add(
-            responses.POST,
-            BASE_URL,
-            body=load_sample("tjpa", "cjsg/no_results.json"),
-            status=200,
-            content_type="application/json",
-            match=[json_params_matcher(build_cjsg_payload("dano moral", pagina_0based=0, buscar_em=buscar_em))],
-        )
-    scraper = jus.scraper("tjpa")
+    responses.add(
+        responses.POST,
+        BASE_URL,
+        body=load_sample("tjpa", "cjsg/no_results.json"),
+        status=200,
+        content_type="application/json",
+        match=[json_params_matcher(build_cjsg_payload("dano moral", pagina_0based=0, buscar_em=buscar_em))],
+    )
 
-    with pytest.warns(DeprecationWarning, match=f"buscar_em='{buscar_em}' em vez de query_scope='{query_scope}'"):
-        getattr(scraper, metodo)("dano moral", paginas=1, query_scope=query_scope)
-    getattr(scraper, metodo)("dano moral", paginas=1, buscar_em=buscar_em)
+    getattr(jus.scraper("tjpa"), metodo)("dano moral", paginas=1, buscar_em=buscar_em)
 
-    corpos = [corpo_json_enviado(call.request) for call in responses.calls]
-    assert corpos[0] == corpos[1]
-    assert corpos[0]["queryScope"] == ("ementa" if buscar_em == "ementa" else "inteiroTeor")
+    assert corpo_json_enviado(responses.calls[0].request)["queryScope"] == query_scope
 
 
-def test_cjsg_alias_query_scope_junto_com_buscar_em_levanta():
-    with pytest.raises(ValueError, match="'buscar_em' e 'query_scope' ao mesmo tempo"):
-        jus.scraper("tjpa").cjsg("dano moral", paginas=1, query_scope="ementa", buscar_em="ementa")
-
-
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")
-@pytest.mark.parametrize("kwargs", [{"buscar_em": "I"}, {"buscar_em": "numero"}, {"query_scope": "tudo"}])
-def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(kwargs):
+@pytest.mark.parametrize("valor", ["I", "numero", "inteiroTeor", "inteiroteor"])
+def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
+    """Os valores do antigo ``query_scope`` (``"inteiroTeor"``) também são recusados desde a 0.7.0."""
     with pytest.raises(ValidationError, match="buscar_em"):
-        jus.scraper("tjpa").cjsg("dano moral", paginas=1, **kwargs)
+        jus.scraper("tjpa").cjsg("dano moral", paginas=1, buscar_em=valor)
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
+
+    ``query_scope`` virou ``buscar_em``.
+    """
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjpa"), metodo),
+        [*ALIASES_REMOVIDOS, "query_scope"],
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJPAScraper.{metodo}()",
+    )

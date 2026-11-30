@@ -8,7 +8,6 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
@@ -53,7 +52,6 @@ class TJESScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJES.")
 
-    @posicionais_deprecados
     def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -74,7 +72,7 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -85,18 +83,13 @@ class TJESScraper(HTTPScraper):
                 f"cjsg nao suporta core='{core}'. Use um de: {', '.join(sorted(CJSG_CORES))}. "
                 "Para primeiro grau (pje1g), use cjpg()."
             )
-        relator = resolve_deprecated_alias(kwargs, "magistrado", "relator", relator)
-        classe = resolve_deprecated_alias(kwargs, "classe_judicial", "classe", classe)
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "per_page", "tamanho_pagina", tamanho_pagina, sentinel=DEFAULT_PER_PAGE
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJES,
             "TJESScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             core=core,
@@ -140,7 +133,6 @@ class TJESScraper(HTTPScraper):
         """
         return cjsg_parse(resultados_brutos)
 
-    @posicionais_deprecados
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -164,18 +156,16 @@ class TJESScraper(HTTPScraper):
         Devolve um DataFrame pronto para análise.
 
         Args:
-            pesquisa: Termo de busca. ``query`` e ``termo`` são aceitos como
-                aliases deprecados.
+            pesquisa: Termo de busca.
             paginas: Páginas a baixar (1-based). ``int`` n significa as páginas
                 1..n. ``None`` baixa todas as páginas disponíveis.
             core: Core do Solr a consultar: ``pje2g`` (default), ``pje2g_mono``,
                 ``legado``, ``turma_recursal_legado``. Para o primeiro grau
                 (``pje1g``), usar :meth:`cjpg`.
             busca_exata: Se ``True``, faz busca exata.
-            relator: Nome do magistrado (exato, em maiúsculas). Aceita o alias
-                deprecado ``magistrado``.
+            relator: Nome do magistrado (exato, em maiúsculas).
             orgao_julgador: Órgão julgador.
-            classe: Classe judicial. Aceita o alias deprecado ``classe_judicial``.
+            classe: Classe judicial.
             jurisdicao: Jurisdição.
             assunto: Assunto.
             ordenacao: Ordem dos resultados; ``None`` (default) ordena por
@@ -187,8 +177,7 @@ class TJESScraper(HTTPScraper):
                 ``"data_julgamento desc|asc"``, ``"num_processo asc|desc"`` para
                 ``turma_recursal_legado``.
             tamanho_pagina: Resultados por página (default 20 — particularidade do
-                backend Elasticsearch do TJES; demais tribunais usam 10). Aceita
-                ``per_page`` como alias deprecado.
+                backend Elasticsearch do TJES; demais tribunais usam 10).
             data_julgamento_inicio: Início do intervalo de datas: ``DD/MM/AAAA``,
                 ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
                 ``datetime``, enviado ao backend como ``AAAA-MM-DD``. O TJES usa
@@ -197,22 +186,12 @@ class TJESScraper(HTTPScraper):
                 ``data_publicacao_*`` levanta ``TypeError``.
             data_julgamento_fim: Fim do intervalo de datas (mesmos formatos e mesmo
                 campo do backend).
-            **kwargs: Aliases deprecados (ver abaixo).
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``magistrado`` -> ``relator``
-            * ``classe_judicial`` -> ``classe``
-            * ``per_page`` -> ``tamanho_pagina``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            **kwargs: Nenhum nome extra é aceito; qualquer outro levanta ``TypeError``.
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos, inclusive
                 ``data_publicacao_*``.
             ValidationError: Para os demais erros de validação do schema.
-            ValueError: Quando um parâmetro canônico e seu alias deprecado são
-                passados juntos.
             ValueError: Quando ``core`` não é um dos cores de segundo grau (para
                 ``pje1g``, usar :meth:`cjpg`).
 
@@ -254,34 +233,13 @@ class TJESScraper(HTTPScraper):
         tamanho_pagina: int,
     ) -> list[dict]:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
-        relator = resolve_deprecated_alias(
-            kwargs, "magistrado", "relator", kwargs.pop("relator", None)
-        )
-        classe = resolve_deprecated_alias(
-            kwargs, "classe_judicial", "classe", kwargs.pop("classe", None)
-        )
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "per_page", "tamanho_pagina", tamanho_pagina, sentinel=DEFAULT_PER_PAGE
-        )
-        busca_exata = kwargs.pop("busca_exata", False)
-        orgao_julgador = kwargs.pop("orgao_julgador", None)
-        jurisdicao = kwargs.pop("jurisdicao", None)
-        assunto = kwargs.pop("assunto", None)
-        ordenacao = kwargs.pop("ordenacao", None)
         inp = apply_input_pipeline_search(
             InputCJPGTJES,
             "TJESScraper.cjpg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
-            busca_exata=busca_exata,
-            relator=relator,
-            orgao_julgador=orgao_julgador,
-            classe=classe,
-            jurisdicao=jurisdicao,
-            assunto=assunto,
-            ordenacao=ordenacao,
+            conferir_pesquisa=True,
             tamanho_pagina=tamanho_pagina,
         )
 
@@ -313,7 +271,7 @@ class TJESScraper(HTTPScraper):
     ) -> list:
         """Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core ``pje1g``).
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjpg`; veja lá a
         lista completa.
 
         Returns:
@@ -349,11 +307,9 @@ class TJESScraper(HTTPScraper):
         ``pje1g``.
 
         Args:
-            pesquisa: Termo de busca. ``query`` e ``termo`` são aceitos como
-                aliases deprecados.
+            pesquisa: Termo de busca.
             paginas: Páginas a baixar (1-based); ``None`` baixa todas.
-            tamanho_pagina: Resultados por página (default 20). Aceita ``per_page``
-                como alias deprecado.
+            tamanho_pagina: Resultados por página (default 20).
             **kwargs: Filtros aceitos por :class:`InputCJPGTJES`, os mesmos de
                 :meth:`cjsg` exceto ``core``; a semântica de cada um está lá:
 
@@ -372,19 +328,9 @@ class TJESScraper(HTTPScraper):
                   (str | date | None): Intervalo de datas, que o TJES aplica a
                   ``dt_juntada``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``magistrado`` -> ``relator``
-            * ``classe_judicial`` -> ``classe``
-            * ``per_page`` -> ``tamanho_pagina``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros de validação do schema.
-            ValueError: Quando um parâmetro canônico e seu alias deprecado são
-                passados juntos.
 
         Returns:
             Uma linha por decisão.

@@ -38,11 +38,7 @@ class InputCJSGTJTO(_InputFiltrosTJTO):
     — kwargs desconhecidos viram :class:`TypeError` em ambos ``cjsg`` e
     ``cjsg_download``. ``cjsg`` e wrapper trivial (``download → parse``).
 
-    Endpoint HTML (``jurisprudencia.tjto.jus.br/consulta.php``). ``pesquisa``
-    aceita os aliases deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes* deste
-    modelo. Datas aceitam os aliases ``data_inicio``/``data_fim`` via
-    :func:`juscraper.utils.params.normalize_datas`.
+    Endpoint HTML (``jurisprudencia.tjto.jus.br/consulta.php``).
     """
 
 

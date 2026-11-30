@@ -22,12 +22,8 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
     (``download → parse``).
 
-    Endpoint HTML (eproc). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Datas de julgamento e publicacao
-    aceitam os aliases ``data_inicio``/``data_fim`` via
-    :func:`juscraper.utils.params.normalize_datas`. Filtros de data
-    herdados dos mixins. Backend espera ``DD/MM/YYYY``: em ``YYYY-MM-DD``
+    Endpoint HTML (eproc). Filtros de data herdados dos mixins. Backend
+    espera ``DD/MM/YYYY``: em ``YYYY-MM-DD``
     a busca volta vazia (#495).
     """
 
