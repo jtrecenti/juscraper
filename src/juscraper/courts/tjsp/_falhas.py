@@ -27,7 +27,6 @@ from ...core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_ERRO_DE_GRAVACAO,
-    MOTIVO_LIMITE_DE_REQUISICOES,
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     motivo_falha_ou_inesperada,
@@ -79,7 +78,7 @@ def motivo_do_processo(erro: BaseException) -> str:
     """
     causa = erro.__cause__ if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None else erro
     if isinstance(causa, ConsultaBloqueadaError):
-        return MOTIVO_LIMITE_DE_REQUISICOES
+        return causa.motivo
     if isinstance(causa, ErroDeGravacaoError):
         return MOTIVO_ERRO_DE_GRAVACAO
     with suppress(TypeError):
@@ -87,7 +86,7 @@ def motivo_do_processo(erro: BaseException) -> str:
     return MOTIVO_RESPOSTA_INESPERADA
 
 
-def baixar_em_lote(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:
+def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:
     """Baixa cada CNJ de ``ids`` com ``baixar`` e grava em ``pasta`` as falhas, o mesmo laço nos dois graus.
 
     ``baixar`` devolve ``False`` quando a consulta diz não ter o número

@@ -49,15 +49,15 @@ def gravar_textos(destinos: dict[Path, str]) -> None:
         ErroDeGravacaoError: O ``OSError`` da criação das pastas, da gravação
             ou da renomeação; os temporários são apagados.
     """
-    temporarios = [destino.with_suffix(".tmp") for destino in destinos]
+    temporarios = {destino: destino.with_suffix(".tmp") for destino in destinos}
     try:
-        for (destino, texto), temporario in zip(destinos.items(), temporarios, strict=True):
+        for destino, texto in destinos.items():
             destino.parent.mkdir(parents=True, exist_ok=True)
-            temporario.write_text(texto, encoding="utf-8")
-        for destino, temporario in zip(destinos, temporarios, strict=True):
+            temporarios[destino].write_text(texto, encoding="utf-8")
+        for destino, temporario in temporarios.items():
             temporario.replace(destino)
     except OSError as exc:
-        for temporario in temporarios:
+        for temporario in temporarios.values():
             with contextlib.suppress(OSError):
                 temporario.unlink(missing_ok=True)
         raise erro_de_gravacao(exc) from exc

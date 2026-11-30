@@ -10,11 +10,12 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from typing import TypeVar
+from typing import ClassVar, TypeVar
 
 import requests
 
 from ...core.exceptions import PaginaInesperadaError
+from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from .._esaj.prazos import TENTATIVAS, falha_de_transporte_passageira
 from .._esaj.processo import MarcacaoInesperadaError
 
@@ -26,10 +27,9 @@ _AVISO_CONSULTAS_SIMULTANEAS = "multiplas consultas simult"
 
 
 class ConsultaBloqueadaError(RuntimeError):
-    """A busca voltou com o aviso de consultas simultâneas do e-SAJ.
+    """A busca voltou com o aviso de consultas simultâneas do e-SAJ; esgotadas as tentativas, vira ``motivo``."""
 
-    Esgotadas as tentativas, vira o motivo ``limite_de_requisicoes``.
-    """
+    motivo: ClassVar[str] = MOTIVO_LIMITE_DE_REQUISICOES
 
 
 class TentativasEsgotadasError(RuntimeError):
@@ -63,10 +63,6 @@ def falha_passageira(erro: BaseException) -> bool:
     return isinstance(erro, PaginaInesperadaError) and not isinstance(erro, MarcacaoInesperadaError)
 
 
-# O que o laço captura para decidir por falha_passageira; o resto sai direto.
-_CANDIDATAS: tuple[type[Exception], ...] = (requests.RequestException, ConsultaBloqueadaError, PaginaInesperadaError)
-
-
 def com_novas_tentativas(
     baixar: Callable[[], _Resultado], id_limpo: str, sleep_time: float, logger: logging.Logger,
 ) -> _Resultado:
@@ -88,7 +84,8 @@ def com_novas_tentativas(
     for tentativa in range(TENTATIVAS):
         try:
             return baixar()
-        except _CANDIDATAS as erro:
+        except Exception as erro:
+            # O que não é passageiro sobe como veio, na primeira tentativa.
             if not falha_passageira(erro):
                 raise
             ultimo_erro = erro

@@ -22,11 +22,12 @@ from .._esaj.processo import (
     MarcacaoInesperadaError,
     busca_sem_informacoes,
     codigos_dos_links,
+    erro_da_busca,
     listagem_de_processos,
-    mensagem_do_esaj,
     pagina_do_processo,
+    problema_da_busca,
 )
-from ._falhas import baixar_em_lote, motivo_do_processo
+from ._falhas import baixar_processos, motivo_do_processo
 from ._tentativas import com_novas_tentativas, verificar_bloqueio
 
 logger = logging.getLogger('juscraper.cpopg_download')
@@ -168,7 +169,7 @@ def cpopg_download_html(
             ficam gravadas em ``<download_path>/cpopg``, de onde
             ``cpopg_parse_manager`` as lê; o ``UserWarning`` delas sai de
             ``TJSPScraper.cpopg_download``. O laço e o motivo de cada falha
-            são os do cposg (:func:`~._falhas.baixar_em_lote`).
+            são os do cposg (:func:`~._falhas.baixar_processos`).
     """
     pecas = _PecasPublicas(sleep_time) if download_pecas else None
 
@@ -183,7 +184,7 @@ def cpopg_download_html(
         return True
 
     try:
-        return baixar_em_lote(id_cnj_list, Path(download_path, 'cpopg'), baixar, logger)
+        return baixar_processos(id_cnj_list, Path(download_path, 'cpopg'), baixar, logger)
     finally:
         # Também quando um erro do raspador encerra o lote: a falha do
         # documento não fica registrada em outro lugar.
@@ -245,7 +246,7 @@ def cpopg_download_html_single(
     def baixar() -> dict[str, str]:
         busca = _buscar(session, u_base, id_clean)
         soup = BeautifulSoup(busca.text, 'html.parser')
-        links, codigos_processo = _ler_busca(soup, busca.url, id_clean, extrair_links)
+        links, codigos_processo = _ler_busca(soup, busca, id_clean, extrair_links)
         return _baixar_documentos(
             busca, soup, links, codigos_processo, session, u_base, path, id_clean,
             baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos,
@@ -295,7 +296,10 @@ def _buscar(sessao: requests.Session, url_base: str, id_limpo: str) -> requests.
 
 
 def _ler_busca(
-    soup: BeautifulSoup, url: str, id_limpo: str, get_links_callback: Callable[[BeautifulSoup], list[str]],
+    soup: BeautifulSoup,
+    busca: requests.Response,
+    id_limpo: str,
+    get_links_callback: Callable[[BeautifulSoup], list[str]],
 ) -> tuple[list[str], list[str]]:
     """Links e códigos dos processos que a busca devolveu.
 
@@ -310,22 +314,14 @@ def _ler_busca(
     """
     if busca_sem_informacoes(soup):
         raise _ProcessoNaoEncontradoError(id_limpo)
-    if listagem_de_processos(soup) is None and soup.select_one(".unj-entity-header") is None:
-        mensagem = mensagem_do_esaj(soup)
-        problema = (
-            f'o eSAJ respondeu à busca de {id_limpo} com "{mensagem}"' if mensagem is not None
-            else "a resposta não é a listagem de processos nem a página do processo"
-        )
-        raise PaginaInesperadaError(
-            f"TJSP {_ETAPA_DA_BUSCA}: {problema}.", tribunal="TJSP", etapa=_ETAPA_DA_BUSCA, url=url,
-        )
+    if listagem_de_processos(soup) is None and not _PAGINA_DO_PROCESSO.reconhece(busca.text):
+        problema = problema_da_busca(soup, id_limpo, _PAGINA_DO_PROCESSO)
+        raise erro_da_busca("TJSP", _ETAPA_DA_BUSCA, problema, busca.url)
     links = get_links_callback(soup)
     if not links:
-        raise MarcacaoInesperadaError(
-            f"TJSP {_ETAPA_DA_BUSCA}: nenhum link de processo encontrado na busca de {id_limpo}.",
-            tribunal="TJSP", etapa=_ETAPA_DA_BUSCA, url=url,
-        )
-    codigos = codigos_dos_links(links, id_limpo, "TJSP", _ETAPA_DA_BUSCA, url)
+        problema = f"nenhum link de processo encontrado na busca de {id_limpo}"
+        raise erro_da_busca("TJSP", _ETAPA_DA_BUSCA, problema, busca.url, MarcacaoInesperadaError)
+    codigos = codigos_dos_links(links, id_limpo, "TJSP", _ETAPA_DA_BUSCA, busca.url)
     return links, [safe_path_component(codigo, field="processo.codigo") for codigo in codigos]
 
 
@@ -352,8 +348,8 @@ def _baixar_documentos(
     caminho: str,
     id_limpo: str,
     *,
-    baixar_movimentacoes: bool = True,
-    pecas: _PecasPublicas | None = None,
+    baixar_movimentacoes: bool,
+    pecas: _PecasPublicas | None,
     concluidos: dict[str, str],
 ) -> dict[str, str]:
     """``{código: html}`` da busca que abriu o processo ou de cada ``show.do`` listado.

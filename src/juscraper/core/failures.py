@@ -104,7 +104,9 @@ MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
 É o :class:`~juscraper.core.download.ErroDeGravacaoError` nos downloads em
 lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
 arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
-com este motivo, sem pedido.
+com este motivo, sem pedido. O download ``cpopg`` e ``cposg`` do TJSP usa o
+mesmo motivo, mas segue o lote (``CONTRIBUTING.md`` > **Limites conhecidos do
+download cpopg e cposg**).
 """
 
 MOTIVOS_FALHA: tuple[str, ...] = (

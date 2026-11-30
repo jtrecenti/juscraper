@@ -7,7 +7,7 @@ eSAJ usa ``_request_with_retry``, com prazo próprio (ver :mod:`.download`).
 
 import requests
 
-from ...core.http import RETRYABLE_STATUSES
+from ...core.http import ERROS_DE_REDE, RETRYABLE_STATUSES
 
 # Pedidos por processo (cpopg e cposg) ou por página (cjpg) antes de desistir.
 TENTATIVAS = 5
@@ -18,10 +18,6 @@ TENTATIVAS = 5
 # de tentativas tratam (#484). A conexão curta faz o portal fora do ar falhar
 # logo, sem 60 s por tentativa.
 TIMEOUT = (10, 60)
-
-_REDE_PASSAGEIRA: tuple[type[requests.RequestException], ...] = (
-    requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError,
-)
 
 
 def falha_de_transporte_passageira(erro: BaseException) -> bool:
@@ -35,4 +31,4 @@ def falha_de_transporte_passageira(erro: BaseException) -> bool:
     """
     if isinstance(erro, requests.HTTPError):
         return erro.response is not None and erro.response.status_code in RETRYABLE_STATUSES
-    return isinstance(erro, _REDE_PASSAGEIRA)
+    return isinstance(erro, ERROS_DE_REDE)

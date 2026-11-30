@@ -78,46 +78,50 @@ def _arquivos(grau: Grau, tmp_path: Path) -> list[Path]:
     return list((tmp_path / grau.nome).rglob("*.html"))
 
 
-# Caso: (resposta da busca, motivo esperado quando a falha persiste).
-FALHAS_PASSAGEIRAS: dict[str, tuple[dict[str, Any], str]] = {
-    "conexao": ({"body": requests.ConnectionError("recusada")}, "conexao"),
-    "timeout": ({"body": requests.ReadTimeout("prazo")}, "timeout"),
-    "http_503": ({"status": 503, "body": ""}, "http_503"),
-    "http_403": ({"status": 403, "body": ""}, "http_403"),
-}
-FALHAS_NA_HORA: dict[str, tuple[dict[str, Any], str]] = {
-    "http_404": ({"status": 404, "body": ""}, "http_404"),
-    "redirecionamentos": ({"body": requests.TooManyRedirects("laço")}, "resposta_inesperada"),
-}
+def _baixar(grau: Grau, tmp_path: Path, ids: str | list[str] = CNJ) -> dict[str, str]:
+    """``cpopg_download`` ou ``cposg_download`` de ``ids``, com ``SLEEP_TIME``."""
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=SLEEP_TIME)
+    falhas: dict[str, str] = getattr(scraper, f"{grau.nome}_download")(ids)
+    return falhas
 
 
-@pytest.mark.parametrize("caso", list(FALHAS_PASSAGEIRAS))
+@pytest.fixture(autouse=True)
+def pausa(mocker):
+    return mocker.patch("time.sleep")
+
+
+# (resposta da busca, motivo quando a falha persiste).
+FALHAS_PASSAGEIRAS = pytest.mark.parametrize(
+    ("resposta", "motivo"),
+    [
+        ({"body": requests.ConnectionError("recusada")}, "conexao"),
+        ({"body": requests.ReadTimeout("prazo")}, "timeout"),
+        ({"status": 503, "body": ""}, "http_503"),
+        ({"status": 403, "body": ""}, "http_403"),
+    ],
+    ids=["conexao", "timeout", "http_503", "http_403"],
+)
+
+
+@FALHAS_PASSAGEIRAS
 @responses.activate
-def test_falha_passageira_refaz_a_busca(grau, tmp_path, mocker, caso):
+def test_falha_passageira_refaz_a_busca(grau, tmp_path, resposta, motivo):  # noqa: ARG001 - do parametrize
     """Rede, prazo e status retentável (403 do WAF, 5xx) passam com a busca refeita, nos dois graus."""
-    mocker.patch("time.sleep")
-    resposta, _ = FALHAS_PASSAGEIRAS[caso]
     _falhar_busca(grau, 1, **resposta)
 
-    falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), f"{grau.nome}_download")(CNJ)
-
-    assert falhas == {}
+    assert _baixar(grau, tmp_path) == {}
     assert len(chamadas_para("search.do")) == 2
     assert _arquivos(grau, tmp_path)
 
 
-@pytest.mark.parametrize("caso", list(FALHAS_PASSAGEIRAS))
+@FALHAS_PASSAGEIRAS
 @responses.activate
-def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, mocker, caso):
+def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pausa, resposta, motivo):
     """Cinco buscas, com ``sleep_time`` entre elas, e o motivo do último erro."""
-    pausa = mocker.patch("time.sleep")
-    resposta, motivo = FALHAS_PASSAGEIRAS[caso]
     _falhar_busca(grau, 5, **resposta)
 
     with pytest.warns(UserWarning, match=f"{CNJ}: {motivo}"):
-        falhas = getattr(
-            jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=SLEEP_TIME), f"{grau.nome}_download",
-        )(CNJ)
+        falhas = _baixar(grau, tmp_path)
 
     assert falhas == {CNJ: motivo}
     assert len(chamadas_para("search.do")) == 5
@@ -126,50 +130,51 @@ def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, mo
     assert not _arquivos(grau, tmp_path)
 
 
-@pytest.mark.parametrize("caso", list(FALHAS_NA_HORA))
+@pytest.mark.parametrize(
+    ("resposta", "motivo"),
+    [
+        ({"status": 404, "body": ""}, "http_404"),
+        ({"body": requests.TooManyRedirects("laço")}, "resposta_inesperada"),
+    ],
+    ids=["http_404", "redirecionamentos"],
+)
 @responses.activate
-def test_falha_que_nao_passa_sai_na_primeira_busca(grau, tmp_path, mocker, caso):
+def test_falha_que_nao_passa_sai_na_primeira_busca(grau, tmp_path, resposta, motivo):
     """404 e ``TooManyRedirects`` dariam o mesmo resultado a cada busca: uma só, nos dois graus.
 
     Antes, o cpopg repetia todo ``RequestException`` cinco vezes, e o cposg
     não repetia nenhum.
     """
-    mocker.patch("time.sleep")
-    resposta, motivo = FALHAS_NA_HORA[caso]
     _falhar_busca(grau, 1, **resposta)
 
     with pytest.warns(UserWarning, match=f"{CNJ}: {motivo}"):
-        falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), f"{grau.nome}_download")(CNJ)
+        falhas = _baixar(grau, tmp_path)
 
     assert falhas == {CNJ: motivo}
     assert len(chamadas_para("search.do")) == 1
 
 
 @responses.activate
-def test_pagina_de_erro_do_esaj_na_busca_refaz_a_busca(grau, tmp_path, mocker):
+def test_pagina_de_erro_do_esaj_na_busca_refaz_a_busca(grau, tmp_path):
     """A página de erro do eSAJ com HTTP 200 na busca passa com a busca refeita, como no ``show.do``.
 
     Antes, no cpopg, ela virava ``RuntimeError("Nenhum link encontrado")`` sem
     nova tentativa; no cposg, nenhuma falha repetia.
     """
-    mocker.patch("time.sleep")
     _falhar_busca(grau, 1, body=load_sample_bytes("tjsp", grau.pagina_de_erro), content_type=_HTML)
 
-    falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), f"{grau.nome}_download")(CNJ)
-
-    assert falhas == {}
+    assert _baixar(grau, tmp_path) == {}
     assert len(chamadas_para("search.do")) == 2
     assert _arquivos(grau, tmp_path)
 
 
 @responses.activate
-def test_pagina_de_erro_persistente_sai_resposta_inesperada_com_a_mensagem(grau, tmp_path, mocker, caplog):
+def test_pagina_de_erro_persistente_sai_resposta_inesperada_com_a_mensagem(grau, tmp_path, caplog):
     """Cinco páginas de erro: ``resposta_inesperada``, com a mensagem do eSAJ no log."""
-    mocker.patch("time.sleep")
     _falhar_busca(grau, 5, body=load_sample_bytes("tjsp", grau.pagina_de_erro), content_type=_HTML)
 
     with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
-        falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), f"{grau.nome}_download")(CNJ)
+        falhas = _baixar(grau, tmp_path)
 
     assert falhas == {CNJ: "resposta_inesperada"}
     assert len(chamadas_para("search.do")) == 5
@@ -178,19 +183,16 @@ def test_pagina_de_erro_persistente_sai_resposta_inesperada_com_a_mensagem(grau,
 
 
 @responses.activate
-def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(grau, tmp_path, mocker):
+def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(grau, tmp_path, pausa):
     """O aviso de consultas simultâneas recua 1, 2, 4 e 8 s nos dois graus e sai ``limite_de_requisicoes``.
 
     Antes, o cposg não reconhecia o aviso, e o cpopg o registrava como ``resposta_inesperada``.
     """
-    pausa = mocker.patch("time.sleep")
     aviso = load_sample_bytes("tjsp", "cpopg/search_consultas_simultaneas.html")
     _falhar_busca(grau, 5, body=aviso, content_type=_HTML)
 
     with pytest.warns(UserWarning, match=f"{CNJ}: limite_de_requisicoes"):
-        falhas = getattr(
-            jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=SLEEP_TIME), f"{grau.nome}_download",
-        )(CNJ)
+        falhas = _baixar(grau, tmp_path)
 
     assert falhas == {CNJ: "limite_de_requisicoes"}
     assert len(chamadas_para("search.do")) == 5
@@ -205,12 +207,11 @@ def test_erro_do_raspador_propaga_depois_de_registrar_as_falhas(grau, tmp_path, 
     Antes, o ``AttributeError`` virava ``resposta_inesperada`` e o ``KeyError``
     e o ``TypeError`` encerravam o lote sem gravar as falhas dos CNJs já tentados.
     """
-    mocker.patch("time.sleep")
     grau.registrar()
     mocker.patch(grau.alvo_do_erro, side_effect=erro)
 
     with pytest.raises(type(erro)):
-        getattr(jus.scraper("tjsp", download_path=str(tmp_path)), f"{grau.nome}_download")(["123", CNJ, "456"])
+        _baixar(grau, tmp_path, ["123", CNJ, "456"])
 
     assert len(chamadas_para("search.do")) == 1
     registro = json.loads((tmp_path / grau.nome / ARQUIVO_FALHAS).read_text(encoding="utf-8"))
@@ -224,7 +225,6 @@ def test_erro_de_disco_no_segundo_incidente_nao_deixa_o_primeiro(tmp_path, mocke
     Antes, o cposg gravava cada incidente direto no ``.html``; o primeiro
     ficava na pasta e era lido como o processo inteiro, sem linha de falha.
     """
-    mocker.patch("time.sleep")
     paginas = [("CD1", "<html>primeiro</html>"), ("CD2", "<html>segundo</html>")]
     mocker.patch("juscraper.courts.tjsp.cposg_download.processos_da_busca", return_value=paginas)
     mocker.patch("juscraper.courts.tjsp.cposg_download._incluir_movimentacoes", side_effect=lambda html, *_: html)
@@ -238,7 +238,7 @@ def test_erro_de_disco_no_segundo_incidente_nao_deixa_o_primeiro(tmp_path, mocke
 
     mocker.patch.object(Path, "write_text", gravar_falhando_no_segundo)
     with pytest.warns(UserWarning, match=f"{CNJ}: erro_de_gravacao"):
-        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download(CNJ)
+        falhas = _baixar(GRAUS[1], tmp_path)
 
     assert falhas == {CNJ: "erro_de_gravacao"}
     assert not list((tmp_path / "cposg").rglob("*.html"))

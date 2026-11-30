@@ -165,7 +165,11 @@ def codigos_dos_links(
 
 
 def processos_da_busca(
-    get: Callable[..., requests.Response], url_cposg: str, cnj: str, tribunal: str
+    get: Callable[..., requests.Response],
+    url_cposg: str,
+    cnj: str,
+    tribunal: str,
+    conferir_busca: Callable[[str], None] | None = None,
 ) -> list[tuple[str, str]] | None:
     """``(cdProcesso, html)`` de cada processo que a busca do cposg devolve por número.
 
@@ -183,6 +187,9 @@ def processos_da_busca(
             (``https://esaj.tjsp.jus.br/cposg/``).
         cnj: Número CNJ, com ou sem máscara.
         tribunal: Sigla do tribunal, para a mensagem.
+        conferir_busca: Recebe o texto da busca antes de qualquer leitura e
+            levanta se ele não deve ser lido (o aviso de consultas
+            simultâneas, no cposg do TJSP).
 
     Returns:
         Os processos na ordem da busca, ou ``None`` quando a busca diz
@@ -219,6 +226,8 @@ def processos_da_busca(
             "pbEnviar": "Pesquisar",
         },
     )
+    if conferir_busca is not None:
+        conferir_busca(resposta.text)
     soup = BeautifulSoup(resposta.text, "html.parser")
     if busca_sem_informacoes(soup):
         return None
@@ -230,25 +239,34 @@ def processos_da_busca(
         # Todos validados antes do primeiro show.do; o código repetido abre uma vez.
         seguros = [safe_path_component(codigo, field="processo.codigo") for codigo in dict.fromkeys(codigos)]
         return [_abrir_pelo_codigo(get, url_cposg, codigo, tribunal) for codigo in seguros]
-    mensagem = mensagem_do_esaj(soup)
-    if mensagem is not None:
-        raise _erro_da_busca(tribunal, f'o eSAJ respondeu à busca de {cnj} com "{mensagem}"', resposta.url)
-    if codigos is None:
-        raise _erro_da_busca(tribunal, f"a resposta não é {esperada.descricao}: {esperada.motivo}", resposta.url)
+    if codigos is None or mensagem_do_esaj(soup) is not None:
+        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema_da_busca(soup, cnj, esperada), resposta.url)
     # Listagem ou modal vazios. O seletor na mensagem evita que a marcação
     # mudada passe por processo inexistente.
     if listagem_de_processos(soup) is not None:
         problema = f"a busca de {cnj} abriu a listagem sem nenhum processo (nenhum {_LINK_DA_LISTAGEM})"
     else:
         problema = f"a busca de {cnj} abriu o modal de incidentes sem nenhum processo (nenhum {_INCIDENTE_DO_MODAL})"
-    raise _erro_da_busca(tribunal, problema, resposta.url, MarcacaoInesperadaError)
+    raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema, resposta.url, MarcacaoInesperadaError)
 
 
-def _erro_da_busca(
-    tribunal: str, problema: str, url: str, classe: type[PaginaInesperadaError] = PaginaInesperadaError,
+def erro_da_busca(
+    tribunal: str, etapa: str, problema: str, url: str, classe: type[PaginaInesperadaError] = PaginaInesperadaError,
 ) -> PaginaInesperadaError:
-    mensagem = f"{tribunal} {_ETAPA_DA_BUSCA}: {problema}."
-    return classe(mensagem, tribunal=tribunal, etapa=_ETAPA_DA_BUSCA, url=url)
+    """O erro da busca ``etapa`` (``"cposg search.do"``), com a mensagem ``"<tribunal> <etapa>: <problema>."``."""
+    return classe(f"{tribunal} {etapa}: {problema}.", tribunal=tribunal, etapa=etapa, url=url)
+
+
+def problema_da_busca(soup: BeautifulSoup, cnj: str, esperada: PaginaEsperada) -> str:
+    """O que a busca trouxe no lugar de ``esperada``: a mensagem do eSAJ, se houver, ou o que falta nela.
+
+    A página de erro do eSAJ com HTTP 200 traz a mensagem em ``#mensagemRetorno``
+    e é de outro tipo: o download do TJSP refaz a busca por ela.
+    """
+    mensagem = mensagem_do_esaj(soup)
+    if mensagem is not None:
+        return f'o eSAJ respondeu à busca de {cnj} com "{mensagem}"'
+    return f"a resposta não é {esperada.descricao}: {esperada.motivo}"
 
 
 def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) -> list[str] | None:
@@ -269,7 +287,7 @@ def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) ->
     if "" in codigos:
         posicao = codigos.index("") + 1
         problema = f"a busca de {cnj} listou processos, mas sem o código (value) do {posicao}º incidente do modal"
-        raise _erro_da_busca(tribunal, problema, url, MarcacaoInesperadaError)
+        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema, url, MarcacaoInesperadaError)
     return codigos
 
 
@@ -281,8 +299,9 @@ def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal:
     """
     cd_processo = parse_cd_processo(resposta.text)
     if cd_processo is None:
-        raise _erro_da_busca(
+        raise erro_da_busca(
             tribunal,
+            _ETAPA_DA_BUSCA,
             f"a página do processo {cnj} que a busca abriu não traz o cdProcesso, "
             "que confere o processo e pede as movimentações",
             resposta.url,

@@ -14,7 +14,7 @@ from ...core.download import gravar_textos
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
-from ._falhas import baixar_em_lote
+from ._falhas import baixar_processos
 from ._tentativas import com_novas_tentativas, verificar_bloqueio
 
 logger = logging.getLogger('juscraper.cposg_download')
@@ -44,7 +44,7 @@ def cposg_download_html(
             ficam gravadas em ``<download_path>/cposg``, de onde
             ``cposg_parse_manager`` as lê; o ``UserWarning`` delas sai de
             ``TJSPScraper.cposg_download``. O laço, as novas tentativas e o
-            motivo de cada falha são os do cpopg (:func:`~._falhas.baixar_em_lote`
+            motivo de cada falha são os do cpopg (:func:`~._falhas.baixar_processos`
             e :func:`~._tentativas.com_novas_tentativas`).
     """
     if isinstance(id_cnj_list, str):
@@ -60,7 +60,7 @@ def cposg_download_html(
             # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
             time.sleep(sleep_time)
 
-    return baixar_em_lote(id_cnj_list, Path(download_path, 'cposg'), baixar, logger)
+    return baixar_processos(id_cnj_list, Path(download_path, 'cposg'), baixar, logger)
 
 
 def _cposg_download_html_single(
@@ -80,7 +80,7 @@ def _cposg_download_html_single(
     def baixar() -> dict[str, str] | None:
         # A página inicial garante cookies válidos para a busca.
         session.get(f"{u_base}cposg/open.do?gateway=true", timeout=_TIMEOUT)
-        paginas = processos_da_busca(get, f"{u_base}cposg/", format_cnj(id_clean), "TJSP")
+        paginas = processos_da_busca(get, f"{u_base}cposg/", format_cnj(id_clean), "TJSP", verificar_bloqueio)
         if paginas is None:
             return None
         for cd, html in paginas:
@@ -101,15 +101,9 @@ def _cposg_download_html_single(
 
 
 def _get(session: requests.Session, url: str, **kwargs: Any) -> requests.Response:
-    """GET com o timeout do eSAJ; status de erro levanta ``requests.HTTPError``, e a página não vira processo.
-
-    Na busca, o aviso de consultas simultâneas levanta
-    :class:`~._tentativas.ConsultaBloqueadaError`, como no cpopg.
-    """
+    """GET com o timeout do eSAJ; status de erro levanta ``requests.HTTPError``, e a página não vira processo."""
     resposta: requests.Response = session.get(url, timeout=_TIMEOUT, **kwargs)
     resposta.raise_for_status()
-    if url.endswith("search.do"):
-        verificar_bloqueio(resposta.text)
     return resposta
 
 

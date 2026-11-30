@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
-from juscraper.courts.tjsp._falhas import ARQUIVO_FALHAS, motivo_do_processo
+from juscraper.courts.tjsp._falhas import motivo_do_processo
 from juscraper.courts.tjsp.cpopg_download import _TIMEOUT, cpopg_download_html, cpopg_download_html_single
 from juscraper.courts.tjsp.cpopg_parse import links_da_busca
 from tests._helpers import load_sample
@@ -217,26 +217,6 @@ def test_erro_que_nao_e_passageiro_nao_repete_a_busca(tmp_path, contexto, erro, 
     pausa.assert_called_once_with(0.2)
     assert list(diretorio.iterdir()) == []
     extrair.assert_not_called()
-
-
-@pytest.mark.parametrize("erro", [
-    AttributeError("'NoneType' object has no attribute 'get'"), KeyError("href"), TypeError("not subscriptable"),
-])
-def test_erro_do_raspador_encerra_o_lote_depois_de_registrar_as_falhas(tmp_path, contexto, erro):
-    """Erro de programação propaga, nos dois graus, sem nova busca; as falhas dos CNJs já tentados ficam no registro.
-
-    Antes, o ``AttributeError`` saía ``resposta_inesperada`` e o ``KeyError``
-    encerrava o lote sem gravar as falhas anteriores, que o parse lê.
-    """
-    sessao, _, extrair, _, diretorio = contexto
-    extrair.side_effect = erro
-    with pytest.raises(type(erro)):
-        cpopg_download_html(["123", CNJ, "456"], sessao, BASE, str(tmp_path), 0.2, extrair)
-    assert sessao.get.call_count == 1
-    registro = (tmp_path / "cpopg" / ARQUIVO_FALHAS).read_text(encoding="utf-8")
-    assert '"123": "entrada_invalida"' in registro
-    assert "456" not in registro
-    assert not list(diretorio.glob("*.html"))
 
 
 def test_show_do_fora_do_formato_repete_a_busca(tmp_path, contexto):
