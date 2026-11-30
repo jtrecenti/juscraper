@@ -212,7 +212,7 @@ def cpopg_download_html(
             falhas[cnj] = MOTIVO_NAO_ENCONTRADO
         except (OSError, UnicodeDecodeError, ValueError,
                 AttributeError, RuntimeError, requests.RequestException) as e:
-            logger.error(
+            logger.error(  # noqa: TRY400 - falha por item, sem traceback
                 "Erro ao baixar o processo %s: %s",
                 idp,
                 e

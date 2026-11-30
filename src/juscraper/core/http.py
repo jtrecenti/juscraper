@@ -191,7 +191,9 @@ class RequestPolicy:
             if not numero_positivo(valor):
                 raise ValueError(f"{campo} deve ser um número positivo e finito, recebido {valor!r}")
         if not isinstance(self.expect_json, bool):
-            raise ValueError(f"expect_json deve ser bool, recebido {self.expect_json!r}")
+            raise ValueError(  # noqa: TRY004 - toda política inválida sai como ValueError
+                f"expect_json deve ser bool, recebido {self.expect_json!r}"
+            )
         if not timeout_valido(self.timeout):
             raise ValueError(
                 "timeout deve ser None, um número positivo e finito de segundos ou o par "
@@ -339,7 +341,7 @@ class HTTPScraper(BaseScraper):
                     f"Perfil HTTP desconhecido em {cls.__name__}: {nome!r}. Perfis declarados: {sorted(perfis)}."
                 )
             if not isinstance(ajuste, Mapping):
-                raise ValueError(
+                raise ValueError(  # noqa: TRY004 - toda política inválida sai como ValueError
                     f"Ajuste do perfil {nome!r} deve ser um dict de campos, recebido {type(ajuste).__name__}."
                 )
             desconhecidos = set(ajuste) - _POLICY_FIELDS

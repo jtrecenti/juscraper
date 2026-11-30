@@ -64,7 +64,7 @@ def cposg_download_html(
                 falhas[cnj] = MOTIVO_NAO_ENCONTRADO
         except (OSError, UnicodeDecodeError, ValueError, AttributeError,
                 RuntimeError, requests.RequestException) as e:
-            logger.error("Erro ao baixar o processo %s: %s", id_cnj, e)
+            logger.error("Erro ao baixar o processo %s: %s", id_cnj, e)  # noqa: TRY400 - falha por item, sem traceback
             falhas[cnj] = motivo_do_processo(e)
         # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
         time.sleep(sleep_time)
