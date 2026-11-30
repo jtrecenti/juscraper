@@ -2,7 +2,8 @@
 
 Regra de ``CONTRIBUTING.md`` > **Conferência de cada resposta**: a página de
 erro com HTTP 200 não é lida como resultado, a contagem ausente levanta e a
-página do paginador dentro do total traz linhas e não repete outra. Os
+página do paginador dentro do total traz linhas, não repete outra e é lida
+como UTF-8. Os
 samples são respostas reais de TRF1, TRF5, TJPE e do TRF3 de antes da API
 (``tests/_trf/samples``); cada mudança feita em memória está no teste.
 """
@@ -24,6 +25,7 @@ from juscraper.courts._trf.download import (
     ca_da_busca,
     com_paginas_extras,
     conferir,
+    fetch_movs_page,
     paginacao_da_tabela,
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
@@ -240,6 +242,35 @@ def test_pagina_que_repete_a_anterior_levanta() -> None:
 
     with pytest.raises(PaginaInesperadaError, match=r"página 3 .* repete os itens da página 2"):
         com_paginas_extras(scraper, _detalhe("trf1", "detail_paginated.html"), MOVIMENTACOES, "ca")
+
+
+@pytest.mark.parametrize("tribunal", FAMILIA)
+@responses.activate
+def test_pagina_2_e_lida_como_utf8_com_o_paginador_do_detalhe(tribunal: str) -> None:
+    """O fragmento Ajax da página 2 é UTF-8: ``fetch_movs_page`` não o lê como latin-1.
+
+    Regressão do bug em que ``petição`` virava ``petiÃ§Ã£o``. O paginador vem
+    do ``detail_paginated.html`` da mesma captura, lido como o raspador lê; a
+    página 2 redesenha o slider dele.
+    """
+    paginacao = paginacao_da_tabela(_detalhe(tribunal, "detail_paginated.html"), MOVIMENTACOES, tribunal.upper())
+    assert paginacao is not None
+    info = paginacao.paginador
+    assert info is not None
+    scraper = RASPADORES[tribunal](sleep_time=0)
+    responses.add(
+        responses.POST,
+        scraper.BASE_URL + DETAIL_PATH,
+        body=load_sample_bytes(tribunal, "cpopg/movs_page_2.html"),
+        content_type="text/xml; charset=UTF-8",
+    )
+
+    fragmento = fetch_movs_page(scraper, scraper.BASE_URL, info, 2, "ca")
+
+    assert info.slider_input_name in fragmento, "o slider do detalhe não aparece na página 2"
+    assert "ç" in fragmento
+    assert "Ã§" not in fragmento
+    assert "Ã£" not in fragmento
 
 
 @pytest.mark.parametrize("tribunal", FAMILIA)

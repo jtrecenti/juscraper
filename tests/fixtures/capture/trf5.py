@@ -24,27 +24,15 @@ conferidas todas as respostas.
 from __future__ import annotations
 
 import logging
-from urllib.parse import parse_qsl
 
-from juscraper.courts._trf.download import (
-    DETAIL_PATH,
-    DOCUMENTOS,
-    LISTVIEW_PATH,
-    MOVIMENTACOES,
-    MovsPagination,
-    SessaoExpiradaError,
-    extract_documento_urls,
-    fetch_detail,
-    fetch_documento,
-    submit_search,
-)
+from juscraper.courts._trf.download import DETAIL_PATH, DOCUMENTOS, LISTVIEW_PATH, MOVIMENTACOES, MovsPagination
 from juscraper.courts.trf5.client import TRF5Scraper
 
 from ._util import (
+    capturar_busca_sem_resultado,
     capturar_paginado,
+    capturar_paginas_de_erro,
     dump,
-    pagina_2_sem_sessao,
-    resposta_recusada,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -69,15 +57,13 @@ CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 24), (DOCUMENTOS, 3))
 # formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020994050000"
 
-# Token ``ca`` no formato dos verdadeiros (48 dígitos hexadecimais) que não
-# vem de nenhuma busca: o detalhe responde "Acesso negado!", como com o token
-# vencido.
-CA_INEXISTENTE = "0" * 48
 
+def capturar_consulta(scraper: TRF5Scraper) -> tuple[dict[str, bytes], MovsPagination, dict[str, str]]:
+    """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``.
 
-def capturar_consulta() -> tuple[dict[str, bytes], MovsPagination]:
-    """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``; e o paginador."""
-    scraper = TRF5Scraper(sleep_time=0.5)
+    Devolve também o paginador das movimentações e o formulário da busca sem
+    resultado, que as páginas de erro repetem sem consultar o portal de novo.
+    """
     listview = scraper.BASE_URL + LISTVIEW_PATH
     detalhe = scraper.BASE_URL + DETAIL_PATH
 
@@ -94,59 +80,21 @@ def capturar_consulta() -> tuple[dict[str, bytes], MovsPagination]:
     arquivos = {nome: resp.content for nome, resp in zip(nomes, respostas, strict=True)}
 
     # Sem token ``ca``, o download para na busca: só um POST.
-    _, respostas = respostas_do_cpopg(scraper, MISSING_CNJ)
-    obtidas = rotas(respostas)
-    if obtidas != [f"POST {listview}"]:
-        raise RuntimeError(f"[trf5] {MISSING_CNJ}: esperava uma busca sem resultado, veio {obtidas}")
-    arquivos["search_no_results.html"] = respostas[0].content
+    arquivos["search_no_results.html"], busca = capturar_busca_sem_resultado(scraper, MISSING_CNJ)
 
     # Mais de 15 movimentações: o detalhe pede a página 2 num POST do Richfaces.
     paginado, paginador = capturar_paginado(scraper, PAGINATED_CNJ, CONTAGENS_DO_PAGINADO)
-    return arquivos | paginado, paginador
+    return arquivos | paginado, paginador, busca
 
-
-def capturar_paginas_de_erro(detail_paginated: str, paginador: MovsPagination) -> dict[str, bytes]:
-    """O que o PJe responde com HTTP 200 no lugar da busca, do detalhe, da página 2 das movimentações e da peça."""
-    com_sessao = TRF5Scraper(sleep_time=0.5)
-    # A busca do raspador, que na sessão dele volta sem resultado, é repetida sem a sessão.
-    _, respostas = respostas_do_cpopg(com_sessao, MISSING_CNJ)
-    payload = dict(parse_qsl(str(respostas[-1].request.body)))
-    # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
-    sem_sessao = TRF5Scraper(sleep_time=0.5)
-    pecas = extract_documento_urls(detail_paginated)
-    if not pecas:
-        raise RuntimeError(f"[trf5] {PAGINATED_CNJ}: o detalhe veio sem peças")
-    id_peca = pecas[0][1]
-    return {
-        "search_sessao_expirada.html": resposta_recusada(
-            sem_sessao.session,
-            "[trf5] busca sem sessão",
-            lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, payload),
-            SessaoExpiradaError,
-        ),
-        "detail_acesso_negado.html": resposta_recusada(
-            com_sessao.session,
-            "[trf5] detalhe com ca inexistente",
-            lambda: fetch_detail(com_sessao, com_sessao.BASE_URL, CA_INEXISTENTE),
-        ),
-        "movs_page_sessao_expirada.html": pagina_2_sem_sessao(sem_sessao, paginador, CA_INEXISTENTE),
-        # A peça segue os redirecionamentos HTTP (documentoSemLoginHTML.seam →
-        # login.seam?cid=... → listView.seam); grava-se a página final.
-        "peca_sessao_expirada.html": resposta_recusada(
-            sem_sessao.session,
-            "[trf5] peça sem sessão",
-            lambda: fetch_documento(sem_sessao, sem_sessao.BASE_URL, CA_INEXISTENTE, id_peca),
-            SessaoExpiradaError,
-            descartar=lambda resp: resp.is_redirect,
-        ),
-    }
 
 
 def main() -> None:
     """Grava os samples do ``cpopg`` do TRF5, só depois de conferir todas as respostas."""
     dest = samples_dir_for("trf5", "cpopg")
-    arquivos, paginador = capturar_consulta()
-    arquivos |= capturar_paginas_de_erro(arquivos["detail_paginated.html"].decode("latin-1"), paginador)
+    scraper = TRF5Scraper(sleep_time=0.5)
+    arquivos, paginador, busca = capturar_consulta(scraper)
+    detail_paginated = arquivos["detail_paginated.html"].decode("latin-1")
+    arquivos |= capturar_paginas_de_erro(scraper, busca, detail_paginated, paginador)
     for nome, conteudo in arquivos.items():
         dump(dest / nome, conteudo)
         logger.info("[trf5] cpopg/%s (%d bytes)", nome, len(conteudo))
