@@ -929,7 +929,8 @@ def apply_input_pipeline_search(
 __all__ = [
     "DATE_ALIASES", "DATE_ALIAS_TO_CANONICAL", "DATE_CANONICAL", "OPEN_ENDED_DATE_FLOOR",
     "OPEN_ENDED_DATE_FLOOR_DATE", "SEARCH_ALIASES", "apply_input_pipeline_search", "coerce_brazilian_date",
-    "fill_open_ended_dates", "iter_date_windows", "normalize_datas", "normalize_paginas", "normalize_pesquisa",
-    "pop_deprecated_alias", "pop_normalize_aliases", "raise_on_extra_kwargs", "resolve_deprecated_alias",
-    "run_chunked_search", "to_br_date", "to_iso_date", "validate_intervalo_datas", "warn_unsupported",
+    "fill_open_ended_dates", "iter_date_windows", "ler_data_usuario", "normalize_datas", "normalize_paginas",
+    "normalize_pesquisa", "pop_deprecated_alias", "pop_normalize_aliases", "raise_on_extra_kwargs",
+    "resolve_deprecated_alias", "run_chunked_search", "to_br_date", "to_iso_date", "validate_intervalo_datas",
+    "warn_unsupported",
 ]

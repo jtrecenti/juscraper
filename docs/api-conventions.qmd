@@ -821,7 +821,8 @@ The `juscraper.utils.params` module provides normalization functions used intern
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (alias resolution → date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
-- `warn_unsupported(param_name, tribunal)` — warns about unsupported parameters; it lives in `juscraper.utils.deprecacao`, next to the deprecated-alias helpers `pop_deprecated_alias` and `resolve_deprecated_alias`, and `juscraper.utils.params` re-exports the three
+- `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`; they live in `juscraper.utils.deprecacao`, and `juscraper.utils.params` re-exports them
+- `warn_unsupported(param_name, tribunal)` — **deprecated** since 0.6.0, to be removed in 0.7.0, with no replacement: no scraper calls it. It emits a `DeprecationWarning` and then the `UserWarning` saying the parameter is ignored. A parameter a court does not support raises `TypeError` instead, because the input schema forbids extra fields (`extra="forbid"`); a deprecated alias that maps to such a parameter emits its `DeprecationWarning` and then raises the same `TypeError`. It lives in `juscraper.utils.deprecacao` and is re-exported by `juscraper.utils.params`
 
 ## Per-row failures
 

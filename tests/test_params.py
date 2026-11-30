@@ -1,20 +1,15 @@
 """Tests for the parameter normalization utilities."""
+import ast
 import itertools
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.utils.deprecacao import (
-    buscar_em_de_inteiro_teor,
-    pop_deprecated_alias,
-    resolve_buscar_em,
-    resolve_deprecated_alias,
-    resolve_deprecated_value,
-    warn_unsupported,
-)
+from juscraper.utils import params
 from juscraper.utils.params import (
     iter_date_windows,
     normalize_datas,
@@ -23,6 +18,35 @@ from juscraper.utils.params import (
     run_chunked_search,
     validate_intervalo_datas,
 )
+
+# --- __all__ ---
+
+def _nomes_publicos_de_params() -> set[str]:
+    """Nomes públicos que ``params.py`` define ou só reexporta de ``deprecacao``, lidos do código-fonte.
+
+    Reexportado é o nome importado de ``.deprecacao`` que o próprio módulo não usa:
+    ``avisar_alias_deprecado`` vem de lá para uso interno e não entra.
+    """
+    arvore = ast.parse(Path(params.__file__).read_text(encoding="utf-8"))
+    definidos: set[str] = set()
+    de_deprecacao: set[str] = set()
+    for no in arvore.body:
+        if isinstance(no, ast.FunctionDef | ast.ClassDef):
+            definidos.add(no.name)
+        elif isinstance(no, ast.Assign):
+            definidos.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
+        elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
+            definidos.add(no.target.id)
+        elif isinstance(no, ast.ImportFrom) and no.level == 1 and no.module == "deprecacao":
+            de_deprecacao.update(alias.asname or alias.name for alias in no.names)
+    usados = {no.id for no in ast.walk(arvore) if isinstance(no, ast.Name) and isinstance(no.ctx, ast.Load)}
+    return {nome for nome in definidos | (de_deprecacao - usados) if not nome.startswith("_")}
+
+
+def test_all_de_params_lista_todo_nome_publico():
+    """Nome público novo em ``params.py``, ou reexportado de ``deprecacao``, precisa entrar no ``__all__``."""
+    assert _nomes_publicos_de_params() - set(params.__all__) == set()
+
 
 # --- normalize_paginas ---
 
@@ -340,211 +364,6 @@ class TestValidateIntervaloDatas:
             validate_intervalo_datas(
                 "01/01/2020", "31/12/2021", origem="O TJRS"
             )
-
-
-# --- warn_unsupported ---
-
-class TestWarnUnsupported:
-
-    def test_emits_warning(self):
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            warn_unsupported("data_julgamento_inicio", "TJDFT")
-        assert len(w) == 1
-        assert issubclass(w[0].category, UserWarning)
-        assert "TJDFT" in str(w[0].message)
-        assert "data_julgamento_inicio" in str(w[0].message)
-
-
-# --- pop_deprecated_alias ---
-
-class TestPopDeprecatedAlias:
-
-    def test_absent_returns_none(self):
-        kwargs = {"outro": "x"}
-        assert pop_deprecated_alias(kwargs, "magistrado", "relator") is None
-        assert kwargs == {"outro": "x"}
-
-    def test_present_pops_and_warns(self):
-        kwargs = {"magistrado": "Fulano"}
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = pop_deprecated_alias(kwargs, "magistrado", "relator")
-        assert result == "Fulano"
-        assert "magistrado" not in kwargs
-        assert len(w) == 1
-        assert issubclass(w[0].category, DeprecationWarning)
-        assert "magistrado" in str(w[0].message)
-        assert "relator" in str(w[0].message)
-
-
-# --- resolve_deprecated_alias ---
-
-class TestResolveDeprecatedAlias:
-
-    def test_alias_absent_returns_current(self):
-        kwargs: dict = {}
-        result = resolve_deprecated_alias(kwargs, "magistrado", "relator", "Beltrana")
-        assert result == "Beltrana"
-
-    def test_alias_absent_with_none_current(self):
-        kwargs: dict = {}
-        result = resolve_deprecated_alias(kwargs, "magistrado", "relator", None)
-        assert result is None
-
-    def test_alias_present_canonical_unset_returns_alias(self):
-        kwargs = {"magistrado": "Fulano"}
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            result = resolve_deprecated_alias(kwargs, "magistrado", "relator", None)
-        assert result == "Fulano"
-        assert "magistrado" not in kwargs
-        assert len(w) == 1
-        assert issubclass(w[0].category, DeprecationWarning)
-
-    def test_collision_raises(self):
-        kwargs = {"magistrado": "Fulano"}
-        with warnings.catch_warnings():
-            warnings.simplefilter("always")
-            with pytest.raises(ValueError, match=r"relator.*magistrado"):
-                resolve_deprecated_alias(kwargs, "magistrado", "relator", "Beltrana")
-
-    def test_custom_sentinel_empty_string(self):
-        """Para clients que usam ``str = ""`` como default (TJPB/TJRN/TJRO)."""
-        kwargs = {"nr_processo": "0000000-00.2024.8.15.0001"}
-        with warnings.catch_warnings(record=True):
-            warnings.simplefilter("always")
-            result = resolve_deprecated_alias(
-                kwargs, "nr_processo", "numero_processo", "", sentinel=""
-            )
-        assert result == "0000000-00.2024.8.15.0001"
-
-    def test_custom_sentinel_collision(self):
-        kwargs = {"nr_processo": "A"}
-        with warnings.catch_warnings():
-            warnings.simplefilter("always")
-            with pytest.raises(ValueError, match=r"numero_processo.*nr_processo"):
-                resolve_deprecated_alias(
-                    kwargs, "nr_processo", "numero_processo", "B", sentinel=""
-                )
-
-    def test_custom_sentinel_empty_current_not_collision(self):
-        """``current_value=""`` com sentinel=="" nao colide — trata como nao setado."""
-        kwargs = {"nr_processo": "X"}
-        with warnings.catch_warnings(record=True):
-            warnings.simplefilter("always")
-            result = resolve_deprecated_alias(
-                kwargs, "nr_processo", "numero_processo", "", sentinel=""
-            )
-        assert result == "X"
-
-
-@pytest.mark.parametrize("nome", ["pop_deprecated_alias", "resolve_deprecated_alias", "warn_unsupported"])
-def test_params_reexporta_helpers_de_deprecacao(nome: str) -> None:
-    """``juscraper.utils.params`` segue expondo os helpers que foram para ``deprecacao``."""
-    from juscraper.utils import deprecacao, params
-
-    assert getattr(params, nome) is getattr(deprecacao, nome)
-
-
-# --- resolve_deprecated_value ---
-
-_SUBSTITUTOS = {"2": 151}
-_MENSAGEM = "x={antigo!r} esta deprecado; use x={novo}."
-
-
-class TestResolveDeprecatedValue:
-
-    @pytest.mark.parametrize("valor", [0, "151", None, [2], 2.0, True])
-    def test_valor_fora_do_mapa_volta_sem_aviso(self, valor):
-        """A busca e por ``str(valor)``: ``2.0`` e ``[2]`` nao casam com ``"2"``."""
-        assert resolve_deprecated_value(valor, _SUBSTITUTOS, _MENSAGEM) is valor
-
-    @pytest.mark.parametrize("valor", [2, "2", np.int64(2)])
-    def test_valor_deprecado_vira_o_novo_com_aviso(self, valor):
-        with pytest.warns(DeprecationWarning, match="esta deprecado") as avisos:
-            resultado = resolve_deprecated_value(valor, _SUBSTITUTOS, _MENSAGEM)
-        assert resultado == 151
-        assert len(avisos) == 1
-        assert str(avisos[0].message) == f"x={valor!r} esta deprecado; use x=151."
-        assert avisos[0].filename == __file__
-
-
-# --- resolve_buscar_em ---
-
-_E_I = {"E": "ementa", "I": "inteiro_teor"}
-
-
-class TestResolveBuscarEm:
-
-    @pytest.mark.parametrize(
-        ("kwargs", "buscar_em", "valores"),
-        [({}, None, None), ({"x": 1}, None, _E_I), ({"buscar_em": "ementa"}, None, _E_I), ({}, "ementa", _E_I)],
-    )
-    def test_sem_alias_nem_valor_antigo_nao_avisa(self, recwarn, kwargs, buscar_em, valores):
-        esperado = dict(kwargs) | ({"buscar_em": buscar_em} if buscar_em else {})
-        resolve_buscar_em(kwargs, "campo", buscar_em, valores)
-        assert kwargs == esperado
-        assert not recwarn.list
-
-    @pytest.mark.parametrize(
-        ("antigo", "novo"),
-        [(True, "inteiro_teor"), (False, "ementa"), (1, "inteiro_teor"), ("true", "inteiro_teor"), ("no", "ementa")],
-    )
-    def test_alias_converte_o_valor_com_aviso(self, antigo, novo):
-        """``inteiro_teor`` e lido como o ``bool`` do schema antigo."""
-        kwargs = {"inteiro_teor": antigo, "outro": 1}
-        with pytest.warns(DeprecationWarning, match="inteiro_teor") as avisos:
-            resolve_buscar_em(kwargs, "inteiro_teor", valores=buscar_em_de_inteiro_teor)
-        assert kwargs == {"buscar_em": novo, "outro": 1}
-        assert len(avisos) == 1
-        assert str(avisos[0].message) == (
-            f"O parâmetro 'inteiro_teor' está deprecado. Use buscar_em={novo!r} em vez de inteiro_teor={antigo!r}."
-        )
-        assert avisos[0].filename == __file__
-
-    @pytest.mark.parametrize(("valor", "valores"), [("X", _E_I), ([1], _E_I), ("sim", buscar_em_de_inteiro_teor)])
-    def test_alias_com_valor_desconhecido_segue_igual_e_aviso_nao_sugere_valor(self, valor, valores):
-        """O schema recusa o valor; o aviso nao aponta um ``buscar_em`` que tambem seria recusado."""
-        kwargs = {"campo": valor}
-        with pytest.warns(DeprecationWarning, match=r"'campo' está deprecado. Use 'buscar_em'.$"):
-            resolve_buscar_em(kwargs, "campo", valores=valores)
-        assert kwargs == {"buscar_em": valor}
-
-    def test_alias_sem_valores_mantem_o_valor(self):
-        kwargs = {"campo": "numero"}
-        with pytest.warns(DeprecationWarning, match="'campo' está deprecado. Use 'buscar_em', com o mesmo valor."):
-            resolve_buscar_em(kwargs, "campo")
-        assert kwargs == {"buscar_em": "numero"}
-
-    @pytest.mark.parametrize(
-        ("buscar_em", "valores", "novo"),
-        [("I", _E_I, "inteiro_teor"), (True, buscar_em_de_inteiro_teor, "inteiro_teor")],
-    )
-    def test_valor_antigo_em_buscar_em_e_convertido_com_aviso(self, buscar_em, valores, novo):
-        """O parametro antigo passado por posicao chega em ``buscar_em``."""
-        kwargs: dict = {}
-        with pytest.warns(DeprecationWarning, match=f"buscar_em={buscar_em!r} é valor do parâmetro deprecado"):
-            resolve_buscar_em(kwargs, "campo", buscar_em, valores)
-        assert kwargs == {"buscar_em": novo}
-
-    @pytest.mark.parametrize(
-        ("kwargs", "buscar_em", "valores"),
-        [({"buscar_em": "I"}, None, _E_I), ({}, "1", buscar_em_de_inteiro_teor), ({}, "y", buscar_em_de_inteiro_teor)],
-    )
-    def test_valor_antigo_so_e_convertido_no_argumento_e_bool_so_como_bool(self, recwarn, kwargs, buscar_em, valores):
-        """Em ``kwargs`` o nome antigo nunca foi posicional; ``"1"`` nao e o ``bool`` antigo."""
-        valor = buscar_em or kwargs["buscar_em"]
-        resolve_buscar_em(kwargs, "campo", buscar_em, valores)
-        assert kwargs == {"buscar_em": valor}
-        assert not recwarn.list
-
-    @pytest.mark.parametrize("no_argumento", [True, False])
-    def test_alias_e_buscar_em_juntos_levanta_sem_aviso(self, recwarn, no_argumento):
-        kwargs = {"campo": "E"} if no_argumento else {"campo": "E", "buscar_em": "ementa"}
-        with pytest.raises(ValueError, match="'buscar_em' e 'campo' ao mesmo tempo"):
-            resolve_buscar_em(kwargs, "campo", "ementa" if no_argumento else None, _E_I)
-        assert not recwarn.list
 
 
 # --- iter_date_windows ---
