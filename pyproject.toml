@@ -273,9 +273,8 @@ extend-exclude = ["tests/*/samples", "*.ipynb"]
 force-exclude = true
 
 [tool.ruff.lint]
-# As regras de espaço e linha em branco do pycodestyle (E1, E2, E3, E502 e W391)
-# ainda são preview no Ruff. O preview vale só para elas: com
-# explicit-preview-rules, regra preview só entra pelo código exato no select.
+# Preview só para as regras de espaço do pycodestyle, pelo código exato no select
+# (CONTRIBUTING.md > Gate de tipos, item 3).
 preview = true
 explicit-preview-rules = true
 select = [
@@ -283,7 +282,9 @@ select = [
     "I",            # ordem dos imports (o que o isort conferia)
     # pycodestyle em preview, pelo código exato. Ficam de fora os que o flake8
     # também não conferia: E203, que briga com a formatação de fatias
-    # (`x[a + 1 :]`), e E226, E241 e E242, fora por padrão no pycodestyle.
+    # (`x[a + 1 :]`), e E226, E241 e E242, fora por padrão no pycodestyle. O
+    # E231 entra: o flake8 o dispensava pelos falsos positivos em f-string no
+    # Python 3.12, que o Ruff não tem.
     "E111", "E112", "E113", "E114", "E115", "E116", "E117",
     "E201", "E202", "E204", "E211", "E221", "E222", "E223", "E224", "E225", "E227", "E228", "E231",
     "E251", "E252", "E261", "E262", "E265", "E266", "E271", "E272", "E273", "E274", "E275",
