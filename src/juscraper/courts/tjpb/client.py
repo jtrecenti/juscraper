@@ -8,7 +8,6 @@ import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search, ler_data_usuario
 
 from .download import cjsg_download_manager
@@ -38,18 +37,6 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: obje
         return df
     mask = df["data_julgamento"].between(_to_date(raw_inicio, date.min), _to_date(raw_fim, date.max))
     return df[mask].reset_index(drop=True)
-
-
-def _first_present(kwargs: dict[str, object], *keys: str) -> object:
-    """Retorna o primeiro valor cuja key esta em ``kwargs`` (mesmo que vazio).
-
-    Distinto de ``or`` chain: trata ``""`` como valor explicito do usuario
-    (canonico empty vence alias preenchido), nao como "passa adiante".
-    """
-    for key in keys:
-        if key in kwargs:
-            return kwargs[key]
-    return None
 
 
 class TJPBScraper(HTTPScraper):
@@ -94,7 +81,6 @@ class TJPBScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPB.")
 
-    @posicionais_deprecados
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -152,18 +138,11 @@ class TJPBScraper(HTTPScraper):
                   ``data_julgamento`` para garantir que a janela pedida bate
                   com o que é devolvido (refs #195).
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido.
             ColetaParcialError: Quando uma página falha depois de outra pedida
                 já baixada, ou uma requisição falha depois de a busca ter sido
@@ -184,16 +163,10 @@ class TJPBScraper(HTTPScraper):
             :class:`InputCJSGTJPB` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
-        # Lookup passivo das datas para o post-filter local. Sem `pop` para
-        # nao consumir aliases antes do pipeline em `cjsg_download`, que e
-        # quem valida e emite DeprecationWarning. `_first_present` (em vez
-        # de `or` chain) preserva canonico empty contra alias preenchido.
-        raw_inicio = _first_present(
-            kwargs, "data_julgamento_inicio", "data_julgamento_de", "data_inicio"
-        )
-        raw_fim = _first_present(
-            kwargs, "data_julgamento_fim", "data_julgamento_ate", "data_fim"
-        )
+        # Lookup passivo das datas para o post-filter local. Sem `pop`: o
+        # pipeline em `cjsg_download` e quem as valida.
+        raw_inicio = kwargs.get("data_julgamento_inicio")
+        raw_fim = kwargs.get("data_julgamento_fim")
 
         try:
             brutos = self.cjsg_download(
@@ -213,7 +186,6 @@ class TJPBScraper(HTTPScraper):
             raise
         return _na_janela_de_julgamento(self.cjsg_parse(brutos), raw_inicio, raw_fim)
 
-    @posicionais_deprecados
     def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -230,7 +202,7 @@ class TJPBScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da busca de jurisprudência do TJPB.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -242,7 +214,7 @@ class TJPBScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             numero_processo=numero_processo,
             id_classe=id_classe,
             id_orgao_julgador=id_orgao_julgador,

@@ -7,6 +7,7 @@ The TJRJ ASPX backend exposes only year-level granularity (``cmbAnoInicio``
 silent ``warn_unsupported`` behaviour now receives a :class:`TypeError`.
 """
 import json
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -93,40 +94,6 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     assert "ctl00$ContentPlaceHolder1$chkEmentario" not in busca
 
 
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized before the request body."""
-    mocker.patch("time.sleep")
-    _add_form_get()
-    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
-    _add_xhr_zero()
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjrj").cjsg(
-            pesquisa=None, query="dano moral",
-            ano_inicio=2024, ano_fim=2024, paginas=1,
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized."""
-    mocker.patch("time.sleep")
-    _add_form_get()
-    _add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
-    _add_xhr_zero()
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjrj").cjsg(
-            pesquisa=None, termo="dano moral",
-            ano_inicio=2024, ano_fim=2024, paginas=1,
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
 def test_cjsg_data_julgamento_raises_typeerror():
     """``data_julgamento_*`` not accepted — TJRJ has only year granularity."""
     assert_unknown_kwarg_raises(
@@ -139,21 +106,6 @@ def test_cjsg_data_publicacao_raises_typeerror():
     assert_unknown_kwarg_raises(
         jus.scraper("tjrj").cjsg, "data_publicacao_inicio", "dano moral", paginas=1,
     )
-
-
-def test_cjsg_data_inicio_alias_raises_typeerror():
-    """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` and TJRJ
-    rejects that — caller still sees the deprecation warning before the
-    ``TypeError`` from the schema."""
-    with pytest.warns(DeprecationWarning) as warning_list, \
-            pytest.raises(TypeError, match=r"data_julgamento_inicio"):
-        jus.scraper("tjrj").cjsg(
-            "dano moral", paginas=1,
-            data_inicio="2024-01-01",
-            data_fim="2024-03-31",
-        )
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
 
 
 def test_cjsg_unknown_kwarg_raises():
@@ -170,3 +122,32 @@ def test_cjsg_download_unknown_kwarg_raises():
     assert_unknown_kwarg_raises(
         jus.scraper("tjrj").cjsg_download, "kwarg_inventado", "dano moral", paginas=1,
     )
+
+
+#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa`` e os de datas.
+_ALIASES_REMOVIDOS = (
+    "query", "termo", "data_inicio", "data_fim",
+    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
+)
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjrj"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJRJScraper.{metodo}()",
+    )
+
+
+def test_cjsg_download_recusa_tipo_acordao_por_posicao():
+    """``tipo_acordao`` é só nomeado desde a 0.6.0: por posição, ``TypeError`` nativo, sem aviso."""
+    scraper: Any = jus.scraper("tjrj")  # o mypy recusaria a chamada errada de propósito
+    with pytest.raises(TypeError, match="positional argument"):
+        scraper.cjsg_download(
+            "dano moral", 1, 2024, 2024, None, "1", True,  # noqa: FBT003 - booleano por posição é o caso testado
+        )

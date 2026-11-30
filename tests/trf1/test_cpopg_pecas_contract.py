@@ -6,6 +6,7 @@ Mirrors the other PJe JSF suite: TRF1 and TRF5 share the same
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import responses
@@ -57,6 +58,16 @@ def test_cpopg_default_does_not_download_pecas(tmp_path) -> None:
 
     sig = inspect.signature(scraper.cpopg)
     assert sig.parameters["download_pecas"].default is False
+
+
+@responses.activate
+def test_cpopg_recusa_download_pecas_posicional() -> None:
+    """``cpopg(cnj, True)`` levanta ``TypeError`` antes de qualquer requisição: o atalho posicional saiu na 0.6.0."""
+    argumentos = ("0000000-00.0000.0.00.0000", True)
+    scraper: Any = jus.scraper("trf1", sleep_time=0)  # o mypy recusaria a chamada errada de propósito
+    with pytest.raises(TypeError, match="positional argument"):
+        scraper.cpopg(*argumentos)
+    assert not responses.calls
 
 
 @responses.activate

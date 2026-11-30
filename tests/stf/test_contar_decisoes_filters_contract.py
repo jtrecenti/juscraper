@@ -1,4 +1,4 @@
-"""Filter propagation, empty result and aliases for STF contar_decisoes."""
+"""Filter propagation, empty result and removed aliases for STF contar_decisoes."""
 
 import pytest
 import responses
@@ -7,7 +7,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.stf.download import BASE_URL, build_payload
-from tests._helpers import corpo_json_enviado, load_sample
+from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.stf._collection_helpers import assert_filtros_no_corpo
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
@@ -68,14 +68,6 @@ def test_sem_termo_conta_tudo_com_curinga(stf):
     assert len(responses.calls) == 1
 
 
-@responses.activate
-def test_alias_termo_vira_pesquisa(stf):
-    _add_no_results(PESQUISA)
-
-    with pytest.warns(DeprecationWarning):
-        stf.contar_decisoes(termo=PESQUISA)
-
-
 @pytest.mark.parametrize("parametro", ["tamanho_pagina", "paginas"])
 def test_paginacao_nao_e_filtro_de_contagem(stf, parametro):
     with pytest.raises(TypeError, match=f"unexpected keyword argument\\(s\\): '{parametro}'"):
@@ -122,26 +114,21 @@ def test_class_filter_preserves_buckets_and_unfiltered_template(base):
     assert build_payload(base=base) == original
 
 
-@pytest.mark.parametrize(("inteiro_teor", "buscar_em"), [(True, "inteiro_teor"), (False, "ementa")])
-@responses.activate
-def test_alias_inteiro_teor_avisa_e_manda_o_mesmo_que_buscar_em(stf, inteiro_teor, buscar_em):
-    """``inteiro_teor=True``/``False`` vira ``buscar_em="inteiro_teor"``/``"ementa"``."""
-    for _ in range(2):
-        _add_no_results(PESQUISA, buscar_em=buscar_em)
-
-    with pytest.warns(DeprecationWarning, match=f"buscar_em='{buscar_em}' em vez de inteiro_teor={inteiro_teor}"):
-        stf.contar_decisoes(PESQUISA, inteiro_teor=inteiro_teor)
-    stf.contar_decisoes(PESQUISA, buscar_em=buscar_em)
-
-    assert responses.calls[0].request.body == responses.calls[1].request.body
-
-
-def test_alias_inteiro_teor_junto_com_buscar_em_levanta(stf):
-    with pytest.raises(ValueError, match="'buscar_em' e 'inteiro_teor' ao mesmo tempo"):
-        stf.contar_decisoes(PESQUISA, inteiro_teor=False, buscar_em="ementa")
-
-
 @pytest.mark.parametrize("valor", ["inteiroTeor", "numero", "sim", True])
 def test_buscar_em_fora_do_portal_levanta_validation_error(stf, valor):
     with pytest.raises(ValidationError, match="buscar_em"):
         stf.contar_decisoes(PESQUISA, buscar_em=valor)
+
+
+#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa``, os de datas e
+#: ``inteiro_teor`` (hoje ``buscar_em="inteiro_teor"``/``"ementa"``).
+_ALIASES_REMOVIDOS = (
+    "query", "termo", "data_inicio", "data_fim", "data_julgamento_de", "data_julgamento_ate",
+    "data_publicacao_de", "data_publicacao_ate", "inteiro_teor",
+)
+
+
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
+def test_aliases_removidos_levantam_typeerror(stf, nome_antigo):
+    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+    assert_unknown_kwarg_raises(stf.contar_decisoes, nome_antigo, PESQUISA, rotulo="STFScraper.contar_decisoes()")

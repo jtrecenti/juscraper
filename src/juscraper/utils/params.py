@@ -15,12 +15,8 @@ from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 
-# Os três últimos foram para ``deprecacao``; ficam reexportados (ver ``__all__``) para quem importa daqui.
-from .deprecacao import avisar_alias_deprecado, pop_deprecated_alias, resolve_deprecated_alias, warn_unsupported
-
-# Deprecated aliases consumed by ``normalize_pesquisa``. Keep in sync with the
-# loop inside that function.
-SEARCH_ALIASES: tuple[str, ...] = ("query", "termo")
+# Foram para ``deprecacao``; ficam reexportados (ver ``__all__``) para quem importa daqui.
+from .deprecacao import pop_deprecated_alias, resolve_deprecated_alias
 
 # Canonical date keys produced by ``normalize_datas``. Callers that route dates
 # through ``**kwargs`` (instead of naming them explicitly) must pop these too
@@ -31,48 +27,20 @@ DATE_CANONICAL: tuple[str, ...] = (
     "data_publicacao_inicio", "data_publicacao_fim",
 )
 
-# Mapping from deprecated date aliases to their canonical names. Single source
-# of truth for both ``normalize_datas`` (alias resolution + DeprecationWarning)
-# and the noop branch of ``run_auto_chunk`` (discarding aliases after their
-# single normalization). Order matters in ``normalize_datas``: ``_de``/
-# ``_ate`` precede the generic ``data_inicio``/``data_fim`` so a conflict
-# between specific and generic surfaces against the specific name.
-DATE_ALIAS_TO_CANONICAL: dict[str, str] = {
-    "data_julgamento_de": "data_julgamento_inicio",
-    "data_julgamento_ate": "data_julgamento_fim",
-    "data_publicacao_de": "data_publicacao_inicio",
-    "data_publicacao_ate": "data_publicacao_fim",
-    "data_inicio": "data_julgamento_inicio",
-    "data_fim": "data_julgamento_fim",
-}
 
-# Deprecated date aliases consumed by ``normalize_datas``. Derived from
-# :data:`DATE_ALIAS_TO_CANONICAL` to keep both in sync.
-DATE_ALIASES: tuple[str, ...] = tuple(DATE_ALIAS_TO_CANONICAL.keys())
+def pop_datas_canonicas(kwargs: dict) -> None:
+    """Tira de ``kwargs`` as quatro datas canônicas que :func:`normalize_datas` já leu.
 
-
-def pop_normalize_aliases(kwargs: dict, *, include_canonical: bool = False) -> None:
-    """Drop from ``kwargs`` all keys consumed by ``normalize_pesquisa``/``normalize_datas``.
-
-    Background: ``normalize_pesquisa(..., **kwargs)`` and ``normalize_datas(**kwargs)``
-    pop from their *own* local ``kwargs`` parameter — a copy built by Python when
-    the caller unpacks with ``**``. The caller's dict is not mutated, so the
-    deprecated aliases and canonical date keys survive and would be re-propagated
-    into downstream ``**kwargs`` calls, clashing with the canonical keyword
-    arguments the caller already materialized.
+    :func:`normalize_datas` lê da própria cópia de ``kwargs`` (a que o Python
+    monta no ``**``), e o dicionário de quem chama continua com as datas. Quem
+    recebe as datas por ``**kwargs`` tira-as aqui para que só os valores
+    normalizados sigam adiante, e não os mesmos valores duas vezes.
 
     Args:
-        kwargs: The caller's local ``kwargs`` dict (mutated in place).
-        include_canonical: When ``True``, also pop the canonical date keys
-            (``data_julgamento_inicio``, ...). Use this when the caller receives
-            dates through ``**kwargs`` rather than naming them explicitly in the
-            function signature (e.g. ``_esaj/base.py``, ``tjsp/client.py`` cjpg).
+        kwargs: O ``kwargs`` de quem chama, alterado no lugar.
     """
-    for alias in SEARCH_ALIASES + DATE_ALIASES:
-        kwargs.pop(alias, None)
-    if include_canonical:
-        for key in DATE_CANONICAL:
-            kwargs.pop(key, None)
+    for key in DATE_CANONICAL:
+        kwargs.pop(key, None)
 
 
 def normalize_paginas(paginas: object) -> list | range | None:
@@ -93,126 +61,31 @@ def normalize_paginas(paginas: object) -> list | range | None:
     return range(1, int(paginas) + 1)
 
 
-def normalize_pesquisa(pesquisa: str | None = None, **kwargs: Any) -> str:
-    """Normalize the search-term parameter.
-
-    Canonical name is ``pesquisa``.  ``query`` and ``termo`` are accepted
-    with a ``DeprecationWarning`` and are popped from *kwargs*.
+def normalize_pesquisa(pesquisa: str | None = None) -> str:
+    """Confere que ``pesquisa`` foi informada.
 
     Returns:
-        The search string (never ``None``: missing input raises ``TypeError``).
+        O termo de busca.
 
     Raises:
-        ValueError: If both ``pesquisa`` and a deprecated alias are given.
-        TypeError: If no search term is provided at all.
+        TypeError: Quando ``pesquisa`` é ``None``.
     """
-    deprecated_value = None
-    deprecated_name = ""
-
-    for name in ("query", "termo"):
-        if name in kwargs:
-            if deprecated_value is not None:
-                raise ValueError(
-                    f"Não é possível passar '{deprecated_name}' e '{name}' ao mesmo tempo. "
-                    "Use apenas 'pesquisa'."
-                )
-            deprecated_value = kwargs.pop(name)
-            deprecated_name = name
-
-    if pesquisa is not None and deprecated_value is not None:
-        raise ValueError(
-            f"Não é possível passar 'pesquisa' e '{deprecated_name}' ao mesmo tempo. "
-            "Use apenas 'pesquisa'."
-        )
-
-    if deprecated_value is not None:
-        avisar_alias_deprecado(deprecated_name, "pesquisa")
-        return str(deprecated_value)
-
-    if pesquisa is not None:
-        return pesquisa
-
-    raise TypeError("É necessário fornecer o parâmetro 'pesquisa'.")
-
-
-def _collect_date_sources(kwargs: dict) -> dict[str, list[tuple[str, Any]]]:
-    """Collect date sources in canonical, specific-alias, generic-alias order."""
-    sources: dict[str, list[tuple[str, Any]]] = {
-        canonical: [] for canonical in DATE_CANONICAL
-    }
-
-    for canonical in DATE_CANONICAL:
-        value = kwargs.pop(canonical, None)
-        if value is not None:
-            sources[canonical].append((canonical, value))
-
-    for name, canonical in DATE_ALIAS_TO_CANONICAL.items():
-        value = kwargs.pop(name, None)
-        if value is not None:
-            sources[canonical].append((name, value))
-
-    return sources
-
-
-def _raise_on_date_source_conflict(sources: dict[str, list[tuple[str, Any]]]) -> None:
-    """Reject multiple names for one canonical date before warning."""
-    for canonical, source_values in sources.items():
-        if len(source_values) <= 1:
-            continue
-        names = [name for name, _ in source_values]
-        quoted = [f"'{name}'" for name in names]
-        joined = ", ".join(quoted[:-1]) + f" e {quoted[-1]}"
-        raise ValueError(
-            f"Não é possível passar {joined} ao mesmo tempo. "
-            f"Use apenas '{canonical}'."
-        )
-
-
-def _materialize_normalized_dates(
-    sources: dict[str, list[tuple[str, Any]]],
-) -> dict[str, Any]:
-    """Build the four-key result and warn for each selected alias."""
-    result: dict[str, Any] = dict.fromkeys(DATE_CANONICAL)
-    for canonical, source_values in sources.items():
-        if not source_values:
-            continue
-        name, value = source_values[0]
-        if name != canonical:
-            avisar_alias_deprecado(name, canonical)
-        result[canonical] = value
-    return result
+    if pesquisa is None:
+        raise TypeError("É necessário fornecer o parâmetro 'pesquisa'.")
+    return pesquisa
 
 
 def normalize_datas(**kwargs: Any) -> dict[str, Any]:
-    """Normalize date parameters to canonical names.
+    """Separa as quatro datas canônicas de ``kwargs``.
 
-    Canonical names:
-        ``data_julgamento_inicio``, ``data_julgamento_fim``,
-        ``data_publicacao_inicio``, ``data_publicacao_fim``.
-
-    Deprecated aliases (``_de`` / ``_ate``):
-        ``data_julgamento_de`` → ``data_julgamento_inicio``
-        ``data_julgamento_ate`` → ``data_julgamento_fim``
-        ``data_publicacao_de`` → ``data_publicacao_inicio``
-        ``data_publicacao_ate`` → ``data_publicacao_fim``
-
-    Generic aliases:
-        ``data_inicio`` → ``data_julgamento_inicio``
-        ``data_fim`` → ``data_julgamento_fim``
+    Nomes canônicos: ``data_julgamento_inicio``, ``data_julgamento_fim``,
+    ``data_publicacao_inicio`` e ``data_publicacao_fim``. Outro nome de data
+    fica em ``kwargs`` e o schema o recusa com ``TypeError``.
 
     Returns:
-        Dict with the four canonical keys (values may be ``None``).
-
-    Raises:
-        ValueError: When more than one source (canonical or alias) fills the
-            same canonical field. The message quotes the names the user
-            actually passed — not the canonical one (refs #193). No
-            ``DeprecationWarning`` is emitted before the raise; the conflict
-            is the user's mistake to fix, not a soft deprecation event.
+        Dicionário com as quatro chaves canônicas (valores podem ser ``None``).
     """
-    sources = _collect_date_sources(kwargs)
-    _raise_on_date_source_conflict(sources)
-    return _materialize_normalized_dates(sources)
+    return {key: kwargs.get(key) for key in DATE_CANONICAL}
 
 
 _Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
@@ -746,7 +619,7 @@ def apply_input_pipeline_search(
     max_dias: int | None = None,
     max_anos: int | None = None,
     origem_mensagem: str | None = None,
-    consume_pesquisa_aliases: bool = False,
+    conferir_pesquisa: bool = False,
     nullable_pesquisa: bool = False,
     **canonical_filters: Any,
 ) -> _Modelo:
@@ -754,27 +627,19 @@ def apply_input_pipeline_search(
 
     Order:
 
-    1. **Optionally consume ``pesquisa`` aliases** (refs #174 follow-up). Set
-       ``consume_pesquisa_aliases=True`` to delegate :func:`normalize_pesquisa`
-       to the helper — ``query``/``termo`` aliases in ``kwargs`` are popped
-       and the canonical value is used. Default is ``False`` because the
-       legacy clients already in ``main`` call :func:`normalize_pesquisa` in
-       their own bodies; flipping the default would double-process and raise.
-       New migrations (TJDFT/TJES/TJSP cjpg, etc.) opt-in to ``True``. Runs
-       *before* the date re-injection so :func:`normalize_pesquisa` only sees
-       the search-related kwargs the user passed.
+    1. **Optionally check ``pesquisa``.** With ``conferir_pesquisa=True``,
+       :func:`normalize_pesquisa` raises :class:`TypeError` when ``pesquisa``
+       is missing (unless ``nullable_pesquisa``). Default is ``False`` for the
+       clients that check it in their own bodies.
     2. **Re-inject nominal date arguments into ``kwargs``** (refs #174). Clients
        that keep dates as named arguments in the public signature pass them
        here directly; non-``None`` values are merged into ``kwargs`` *before*
-       :func:`normalize_datas` so alias resolution and conflict detection live
-       in a single pass.
+       :func:`normalize_datas`, so both paths reach the schema the same way.
     3. :func:`normalize_paginas` — int → ``range(1, n+1)``; list/range/None passthrough.
-    4. :func:`normalize_datas` — pop date aliases (``_de``/``_ate``,
-       ``data_inicio``/``data_fim``) emitting :class:`DeprecationWarning` and
-       returning canonical names.
-    5. :func:`pop_normalize_aliases` — strip from ``kwargs`` everything already
-       consumed (search aliases, date aliases, canonical date keys), so the
-       same value isn't propagated twice into the schema.
+    4. :func:`normalize_datas` — read the four canonical date keys. Any other
+       date name stays in ``kwargs`` and the schema rejects it.
+    5. :func:`pop_datas_canonicas` — strip the canonical date keys from
+       ``kwargs``, so the same value isn't propagated twice into the schema.
     6. **Conversão das datas** por :func:`converter_intervalo_usuario` (refs #173),
        em cada par que o schema declara: vão para o ``BACKEND_DATE_FORMAT`` e
        cada limite informado é conferido antes de completar o limite aberto.
@@ -790,9 +655,6 @@ def apply_input_pipeline_search(
 
     The caller is still responsible for:
 
-    - Popping tribunal-specific deprecated aliases (``per_page``,
-      ``items_per_page``) **before** invoking this helper, otherwise pydantic
-      rejects them as ``extra_forbidden``.
     - Running tribunal-specific validators before pydantic (e.g. ``validate_pesquisa_length`` in TJSP).
     - Passing the window cap and ``origem_mensagem`` when the backend has a documented limit
       (eSAJ: ``max_anos=1, origem_mensagem="O eSAJ"``). The defaults disable it (audited under #128).
@@ -816,13 +678,11 @@ def apply_input_pipeline_search(
         method_name: Human-readable identifier used in the ``TypeError`` message
             when ``extra_forbidden`` triggers (e.g. ``"TJRNScraper.cjsg()"``).
         pesquisa: Search term. ``None`` is allowed when ``nullable_pesquisa``
-            is ``True`` (TJSP cjpg). When ``consume_pesquisa_aliases`` is
-            ``True``, the value is normalized internally — pass the
-            raw value from the public method.
+            is ``True`` (TJSP cjpg).
         paginas: Pages parameter as accepted by the public method (``int``,
             ``list``, ``range``, or ``None``).
         kwargs: The caller's local ``kwargs`` dict. Mutated in place: nominal
-            dates are merged in, consumed aliases are popped, and what remains
+            dates are merged in, canonical dates are popped, and what remains
             is forwarded to the schema.
         data_julgamento_inicio: Nominal date argument from the public method
             signature. Accepts ``str`` in any of the four supported formats
@@ -842,17 +702,13 @@ def apply_input_pipeline_search(
             ``None`` (default) falls back to ``"O backend"`` so non-eSAJ
             tribunals invoking the helper without an explicit subject don't
             leak ``"eSAJ"`` into their error messages.
-        consume_pesquisa_aliases: When ``True``, the helper calls
-            :func:`normalize_pesquisa` internally to consume ``query``/``termo``
-            aliases from ``kwargs``. Default is ``False`` (legacy compat with
-            clients that still call :func:`normalize_pesquisa` themselves).
-            New migrations should set ``True`` and skip the manual call.
-        nullable_pesquisa: When ``True``, the helper passes ``pesquisa or None``
-            to :func:`normalize_pesquisa` — i.e. an empty string is treated as
-            "not provided", letting the alias machinery decide. Used by TJSP
-            cjpg, whose default is ``pesquisa=""`` (open search). When
-            ``False`` (default), an empty/``None`` ``pesquisa`` without an
-            alias raises :class:`TypeError`.
+        conferir_pesquisa: When ``True``, the helper raises
+            :class:`TypeError` for a missing ``pesquisa`` (see
+            ``nullable_pesquisa``). Default is ``False``, for clients that
+            check it themselves.
+        nullable_pesquisa: When ``True``, a missing ``pesquisa`` becomes
+            ``""`` (open search) instead of :class:`TypeError`. Used by TJSP
+            cjpg, whose default is ``pesquisa=""``.
         **canonical_filters: Tribunal-specific filters already extracted from
             the public method signature (e.g. ``numero_processo=...``,
             ``relator=...``). They are forwarded to the schema as-is. **A key
@@ -872,14 +728,8 @@ def apply_input_pipeline_search(
             or when the same date key is given both nominally and via
             ``kwargs``.
     """
-    if consume_pesquisa_aliases:
-        pesquisa_input = (pesquisa or None) if nullable_pesquisa else pesquisa
-        if nullable_pesquisa and pesquisa_input is None and not any(
-            alias in kwargs for alias in SEARCH_ALIASES
-        ):
-            pesquisa = pesquisa or ""
-        else:
-            pesquisa = normalize_pesquisa(pesquisa_input, **kwargs)
+    if conferir_pesquisa:
+        pesquisa = (pesquisa or "") if nullable_pesquisa else normalize_pesquisa(pesquisa)
 
     _reinject_nominal_dates(
         kwargs,
@@ -893,7 +743,7 @@ def apply_input_pipeline_search(
 
     paginas_norm = normalize_paginas(paginas)
     datas = normalize_datas(**kwargs)
-    pop_normalize_aliases(kwargs, include_canonical=True)
+    pop_datas_canonicas(kwargs)
 
     origem_resolvida = origem_mensagem if origem_mensagem is not None else "O backend"
     date_format = getattr(schema_cls, "BACKEND_DATE_FORMAT", "%d/%m/%Y")
@@ -928,12 +778,9 @@ def apply_input_pipeline_search(
 
 
 __all__ = [
-    "DATE_ALIASES",
-    "DATE_ALIAS_TO_CANONICAL",
     "DATE_CANONICAL",
     "OPEN_ENDED_DATE_FLOOR",
     "OPEN_ENDED_DATE_FLOOR_DATE",
-    "SEARCH_ALIASES",
     "IntervaloDeDatas",
     "apply_input_pipeline_search",
     "coerce_brazilian_date",
@@ -944,12 +791,11 @@ __all__ = [
     "normalize_datas",
     "normalize_paginas",
     "normalize_pesquisa",
+    "pop_datas_canonicas",
     "pop_deprecated_alias",
-    "pop_normalize_aliases",
     "raise_on_extra_kwargs",
     "resolve_deprecated_alias",
     "run_chunked_search",
     "to_br_date",
     "validate_intervalo_datas",
-    "warn_unsupported",
 ]

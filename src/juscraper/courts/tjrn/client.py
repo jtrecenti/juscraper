@@ -150,18 +150,11 @@ class TJRNScraper(HTTPScraper):
                   Convertido para ``DD-MM-YYYY`` antes do
                   envio ao backend.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido.
 
         Returns:
@@ -210,7 +203,7 @@ class TJRNScraper(HTTPScraper):
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJRN.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -222,7 +215,7 @@ class TJRNScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             numero_processo=numero_processo,
             id_classe=id_classe,
             id_orgao_julgador=id_orgao_julgador,

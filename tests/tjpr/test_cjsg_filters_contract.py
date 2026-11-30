@@ -1,9 +1,9 @@
 """Filter-propagation contract for TJPR cjsg.
 
 TJPR's ``cjsg`` exposes ``data_julgamento_inicio/fim`` and
-``data_publicacao_inicio/fim``. Generic aliases ``data_inicio``/``data_fim``
-ride ``normalize_datas`` to ``data_julgamento_*`` with a
-``DeprecationWarning``. Search-term aliases are ``query`` and ``termo``.
+``data_publicacao_inicio/fim``. The aliases removed in 0.6.0 (``query``,
+``termo``, ``data_inicio``/``data_fim`` and ``*_de``/``*_ate``) raise
+``TypeError``.
 """
 from datetime import date, datetime, timezone
 
@@ -125,57 +125,6 @@ def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
     assert sum(c.request.method == "POST" for c in responses.calls) == 1
 
 
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias should normalize to ``pesquisa``."""
-    mocker.patch("time.sleep")
-    add_home()
-    _add_search("dano moral")
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjpr").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias should normalize to ``pesquisa``."""
-    mocker.patch("time.sleep")
-    add_home()
-    _add_search("dano moral")
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjpr").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` with a warning."""
-    mocker.patch("time.sleep")
-    add_home()
-    _add_search(
-        "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-    )
-
-    with pytest.warns(DeprecationWarning) as warnings_list:
-        df = jus.scraper("tjpr").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="01/01/2024",
-            data_fim="31/03/2024",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warnings_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-
-
 def test_cjsg_unknown_kwarg_raises():
     """Kwargs not declared in :class:`InputCJSGTJPR` raise ``TypeError`` with
     the field name, instead of being silently dropped (refs #84, #93, #165)."""
@@ -198,45 +147,31 @@ def test_cjsg_download_unknown_kwarg_raises():
     )
 
 
-@responses.activate
-def test_cjsg_download_query_alias_emits_deprecation_warning(mocker):
-    """``cjsg_download`` direto consome ``query`` -> ``pesquisa`` via pipeline (refs #183).
+_ALIASES_REMOVIDOS = (
+    "query",
+    "termo",
+    "data_inicio",
+    "data_fim",
+    "data_julgamento_de",
+    "data_julgamento_ate",
+    "data_publicacao_de",
+    "data_publicacao_ate",
+)
 
-    No TJPR ``cjsg`` resolve o alias antes de delegar (precisa do termo para
-    o ``cjsg_parse``); este teste cobre o path lower-level direto, onde
-    o pipeline em ``cjsg_download`` e quem consome o alias.
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados saíram na 0.6.0: o nome antigo chega ao schema e levanta ``TypeError``.
+
+    O ``cjsg`` confere ``pesquisa`` antes de delegar (o ``cjsg_parse`` precisa
+    do termo); nenhum nome antigo pode ser descartado nesse caminho.
     """
-    mocker.patch("time.sleep")
-    add_home()
-    _add_search("dano moral")
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        result = jus.scraper("tjpr").cjsg_download(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(result, list)
-
-
-@responses.activate
-def test_cjsg_download_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``cjsg_download`` direto: ``data_inicio`` -> ``data_julgamento_inicio`` no
-    form body (refs #183)."""
-    mocker.patch("time.sleep")
-    add_home()
-    _add_search(
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjpr"), metodo),
+        nome_antigo,
         "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
+        valor="01/01/2024",
+        paginas=1,
+        rotulo=f"TJPRScraper.{metodo}()",
     )
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        result = jus.scraper("tjpr").cjsg_download(
-            "dano moral",
-            paginas=1,
-            data_inicio="01/01/2024",
-            data_fim="31/03/2024",
-        )
-
-    assert isinstance(result, list)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)

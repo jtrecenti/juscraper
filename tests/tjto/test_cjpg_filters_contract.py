@@ -70,51 +70,6 @@ def test_cjpg_all_filters_land_in_body(mocker):
     }
 
 
-@responses.activate
-def test_cjpg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized to ``pesquisa``."""
-    mocker.patch("time.sleep")
-    _add_post(build_cjsg_payload('"dano moral"', start=0, tip_criterio_inst="1"))
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjto").cjpg(pesquisa=None, query='"dano moral"', paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjpg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized."""
-    mocker.patch("time.sleep")
-    _add_post(build_cjsg_payload('"dano moral"', start=0, tip_criterio_inst="1"))
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjto").cjpg(pesquisa=None, termo='"dano moral"', paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjpg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` via ``normalize_datas``."""
-    mocker.patch("time.sleep")
-    _add_post(build_cjsg_payload(
-        '"dano moral"', start=0, tip_criterio_inst="1",
-        dat_jul_ini="01/01/2024", dat_jul_fim="31/03/2024",
-    ))
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjto").cjpg(
-            '"dano moral"', paginas=1,
-            data_inicio="2024-01-01", data_fim="2024-03-31",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-
-
 # --- Auto-fill de data parcial (TJTO não passa por run_auto_chunk) -----------
 # Refs bug TJSP cjpg: o pipeline canônico (``apply_input_pipeline_search``)
 # autopreenche a data faltante para que backends sem auto-chunk (como TJTO
@@ -169,3 +124,31 @@ def test_cjpg_data_publicacao_kwarg_raises():
         '"dano moral"',
         paginas=1,
     )
+
+
+#: Aliases deprecados que saíram na 0.6.0: os de ``pesquisa`` e os de datas.
+_ALIASES_REMOVIDOS = (
+    "query", "termo", "data_inicio", "data_fim",
+    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
+)
+
+
+@pytest.mark.parametrize("metodo", ["cjpg", "cjpg_download"])
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjto"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJTOScraper.{metodo}()",
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjpg", "cjpg_download"])
+def test_soementa_por_posicao_levanta_typeerror(metodo):
+    """``soementa`` é só nomeado desde a 0.6.0: por posição, ``TypeError`` nativo, sem aviso."""
+    posicionais = ("dano moral", 1, "acordaos", "DESC", None, None, None)  # Os 7 que continuam posicionais.
+    with pytest.raises(TypeError, match="positional argument"):
+        getattr(jus.scraper("tjto"), metodo)(*posicionais, True)  # noqa: FBT003 - booleano por posição é o caso testado

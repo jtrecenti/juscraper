@@ -54,13 +54,7 @@ from ...utils.pagination import (
     paginas_unicas,
     recusar_alem_do_teto,
 )
-from ...utils.params import (
-    converter_intervalo_usuario,
-    ler_data_usuario,
-    normalize_paginas,
-    normalize_pesquisa,
-    raise_on_extra_kwargs,
-)
+from ...utils.params import converter_intervalo_usuario, ler_data_usuario, normalize_paginas, raise_on_extra_kwargs
 from . import _checkpoint
 from .download import (
     DATA_INICIO_PISO,
@@ -295,9 +289,6 @@ class FalcaoScraper(HTTPScraper):
                   e na coleção ``precedentes``, que não tem data de
                   juntada.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-
         Returns:
             Uma linha por documento. Colunas canônicas
                 garantidas: ``processo``, ``colecao``, ``tribunal``, ``relator``,
@@ -392,8 +383,8 @@ class FalcaoScraper(HTTPScraper):
     ) -> str:
         """Baixa as páginas cruas (JSON) da busca para um diretório.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`listar_decisoes`;
-        veja lá a lista completa. Cada chamada cria um subdiretório próprio
+        Aceita os mesmos parâmetros de :meth:`listar_decisoes`; veja lá a
+        lista completa. Cada chamada cria um subdiretório próprio
         ``falcao_{colecao}_<sufixo aleatorio>``, então buscas diferentes
         no mesmo ``diretorio`` nunca se misturam. Cada página vira um arquivo
         ``{colecao}_{pagina:04d}.json``; na busca dividida por data
@@ -777,15 +768,12 @@ class FalcaoScraper(HTTPScraper):
     def _validar_input(
         pesquisa: str | None, paginas_norm: list | range | None, kwargs: dict, metodo: str,
     ) -> InputListarDecisoesFalcao:
-        """Resolve aliases, coage e valida datas e instancia o schema."""
+        """Coage e valida datas e instancia o schema."""
         kwargs = dict(kwargs)
-        aliases = {nome: kwargs.pop(nome) for nome in ("query", "termo") if nome in kwargs}
-        if aliases:
-            pesquisa = normalize_pesquisa(pesquisa, **aliases)
         converter_intervalo_usuario(kwargs, "data_juntada", InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
         try:
             # ``model_validate`` porque ``pesquisa`` chega como ``str | None``:
-            # quem recusa ``None`` (sem termo nem alias) e o proprio schema.
+            # quem recusa ``None`` (sem termo) e o proprio schema.
             inp: InputListarDecisoesFalcao = InputListarDecisoesFalcao.model_validate(
                 {"pesquisa": pesquisa, "paginas": paginas_norm, **kwargs},
             )

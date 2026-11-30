@@ -68,8 +68,8 @@ def test_cjpg_rejects_cjsg_fields(tmp_path):
     """cjpg ainda nao aceita ementa/comarca/orgao_julgador/baixar_sg.
 
     Refs #232: ``classe``/``assunto``/``vara`` agora **sao** aceitos (singular
-    canonico). Os plurais (``classes``/``assuntos``/``varas``) viraram alias
-    deprecados na camada do client.
+    canonico). Os plurais (``classes``/``assuntos``/``varas``) sairam na 0.6.0
+    (ver ``test_cjpg_deprecation_232.py``).
     """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     for bad in ("ementa", "comarca", "orgao_julgador", "baixar_sg"):

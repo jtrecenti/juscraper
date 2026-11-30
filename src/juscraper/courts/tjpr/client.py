@@ -9,7 +9,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import SEARCH_ALIASES, apply_input_pipeline_search, normalize_pesquisa
+from juscraper.utils.params import apply_input_pipeline_search, normalize_pesquisa
 
 from .download import BASE_URL, cjsg_download
 from .parse import cjsg_parse
@@ -66,8 +66,7 @@ class TJPRScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas brutas da busca de jurisprudência do TJPR.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
-        lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
             Os HTMLs das páginas baixadas, um por página, que
@@ -127,7 +126,7 @@ class TJPRScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
@@ -220,14 +219,9 @@ class TJPRScraper(HTTPScraper):
                 não os tem. O portal não aplica a esses casos os filtros de
                 data: eles vêm com a própria ``data_julgamento``, fora do
                 intervalo pedido.
-            **kwargs: Só os aliases deprecados abaixo; os filtros aceitos são
-                os parâmetros explícitos, campos de :class:`InputCJSGTJPR`.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+            **kwargs: Não há outros filtros: os aceitos são os parâmetros
+                explícitos, campos de :class:`InputCJSGTJPR`, e um nome
+                desconhecido levanta ``TypeError``.
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos, ou
@@ -263,15 +257,8 @@ class TJPRScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJPR`: fonte dos filtros aceitos.
         """
-        # Resolve search alias here so cjsg_parse receives the actual term
-        # for inteiro-teor lookups. Strip apenas SEARCH_ALIASES (query/termo)
-        # para evitar re-pass duplicado; date aliases (data_inicio/data_fim,
-        # *_de/*_ate) seguem em kwargs e sao normalizados pelo pipeline em
-        # cjsg_download via normalize_datas.
         _validar_incluir_corte_idh(incluir_corte_idh)
-        pesquisa_resolved = normalize_pesquisa(pesquisa, **kwargs)
-        for alias in SEARCH_ALIASES:
-            kwargs.pop(alias, None)
+        pesquisa_resolved = normalize_pesquisa(pesquisa)
         brutos = self._baixar(
             pesquisa_resolved, paginas, data_julgamento_inicio, data_julgamento_fim,
             data_publicacao_inicio, data_publicacao_fim, kwargs,

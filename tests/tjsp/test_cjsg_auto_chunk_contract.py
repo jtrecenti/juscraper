@@ -9,11 +9,10 @@ o roteamento — o caminho HTTP normal já está coberto em
 * Default em janela longa = N requests + dedup por ``cd_acordao``.
 * ``auto_chunk=True`` + ``paginas != None`` em janela longa = ``ValueError``.
 * ``auto_chunk=True`` + ``paginas != None`` em janela curta = ok (noop).
-* Aliases deprecados (``data_inicio``/``data_fim``) emitem ``DeprecationWarning``
-  uma unica vez no caminho noop.
+* Aliases removidos na 0.6.0 (``query``/``termo``) levantam ``TypeError`` no
+  caminho chunked, antes de qualquer janela.
 * ``auto_chunk`` nao vaza para o schema validator no caminho noop.
 """
-import warnings
 
 import pandas as pd
 import pytest
@@ -121,38 +120,6 @@ def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker):
     assert kwargs["paginas"] == range(1, 3)
 
 
-def test_sniff_emite_um_deprecation_por_alias_no_caminho_noop(tmp_path, mocker):
-    """Cada alias passado vira exatamente 1 ``DeprecationWarning`` (não 2).
-
-    O ``run_auto_chunk`` normaliza os aliases uma vez e propaga apenas os
-    nomes canônicos, evitando que o ``cjsg_download`` downstream repita os
-    warnings. Como ``cjsg_download`` está mockado, capturamos exatamente os
-    warnings do orquestrador.
-    """
-    _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always")
-        scraper.cjsg(
-            "dano moral",
-            data_inicio="01/01/2024",
-            data_fim="31/12/2024",
-        )
-
-    deprecation_warnings = [
-        warning for warning in w
-        if issubclass(warning.category, DeprecationWarning)
-    ]
-    aliases_passados = {"data_inicio", "data_fim"}
-    mensagens = [str(warning.message) for warning in deprecation_warnings]
-    for alias in aliases_passados:
-        assert sum(1 for m in mensagens if f"'{alias}'" in m) == 1, (
-            f"Esperado exatamente 1 DeprecationWarning para '{alias}', "
-            f"recebido: {mensagens}"
-        )
-
-
 def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
     """`auto_chunk` nao deve aparecer nos kwargs propagados ao schema.
 
@@ -197,39 +164,23 @@ def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mock
     download.assert_not_called()
 
 
-def test_pesquisa_plus_query_alias_long_window_raises(tmp_path, mocker):
-    """Conflito ``pesquisa`` + alias ``query`` no caminho chunked = ValueError.
+@pytest.mark.parametrize("alias", ["query", "termo"])
+def test_alias_de_busca_removido_long_window_raises_typeerror(tmp_path, mocker, alias):
+    """``query``/``termo`` sairam na 0.6.0: no caminho chunked, ``TypeError`` antes de qualquer janela.
 
-    Sem o gate de ``normalize_pesquisa`` no orquestrador, o
-    ``pop_normalize_aliases`` descartaria silentemente o alias e a busca
-    rodaria so com ``pesquisa`` (regressao em relacao ao caminho noop, que
-    levanta ``ValueError`` via ``cjsg_download``). O fix preserva o erro.
+    O nome antigo nao pode ser descartado pelo orquestrador, o que rodaria a
+    busca so com ``pesquisa``.
     """
     download, _ = _patch_pipeline(mocker)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(ValueError, match=r"'pesquisa'.*'query'"):
-        scraper.cjsg(
-            "dano moral",
-            query="outra coisa",
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",  # > 366 dias -> chunked
-        )
-
-    download.assert_not_called()
-
-
-def test_pesquisa_plus_termo_alias_long_window_raises(tmp_path, mocker):
-    """Mesmo gate, mas com o alias ``termo``."""
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    with pytest.raises(ValueError, match=r"'pesquisa'.*'termo'"):
-        scraper.cjsg(
-            "dano moral",
-            termo="outra coisa",
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
-        )
+    assert_unknown_kwarg_raises(
+        scraper.cjsg,
+        alias,
+        "dano moral",
+        valor="outra coisa",
+        data_julgamento_inicio="01/01/2022",
+        data_julgamento_fim="31/12/2024",  # > 366 dias -> chunked
+    )
 
     download.assert_not_called()

@@ -12,7 +12,6 @@ from pydantic import ValidationError
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
-from juscraper.utils.deprecacao import resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 
 from .cposg_download import PERFIL_CPOSG
@@ -99,23 +98,20 @@ class TJMGScraper(HTTPScraper):
     ) -> list:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai como
         DataFrame).
 
         Returns:
             HTML bruto de cada página baixada.
         """
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "linhas_por_pagina", "tamanho_pagina", tamanho_pagina, sentinel=10
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJMG,
             "TJMGScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
@@ -192,13 +188,6 @@ class TJMGScraper(HTTPScraper):
                   (str | date | None): nos mesmos formatos. Backend:
                   ``dataPublicacaoInicial`` /
                   ``dataPublicacaoFinal``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``linhas_por_pagina`` -> ``tamanho_pagina``
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

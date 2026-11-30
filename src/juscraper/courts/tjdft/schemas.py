@@ -26,9 +26,7 @@ from .download import MAX_TAMANHO_PAGINA
 class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     """Accepted input for TJDFT ``cjsg`` / ``cjsg_download``.
 
-    Endpoint REST JSON. ``pesquisa`` aceita o alias deprecado ``query`` via
-    :func:`juscraper.utils.params.normalize_pesquisa` (roda antes deste
-    modelo). Os filtros de data (``data_julgamento_*`` / ``data_publicacao_*``)
+    Endpoint REST JSON. Os filtros de data (``data_julgamento_*`` / ``data_publicacao_*``)
     sao traduzidos pelo download para entradas do array ``termosAcessorios``
     no payload JSON da API.
     """

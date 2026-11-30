@@ -15,7 +15,7 @@ import json
 import logging
 import warnings
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
@@ -592,18 +592,36 @@ def test_listar_decisoes_rejeita_diretorio_com_texto_canonico(falcao):
     )
 
 
+_ALIASES_REMOVIDOS = ["query", "termo", "data_inicio", "data_fim"]
+
+
+@responses.activate
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "listar_decisoes_download"])
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
+def test_aliases_removidos_levantam_typeerror(falcao, tmp_path, metodo, nome_antigo):
+    """Os aliases de ``pesquisa`` e das datas saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    extra: dict[str, Any] = {"diretorio": str(tmp_path)} if metodo == "listar_decisoes_download" else {}
+    assert_unknown_kwarg_raises(
+        getattr(falcao, metodo),
+        nome_antigo,
+        "dano moral",
+        valor="2024-01-01",
+        paginas=1,
+        rotulo=f"FalcaoScraper.{metodo}()",
+        **extra,
+    )
+    assert not responses.calls
+
+
 @responses.activate
 @pytest.mark.parametrize("alias", ["query", "termo"])
-def test_alias_deprecado_de_pesquisa(falcao, alias):
-    _register("acordaos", texto="dano moral")
-    with pytest.warns(DeprecationWarning, match=alias):
-        df = falcao.listar_decisoes(paginas=1, **{alias: "dano moral"})
-    assert not df.empty
-
-
-def test_pesquisa_e_alias_juntos_levantam(falcao):
-    with pytest.raises(ValueError, match="pesquisa"):
-        falcao.listar_decisoes("dano moral", paginas=1, query="outra")
+def test_alias_de_pesquisa_sem_pesquisa_nao_vira_o_termo(falcao, alias):
+    """Sem ``pesquisa``, ``query``/``termo`` não viram o termo: o schema recusa os dois erros juntos."""
+    with pytest.raises(ValidationError) as excinfo:
+        falcao.listar_decisoes(paginas=1, **{alias: "dano moral"})
+    erros = {(e["loc"][0], e["type"]) for e in excinfo.value.errors()}
+    assert erros == {("pesquisa", "string_type"), (alias, "extra_forbidden")}
+    assert not responses.calls
 
 
 def test_kwarg_desconhecido_vira_typeerror(falcao):

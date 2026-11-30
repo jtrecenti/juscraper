@@ -90,11 +90,8 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin):
 class InputCJSGTJES(_InputFiltrosTJES):
     """Accepted input for TJES ``cjsg`` / ``cjsg_download``.
 
-    Endpoint Elasticsearch (Solr) DSL. ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Apos a normalizacao, os kwargs que
-    sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de
-    :class:`SearchBase`.
+    Endpoint Elasticsearch (Solr) DSL. Kwargs desconhecidos sao rejeitados
+    por ``extra="forbid"`` herdado de :class:`SearchBase`.
 
     O parametro ``core`` e restrito aos cores de segundo grau; para primeiro
     grau (``pje1g``), use :class:`InputCJPGTJES`.

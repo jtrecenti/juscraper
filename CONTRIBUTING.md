@@ -431,7 +431,7 @@ Checklist obrigatória para o PR que adiciona o raspador:
 4. **Pydantic schema** de Input em `src/juscraper/courts/<xx>/schemas.py` ou no diretório compartilhado da família, com `extra="forbid"`. Escolher a base pelo tipo de endpoint em **Schemas pydantic** e declarar apenas filtros aceitos pelo método público.
 5. **Teste de schema** em `tests/<xx>/test_<endpoint>_schema_contract.py` ou em `tests/schemas/`: validar parâmetros documentados, defaults e rejeição de valores fora do domínio. A instanciação direta do modelo rejeita kwargs desconhecidos com `ValidationError`; o contrato do método público deve conferir a conversão para `TypeError` quando todos os erros são `extra_forbidden`.
 6. **Teste de propagação de filtros** em `tests/<xx>/test_<endpoint>_filters_contract.py`: chama o método público passando **todos** os filtros simultaneamente e o matcher (`urlencoded_params_matcher`/`json_params_matcher`/`query_param_matcher`) confirma que cada filtro chegou no body/params. Fecha o gap onde o happy-path com filtros vazios não detecta uma quebra de propagação.
-7. **Cobertura mínima de aliases deprecados** no `test_<endpoint>_filters_contract.py`: um teste para **cada** alias que o scraper aceita em `normalize_pesquisa`/`normalize_datas`, assertando o `DeprecationWarning` + (quando aplicável) que o valor cai no body/params como o canônico. Exemplos: `query`/`termo` se o endpoint tem busca textual; `data_inicio`/`data_fim` se o endpoint tem filtro de data. Quando o tribunal não tem o filtro canônico do alias (ex.: `data_inicio`, que vira `data_julgamento_inicio`, num tribunal que só filtra por `data_publicacao`), o schema (`extra="forbid"`) recusa o canônico e o método levanta `TypeError`: testar o `DeprecationWarning` do alias e o `TypeError` com o nome canônico na mensagem, como em `tests/tjgo/test_cjsg_filters_contract.py`.
+7. **Nomes antigos recusados** no `test_<endpoint>_filters_contract.py`: os aliases de busca e de data removidos na 0.6.0 (`query`, `termo`, `data_inicio`, `data_fim`, `data_julgamento_de`/`_ate`, `data_publicacao_de`/`_ate`) levantam `TypeError` pelo schema, testados com `assert_unknown_kwarg_raises` (`tests/_helpers.py`), como em `tests/tjrn/test_cjsg_filters_contract.py`. Alias deprecado próprio do endpoint, enquanto existir, leva um teste do `DeprecationWarning` e de que o valor chega ao body/params como o canônico.
 8. **Sem `@pytest.mark.integration`** no contrato.
 9. **Sem dependência de rede, relógio ou TLS real**. Adapter TLS custom: testar só montagem (`isinstance`).
 10. **Fluxos multi-step com ordem obrigatória** usam `responses.registries.OrderedRegistry`.
@@ -767,7 +767,7 @@ As docstrings fora da API publicada (módulos internos, funções de `parse.py` 
 - Listar em `**kwargs` os filtros do schema correspondente, com os mesmos nomes e tipos (ver "Tipo dos filtros em `**kwargs`" abaixo); citar o schema em `See Also:`, com A maiúsculo, porque é o nome de seção que a regra D405 do Ruff aceita e arquivo novo não tem dispensa dela. Mudanças de campos e docstring devem entrar juntas.
 - Acrescentar a semântica que o modelo não expressa: interpretação do filtro, formato exigido pelo backend e exemplo de uso. Indicar nomes de campos do backend quando isso explicar por que um filtro exige IDs internos.
 - Documentar defaults não óbvios e o significado de `None` para cada filtro; não presumir que todo campo seja opcional.
-- Listar aliases deprecados em seção própria, conforme os que o endpoint realmente consome em `normalize_pesquisa`, `normalize_datas` e `pop_deprecated_alias`. As constantes em `src/juscraper/utils/params.py` são a fonte dos aliases compartilhados; conferir também a normalização específica do scraper. Informar o `DeprecationWarning` sem remover o campo canônico da documentação.
+- Enquanto um endpoint aceitar alias deprecado (`pop_deprecated_alias`, `resolve_deprecated_alias`), listá-lo em seção própria, informando o `DeprecationWarning` sem remover o campo canônico da documentação.
 
 Estrutura para o método principal, adaptando parâmetros explícitos, filtros e exceções ao endpoint:
 
@@ -782,9 +782,6 @@ Args:
     **kwargs: Filtros aceitos por :class:`<InputDoEndpoint>`:
 
         * ``<campo_do_schema>`` (<tipo>): <Semântica do filtro.>
-
-Aliases deprecados:
-    * ``<alias_aceito>`` -> ``<campo_canonico>`` (DeprecationWarning).
 
 Raises:
     TypeError: Quando todos os erros são kwargs desconhecidos.
@@ -833,7 +830,7 @@ Campo que aceita mais do que a anotação por um `field_validator(mode="before")
 Exemplos e a lista de filtros ficam no método principal, como `cjsg` ou `cjpg`. O par `*_download` descreve somente suas diferenças, como `diretorio` e o retorno do caminho, e remete ao principal sempre com a mesma frase, em geral logo depois do resumo:
 
 ```text
-Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a lista completa.
+Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 ```
 
 Isso evita manter uma segunda lista que pode divergir do schema, e a remissão se lê igual em todas as páginas. Diferença do download vem na frase seguinte, como "Levanta nos mesmos casos de :meth:`cjsg`.". A frase só vale quando o principal tem a lista que ela promete, numa seção `Aliases deprecados:` ou em bullets de filtros na entrada `**kwargs`. O `cpopg_download` do PJe (TRF1, TRF5, TJPE), do TRF3 e do TRF6 e o `cposg_download` do TRF3 e do TJMG não têm essa lista no principal e recusam parâmetros dele (`download_pecas`, `diretorio`): documentam os próprios parâmetros em `Args:` e citam o principal com `:meth:`. Eles ficam em `DOWNLOAD_SEM_FRASE`, em `tests/schemas/test_docstring_parity.py`, cada um com o motivo. O `*_parse` diz de onde vem a entrada citando o `*_download` irmão com `:meth:`, em geral na entrada de `Args:` (`resultados_brutos: Lista devolvida por :meth:`cjsg_download`.`).
@@ -944,13 +941,13 @@ O estágio pode se aplicar a um endpoint, parâmetro ou valor aceito. Registrar 
 ### Fluxo de mudança
 
 1. No PR que inicia a deprecação, justificar a quebra, identificar os endpoints afetados e registrar a versão de início e a versão-alvo de remoção em `CHANGELOG.md`, na categoria `Deprecated` de `[Unreleased]`. Para aliases, incluir a tabela nome antigo → nome canônico. Descrever a migração em `docs/api-conventions.qmd` ou na documentação do endpoint; se não houver substituto, dizer isso explicitamente.
-2. Enquanto houver compatibilidade, emitir `DeprecationWarning` e testar tanto o aviso quanto o resultado ou payload equivalente ao uso canônico. Para aliases, reutilizar `normalize_pesquisa`, `normalize_datas`, `pop_deprecated_alias` ou `resolve_deprecated_alias`, conforme o caso. Para um valor deprecado de parâmetro (o nome continua, o valor muda), usar `resolve_deprecated_value` (`src/juscraper/utils/deprecacao.py`). Emitir o aviso por `juscraper.core.avisos.avisar`, que o atribui ao código de quem chamou a biblioteca sem `stacklevel` contado à mão; `warnings.warn` direto reprova em `tests/core/test_avisos.py`. O aviso deve orientar a migração; o changelog é a fonte das versões. O Python pode ocultar essa categoria por padrão: conferir a migração com `uv run python -W default::DeprecationWarning script.py`.
+2. Enquanto houver compatibilidade, emitir `DeprecationWarning` e testar tanto o aviso quanto o resultado ou payload equivalente ao uso canônico. Para aliases, reutilizar `pop_deprecated_alias` ou `resolve_deprecated_alias`, conforme o caso. Para um valor deprecado de parâmetro (o nome continua, o valor muda), usar `resolve_deprecated_value` (`src/juscraper/utils/deprecacao.py`). Emitir o aviso por `juscraper.core.avisos.avisar`, que o atribui ao código de quem chamou a biblioteca sem `stacklevel` contado à mão; `warnings.warn` direto reprova em `tests/core/test_avisos.py`. O aviso deve orientar a migração; o changelog é a fonte das versões. O Python pode ocultar essa categoria por padrão: conferir a migração com `uv run python -W default::DeprecationWarning script.py`.
 3. Como regra, publicar o aviso em pelo menos uma versão antes da remoção. Antes da 1.0, a próxima versão menor pode encerrar a transição; a partir da 1.0, reservar remoções de API estável para versões maiores. Exceções ao aviso prévio ficam restritas a APIs experimentais ou mudanças externas que tornem impossível manter o comportamento anterior, com motivo e impacto registrados no PR e no changelog. Correções de bugs não exigem preservar o comportamento incorreto.
 4. No PR de remoção, conferir a versão anunciada, excluir a compatibilidade e atualizar testes, docstrings e guia de migração juntos. Testar que o uso antigo falha, sem ser ignorado pelos helpers que consomem `**kwargs`, e que a alternativa continua funcionando. Registrar em `Removed` de `[Unreleased]`, preservando entradas de versões já publicadas. Usar uma etapa `defunct`, com erro explicativo e indicação do substituto, somente quando a mensagem ajudar a migração; não manter wrappers sem prazo apenas para adiar a remoção.
 
-### Transição para a 1.0
+### Limpeza da 0.6.0
 
-Os aliases legados já deprecados pela padronização da API têm a 1.0 como alvo de remoção. Na preparação dessa versão, inventariar os avisos no código e as tabelas de migração, conferir quais deprecações chegaram a uma versão publicada e retirar os aliases com os testes do fluxo acima. Deprecações introduzidas depois recebem versão-alvo própria; a 1.0 não autoriza apagar indiscriminadamente todos os warnings. Até o PR de remoção, os aliases continuam aceitos com aviso. Esta política não remove compatibilidade nem altera a versão do pacote por si só.
+Na 0.6.0, todos os aliases, valores e atalhos posicionais deprecados até então saíram de uma vez, inclusive os deprecados na própria 0.6.0 e os que tinham a 1.0 como alvo, por decisão do mantenedor: com a base de usuários ainda pequena, manter as duas formas custava mais que a migração. A lista está em `Removed` da 0.6.0, no `CHANGELOG.md`. Deprecações novas seguem o fluxo acima.
 
 ## Changelog
 

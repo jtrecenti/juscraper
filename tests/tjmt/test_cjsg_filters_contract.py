@@ -157,53 +157,6 @@ def test_cjsg_filtros_de_nome_ambiguos_levantam_valueerror_sem_rede(metodo, filt
     assert len(responses.calls) == 0
 
 
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized before the request is built."""
-    mocker.patch("time.sleep")
-    _add_config()
-    _add_page("dano moral", 1, "cjsg/no_results.json")
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjmt").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized before the request is built."""
-    mocker.patch("time.sleep")
-    _add_config()
-    _add_page("dano moral", 1, "cjsg/no_results.json")
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjmt").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_data_inicio_alias_aponta_para_julgamento_e_levanta_typeerror():
-    """Os aliases genéricos de data apontam para data de julgamento: o usuário
-    vê o ``DeprecationWarning`` do alias e depois o ``TypeError`` do schema,
-    sem requisição."""
-    with pytest.warns(DeprecationWarning) as warning_list, pytest.raises(
-        TypeError, match="data_julgamento"
-    ):
-        jus.scraper("tjmt").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="2024-01-01",
-            data_fim="2024-03-31",
-        )
-
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-    assert len(responses.calls) == 0
-
-
 def test_cjsg_unknown_kwarg_raises():
     """Kwargs not declared in :class:`InputCJSGTJMT` raise ``TypeError`` with
     the field name, instead of being silently dropped (refs #84, #93, #165)."""
@@ -238,29 +191,6 @@ def test_cjsg_data_publicacao_eh_suportada(mocker):
     assert isinstance(dataframe, pd.DataFrame)
 
 
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_quantidade_por_pagina_alias_emits_deprecation_warning(mocker):
-    """``quantidade_por_pagina`` e alias deprecado de ``tamanho_pagina`` (refs #211)."""
-    mocker.patch("time.sleep")
-    _add_config()
-    _add_page("dano moral", 1, "cjsg/no_results.json", tamanho_pagina=5)
-
-    with pytest.warns(DeprecationWarning, match="quantidade_por_pagina.*deprecado"):
-        df = jus.scraper("tjmt").cjsg(
-            "dano moral", paginas=1, quantidade_por_pagina=5
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-def test_cjsg_tamanho_pagina_collision_raises():
-    """Passar canonico + alias simultaneamente levanta ValueError (refs #211)."""
-    with pytest.raises(ValueError, match=r"tamanho_pagina.*quantidade_por_pagina"):
-        jus.scraper("tjmt").cjsg(
-            "dano moral", paginas=1, tamanho_pagina=5, quantidade_por_pagina=10
-        )
-
-
 @pytest.mark.parametrize(
     ("valor", "esperado"),
     [
@@ -282,3 +212,30 @@ def test_data_do_usuario_vai_em_iso(valor, esperado):
 def test_data_do_usuario_ilegivel_mantem_o_erro(valor, erro):
     with pytest.raises(erro, match="TJMT" if erro is ValueError else "texto ou data"):
         _to_tjmt_date(valor)
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize(
+    "nome_antigo",
+    ["query", "termo", "quantidade_por_pagina", "data_inicio", "data_fim", "data_publicacao_de", "data_publicacao_ate"],
+)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+
+    ``quantidade_por_pagina`` virou ``tamanho_pagina`` (refs #211).
+    """
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjmt"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJMTScraper.{metodo}()",
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
+    """Desde a 0.6.0, ``thesaurus`` e os filtros depois dele só vão por nome."""
+    posicionais = ("dano moral", 1, "Acordao", None, None, None, True)
+    with pytest.raises(TypeError, match="positional argument"):
+        getattr(jus.scraper("tjmt"), metodo)(*posicionais)

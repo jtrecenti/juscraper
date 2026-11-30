@@ -82,54 +82,6 @@ def test_cjsg_all_filters_land_in_body(mocker):
     }
 
 
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized to ``pesquisa``."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(pesquisa="dano moral", page=1))
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjpb").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(pesquisa="dano moral", page=1))
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjpb").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` via ``normalize_datas``."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(
-        pesquisa="dano moral", page=1,
-        dt_inicio="2024-01-01", dt_fim="2024-03-31",
-    ))
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1,
-            data_inicio="2024-01-01", data_fim="2024-03-31",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-
-
 def test_cjsg_data_publicacao_kwarg_raises():
     """TJPB backend nao expoe filtro de data de publicacao;
     :class:`InputCJSGTJPB` so herda :class:`DataJulgamentoMixin`, entao
@@ -143,17 +95,26 @@ def test_cjsg_data_publicacao_kwarg_raises():
     )
 
 
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize(
-    ("metodo", "nome_antigo"),
+    "nome_antigo",
     [
-        ("cjsg", "nr_processo"),
-        ("cjsg", "id_classe_judicial"),
-        ("cjsg_download", "nr_processo"),
-        ("cjsg_download", "id_classe_judicial"),
+        "nr_processo",
+        "id_classe_judicial",
+        "query",
+        "termo",
+        "data_inicio",
+        "data_fim",
+        "data_julgamento_de",
+        "data_julgamento_ate",
     ],
 )
 def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+
+    No ``cjsg``, o alias de data também não alimenta mais o pós-filtro local de
+    ``data_julgamento``: chega ao schema e é recusado.
+    """
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjpb"), metodo),
         nome_antigo,
@@ -161,3 +122,11 @@ def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
         paginas=1,
         rotulo=f"TJPBScraper.{metodo}()",
     )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
+    """Desde a 0.6.0, ``decisoes`` e ``auto_chunk`` só vão por nome."""
+    posicionais = ("dano moral", 1, None, None, None, None, "8,2", True)
+    with pytest.raises(TypeError, match="positional argument"):
+        getattr(jus.scraper("tjpb"), metodo)(*posicionais)

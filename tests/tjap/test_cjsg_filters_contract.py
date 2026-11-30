@@ -4,6 +4,7 @@ from typing import Any
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
@@ -64,31 +65,15 @@ def test_cjsg_numero_processo_vai_ao_payload(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-@responses.activate
-def test_cjsg_votacao_unanime_sem_acento_vira_unanime_com_aviso(mocker):
-    """``votacao="Unanime"`` vai ao portal como ``"Unânime"``, com aviso.
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_votacao_unanime_sem_acento_levanta_validation_error(metodo):
+    """``votacao="Unanime"`` (sem acento) saiu na 0.6.0 e é recusado antes da rede.
 
     Ao vivo, em 15/11/2026, o Tucujuris devolvia para ``"Unanime"`` os mesmos
-    acordaos de ``"Maioria"``.
+    acórdãos de ``"Maioria"``; o canônico é ``"Unânime"``.
     """
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE,
-        body=load_sample("tjap", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(_payload("dano moral", votacao="Unânime"))],
-    )
-
-    with pytest.warns(DeprecationWarning, match='votacao="Unanime".*deprecado') as avisos:
-        df = jus.scraper("tjap").cjsg("dano moral", paginas=1, votacao="Unanime")
-
-    assert isinstance(df, pd.DataFrame)
-    assert [str(a.message) for a in avisos] == [
-        'votacao="Unanime" esta deprecado: o portal trata esse valor como "Maioria". '
-        'O juscraper passa a enviar "Unânime"; use votacao="Unânime".'
-    ]
+    with pytest.raises(ValidationError, match="votacao"):
+        getattr(jus.scraper("tjap"), metodo)("dano moral", paginas=1, votacao="Unanime")
 
 
 def test_cjsg_unknown_kwarg_raises():
@@ -107,10 +92,13 @@ def test_cjsg_unknown_kwarg_raises():
     [
         ("cjsg", "numero_cnj"),
         ("cjsg_download", "numero_cnj"),
+        ("cjsg", "query"),
+        ("cjsg", "termo"),
+        ("cjsg_download", "query"),
     ],
 )
 def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjap"), metodo),
         nome_antigo,
@@ -118,3 +106,11 @@ def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
         paginas=1,
         rotulo=f"TJAPScraper.{metodo}()",
     )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_filtro_so_nomeado_por_posicao_levanta_typeerror(metodo):
+    """Desde a 0.6.0, ``palavras_exatas`` e os filtros depois dele só vão por nome."""
+    posicionais = ("dano moral", 1, "0", None, None, None, True)
+    with pytest.raises(TypeError, match="positional argument"):
+        getattr(jus.scraper("tjap"), metodo)(*posicionais)

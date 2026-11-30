@@ -1,8 +1,8 @@
 """Filter-propagation contract for TJRN cjsg.
 
 ``id_classe`` is the canonical kwarg in ``TJRNScraper.cjsg`` (refs #129).
-The legacy ``id_classe_judicial`` alias is still accepted and emits
-``DeprecationWarning`` for one version. The backend PJe payload keeps
+The legacy ``id_classe_judicial`` alias was removed in 0.6.0 and raises
+``TypeError``. The backend PJe payload keeps
 the original field name (``id_classe_judicial``) — that is an internal
 detail of the PJe API and not exposed in the public signature.
 """
@@ -96,81 +96,6 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "page": 1,
         "usuario": {"matricula": "", "token": ""},  # nosec
     }
-
-
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized before the request body is built."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjrn", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", page=1))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjrn").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized before the request body is built."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjrn", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", page=1))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjrn").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio``/``data_fim`` generic aliases map to
-    ``data_julgamento_inicio``/``data_julgamento_fim`` via ``normalize_datas``,
-    are rewritten as ``DD-MM-YYYY`` by the pipeline (TJRN's backend
-    silently ignores other formats) and reach the BFF payload as
-    ``dt_inicio``/``dt_fim``.
-    """
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjrn", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
-            page=1,
-            dt_inicio="01-01-2024",
-            dt_fim="31-03-2024",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjrn").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="2024-01-01",
-            data_fim="2024-03-31",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
 
 
 # (valor de ``decisoes``, sample, termo, filtros extras do payload). Monocraticas e
@@ -460,58 +385,6 @@ def test_cjsg_download_unknown_kwarg_raises():
 
 
 @responses.activate
-def test_cjsg_download_query_alias_emits_deprecation_warning(mocker):
-    """``cjsg_download`` direto consome ``query`` -> ``pesquisa`` via pipeline (refs #183)."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjrn", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", page=1))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        result = jus.scraper("tjrn").cjsg_download(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(result, list)
-
-
-@responses.activate
-def test_cjsg_download_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``cjsg_download`` direto: ``data_inicio`` -> ``data_julgamento_inicio`` ->
-    ``dt_inicio`` no payload (refs #183)."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjrn", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
-            page=1,
-            dt_inicio="01-01-2024",
-            dt_fim="31-03-2024",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        result = jus.scraper("tjrn").cjsg_download(
-            "dano moral",
-            paginas=1,
-            data_inicio="2024-01-01",
-            data_fim="2024-03-31",
-        )
-
-    assert isinstance(result, list)
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
-    assert any("data_fim" in m and "deprecado" in m for m in messages)
-
-
-@responses.activate
 def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` chegam ao backend em ``DD-MM-YYYY`` (com tracos).
 
@@ -545,17 +418,18 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-@pytest.mark.parametrize(
-    ("metodo", "nome_antigo"),
-    [
-        ("cjsg", "nr_processo"),
-        ("cjsg", "id_classe_judicial"),
-        ("cjsg_download", "nr_processo"),
-        ("cjsg_download", "id_classe_judicial"),
-    ],
+#: Aliases deprecados que saíram na 0.6.0: os filtros renomeados na 0.3.0, os
+#: de ``pesquisa`` e os de datas.
+_ALIASES_REMOVIDOS = (
+    "nr_processo", "id_classe_judicial", "query", "termo", "data_inicio", "data_fim",
+    "data_julgamento_de", "data_julgamento_ate", "data_publicacao_de", "data_publicacao_ate",
 )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
 def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
-    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    """O alias que saiu na 0.6.0 chega ao schema e levanta ``TypeError``, em vez de ser ignorado."""
     assert_unknown_kwarg_raises(
         getattr(jus.scraper("tjrn"), metodo),
         nome_antigo,

@@ -18,10 +18,7 @@ TipoDecisao = Literal["acordaos", "monocraticas", "todos"]
 class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
     """Accepted input for TJPE ``cjsg`` / ``cjsg_download``.
 
-    Endpoint JSF/RichFaces com ViewState. ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
+    Endpoint JSF/RichFaces com ViewState. Os kwargs que sobram caem aqui e
     sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
     """

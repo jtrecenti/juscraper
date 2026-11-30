@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
@@ -168,7 +167,6 @@ class TJPEScraper(HTTPScraper):
         """
         return self._consulta_publica.cpopg_parse(htmls, id_cnj_list)
 
-    @posicionais_deprecados
     def cpopg(
         self,
         id_cnj: str | list[str],
@@ -264,7 +262,7 @@ class TJPEScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas brutas do cjsg do TJPE.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa. Levanta e avisa nos mesmos casos.
 
         Returns:
@@ -276,7 +274,7 @@ class TJPEScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             relator=relator,
@@ -335,8 +333,7 @@ class TJPEScraper(HTTPScraper):
         ``<![CDATA[HTML]]>``.
 
         Args:
-            pesquisa: Termo de busca livre (ementa). Aceita os aliases
-                deprecados ``query`` / ``termo``.
+            pesquisa: Termo de busca livre (ementa).
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
             data_julgamento_inicio: Data inicial de julgamento
@@ -355,19 +352,12 @@ class TJPEScraper(HTTPScraper):
                 checkboxes e o fluxo passa pela página de escolha
                 (``escolhaResultado.xhtml``), que traz os acórdãos; se a
                 busca não tiver acórdão, traz as decisões monocráticas.
-            **kwargs: Só os aliases deprecados listados abaixo: todos os
-                filtros de :class:`InputCJSGTJPE` são parâmetros nomeados, e
-                qualquer outro nome levanta ``TypeError``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
+                :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
+                outro nome levanta ``TypeError``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
                 fora dos formatos aceitos, ``tipo_decisao`` fora do enum).
             ValueError: Quando a busca devolve uma página fora dos formatos

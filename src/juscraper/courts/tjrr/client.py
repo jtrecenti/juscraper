@@ -114,11 +114,6 @@ class TJRRScraper(HTTPScraper):
                   Backend: ``menuinicial:datainicial_input``
                   / ``menuinicial:datafinal_input``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValueError: Quando ``relator`` contém nome não encontrado no form.
@@ -170,7 +165,7 @@ class TJRRScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas do TJRR.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -182,7 +177,7 @@ class TJRRScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             relator=relator,

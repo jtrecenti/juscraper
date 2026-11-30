@@ -89,32 +89,6 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     }
 
 
-@responses.activate
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``query`` alias is normalized before the request body."""
-    mocker.patch("time.sleep")
-    _add_get_prime()
-    _add_post(build_cjsg_payload(pesquisa="dano moral", page=1))
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjgo").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``termo`` alias is also normalized."""
-    mocker.patch("time.sleep")
-    _add_get_prime()
-    _add_post(build_cjsg_payload(pesquisa="dano moral", page=1))
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjgo").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-
-
 def test_cjsg_data_julgamento_raises_typeerror():
     """``data_julgamento_*`` is not supported by TJGO; the schema rejects it.
 
@@ -129,22 +103,6 @@ def test_cjsg_data_julgamento_raises_typeerror():
             data_julgamento_inicio="2024-01-01",
             data_julgamento_fim="2024-03-31",
         )
-
-
-def test_cjsg_data_inicio_alias_raises_typeerror():
-    """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` and TJGO
-    rejects that — caller still sees the deprecation warning before the
-    ``TypeError`` from the schema."""
-    with pytest.warns(DeprecationWarning) as warning_list, \
-            pytest.raises(TypeError, match=r"data_julgamento_inicio"):
-        jus.scraper("tjgo").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="2024-01-01",
-            data_fim="2024-03-31",
-        )
-    messages = [str(w.message) for w in warning_list]
-    assert any("data_inicio" in m and "deprecado" in m for m in messages)
 
 
 def test_cjsg_unknown_kwarg_raises():
@@ -183,29 +141,6 @@ def test_cjsg_download_data_julgamento_raises_typeerror():
 
 
 @responses.activate
-def test_cjsg_qtde_itens_pagina_alias_emits_deprecation_warning(mocker):
-    """``qtde_itens_pagina`` e alias deprecado de ``tamanho_pagina`` (refs #211)."""
-    mocker.patch("time.sleep")
-    _add_get_prime()
-    _add_post(build_cjsg_payload(pesquisa="dano moral", page=1, qtde_itens_pagina=20))
-
-    with pytest.warns(DeprecationWarning, match="qtde_itens_pagina.*deprecado"):
-        df = jus.scraper("tjgo").cjsg(
-            "dano moral", paginas=1, qtde_itens_pagina=20
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-def test_cjsg_tamanho_pagina_collision_raises():
-    """Passar canonico + alias simultaneamente levanta ValueError (refs #211)."""
-    with pytest.raises(ValueError, match=r"tamanho_pagina.*qtde_itens_pagina"):
-        jus.scraper("tjgo").cjsg(
-            "dano moral", paginas=1, tamanho_pagina=20, qtde_itens_pagina=30
-        )
-
-
-@responses.activate
 def test_cjsg_data_publicacao_canonico_no_extra_warning(mocker):
     """``data_publicacao_*`` is canonical for TJGO — no deprecation/unsupported."""
     mocker.patch("time.sleep")
@@ -224,45 +159,6 @@ def test_cjsg_data_publicacao_canonico_no_extra_warning(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@pytest.mark.parametrize(("antigo", "novo"), [(2, "151"), ("3", "15")])
-@responses.activate
-def test_cjsg_id_instancia_antigo_vira_opcao_do_form_com_aviso(mocker, antigo, novo):
-    """``2`` (recursal) e ``3`` (tribunal), da docstring antiga, nao sao opcoes
-    do seletor "Instancia" do Projudi (``0``, ``15``, ``151``): viram a opcao
-    equivalente, com ``DeprecationWarning``."""
-    mocker.patch("time.sleep")
-    _add_get_prime()
-    _add_post(build_cjsg_payload(pesquisa="dano moral", page=1, id_instancia=novo))
-
-    with pytest.warns(DeprecationWarning, match=f"id_instancia={antigo!r}.*id_instancia={novo}") as avisos:
-        df = jus.scraper("tjgo").cjsg("dano moral", paginas=1, id_instancia=antigo)
-
-    assert isinstance(df, pd.DataFrame)
-    assert [str(a.message) for a in avisos] == [
-        f"id_instancia={antigo!r} esta deprecado: o formulario do Projudi so oferece 0 (todas), "
-        f"15 (Tribunal) e 151 (Turmas Recursais). O juscraper passa a enviar {novo}; "
-        f"use id_instancia={novo}."
-    ]
-
-
-@responses.activate
-def test_cjsg_id_instancia_primeiro_grau_avisa_e_vai_como_esta(mocker):
-    """O seletor do Projudi nao tem o 1o grau: ``1`` avisa e vai ao portal como antes."""
-    mocker.patch("time.sleep")
-    _add_get_prime()
-    _add_post(build_cjsg_payload(pesquisa="dano moral", page=1, id_instancia="1"))
-
-    with pytest.warns(DeprecationWarning, match=r"id_instancia=1 .*\(1o grau\)") as avisos:
-        df = jus.scraper("tjgo").cjsg("dano moral", paginas=1, id_instancia=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert [str(a.message) for a in avisos] == [
-        "id_instancia=1 esta deprecado: o formulario do Projudi so oferece 0 (todas), "
-        "15 (Tribunal) e 151 (Turmas Recursais). O valor (1o grau) vai ao portal como esta, "
-        "sem garantia de filtro."
-    ]
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
@@ -291,11 +187,33 @@ def test_cjsg_combinacao_fora_do_formulario_falha_antes_da_requisicao(metodo, fi
     assert len(responses.calls) == 0
 
 
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize(
+    "nome_antigo",
+    ["query", "termo", "qtde_itens_pagina", "data_inicio", "data_fim", "data_publicacao_de", "data_publicacao_ate"],
+)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados saíram na 0.6.0: o nome antigo levanta ``TypeError``.
+
+    ``qtde_itens_pagina`` virou ``tamanho_pagina`` (refs #211).
+    """
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjgo"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJGOScraper.{metodo}()",
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize("antigo", [1, 2, 3, "1", "2", "3"])
 @responses.activate
-def test_cjsg_id_instancia_deprecado_e_conferido_como_o_substituto():
-    """``2`` vira ``151`` (com aviso) antes da conferencia da combinacao."""
-    with pytest.warns(DeprecationWarning, match="id_instancia=2"), \
-            pytest.raises(ValidationError, match=r"id_area=2 nao existe com id_instancia=151"):
-        jus.scraper("tjgo").cjsg("dano moral", paginas=1, id_instancia=2, id_area=2)
+def test_cjsg_id_instancia_fora_do_seletor_falha_antes_da_requisicao(metodo, antigo):
+    """``1``, ``2`` e ``3``, da docstring antiga, saíram na 0.6.0: o seletor
+    "Instancia" do Projudi só tem ``0``, ``15`` e ``151``, e o valor antigo
+    levanta ``ValidationError`` sem nenhuma requisição."""
+    with pytest.raises(ValidationError, match=r"id_instancia\s+Input should be 0, 15, 151"):
+        getattr(jus.scraper("tjgo"), metodo)("dano moral", paginas=1, id_instancia=antigo)
 
     assert len(responses.calls) == 0

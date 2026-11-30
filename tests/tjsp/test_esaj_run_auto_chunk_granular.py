@@ -1,5 +1,4 @@
 """Characterization tests for the shared eSAJ ``run_auto_chunk`` helper."""
-import warnings
 from unittest.mock import Mock
 
 import pandas as pd
@@ -8,14 +7,6 @@ from pydantic import ValidationError
 
 from juscraper.courts._esaj.base import run_auto_chunk
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
-
-
-def _deprecation_messages(caught: list[warnings.WarningMessage]) -> list[str]:
-    return [
-        str(warning.message)
-        for warning in caught
-        if issubclass(warning.category, DeprecationWarning)
-    ]
 
 
 def test_disabled_auto_chunk_only_removes_control_flag():
@@ -44,41 +35,30 @@ def test_disabled_auto_chunk_only_removes_control_flag():
     fetch.assert_not_called()
 
 
-def test_short_window_canonicalizes_date_aliases_and_warns_once():
+def test_short_window_canonicalizes_dates():
     fetch = Mock()
     kwargs = {
         "auto_chunk": True,
-        "data_inicio": "2024-01-01",
-        "data_fim": "2024-01-31",
+        "data_julgamento_inicio": "2024-01-01",
+        "data_julgamento_fim": "2024-01-31",
         "marker": "preserved",
     }
 
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        result = run_auto_chunk(
-            method=fetch,
-            method_label="TJSPScraper.cjpg()",
-            input_cls=InputCJPGEsaj,
-            dedup_key="id_processo",
-            pesquisa="dano moral",
-            paginas=None,
-            kwargs=kwargs,
-        )
+    result = run_auto_chunk(
+        method=fetch,
+        method_label="TJSPScraper.cjpg()",
+        input_cls=InputCJPGEsaj,
+        dedup_key="id_processo",
+        pesquisa="dano moral",
+        paginas=None,
+        kwargs=kwargs,
+    )
 
-    deprecations = [
-        warning for warning in caught
-        if issubclass(warning.category, DeprecationWarning)
-    ]
     assert result is None
     assert kwargs == {
         "data_julgamento_inicio": "01/01/2024",
         "data_julgamento_fim": "31/01/2024",
         "marker": "preserved",
-    }
-    assert len(deprecations) == 2
-    assert {str(warning.message).split("'")[1] for warning in deprecations} == {
-        "data_inicio",
-        "data_fim",
     }
     fetch.assert_not_called()
 
@@ -141,86 +121,32 @@ def test_empty_search_is_valid_for_cjpg_long_window():
     assert {call.kwargs["pesquisa"] for call in fetch.call_args_list} == {""}
 
 
-@pytest.mark.parametrize("alias", ["query", "termo"])
-def test_search_alias_supplies_every_long_window_and_warns_once(alias):
-    fetch = Mock(return_value=pd.DataFrame({"id_processo": ["shared"]}))
+_ALIASES_REMOVIDOS = (
+    "query",
+    "termo",
+    "data_inicio",
+    "data_fim",
+    "data_julgamento_de",
+    "data_julgamento_ate",
+    "data_publicacao_de",
+    "data_publicacao_ate",
+)
+_SCHEMAS = [(InputCJPGEsaj, "id_processo"), (InputCJSGEsajPuro, "cd_acordao")]
+
+
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
+@pytest.mark.parametrize(("input_cls", "dedup_key"), _SCHEMAS)
+def test_alias_removido_em_janela_longa_levanta_type_error_antes_do_fetch(input_cls, dedup_key, nome_antigo):
+    """Na janela longa, o nome antigo chega à validação prévia do schema e levanta ``TypeError``."""
+    fetch = Mock()
     kwargs = {
-        alias: "dano moral pelo alias",
+        nome_antigo: "01/01/2023",
         "data_julgamento_inicio": "01/01/2022",
         "data_julgamento_fim": "31/12/2024",
     }
 
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        result = run_auto_chunk(
-            method=fetch,
-            method_label="TJSPScraper.cjpg()",
-            input_cls=InputCJPGEsaj,
-            dedup_key="id_processo",
-            pesquisa="",
-            paginas=None,
-            kwargs=kwargs,
-        )
-
-    messages = _deprecation_messages(caught)
-    assert messages == [
-        f"O parâmetro '{alias}' está deprecado. Use 'pesquisa' em vez disso."
-    ]
-    assert kwargs == {}
-    assert fetch.call_count == 3
-    assert result is not None
-    assert result.to_dict("records") == [{"id_processo": "shared"}]
-    assert {
-        call.kwargs["pesquisa"] for call in fetch.call_args_list
-    } == {"dano moral pelo alias"}
-
-
-@pytest.mark.parametrize(
-    ("input_cls", "dedup_key", "date_kwargs", "aliases"),
-    [
-        (
-            InputCJPGEsaj,
-            "id_processo",
-            {
-                "data_inicio": "01/01/2022",
-                "data_fim": "31/12/2024",
-            },
-            {"data_inicio", "data_fim"},
-        ),
-        (
-            InputCJPGEsaj,
-            "id_processo",
-            {
-                "data_julgamento_de": "01/01/2022",
-                "data_julgamento_ate": "31/12/2024",
-            },
-            {"data_julgamento_de", "data_julgamento_ate"},
-        ),
-        (
-            InputCJSGEsajPuro,
-            "cd_acordao",
-            {
-                "data_julgamento_inicio": "01/01/2022",
-                "data_julgamento_fim": "31/12/2024",
-                "data_publicacao_de": "01/03/2023",
-                "data_publicacao_ate": "30/06/2023",
-            },
-            {"data_publicacao_de", "data_publicacao_ate"},
-        ),
-    ],
-)
-def test_long_window_date_aliases_warn_once_and_are_not_repropagated(
-    input_cls,
-    dedup_key,
-    date_kwargs,
-    aliases,
-):
-    fetch = Mock(return_value=pd.DataFrame({dedup_key: ["shared"]}))
-    kwargs = date_kwargs.copy()
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        result = run_auto_chunk(
+    with pytest.raises(TypeError, match=rf"got unexpected keyword argument\(s\): '{nome_antigo}'"):
+        run_auto_chunk(
             method=fetch,
             method_label="EsajSearchScraper.cjsg()",
             input_cls=input_cls,
@@ -230,13 +156,32 @@ def test_long_window_date_aliases_warn_once_and_are_not_repropagated(
             kwargs=kwargs,
         )
 
-    messages = _deprecation_messages(caught)
-    assert len(messages) == len(aliases)
-    assert all(sum(f"'{alias}'" in message for message in messages) == 1 for alias in aliases)
-    assert kwargs == {}
-    assert fetch.call_count == 3
-    assert result is not None
-    assert result.to_dict("records") == [{dedup_key: "shared"}]
+    fetch.assert_not_called()
+
+
+@pytest.mark.parametrize("nome_antigo", _ALIASES_REMOVIDOS)
+def test_alias_removido_sem_janela_longa_segue_em_kwargs(nome_antigo):
+    """Sem janela longa, o nome antigo não abre o auto-chunk e fica em ``kwargs`` para o schema recusar.
+
+    ``data_inicio="01/01/2022"`` e ``data_fim="31/12/2024"`` não são mais lidos
+    como ``data_julgamento_*``: não há janela a dividir, e nada é descartado.
+    """
+    fetch = Mock()
+    kwargs = {nome_antigo: "01/01/2022"}
+
+    result = run_auto_chunk(
+        method=fetch,
+        method_label="TJSPScraper.cjpg()",
+        input_cls=InputCJPGEsaj,
+        dedup_key="id_processo",
+        pesquisa="dano moral",
+        paginas=None,
+        kwargs=kwargs,
+    )
+
+    assert result is None
+    assert kwargs[nome_antigo] == "01/01/2022"
+    fetch.assert_not_called()
 
 
 def test_invalid_known_filter_remains_validation_error_before_fetch():
