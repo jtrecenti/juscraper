@@ -1,7 +1,7 @@
 """Data informada pelo usuário: um caminho só, pelos helpers de ``utils/params.py``.
 
-A conversão sai por ``coerce_brazilian_date`` (ou ``to_br_date``/``to_iso_date``,
-que a embrulham) e ``ler_data_usuario``; a validação, por ``validate_intervalo_datas``,
+A conversão sai por ``coerce_brazilian_date`` (ou ``to_br_date``, que a
+embrulha) e ``ler_data_usuario``; a validação, por ``validate_intervalo_datas``,
 que confere também o limite informado sozinho, e as duas juntas, por
 ``converter_intervalo_usuario``. Raspador que converte ou valida à mão diverge das
 regras (formatos aceitos, mensagem, limite sozinho): o Falcão e o STF tinham
@@ -10,8 +10,10 @@ reescreviam ``AAAA-MM-DD`` por fatiamento, e o validador de schema do DataJud li
 as datas com ``date.fromisoformat``, que só aceita ISO.
 
 Depois do pipeline, a data já está no ``BACKEND_DATE_FORMAT``: o TJRO, o TJPI, o
-TJPA e o TJBA a passavam de novo por ``to_iso_date``, e o TJTO por ``to_br_date``,
-sem efeito e escondendo o formato do portal.
+TJPA e o TJBA a passavam de novo por ``to_iso_date`` (removido depois), e o TJTO
+por ``to_br_date``, sem efeito e escondendo o formato do portal. A divisão por data
+do STF relia com ``strptime`` o filtro já em ``DDMMAAAA``; agora recebe os limites
+em ``date`` de ``converter_intervalo_usuario``, e as janelas guardam ``date``.
 
 ``strptime`` e ``fromisoformat`` não aparecem em ``courts/`` nem em
 ``aggregators/``, nem em validador de schema: a data do usuário é lida pelos
@@ -41,16 +43,10 @@ PERMITIDOS = {
     ("courts/trf3/parse.py", "_data_iso_para_br"),
     # ``data_disponibilizacao`` da resposta, em ISO; fora dele, a linha fica sem data.
     ("aggregators/comunica_cnj/client.py", "_data_disponibilizacao"),
-    # Estado que a própria coleta gravou no checkpoint (instante de referência e janelas em ISO).
+    # Instante de referência que a própria coleta gravou no checkpoint (as janelas o pydantic lê como ``date``).
     ("courts/stf/_checkpoint.py", "Checkpoint._carregar_manifesto"),
-    ("courts/stf/_checkpoint.py", "Checkpoint._validar_limites"),
-    ("courts/stf/_checkpoint.py", "Checkpoint._validar_cobertura_particao"),
     # Limites da agregação devolvida pelo portal.
     ("courts/stf/_collection.py", "_bound"),
-    # Janelas da divisão em ISO e o filtro ``DDMMAAAA`` que ``converter_intervalo_usuario`` já deixou.
-    ("courts/stf/_collection.py", "Collection.payload"),
-    ("courts/stf/_collection.py", "Collection.split"),
-    ("courts/stf/_collection.py", "Collection._input_date"),
 }
 
 
@@ -71,7 +67,7 @@ def _escrita_a_mao(no: ast.AST) -> bool:
 
 
 def _reconversao(no: ast.AST) -> bool:
-    """``to_iso_date(inp.x)``: converte de novo o que o pipeline já deixou no ``BACKEND_DATE_FORMAT``."""
+    """``to_br_date(inp.x)``: converte de novo o que o pipeline já deixou no ``BACKEND_DATE_FORMAT``."""
     return (
         nome_chamado(no) in CONVERSORES_DA_DATA_DO_USUARIO
         and isinstance(no, ast.Call)
@@ -135,9 +131,16 @@ class _InputFiltrosDataJud(BaseModel):
     def _validar_formato_datas(self):
         date.fromisoformat(valor)
 ''',
+    # O TJRO usava ``to_iso_date``, removido depois; a mesma reconversão com o conversor que ficou.
     "courts/tjro/client.py": '''
 def cjsg_download(self, pesquisa, paginas, **kwargs):
-    return cjsg_download_manager(data_julgamento_inicio=to_iso_date(inp.data_julgamento_inicio) or "")
+    return cjsg_download_manager(data_julgamento_inicio=to_br_date(inp.data_julgamento_inicio) or "")
+''',
+    "courts/stf/_collection.py": '''
+class Collection:
+    def _input_date(self, end):
+        value = self.filters[f"data_{self.axis}_{end}"]
+        return datetime.strptime(value, "%d%m%Y").date().isoformat() if value else None
 ''',
     "courts/tjgo/client.py": '''
 def _br_date(value):
@@ -157,6 +160,7 @@ def test_regra_pega_os_contornos_antigos():
         "_InputFiltrosDataJud._validar_formato_datas: lê data com fromisoformat; "
         "use converter_intervalo_usuario ou ler_data_usuario",
         "cjsg_download: reconverte a data do schema; declare o formato no BACKEND_DATE_FORMAT",
+        "Collection._input_date: lê data com strptime; use converter_intervalo_usuario ou ler_data_usuario",
         "_br_date: escreve DD/MM/AAAA à mão; use to_br_date",
         "_br_date: escreve DD/MM/AAAA à mão; use to_br_date",
     ]

@@ -47,10 +47,14 @@ class Attempt(Record):
 
 
 class Window(Record):
-    """Registra cobertura e tentativas de um intervalo ou residual sem data."""
+    """Registra cobertura e tentativas de um intervalo ou residual sem data.
 
-    lower: str | None = None
-    upper: str | None = None
+    Os limites são ``date``; no manifesto, o pydantic os grava e lê como
+    ``AAAA-MM-DD`` e recusa outro texto na retomada.
+    """
+
+    lower: date | None = None
+    upper: date | None = None
     missing: bool = False
     total_before: int | None = Field(default=None, ge=0)
     total_after: int | None = Field(default=None, ge=0)
@@ -155,9 +159,6 @@ class Checkpoint:
 
     @staticmethod
     def _validar_limites(janela: Window) -> None:
-        for limite in (janela.lower, janela.upper):
-            if limite is not None:
-                date.fromisoformat(limite)
         if janela.lower and janela.upper and janela.lower > janela.upper:
             raise ValueError("Intervalo de checkpoint invertido.")
         if janela.missing and (janela.lower or janela.upper or janela.children):
@@ -224,7 +225,7 @@ class Checkpoint:
             return
         if not direita.lower or not direita.upper or esquerda.missing:
             raise ValueError("Partição sem limites.")
-        if date.fromisoformat(esquerda.upper) + timedelta(days=1) != date.fromisoformat(direita.lower):
+        if esquerda.upper + timedelta(days=1) != direita.lower:
             raise ValueError("Partição com lacuna ou sobreposição.")
         if (janela.lower and janela.lower != esquerda.lower) or (janela.upper and janela.upper != direita.upper):
             raise ValueError("Partição não cobre os limites da janela.")
