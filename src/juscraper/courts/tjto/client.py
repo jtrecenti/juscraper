@@ -126,7 +126,7 @@ class TJTOScraper(HTTPScraper):
     # --- cjsg (2o grau) ---
 
     @posicionais_deprecados
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
@@ -175,7 +175,7 @@ class TJTOScraper(HTTPScraper):
         return cjsg_parse_manager(resultados_brutos)
 
     @posicionais_deprecados
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
@@ -260,7 +260,7 @@ class TJTOScraper(HTTPScraper):
     # --- cjpg (1o grau) ---
 
     @posicionais_deprecados
-    def cjpg_download(
+    def cjpg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
@@ -309,7 +309,7 @@ class TJTOScraper(HTTPScraper):
         return cjsg_parse_manager(resultados_brutos)
 
     @posicionais_deprecados
-    def cjpg(
+    def cjpg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,

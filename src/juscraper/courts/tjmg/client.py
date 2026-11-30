@@ -84,7 +84,7 @@ class TJMGScraper(HTTPScraper):
         """TJMG's portal applies User-Agent gating — keep the Chrome UA."""
         session.headers.update({"User-Agent": self.USER_AGENT})
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,

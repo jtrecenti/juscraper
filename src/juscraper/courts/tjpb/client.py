@@ -95,7 +95,7 @@ class TJPBScraper(HTTPScraper):
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPB.")
 
     @posicionais_deprecados
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
@@ -218,7 +218,7 @@ class TJPBScraper(HTTPScraper):
         return _na_janela_de_julgamento(self.cjsg_parse(brutos), raw_inicio, raw_fim)
 
     @posicionais_deprecados
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
