@@ -113,20 +113,35 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     **kwargs: Any,
 ) -> list:
-    """
-    Downloads raw files from the TJRS jurisprudence search (multiple pages).
+    """Downloads raw files from the TJRS jurisprudence search (multiple pages).
+
     Returns a list of raw files (JSON).
 
     Args:
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        termo: Termo de busca livre (``q_palavra_chave``).
         paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJRSScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx. Recebe ``perfil=PERFIL_CJSG`` em toda requisição.
+        classe: Classe CNJ (``filtroClasseCnj``); ``None`` não filtra.
+        assunto: Assunto CNJ (``assuntoCnj``); ``None`` não filtra.
+        orgao_julgador: Órgão julgador (``filtroOrgaoJulgador``); ``None``
+            não filtra.
+        relator: Relator (``filtroRelator``); ``None`` não filtra.
+        data_julgamento_inicio: Início do julgamento (``data_julgamento_de``).
+        data_julgamento_fim: Fim do julgamento (``data_julgamento_ate``).
+        data_publicacao_inicio: Início da publicação (``data_publicacao_de``).
+        data_publicacao_fim: Fim da publicação (``data_publicacao_ate``).
+        tipo_processo: Tipo de processo (``filtroTipoProcesso``); ``None``
+            não filtra.
         secao: 'civel', 'crime', or None.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
+        **kwargs: Campos avulsos do Solr repassados a
+            :func:`build_cjsg_inner_payload` (``conteudo_busca``, ``ordem``,
+            ``filtroNumeroProcesso`` e afins).
 
     Raises:
         TJRSBuscaError: Erro do Solr na primeira página pedida.

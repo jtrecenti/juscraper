@@ -234,6 +234,26 @@ Um comentário `# noqa` silencia a regra só naquela linha, sem passar pela list
 
 Os testes têm uma política permanente própria: aceitam `assert`, dispensam anotações de tipo e não exigem docstrings. Uma docstring existente continua sujeita às regras de formato selecionadas. A tabela correspondente em `pyproject.toml` é a fonte dessa política.
 
+### Estado-alvo de `src/` e definição de pronto
+
+O estado-alvo de `src/` é nenhuma entrada em `ruff.toml`: o código do pacote cumpre a régua inteira, e o que fica de fora dela é exceção deliberada, escrita na própria linha. A área está pronta quando:
+
+- `ruff.toml` não tem nenhum caminho de `src/`, e o `lint-policy` recusa caminho de `src/` na lista, além da dispensa nova que já recusava;
+- cada exceção restante é um `# noqa: CÓDIGO - justificativa` na linha que viola a regra, como o `# noqa: PLR0913 - laço comum; ...` de `baixar_paginas_pedidas` em `utils/pagination/laco.py`;
+- cada regra que tem exceção recorrente segue o critério abaixo, e o que não valeu a pena corrigir está em **Limites conhecidos**.
+
+Critérios por regra:
+
+- **Docstrings (`D1xx`, `D2xx`, `D4xx`):** corrigir sempre, inclusive no `__init__` público, na forma de "Docstrings de métodos públicos com kwargs".
+- **`ANN401`:** `Any` só em `*args` e `**kwargs` (`allow-star-arg-any`). Validador pydantic `mode="before"` recebe e devolve `object`, como o `_coerce_int` do TJRJ.
+- **`FBT001`/`FBT002`:** booleano em função interna e nas funções de `download.py`/`parse.py` fora de `docs/_quarto.yml` vira keyword-only (depois de `*`), com as chamadas atualizadas. Nos métodos públicos, tornar keyword-only quebra a API publicada; o tratamento deles fica em **Limites conhecidos** enquanto não houver decisão de deprecação.
+- **`PLR0913`:** função interna agrupa argumentos em estrutura que já existe (o `inp` pydantic do endpoint, uma dataclass do pacote) em vez de repassar filtros soltos. Método público cujos filtros nomeados são a assinatura da API leva `# noqa: PLR0913 - filtros da API pública`.
+- **Demais regras** (`DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas): corrigir no código. `# noqa` só quando a correção mudaria o comportamento em execução, com o motivo na justificativa.
+
+#### Limites conhecidos
+
+Nenhum até aqui.
+
 ### Comandos locais e pre-commit
 
 ```bash

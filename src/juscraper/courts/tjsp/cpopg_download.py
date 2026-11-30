@@ -1,6 +1,4 @@
-"""
-Downloads of processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG).
-"""
+"""Downloads of processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOPG)."""
 import logging
 import re
 import time
@@ -169,16 +167,17 @@ def cpopg_download_html(
     baixar_movimentacoes: bool = True,
     download_pecas: bool = False,
 ) -> dict[str, str]:
-    """
-    Baixa em HTML os processos da Consulta de Processos de 1º Grau (CPOPG) do TJSP.
-    id_cnj_list: lista de CNJs
-    session: requests.Session autenticada
-    u_base: URL base do eSAJ
-    download_path: diretório base dos arquivos
-    sleep_time: pausa entre as tentativas
-    get_links_callback: função que extrai os links da busca já parseada
-    baixar_movimentacoes: com False, não pede as movimentações
-    download_pecas: com True, também grava o PDF de cada documento público das movimentações
+    """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
+
+    Args:
+        id_cnj_list: Números CNJ dos processos.
+        session: Sessão ``requests.Session`` autenticada.
+        u_base: URL base do eSAJ.
+        download_path: Pasta base onde os arquivos são gravados.
+        sleep_time: Pausa, em segundos, entre tentativas.
+        get_links_callback: Função que extrai os links do HTML.
+        baixar_movimentacoes: Com ``False``, não pede as movimentações.
+        download_pecas: Com ``True``, grava também o PDF de cada documento público das movimentações.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -240,18 +239,22 @@ def cpopg_download_html_single(
     baixar_movimentacoes: bool = True,
     pecas: _PecasPublicas | None = None,
 ) -> str:
-    """
-    Baixa em HTML um processo da Consulta de Processos de 1º Grau (CPOPG) do TJSP.
-    id_cnj: CNJ do processo
-    session: requests.Session autenticada
-    u_base: URL base do eSAJ
-    download_path: diretório base dos arquivos
-    sleep_time: pausa entre as tentativas
-    get_links_callback: função que extrai os links da busca já parseada
-    baixar_movimentacoes: com False, não pede as movimentações
-    pecas: um _PecasPublicas, quando os documentos públicos também são pedidos
+    """Baixa em HTML um processo da Consulta de Processos de Primeiro Grau (CPOPG) do TJSP.
 
     Refaz a busca só nas :data:`_FALHAS_PASSAGEIRAS`; as demais saem na primeira tentativa.
+
+    Args:
+        id_cnj: Número CNJ do processo.
+        session: Sessão ``requests.Session`` autenticada.
+        u_base: URL base do eSAJ.
+        download_path: Pasta base onde os arquivos são gravados.
+        sleep_time: Pausa, em segundos, entre tentativas.
+        get_links_callback: Função que extrai os links do HTML.
+        baixar_movimentacoes: Com ``False``, não pede as movimentações.
+        pecas: Um ``_PecasPublicas``, quando os documentos públicos também são pedidos.
+
+    Returns:
+        Pasta onde os arquivos do processo foram gravados.
     """
     id_clean = clean_cnj(id_cnj)
     path = f"{download_path}/cpopg/{id_clean}"

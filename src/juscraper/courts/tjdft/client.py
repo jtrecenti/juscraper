@@ -1,6 +1,4 @@
-"""
-Module for the scraper of the Court of Justice of the Federal District and Territories (TJDFT).
-"""
+"""Module for the scraper of the Court of Justice of the Federal District and Territories (TJDFT)."""
 
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
@@ -83,6 +81,7 @@ class TJDFTScraper(HTTPScraper):
                 convertidos com aviso. Ver :meth:`cjsg`.
             tamanho_pagina: Resultados por página, de 1 a 40
                 (acima disso a API responde HTTP 400). ``None`` usa 10.
+            **kwargs: Filtros aceitos por :meth:`cjsg`; veja lá.
 
         Returns:
             Os registros do JSON da API, um por acórdão.

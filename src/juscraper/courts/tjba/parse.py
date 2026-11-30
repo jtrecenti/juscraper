@@ -1,6 +1,4 @@
-"""
-Parse raw results from the TJBA jurisprudence search.
-"""
+"""Parse raw results from the TJBA jurisprudence search."""
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto

@@ -1,6 +1,4 @@
-"""
-Scraper for the Tribunal de Justica de Pernambuco (TJPE).
-"""
+"""Scraper for the Tribunal de Justica de Pernambuco (TJPE)."""
 
 
 from collections.abc import Mapping
@@ -116,6 +114,8 @@ class TJPEScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
+            **kwargs: Nenhum outro parâmetro é aceito: ``download_pecas=True``,
+                ``diretorio`` ou nome desconhecido levantam ``TypeError``.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
