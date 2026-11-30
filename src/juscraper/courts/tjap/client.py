@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias, resolve_deprecated_value
+from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_value
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -84,8 +84,7 @@ class TJAPScraper(HTTPScraper):
             paginas: Páginas a baixar (1-based); ``None`` baixa todas.
             orgao: ``"0"`` para todos (default), ``"tj"`` para o Tribunal e
                 ``"recursal"`` para a Turma Recursal.
-            numero_processo: Número único CNJ do processo. Aceita o alias
-                deprecado ``numero_cnj``.
+            numero_processo: Número único CNJ do processo.
             numero_acordao: Número do acórdão.
             numero_ano: Número/ano (por exemplo, ``"001858/1999"``).
             palavras_exatas: Se ``True``, busca as palavras exatas.
@@ -99,7 +98,6 @@ class TJAPScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``numero_cnj`` -> ``numero_processo``
             * ``votacao="Unanime"`` -> ``votacao="Unânime"``
 
         Returns:
@@ -177,9 +175,6 @@ class TJAPScraper(HTTPScraper):
                 envelope de busca vazia, ou quando uma página traz os mesmos
                 itens de uma anterior.
         """
-        numero_processo = resolve_deprecated_alias(
-            kwargs, "numero_cnj", "numero_processo", numero_processo
-        )
         # Sem acento, o portal devolve os acordaos por maioria (15/11/2026).
         votacao = resolve_deprecated_value(
             votacao,

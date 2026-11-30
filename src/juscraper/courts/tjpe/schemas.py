@@ -24,9 +24,6 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
     deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
     sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
-    Os aliases tribunal-especificos ``classe_cnj`` / ``assunto_cnj`` sao
-    resolvidos por :func:`juscraper.utils.deprecacao.resolve_deprecated_alias`
-    antes deste modelo.
     """
 
     relator: str | None = None

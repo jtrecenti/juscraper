@@ -85,8 +85,6 @@ class TJESScraper(HTTPScraper):
                 f"cjsg nao suporta core='{core}'. Use um de: {', '.join(sorted(CJSG_CORES))}. "
                 "Para primeiro grau (pje1g), use cjpg()."
             )
-        relator = resolve_deprecated_alias(kwargs, "magistrado", "relator", relator)
-        classe = resolve_deprecated_alias(kwargs, "classe_judicial", "classe", classe)
         tamanho_pagina = resolve_deprecated_alias(
             kwargs, "per_page", "tamanho_pagina", tamanho_pagina, sentinel=DEFAULT_PER_PAGE
         )
@@ -172,10 +170,9 @@ class TJESScraper(HTTPScraper):
                 ``legado``, ``turma_recursal_legado``. Para o primeiro grau
                 (``pje1g``), usar :meth:`cjpg`.
             busca_exata: Se ``True``, faz busca exata.
-            relator: Nome do magistrado (exato, em maiúsculas). Aceita o alias
-                deprecado ``magistrado``.
+            relator: Nome do magistrado (exato, em maiúsculas).
             orgao_julgador: Órgão julgador.
-            classe: Classe judicial. Aceita o alias deprecado ``classe_judicial``.
+            classe: Classe judicial.
             jurisdicao: Jurisdição.
             assunto: Assunto.
             ordenacao: Ordem dos resultados; ``None`` (default) ordena por
@@ -201,8 +198,6 @@ class TJESScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``magistrado`` -> ``relator``
-            * ``classe_judicial`` -> ``classe``
             * ``per_page`` -> ``tamanho_pagina``
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
@@ -254,12 +249,8 @@ class TJESScraper(HTTPScraper):
         tamanho_pagina: int,
     ) -> list[dict]:
         """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
-        relator = resolve_deprecated_alias(
-            kwargs, "magistrado", "relator", kwargs.pop("relator", None)
-        )
-        classe = resolve_deprecated_alias(
-            kwargs, "classe_judicial", "classe", kwargs.pop("classe", None)
-        )
+        relator = kwargs.pop("relator", None)
+        classe = kwargs.pop("classe", None)
         tamanho_pagina = resolve_deprecated_alias(
             kwargs, "per_page", "tamanho_pagina", tamanho_pagina, sentinel=DEFAULT_PER_PAGE
         )
@@ -374,8 +365,6 @@ class TJESScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``magistrado`` -> ``relator``
-            * ``classe_judicial`` -> ``classe``
             * ``per_page`` -> ``tamanho_pagina``
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``

@@ -91,32 +91,6 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
 
 
 @responses.activate
-def test_cjsg_deprecated_relator_and_classe_aliases_emit_warnings(mocker):
-    """Deprecated raw Solr aliases map to canonical public names before the request."""
-    mocker.patch("time.sleep")
-    _add_page(
-        "dano moral",
-        1,
-        "cjsg/no_results.json",
-        relator="FULANO DE TAL",
-        classe="APELACAO",
-    )
-
-    with pytest.warns(DeprecationWarning) as warning_list:
-        df = jus.scraper("tjes").cjsg(
-            "dano moral",
-            paginas=1,
-            magistrado="FULANO DE TAL",
-            classe_judicial="APELACAO",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-    messages = [str(w.message) for w in warning_list]
-    assert any("magistrado" in m and "deprecado" in m for m in messages)
-    assert any("classe_judicial" in m and "deprecado" in m for m in messages)
-
-
-@responses.activate
 def test_cjsg_ordenacao_do_core_legado_vai_como_sort(mocker):
     """No core ``legado``, a ordenacao usa os campos desse core."""
     mocker.patch("time.sleep")
@@ -332,3 +306,27 @@ def test_cjpg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize(
+    ("metodo", "nome_antigo"),
+    [
+        ("cjsg", "magistrado"),
+        ("cjsg", "classe_judicial"),
+        ("cjsg_download", "magistrado"),
+        ("cjsg_download", "classe_judicial"),
+        ("cjpg", "magistrado"),
+        ("cjpg", "classe_judicial"),
+        ("cjpg_download", "magistrado"),
+        ("cjpg_download", "classe_judicial"),
+    ],
+)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjes"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJESScraper.{metodo}()",
+    )

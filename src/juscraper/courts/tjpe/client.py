@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
+from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
@@ -270,8 +270,6 @@ class TJPEScraper(HTTPScraper):
         Returns:
             Lista de strings HTML brutas, uma por página.
         """
-        classe = resolve_deprecated_alias(kwargs, "classe_cnj", "classe", classe)
-        assunto = resolve_deprecated_alias(kwargs, "assunto_cnj", "assunto", assunto)
         inp = apply_input_pipeline_search(
             InputCJSGTJPE,
             "TJPEScraper.cjsg_download()",
@@ -348,10 +346,8 @@ class TJPEScraper(HTTPScraper):
                 formatos de ``data_julgamento_inicio``).
             relator: Nome do relator (deve bater exatamente com o valor
                 do dropdown do formulário).
-            classe: Código CNJ da classe. Aceita o alias deprecado
-                ``classe_cnj``.
-            assunto: Código CNJ do assunto. Aceita o alias deprecado
-                ``assunto_cnj``.
+            classe: Código CNJ da classe.
+            assunto: Código CNJ do assunto.
             meio_tramitacao: Filtro de meio de tramitação
                 (ex.: ``"ELETRONICO"``).
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
@@ -365,8 +361,6 @@ class TJPEScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``classe_cnj`` -> ``classe``
-            * ``assunto_cnj`` -> ``assunto``
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 

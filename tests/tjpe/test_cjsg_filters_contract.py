@@ -183,37 +183,6 @@ def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_classe_cnj_alias_emits_deprecation_warning(mocker):
-    """``classe_cnj`` e alias deprecado de ``classe`` (consumido por
-    :func:`resolve_deprecated_alias` no client antes do envio)."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:selectClasseCNJ": "100"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="classe_cnj.*deprecado"):
-        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, classe_cnj="100")
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_assunto_cnj_alias_emits_deprecation_warning(mocker):
-    """``assunto_cnj`` e alias deprecado de ``assunto``."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:selectAssuntoCNJ": "200"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="assunto_cnj.*deprecado"):
-        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, assunto_cnj="200")
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
 def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
     """``data_inicio`` / ``data_fim`` mapeiam para ``data_julgamento_inicio`` /
     ``data_julgamento_fim`` via :func:`normalize_datas` e chegam ao form com o
@@ -251,4 +220,24 @@ def test_cjsg_unknown_kwarg_raises():
         "kwarg_inventado",
         "dano moral",
         paginas=1,
+    )
+
+
+@pytest.mark.parametrize(
+    ("metodo", "nome_antigo"),
+    [
+        ("cjsg", "classe_cnj"),
+        ("cjsg", "assunto_cnj"),
+        ("cjsg_download", "classe_cnj"),
+        ("cjsg_download", "assunto_cnj"),
+    ],
+)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjpe"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJPEScraper.{metodo}()",
     )

@@ -100,8 +100,7 @@ class InputCJSGTJES(_InputFiltrosTJES):
     grau (``pje1g``), use :class:`InputCJPGTJES`.
 
     ``relator`` e ``classe`` sao os nomes canonicos; ``magistrado`` e
-    ``classe_judicial`` (chaves brutas do Solr) sao aceitos com
-    ``DeprecationWarning`` e resolvidos pelo client.
+    ``classe_judicial``, as chaves brutas do Solr, levantam ``TypeError``.
 
     ``ordenacao`` aceita as opcoes do seletor "Ordenacao" do portal, que
     dependem do ``core`` (:data:`ORDENACOES_POR_CORE`); ``None`` ordena por

@@ -790,8 +790,8 @@ def apply_input_pipeline_search(
 
     The caller is still responsible for:
 
-    - Popping tribunal-specific deprecated aliases (``nr_processo``,
-      ``magistrado``) **before** invoking this helper, otherwise pydantic
+    - Popping tribunal-specific deprecated aliases (``per_page``,
+      ``items_per_page``) **before** invoking this helper, otherwise pydantic
       rejects them as ``extra_forbidden``.
     - Running tribunal-specific validators before pydantic (e.g. ``validate_pesquisa_length`` in TJSP).
     - Passing the window cap and ``origem_mensagem`` when the backend has a documented limit

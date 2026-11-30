@@ -109,44 +109,6 @@ def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
 
 
 @responses.activate
-def test_cjsg_nr_processo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``nr_processo`` alias maps to ``numero_processo``."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(
-        pesquisa="dano moral", page=1,
-        nr_processo="0000000-00.0000.0.00.0000",
-    ))
-
-    with pytest.warns(DeprecationWarning, match="nr_processo.*deprecado"):
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1,
-            nr_processo="0000000-00.0000.0.00.0000",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_id_classe_judicial_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``id_classe_judicial`` alias maps to ``id_classe`` and
-    the backend body keeps the ``id_classe_judicial`` field (refs #129)."""
-    mocker.patch("time.sleep")
-    add_get_classes()
-    _add_post_no_results(build_cjsg_payload(
-        pesquisa="dano moral", page=1, id_classe="C123",
-    ))
-
-    with pytest.warns(DeprecationWarning, match="id_classe_judicial.*id_classe"):
-        df = jus.scraper("tjpb").cjsg(
-            "dano moral", paginas=1,
-            id_classe_judicial="C123",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
 def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
     """``data_inicio``/``data_fim`` map to ``data_julgamento_*`` via ``normalize_datas``."""
     mocker.patch("time.sleep")
@@ -178,4 +140,24 @@ def test_cjsg_data_publicacao_kwarg_raises():
         "data_publicacao_inicio",
         "dano moral",
         paginas=1,
+    )
+
+
+@pytest.mark.parametrize(
+    ("metodo", "nome_antigo"),
+    [
+        ("cjsg", "nr_processo"),
+        ("cjsg", "id_classe_judicial"),
+        ("cjsg_download", "nr_processo"),
+        ("cjsg_download", "id_classe_judicial"),
+    ],
+)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjpb"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJPBScraper.{metodo}()",
     )

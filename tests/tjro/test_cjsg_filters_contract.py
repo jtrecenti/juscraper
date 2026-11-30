@@ -125,84 +125,6 @@ def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
 
 
 @responses.activate
-def test_cjsg_nr_processo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``nr_processo`` alias maps to ``numero_processo`` and
-    lands in the payload as ``nr_processo``."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjro", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral", offset=0, nr_processo="00000000000000000000",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="nr_processo.*numero_processo"):
-        df = jus.scraper("tjro").cjsg(
-            "dano moral",
-            paginas=1,
-            nr_processo="00000000000000000000",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_magistrado_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``magistrado`` alias maps to ``relator`` and the
-    backend body keeps the ``ds_nome`` field (refs #129)."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjro", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral", offset=0, relator="FULANO DE TAL",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="magistrado.*relator"):
-        df = jus.scraper("tjro").cjsg(
-            "dano moral",
-            paginas=1,
-            magistrado="FULANO DE TAL",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_classe_judicial_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``classe_judicial`` alias maps to ``classe`` and the
-    backend body keeps the ``ds_classe_judicial`` field (refs #129)."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjro", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral", offset=0, classe="Apelacao",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="classe_judicial.*classe"):
-        df = jus.scraper("tjro").cjsg(
-            "dano moral",
-            paginas=1,
-            classe_judicial="Apelacao",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
 def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
     """``data_inicio``/``data_fim`` generic aliases map to
     ``data_julgamento_inicio``/``data_julgamento_fim`` via ``normalize_datas``
@@ -270,15 +192,6 @@ def test_cjsg_unknown_kwarg_suggests_close_match():
         jus.scraper("tjro").cjsg(
             "dano moral", paginas=1,
             data_juglamento_inicio="2024-01-01",
-        )
-
-
-def test_cjsg_alias_conflict_raises():
-    """Passar canonical e alias deprecado simultaneamente leva a ``ValueError``."""
-    with pytest.raises(ValueError, match=r"numero_processo.*nr_processo"):
-        jus.scraper("tjro").cjsg(
-            "dano moral", paginas=1,
-            numero_processo="X", nr_processo="Y",
         )
 
 
@@ -378,3 +291,25 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize(
+    ("metodo", "nome_antigo"),
+    [
+        ("cjsg", "nr_processo"),
+        ("cjsg", "magistrado"),
+        ("cjsg", "classe_judicial"),
+        ("cjsg_download", "nr_processo"),
+        ("cjsg_download", "magistrado"),
+        ("cjsg_download", "classe_judicial"),
+    ],
+)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjro"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJROScraper.{metodo}()",
+    )

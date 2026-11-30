@@ -8,7 +8,6 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.deprecacao import resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -93,10 +92,8 @@ class TJRNScraper(HTTPScraper):
                 ``buscar_em`` (por padrão, a ementa).
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
-            numero_processo: Número CNJ do processo. Aceita o alias
-                deprecado ``nr_processo``.
-            id_classe: ID da classe judicial. Aceita o alias deprecado
-                ``id_classe_judicial`` (refs #129).
+            numero_processo: Número CNJ do processo.
+            id_classe: ID da classe judicial.
             id_orgao_julgador: ID do órgão julgador.
             id_relator: ID do relator.
             id_colegiado: ID do colegiado.
@@ -155,8 +152,6 @@ class TJRNScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``nr_processo`` -> ``numero_processo``
-            * ``id_classe_judicial`` -> ``id_classe``
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
@@ -221,12 +216,6 @@ class TJRNScraper(HTTPScraper):
         Returns:
             Lista das respostas JSON brutas, uma por página.
         """
-        numero_processo = resolve_deprecated_alias(
-            kwargs, "nr_processo", "numero_processo", numero_processo
-        )
-        id_classe = resolve_deprecated_alias(
-            kwargs, "id_classe_judicial", "id_classe", id_classe
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJRN,
             "TJRNScraper.cjsg_download()",

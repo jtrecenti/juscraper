@@ -8,7 +8,7 @@ import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
+from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search, ler_data_usuario
 
 from .download import cjsg_download_manager
@@ -119,10 +119,8 @@ class TJPBScraper(HTTPScraper):
                 pedida além da 1000 levanta ``ValueError`` antes de qualquer
                 requisição, e ``None`` numa busca maior divide a busca por
                 data (ver ``auto_chunk``).
-            numero_processo: Número CNJ do processo. Aceita o alias
-                deprecado ``nr_processo``.
-            id_classe: ID da classe judicial. Aceita o alias deprecado
-                ``id_classe_judicial`` (refs #129).
+            numero_processo: Número CNJ do processo.
+            id_classe: ID da classe judicial.
             id_orgao_julgador: ID do órgão julgador.
             id_relator: ID do relator.
             id_origem: Filtro de origem. ``"8,2"`` para todos (default),
@@ -156,8 +154,6 @@ class TJPBScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``nr_processo`` -> ``numero_processo``
-            * ``id_classe_judicial`` -> ``id_classe``
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
@@ -240,12 +236,6 @@ class TJPBScraper(HTTPScraper):
         Returns:
             Lista de respostas JSON cruas (uma por página).
         """
-        numero_processo = resolve_deprecated_alias(
-            kwargs, "nr_processo", "numero_processo", numero_processo
-        )
-        id_classe = resolve_deprecated_alias(
-            kwargs, "id_classe_judicial", "id_classe", id_classe
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJPB,
             "TJPBScraper.cjsg_download()",

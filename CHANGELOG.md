@@ -304,6 +304,17 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 ### Removed
 
+- **BREAKING:** TJAP, TJES, TJPB, TJPE, TJRN e TJRO: os aliases de filtros renomeados na 0.3.0, deprecados desde então e anunciados para durar um ciclo, foram removidos de `cjsg`/`cjsg_download` (e de `cjpg`/`cjpg_download` no TJES). O nome antigo levanta `TypeError`; use o canônico, que manda ao portal o mesmo valor. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#tjap-tjes-tjpb-tjpe-tjrn-and-tjro-renamed-filters-removed).
+
+  | Tribunal | Nome antigo | Nome canônico |
+  | --- | --- | --- |
+  | TJPB, TJRN, TJRO | `nr_processo` | `numero_processo` |
+  | TJAP | `numero_cnj` | `numero_processo` |
+  | TJES, TJRO | `magistrado` | `relator` |
+  | TJES, TJRO | `classe_judicial` | `classe` |
+  | TJPE | `classe_cnj` | `classe` |
+  | TJPE | `assunto_cnj` | `assunto` |
+  | TJPB, TJRN | `id_classe_judicial` | `id_classe` |
 - **BREAKING:** TJSP `cpopg`, `cpopg_download`, `cposg` e `cposg_download`: `method="api"` foi removido, sem ciclo de deprecação, porque a API `api.tjsp.jus.br` deixou de devolver processos e não há como manter o comportamento. Em 14/11/2026, a busca por número devolveu `[]` para todos os processos testados nos dois graus, inclusive os que o método `"html"` encontra (como o 1000149-71.2024.8.26.0346, da #110), e os demais endpoints respondiam HTTP 400 ou `{"status":"ERROAOACESSARDETALHES"}`. `method="api"` passa a levantar `ValueError` antes de qualquer requisição; use `method="html"`, o default. `cpopg_parse` e `cposg_parse` deixam de ler os `.json` que o download pela API gravava, e saem o atributo `TJSPScraper.api_base` e as funções internas de download e leitura da API. Sai junto a leitura do JSON do `cposg` trazida pelo #518, de vihumelo, que ainda não tinha sido publicada.
 - **BREAKING:** `juscraper.utils.params.to_iso_date`, sem ciclo de deprecação, porque nenhum raspador o usa mais: ele só repetia `coerce_brazilian_date(valor, "%Y-%m-%d")`, que fica como substituto direto (mesma saída, inclusive `None` e o texto ilegível devolvidos intactos). A data que sai do schema já está no formato do portal e não precisa de nova conversão.
 - TJSP: o módulo interno `juscraper.courts.tjsp.acordao_download` (`download_acordao`), que nenhum método público usava. Ele pedia o `cjsg/getArquivo.do` sem `casChecked=true` e gravava com extensão `.pdf` a página HTML de desvio ao login do eSAJ; `baixar_acordao` o substitui e baixa o PDF.

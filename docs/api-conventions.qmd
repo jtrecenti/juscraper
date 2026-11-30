@@ -344,6 +344,30 @@ df = df.rename(columns={
 })
 ```
 
+### TJAP, TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed
+
+The filter names renamed in 0.3.0 were deprecated for one release cycle and
+are gone in 0.6.0. Passing an old name raises `TypeError`, listing the name.
+The canonical name sends the same value to the portal.
+
+| Court | Old name | Canonical name |
+| --- | --- | --- |
+| TJPB, TJRN, TJRO | `nr_processo` | `numero_processo` |
+| TJAP | `numero_cnj` | `numero_processo` |
+| TJES, TJRO | `magistrado` | `relator` |
+| TJES, TJRO | `classe_judicial` | `classe` |
+| TJPE | `classe_cnj` | `classe` |
+| TJPE | `assunto_cnj` | `assunto` |
+| TJPB, TJRN | `id_classe_judicial` | `id_classe` |
+
+```python
+# Before
+tjro.cjsg("dano moral", nr_processo="0000000-00.0000.8.22.0000", magistrado="FULANO")
+
+# After
+tjro.cjsg("dano moral", numero_processo="0000000-00.0000.8.22.0000", relator="FULANO")
+```
+
 ### TJSP `cpopg`/`cposg`: `method="api"` removed
 
 The `api.tjsp.jus.br` lookup stopped returning processes (it answers `[]`

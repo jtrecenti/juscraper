@@ -137,58 +137,6 @@ def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
 
 
 @responses.activate
-def test_cjsg_nr_processo_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``nr_processo`` alias maps to ``numero_processo`` and
-    lands in the payload as ``nr_processo``."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjrn", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral", page=1, nr_processo="00000000000000000000",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="nr_processo.*numero_processo"):
-        df = jus.scraper("tjrn").cjsg(
-            "dano moral",
-            paginas=1,
-            nr_processo="00000000000000000000",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
-def test_cjsg_id_classe_judicial_alias_emits_deprecation_warning(mocker):
-    """The deprecated ``id_classe_judicial`` alias maps to ``id_classe`` and
-    the backend body keeps the ``id_classe_judicial`` field (refs #129)."""
-    mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjrn", "cjsg/no_results.json"),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral", page=1, id_classe="123",
-        ))],
-    )
-
-    with pytest.warns(DeprecationWarning, match="id_classe_judicial.*id_classe"):
-        df = jus.scraper("tjrn").cjsg(
-            "dano moral",
-            paginas=1,
-            id_classe_judicial="123",
-        )
-
-    assert isinstance(df, pd.DataFrame)
-
-
-@responses.activate
 def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
     """``data_inicio``/``data_fim`` generic aliases map to
     ``data_julgamento_inicio``/``data_julgamento_fim`` via ``normalize_datas``,
@@ -500,15 +448,6 @@ def test_cjsg_data_publicacao_raises_typeerror():
     )
 
 
-def test_cjsg_alias_conflict_raises():
-    """Passar canonical e alias deprecado simultaneamente leva a ``ValueError``."""
-    with pytest.raises(ValueError, match=r"numero_processo.*nr_processo"):
-        jus.scraper("tjrn").cjsg(
-            "dano moral", paginas=1,
-            numero_processo="X", nr_processo="Y",
-        )
-
-
 def test_cjsg_download_unknown_kwarg_raises():
     """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
     too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
@@ -604,3 +543,23 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
+
+
+@pytest.mark.parametrize(
+    ("metodo", "nome_antigo"),
+    [
+        ("cjsg", "nr_processo"),
+        ("cjsg", "id_classe_judicial"),
+        ("cjsg_download", "nr_processo"),
+        ("cjsg_download", "id_classe_judicial"),
+    ],
+)
+def test_aliases_removidos_levantam_typeerror(metodo, nome_antigo):
+    """Os aliases deprecados na 0.3.0 saíram na 0.6.0: o nome antigo levanta ``TypeError``."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjrn"), metodo),
+        nome_antigo,
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJRNScraper.{metodo}()",
+    )

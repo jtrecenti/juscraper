@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
+from juscraper.utils.deprecacao import posicionais_deprecados
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -101,14 +101,11 @@ class TJROScraper(HTTPScraper):
                 e em maiúsculas: ``"EMENTA"``, ``"ACÓRDÃO"``, ``"DECISÃO"``,
                 ``"SENTENÇA"`` e ``"VOTO"``. ``"ACORDAO"`` ou ``"ementa"``
                 devolvem zero resultados.
-            numero_processo: Número CNJ. Aceita o alias deprecado
-                ``nr_processo``.
-            relator: Nome do relator. Aceita o alias deprecado
-                ``magistrado`` (refs #129).
+            numero_processo: Número CNJ.
+            relator: Nome do relator.
             orgao_julgador: ID do órgão julgador.
             orgao_julgador_colegiado: ID do órgão colegiado.
-            classe: Nome da classe judicial. Aceita o alias deprecado
-                ``classe_judicial`` (refs #129).
+            classe: Nome da classe judicial.
             instancia: Instâncias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
             termo_exato: Busca por termo exato.
             auto_chunk: Default ``True``. Com ``paginas=None``, a busca
@@ -132,9 +129,6 @@ class TJROScraper(HTTPScraper):
 
         Aliases deprecados:
             * ``query`` / ``termo`` -> ``pesquisa``
-            * ``nr_processo`` -> ``numero_processo``
-            * ``magistrado`` -> ``relator``
-            * ``classe_judicial`` -> ``classe``
             * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
             * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
@@ -208,15 +202,6 @@ class TJROScraper(HTTPScraper):
         Returns:
             Lista das respostas JSON brutas, uma por página.
         """
-        numero_processo = resolve_deprecated_alias(
-            kwargs, "nr_processo", "numero_processo", numero_processo
-        )
-        relator = resolve_deprecated_alias(
-            kwargs, "magistrado", "relator", relator
-        )
-        classe = resolve_deprecated_alias(
-            kwargs, "classe_judicial", "classe", classe
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJRO,
             "TJROScraper.cjsg_download()",
