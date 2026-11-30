@@ -277,6 +277,8 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
   | --- | --- |
   | `htmls` | `brutos` |
 
+- `juscraper.utils.deprecacao.warn_unsupported` (também importável de `juscraper.utils.params`): deprecada a partir da 0.6.0, com remoção prevista na 0.7.0, sem substituto: parâmetro sem suporte levanta `TypeError` pelo schema de entrada. Passa a emitir `DeprecationWarning` antes do `UserWarning`.
+
 ### Removed
 
 - **BREAKING:** TJSP `cpopg`, `cpopg_download`, `cposg` e `cposg_download`: `method="api"` foi removido, sem ciclo de deprecação, porque a API `api.tjsp.jus.br` deixou de devolver processos e não há como manter o comportamento. Em 14/11/2026, a busca por número devolveu `[]` para todos os processos testados nos dois graus, inclusive os que o método `"html"` encontra (como o 1000149-71.2024.8.26.0346, da #110), e os demais endpoints respondiam HTTP 400 ou `{"status":"ERROAOACESSARDETALHES"}`. `method="api"` passa a levantar `ValueError` antes de qualquer requisição; use `method="html"`, o default. `cpopg_parse` e `cposg_parse` deixam de ler os `.json` que o download pela API gravava, e saem o atributo `TJSPScraper.api_base` e as funções internas de download e leitura da API. Sai junto a leitura do JSON do `cposg` trazida pelo #518, de vihumelo, que ainda não tinha sido publicada.
