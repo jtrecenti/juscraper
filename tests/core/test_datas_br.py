@@ -18,7 +18,7 @@ import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
 from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br
-from juscraper.utils.params import to_iso_date
+from juscraper.utils.params import coerce_brazilian_date
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
     arvores_do_pacote,
@@ -109,8 +109,9 @@ def test_coerce_br_date_columns_df_vazio():
         ("", ""),
     ],
 )
-def test_to_iso_date_converte_a_entrada_do_usuario(entrada, esperado):
-    assert to_iso_date(entrada) == esperado
+def test_entrada_do_usuario_em_iso(entrada, esperado):
+    # Casos do antigo ``to_iso_date``, removido: ele só embrulhava esta chamada.
+    assert coerce_brazilian_date(entrada, "%Y-%m-%d") == esperado
 
 
 @pytest.mark.parametrize(
@@ -202,6 +203,5 @@ def test_data_do_usuario_so_por_ler_data_usuario():
         "ler_data_br(coerce_brazilian_date(v, F))",
         "parse_utils.ler_data_br(params.coerce_brazilian_date(v, F))",
         "ler_data_br(to_br_date(v))",
-        "ler_data_br(to_iso_date(v))",
     ):
         assert _le_entrada_pelo_leitor_do_portal(ast.parse(codigo, mode="eval").body), codigo
