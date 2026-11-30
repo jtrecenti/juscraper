@@ -8,13 +8,14 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
 - :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum.
 """
-from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_pagina
+from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
     AvisoVazio,
     Contagem,
     RespostaJson,
     contagem_json,
     contagem_pelos_resultados,
+    exigir_pagina_cheia,
     extract_count_with_cascade,
     itens_json,
     paginas_declaradas_json,
@@ -49,7 +50,9 @@ __all__ = [
     "contagem_json",
     "contagem_pelos_resultados",
     "descrever_paginas",
+    "exigir_avanco_do_cursor",
     "exigir_pagina",
+    "exigir_pagina_cheia",
     "extract_count_with_cascade",
     "itens_json",
     "maior_pagina",

@@ -277,9 +277,13 @@ def test_range_com_passo_para_na_ultima_pedida_e_guarda_so_as_pedidas():
     pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
     pagina["searchAfter"] = pagina.get("searchAfter") or ["cursor"]
     for n in range(9):
-        # Cada página com processos próprios: a que repete outra levanta.
+        # Cada página com processos e cursor próprios: a que devolve o cursor que recebeu levanta.
         conteudo = [{**processo, "id": f"{processo['id']}-{n}"} for processo in pagina["content"]]
-        responses.add(responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": conteudo}, status=200)
+        cursor = [*pagina["searchAfter"][:-1], f"{pagina['searchAfter'][-1]}-{n}"]
+        responses.add(
+            responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": conteudo, "searchAfter": cursor},
+            status=200,
+        )
 
     df = _mk_scraper().pesquisa(tribunal="TRF1", paginas=range(1, 10, 3))
 
@@ -499,6 +503,19 @@ def test_parse_pesquisa_response_pula_item_que_nao_e_objeto():
 
 
 @responses.activate
+def test_pagina_vazia_com_o_mesmo_cursor_encerra_a_coleta():
+    """A página seguinte à última sem processos encerra a coleta, mesmo devolvendo o cursor que recebeu."""
+    pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
+    responses.add(responses.GET, f"{BASE_URL}/processos", json=pagina, status=200)
+    responses.add(responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": []}, status=200)
+
+    df = _mk_scraper().pesquisa(tribunal="TRF1")
+
+    assert len(df) == len(pagina["content"])
+    assert len(responses.calls) == 2
+
+
+@responses.activate
 def test_pagina_que_repete_a_anterior_levanta():
     """O cursor que não avança devolve a mesma página (sample real): sem ``paginas``, a coleta não terminaria."""
     sample = load_sample("pdpj", "pesquisa/single_page.json")
@@ -506,7 +523,7 @@ def test_pagina_que_repete_a_anterior_levanta():
         responses.add(responses.GET, f"{BASE_URL}/processos", body=sample, status=200,
                       content_type="application/json")
 
-    with pytest.raises(ColetaParcialError, match="repete os itens da página 1") as erro:
+    with pytest.raises(ColetaParcialError, match="página 2 da busca devolveu o mesmo cursor") as erro:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=[1, 2])
 
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
