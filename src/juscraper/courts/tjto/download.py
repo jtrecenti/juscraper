@@ -1,6 +1,4 @@
-"""
-Downloads raw pages from the TJTO jurisprudence search.
-"""
+"""Downloads raw pages from the TJTO jurisprudence search."""
 import re
 from typing import Any
 
@@ -21,7 +19,6 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     mensagem_de_coleta_parcial,
 )
-from juscraper.utils.params import to_br_date
 
 from .parse import cjsg_parse_manager, ids_dos_documentos
 
@@ -103,11 +100,10 @@ def build_cjsg_payload(
     (page = ``start // RESULTS_PER_PAGE + 1``). The backend only applies
     ``dat_jul_ini``/``dat_jul_fim`` when ``tempo_julgados="pers"`` (the
     "Intervalo personalizado" option in the UI); an empty value silently
-    falls back to "all dates".
+    falls back to "all dates". As datas vão como chegam, em ``DD/MM/AAAA``,
+    o ``BACKEND_DATE_FORMAT`` em que ``apply_input_pipeline_search`` as deixa.
     """
-    dat_ini_br = to_br_date(dat_jul_ini) or ""
-    dat_fim_br = to_br_date(dat_jul_fim) or ""
-    tempo_julgados = "pers" if (dat_ini_br or dat_fim_br) else ""
+    tempo_julgados = "pers" if (dat_jul_ini or dat_jul_fim) else ""
     payload: dict[str, str] = {
         "start": str(start),
         "rows": str(RESULTS_PER_PAGE),
@@ -117,8 +113,8 @@ def build_cjsg_payload(
         "tip_criterio_data": tip_criterio_data,
         "numero_processo": numero_processo,
         "tempo_julgados": tempo_julgados,
-        "dat_jul_ini": dat_ini_br,
-        "dat_jul_fim": dat_fim_br,
+        "dat_jul_ini": dat_jul_ini,
+        "dat_jul_fim": dat_jul_fim,
     }
     if soementa:
         payload["soementa"] = "on"
@@ -164,6 +160,15 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         type_minuta: '1' (Acórdãos), '2' (Decisões Monocráticas), '3' (Sentenças).
+        tip_criterio_inst: Instância: ``'2'`` no ``cjsg``, ``'1'`` no ``cjpg``;
+            vazio não filtra.
+        tip_criterio_data: Ordenação: ``'DESC'``, ``'ASC'`` ou ``'RELEV'``.
+        numero_processo: Número do processo; vazio não filtra.
+        dat_jul_ini: Início do intervalo de julgamento; convertido para
+            ``DD/MM/AAAA`` em :func:`build_cjsg_payload`.
+        dat_jul_fim: Fim do intervalo de julgamento; mesmo formato de
+            ``dat_jul_ini``.
+        soementa: Com True, busca só na ementa (``soementa=on``).
 
     Returns:
         List of raw HTML strings, one per page.

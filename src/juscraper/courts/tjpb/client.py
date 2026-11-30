@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
@@ -66,6 +67,15 @@ class TJPBScraper(HTTPScraper):
     }
 
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJPB", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
@@ -87,7 +97,7 @@ class TJPBScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_processo: str | None = None,
         id_classe: str | None = None,
         id_orgao_julgador: str | None = None,
@@ -208,7 +218,7 @@ class TJPBScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_processo: str | None = None,
         id_classe: str | None = None,
         id_orgao_julgador: str | None = None,

@@ -1,10 +1,9 @@
-"""
-Module for the scraper of the Court of Justice of the Federal District and Territories (TJDFT).
-"""
+"""Module for the scraper of the Court of Justice of the Federal District and Territories (TJDFT)."""
 
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -58,7 +57,7 @@ class TJDFTScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         sinonimos: bool = True,
         espelho: bool = True,
         buscar_em: BuscarEmAceito = None,
@@ -82,6 +81,7 @@ class TJDFTScraper(HTTPScraper):
                 convertidos com aviso. Ver :meth:`cjsg`.
             tamanho_pagina: Resultados por página, de 1 a 40
                 (acima disso a API responde HTTP 400). ``None`` usa 10.
+            **kwargs: Filtros aceitos por :meth:`cjsg`; veja lá.
 
         Returns:
             Os registros do JSON da API, um por acórdão.
@@ -136,7 +136,7 @@ class TJDFTScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJDFT (download + parse).

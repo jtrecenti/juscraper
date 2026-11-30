@@ -172,8 +172,10 @@ def test_docstring_lists_schema_fields(
 # Campos que ``apply_input_pipeline_search`` converte de ``date``/``datetime``
 # em texto antes do pydantic (``coerce_brazilian_date``): a docstring
 # acrescenta ``date`` ao tipo do schema; ``datetime`` é subclasse de ``date``.
-# O Falcão faz o mesmo em ``data_juntada_*``.
-_DATAS_NORMALIZADAS = frozenset(DATE_CANONICAL) | {"data_juntada_inicio", "data_juntada_fim"}
+# O Falcão faz o mesmo em ``data_juntada_*``, e o schema do DataJud em ``data_ajuizamento_*``.
+_DATAS_NORMALIZADAS = frozenset(DATE_CANONICAL) | {
+    "data_juntada_inicio", "data_juntada_fim", "data_ajuizamento_inicio", "data_ajuizamento_fim",
+}
 
 #: Campo que aceita mais do que a anotação do schema, por um
 #: ``field_validator(mode="before")`` ou por conversão no cliente antes do

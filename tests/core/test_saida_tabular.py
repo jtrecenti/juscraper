@@ -17,6 +17,7 @@ import inspect
 import pickle
 import threading
 from collections.abc import Callable
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -372,4 +373,5 @@ def test_resultado_de_coleta_parcial_que_nao_e_tabela_passa_intacto():
     with pytest.raises(ColetaParcialError) as erro:
         _RaspadorParcial(paginas).cjsg()
 
-    assert erro.value.resultado is paginas
+    # ``resultado`` é anotado como DataFrame, mas o que não é tabela passa como veio.
+    assert cast(object, erro.value.resultado) is paginas

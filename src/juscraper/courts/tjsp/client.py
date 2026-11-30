@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, ClassVar, Literal, overload
 
+import numpy as np
 import pandas as pd
 from pydantic import BaseModel
 
@@ -16,7 +17,7 @@ from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from ._falhas import avisar_falhas_de_processo
 from .cpopg_download import cpopg_download_html, validar_download_pecas
-from .cpopg_parse import cpopg_parse_manager, get_cpopg_download_links, tabelas_vazias
+from .cpopg_parse import cpopg_parse_manager, links_da_busca, tabelas_vazias
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager
 from .exceptions import QueryTooLongError, validate_pesquisa_length
@@ -100,6 +101,17 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         sleep_time: float = 0.5,
         **kwargs: Any,
     ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 0,5.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             verbose=verbose,
             download_path=download_path,
@@ -155,7 +167,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[True],
         **kwargs: Any,
@@ -165,7 +177,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[False],
         **kwargs: Any,
@@ -175,7 +187,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: bool,
         **kwargs: Any,
@@ -185,14 +197,14 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame: ...
 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de segundo grau do TJSP (CJSG).
@@ -287,7 +299,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def _cjsg_count_only(
         self,
         pesquisa: str,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         **kwargs: Any,
     ) -> int:
         """Override TJSP — valida limite de 120 chars antes do probe (#92).
@@ -310,7 +322,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg_download(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         diretorio: str | None = None,
         **kwargs: Any,
     ) -> str:
@@ -520,7 +532,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             u_base=self.u_base,
             download_path=pasta,
             sleep_time=self.sleep_time,
-            get_links_callback=get_cpopg_download_links,
+            get_links_callback=links_da_busca,
             baixar_movimentacoes=baixar_movimentacoes,
             download_pecas=download_pecas,
         )

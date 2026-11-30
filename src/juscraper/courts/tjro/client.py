@@ -3,11 +3,12 @@
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.deprecacao import resolve_deprecated_alias
-from juscraper.utils.params import apply_input_pipeline_search, to_iso_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -33,6 +34,17 @@ class TJROScraper(HTTPScraper):
         sleep_time: float = 1.0,
         **kwargs: Any,
     ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             "TJRO",
             verbose=verbose,
@@ -60,7 +72,7 @@ class TJROScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo: list | None = None,
         numero_processo: str | None = None,
         relator: str | None = None,
@@ -172,7 +184,7 @@ class TJROScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo: list | None = None,
         numero_processo: str | None = None,
         relator: str | None = None,
@@ -232,8 +244,8 @@ class TJROScraper(HTTPScraper):
                 inp.orgao_julgador_colegiado if inp.orgao_julgador_colegiado is not None else ""
             ),
             classe=inp.classe or "",
-            data_julgamento_inicio=to_iso_date(inp.data_julgamento_inicio) or "",
-            data_julgamento_fim=to_iso_date(inp.data_julgamento_fim) or "",
+            data_julgamento_inicio=inp.data_julgamento_inicio or "",
+            data_julgamento_fim=inp.data_julgamento_fim or "",
             instancia=inp.instancia,
             termo_exato=inp.termo_exato,
         )

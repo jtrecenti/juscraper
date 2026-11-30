@@ -319,9 +319,24 @@ def cjsg_download(
     """Run a TJRJ search and return the raw JSON page payloads.
 
     Args:
+        pesquisa: Termo de busca livre (``txtTextoPesq``).
+        paginas: Paginas 1-based; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJRJScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        ano_inicio: Ano inicial (``cmbAnoInicio``); vazio fica com o padrao
+            do form da origem (ver :func:`_init_session`).
+        ano_fim: Ano final (``cmbAnoFim``); vazio fica com o padrao do form
+            da origem.
+        competencia: Codigo da competencia (``cmbCompetencia``); vazio fica
+            com o padrao do form da origem.
+        origem: Codigo da origem (``cmbOrigem``).
+        tipo_acordao: Marca ``chkAcordao`` (inclui acordaos).
+        tipo_monocratica: Marca ``chkDecMon`` (inclui decisoes monocraticas).
+        magistrado_codigo: Codigo do magistrado (``hfCodMags``).
+        orgao_codigo: Codigo do orgao julgador (``hfCodOrgs``).
+        sleep_time: Pausa, em segundos, antes de cada pagina depois da
+            primeira.
     """
     page_seq = _init_session(
         request_fn=request_fn,

@@ -1,6 +1,4 @@
-"""
-Downloads raw results from the TJPA jurisprudence search.
-"""
+"""Downloads raw results from the TJPA jurisprudence search."""
 import json
 from typing import Any
 
@@ -111,8 +109,8 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     **kwargs: Any,
 ) -> list:
-    """
-    Downloads raw results from the TJPA jurisprudence search (multiple pages).
+    """Downloads raw results from the TJPA jurisprudence search (multiple pages).
+
     Returns a list of raw JSON responses.
 
     Args:

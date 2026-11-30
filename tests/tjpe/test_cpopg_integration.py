@@ -41,3 +41,19 @@ def test_cpopg_download_e_parse_em_duas_etapas() -> None:
     df = scraper.cpopg_parse(htmls, [_PUBLICO_CNJ])
     assert df.iloc[0]["processo"] == "0096302-25.2021.8.17.2001"
     assert "motivo_falha" not in df.columns
+
+
+# Execução fiscal arquivada com 16 movimentações (``PAGINATED_CNJ`` do script de captura).
+_PAGINADO_CNJ = "00450700820208172001"
+
+
+@pytest.mark.integration
+def test_cpopg_junta_as_paginas_do_paginador_das_movimentacoes() -> None:
+    """Mais de 15 movimentações: o detalhe traz 15 e o paginador, as demais, até a distribuição."""
+    df = jus.scraper("tjpe").cpopg(_PAGINADO_CNJ)
+    row = df.iloc[0]
+    assert row["motivo_falha"] is None
+    movimentacoes = row["movimentacoes"]
+    assert len(movimentacoes) > 15
+    # A movimentação mais antiga só vem na última página do paginador.
+    assert movimentacoes[-1]["descricao"] == "Distribuído por sorteio"

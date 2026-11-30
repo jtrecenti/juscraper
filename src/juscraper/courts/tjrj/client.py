@@ -5,6 +5,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -41,6 +42,15 @@ class TJRJScraper(HTTPScraper):
     }
 
     def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJRJ", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -49,7 +59,7 @@ class TJRJScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         ano_inicio: str | int | None = None,
         ano_fim: str | int | None = None,
         competencia: CompetenciaAceita | None = None,
@@ -121,7 +131,7 @@ class TJRJScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência (acórdãos + monocráticas) no TJRJ.

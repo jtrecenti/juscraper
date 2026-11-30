@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, ClassVar, cast
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -78,6 +79,9 @@ class STFScraper(HTTPScraper):
                 Playwright (extra ``juscraper[waf]``) e o renova a cada novo desafio.
             verbose: Nivel de log.
             sleep_time: Pausa em segundos entre paginas. Default ``1.0``.
+            **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
+                (``download_path`` e ``politica``); nome desconhecido levanta
+                ``TypeError``.
         """
         self._waf_token = waf_token
         super().__init__("STF", verbose=verbose, sleep_time=sleep_time, **kwargs)
@@ -120,7 +124,7 @@ class STFScraper(HTTPScraper):
     def listar_decisoes(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.

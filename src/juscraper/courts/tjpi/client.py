@@ -3,10 +3,11 @@
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, to_iso_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -33,6 +34,17 @@ class TJPIScraper(HTTPScraper):
         sleep_time: float = 1.0,
         **kwargs: Any,
     ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             "TJPI",
             verbose=verbose,
@@ -60,7 +72,7 @@ class TJPIScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo: str | None = None,
         relator: str | None = None,
         classe: str | None = None,
@@ -127,7 +139,7 @@ class TJPIScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo: str | None = None,
         relator: str | None = None,
         classe: str | None = None,
@@ -167,8 +179,8 @@ class TJPIScraper(HTTPScraper):
             relator=inp.relator or "",
             classe=inp.classe or "",
             orgao=inp.orgao or "",
-            data_min=to_iso_date(inp.data_julgamento_inicio) or "",
-            data_max=to_iso_date(inp.data_julgamento_fim) or "",
+            data_min=inp.data_julgamento_inicio or "",
+            data_max=inp.data_julgamento_fim or "",
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:

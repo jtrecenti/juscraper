@@ -1,12 +1,11 @@
-"""
-Scraper for the Tribunal de Justica de Pernambuco (TJPE).
-"""
+"""Scraper for the Tribunal de Justica de Pernambuco (TJPE)."""
 
 
 from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -38,7 +37,7 @@ class TJPEScraper(HTTPScraper):
         sleep_time: float = 1.0,
         download_path: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
-        max_renovacoes_falhas_seguidas: int | None = 2,
+        max_renovacoes_falhas_seguidas: int | np.integer | None = 2,
     ) -> None:
         """Configura o raspador.
 
@@ -115,6 +114,8 @@ class TJPEScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
+            **kwargs: Nenhum outro parâmetro é aceito: ``download_pecas=True``,
+                ``diretorio`` ou nome desconhecido levantam ``TypeError``.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
@@ -249,7 +250,7 @@ class TJPEScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         relator: str | None = None,
@@ -315,7 +316,7 @@ class TJPEScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         relator: str | None = None,

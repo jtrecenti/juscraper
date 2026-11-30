@@ -1,7 +1,7 @@
 """Filter-propagation contract for TJPI cjsg.
 
 After PR #94, ``TJPIScraper.cjsg`` wires ``data_julgamento_inicio``/``fim``
-through ``normalize_datas`` + ``to_iso_date`` + ``data_min``/``data_max``
+through ``apply_input_pipeline_search`` (ISO ``BACKEND_DATE_FORMAT``) to ``data_min``/``data_max``
 on the GET query-string. Generic aliases ``data_inicio``/``data_fim`` ride
 the same path with a ``DeprecationWarning``.
 """

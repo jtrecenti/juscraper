@@ -1,8 +1,8 @@
 """Filter-propagation contract for TJTO cjsg.
 
 The Solr backend uses ``tempo_julgados='pers'`` (custom interval) when
-``dat_jul_ini``/``dat_jul_fim`` are populated; ``to_br_date`` converts ISO
-``yyyy-mm-dd`` into ``dd/mm/yyyy``. The matchers here mirror that flow.
+``dat_jul_ini``/``dat_jul_fim`` are populated; the pipeline leaves them in
+``dd/mm/yyyy`` (the schema's ``BACKEND_DATE_FORMAT``), as the builder sends them.
 """
 import pandas as pd
 import pytest
@@ -36,8 +36,8 @@ def test_cjsg_all_filters_land_in_body(mocker):
         tip_criterio_inst="2",
         tip_criterio_data="ASC",
         numero_processo="0000000-00.0000.0.00.0000",
-        dat_jul_ini="2024-01-01",
-        dat_jul_fim="2024-03-31",
+        dat_jul_ini="01/01/2024",
+        dat_jul_fim="31/03/2024",
         soementa=True,
     ))
 
@@ -117,7 +117,7 @@ def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
         "dano moral", start=0, tip_criterio_inst="2",
-        dat_jul_ini="2024-01-01", dat_jul_fim="2024-03-31",
+        dat_jul_ini="01/01/2024", dat_jul_fim="31/03/2024",
     ))
 
     with pytest.warns(DeprecationWarning) as warning_list:

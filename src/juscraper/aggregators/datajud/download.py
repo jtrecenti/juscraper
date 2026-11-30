@@ -1,6 +1,4 @@
-"""
-Functions for downloading specific data from the Datajud API.
-"""
+"""Functions for downloading specific data from the Datajud API."""
 import logging
 from typing import Any
 

@@ -23,10 +23,10 @@ from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load
 def test_cjsg_all_filters_land_in_json_body(mocker):
     """Every public filter must reach the POST JSON payload via ``build_cjsg_payload``.
 
-    ``data_julgamento_inicio``/``fim`` arrive in ISO at the public method but
-    ``TJRNScraper`` rewrites them as ``DD-MM-YYYY`` (with dashes) before
-    passing to ``cjsg_download_manager`` — the backend silently drops any
-    other format. See ``_to_tjrn_date`` in ``courts/tjrn/client.py``.
+    ``data_julgamento_inicio``/``fim`` arrive in ISO at the public method and
+    ``apply_input_pipeline_search`` rewrites them as ``DD-MM-YYYY`` (with
+    dashes), the ``BACKEND_DATE_FORMAT`` of ``InputCJSGTJRN`` — the backend
+    silently drops any other format.
 
     Note: ``TJRNScraper.cjsg`` exposes only ``data_julgamento_inicio``/``fim``;
     ``data_publicacao_*`` is not in the public signature, so the publication
@@ -192,7 +192,7 @@ def test_cjsg_id_classe_judicial_alias_emits_deprecation_warning(mocker):
 def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
     """``data_inicio``/``data_fim`` generic aliases map to
     ``data_julgamento_inicio``/``data_julgamento_fim`` via ``normalize_datas``,
-    are rewritten as ``DD-MM-YYYY`` by ``_to_tjrn_date`` (TJRN's backend
+    are rewritten as ``DD-MM-YYYY`` by the pipeline (TJRN's backend
     silently ignores other formats) and reach the BFF payload as
     ``dt_inicio``/``dt_fim``.
     """
@@ -574,16 +574,13 @@ def test_cjsg_download_data_inicio_alias_maps_to_data_julgamento(mocker):
 
 @responses.activate
 def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
-    """Datas em ``DD/MM/YYYY`` chegam coercidas em ISO ao pipeline.
+    """Datas em ``DD/MM/YYYY`` chegam ao backend em ``DD-MM-YYYY`` (com tracos).
 
     Cobre o caminho end-to-end de ``apply_input_pipeline_search`` lendo
-    ``BACKEND_DATE_FORMAT='%Y-%m-%d'`` declarado em :class:`InputCJSGTJRN`
-    e convertendo via ``coerce_brazilian_date``. Apos a coercao, o
-    ``_to_tjrn_date`` ainda reformata o ISO para ``DD-MM-YYYY`` (com tracos)
-    porque o backend Elasticsearch so aceita esse formato. O matcher fixa
-    o resultado final no body — se a coercao do schema nao acontecer, o
-    pipeline tenta passar ``01/01/2024`` para o ``_to_tjrn_date`` e o
-    backend recebe um valor invalido (refs #182, #173, #167)."""
+    ``BACKEND_DATE_FORMAT='%d-%m-%Y'`` declarado em :class:`InputCJSGTJRN`,
+    o unico formato que o backend Elasticsearch aceita. O matcher fixa o
+    resultado final no body — sem a coercao do schema, o backend recebe
+    ``01/01/2024``, que ignora (refs #182, #173, #167)."""
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,

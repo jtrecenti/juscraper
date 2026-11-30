@@ -2,7 +2,7 @@
 
 import pytest
 
-from juscraper.courts.tjrn.client import TJRNScraper, _to_tjrn_date
+from juscraper.courts.tjrn.client import TJRNScraper
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 from tests._cjsg_integracao import CJSGComum
 
@@ -91,8 +91,8 @@ class TestCJSGTJRN(CJSGComum):
         """
         payload = build_cjsg_payload(
             "",
-            dt_inicio=_to_tjrn_date("2026-11-01"),
-            dt_fim=_to_tjrn_date("2026-11-20"),
+            dt_inicio="01-11-2026",
+            dt_fim="20-11-2026",
             **filtros,
         )
         resp = scraper.session.post(BASE_URL, json=payload, timeout=60)

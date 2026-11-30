@@ -1,6 +1,4 @@
-"""
-Parse raw results from the TJPA jurisprudence search.
-"""
+"""Parse raw results from the TJPA jurisprudence search."""
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns
@@ -38,8 +36,8 @@ def _ementa(item: dict) -> str | None:
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """
-    Extracts relevant data from the raw TJPA API responses.
+    """Extracts relevant data from the raw TJPA API responses.
+
     Returns a DataFrame with the decisions.
 
     Args:

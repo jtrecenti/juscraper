@@ -29,6 +29,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from typing import Any, ClassVar, TypeAlias, TypeVar
 
+import numpy as np
 import requests
 
 from juscraper import __version__
@@ -164,7 +165,7 @@ class RequestPolicy:
     """
 
     timeout: float | tuple[float, float] | None = None
-    max_retries: int = 3
+    max_retries: int | np.integer = 3
     base_backoff: float = 2.0
     max_backoff: float = 300.0
     max_retry_after: float = 300.0
@@ -282,6 +283,19 @@ class HTTPScraper(BaseScraper):
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         **kwargs: Any,
     ) -> None:
+        """Cria a sessão HTTP e resolve os perfis de requisição.
+
+        Args:
+            tribunal_name: Sigla do tribunal; vazio usa o nome da classe.
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, entre requisições sucessivas.
+            politica: Ajustes por campo dos perfis de ``perfis_http``, como
+                ``{"cjsg": {"timeout": 60}}``.
+            **kwargs: Não aceita outros nomes; qualquer um levanta ``TypeError``,
+                que orienta a usar ``politica`` quando o nome é de tentativa ou prazo.
+        """
         de_politica = self.perfis_http and _POLICY_FIELDS.intersection(kwargs)
         recusar_argumentos_desconhecidos(
             type(self), kwargs, " Tentativas e prazos são ajustados por perfil, com politica=." if de_politica else "",
@@ -338,7 +352,12 @@ class HTTPScraper(BaseScraper):
         return perfis
 
     def _resolve_policy(
-        self, perfil: str | None, max_retries: int | None, base_backoff: float | None, *, expect_json: bool | None,
+        self,
+        perfil: str | None,
+        max_retries: int | np.integer | None,
+        base_backoff: float | None,
+        *,
+        expect_json: bool | None,
     ) -> RequestPolicy:
         """Política efetiva da chamada: perfil (ou default) com os kwargs explícitos por cima."""
         if perfil is None:
@@ -406,7 +425,7 @@ class HTTPScraper(BaseScraper):
         *,
         session: requests.Session | None = None,
         perfil: str | None = None,
-        max_retries: int | None = None,
+        max_retries: int | np.integer | None = None,
         base_backoff: float | None = None,
         expect_json: bool | None = None,
         on_response: Callable[[requests.Response], None] | None = None,

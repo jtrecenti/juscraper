@@ -1,5 +1,4 @@
-"""
-Downloads raw results from the TJPE jurisprudence search.
+"""Downloads raw results from the TJPE jurisprudence search.
 
 The TJPE website is a stateful JSF/RichFaces application.  The search flow is:
 
@@ -354,13 +353,24 @@ def cjsg_download(
     tipo_decisao: str = "acordaos",
     sleep_time: float = 1.0,
 ) -> list[str]:
-    """
-    Download raw HTML pages from the TJPE jurisprudence search.
+    """Download raw HTML pages from the TJPE jurisprudence search.
 
     Args:
+        pesquisa: Termo de busca livre.
+        paginas: Paginas 1-based; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPEScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        data_julgamento_inicio: Data inicial de julgamento, ja no formato
+            do formulario.
+        data_julgamento_fim: Data final de julgamento, ja no formato do
+            formulario.
+        relator: Nome do relator, igual ao valor do dropdown do formulario.
+        classe: Codigo CNJ da classe.
+        assunto: Codigo CNJ do assunto.
+        meio_tramitacao: Filtro de meio de tramitacao (ex.: ``"ELETRONICO"``).
+        tipo_decisao: ``"acordaos"``, ``"monocraticas"`` ou ``"todos"``; ver
+            :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`.
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira; o client passa ``self.sleep_time``.
 

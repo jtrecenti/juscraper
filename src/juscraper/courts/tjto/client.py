@@ -1,10 +1,9 @@
-"""
-Scraper for the Tribunal de Justica do Tocantins (TJTO).
-"""
+"""Scraper for the Tribunal de Justica do Tocantins (TJTO)."""
 from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -35,6 +34,17 @@ class TJTOScraper(HTTPScraper):
         sleep_time: float = 1.0,
         **kwargs: Any,
     ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             "TJTO",
             verbose=verbose,
@@ -117,7 +127,7 @@ class TJTOScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
@@ -164,7 +174,7 @@ class TJTOScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
@@ -247,7 +257,7 @@ class TJTOScraper(HTTPScraper):
     def cjpg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
@@ -294,7 +304,7 @@ class TJTOScraper(HTTPScraper):
     def cjpg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,

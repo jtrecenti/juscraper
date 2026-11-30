@@ -54,6 +54,13 @@ class RetryExhaustedError(_RecriaSemInit):
     """Levantada quando ``_request_with_retry`` esgota o número de tentativas."""
 
     def __init__(self, status_code: int | None, attempts: int) -> None:
+        """Guarda o último status e o número de tentativas.
+
+        Args:
+            status_code: Status HTTP da última tentativa; ``None`` quando ela
+                falhou sem resposta.
+            attempts: Número de tentativas feitas.
+        """
         self.status_code = status_code
         self.attempts = attempts
         super().__init__(
@@ -98,6 +105,15 @@ class PaginaInesperadaError(_RecriaSemInit, HTTPSemanticError, ValueError, Runti
         pagina: int | None = None,
         url: str | None = None,
     ) -> None:
+        """Guarda o contexto da conferência que falhou.
+
+        Args:
+            mensagem: Texto do erro.
+            tribunal: Sigla do tribunal ou nome do agregador.
+            etapa: Onde a conferência falhou.
+            pagina: Página da busca, quando a etapa é paginada.
+            url: Endereço da resposta, quando conhecido.
+        """
         self.tribunal = tribunal
         self.etapa = etapa
         self.pagina = pagina
@@ -147,6 +163,15 @@ class BotChallengeBlockedError(_RecriaSemInit):
         bot_manager: str = "Akamai",
         mensagem: str | None = None,
     ) -> None:
+        """Guarda o contexto do bloqueio e monta a mensagem.
+
+        Args:
+            tribunal: Sigla do tribunal ou nome do agregador.
+            url: Endereço bloqueado.
+            reference: Referência que o bot manager informa no corpo, quando há.
+            bot_manager: Nome do bloqueador na mensagem. Default ``"Akamai"``.
+            mensagem: Texto que substitui a mensagem padrão do HTTP 403.
+        """
         self.tribunal = tribunal
         self.url = url
         self.reference = reference
@@ -191,6 +216,14 @@ class WafChallengeError(BotChallengeBlockedError):
     """
 
     def __init__(self, tribunal: str, url: str, motivo: str | None = None) -> None:
+        """Monta a mensagem do desafio repetido ou do cookie não obtido.
+
+        Args:
+            tribunal: Sigla do tribunal.
+            url: Endereço desafiado.
+            motivo: Por que o cookie ``aws-waf-token`` não foi obtido; ``None``
+                quando o WAF desafiou de novo logo depois da renovação.
+        """
         if motivo is None:
             mensagem = (
                 f"O WAF do {tribunal} desafiou de novo logo apos a renovacao do cookie "
@@ -238,6 +271,13 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     def __init__(
         self, mensagem: str, *, resultado: pd.DataFrame, falhas: list[tuple[str | None, str | None, Exception]]
     ) -> None:
+        """Guarda o resultado parcial e as falhas.
+
+        Args:
+            mensagem: Texto do erro, com o que faltou coletar.
+            resultado: DataFrame do que foi coletado antes da falha.
+            falhas: Lista de ``(inicio, fim, excecao)`` das partes que falharam.
+        """
         super().__init__(mensagem)
         self.resultado = resultado
         self.falhas = falhas
@@ -268,6 +308,15 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
         content_type: str | None = None,
         snippet: str | None = None,
     ) -> None:
+        """Guarda o contexto da requisição e monta a mensagem.
+
+        Args:
+            url: Endereço da requisição.
+            status_code: Status HTTP da resposta.
+            attempts: Número de tentativas feitas.
+            content_type: Cabeçalho ``Content-Type`` da resposta.
+            snippet: Início do corpo da resposta, para a mensagem.
+        """
         self.url = url
         self.status_code = status_code
         self.attempts = attempts

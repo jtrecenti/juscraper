@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -626,7 +627,7 @@ class TRF3Scraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência no portal do TRF3 (``web.trf3.jus.br/jurisprudencia``).
@@ -776,7 +777,7 @@ class TRF3Scraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> list[str]:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.

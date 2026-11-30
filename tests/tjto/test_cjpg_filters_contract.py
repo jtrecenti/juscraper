@@ -37,8 +37,8 @@ def test_cjpg_all_filters_land_in_body(mocker):
         tip_criterio_inst="1",
         tip_criterio_data="ASC",
         numero_processo="0000000-00.0000.0.00.0000",
-        dat_jul_ini="2024-01-01",
-        dat_jul_fim="2024-03-31",
+        dat_jul_ini="01/01/2024",
+        dat_jul_fim="31/03/2024",
         soementa=True,
     ))
 
@@ -100,7 +100,7 @@ def test_cjpg_data_inicio_alias_maps_to_data_julgamento(mocker):
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
         '"dano moral"', start=0, tip_criterio_inst="1",
-        dat_jul_ini="2024-01-01", dat_jul_fim="2024-03-31",
+        dat_jul_ini="01/01/2024", dat_jul_fim="31/03/2024",
     ))
 
     with pytest.warns(DeprecationWarning) as warning_list:

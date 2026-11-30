@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -52,6 +53,15 @@ class TJGOScraper(HTTPScraper):
     }
 
     def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJGO", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -60,7 +70,7 @@ class TJGOScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         id_instancia: IdInstancia = 0,
         id_area: Literal[0, 1, 2, "0", "1", "2"] = 0,
         id_serventia_subtipo: IdServentiaSubtipoAceito = 0,
@@ -125,7 +135,7 @@ class TJGOScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         id_instancia: IdInstancia = 0,
         id_area: Literal[0, 1, 2, "0", "1", "2"] = 0,
         id_serventia_subtipo: IdServentiaSubtipoAceito = 0,

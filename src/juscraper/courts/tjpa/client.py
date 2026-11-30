@@ -1,15 +1,14 @@
-"""
-Scraper for the Tribunal de Justica do Estado do Para (TJPA).
-"""
+"""Scraper for the Tribunal de Justica do Estado do Para (TJPA)."""
 from collections.abc import Mapping
 from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
 from juscraper.utils.deprecacao import resolve_buscar_em
-from juscraper.utils.params import apply_input_pipeline_search, to_iso_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import QUERY_SCOPE, cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -33,6 +32,15 @@ class TJPAScraper(HTTPScraper):
     }
 
     def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJPA", sleep_time=sleep_time, politica=politica)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
@@ -54,7 +62,7 @@ class TJPAScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: str | None = None,
         orgao_julgador_colegiado: str | None = None,
         classe: str | None = None,
@@ -108,10 +116,10 @@ class TJPAScraper(HTTPScraper):
             assunto=inp.assunto,
             origem=inp.origem,
             tipo=inp.tipo,
-            data_julgamento_inicio=to_iso_date(inp.data_julgamento_inicio),
-            data_julgamento_fim=to_iso_date(inp.data_julgamento_fim),
-            data_publicacao_inicio=to_iso_date(inp.data_publicacao_inicio),
-            data_publicacao_fim=to_iso_date(inp.data_publicacao_fim),
+            data_julgamento_inicio=inp.data_julgamento_inicio,
+            data_julgamento_fim=inp.data_julgamento_fim,
+            data_publicacao_inicio=inp.data_publicacao_inicio,
+            data_publicacao_fim=inp.data_publicacao_fim,
             sort_by=inp.sort_by,
             sort_order=inp.sort_order,
             query_type=inp.query_type,
@@ -132,7 +140,7 @@ class TJPAScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: str | None = None,
         orgao_julgador_colegiado: str | None = None,
         classe: str | None = None,

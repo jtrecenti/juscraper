@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Literal, overload
 
+import numpy as np
 import pandas as pd
 
 from ...core.avisos import avisar
@@ -111,7 +112,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def cjpg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[True],
         **kwargs: Any,
@@ -121,7 +122,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def cjpg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[False],
         **kwargs: Any,
@@ -131,7 +132,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def cjpg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: bool,
         **kwargs: Any,
@@ -141,14 +142,14 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def cjpg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame: ...
 
     def cjpg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
@@ -270,7 +271,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def _cjpg_count_only(
         self,
         pesquisa: str,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         **kwargs: Any,
     ) -> int:
         """Probe leve para ``cjpg(count_only=True)`` — refs #92.
@@ -339,7 +340,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def cjpg_download(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         diretorio: str | None = None,
         **kwargs: Any,
     ) -> str:

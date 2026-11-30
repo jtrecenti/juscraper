@@ -26,6 +26,7 @@ from juscraper.courts._trf.download import (
     conferir,
     paginacao_da_tabela,
 )
+from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from tests._helpers import load_sample_bytes
 
 FAMILIA = ("trf1", "trf5", "tjpe")
@@ -41,6 +42,14 @@ class _TRF1JSF(TRFConsultaScraper):
 class _TRF5(TRFConsultaScraper):
     BASE_URL = "https://pje1g.trf5.jus.br/pjeconsulta/"
     TRIBUNAL_NAME = "TRF5"
+
+
+# O raspador de cada tribunal da família, com o host dos samples.
+RASPADORES: dict[str, type[TRFConsultaScraper]] = {
+    "trf1": _TRF1JSF,
+    "trf5": _TRF5,
+    "tjpe": TJPEConsultaPublicaScraper,
+}
 
 
 def _detalhe(tribunal: str, nome: str) -> str:
@@ -63,14 +72,13 @@ def test_paginas_de_cada_etapa_sao_reconhecidas(tribunal: str) -> None:
     assert DETALHE.reconhece(_detalhe(tribunal, "detail_normal.html"))
 
 
-# As páginas de erro com HTTP 200 capturadas em cada tribunal da família; o
-# TJPE não tem a página 2 (o processo do sample cabe numa página).
+# Os tribunais da família com as páginas de erro com HTTP 200 capturadas
+# (o TRF1 não as tem).
+COM_PAGINAS_DE_ERRO = ("trf5", "tjpe")
 PAGINAS_DE_ERRO = [
-    ("trf5", "search_sessao_expirada.html"),
-    ("trf5", "movs_page_sessao_expirada.html"),
-    ("trf5", "detail_acesso_negado.html"),
-    ("tjpe", "search_sessao_expirada.html"),
-    ("tjpe", "detail_acesso_negado.html"),
+    (tribunal, pagina)
+    for tribunal in COM_PAGINAS_DE_ERRO
+    for pagina in ("search_sessao_expirada.html", "movs_page_sessao_expirada.html", "detail_acesso_negado.html")
 ]
 
 
@@ -84,9 +92,12 @@ def test_paginas_de_erro_com_http_200_nao_passam_por_nenhuma_etapa(tribunal: str
 @pytest.mark.parametrize(
     ("tribunal", "pagina", "esperada"),
     [
-        ("trf5", "search_sessao_expirada.html", BUSCA),
-        ("trf5", "movs_page_sessao_expirada.html", MOVIMENTACOES.pagina),
-        ("tjpe", "search_sessao_expirada.html", BUSCA),
+        (tribunal, pagina, esperada)
+        for tribunal in COM_PAGINAS_DE_ERRO
+        for pagina, esperada in (
+            ("search_sessao_expirada.html", BUSCA),
+            ("movs_page_sessao_expirada.html", MOVIMENTACOES.pagina),
+        )
     ],
 )
 def test_redirecionamento_ao_login_e_sessao_expirada(tribunal: str, pagina: str, esperada) -> None:
@@ -98,7 +109,7 @@ def test_redirecionamento_ao_login_e_sessao_expirada(tribunal: str, pagina: str,
     assert exc_info.value.pagina == 2
 
 
-@pytest.mark.parametrize("tribunal", ["trf5", "tjpe"])
+@pytest.mark.parametrize("tribunal", COM_PAGINAS_DE_ERRO)
 def test_acesso_negado_nao_e_sessao_expirada(tribunal: str) -> None:
     """O "Acesso negado!" do detalhe (token ``ca`` vencido) é página inesperada, sem renovação da sessão."""
     sigla = tribunal.upper()
@@ -136,6 +147,8 @@ def test_ca_da_busca_linha_sem_o_link_do_detalhe_levanta() -> None:
         ("trf5", "detail_paginated.html", MOVIMENTACOES, 2, 24),
         ("trf5", "detail_normal.html", MOVIMENTACOES, 1, 15),
         ("trf5", "detail_normal.html", DOCUMENTOS, 1, 1),
+        ("tjpe", "detail_paginated.html", MOVIMENTACOES, 2, 16),
+        ("tjpe", "detail_paginated.html", DOCUMENTOS, 1, 4),
         ("tjpe", "detail_normal.html", MOVIMENTACOES, 1, 7),
         ("tjpe", "detail_normal.html", DOCUMENTOS, 1, 2),
     ],
@@ -163,7 +176,13 @@ def test_paginacao_sem_paginador_com_mais_de_uma_pagina_levanta() -> None:
 
 @pytest.mark.parametrize(
     ("tribunal", "tabela", "n_pags"),
-    [("_trf", MOVIMENTACOES, 11), ("_trf", DOCUMENTOS, 2), ("trf1", MOVIMENTACOES, 4), ("trf5", MOVIMENTACOES, 2)],
+    [
+        ("_trf", MOVIMENTACOES, 11),
+        ("_trf", DOCUMENTOS, 2),
+        ("trf1", MOVIMENTACOES, 4),
+        ("trf5", MOVIMENTACOES, 2),
+        ("tjpe", MOVIMENTACOES, 2),
+    ],
 )
 def test_paginacao_com_a_pagina_1_incompleta_levanta(tribunal, tabela, n_pags) -> None:
     """A página 1 de uma tabela de várias páginas sem as 15 linhas da conta: o tamanho de página mudou.
@@ -223,14 +242,15 @@ def test_pagina_que_repete_a_anterior_levanta() -> None:
         com_paginas_extras(scraper, _detalhe("trf1", "detail_paginated.html"), MOVIMENTACOES, "ca")
 
 
+@pytest.mark.parametrize("tribunal", FAMILIA)
 @responses.activate
-def test_pagina_sem_linhas_dentro_do_total_levanta() -> None:
-    """A página 2 com a tabela vazia, dentro do total de 2 páginas, não vira detalhe menor."""
-    scraper = _TRF5(sleep_time=0)
-    pagina_2 = _fragmento("trf5", "movs_page_2.html")
+def test_pagina_sem_linhas_dentro_do_total_levanta(tribunal: str) -> None:
+    """A página 2 com a tabela vazia, dentro do total de páginas, não vira detalhe menor."""
+    scraper = RASPADORES[tribunal](sleep_time=0)
+    pagina_2 = _fragmento(tribunal, "movs_page_2.html")
     inicio = pagina_2.index("<tr", pagina_2.index(":processoEvento:tb"))
     vazia = pagina_2[:inicio] + pagina_2[pagina_2.index("</tbody>", inicio) :]
     responses.add(responses.POST, scraper.BASE_URL + DETAIL_PATH, body=vazia.encode(), content_type="text/xml")
 
     with pytest.raises(PaginaInesperadaError, match="página 2 da busca veio sem movimentações"):
-        com_paginas_extras(scraper, _detalhe("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
+        com_paginas_extras(scraper, _detalhe(tribunal, "detail_paginated.html"), MOVIMENTACOES, "ca")

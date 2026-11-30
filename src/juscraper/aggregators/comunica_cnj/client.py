@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -87,6 +88,16 @@ class ComunicaCNJScraper(HTTPScraper):
         *,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 0,5.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"listagem": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("ComunicaCNJ", verbose=verbose, sleep_time=sleep_time, politica=politica)
         logger.info("ComunicaCNJScraper initialized.")
 
@@ -98,7 +109,7 @@ class ComunicaCNJScraper(HTTPScraper):
     def listar_comunicacoes(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista comunicações processuais publicadas pelos tribunais via PJe.
