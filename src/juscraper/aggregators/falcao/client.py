@@ -69,7 +69,6 @@ from .schemas import COLECOES, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
-_FORMATO_BACKEND = InputListarDecisoesFalcao.BACKEND_DATE_FORMAT
 
 # Teto imposto pelo backend Elasticsearch: ``page*size`` acima de 10000 e
 # rejeitado, e ``quantidadeTotal`` tambem para em 10000, entao o total
@@ -753,7 +752,7 @@ class FalcaoScraper(HTTPScraper):
         aliases = {nome: kwargs.pop(nome) for nome in ("query", "termo") if nome in kwargs}
         if aliases:
             pesquisa = normalize_pesquisa(pesquisa, **aliases)
-        converter_intervalo_usuario(kwargs, "data_juntada", _FORMATO_BACKEND)
+        converter_intervalo_usuario(kwargs, "data_juntada", InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
         try:
             # ``model_validate`` porque ``pesquisa`` chega como ``str | None``:
             # quem recusa ``None`` (sem termo nem alias) e o proprio schema.

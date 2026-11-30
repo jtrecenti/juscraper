@@ -12,7 +12,7 @@ import requests
 from juscraper.core.avisos import avisar
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.deprecacao import resolve_deprecated_alias, resolve_deprecated_value
-from juscraper.utils.params import apply_input_pipeline_search, to_br_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
@@ -104,8 +104,8 @@ class TJGOScraper(HTTPScraper):
             id_instancia=str(inp.id_instancia),
             id_area=str(inp.id_area),
             id_serventia_subtipo=str(inp.id_serventia_subtipo),
-            data_publicacao_inicio=to_br_date(inp.data_publicacao_inicio) or "",
-            data_publicacao_fim=to_br_date(inp.data_publicacao_fim) or "",
+            data_publicacao_inicio=inp.data_publicacao_inicio or "",
+            data_publicacao_fim=inp.data_publicacao_fim or "",
             numero_processo=inp.numero_processo or "",
             qtde_itens_pagina=inp.tamanho_pagina,
             sleep_time=self.sleep_time,

@@ -644,7 +644,7 @@ class TestIterDateWindows:
             next(iter_date_windows("01/01/2013", "31/12/2014", **limite))
 
     def test_invalid_format_raises(self):
-        with pytest.raises(ValueError, match="data_inicio inválida"):
+        with pytest.raises(ValueError, match="'data_inicio' inválida"):
             list(iter_date_windows("2024-01-01", "31/12/2024"))
 
     def test_inicio_after_fim_raises(self):

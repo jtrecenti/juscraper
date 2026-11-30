@@ -12,11 +12,15 @@ from __future__ import annotations
 import ast
 from collections import defaultdict
 
-from juscraper.core.parse_utils import FORMATO_DATA_BR
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
+from tests._ast_do_pacote import (
+    CONVERSORES_DA_DATA_DO_USUARIO,
+    arvores_do_pacote,
+    e_formato_br,
+    nome_chamado,
+    nos_com_escopo,
+)
 
 _AREAS = ("courts/", "aggregators/")
-_CONVERSORES = frozenset({"coerce_brazilian_date", "to_br_date", "to_iso_date"})
 _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
 
 # (arquivo, escopo) que podem escrever ``DD/MM/AAAA`` sem os helpers.
@@ -24,12 +28,6 @@ PERMITIDOS = {
     # Data do portal (ISO na resposta) escrita na tabela; não é entrada do usuário.
     ("courts/trf3/parse.py", "_data_iso_para_br"),
 }
-
-
-def _e_formato_br(no: ast.AST) -> bool:
-    if isinstance(no, ast.Constant) and isinstance(no.value, str):
-        return no.value == FORMATO_DATA_BR
-    return isinstance(no, ast.Name) and no.id == "FORMATO_DATA_BR"
 
 
 def _e_formato_do_backend(no: ast.AST) -> bool:
@@ -48,7 +46,7 @@ def _fatia(no: ast.AST) -> tuple[object, object] | None:
 def _escrita_a_mao(no: ast.AST) -> bool:
     """``x.strftime("%d/%m/%Y")`` ou ``f"{t[8:10]}/{t[5:7]}/..."`` (``AAAA-MM-DD`` reescrita por fatias)."""
     if nome_chamado(no) == "strftime" and isinstance(no, ast.Call) and no.args:
-        return _e_formato_br(no.args[0])
+        return e_formato_br(no.args[0])
     if isinstance(no, ast.JoinedStr):
         fatias = {_fatia(parte.value) for parte in no.values if isinstance(parte, ast.FormattedValue)}
         return {(8, 10), (5, 7)} <= fatias
@@ -82,7 +80,7 @@ def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
                 chamadas[(escopo, funcao.lineno)].add(nome)
         for (escopo, linha), nomes in chamadas.items():
             local = f"src/juscraper/{caminho}:{linha} em {escopo}"
-            if nomes & _CONVERSORES and nomes & _LEITORES_A_MAO:
+            if nomes & CONVERSORES_DA_DATA_DO_USUARIO and nomes & _LEITORES_A_MAO:
                 violacoes.append(f"{local}: lê à mão a data convertida; use ler_data_usuario")
             if "coerce_brazilian_date" in nomes and "validate_intervalo_datas" in nomes:
                 violacoes.append(f"{local}: converte e valida à mão; use converter_intervalo_usuario")
@@ -117,10 +115,6 @@ def _br_date(value):
     if hasattr(value, "strftime"):
         return value.strftime("%d/%m/%Y")
     return f"{text[8:10]}/{text[5:7]}/{text[0:4]}"
-''',
-    "utils/params.py": '''
-def validate_intervalo_datas(inicio, fim, formato):
-    datetime.strptime(inicio, formato)
 ''',
 }
 

@@ -245,6 +245,10 @@ _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
     "%Y-%m-%d",
     "%Y/%m/%d",
 )
+# Os mesmos formatos para a mensagem de data ilegível: ``"%d/%m/%Y"`` -> ``"DD/MM/AAAA"``.
+_FORMATOS_ACEITOS_TEXTO = ", ".join(
+    fmt.replace("%d", "DD").replace("%m", "MM").replace("%Y", "AAAA") for fmt in _ACCEPTED_DATE_FORMATS
+)
 
 
 def ler_data_usuario(value: object) -> date | None:
@@ -274,7 +278,8 @@ def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
 
     Entradas aceitas:
 
-    * ``None`` / ``""`` → devolvidos intactos (busca sem limite).
+    * ``None`` / ``""`` → devolvidos intactos. ``None`` é a busca sem limite;
+      ``""`` como limite de data é recusado por :func:`converter_intervalo_usuario`.
     * ``datetime.date`` / ``datetime.datetime`` → saem por ``strftime`` em ``backend_format``.
     * ``str`` num dos formatos de :data:`_ACCEPTED_DATE_FORMATS` (``DD/MM/AAAA``,
       ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``), com ou sem espaço nas
@@ -332,8 +337,8 @@ def validate_intervalo_datas(
 
     Args:
         data_inicio: Start date as a string (``DD/MM/YYYY`` by default) or
-            ``None``. Um limite informado sozinho tem o formato conferido; a
-            ordem e a janela só valem com os dois.
+            ``None``. O limite informado sozinho também tem o formato
+            conferido; a ordem e a janela só valem com os dois.
         data_fim: End date as a string or ``None``.
         max_dias: Maximum allowed interval in days (default: 366 to admit a
             full calendar year even across a leap day). ``None`` disables the
@@ -350,9 +355,9 @@ def validate_intervalo_datas(
             ``"O TJRS"``). Appears as ``"{origem} aceita no máximo N dias..."``.
 
     Raises:
-        ValueError: If a bound given (even alone) does not match ``formato``, if
-            ``data_inicio > data_fim``, or if the interval exceeds
-            ``max_dias``.
+        ValueError: Se um limite informado, mesmo sozinho, não casa com
+            ``formato``, se ``data_inicio > data_fim`` ou se o intervalo
+            passa de ``max_dias``.
     """
     dt_inicio = _ler_limite(data_inicio, formato, f"{rotulo}_inicio")
     dt_fim = _ler_limite(data_fim, formato, f"{rotulo}_fim")
@@ -388,17 +393,25 @@ def validate_intervalo_datas(
 def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> None:
     """Converte ``{rotulo}_inicio``/``_fim`` de ``datas`` para ``formato`` e confere cada limite informado.
 
-    O caminho único da data do usuário: :func:`coerce_brazilian_date` e
-    :func:`validate_intervalo_datas`, sem teto de janela. Muta ``datas``;
-    chave ausente continua ausente e o limite aberto não é completado.
+    O caminho único da data do usuário: lida por :func:`ler_data_usuario` e
+    conferida por :func:`validate_intervalo_datas`, sem teto de janela. Muta
+    ``datas``; chave ausente continua ausente e o limite aberto não é completado.
 
     Raises:
-        ValueError: Limite ilegível, mesmo sozinho, ou início depois do fim.
+        ValueError: Limite ilegível (``""`` também), mesmo sozinho, com os
+            formatos aceitos na mensagem, ou início depois do fim.
     """
     inicio, fim = f"{rotulo}_inicio", f"{rotulo}_fim"
     for chave in (inicio, fim):
-        if datas.get(chave) is not None:
-            datas[chave] = coerce_brazilian_date(datas[chave], formato)
+        valor = datas.get(chave)
+        if valor is None:
+            continue
+        lida = ler_data_usuario(valor)
+        if lida is None:
+            raise ValueError(
+                f"'{chave}' inválida: {valor!r}. Formato esperado: {_FORMATOS_ACEITOS_TEXTO} ou datetime.date."
+            )
+        datas[chave] = lida.strftime(formato)
     validate_intervalo_datas(datas.get(inicio), datas.get(fim), max_dias=None, formato=formato, rotulo=rotulo)
 
 
@@ -502,19 +515,8 @@ def iter_date_windows(
         yield (data_inicio, data_fim)
         return
 
-    try:
-        dt_inicio = datetime.strptime(data_inicio, formato)
-    except ValueError as exc:
-        raise ValueError(
-            f"data_inicio inválida: {data_inicio!r}. Formato esperado: {formato}."
-        ) from exc
-    try:
-        dt_fim = datetime.strptime(data_fim, formato)
-    except ValueError as exc:
-        raise ValueError(
-            f"data_fim inválida: {data_fim!r}. Formato esperado: {formato}."
-        ) from exc
-
+    dt_inicio = cast(datetime, _ler_limite(data_inicio, formato, "data_inicio"))
+    dt_fim = cast(datetime, _ler_limite(data_fim, formato, "data_fim"))
     if dt_inicio > dt_fim:
         raise ValueError(
             f"data_inicio ({data_inicio}) é posterior a data_fim ({data_fim})."
@@ -772,14 +774,14 @@ def apply_input_pipeline_search(
     5. :func:`pop_normalize_aliases` — strip from ``kwargs`` everything already
        consumed (search aliases, date aliases, canonical date keys), so the
        same value isn't propagated twice into the schema.
-    6. **Coerce date inputs** via :func:`converter_intervalo_usuario` (refs #173).
-       The dates of each pair the schema declares are coerced into the backend's format
-       (``BACKEND_DATE_FORMAT``) and each bound given is checked, before the
-       open-ended fill. Accepts ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
-       ``AAAA/MM/DD``, :class:`datetime.date` and :class:`datetime.datetime`.
-    7. :func:`validate_intervalo_datas` for julgamento *and* publicação, when the
-       schema declares the pair. Format and ``inicio <= fim`` are always
-       validated; the cap only with ``max_dias``/``max_anos``.
+    6. **Conversão das datas** por :func:`converter_intervalo_usuario` (refs #173),
+       em cada par que o schema declara: vão para o ``BACKEND_DATE_FORMAT`` e
+       cada limite informado é conferido antes de completar o limite aberto.
+       Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
+       :class:`datetime.date` e :class:`datetime.datetime`.
+    7. :func:`validate_intervalo_datas` de julgamento e de publicação, quando o
+       schema declara o par: formato e ``inicio <= fim`` sempre; o teto só com
+       ``max_dias``/``max_anos``.
     8. ``schema_cls(pesquisa, paginas, **datas, **canonical_filters, **kwargs)``
        — pydantic validation with ``extra="forbid"``.
     9. :func:`raise_on_extra_kwargs` translates ``extra_forbidden`` errors into
@@ -801,7 +803,7 @@ def apply_input_pipeline_search(
     rules, instead of forwarding it to the schema via ``**canonical_filters``.
 
     The date format used by :func:`validate_intervalo_datas` (and by
-    :func:`coerce_brazilian_date`) is read from the schema's
+    :func:`converter_intervalo_usuario`) is read from the schema's
     ``BACKEND_DATE_FORMAT`` :class:`ClassVar`, defaulting to ``"%d/%m/%Y"``
     (eSAJ). Tribunals whose backend speaks ISO declare
     ``BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"`` in their schema. This

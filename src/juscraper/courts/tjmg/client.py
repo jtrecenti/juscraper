@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.deprecacao import resolve_deprecated_alias
-from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, to_br_date
+from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 
 from .cposg_download import PERFIL_CPOSG
 from .cposg_download import cposg_download as _cposg_download
@@ -129,10 +129,10 @@ class TJMGScraper(HTTPScraper):
             paginas=inp.paginas_normalizadas,
             pesquisar_por=inp.pesquisar_por,
             order_by=str(inp.order_by),
-            data_julgamento_inicial=to_br_date(inp.data_julgamento_inicio) or "",
-            data_julgamento_final=to_br_date(inp.data_julgamento_fim) or "",
-            data_publicacao_inicial=to_br_date(inp.data_publicacao_inicio) or "",
-            data_publicacao_final=to_br_date(inp.data_publicacao_fim) or "",
+            data_julgamento_inicial=inp.data_julgamento_inicio or "",
+            data_julgamento_final=inp.data_julgamento_fim or "",
+            data_publicacao_inicial=inp.data_publicacao_inicio or "",
+            data_publicacao_final=inp.data_publicacao_fim or "",
             linhas_por_pagina=inp.tamanho_pagina,
             sleep_time=self.sleep_time,
             request_fn=self._request_with_retry,
