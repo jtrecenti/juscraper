@@ -49,7 +49,13 @@ import requests
 from bs4 import BeautifulSoup
 
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
-from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
+from ...utils.pagination import (
+    ConferenciaDePaginas,
+    PaginaEsperada,
+    exigir_pagina,
+    exigir_pagina_cheia,
+    resolve_total_pages,
+)
 
 if TYPE_CHECKING:
     from .base import TRFConsultaScraper
@@ -722,22 +728,29 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
     movimentações e sem ele. Sem conferir, a tabela sairia só com as 15
     linhas da página 1, sem erro. A página 1, a do detalhe, já sai conferida.
 
+    Com mais de uma página, a página 1 tem de vir com as
+    ``LINHAS_POR_PAGINA`` linhas da conta (:func:`~juscraper.utils.pagination.exigir_pagina_cheia`):
+    o slider só pega o tamanho novo quando o total dele muda, e com 41 a 45
+    linhas dá 3 páginas tanto de 15 quanto de 20.
+
     Raises:
         PaginaInesperadaError: O painel não traz a contagem; a página 1 tem
-            mais linhas que ela, ou nenhuma linha com contagem positiva; ou o
+            mais linhas que ela, ou nenhuma linha com contagem positiva; o
             slider falta, ou aponta outro total, quando a contagem dá mais
-            de uma página.
+            de uma página; ou a página 1 de uma tabela de várias páginas não
+            traz ``LINHAS_POR_PAGINA`` linhas.
     """
     regiao = _regiao(detail_html, tabela.painel, tabela.fim)
     if regiao is None:
         return None
     linhas = linhas_da_tabela(detail_html, tabela)
+    n_linhas = None if linhas is None else len(linhas)
     n_resultados = _contagem_do_painel(regiao)
     n_pags = resolve_total_pages(
         n_resultados,
         resultados_por_pagina=LINHAS_POR_PAGINA,
         tribunal=tribunal,
-        n_linhas=None if linhas is None else len(linhas),
+        n_linhas=n_linhas,
     )
     paginador = _paginador(regiao, detail_html, tribunal)
     if (paginador.max_pages if paginador else 1) != n_pags:
@@ -748,8 +761,9 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
             tribunal=tribunal,
             etapa="contagem",
         )
+    exigir_pagina_cheia(n_pags, n_linhas, resultados_por_pagina=LINHAS_POR_PAGINA, tribunal=tribunal)
     conferencia = ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_resultados, itens=tabela.itens)
-    conferencia.conferir(1, None if linhas is None else len(linhas), chaves=linhas or ())
+    conferencia.conferir(1, n_linhas, chaves=linhas or ())
     return Paginacao(n_pags, paginador, conferencia)
 
 
