@@ -58,6 +58,7 @@ class TestResolveDeprecatedAlias:
         assert "magistrado" not in kwargs
         assert len(w) == 1
         assert issubclass(w[0].category, DeprecationWarning)
+        assert str(w[0].message) == "O parâmetro 'magistrado' está deprecado. Use 'relator' em vez disso."
 
     def test_collision_raises(self):
         kwargs = {"magistrado": "Fulano"}
@@ -116,6 +117,10 @@ class TestResolveDeprecatedValue:
         assert resultado == 151
         assert len(avisos) == 1
         assert str(avisos[0].message) == f"x={valor!r} esta deprecado; use x=151."
+
+    def test_aviso_do_valor_deprecado_aponta_para_quem_chamou(self):
+        with pytest.warns(DeprecationWarning, match="esta deprecado") as avisos:
+            resolve_deprecated_value(2, _SUBSTITUTOS, _MENSAGEM)
         assert avisos[0].filename == __file__
 
 
@@ -144,6 +149,10 @@ class TestPosicionaisDeprecados:
             resultado = cast(Any, _Busca()).cjsg("dano", 1, True, "asc", extra=2)  # noqa: FBT003 - posição deprecada
         assert resultado == _Busca().cjsg("dano", 1, exato=True, ordem="asc", extra=2)
         assert "Passe por nome" in str(w[0].message)
+
+    def test_aviso_da_posicao_deprecada_aponta_para_quem_chamou(self):
+        with pytest.warns(DeprecationWarning, match="por posição") as w:
+            cast(Any, _Busca()).cjsg("dano", 1, True)  # noqa: FBT003 - posição deprecada
         assert w[0].filename == __file__
 
     def test_posicionais_demais(self):
