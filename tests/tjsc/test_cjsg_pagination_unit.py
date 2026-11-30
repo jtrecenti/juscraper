@@ -31,7 +31,8 @@ def test_contagem_no_results_returns_one():
 
 def test_contagem_pagina_alem_do_total_traz_o_total_da_busca():
     """A página 2 (AJAX) de uma busca de uma página só traz "9 documentos encontrados" (27/11/2026)."""
-    assert _contagem(_sample("pagina_alem_do_total.html")) == Contagem(n_pags=1, n_resultados=9)
+    esperada = Contagem(n_pags=1, n_resultados=9, resultados_por_pagina=10)
+    assert _contagem(_sample("pagina_alem_do_total.html")) == esperada
 
 
 def test_contagem_resilient_to_h2_class_change():

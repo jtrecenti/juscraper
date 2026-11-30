@@ -264,7 +264,11 @@ def _paginacao(primeira: dict[str, Any], recurso: str, url: str) -> tuple[int, C
         tribunal=TRIBUNAL,
     )
     conferencia = ConferenciaDePaginas(
-        TRIBUNAL, n_pags=contagem.n_pags, n_resultados=contagem.n_resultados, itens=recurso
+        TRIBUNAL,
+        n_pags=contagem.n_pags,
+        n_resultados=contagem.n_resultados,
+        itens=recurso,
+        resultados_por_pagina=contagem.resultados_por_pagina,
     )
     _conferir(conferencia, 1, primeira, url)
     return contagem.n_pags, conferencia

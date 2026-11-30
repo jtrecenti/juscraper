@@ -587,8 +587,15 @@ def cjsg_download_manager(
     # e levanta na que repete outra. Com o total lido, toda página que chega a
     # ``buscar`` está dentro dele e tem que trazer documento. Com o total
     # ilegível, a página pode estar além do fim da busca, e o aviso de nenhum
-    # resultado continua aceito.
-    conferencia = ConferenciaDePaginas("TRF3", n_resultados=total, itens="documentos")
+    # resultado continua aceito. Com ele, a página 1 de uma busca de várias
+    # páginas tem de trazer ``tamanho_pagina`` documentos.
+    conferencia = ConferenciaDePaginas(
+        "TRF3",
+        n_pags=None if total is None else n_paginas,
+        n_resultados=total,
+        itens="documentos",
+        resultados_por_pagina=inp.tamanho_pagina,
+    )
     conferencia.conferir(1, len(documentos), chaves=_chaves(documentos), url=resp.url)
 
     def buscar(pagina: int) -> str:

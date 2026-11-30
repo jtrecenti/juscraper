@@ -49,13 +49,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
-from ...utils.pagination import (
-    ConferenciaDePaginas,
-    PaginaEsperada,
-    exigir_pagina,
-    exigir_pagina_cheia,
-    resolve_total_pages,
-)
+from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
 if TYPE_CHECKING:
     from .base import TRFConsultaScraper
@@ -761,8 +755,13 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
             tribunal=tribunal,
             etapa="contagem",
         )
-    exigir_pagina_cheia(n_pags, n_linhas, resultados_por_pagina=LINHAS_POR_PAGINA, tribunal=tribunal)
-    conferencia = ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_resultados, itens=tabela.itens)
+    conferencia = ConferenciaDePaginas(
+        tribunal,
+        n_pags=n_pags,
+        n_resultados=n_resultados,
+        itens=tabela.itens,
+        resultados_por_pagina=LINHAS_POR_PAGINA,
+    )
     conferencia.conferir(1, n_linhas, chaves=linhas or ())
     return Paginacao(n_pags, paginador, conferencia)
 

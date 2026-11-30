@@ -17,6 +17,7 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import query_param_subset_matcher
 from tests.falcao.test_falcao_contract import (
     AVISO_DE_ORDEM,
+    TAMANHO_PADRAO,
     _documentos_da_pagina,
     _ordenacoes_enviadas,
     _paginas_pedidas,
@@ -65,7 +66,7 @@ def test_retomada_requisita_so_as_paginas_que_faltam(falcao, tmp_path):
     assert Path(pasta) == checkpoint
     assert _paginas_pedidas() == [3, 4]
     assert _paginas_em_disco(checkpoint) == [f"acordaos_000{n}.json" for n in (1, 2, 3, 4)]
-    assert len(falcao.listar_decisoes_parse(checkpoint)) == 4 * _POR_PAGINA
+    assert len(falcao.listar_decisoes_parse(checkpoint)) == 4 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -79,7 +80,7 @@ def test_retomada_de_coleta_completa_nao_gasta_requisicao(falcao, tmp_path):
     df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True)
 
     assert len(responses.calls) == 0
-    assert len(df) == 2 * _POR_PAGINA
+    assert len(df) == 2 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -91,7 +92,7 @@ def test_listar_decisoes_retoma_e_mantem_o_checkpoint(falcao, tmp_path):
     df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True)
 
     assert _paginas_pedidas() == [3]
-    assert len(df) == 3 * _POR_PAGINA
+    assert len(df) == 3 * TAMANHO_PADRAO
     assert len(_paginas_em_disco(checkpoint)) == 3
 
 
@@ -232,7 +233,7 @@ def test_resposta_sem_documentos_e_requisitada_de_novo(falcao, tmp_path):
     df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True)
 
     assert _paginas_pedidas() == [2, 3]
-    assert len(df) == 3 * _POR_PAGINA
+    assert len(df) == 3 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -284,7 +285,7 @@ def test_pagina_interrompida_na_gravacao_e_requisitada_de_novo(falcao, tmp_path)
     df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True)
 
     assert _paginas_pedidas() == [3]
-    assert len(df) == 3 * _POR_PAGINA
+    assert len(df) == 3 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -376,7 +377,7 @@ def test_pagina_reprovada_na_conferencia_e_requisitada_na_retomada(falcao, tmp_p
     df = falcao.listar_decisoes("dano moral", checkpoint_dir=checkpoint, resume=True)
 
     assert _paginas_pedidas() == [2, 3]
-    assert len(df) == 3 * _POR_PAGINA
+    assert len(df) == 3 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -421,7 +422,8 @@ def test_retomada_recusa_pagina_que_repete_uma_do_checkpoint(falcao, tmp_path):
     checkpoint = tmp_path / "coleta"
     corpo = _sample("acordaos")
     # 20 resultados em páginas de 10: duas páginas.
-    pagina_1 = {**corpo, "quantidadeTotal": 20, "documentos": _documentos_da_pagina(corpo["documentos"], 1)}
+    documentos = _documentos_da_pagina(corpo["documentos"], 1, TAMANHO_PADRAO)
+    pagina_1 = {**corpo, "quantidadeTotal": 20, "documentos": documentos}
     _registrar_corpo(pagina_1, 1)
     _registrar_corpo(pagina_1, 2)
     with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):

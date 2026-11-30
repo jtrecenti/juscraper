@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, NamedTuple, TypeVar
 
 from ...core.exceptions import PaginaInesperadaError
+from .contagem import exigir_pagina_cheia
 
 #: O que o gancho ``itens_da_pagina`` lê numa página: quantos itens ela traz e o identificador de cada um.
 ItensDaPagina = tuple[int, Iterable[Hashable]]
@@ -86,7 +87,8 @@ class ConferenciaDePaginas:
     (o ``ColetaParcialError`` com as páginas anteriores embrulha o erro daqui
     como embrulha a falha HTTP). Exigir ao menos um item, e não a página
     cheia, mantém válidas a última página e as tabelas que paginam em ritmos
-    diferentes.
+    diferentes; só a página 1 de uma busca de várias páginas, com
+    ``resultados_por_pagina``, tem de vir cheia.
 
     Attributes:
         tribunal: Sigla do tribunal, que abre a mensagem.
@@ -97,12 +99,17 @@ class ConferenciaDePaginas:
             1 de uma busca de página única pode ser a busca vazia, e só
             ``n_pags > 1`` obriga a trazer item.
         itens: O que se conta, para a mensagem (``"documentos"``).
+        resultados_por_pagina: O tamanho de página com que ``n_pags`` foi
+            calculado. Com ele e ``n_pags``, a página 1 de uma busca de várias
+            páginas tem de trazer exatamente esse número de itens
+            (:func:`~juscraper.utils.pagination.exigir_pagina_cheia`).
     """
 
     tribunal: str
     n_pags: int | None = None
     n_resultados: int | None = None
     itens: str = "resultados"
+    resultados_por_pagina: int | None = None
     _vistas: dict[frozenset[Hashable], int] = field(default_factory=dict, init=False, repr=False)
 
     def _dentro_do_total(self, pagina: int) -> bool:
@@ -132,8 +139,9 @@ class ConferenciaDePaginas:
 
         Raises:
             PaginaInesperadaError: ``n_itens`` é ``None``; ``n_itens`` é ``0``
-                numa página dentro do total; ou as ``chaves`` são as de uma
-                página anterior.
+                numa página dentro do total; a página 1 de uma busca de várias
+                páginas não traz ``resultados_por_pagina`` itens; ou as
+                ``chaves`` são as de uma página anterior.
         """
         origem = f" ({url})" if url else ""
         prefixo = f"{self.tribunal}: a página {pagina} da busca"
@@ -150,6 +158,10 @@ class ConferenciaDePaginas:
             )
             raise PaginaInesperadaError(
                 f"{prefixo} veio sem {self.itens}{origem}, mas deveria trazer {self.itens}, porque {dentro}.", **erro
+            )
+        if pagina == 1 and self.resultados_por_pagina is not None and self.n_pags is not None:
+            exigir_pagina_cheia(
+                self.n_pags, n_itens, resultados_por_pagina=self.resultados_por_pagina, tribunal=self.tribunal
             )
         conjunto = frozenset(chaves) - {None, ""}
         if conjunto and (repetida := self._vistas.setdefault(conjunto, pagina)) != pagina:

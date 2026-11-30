@@ -48,6 +48,21 @@ EXCECOES = {
 }
 
 
+#: O trecho da mensagem de ``exigir_pagina_cheia``.
+_PAGINA_CHEIA = "o portal mudou o tamanho da página"
+
+_SEM_DIVISAO = "não divide a contagem por um tamanho de página"
+
+# Sigla -> motivo de não ter caso ``pagina_cheia`` (CONTRIBUTING > Seleção de páginas > Limites conhecidos).
+EXCECOES_PAGINA_CHEIA = {
+    **{sigla: motivo for sigla, motivo in EXCECOES.items() if sigla not in ("tjpe", "stf")},
+    "tjpe": "pendente: #832 (conferência no TJPE); o cjsg fica fora até ele mesclar",
+    "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
+    "tjap": f"{_SEM_DIVISAO}: o portal não informa o total, e a seleção é percorrida até a maior página pedida",
+    "tjrr": f"{_SEM_DIVISAO}: o paginador de cada tabela publica o total de páginas, \"(1 of N)\"",
+}
+
+
 def raspadores() -> list[str]:
     """As pastas de raspador em ``courts/`` e ``aggregators/``; as de família (``_esaj``) entram pelos membros."""
     return sorted(
@@ -98,6 +113,20 @@ def test_todo_raspador_tem_casos_ou_excecao():
     assert all(casos.values()), f"_conferencia.py sem casos: {sorted(s for s, c in casos.items() if not c)}"
 
 
+def test_todo_raspador_que_divide_a_contagem_confere_a_pagina_cheia():
+    """Regra em CONTRIBUTING > Seleção de páginas > Definição de pronto da paginação, item 10 (Página cheia)."""
+    com_caso = {sigla for sigla, casos in registro().items() if any(caso.pagina_cheia for caso in casos)}
+    sem_caso = set(raspadores()) - com_caso - set(EXCECOES_PAGINA_CHEIA)
+    assert not sem_caso, (
+        f"Raspadores sem caso pagina_cheia nem entrada em EXCECOES_PAGINA_CHEIA: {sorted(sem_caso)}. Declare em "
+        "tests/<sigla>/_conferencia.py o caso da página 1 real de uma busca de várias páginas com um item a menos "
+        "(um_item_a_menos, trocar_o_ultimo), com pagina_cheia=True."
+    )
+    assert not com_caso & set(EXCECOES_PAGINA_CHEIA), (
+        f"Com caso pagina_cheia e em EXCECOES_PAGINA_CHEIA: {sorted(com_caso & set(EXCECOES_PAGINA_CHEIA))}."
+    )
+
+
 @pytest.mark.parametrize("caso", _casos())
 def test_sample_passa_e_mutacao_levanta(caso: CasoDeConferencia):
     original = caso.carregar()
@@ -111,3 +140,7 @@ def test_sample_passa_e_mutacao_levanta(caso: CasoDeConferencia):
     assert any(isinstance(exc, caso.erro) for exc in _cadeia(info.value)), (
         f"A resposta mutada levantou {info.value!r}, e não {caso.erro.__name__}."
     )
+    if caso.pagina_cheia:  # a página 1 com um item a menos levanta pela regra da página cheia, e não por outra
+        assert any(_PAGINA_CHEIA in str(exc) for exc in _cadeia(info.value)), (
+            f"A página 1 com um item a menos levantou {info.value!r}, e não pela regra da página cheia."
+        )

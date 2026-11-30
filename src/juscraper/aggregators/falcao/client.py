@@ -677,7 +677,13 @@ class FalcaoScraper(HTTPScraper):
         # O total ou um aviso convertido em erro não pode apagar a resposta recebida.
         _checkpoint.gravar_json(arquivo, dados)
         total, total_paginas = self._total_da_resposta(dados, inp.tamanho_pagina)
-        conferencia = ConferenciaDePaginas("Falcao", n_pags=total_paginas, n_resultados=total, itens="documentos")
+        conferencia = ConferenciaDePaginas(
+            "Falcao",
+            n_pags=total_paginas,
+            n_resultados=total,
+            itens="documentos",
+            resultados_por_pagina=inp.tamanho_pagina,
+        )
         _conhecer_gravadas(conferencia, arquivo.parent, inp.colecao, gravadas)
         if primeira <= total_paginas:
             try:
