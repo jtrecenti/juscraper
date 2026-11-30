@@ -177,41 +177,36 @@ def exigir_avanco_do_cursor(
 ) -> None:
     """Levanta se a página pedida com o cursor ``atual`` devolve um cursor ``seguinte`` que não avança.
 
-    É a conferência do laço de cursor (``search_after`` do Elasticsearch,
-    ``searchAfter`` do PDPJ), que não conhece o total de páginas: o portal
-    que ignora o cursor devolve a mesma página, cujo último cursor é o que
-    foi enviado, e sem ``paginas`` o laço a pediria sem fim, duplicando as
-    linhas. Comparar com o cursor da requisição basta, e a memória não
-    cresce com a coleta, como cresceria guardando as chaves de toda página
-    (:class:`ConferenciaDePaginas`): o cursor define a página seguinte, e o
-    que fica parado é ele.
-
-    Chame a cada resposta, antes de guardar as linhas dela.
+    É a conferência do laço de cursor (``search_after``, ``searchAfter``): o
+    portal que ignora o cursor devolve a mesma página, com o cursor enviado,
+    e sem ``paginas`` o laço a pediria sem fim. Comparar só com o cursor da
+    requisição não guarda nada da coleta. Chame a cada resposta, antes de
+    guardar as linhas dela (regra em ``CONTRIBUTING.md`` > **Conferência de
+    cada resposta**).
 
     Args:
-        atual: O cursor enviado na requisição; ``None`` na primeira, que não
-            é conferida.
-        seguinte: O cursor que a resposta devolve para a página seguinte;
-            ``None`` no fim da busca, que não é conferido.
+        atual: O cursor enviado; ``None`` na primeira requisição, que não é
+            conferida.
+        seguinte: O cursor devolvido para a página seguinte; ``None`` no fim
+            da busca e na página vazia, que encerra o laço e não é conferida.
         tribunal: Sigla do tribunal ou agregador, que abre a mensagem.
         pagina: Número da página da busca (1-based), guardado no erro.
-        crescente: O portal ordena pelo próprio cursor, em ordem crescente
-            (o ``sort`` que o raspador manda), e ``seguinte`` tem de vir
-            depois de ``atual``. Pega também o portal que ignora o cursor
-            numa requisição de ``size`` menor, cujo último cursor fica antes
-            do enviado, e não igual a ele. Os cursores precisam ser
-            comparáveis (listas de ``str`` ou de números).
+        crescente: O raspador manda ordenar pelo próprio cursor, em ordem
+            crescente, e ``seguinte`` tem de vir depois de ``atual``: pega
+            também a requisição de ``size`` menor que recomeça do início.
+            Valores que não se comparam (``None`` ao lado de ``str``) ficam
+            só com a igualdade.
 
     Raises:
         PaginaInesperadaError: Quando ``seguinte`` é igual a ``atual`` ou, com
-            ``crescente``, não vem depois dele.
+            ``crescente``, vem antes dele.
     """
     if atual is None or seguinte is None:
         return
     atual, seguinte = list(atual), list(seguinte)
     if seguinte == atual:
         problema = "devolveu o mesmo cursor da requisição"
-    elif crescente and seguinte < atual:
+    elif crescente and _vem_antes(seguinte, atual):
         problema = f"devolveu um cursor anterior ao da requisição ({atual!r})"
     else:
         return
@@ -222,3 +217,11 @@ def exigir_avanco_do_cursor(
         etapa="paginação",
         pagina=pagina,
     )
+
+
+def _vem_antes(seguinte: list[Any], atual: list[Any]) -> bool:
+    """``seguinte < atual``; ``False`` quando os valores não se comparam."""
+    try:
+        return seguinte < atual
+    except TypeError:
+        return False

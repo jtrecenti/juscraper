@@ -361,18 +361,12 @@ def resolve_total_pages(
 def exigir_pagina_cheia(n_pags: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> None:
     """Levanta se a primeira página de uma busca de várias páginas não traz ``resultados_por_pagina`` linhas.
 
-    É a conferência do tamanho de página com que o raspador divide a
-    contagem (:func:`resolve_total_pages`): só a primeira página tem de vir
-    cheia, porque a última, e só ela, pode vir curta. Com o tamanho errado, a
-    conta pede páginas a mais (vazias) ou a menos (resultados perdidos), sem
-    erro: o TJAM serve 10 acórdãos por página e o TJMS 100, e o eSAJ dividia
-    os dois por 20. Busca de página única não é conferida: as linhas dela são
-    a contagem inteira, e :func:`resolve_total_pages` já recusa linhas acima
-    dela.
-
-    Chame com o total que :func:`resolve_total_pages` devolveu e as linhas
-    da página 1, a que trouxe a contagem; a página lida além do total não
-    serve, porque vem curta ou vazia.
+    Confere o tamanho de página com que o raspador divide a contagem
+    (:func:`resolve_total_pages`): com outro tamanho, a conta pede páginas
+    vazias ou perde resultados, sem erro. Só a página 1 tem de vir cheia; a
+    busca de página única não é conferida. Chame com o total de
+    :func:`resolve_total_pages` e as linhas da página 1 (regra em
+    ``CONTRIBUTING.md`` > **Conferência de cada resposta**).
 
     Args:
         n_pags: Total de páginas da busca.

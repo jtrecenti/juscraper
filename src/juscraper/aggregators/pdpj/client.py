@@ -600,8 +600,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             requests.ConnectionError: Quando a conexão falha.
             InvalidJSONResponseError: Quando uma página vem sem JSON válido.
             ErroSsoPdpj: Quando o SSO recusa ou não renova o token.
-            PaginaInesperadaError: Quando uma página traz os mesmos processos
-                (``id``) de uma anterior: o cursor ``searchAfter`` não avançou.
+            PaginaInesperadaError: Quando uma página devolve o mesmo cursor
+                ``searchAfter`` que recebeu: o cursor não avançou.
                 Herda de ``ValueError``; depois de linhas lidas, vem no ``ColetaParcialError``.
 
         Examples: Exemplo
@@ -660,9 +660,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         search_after: list[Any] | None = None
         while True:
             try:
-                lida = self._pagina_da_pesquisa(base_params, search_after)
-                if lida is not None:
-                    exigir_avanco_do_cursor(search_after, lida[1], tribunal="PDPJ", pagina=pagina)
+                lida = self._pagina_da_pesquisa(base_params, search_after, pagina)
             except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
                 levantar_parcial_da_pesquisa(rows, pagina, exc)
                 raise
@@ -682,8 +680,15 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         self,
         base_params: dict[str, Any],
         search_after: list[Any] | None,
+        pagina: int,
     ) -> tuple[list[dict[str, Any]], list[Any] | None] | None:
-        """Linhas e cursor de uma página da ``pesquisa``; ``None`` no 404 sem registros."""
+        """Linhas e cursor de uma página da ``pesquisa``; ``None`` no 404 sem registros.
+
+        Raises:
+            PaginaInesperadaError: Quando a página com linhas devolve o cursor
+                que recebeu (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`);
+                a página vazia encerra a coleta, com qualquer cursor.
+        """
         params = dict(base_params)
         if search_after is not None:
             # API espera searchAfter como string CSV: timestamp,id
@@ -692,6 +697,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         if data is None:
             return None
         page_rows, proximo, _total = parse_pesquisa_response(data)
+        exigir_avanco_do_cursor(search_after, proximo if page_rows else None, tribunal="PDPJ", pagina=pagina)
         return page_rows, proximo
 
     def contar(self, **kwargs: Any) -> int:

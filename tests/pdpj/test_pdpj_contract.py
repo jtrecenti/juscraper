@@ -503,6 +503,19 @@ def test_parse_pesquisa_response_pula_item_que_nao_e_objeto():
 
 
 @responses.activate
+def test_pagina_vazia_com_o_mesmo_cursor_encerra_a_coleta():
+    """A página seguinte à última sem processos encerra a coleta, mesmo devolvendo o cursor que recebeu."""
+    pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
+    responses.add(responses.GET, f"{BASE_URL}/processos", json=pagina, status=200)
+    responses.add(responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": []}, status=200)
+
+    df = _mk_scraper().pesquisa(tribunal="TRF1")
+
+    assert len(df) == len(pagina["content"])
+    assert len(responses.calls) == 2
+
+
+@responses.activate
 def test_pagina_que_repete_a_anterior_levanta():
     """O cursor que não avança devolve a mesma página (sample real): sem ``paginas``, a coleta não terminaria."""
     sample = load_sample("pdpj", "pesquisa/single_page.json")

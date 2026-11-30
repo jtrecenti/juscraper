@@ -24,7 +24,13 @@ from tqdm import tqdm
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
-from ...utils.pagination import AvisoVazio, exigir_pagina_cheia, extract_count_with_cascade, resolve_total_pages
+from ...utils.pagination import (
+    AvisoVazio,
+    ConferenciaDePaginas,
+    exigir_pagina_cheia,
+    extract_count_with_cascade,
+    resolve_total_pages,
+)
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -199,22 +205,17 @@ def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pag
     ``n_linhas`` é ``None`` quando a página não é de resultados.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página não é de resultados,
-            vem sem linhas, traz mais linhas que a contagem ou, numa busca de
-            várias páginas, não vem cheia (:func:`~juscraper.utils.pagination.exigir_pagina_cheia`).
+        PaginaInesperadaError: Quando a primeira página não é de resultados
+            ou vem sem linhas (:class:`~juscraper.utils.pagination.ConferenciaDePaginas`),
+            traz mais linhas que a contagem ou, numa busca de várias páginas,
+            não vem cheia (:func:`~juscraper.utils.pagination.exigir_pagina_cheia`).
     """
     if n_results == 0:
         return 0
     n_pags = resolve_total_pages(
         n_results, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal, n_linhas=n_linhas
     )
-    if not n_linhas:
-        problema = "não é a página de resultados" if n_linhas is None else "veio sem linhas"
-        raise PaginaInesperadaError(
-            f"{tribunal}: a contagem diz {n_results} resultado(s), mas a primeira página {problema}.",
-            tribunal=tribunal,
-            etapa="contagem",
-        )
+    ConferenciaDePaginas(tribunal, n_pags=n_pags, n_resultados=n_results).conferir(1, n_linhas)
     exigir_pagina_cheia(n_pags, n_linhas, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal)
     return n_pags
 

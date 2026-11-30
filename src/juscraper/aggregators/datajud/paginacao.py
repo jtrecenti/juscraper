@@ -30,6 +30,12 @@ class _FimPagina(NamedTuple):
     proxima_pagina: int
 
 
+def _ultimo_sort(hits: list[dict[str, Any]]) -> list[Any] | None:
+    """O ``sort`` do último hit, o cursor da busca seguinte; ``None`` sem hits ou sem ``sort`` em lista."""
+    ultimo = hits[-1].get("sort") if hits else None
+    return ultimo if isinstance(ultimo, list) else None
+
+
 def _next_search_after(
     api_response: dict[str, Any],
     *,
@@ -44,8 +50,8 @@ def _next_search_after(
             effective_size,
         )
         return None
-    search_after = hits[-1].get("sort")
-    if not isinstance(search_after, list):
+    search_after = _ultimo_sort(hits)
+    if search_after is None:
         logger.warning(
             "Sort parameters for 'search_after' not found in last hit. "
             "Cannot continue deep pagination."
@@ -156,30 +162,13 @@ def _verificar_avanco(
     pagina: int,
     diagnostico: Callable[[], str],
 ) -> None:
-    """Sinaliza a busca cujo último ``sort`` não vem depois do ``search_after`` enviado: o cursor não avançou.
+    """:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor` em cada busca, inclusive nos pedaços do fallback.
 
-    ``diagnostico`` monta o começo da mensagem, só quando a busca falha.
-
-    O payload ordena por ``id.keyword`` crescente
-    (:func:`~juscraper.aggregators.datajud.download.build_listar_processos_payload`),
-    então o cursor de cada busca vem depois do da anterior
-    (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor` com
-    ``crescente``). Vale para cada busca, inclusive os pedaços de uma mesma
-    página depois do fallback de 504: o pedaço que repete o anterior, ou
-    que recomeça do início com ``size`` menor, levanta antes de entrar no
-    resultado. Sem a conferência, a página entraria duplicada e, sem
-    ``paginas``, a coleta a pediria sem fim, porque o cursor dela é o da
-    anterior.
+    O payload ordena por ``id.keyword`` crescente, daí ``crescente``. A falha
+    vira ``ColetaParcialError`` com ``diagnostico()`` no começo da mensagem.
     """
-    ultimo = hits[-1].get("sort") if hits else None
     try:
-        exigir_avanco_do_cursor(
-            search_after,
-            ultimo if isinstance(ultimo, list) else None,
-            tribunal="DataJud",
-            pagina=pagina,
-            crescente=True,
-        )
+        exigir_avanco_do_cursor(search_after, _ultimo_sort(hits), tribunal="DataJud", pagina=pagina, crescente=True)
     except PaginaInesperadaError as causa:
         _falha_pagina(f"{diagnostico()} {causa}", causa)
 
@@ -228,7 +217,7 @@ def _verificar_fim_pagina(
 ) -> None:
     """Verifica cursor pendente e término prematuro após consumir a página."""
     total_exato = _total_exato(total_info)
-    cursor_ausente = len(hits) >= effective_size and not isinstance(hits[-1].get("sort"), list)
+    cursor_ausente = len(hits) >= effective_size and _ultimo_sort(hits) is None
     pagina_pendente = contexto.last_page is None or contexto.proxima_pagina <= contexto.last_page
     total_esgotado = total_exato is not None and percorridos >= total_exato
     if cursor_ausente and pagina_pendente and not total_esgotado:

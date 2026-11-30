@@ -363,6 +363,7 @@ def test_exigir_pagina_cheia_levanta_com_outro_tamanho(n_linhas, trecho):
         (["a"], ["b"], False),
         (["b"], ["a"], False),  # sem ``crescente``, só o cursor igual levanta
         ([1, "x"], (2, "y"), True),  # lista e tupla comparam pelos valores
+        (["b"], [None], True),  # ``None`` não se compara com ``str``: só a igualdade vale
     ],
 )
 def test_exigir_avanco_do_cursor_aceita_cursor_que_avanca(atual, seguinte, crescente):
