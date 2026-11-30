@@ -425,14 +425,15 @@ def capture_cposg_html(cnj: str) -> None:
 
 # ---------- acordao (movimentacao) --------------------------------------
 
-# Apelação julgada em 21/09/2026 com dois embargos (incidentes 50000 e 50001,
-# cada um com cdProcesso próprio no modal). O cjsg dá 28/10/2026 para o
-# acórdão dos embargos 50000, registrado em 30/10; 22/09/2026 passa pelas
-# certidões antes de chegar a ele.
+# modal_incidentes: apelação com dois embargos, o 50000 já unificado ao principal.
+# embargos_no_incidente: acórdão dos embargos ainda no incidente; trocar de
+# processo quando o eSAJ o unificar. Detalhes na docstring de
+# tests/tjsp/test_acordao_contract.py.
 ACORDAO_CASOS = [
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "21/09/2026"),
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "22/09/2026"),
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "28/10/2026"),
+    ("embargos_no_incidente", "1041967-28.2025.8.26.0100", "25/11/2026"),
 ]
 
 

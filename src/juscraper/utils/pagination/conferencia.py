@@ -1,7 +1,7 @@
-"""Conferência de cada resposta antes da leitura: tipo da página, itens e repetição."""
+"""Conferência de cada resposta antes da leitura: tipo da página, itens, repetição e avanço do cursor."""
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Iterable
+from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, TypeVar
 
@@ -165,3 +165,63 @@ class ConferenciaDePaginas:
         """
         n_itens, chaves = (None, ()) if lidos is None else lidos
         self.conferir(pagina, n_itens, chaves=chaves, url=url)
+
+
+def exigir_avanco_do_cursor(
+    atual: Sequence[Any] | None,
+    seguinte: Sequence[Any] | None,
+    *,
+    tribunal: str,
+    pagina: int,
+    crescente: bool = False,
+) -> None:
+    """Levanta se a página pedida com o cursor ``atual`` devolve um cursor ``seguinte`` que não avança.
+
+    É a conferência do laço de cursor (``search_after``, ``searchAfter``): o
+    portal que ignora o cursor devolve a mesma página, com o cursor enviado,
+    e sem ``paginas`` o laço a pediria sem fim. Comparar só com o cursor da
+    requisição não guarda nada da coleta. Chame a cada resposta, antes de
+    guardar as linhas dela (regra em ``CONTRIBUTING.md`` > **Conferência de
+    cada resposta**).
+
+    Args:
+        atual: O cursor enviado; ``None`` na primeira requisição, que não é
+            conferida.
+        seguinte: O cursor devolvido para a página seguinte; ``None`` no fim
+            da busca e na página vazia, que encerra o laço e não é conferida.
+        tribunal: Sigla do tribunal ou agregador, que abre a mensagem.
+        pagina: Número da página da busca (1-based), guardado no erro.
+        crescente: O raspador manda ordenar pelo próprio cursor, em ordem
+            crescente, e ``seguinte`` tem de vir depois de ``atual``: pega
+            também a requisição de ``size`` menor que recomeça do início.
+            Valores que não se comparam (``None`` ao lado de ``str``) ficam
+            só com a igualdade.
+
+    Raises:
+        PaginaInesperadaError: Quando ``seguinte`` é igual a ``atual`` ou, com
+            ``crescente``, vem antes dele.
+    """
+    if atual is None or seguinte is None:
+        return
+    atual, seguinte = list(atual), list(seguinte)
+    if seguinte == atual:
+        problema = "devolveu o mesmo cursor da requisição"
+    elif crescente and _vem_antes(seguinte, atual):
+        problema = f"devolveu um cursor anterior ao da requisição ({atual!r})"
+    else:
+        return
+    raise PaginaInesperadaError(
+        f"{tribunal}: a página {pagina} da busca {problema}: {seguinte!r}; "
+        "o portal ignorou o cursor, e a página repetiria uma anterior.",
+        tribunal=tribunal,
+        etapa="paginação",
+        pagina=pagina,
+    )
+
+
+def _vem_antes(seguinte: list[Any], atual: list[Any]) -> bool:
+    """``seguinte < atual``; ``False`` quando os valores não se comparam."""
+    try:
+        return seguinte < atual
+    except TypeError:
+        return False

@@ -12,6 +12,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TypeGuard
 
+from juscraper.core.parse_utils import FORMATO_DATA_BR
+
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 
 Funcao = ast.FunctionDef | ast.AsyncFunctionDef
@@ -58,6 +60,17 @@ def nome_chamado(no: ast.AST) -> str | None:
     if not isinstance(no, ast.Call):
         return None
     return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+
+
+# Conversores da data do usuário em ``utils/params.py``.
+CONVERSORES_DA_DATA_DO_USUARIO = frozenset({"coerce_brazilian_date", "to_br_date", "to_iso_date"})
+
+
+def e_formato_br(no: ast.AST) -> bool:
+    """``"%d/%m/%Y..."`` escrito no literal ou ``FORMATO_DATA_BR``."""
+    if isinstance(no, ast.Constant) and isinstance(no.value, str):
+        return no.value.startswith(FORMATO_DATA_BR)
+    return isinstance(no, ast.Name) and no.id == "FORMATO_DATA_BR"
 
 
 def nome_qualificado(escopo: str, definicao: Funcao | ast.ClassDef) -> str:

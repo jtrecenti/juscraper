@@ -390,8 +390,14 @@ def capture_acordao_samples(
     URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)``. The PDF
     itself is not saved: the tests only need a body starting with ``%PDF``.
     Expected failures (``AcordaoIndisponivelError``) are printed, since some
-    cases exist to capture the error pages.
+    cases exist to capture the error pages. Each scenario folder is emptied
+    before its first case: a document or page the portal renumbered would
+    otherwise stay registered in the contracts next to the new capture.
     """
+    casos = list(casos)
+    for cenario in dict.fromkeys(c for c, _, _ in casos):
+        for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
+            antigo.unlink()
     for cenario, cnj, data_julgamento in casos:
         dest = samples_dir_for(tribunal, f"acordao/{cenario}")
         paginas: dict[str, int] = {}

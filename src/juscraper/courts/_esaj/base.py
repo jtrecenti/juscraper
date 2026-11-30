@@ -30,10 +30,9 @@ from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.params import (
     DATE_ALIAS_TO_CANONICAL,
-    DATE_CANONICAL,
     SEARCH_ALIASES,
     apply_input_pipeline_search,
-    coerce_brazilian_date,
+    converter_intervalo_usuario,
     fill_open_ended_dates,
     iter_date_windows,
     normalize_datas,
@@ -76,10 +75,11 @@ def _normalize_auto_chunk_dates(
     # deprecation warning once while leaving the caller's dictionary intact.
     sniff = normalize_datas(**kwargs)
 
-    # Invalid values deliberately pass through so the canonical interval
-    # validator can raise the project's user-facing error.
-    for key in DATE_CANONICAL:
-        sniff[key] = coerce_brazilian_date(sniff[key], date_format)
+    # Antes do preenchimento: o limite ilegível não ganha o outro lado nem o aviso de "assumindo".
+    # ``data_publicacao`` só no schema que a declara; nos demais, sai como ``extra_forbidden``.
+    converter_intervalo_usuario(sniff, "data_julgamento", date_format)
+    if has_data_publicacao:
+        converter_intervalo_usuario(sniff, "data_publicacao", date_format)
 
     return sniff, date_format, has_data_publicacao
 

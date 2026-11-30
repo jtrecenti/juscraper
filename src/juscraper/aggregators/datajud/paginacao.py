@@ -13,7 +13,7 @@ import pandas as pd
 
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
 from ...core.failures import exemplos_do_aviso
-from ...utils.pagination import ConferenciaDePaginas
+from ...utils.pagination import exigir_avanco_do_cursor
 from .parse import contagem_da_resposta
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,12 @@ class _FimPagina(NamedTuple):
     proxima_pagina: int
 
 
+def _ultimo_sort(hits: list[dict[str, Any]]) -> list[Any] | None:
+    """O ``sort`` do último hit, o cursor da busca seguinte; ``None`` sem hits ou sem ``sort`` em lista."""
+    ultimo = hits[-1].get("sort") if hits else None
+    return ultimo if isinstance(ultimo, list) else None
+
+
 def _next_search_after(
     api_response: dict[str, Any],
     *,
@@ -44,8 +50,8 @@ def _next_search_after(
             effective_size,
         )
         return None
-    search_after = hits[-1].get("sort")
-    if not isinstance(search_after, list):
+    search_after = _ultimo_sort(hits)
+    if search_after is None:
         logger.warning(
             "Sort parameters for 'search_after' not found in last hit. "
             "Cannot continue deep pagination."
@@ -150,24 +156,19 @@ def _hits_da_pagina(
     return hits
 
 
-def _verificar_repeticao(
-    conferencia: ConferenciaDePaginas,
+def _verificar_avanco(
+    search_after: list[Any] | None,
     hits: list[dict[str, Any]],
     pagina: int,
     diagnostico: Callable[[], str],
 ) -> None:
-    """Sinaliza a página com os mesmos ``_id`` de uma anterior: o cursor ``search_after`` não avançou.
+    """:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor` em cada busca, inclusive nos pedaços do fallback.
 
-    ``diagnostico`` monta o começo da mensagem, só quando a página falha.
-
-    Sem a conferência, a página entraria duplicada e, sem ``paginas``, a
-    coleta a pediria sem fim, porque o cursor dela é o da anterior. A busca
-    sem vazios nem páginas curtas não passa por :func:`_verificar_termino_prematuro`.
-    Só compara páginas diferentes: um pedaço que repete outro da mesma
-    página, depois do fallback, não é pego.
+    O payload ordena por ``id.keyword`` crescente, daí ``crescente``. A falha
+    vira ``ColetaParcialError`` com ``diagnostico()`` no começo da mensagem.
     """
     try:
-        conferencia.conferir(pagina, len(hits), chaves=[hit["_id"] for hit in hits if "_id" in hit])
+        exigir_avanco_do_cursor(search_after, _ultimo_sort(hits), tribunal="DataJud", pagina=pagina, crescente=True)
     except PaginaInesperadaError as causa:
         _falha_pagina(f"{diagnostico()} {causa}", causa)
 
@@ -216,7 +217,7 @@ def _verificar_fim_pagina(
 ) -> None:
     """Verifica cursor pendente e término prematuro após consumir a página."""
     total_exato = _total_exato(total_info)
-    cursor_ausente = len(hits) >= effective_size and not isinstance(hits[-1].get("sort"), list)
+    cursor_ausente = len(hits) >= effective_size and _ultimo_sort(hits) is None
     pagina_pendente = contexto.last_page is None or contexto.proxima_pagina <= contexto.last_page
     total_esgotado = total_exato is not None and percorridos >= total_exato
     if cursor_ausente and pagina_pendente and not total_esgotado:

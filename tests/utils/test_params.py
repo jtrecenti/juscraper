@@ -10,10 +10,12 @@ from juscraper.utils.params import (
     DATE_ALIAS_TO_CANONICAL,
     OPEN_ENDED_DATE_FLOOR,
     coerce_brazilian_date,
+    converter_intervalo_usuario,
     fill_open_ended_dates,
     ler_data_usuario,
     normalize_datas,
     to_br_date,
+    validate_intervalo_datas,
 )
 
 
@@ -203,3 +205,35 @@ def test_ler_data_usuario_devolve_none_fora_dos_formatos(entrada):
 def test_to_br_date_passa_por_coerce_brazilian_date(entrada, esperado):
     """``"2024-3-1"`` saía ``"1/3/2024"`` pelo ``split("-")``; agora sai no formato do backend."""
     assert to_br_date(entrada) == esperado
+
+
+@pytest.mark.parametrize("lado", ["inicio", "fim"])
+@pytest.mark.parametrize("valor", ["abc", "", "31/02/2024", 20240301])
+def test_validate_intervalo_datas_confere_o_limite_sozinho(lado, valor):
+    """Com um limite só, o ilegível levanta com o nome dele, em vez de ir ao backend."""
+    limites = {"data_inicio": None, "data_fim": None, f"data_{lado}": valor}
+    with pytest.raises(ValueError, match=f"'data_julgamento_{lado}' inválida"):
+        validate_intervalo_datas(**limites, rotulo="data_julgamento")
+
+
+@pytest.mark.parametrize("limites", [("01/03/2024", None), (None, "01/03/2024"), (None, None)])
+def test_validate_intervalo_datas_aceita_limite_sozinho_valido(limites):
+    validate_intervalo_datas(*limites, max_dias=1)
+
+
+def test_converter_intervalo_usuario_converte_e_nao_completa():
+    datas = {"data_juntada_inicio": date(2024, 3, 1), "outro": "x"}
+    converter_intervalo_usuario(datas, "data_juntada", "%Y-%m-%d")
+    assert datas == {"data_juntada_inicio": "2024-03-01", "outro": "x"}
+
+
+@pytest.mark.parametrize(
+    ("datas", "erro"),
+    [
+        ({"data_x_fim": "abc"}, "'data_x_fim' inválida"),
+        ({"data_x_inicio": "02/03/2024", "data_x_fim": "2024-03-01"}, "posterior"),
+    ],
+)
+def test_converter_intervalo_usuario_levanta(datas, erro):
+    with pytest.raises(ValueError, match=erro):
+        converter_intervalo_usuario(datas, "data_x", "%d/%m/%Y")

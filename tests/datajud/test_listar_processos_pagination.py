@@ -152,7 +152,7 @@ def test_pagina_que_repete_a_anterior_levanta_com_as_anteriores(monkeypatch):
     processos_sample = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
     calls = _install_pages(monkeypatch, [sample, sample])
 
-    with pytest.raises(ColetaParcialError, match=r"página 2.*repete os itens da página 1") as exc_info:
+    with pytest.raises(ColetaParcialError, match=r"página 2 da busca devolveu o mesmo cursor") as exc_info:
         jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", paginas=[1, 2], tamanho_pagina=10)
 
     assert isinstance(exc_info.value.__cause__, PaginaInesperadaError)
