@@ -9,6 +9,7 @@ ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
 import importlib
 import sys
 import threading
+from pathlib import Path
 
 VERSAO_MUTMUT = "3.9.0"
 
@@ -62,6 +63,29 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_por_posicao_vira_nome_com_aviso",
         ],
     },
+    "agregadores": {
+        "mutar": ["src/juscraper/aggregators/*"],
+        "testes": [
+            "tests/datajud",
+            "tests/pdpj",
+            "tests/pdpj_sso",
+            "tests/falcao",
+            "tests/jusbr",
+            "tests/comunica_cnj",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            "tests/test_contrato_json_listagem_agregadores.py",
+            "tests/test_contrato_corpo_nao_json.py",
+            "tests/test_contrato_paginas_explicitas.py",
+            "tests/test_contrato_filtros_pina_corpo.py",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+        ],
+        "fora": [
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_aponta_para_quem_chamou_o_metodo",
+            "tests/pdpj/test_pdpj_failure_contract.py::test_aviso_do_download_aponta_para_quem_chamou_o_metodo",
+            "tests/jusbr/test_failure_contract.py::test_aviso_agregado_aponta_para_quem_chamou",
+        ],
+    },
     "esaj": {
         # TJAC, TJAL, TJAM, TJCE e TJMS herdam do `_esaj`; o TJSP tem cpopg e cposg próprios.
         "mutar": [
@@ -108,6 +132,8 @@ def main() -> None:
 
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = area["mutar"]
+    # Há testes que leem docs/ (notebooks, _quarto.yml); o mutmut só copia tests/ e os arquivos de projeto.
+    configuracao.also_copy.append(Path("docs"))
     configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
     configuracao.pytest_add_cli_args_test_selection = [
         *area["testes"],

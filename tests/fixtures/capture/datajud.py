@@ -38,6 +38,7 @@ import requests
 
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.aggregators.datajud.download import build_listar_processos_payload as build_payload
+from juscraper.aggregators.datajud.paginacao import _descrever_resposta_parcial
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,10 @@ def _capture(
     response = session.post(url, json=payload, headers=headers, timeout=60)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
+    # Com a fila de busca cheia, o DataJud responde 200 com shards falhos e
+    # ``hits`` incompleto (até vazio): gravar isso viraria sample errado.
+    if parcial := _descrever_resposta_parcial(body, "o sample ficaria incompleto; tente mais tarde"):
+        raise SystemExit(f"[datajud] {filename}: {parcial}")
     body = _sanitize(body)
     dump(
         dest / filename,
