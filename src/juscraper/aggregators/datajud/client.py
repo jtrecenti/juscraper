@@ -201,7 +201,7 @@ def _parse_pagina(
 ) -> pd.DataFrame:
     """Converte uma página; a falha sobe como coleta parcial, com a resposta parcial da página, se houver."""
     try:
-        return parse_datajud_api_response(api_response, mostrar_movs)
+        return parse_datajud_api_response(api_response, mostrar_movs=mostrar_movs)
     except Exception as exc:
         partes = (diagnostico, _descrever_resposta_parcial(api_response), "Erro ao parsear a resposta.")
         raise ColetaParcialError(

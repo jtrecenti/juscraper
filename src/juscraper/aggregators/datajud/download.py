@@ -249,6 +249,7 @@ def call_datajud_api(
     api_key: str,
     requisitar: RequestFn,
     query_payload: dict[str, Any],
+    *,
     verbose: bool = False,
 ) -> dict[str, Any]:
     """Faz a busca ``_search`` de um alias do DataJud e devolve o JSON da resposta.

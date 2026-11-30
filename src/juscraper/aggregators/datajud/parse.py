@@ -38,7 +38,8 @@ def contagem_da_resposta(api_response: object) -> tuple[int, str]:
 
 def parse_datajud_api_response(
     api_response_json: dict[str, Any] | None,
-    mostrar_movs: bool = True
+    *,
+    mostrar_movs: bool = True,
 ) -> pd.DataFrame:
     """Converte a resposta JSON do DataJud em um DataFrame.
 

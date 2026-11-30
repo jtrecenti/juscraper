@@ -206,6 +206,7 @@ def _init_session(
     ano_fim: str | None,
     competencia: str | None,
     origem: str,
+    *,
     tipo_acordao: bool,
     tipo_monocratica: bool,
     magistrado_codigo: str | None,

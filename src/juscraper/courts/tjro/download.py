@@ -36,6 +36,7 @@ def build_cjsg_payload(
     data_julgamento_inicio: str = "",
     data_julgamento_fim: str = "",
     instancia: list | None = None,
+    *,
     termo_exato: bool = False,
 ) -> dict:
     """Build the JSON payload for the TJRO CJSG search API.
