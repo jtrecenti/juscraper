@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date
 from html import unescape
 from urllib.parse import parse_qsl, urlsplit
 
 import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError
-from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto
+from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto, ler_data_br
 from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
 _INTERNAL_RE = re.compile(r"(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})")
@@ -165,7 +165,7 @@ def id_do_acordao(bloco: str) -> str | None:
 def data_de_julgamento(bloco: str) -> date | None:
     """A data de julgamento de um acórdão da lista; ``None`` quando o trecho não a traz."""
     m = _DJULG_RE.search(bloco)
-    return datetime.strptime(m.group(1), "%d/%m/%Y").date() if m else None  # noqa: DTZ007 - data sem hora
+    return ler_data_br(m.group(1)) if m else None
 
 
 def _split_blocks(html: str) -> list:
