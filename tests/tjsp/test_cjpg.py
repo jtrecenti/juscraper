@@ -54,6 +54,8 @@ _SEM_CONTAGEM = {
     "conteiner_vazio": '<div id="divDadosResultado"></div>',
     "resumo_sem_numero": "<table><tr><td>Resultados temporariamente indisponíveis</td></tr></table>",
 }
+# Das páginas sem contagem, as que não são página de resultados (sem ``#divDadosResultado``).
+_FORA_DE_RESULTADOS = {nome: corpo for nome, corpo in _SEM_CONTAGEM.items() if "divDadosResultado" not in corpo}
 
 
 @pytest.fixture(scope="module")
@@ -227,11 +229,7 @@ class TestCJPGNResults:
         with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjpg_n_results(_pagina(corpo))
 
-    @pytest.mark.parametrize(
-        "corpo",
-        [corpo for corpo in _SEM_CONTAGEM.values() if "divDadosResultado" not in corpo],
-        ids=[nome for nome, corpo in _SEM_CONTAGEM.items() if "divDadosResultado" not in corpo],
-    )
+    @pytest.mark.parametrize("corpo", _FORA_DE_RESULTADOS.values(), ids=_FORA_DE_RESULTADOS.keys())
     def test_cjpg_n_itens_de_pagina_que_nao_e_de_resultados_e_none(self, corpo):
         """Sem ``#divDadosResultado`` e sem o aviso de busca vazia, a página não conta linhas.
 

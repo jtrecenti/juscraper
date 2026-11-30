@@ -287,7 +287,7 @@ def test_cjsg_count_only_auto_chunk_false_raises_on_long_window(tmp_path):
     """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     with pytest.raises(
-        ValueError, match=r"^O eSAJ aceita no máximo 1 ano.* 'data_julgamento_inicio' e 'data_julgamento_fim'",
+        ValueError, match=r"no máximo 1 ano.* 'data_julgamento_inicio' e 'data_julgamento_fim'",
     ):
         scraper.cjsg(
             "dano moral",

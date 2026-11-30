@@ -704,29 +704,21 @@ class TestCPOPGUnit:
         assert partes['advogados'].tolist() == [['Advogado do Banco'], ['PROCURADORIA DO MUNICÍPIO DE TANABI']]
         assert result['movimentacoes'].empty
 
-    @pytest.mark.parametrize(
-        ('rotulo', 'chave'),
-        [
-            ('Remessa à Câmara', 'remessa_a_camara'),
-            ('Competência até', 'competencia_ate'),
-            ('Juízo', 'juizo'),
-            ('Órgão Cônjuge Observações', 'orgao_conjuge_observacoes'),
-            ('Último Freqüência', 'ultimo_frequencia'),
-        ],
-    )
-    def test_cpopg_parse_campo_dinamico_tira_acentos_do_rotulo(self, tmp_path, rotulo, chave):
+    def test_cpopg_parse_campo_dinamico_tira_acentos_do_rotulo(self, tmp_path):
         """O rótulo de um campo dinâmico vira a chave sem acento, para todas as vogais acentuadas do português.
 
-        O sample traz só "Área", "Distribuição" e "Valor da ação"; os rótulos aqui
-        trocam o texto de "Controle" para exercitar as demais letras.
+        O sample traz só "Área", "Distribuição" e "Valor da ação"; o rótulo aqui
+        troca o texto de "Controle" para exercitar as demais letras.
         """
         html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
         assert html.count('class="unj-label">Controle<') == 1
+        rotulo = 'Remessa à Câmara Competência até Juízo Órgão Cônjuge Observações Último Freqüência'
         arquivo = tmp_path / 'processo.html'
         html = html.replace('class="unj-label">Controle<', f'class="unj-label">{rotulo}<')
         arquivo.write_text(html, encoding='utf-8')
 
         basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
 
+        chave = 'remessa_a_camara_competencia_ate_juizo_orgao_conjuge_observacoes_ultimo_frequencia'
         assert basicos[chave] == '2017/006364'
         assert 'controle' not in basicos.index

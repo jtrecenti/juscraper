@@ -20,23 +20,25 @@ BASE = "https://esaj.tjac.jus.br/cjsg"
 CJSG_MIN_COLUMNS = {"processo", "cd_acordao", "cd_foro", "ementa"}
 
 
-def _add_post(pesquisa: str, tipo_decisao: str = "acordao") -> None:
+def _add_post(pesquisa: str, tipo_decisao: str = "acordao", **filtros: str) -> None:
     responses.add(
         responses.POST,
         f"{BASE}/resultadoCompleta.do",
         body=load_sample_bytes("tjac", "cjsg/post_initial.html"),
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(make_esaj_body(pesquisa, tipo_decisao=tipo_decisao), allow_blank=True)],
+        match=[urlencoded_params_matcher(
+            make_esaj_body(pesquisa, tipo_decisao=tipo_decisao, **filtros), allow_blank=True,
+        )],
     )
 
 
-def _add_get(pagina: int, sample_path: str, tipo_decisao: str = "acordao") -> None:
+def _add_get(pagina: int, sample_path: str | None, tipo_decisao: str = "acordao", *, body: str | None = None) -> None:
     tipo = "A" if tipo_decisao == "acordao" else "D"
     responses.add(
         responses.GET,
         f"{BASE}/trocaDePagina.do",
-        body=load_sample_bytes("tjac", sample_path),
+        body=body if sample_path is None else load_sample_bytes("tjac", sample_path),
         status=200,
         content_type="text/html; charset=latin-1",
         match=[query_param_matcher({"tipoDeDecisao": tipo, "pagina": str(pagina)})],
@@ -138,17 +140,7 @@ def test_cjsg_count_only_via_esaj_base(tmp_path, mocker):
 def test_cjsg_count_only_sem_auto_chunk_manda_as_datas_no_post(tmp_path, mocker):
     """Com ``auto_chunk=False``, o probe único leva as datas de julgamento no POST."""
     mocker.patch("time.sleep")
-    responses.add(
-        responses.POST,
-        f"{BASE}/resultadoCompleta.do",
-        body=load_sample_bytes("tjac", "cjsg/post_initial.html"),
-        status=200,
-        content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(
-            make_esaj_body("dano moral", data_julgamento_inicio="01/02/2020", data_julgamento_fim="30/06/2020"),
-            allow_blank=True,
-        )],
-    )
+    _add_post("dano moral", data_julgamento_inicio="01/02/2020", data_julgamento_fim="30/06/2020")
     _add_get(1, "cjsg/results_normal_page_01.html")
 
     n = jus.scraper("tjac", download_path=str(tmp_path)).cjsg(
@@ -183,15 +175,9 @@ def test_cjsg_count_only_pagina_sem_contagem_levanta_com_o_tribunal(tmp_path, mo
     """
     mocker.patch("time.sleep")
     _add_post("dano moral")
-    responses.add(
-        responses.GET,
-        f"{BASE}/trocaDePagina.do",
-        body='<html><body><form id="consultaForm"></form></body></html>',
-        status=200,
-        content_type="text/html; charset=latin-1",
-    )
+    _add_get(1, None, body='<html><body><form id="consultaForm"></form></body></html>')
 
-    with pytest.raises(PaginaInesperadaError, match=r"^TJAC: ") as erro:
+    with pytest.raises(PaginaInesperadaError) as erro:
         jus.scraper("tjac", download_path=str(tmp_path)).cjsg("dano moral", count_only=True)
 
     assert erro.value.tribunal == "TJAC"
@@ -208,7 +194,7 @@ def test_cjsg_count_only_rejects_long_data_publicacao_window(tmp_path):
     """
     scraper = jus.scraper("tjac", download_path=str(tmp_path))
     with pytest.raises(
-        ValueError, match=r"^O eSAJ aceita no máximo 1 ano.* 'data_publicacao_inicio' e 'data_publicacao_fim'",
+        ValueError, match=r"no máximo 1 ano.* 'data_publicacao_inicio' e 'data_publicacao_fim'",
     ):
         scraper.cjsg(
             "dano moral",

@@ -16,7 +16,6 @@ import pandas as pd
 import pytest
 import requests
 import responses
-from bs4 import BeautifulSoup
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
@@ -215,6 +214,11 @@ CURSOR_PAGINA_3 = (
     "-P67GCMeMTLX-HZTDWpeIXCZboP_NcGh0DigPh9ITLFHb-k4m9J7GtfS3ENX_xjdtriApOPL6TUKA4OYJWVULf64xhjw9AI"
 )
 URL_MOVIMENTACOES = f"{ESAJ}/cpopg/carregarMovimentacoesAjax.do"
+# Resposta do eSAJ quando recusa uma página de movimentações.
+RECUSA_MOVIMENTACOES = (
+    '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
+    "requisitada, tente novamente mais tarde.\n</div>\n"
+)
 
 
 def _registrar_busca_incidente():
@@ -299,12 +303,8 @@ def test_cpopg_html_primeira_pagina_de_movimentacoes_de_outro_tipo_nao_vira_proc
 def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_as_movimentacoes(tmp_path, mocker):
     """A recusa do eSAJ (div mensagemErroMovimentacoes) refaz a busca, que abre a sessão de novo."""
     mocker.patch("time.sleep")
-    recusa = (
-        '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
-        "requisitada, tente novamente mais tarde.\n</div>\n"
-    )
     _registrar_busca_incidente()
-    _registrar_pagina_movimentacoes(1, body=recusa)
+    _registrar_pagina_movimentacoes(1, body=RECUSA_MOVIMENTACOES)
     _registrar_pagina_movimentacoes(1)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
@@ -323,13 +323,9 @@ def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_uma_pagina_seguinte(tmp_p
     seria lida como página sem linhas, e o processo sairia como falha.
     """
     mocker.patch("time.sleep")
-    recusa = (
-        '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
-        "requisitada, tente novamente mais tarde.\n</div>\n"
-    )
     _registrar_busca_incidente()
     _registrar_pagina_movimentacoes(1)
-    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=recusa)
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=RECUSA_MOVIMENTACOES)
     _registrar_pagina_movimentacoes(1)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
@@ -393,12 +389,8 @@ def test_cpopg_html_para_quando_a_segunda_pagina_repete_a_primeira(tmp_path, moc
     mocker.patch("time.sleep")
     _registrar_busca_incidente()
     _registrar_pagina_movimentacoes(1)
-    # Bytes, e não ``load_sample``: a leitura em texto troca o ``\r\n`` do eSAJ por ``\n``, e a página mudaria.
-    primeira = load_sample_bytes("tjsp", "cpopg/movimentacoes_pagina_1.html").decode("utf-8")
-    linhas = "".join(
-        str(linha) for linha in BeautifulSoup(primeira, "html.parser").find_all("tr", class_="containerMovimentacao")
-    )
-    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=linhas)
+    primeira = load_sample_bytes("tjsp", "cpopg/movimentacoes_pagina_1.html")
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=primeira)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     erro = mocker.patch("juscraper.courts.tjsp.cpopg_download.logger.error")
 

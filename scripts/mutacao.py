@@ -81,9 +81,18 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjam",
             "tests/tjce",
             "tests/tjms",
+            "tests/schemas",
             "tests/test_esaj_auto_chunk_limite_ano.py",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            # Dos arquivos de vários tribunais, só os testes com casos do eSAJ.
+            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
+            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
         ],
-        "fora": [],
+        "fora": [
+            # Lê o fonte do pacote.
+            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+        ],
     },
 }
 
