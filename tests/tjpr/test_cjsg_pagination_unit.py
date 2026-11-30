@@ -74,7 +74,7 @@ def test_contagem_pagina_unica_real_devolve_um():
     html = _sample("single_page.html")
     assert "arrowLastOn" not in html
     assert html.count('class="arrowLastOff"') == 2
-    assert _contagem(html) == Contagem(n_pags=1, n_resultados=6)
+    assert _contagem(html) == Contagem(n_pags=1, n_resultados=6, resultados_por_pagina=50)
 
 
 def test_contagem_na_ultima_pagina_ignora_ultima_desativada():

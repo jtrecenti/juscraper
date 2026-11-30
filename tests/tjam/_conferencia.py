@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from tests._conferencia import CasoDeConferencia, texto_do_sample, trocar
-from tests._esaj.conferencia import cjsg_n_pags_do_tribunal, sem_input_de_total
+from tests._esaj.conferencia import caso_da_pagina_cheia, cjsg_n_pags_do_tribunal, sem_input_de_total
 
 CASOS = (
     CasoDeConferencia(
@@ -11,10 +11,5 @@ CASOS = (
         lambda html: sem_input_de_total(trocar("Resultados", "Itens")(html)),
         cjsg_n_pags_do_tribunal("tjam"),
     ),
-    CasoDeConferencia(
-        "cjsg: página fora do tamanho de página do tribunal (10 por página)",
-        texto_do_sample("tjam", "cjsg/results_normal_page_01.html"),
-        trocar('class="fundocinza1"', 'class="outraLinha"'),
-        cjsg_n_pags_do_tribunal("tjam"),
-    ),
+    caso_da_pagina_cheia("tjam"),
 )

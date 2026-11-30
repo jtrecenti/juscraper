@@ -25,7 +25,6 @@ consulta. Nada é gravado antes de todas as respostas serem conferidas.
 from __future__ import annotations
 
 import logging
-from urllib.parse import parse_qsl
 
 import requests
 
@@ -36,19 +35,15 @@ from juscraper.courts._trf.download import (
     LISTVIEW_PATH,
     MOVIMENTACOES,
     MovsPagination,
-    SessaoExpiradaError,
     extract_documento_urls,
-    fetch_detail,
-    fetch_documento,
-    submit_search,
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 
 from ._util import (
+    capturar_busca_sem_resultado,
     capturar_paginado,
+    capturar_paginas_de_erro,
     dump,
-    pagina_2_sem_sessao,
-    resposta_recusada,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -75,11 +70,6 @@ CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 16), (DOCUMENTOS, 4))
 # para passar pela máscara do formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020998170001"
 
-# Token ``ca`` no formato dos verdadeiros (48 dígitos hexadecimais) que não
-# vem de nenhuma busca: o detalhe responde "Acesso negado!", como com o token
-# vencido.
-CA_INEXISTENTE = "0" * 48
-
 # Cliente sem cara de navegador que pede HTML: o WAF desafia toda vez. Só estes
 # dois cabeçalhos; com os padrões do ``requests`` (``Accept-Encoding``,
 # ``Connection``) o WAF deixa passar.
@@ -100,9 +90,12 @@ def capturar_desafio() -> bytes:
     return resp.content
 
 
-def capturar_consulta() -> tuple[dict[str, bytes], MovsPagination]:
-    """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``; e o paginador."""
-    scraper = TJPEConsultaPublicaScraper(sleep_time=0.5)
+def capturar_consulta(scraper: TJPEConsultaPublicaScraper) -> tuple[dict[str, bytes], MovsPagination, dict[str, str]]:
+    """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``.
+
+    Devolve também o paginador das movimentações e o formulário da busca sem
+    resultado, que as páginas de erro repetem sem consultar o portal de novo.
+    """
     listview = scraper.BASE_URL + LISTVIEW_PATH
     detalhe = scraper.BASE_URL + DETAIL_PATH
 
@@ -122,54 +115,12 @@ def capturar_consulta() -> tuple[dict[str, bytes], MovsPagination]:
     arquivos = {nome: resp.content for nome, resp in zip(nomes, respostas, strict=True)}
 
     # Sem token ``ca``, o download para na busca: só um POST.
-    _, respostas = respostas_do_cpopg(scraper, MISSING_CNJ, descartar=eh_desafio_waf)
-    obtidas = rotas(respostas)
-    if obtidas != [f"POST {listview}"]:
-        raise RuntimeError(f"[tjpe] {MISSING_CNJ}: esperava uma busca sem resultado, veio {obtidas}")
-    arquivos["search_no_results.html"] = respostas[0].content
+    arquivos["search_no_results.html"], busca = capturar_busca_sem_resultado(scraper, MISSING_CNJ, eh_desafio_waf)
 
     # Mais de 15 movimentações: o detalhe pede a página 2 num POST do Richfaces.
     paginado, paginador = capturar_paginado(scraper, PAGINATED_CNJ, CONTAGENS_DO_PAGINADO, eh_desafio_waf)
-    return arquivos | paginado, paginador
+    return arquivos | paginado, paginador, busca
 
-
-def capturar_paginas_de_erro(detail_normal: str, paginador: MovsPagination) -> dict[str, bytes]:
-    """O que o PJe do TJPE responde com HTTP 200 no lugar da busca, do detalhe, da página 2 e da peça."""
-    com_sessao = TJPEConsultaPublicaScraper(sleep_time=0.5)
-    # A busca do raspador, que na sessão dele volta sem resultado, é repetida sem a sessão.
-    _, respostas = respostas_do_cpopg(com_sessao, MISSING_CNJ, descartar=eh_desafio_waf)
-    payload = dict(parse_qsl(str(respostas[-1].request.body)))
-    # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
-    sem_sessao = TJPEConsultaPublicaScraper(sleep_time=0.5)
-    pecas = extract_documento_urls(detail_normal)
-    if not pecas:
-        raise RuntimeError(f"[tjpe] {FOUND_CNJ}: o detalhe veio sem peças")
-    id_peca = pecas[0][1]
-    return {
-        "search_sessao_expirada.html": resposta_recusada(
-            sem_sessao.session,
-            "[tjpe] busca sem sessão",
-            lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, payload),
-            SessaoExpiradaError,
-            eh_desafio_waf,
-        ),
-        "detail_acesso_negado.html": resposta_recusada(
-            com_sessao.session,
-            "[tjpe] detalhe com ca inexistente",
-            lambda: fetch_detail(com_sessao, com_sessao.BASE_URL, CA_INEXISTENTE),
-            descartar=eh_desafio_waf,
-        ),
-        "movs_page_sessao_expirada.html": pagina_2_sem_sessao(sem_sessao, paginador, CA_INEXISTENTE, eh_desafio_waf),
-        # A peça segue os redirecionamentos HTTP (documentoSemLoginHTML.seam →
-        # login.seam?cid=... → listView.seam); grava-se a página final.
-        "peca_sessao_expirada.html": resposta_recusada(
-            sem_sessao.session,
-            "[tjpe] peça sem sessão",
-            lambda: fetch_documento(sem_sessao, sem_sessao.BASE_URL, CA_INEXISTENTE, id_peca),
-            SessaoExpiradaError,
-            descartar=lambda resp: resp.is_redirect or eh_desafio_waf(resp),
-        ),
-    }
 
 
 def main() -> None:
@@ -177,8 +128,10 @@ def main() -> None:
     # O desafio vem antes: logo depois da consulta do raspador, o WAF chegou a
     # deixar o cliente de linha de comando passar (HTTP 200, 26/11/2026).
     desafio = capturar_desafio()
-    arquivos, paginador = capturar_consulta()
-    arquivos |= capturar_paginas_de_erro(arquivos["detail_normal.html"].decode("latin-1"), paginador)
+    scraper = TJPEConsultaPublicaScraper(sleep_time=0.5)
+    arquivos, paginador, busca = capturar_consulta(scraper)
+    detail_normal = arquivos["detail_normal.html"].decode("latin-1")
+    arquivos |= capturar_paginas_de_erro(scraper, busca, detail_normal, paginador, eh_desafio_waf)
     arquivos["waf_challenge.html"] = desafio
     dest = samples_dir_for("tjpe", "cpopg")
     for nome, conteudo in arquivos.items():

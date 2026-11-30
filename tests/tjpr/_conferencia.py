@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from juscraper.courts.tjpr.download import _contagem, cjsg_download
 from juscraper.courts.tjpr.parse import cjsg_parse
-from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar
+from juscraper.utils.pagination import selecao_de_paginas
+from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
 
 
 def _baixar(pagina_1: str) -> object:
@@ -26,5 +27,18 @@ CASOS = (
         texto_do_sample("tjpr", "cjsg/single_page.html"),
         trocar('name="idsSelecionados', 'name="outroCampo'),
         _baixar,
+    ),
+    CasoDeConferencia(
+        "página 1 com uma linha a menos que as 50 por página",
+        texto_do_sample("tjpr", "cjsg/results_normal_page_01.html"),
+        trocar_o_ultimo('name="idsSelecionados', 'name="outroCampo'),
+        lambda pagina_1: cjsg_download(
+            "https://portal.invalid/home",
+            "dano moral",
+            selecao_de_paginas([1]),
+            request_fn=responder("", pagina_1),
+            ler_parcial=cjsg_parse,
+        ),
+        pagina_cheia=True,
     ),
 )

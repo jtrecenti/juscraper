@@ -10,6 +10,7 @@ Validam, sem tocar a rede (``responses``):
   ``ValidationError``/``ValueError`` — todos **antes** de qualquer request;
 - que bloqueios definitivos do backend (WAF, 429 de horas) nao sao retentados.
 """
+import itertools
 import json
 import logging
 import warnings
@@ -46,17 +47,36 @@ def _sample(colecao: str, cenario: str = "normal") -> dict:
     return cast(dict, json.loads(load_sample("falcao", f"pesquisa/{colecao}_{cenario}.json")))
 
 
-def _documentos_da_pagina(documentos: list[dict], pagina: int) -> list[dict]:
-    """Os documentos do sample, próprios da ``pagina`` (1-based).
+def _documentos_da_pagina(documentos: list[dict], pagina: int, n: int | None = None) -> list[dict]:
+    """Os documentos do sample, próprios da ``pagina`` (1-based), repetidos até ``n``.
 
     A conferência recusa a página que repete outra, e o mesmo sample servido
     em todas as páginas seria uma. A partir da página 2, o ``score`` (campo
     de todas as coleções, fora das colunas canônicas) muda; a página 1 é o
-    sample sem mudança.
+    sample sem mudança. Com ``n`` maior que o sample (capturado com 5 por
+    página), os documentos se repetem, com ``score`` próprio, até ``n``.
     """
-    if pagina == 1:
-        return documentos
-    return [{**doc, "score": f"{doc.get('score')}-p{pagina}"} for doc in documentos]
+    n = len(documentos) if n is None else n
+    return [
+        doc if pagina == 1 and indice < len(documentos) else {**doc, "score": f"{doc.get('score')}-p{pagina}-{indice}"}
+        for indice, doc in zip(range(n), itertools.cycle(documentos), strict=False)
+    ]
+
+
+#: O ``tamanho_pagina`` padrão do Falcao: o mock serve páginas cheias nele (o sample traz 5 documentos).
+TAMANHO_PADRAO = 10
+
+
+def _n_do_portal(total: object, tamanho: int, pagina: int) -> int | None:
+    """Quantos documentos o portal serve na ``pagina``: cheia até a última, que leva o resto.
+
+    A página 1 de uma busca de várias páginas tem de vir cheia
+    (``exigir_pagina_cheia``). ``None`` (o sample como veio) além do total e
+    com a contagem que não é inteiro.
+    """
+    if not isinstance(total, int) or total <= (pagina - 1) * tamanho:
+        return None
+    return min(tamanho, total - (pagina - 1) * tamanho)
 
 
 def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int | None = None,
@@ -77,8 +97,10 @@ def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int 
     matchers = [query_param_subset_matcher(esperado)] if esperado else []
 
     def responder(request):
-        pedida = int(parse_qs(urlparse(request.url).query)["page"][0]) + 1
-        pagina_body = {**body, "documentos": _documentos_da_pagina(body["documentos"], pedida)}
+        query = parse_qs(urlparse(request.url).query)
+        pedida = int(query["page"][0]) + 1
+        n = _n_do_portal(body["quantidadeTotal"], int(query["size"][0]), pedida)
+        pagina_body = {**body, "documentos": _documentos_da_pagina(body["documentos"], pedida, n)}
         return 200, {"Content-Type": "application/json"}, json.dumps(pagina_body)
 
     responses.add_callback(responses.GET, SEARCH_URL, callback=responder, match=matchers)
@@ -164,7 +186,7 @@ def test_listar_decisoes_preserva_paginas_apos_falha(temporarios, falha):
     assert arquivos[0].name == "acordaos_0001.json"
     assert str(arquivos[0].parent.parent) in captura.value.__notes__[0]
     recuperado = falcao.listar_decisoes_parse(arquivos[0].parent.parent)
-    assert len(recuperado) == len(_sample("acordaos")["documentos"])
+    assert len(recuperado) == TAMANHO_PADRAO
 
 
 @responses.activate
@@ -204,7 +226,8 @@ def test_primeira_resposta_preservada_se_planejamento_falha(temporarios, total, 
     arquivo, = temporarios.rglob("*.json")
     assert len(responses.calls) == 1
     assert str(arquivo.parent.parent) in captura.value.__notes__[0]
-    assert len(falcao.listar_decisoes_parse(arquivo.parent.parent)) == len(_sample("acordaos")["documentos"])
+    esperado = _n_do_portal(total, TAMANHO_PADRAO, 1) or len(_sample("acordaos")["documentos"])
+    assert len(falcao.listar_decisoes_parse(arquivo.parent.parent)) == esperado
 
 
 @responses.activate
@@ -222,7 +245,8 @@ def test_download_guarda_primeira_resposta_se_planejamento_falha(falcao, tmp_pat
             falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), auto_chunk=False)
     arquivo, = tmp_path.rglob("*.json")
     assert arquivo.name == "acordaos_0001.json"
-    assert json.loads(arquivo.read_text())["documentos"] == _sample("acordaos")["documentos"]
+    pagina_1 = _documentos_da_pagina(_sample("acordaos")["documentos"], 1, TAMANHO_PADRAO)
+    assert json.loads(arquivo.read_text())["documentos"] == pagina_1
 
 
 @responses.activate
@@ -461,7 +485,7 @@ def test_listar_decisoes_sem_pagina_1_nao_a_requisita(falcao):
         _register("acordaos", total=100, pagina=pagina)
     df = falcao.listar_decisoes("dano moral", paginas=[2, 3])
     assert _paginas_pedidas() == [2, 3]
-    assert len(df) == 2 * len(_sample("acordaos")["documentos"])
+    assert len(df) == 2 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -493,7 +517,7 @@ def test_listar_decisoes_paginas_coagidas_pelo_schema(falcao, paginas):
         _register("acordaos", total=100, pagina=pagina)
     df = falcao.listar_decisoes("dano moral", paginas=paginas)
     assert _paginas_pedidas() == [1, 2]
-    assert len(df) == 2 * len(_sample("acordaos")["documentos"])
+    assert len(df) == 2 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -521,7 +545,7 @@ def test_downloads_no_mesmo_diretorio_nao_se_misturam(falcao, tmp_path):
     # Mesma colecao, segunda busca menor que a primeira: com pasta fixa, a
     # pagina 1 da segunda sobrescrevia so o _0001.json e o parse devolvia
     # tambem a pagina 2 da primeira.
-    por_pagina = len(_sample("acordaos")["documentos"])
+    por_pagina = TAMANHO_PADRAO
     for pagina in (1, 2):
         _register("acordaos", total=100, pagina=pagina, texto="dano moral")
     _register("acordaos", total=100, pagina=1, texto="assedio")
@@ -758,6 +782,7 @@ def test_pagina_que_repete_outra_levanta(falcao, tmp_path):
     """O backend que ignora ``page`` e devolve a página 1 de novo não duplica documentos."""
     body = _sample("acordaos")
     body["quantidadeTotal"] = 25
+    body["documentos"] = _documentos_da_pagina(body["documentos"], 1, TAMANHO_PADRAO)
     for pagina in (1, 2):
         responses.add(responses.GET, SEARCH_URL, json=body, status=200,
                       match=[query_param_subset_matcher({"page": str(pagina - 1)})])
