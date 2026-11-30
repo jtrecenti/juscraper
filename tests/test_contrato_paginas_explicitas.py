@@ -254,16 +254,21 @@ def _registrar_com_falha(tribunal: str, pagina_que_falha: int) -> None:
         REGISTRO_NORMAL[tribunal]()
 
 
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize("tribunal", list(PORTAIS))
 @responses.activate
-def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribunal, mocker):
-    """Antes, a falha da página 3 descartava a página 2 já baixada; só TJMG, TJPR, TJRS e TJTO a guardavam."""
+def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribunal, metodo, mocker):
+    """Antes, a falha da página 3 descartava a página 2 já baixada; só TJMG, TJPR, TJRS e TJTO a guardavam.
+
+    O ``cjsg_download`` devolve as páginas brutas, mas o ``resultado`` do erro
+    é o mesmo DataFrame do ``cjsg``: é o tipo anotado em ``ColetaParcialError``.
+    """
     mocker.patch("time.sleep")
     _registrar_com_falha(tribunal, 3)
     scraper = jus.scraper(tribunal)
 
     with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
-        scraper.cjsg("dano moral", paginas=[2, 3, 4])
+        getattr(scraper, metodo)("dano moral", paginas=[2, 3, 4])
 
     assert erro.value.__cause__ is not None
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]
