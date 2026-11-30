@@ -1,0 +1,98 @@
+"""Roda o teste de mutação (mutmut) numa área do juscraper.
+
+O mutmut só lê a configuração do ``[tool.mutmut]`` do pyproject.toml, uma para
+o repositório inteiro. Este script troca, na configuração carregada, os módulos
+mutados e os testes pelos da área pedida e repassa o resto da linha de comando
+ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
+"""
+
+import importlib
+import sys
+import threading
+
+VERSAO_MUTMUT = "3.9.0"
+
+# O pytest guarda na marca `parametrize` o id já escapado (`p\xe1gina`) e, numa
+# segunda coleta no mesmo processo, escapa de novo (`p\\xe1gina`). O mutmut
+# coleta mais de uma vez no mesmo processo e devolve ao pytest o id da primeira
+# coleta, que ele não acha mais: o mutante vira "suspicious". Sem o escape, o id
+# não muda entre coletas.
+SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_community_support=true"]
+
+# Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
+# testes deixados de fora, que falham com o código reescrito pelo mutmut antes
+# de qualquer mutante (CONTRIBUTING.md > Teste de mutação).
+AREAS: dict[str, dict[str, list[str]]] = {
+    "utils-core": {
+        "mutar": [
+            "src/juscraper/utils/*",
+            "src/juscraper/core/*",
+            "src/juscraper/schemas/*",
+        ],
+        "testes": [
+            "tests/core",
+            "tests/utils",
+            "tests/propriedades",
+            "tests/schemas",
+            "tests/test_params.py",
+            "tests/test_deprecacao.py",
+            "tests/test_cnj.py",
+            "tests/test_texto_normalizado.py",
+            "tests/test_ementa_paragrafos.py",
+            "tests/test_sleep_time_configuravel.py",
+            "tests/test_http_profiles_migration.py",
+            "tests/test_contrato_paginas_explicitas.py",
+            "tests/test_contrato_corpo_nao_json.py",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+            "tests/test_esaj_auto_chunk_limite_ano.py",
+            "tests/test_helpers_fim_da_janela.py",
+        ],
+        "fora": [
+            # Leem o fonte ou listam as funções do pacote.
+            "tests/core/test_leitura_json.py::test_json_cru_so_nos_helpers",
+            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+            "tests/test_params.py::test_all_de_params_lista_todo_nome_publico",
+            "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time",
+            "tests/test_sleep_time_configuravel.py::test_time_sleep_sem_literal",
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
+            "tests/core/test_avisos.py::test_aviso_emitido_dentro_do_pacote_pula_os_quadros_do_pacote",
+            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_valor_deprecado_vira_o_novo_com_aviso",
+            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_por_posicao_vira_nome_com_aviso",
+        ],
+    },
+}
+
+
+def main() -> None:
+    """Configura o mutmut para a área pedida e executa o comando dele."""
+    if len(sys.argv) < 3 or sys.argv[1] not in AREAS:
+        sys.exit(f"uso: python scripts/mutacao.py <{'|'.join(AREAS)}> <comando do mutmut> [opções]")
+    area = AREAS[sys.argv[1]]
+    mutmut = importlib.import_module("mutmut")
+    if mutmut.__version__ != VERSAO_MUTMUT:
+        sys.exit(f"mutmut {mutmut.__version__} instalado; use: uv run --with mutmut=={VERSAO_MUTMUT} ...")
+
+    configuracao = importlib.import_module("mutmut.configuration").config()
+    configuracao.only_mutate = area["mutar"]
+    configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
+    configuracao.pytest_add_cli_args_test_selection = [
+        *area["testes"],
+        *(f"--deselect={teste}" for teste in area["fora"]),
+    ]
+
+    # O tqdm usa um RLock de multiprocessing (semáforo POSIX) que os filhos
+    # forkados herdam: se um filho morre com ele na mão, os seguintes travam no
+    # `tqdm.__new__` até o prazo e o mutante vira "timeout" falso. Com um RLock
+    # de threads, cada filho fica com a própria cópia.
+    tqdm = importlib.import_module("tqdm").tqdm
+    tqdm.monitor_interval = 0
+    tqdm.set_lock(threading.RLock())
+
+    cli = importlib.import_module("mutmut.__main__").cli
+    cli(args=sys.argv[2:], prog_name="mutmut")
+
+
+if __name__ == "__main__":
+    main()
