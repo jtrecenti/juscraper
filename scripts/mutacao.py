@@ -62,6 +62,29 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_por_posicao_vira_nome_com_aviso",
         ],
     },
+    "esaj": {
+        # TJAC, TJAL, TJAM, TJCE e TJMS herdam do `_esaj`; o TJSP tem cpopg e cposg próprios.
+        "mutar": [
+            "src/juscraper/courts/_esaj/*",
+            "src/juscraper/courts/tjsp/*",
+            "src/juscraper/courts/tjac/*",
+            "src/juscraper/courts/tjal/*",
+            "src/juscraper/courts/tjam/*",
+            "src/juscraper/courts/tjce/*",
+            "src/juscraper/courts/tjms/*",
+        ],
+        "testes": [
+            "tests/_esaj",
+            "tests/tjsp",
+            "tests/tjac",
+            "tests/tjal",
+            "tests/tjam",
+            "tests/tjce",
+            "tests/tjms",
+            "tests/test_esaj_auto_chunk_limite_ano.py",
+        ],
+        "fora": [],
+    },
 }
 
 
