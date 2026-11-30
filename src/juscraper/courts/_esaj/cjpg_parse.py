@@ -170,8 +170,8 @@ def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
 
     Uma página do CJPG traz até 10 decisões, e a perdida não tem linha onde
     ser marcada. Por isso a falha parcial levanta
-    :class:`~juscraper.core.exceptions.ColetaParcialError`, com as páginas
-    lidas em ``.resultado``, como no auto-chunk do eSAJ (#459).
+    :class:`~juscraper.core.exceptions.ColetaParcialError`, com o DataFrame
+    das páginas lidas em ``.resultado``, como no auto-chunk do eSAJ (#459).
     """
     arquivos = [f for f in diretorio.rglob("*.ht*") if f.is_file()]
     resultados = []
@@ -223,7 +223,7 @@ def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
             ser interpretado, ou quando todos os arquivos de um diretório
             falharam.
         ColetaParcialError: Quando parte dos arquivos de um diretório falha;
-            ``.resultado`` traz as páginas lidas e ``.falhas`` uma tupla
+            ``.resultado`` traz o DataFrame das páginas lidas e ``.falhas`` uma tupla
             ``(None, None, excecao)`` por página perdida, nomeada na mensagem.
         OSError: Quando um arquivo passado diretamente não pôde ser lido.
     """

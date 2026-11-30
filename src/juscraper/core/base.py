@@ -115,9 +115,8 @@ def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
         try:
             return cast("_R", _normalizar_saida(metodo(*args, **kwargs)))
         except ColetaParcialError as erro:
-            # O parcial que sobe no erro sai no mesmo formato do retorno completo.
-            # Pelo tipo é tabela, mas o que não for tabela passa intacto, como no retorno.
-            erro.resultado = cast("pd.DataFrame", _normalizar_saida(erro.resultado))
+            # O parcial que sobe no erro sai normalizado como o retorno tabular.
+            erro.resultado = _texto_ausente_como_none(erro.resultado)
             raise
         finally:
             if token is not None:
