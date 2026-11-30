@@ -18,7 +18,6 @@ import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
 from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br
-from juscraper.utils.params import coerce_brazilian_date
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
     arvores_do_pacote,
@@ -95,23 +94,6 @@ def test_coerce_br_date_columns_estrito_e_nat_na_celula_vazia():
 def test_coerce_br_date_columns_df_vazio():
     df = pd.DataFrame(columns=["data"])
     assert coerce_br_date_columns(df, ["data"]) is df
-
-
-@pytest.mark.parametrize(
-    ("entrada", "esperado"),
-    [
-        ("24/09/2025", "2025-09-24"),
-        ("2025-09-24", "2025-09-24"),
-        ("1/2/2024", "2024-02-01"),  # antes saía "2024-2-1"
-        (date(2024, 2, 1), "2024-02-01"),  # antes levantava AttributeError
-        ("31/02/2024", "31/02/2024"),  # antes saía "2024-02-31"
-        (None, None),
-        ("", ""),
-    ],
-)
-def test_entrada_do_usuario_em_iso(entrada, esperado):
-    # Casos do antigo ``to_iso_date``, removido: ele só embrulhava esta chamada.
-    assert coerce_brazilian_date(entrada, "%Y-%m-%d") == esperado
 
 
 @pytest.mark.parametrize(

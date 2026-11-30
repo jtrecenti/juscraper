@@ -83,9 +83,8 @@ class Collection:
         if self.filters["classe"]:
             classes = self.filters["classe"]
             self.filters["classe"] = sorted(set([classes] if isinstance(classes, str) else classes))
-        tem_publicacao = any(self.filters[f"data_publicacao_{limite}"] for limite in ("inicio", "fim"))
-        self.axis = "publicacao" if tem_publicacao else "julgamento"
-        # Os limites do usuário no eixo da divisão, já lidos como ``date`` por ``search_input``.
+        # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` por ``search_input``.
+        self.axis = "publicacao" if any(limites["publicacao"]) else "julgamento"
         self.inicio, self.fim = limites[self.axis]
         self.selecao = entrada.paginas_normalizadas
         if self.selecao is not None:  # A maior página valida as demais, sem percorrer o ``range``.
