@@ -11,23 +11,53 @@ parse as lê de lá: assim o fluxo em duas etapas (``cpopg_download`` e depois
 from __future__ import annotations
 
 import json
+import logging
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 
 import pandas as pd
+from tqdm import tqdm
 
 from ...core.avisos import avisar
+from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import BloqueioAntiBotWarning
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    EXCECOES_DE_FALHA_POR_LINHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
+    MOTIVO_ENTRADA_INVALIDA,
+    MOTIVO_ERRO_DE_GRAVACAO,
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
-    motivo_falha,
+    motivo_falha_ou_inesperada,
     resumir_falhas,
 )
 from ...utils.cnj import clean_cnj, format_cnj
+from ._tentativas import ConsultaBloqueadaError, TentativasEsgotadasError
+
+FALHAS_DO_PROCESSO: tuple[type[Exception], ...] = (OSError, ValueError, TentativasEsgotadasError)
+"""Exceções do download de um processo que viram falha da linha, as mesmas nos dois graus.
+
+``OSError`` cobre todo erro de ``requests``, que herda dele, e o de disco
+(``ErroDeGravacaoError`` na gravação do processo);
+``ValueError``, a página inesperada (``PaginaInesperadaError``), o código
+impróprio para nome de arquivo e o texto que não decodifica. O motivo de cada
+uma sai de :func:`motivo_do_processo`. O resto (``AttributeError``,
+``KeyError``, ``TypeError``) é erro do raspador, e não da resposta: propaga e
+encerra o lote, como em :data:`~juscraper.core.failures.EXCECOES_DE_FALHA_POR_LINHA`.
+Esta tupla é mais larga que aquela porque o download do TJSP faz da falha de
+qualquer pedido uma linha, como :data:`~juscraper.core.failures.FALHAS_DE_TRANSPORTE`,
+e confere cada página com ``PaginaInesperadaError``.
+"""
+
+FALHAS_DE_LEITURA: tuple[type[Exception], ...] = (OSError, ValueError, AttributeError)
+"""Exceções da leitura de um arquivo baixado que viram linha ``resposta_inesperada``, nos dois graus.
+
+O arquivo já passou pela conferência de tipo no download; o ``AttributeError``
+é o sinal usual da marcação que o parser não lê (um ``find`` que volta
+``None``). ``KeyError`` e ``TypeError`` propagam: ver **Limites conhecidos**
+em ``CONTRIBUTING.md`` > **Download cpopg e cposg do TJSP**.
+"""
 
 
 def cnj_invalido(id_cnj: object) -> bool:
@@ -38,16 +68,67 @@ def cnj_invalido(id_cnj: object) -> bool:
 def motivo_do_processo(erro: BaseException) -> str:
     """Motivo de falha do processo cujo download falhou.
 
-    O ``RuntimeError`` das tentativas esgotadas traz o último erro em
-    ``__cause__``, e é dele que sai o motivo. Erro sem motivo no vocabulário
-    (página fora do formato, código de processo inválido) vira
+    O :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
+    ``__cause__``, e é dele que sai o motivo. O bloqueio por consultas
+    simultâneas sai ``limite_de_requisicoes``, e o erro ao gravar o processo
+    (``ErroDeGravacaoError``), ``erro_de_gravacao``. Erro sem motivo no
+    vocabulário (página fora do formato, código de processo inválido,
+    ``TooManyRedirects``, a leitura de um arquivo já salvo) vira
     ``resposta_inesperada``.
     """
-    for candidato in (erro, erro.__cause__):
-        if candidato is not None and isinstance(candidato, EXCECOES_DE_FALHA_POR_LINHA):
-            with suppress(TypeError):
-                return motivo_falha(candidato)
+    causa = erro.__cause__ if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None else erro
+    if isinstance(causa, ConsultaBloqueadaError):
+        return causa.motivo
+    if isinstance(causa, ErroDeGravacaoError):
+        return MOTIVO_ERRO_DE_GRAVACAO
+    with suppress(TypeError):
+        return motivo_falha_ou_inesperada(causa)
     return MOTIVO_RESPOSTA_INESPERADA
+
+
+def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:
+    """Baixa cada CNJ de ``ids`` com ``baixar`` e grava em ``pasta`` as falhas, o mesmo laço nos dois graus.
+
+    ``baixar`` devolve ``False`` quando a consulta diz não ter o número
+    (``nao_encontrado``). A entrada sem 20 dígitos sai ``entrada_invalida``
+    sem chamar ``baixar``. As :data:`FALHAS_DO_PROCESSO` saem com o motivo de
+    :func:`motivo_do_processo`, e o lote segue; o erro de cada uma sai em
+    ``logger``, o do módulo do grau. Outra exceção é erro do raspador e
+    propaga, mas antes as falhas dos CNJs já tentados vão para o registro que
+    o parse lê (:func:`registrar_falhas`); se o disco recusar o registro, o
+    erro do raspador continua sendo o que sobe.
+
+    Returns:
+        ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo.
+    """
+    falhas: dict[str, str] = {}
+    tentados = 0
+    try:
+        for id_cnj in tqdm(ids, desc="Baixando processos"):
+            motivo = _baixar_um(id_cnj, baixar, logger)
+            if motivo is not None:
+                falhas[chave_do_registro(id_cnj)] = motivo
+            tentados += 1
+    except BaseException:
+        try:
+            registrar_falhas(pasta, ids[:tentados], falhas)
+        except OSError as erro:
+            logger.warning("Falhas do lote não gravadas em %s: %s", pasta, erro)
+        raise
+    registrar_falhas(pasta, ids[:tentados], falhas)
+    return falhas
+
+
+def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
+    """Motivo de falha de um CNJ do lote, ou ``None`` quando ele foi baixado."""
+    if not isinstance(id_cnj, str) or cnj_invalido(id_cnj):
+        return MOTIVO_ENTRADA_INVALIDA
+    try:
+        return None if baixar(id_cnj) else MOTIVO_NAO_ENCONTRADO
+    except FALHAS_DO_PROCESSO as erro:
+        # Falha da resposta, e não do código: a mensagem basta, sem traceback.
+        logger.error("Erro ao baixar o processo %s: %s", id_cnj, erro)  # noqa: TRY400 - ver comentário acima
+        return motivo_do_processo(erro)
 
 
 def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str) -> None:

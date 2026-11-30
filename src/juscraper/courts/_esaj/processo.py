@@ -6,7 +6,10 @@ O ``show.do``, a busca que cai direto no processo e o
 expirada. Lida ou gravada, essa página daria processo sem partes nem
 movimentações. As conferências daqui servem ao cpopg e ao cposg do TJSP e ao
 acórdão por processo (TJAC e TJSP), e levantam ``PaginaInesperadaError``
-(:func:`~juscraper.utils.pagination.exigir_pagina`).
+(:func:`~juscraper.utils.pagination.exigir_pagina`). A página do tipo certo
+cuja marcação o código não lê (listagem sem processo, link sem código) levanta
+:class:`MarcacaoInesperadaError`: o cpopg e o cposg do TJSP refazem a busca na
+primeira, que pode passar, e não na segunda, que daria o mesmo resultado.
 
 O fluxo da consulta de 2º grau (``search.do``, modal ou listagem, ``show.do``
 de cada processo e ``carregarMovimentacoesAjax.do``) também fica aqui, em
@@ -47,6 +50,24 @@ _LIDA_COMO_VAZIA = "lida, a resposta seria um processo sem partes nem movimenta�
 _MARCAS_DE_MOVIMENTACOES = {
     marca: re.compile(rf"""id=["']{marca}["']""") for marca in ("tabelaMovimentacoesAjax", "metaPaginaMovimentacoes")
 }
+
+
+class MarcacaoInesperadaError(PaginaInesperadaError):
+    """A página é a que o fluxo espera, mas a marcação que o código lê nela mudou.
+
+    A listagem sem nenhum processo, o link sem ``processo.codigo``, a página do
+    processo sem ``cdProcesso`` e o cursor de movimentações que não avança.
+    Ao contrário da página de outro tipo (a de erro do eSAJ com HTTP 200, a
+    sessão perdida), um novo pedido devolveria a mesma marcação: o download
+    cpopg e cposg do TJSP não refaz a busca por ela. Vira o mesmo motivo
+    ``resposta_inesperada`` da classe base.
+    """
+
+
+def mensagem_do_esaj(soup: BeautifulSoup) -> str | None:
+    """Texto de ``#mensagemRetorno``, o aviso que o eSAJ põe no lugar do resultado; ``None`` sem ele."""
+    mensagem = soup.select_one("#mensagemRetorno")
+    return mensagem.get_text(" ", strip=True) if mensagem is not None else None
 
 
 def parse_cd_processo(html: str) -> str | None:
@@ -99,8 +120,8 @@ def pagina_de_movimentacoes(tribunal: str, etapa: str, numero: int) -> PaginaEsp
 
 def busca_sem_informacoes(soup: BeautifulSoup) -> bool:
     """``True`` quando a busca do eSAJ responde "Não existem informações disponíveis"."""
-    mensagem = soup.select_one("#mensagemRetorno")
-    return mensagem is not None and _SEM_INFORMACOES in mensagem.get_text()
+    mensagem = mensagem_do_esaj(soup)
+    return mensagem is not None and _SEM_INFORMACOES in mensagem
 
 
 def listagem_de_processos(soup: BeautifulSoup) -> Tag | None:
@@ -125,15 +146,14 @@ def codigos_dos_links(
         url: Endereço da resposta, quando conhecido.
 
     Raises:
-        PaginaInesperadaError: Algum link sem ``processo.codigo``. Sem ele não
-            há como abrir nem nomear o processo; a marcação do eSAJ mudou ou a
-            página não é a listagem.
+        MarcacaoInesperadaError: Algum link sem ``processo.codigo``. Sem ele
+            não há como abrir nem nomear o processo; a marcação do eSAJ mudou.
     """
     codigos = []
     for href in hrefs:
         codigo = (parse_qs(urlparse(href).query).get("processo.codigo") or [""])[0]
         if not codigo:
-            raise PaginaInesperadaError(
+            raise MarcacaoInesperadaError(
                 f"{tribunal} {etapa}: a busca de {cnj} listou processos, mas sem o código "
                 f"(processo.codigo) do link {href!r}.",
                 tribunal=tribunal,
@@ -145,7 +165,11 @@ def codigos_dos_links(
 
 
 def processos_da_busca(
-    get: Callable[..., requests.Response], url_cposg: str, cnj: str, tribunal: str
+    get: Callable[..., requests.Response],
+    url_cposg: str,
+    cnj: str,
+    tribunal: str,
+    conferir_busca: Callable[[str], None] | None = None,
 ) -> list[tuple[str, str]] | None:
     """``(cdProcesso, html)`` de cada processo que a busca do cposg devolve por número.
 
@@ -163,6 +187,9 @@ def processos_da_busca(
             (``https://esaj.tjsp.jus.br/cposg/``).
         cnj: Número CNJ, com ou sem máscara.
         tribunal: Sigla do tribunal, para a mensagem.
+        conferir_busca: Recebe o texto da busca antes de qualquer leitura e
+            levanta se ele não deve ser lido (o aviso de consultas
+            simultâneas, no cposg do TJSP).
 
     Returns:
         Os processos na ordem da busca, ou ``None`` quando a busca diz
@@ -170,13 +197,15 @@ def processos_da_busca(
             processo ausente vira.
 
     Raises:
-        PaginaInesperadaError: A busca respondeu com outra mensagem do eSAJ;
-            com a listagem ou o modal sem nenhum processo; com um link sem
-            ``processo.codigo`` (ver :func:`codigos_dos_links`) ou um incidente
-            sem ``value``; ou com uma página que não é a do processo (página
-            de erro com HTTP 200, formulário, página sem ``cdProcesso``, outro
-            processo). Lida ou gravada, daria processo sem partes nem
-            movimentações. Nenhum ``show.do`` sai antes dessas conferências.
+        PaginaInesperadaError: A busca respondeu com outra mensagem do eSAJ
+            ou com uma página que não é a do processo (página de erro com
+            HTTP 200, formulário, outro processo). Lida ou gravada, daria
+            processo sem partes nem movimentações. Nenhum ``show.do`` sai
+            antes dessas conferências.
+        MarcacaoInesperadaError: A listagem ou o modal sem nenhum processo,
+            um link sem ``processo.codigo`` (ver :func:`codigos_dos_links`),
+            um incidente sem ``value`` ou a página do processo sem
+            ``cdProcesso``.
         ValueError: Código impróprio para URL e nome de arquivo (ver
             :func:`~juscraper.utils.safe_path_component`).
     """
@@ -197,6 +226,8 @@ def processos_da_busca(
             "pbEnviar": "Pesquisar",
         },
     )
+    if conferir_busca is not None:
+        conferir_busca(resposta.text)
     soup = BeautifulSoup(resposta.text, "html.parser")
     if busca_sem_informacoes(soup):
         return None
@@ -208,23 +239,34 @@ def processos_da_busca(
         # Todos validados antes do primeiro show.do; o código repetido abre uma vez.
         seguros = [safe_path_component(codigo, field="processo.codigo") for codigo in dict.fromkeys(codigos)]
         return [_abrir_pelo_codigo(get, url_cposg, codigo, tribunal) for codigo in seguros]
-    mensagem = soup.select_one("#mensagemRetorno")
-    if mensagem is not None:
-        problema = f'o eSAJ respondeu à busca de {cnj} com "{mensagem.get_text(" ", strip=True)}"'
-    elif codigos is None:
-        problema = f"a resposta não é {esperada.descricao}: {esperada.motivo}"
+    if codigos is None or mensagem_do_esaj(soup) is not None:
+        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema_da_busca(soup, cnj, esperada), resposta.url)
     # Listagem ou modal vazios. O seletor na mensagem evita que a marcação
     # mudada passe por processo inexistente.
-    elif listagem_de_processos(soup) is not None:
+    if listagem_de_processos(soup) is not None:
         problema = f"a busca de {cnj} abriu a listagem sem nenhum processo (nenhum {_LINK_DA_LISTAGEM})"
     else:
         problema = f"a busca de {cnj} abriu o modal de incidentes sem nenhum processo (nenhum {_INCIDENTE_DO_MODAL})"
-    raise _erro_da_busca(tribunal, problema, resposta.url)
+    raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema, resposta.url, MarcacaoInesperadaError)
 
 
-def _erro_da_busca(tribunal: str, problema: str, url: str) -> PaginaInesperadaError:
-    mensagem = f"{tribunal} {_ETAPA_DA_BUSCA}: {problema}."
-    return PaginaInesperadaError(mensagem, tribunal=tribunal, etapa=_ETAPA_DA_BUSCA, url=url)
+def erro_da_busca(
+    tribunal: str, etapa: str, problema: str, url: str, classe: type[PaginaInesperadaError] = PaginaInesperadaError,
+) -> PaginaInesperadaError:
+    """O erro da busca ``etapa`` (``"cposg search.do"``), com a mensagem ``"<tribunal> <etapa>: <problema>."``."""
+    return classe(f"{tribunal} {etapa}: {problema}.", tribunal=tribunal, etapa=etapa, url=url)
+
+
+def problema_da_busca(soup: BeautifulSoup, cnj: str, esperada: PaginaEsperada) -> str:
+    """O que a busca trouxe no lugar de ``esperada``: a mensagem do eSAJ, se houver, ou o que falta nela.
+
+    A página de erro do eSAJ com HTTP 200 traz a mensagem em ``#mensagemRetorno``
+    e é de outro tipo: o download do TJSP refaz a busca por ela.
+    """
+    mensagem = mensagem_do_esaj(soup)
+    if mensagem is not None:
+        return f'o eSAJ respondeu à busca de {cnj} com "{mensagem}"'
+    return f"a resposta não é {esperada.descricao}: {esperada.motivo}"
 
 
 def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) -> list[str] | None:
@@ -233,7 +275,7 @@ def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) ->
     A listagem ou o modal sem nenhum processo dá lista vazia.
 
     Raises:
-        PaginaInesperadaError: Link da listagem sem ``processo.codigo`` (ver
+        MarcacaoInesperadaError: Link da listagem sem ``processo.codigo`` (ver
             :func:`codigos_dos_links`) ou incidente do modal sem ``value``.
     """
     if listagem_de_processos(soup) is not None:
@@ -245,7 +287,7 @@ def _codigos_da_busca(soup: BeautifulSoup, cnj: str, tribunal: str, url: str) ->
     if "" in codigos:
         posicao = codigos.index("") + 1
         problema = f"a busca de {cnj} listou processos, mas sem o código (value) do {posicao}º incidente do modal"
-        raise _erro_da_busca(tribunal, problema, url)
+        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema, url, MarcacaoInesperadaError)
     return codigos
 
 
@@ -253,15 +295,17 @@ def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal:
     """``(cdProcesso, html)`` da busca que abre direto a página do processo.
 
     Raises:
-        PaginaInesperadaError: Página do processo sem ``cdProcesso``.
+        MarcacaoInesperadaError: Página do processo sem ``cdProcesso``.
     """
     cd_processo = parse_cd_processo(resposta.text)
     if cd_processo is None:
-        raise _erro_da_busca(
+        raise erro_da_busca(
             tribunal,
+            _ETAPA_DA_BUSCA,
             f"a página do processo {cnj} que a busca abriu não traz o cdProcesso, "
             "que confere o processo e pede as movimentações",
             resposta.url,
+            MarcacaoInesperadaError,
         )
     return cd_processo, resposta.text
 
@@ -312,8 +356,8 @@ def paginas_movimentacoes(
     para de iterar. Cada página é conferida antes de sair
     (:func:`pagina_de_movimentacoes`); a resposta de outro tipo (erro, sessão
     perdida, página do processo) levanta ``PaginaInesperadaError``. Página
-    sem linhas que anuncia outra, ou cursor repetido, também levantam: seguir
-    o cursor não avançaria.
+    sem linhas que anuncia outra, ou cursor repetido, levantam
+    :class:`MarcacaoInesperadaError`: seguir o cursor não avançaria.
     """
     cursor: str | None = None
     vistos: set[str] = set()
@@ -329,7 +373,7 @@ def paginas_movimentacoes(
         sem_linhas = not linhas_movimentacao(html)
         if sem_linhas or cursor in vistos:
             problema = "veio sem movimentações e com" if sem_linhas else "repetiu o"
-            raise PaginaInesperadaError(
+            raise MarcacaoInesperadaError(
                 f"{tribunal} {etapa} {problema} cursor {cursor!r}; a paginação não avançaria.",
                 tribunal=tribunal,
                 etapa=etapa,

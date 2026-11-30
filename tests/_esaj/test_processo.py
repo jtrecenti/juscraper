@@ -10,6 +10,7 @@ import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.processo import (
+    MarcacaoInesperadaError,
     codigos_dos_links,
     pagina_de_movimentacoes,
     pagina_do_processo,
@@ -177,7 +178,9 @@ def test_processos_da_busca_recusa_listagem_ou_modal_sem_codigo_antes_do_show_do
     pedidos: list = []
     prefixo = re.escape(f"TJSP cposg search.do: a busca de {CNJ} ")
 
-    with pytest.raises(PaginaInesperadaError, match=prefixo + mensagem) as erro:
+    # Marcação que o código não lê, e não página de outro tipo: o download do
+    # TJSP não refaz a busca por ela.
+    with pytest.raises(MarcacaoInesperadaError, match=prefixo + mensagem) as erro:
         _buscar(busca, pedidos=pedidos)
     esperado = ("TJSP", "cposg search.do", f"{URL_CPOSG}search.do")
     assert (erro.value.tribunal, erro.value.etapa, erro.value.url) == esperado
@@ -195,11 +198,13 @@ def test_codigos_dos_links_le_href_relativo_e_absoluto():
 @pytest.mark.parametrize("href", ["/cposg/show.do?processo.codigo=", "/cposg/show.do?outro=1", "#"])
 def test_codigos_dos_links_recusa_link_sem_codigo(href):
     """O cpopg e o cposg recusam o link sem código do mesmo jeito (#846)."""
-    with pytest.raises(PaginaInesperadaError, match=f"busca de {CNJ} listou processos, mas sem o código") as erro:
+    with pytest.raises(MarcacaoInesperadaError, match=f"busca de {CNJ} listou processos, mas sem o código") as erro:
         codigos_dos_links(["/cposg/show.do?processo.codigo=A1", href], CNJ, "TJAC", "cposg search.do", "https://x/")
     assert (erro.value.tribunal, erro.value.etapa, erro.value.url) == ("TJAC", "cposg search.do", "https://x/")
 
 
 def test_processos_da_busca_cita_a_mensagem_do_esaj():
-    with pytest.raises(PaginaInesperadaError, match="Não foi possível executar esta operação"):
+    """A página de erro é de outro tipo, e não marcação mudada: o download do TJSP refaz a busca por ela."""
+    with pytest.raises(PaginaInesperadaError, match="Não foi possível executar esta operação") as erro:
         _buscar(load_sample("tjsp", "cposg/show.html"))
+    assert not isinstance(erro.value, MarcacaoInesperadaError)

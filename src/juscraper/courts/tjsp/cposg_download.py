@@ -9,13 +9,13 @@ from typing import Any, cast
 
 import requests
 from bs4 import BeautifulSoup, Tag
-from tqdm import tqdm
 
-from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO
+from ...core.download import gravar_textos
 from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
-from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
+from ._falhas import baixar_processos
+from ._tentativas import com_novas_tentativas, verificar_bloqueio
 
 logger = logging.getLogger('juscraper.cposg_download')
 
@@ -43,55 +43,60 @@ def cposg_download_html(
             sai ``nao_encontrado``. Vazio quando todos foram baixados. As falhas
             ficam gravadas em ``<download_path>/cposg``, de onde
             ``cposg_parse_manager`` as lê; o ``UserWarning`` delas sai de
-            ``TJSPScraper.cposg_download``.
+            ``TJSPScraper.cposg_download``. O laço, as novas tentativas e o
+            motivo de cada falha são os do cpopg (:func:`~._falhas.baixar_processos`
+            e :func:`~._tentativas.com_novas_tentativas`).
     """
     if isinstance(id_cnj_list, str):
         id_cnj_list = [id_cnj_list]
     # A pasta existe mesmo sem processo encontrado: sem ela, cposg_parse_manager
     # leria o download_path inteiro, inclusive os arquivos do cpopg.
     Path(download_path, 'cposg').mkdir(parents=True, exist_ok=True)
-    falhas: dict[str, str] = {}
-    for id_cnj in tqdm(id_cnj_list, desc="Baixando processos"):
-        # Entrada que não é texto vira chave ``str``, como no registro que o parse lê.
-        cnj = chave_do_registro(id_cnj)
-        if cnj_invalido(id_cnj):
-            falhas[cnj] = MOTIVO_ENTRADA_INVALIDA
-            continue
-        # PaginaInesperadaError herda de ValueError: o processo sai como falha
-        # resposta_inesperada, sem arquivo.
+
+    def baixar(id_cnj: str) -> bool:
         try:
-            if _cposg_download_html_single(id_cnj, session, u_base, download_path) is None:
-                falhas[cnj] = MOTIVO_NAO_ENCONTRADO
-        except (OSError, UnicodeDecodeError, ValueError, AttributeError,
-                RuntimeError, requests.RequestException) as e:
-            logger.error("Erro ao baixar o processo %s: %s", id_cnj, e)  # noqa: TRY400 - falha por item, sem traceback
-            falhas[cnj] = motivo_do_processo(e)
-        # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
-        time.sleep(sleep_time)
-    registrar_falhas(Path(download_path, 'cposg'), id_cnj_list, falhas)
-    return falhas
+            return _cposg_download_html_single(id_cnj, session, u_base, download_path, sleep_time) is not None
+        finally:
+            # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
+            time.sleep(sleep_time)
+
+    return baixar_processos(id_cnj_list, Path(download_path, 'cposg'), baixar, logger)
 
 
 def _cposg_download_html_single(
-    id_cnj: str, session: requests.Session, u_base: str, download_path: str | Path,
+    id_cnj: str, session: requests.Session, u_base: str, download_path: str | Path, sleep_time: float,
 ) -> str | None:
+    """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra.
+
+    Cada tentativa refaz a busca, que reabre o processo na sessão; o documento
+    que já tem as movimentações não as pede de novo na tentativa seguinte.
+    """
     id_clean = clean_cnj(id_cnj)
-    id_format = format_cnj(id_clean)
-    # A página inicial garante cookies válidos para a busca.
-    session.get(f"{u_base}cposg/open.do?gateway=true", timeout=_TIMEOUT)
     get = partial(_get, session)
-    paginas = processos_da_busca(get, f"{u_base}cposg/", id_format, "TJSP")
-    if paginas is None:
-        return None
     url_movimentacoes = f"{u_base}cposg/carregarMovimentacoesAjax.do"
-    documentos = {cd: _incluir_movimentacoes(html, cd, get, url_movimentacoes) for cd, html in paginas}
-    # Os arquivos só são gravados depois do último documento: a falha de um
-    # incidente não deixa os outros na pasta, lidos como o processo completo.
-    # id_clean vem de clean_cnj (so digitos), seguro como componente de path.
+    # Documentos completos de uma tentativa que falhou depois deles.
+    concluidos: dict[str, str] = {}
+
+    def baixar() -> dict[str, str] | None:
+        # A página inicial garante cookies válidos para a busca.
+        session.get(f"{u_base}cposg/open.do?gateway=true", timeout=_TIMEOUT)
+        paginas = processos_da_busca(get, f"{u_base}cposg/", format_cnj(id_clean), "TJSP", verificar_bloqueio)
+        if paginas is None:
+            return None
+        for cd, html in paginas:
+            if cd not in concluidos:
+                concluidos[cd] = _incluir_movimentacoes(html, cd, get, url_movimentacoes)
+        return {cd: concluidos[cd] for cd, _ in paginas}
+
+    documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
+    if documentos is None:
+        return None
+    # Os arquivos só são gravados depois do último documento, e juntos: a
+    # falha de um incidente, na rede ou no disco, não deixa os outros na
+    # pasta, lidos como o processo completo. id_clean vem de clean_cnj (só
+    # dígitos), seguro como componente de path.
     path = Path(download_path, 'cposg', id_clean)
-    path.mkdir(parents=True, exist_ok=True)
-    for codigo, html in documentos.items():
-        (path / f"{id_clean}_cd_processo_{codigo}.html").write_text(html, encoding='utf-8')
+    gravar_textos({path / f"{id_clean}_cd_processo_{codigo}.html": html for codigo, html in documentos.items()})
     return str(path)
 
 
