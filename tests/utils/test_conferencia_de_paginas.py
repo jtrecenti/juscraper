@@ -20,6 +20,7 @@ from juscraper.utils.pagination import (
     RespostaJson,
     baixar_paginas_pedidas,
     contagem_json,
+    contagem_pelos_resultados,
     exigir_pagina,
     itens_json,
     paginas_declaradas_json,
@@ -89,7 +90,9 @@ def test_resposta_json_le_contagem_itens_e_chaves_dos_mesmos_caminhos():
     assert resposta.n_resultados(dados) == 25
     assert resposta.n_itens(dados) == 3
     assert resposta.itens_da_pagina(dados) == (3, ["a", "b", None])
-    assert resposta.contagem(dados, resultados_por_pagina=10, tribunal="TJXX") == Contagem(n_pags=3, n_resultados=25)
+    assert resposta.contagem(dados, resultados_por_pagina=10, tribunal="TJXX") == Contagem(
+        n_pags=3, n_resultados=25, resultados_por_pagina=10
+    )
     assert RespostaJson(("t",), ("i",), lambda item: item["n"] * 2).itens_da_pagina({"i": [{"n": 1}]}) == (1, [2])
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
         resposta.contagem({"hits": {"hits": []}}, resultados_por_pagina=10, tribunal="TJXX")
@@ -436,3 +439,72 @@ def test_baixar_paginas_pedidas_pagina_1_fixa_nao_pedida_entra_na_conferencia(pa
         )
 
     assert pedidas == [2]
+
+
+# ---------------------------------------------------------------------------
+# Página cheia: a página 1 de uma busca de várias páginas traz o tamanho de página da conta
+# ---------------------------------------------------------------------------
+
+
+def _portal_de_tamanho(paginas: dict[int, list[str] | None], n_resultados: int, por_pagina: int):
+    """O portal falso cuja contagem sai de :func:`contagem_pelos_resultados`, com o tamanho de página da conta."""
+    buscar, _, itens, pedidas = _portal(paginas, 0)
+
+    def contar(_primeira) -> Contagem:
+        return contagem_pelos_resultados(n_resultados, resultados_por_pagina=por_pagina, tribunal="TJXX")
+
+    return buscar, contar, itens, pedidas
+
+
+def test_contagem_pelos_resultados_guarda_o_tamanho_de_pagina_da_conta():
+    contagem = contagem_pelos_resultados(25, resultados_por_pagina=10, tribunal="TJXX")
+    assert contagem == Contagem(n_pags=3, n_resultados=25, resultados_por_pagina=10)
+
+
+@pytest.mark.parametrize("n_itens", [1, 3])
+def test_conferencia_pagina_1_fora_do_tamanho_levanta(n_itens):
+    conferencia = ConferenciaDePaginas("TJXX", n_pags=3, n_resultados=25, resultados_por_pagina=2)
+    with pytest.raises(PaginaInesperadaError, match="a busca tem 3 páginas de 2, mas a primeira traz"):
+        conferencia.conferir(1, n_itens)
+
+
+@pytest.mark.parametrize(
+    ("pagina", "n_pags", "resultados_por_pagina"),
+    [(2, 3, 2), (3, 3, 2), (1, 1, 2), (1, 3, None), (1, None, 2)],
+)
+def test_conferencia_pagina_cheia_so_na_pagina_1_de_varias_com_o_tamanho(pagina, n_pags, resultados_por_pagina):
+    """A página seguinte, a busca de página única e a conferência sem tamanho ou sem total não exigem página cheia."""
+    ConferenciaDePaginas("TJXX", n_pags=n_pags, resultados_por_pagina=resultados_por_pagina).conferir(pagina, 1)
+
+
+def test_baixar_paginas_pedidas_pagina_1_fora_do_tamanho_da_conta_levanta_antes_da_2():
+    buscar, contar, itens, pedidas = _portal_de_tamanho({1: ["a"], 2: ["b", "c"]}, 4, 2)
+
+    with pytest.raises(PaginaInesperadaError, match="a busca tem 2 páginas de 2, mas a primeira traz 1 linha"):
+        _baixar(buscar, contar, itens_da_pagina=itens)
+
+    assert pedidas == [1]
+
+
+def test_baixar_paginas_pedidas_contagem_lida_alem_da_pagina_1_nao_exige_pagina_cheia():
+    """Com ``paginas=range(3, 6)``, a contagem é lida na página 3, que pode ser a última e vir curta."""
+    buscar, contar, itens, pedidas = _portal_de_tamanho({3: ["e"]}, 5, 2)
+
+    assert len(_baixar(buscar, contar, selecao_de_paginas(range(3, 6)), itens_da_pagina=itens)) == 1
+    assert pedidas == [3]
+
+
+def test_baixar_paginas_pedidas_pagina_1_fixa_nao_pedida_confere_o_tamanho():
+    """A página 1 de quem abre a busca nela é conferida mesmo sem ser pedida, também no tamanho."""
+    buscar, contar, itens, pedidas = _portal_de_tamanho({2: ["c", "d"]}, 4, 2)
+
+    with pytest.raises(PaginaInesperadaError, match="mas a primeira traz 1 linha"):
+        _baixar(
+            buscar,
+            contar,
+            selecao_de_paginas([2]),
+            pagina_1={"pagina": 1, "ids": ["a"]},
+            itens_da_pagina=itens,
+        )
+
+    assert pedidas == []

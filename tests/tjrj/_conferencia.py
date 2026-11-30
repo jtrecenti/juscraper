@@ -5,7 +5,7 @@ from unittest import mock
 
 from juscraper.courts.tjrj import download
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._conferencia import CasoDeConferencia, json_do_sample, lista_vazia, responder, sem_chave
+from tests._conferencia import CasoDeConferencia, json_do_sample, lista_vazia, responder, sem_chave, um_item_a_menos
 
 
 def _baixar(*respostas, paginas):
@@ -43,5 +43,12 @@ CASOS = (
         json_do_sample("tjrj", "cjsg/xhr_single_page.json"),
         lista_vazia("d", "DocumentosConsulta"),
         lambda r: _baixar(r, paginas=None),
+    ),
+    CasoDeConferencia(
+        "página 1 com um documento a menos que os 10 por página",
+        _PAGINA_1,
+        um_item_a_menos("d", "DocumentosConsulta"),
+        lambda r: _baixar(r, paginas=[1]),
+        pagina_cheia=True,
     ),
 )

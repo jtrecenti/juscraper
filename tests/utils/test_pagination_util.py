@@ -311,7 +311,7 @@ def test_contagem_pelos_resultados_guarda_o_total_e_deriva_as_paginas(n_resultad
     contagem = contagem_pelos_resultados(
         n_resultados, resultados_por_pagina=50, totais_links={n_pags}, tribunal="TJXX", n_linhas=0
     )
-    assert contagem == Contagem(n_pags=n_pags, n_resultados=n_resultados)
+    assert contagem == Contagem(n_pags=n_pags, n_resultados=n_resultados, resultados_por_pagina=50)
 
 
 def test_contagem_pelos_resultados_tipa_o_total_como_int():

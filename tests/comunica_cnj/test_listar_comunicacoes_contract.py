@@ -325,7 +325,12 @@ def test_pagina_de_erro_no_meio_levanta(mocker):
 
 @responses.activate
 def test_pagina_vazia_dentro_do_total_levanta(mocker):
-    """``count`` 40 em páginas de 10: a página 2 sem itens (sample real) é falha, não fim da busca."""
+    """Busca de várias páginas de 10: a página 2 sem itens (sample real) é falha, não fim da busca.
+
+    A página 1 é a de 10 itens da busca de várias páginas: ``single_page.json``,
+    a página 1 da busca de ``single_page_page_02.json``, foi capturada com 100
+    por página, e numa busca de várias páginas a página 1 tem de vir cheia.
+    """
     mocker.patch("time.sleep")
     filtros: dict[str, Any] = {
         "pesquisa": "embargos infringentes",
@@ -333,7 +338,7 @@ def test_pagina_vazia_dentro_do_total_levanta(mocker):
         "data_disponibilizacao_inicio": "2024-06-03",
         "data_disponibilizacao_fim": "2024-06-03",
     }
-    _add_page("listar_comunicacoes/single_page.json", pagina=1, **filtros)
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pagina=1, **filtros)
     _add_page("listar_comunicacoes/single_page_page_02.json", pagina=2, **filtros)
 
     with pytest.raises(ColetaParcialError, match="deveria trazer comunicações") as erro:
