@@ -139,7 +139,6 @@ def capturar_consulta(scraper: TJPEConsultaPublicaScraper) -> tuple[dict[str, by
     return arquivos | paginado, paginador, busca
 
 
-
 def main() -> None:
     """Grava todos os samples do ``cpopg`` do TJPE, só depois de conferir todas as respostas."""
     # O desafio vem antes: logo depois da consulta do raspador, o WAF chegou a

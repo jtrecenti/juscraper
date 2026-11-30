@@ -103,6 +103,7 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
         ],
     )
 
+
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_typical_com_paginacao(mocker):
     """Typical multi-page query fetches config.json and then API pages."""

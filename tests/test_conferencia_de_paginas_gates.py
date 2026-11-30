@@ -301,6 +301,7 @@ def test_leitura_json_a_mao(codigo, esperado):
 def test_contagem_sem_resultados(codigo, esperado):
     assert contagem_sem_resultados(codigo) == esperado
 
+
 @pytest.mark.parametrize(
     ("codigo", "esperado"),
     [

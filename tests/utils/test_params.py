@@ -162,7 +162,6 @@ def test_open_ended_date_floor_constant():
     assert OPEN_ENDED_DATE_FLOOR == "01/01/1990"
 
 
-
 @pytest.mark.parametrize("entrada", [
     "01/03/2024",
     "01-03-2024",

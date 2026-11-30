@@ -500,7 +500,6 @@ class TestCJPGDownload1Based:
             for record in caplog.records
         )
 
-
     def test_pagina_sem_contagem_mantem_o_tipo_do_erro(self, tmp_path):
         """O formulário (sample real sem o aviso) no lugar da 1a página sobe como ``PaginaInesperadaError``."""
         zero_notice = "Não foi encontrado nenhum resultado correspondente à busca realizada."

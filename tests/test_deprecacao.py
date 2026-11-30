@@ -14,6 +14,7 @@ from tests._helpers import classe_da_sigla
 
 # --- pop_deprecated_alias ---
 
+
 class TestPopDeprecatedAlias:
 
     def test_absent_returns_none(self):

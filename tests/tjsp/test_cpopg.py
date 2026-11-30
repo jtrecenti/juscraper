@@ -309,7 +309,6 @@ class TestCPOPGUnit:
         finally:
             Path(temp_path).unlink()
 
-
     def test_parse_alternative_template(self):
         """Test parsing incidente template (unj-larger with CNJ, no id=numeroProcesso)."""
         html = '''
