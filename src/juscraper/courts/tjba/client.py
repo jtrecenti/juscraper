@@ -174,6 +174,13 @@ class TJBAScraper(HTTPScraper):
 
         Devolve um DataFrame pronto para análise.
 
+        A coluna ``ementa`` traz o campo que a API chama de ementa, sem
+        alteração, e ele costuma ser a decisão inteira: em 30/11/2026, nos 12
+        acórdãos de ``cjsg('"apostas online"')``, a mediana foi de cerca de
+        8.300 caracteres, começando pelo cabeçalho do tribunal e pelas partes,
+        e metade trazia o relatório. Trate a coluna como o texto da decisão e
+        procure a ementa dentro dele se a análise precisar só dela.
+
         Args:
             pesquisa: Termo de busca. ``query`` e ``termo`` são aceitos como
                 aliases deprecados.

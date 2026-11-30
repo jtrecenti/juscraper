@@ -466,8 +466,20 @@ class EsajSearchScraper(HTTPScraper):
         Delega para :meth:`cjsg_download` + :meth:`cjsg_parse` e remove o
         diretório temporário antes de retornar.
 
+        O filtro ``data_julgamento_*`` é aplicado pelo portal. No TJSP, parte
+        dos acórdãos de 2019 e 2021 casa com ele no dia seguinte ao da
+        ``data_julgamento`` mostrada (em 30/11/2026, a janela de 01/06/2021
+        trouxe 8 de 41 acórdãos com data 31/05/2021, que não saíram na janela
+        de 31/05/2021). A janela pode trazer linhas da véspera do início e
+        deixar de fora as do último dia; para recortar pela data mostrada,
+        peça um dia a mais no fim e filtre ``data_julgamento`` localmente.
+        Outros comportamentos do portal estão em "Portal behaviors that look
+        like bugs", na página API Conventions da documentação.
+
         Args:
-            pesquisa: Termo livre buscado no acórdão/ementa.
+            pesquisa: Termo da pesquisa livre do portal, procurado no texto da
+                decisão, e não só na ementa; para exigir o termo na ementa,
+                use ``ementa``.
             paginas: Páginas 1-based;
                 ``None`` baixa todas. Default ``None``.
             **kwargs: Filtros aceitos pelo schema configurado em
