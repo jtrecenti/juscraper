@@ -432,7 +432,8 @@ def capture_cposg_html(cnj: str) -> None:
 # documento 31 da apelação. 22/09/2026 passa pelas certidões antes de chegar a
 # ele. embargos_no_incidente: embargos julgados em 25/11/2026 (cjsg), com o
 # acórdão registrado em 27/11 no incidente 50000, ainda não unificado na
-# captura de 29/11/2026.
+# captura de 29/11/2026; quando o eSAJ unificar este também, trocar por outro
+# processo com o acórdão no incidente.
 ACORDAO_CASOS = [
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "21/09/2026"),
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "22/09/2026"),

@@ -288,7 +288,9 @@ def test_empate_de_data_entre_incidentes_fica_com_o_primeiro_da_busca_e_avisa(tm
 
 
 def _monocratica_com_o_acordao_da_apelacao(verificar_acesso: dict) -> None:
-    """A monocrática responde com a própria página 0 e, no topo, a linha do acórdão da apelação (30/10, documento 31).
+    """A monocrática responde com a própria página 0 e a linha do acórdão da apelação (30/10, documento 31).
+
+    A linha entra depois da primeira (04/11), na ordem de data da página.
 
     ``verificar_acesso`` são os argumentos da resposta ao ``verificarAcessoMovimentacao.do``
     da monocrática. Registra também as rotas de ``modal_incidentes``, depois das trocas.
@@ -302,7 +304,7 @@ def _monocratica_com_o_acordao_da_apelacao(verificar_acesso: dict) -> None:
     link = acordao.select_one("a.linkMovVincProc")
     assert link is not None
     assert link["cddocumento"] == "31"
-    pagina.select("tr.movimentacaoProcesso")[0].insert_before(acordao)
+    pagina.select("tr.movimentacaoProcesso")[0].insert_after(acordao)
     responses.add(
         responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do", content_type=_HTML,
         body=str(pagina),
