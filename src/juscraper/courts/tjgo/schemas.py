@@ -7,7 +7,7 @@ A lista de campos bate byte-a-byte com a assinatura publica de
 """
 from __future__ import annotations
 
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, model_validator
 
@@ -51,12 +51,9 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin):
     levanta :class:`TypeError` via ``extra="forbid"`` herdado de
     :class:`SearchBase`.
 
-    A API publica do TJGO aceita datas em ISO (``YYYY-MM-DD``); o client
-    converte para o formato BR (``DD/MM/YYYY``) esperado pelo Projudi via
-    ``_br_date`` antes do POST.
+    As datas ficam em ``DD/MM/AAAA``, o formato do formulário do Projudi
+    (default de ``BACKEND_DATE_FORMAT``), e vão ao POST como estão.
     """
-
-    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     # Opcoes do seletor "Instancia" do formulario do Projudi (nov/2026): ``15``
     # Tribunal, ``151`` Turma de Uniformizacao / Turmas Recursais, ``0`` todas.

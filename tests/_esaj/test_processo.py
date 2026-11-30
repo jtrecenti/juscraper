@@ -3,6 +3,7 @@
 Os samples ficam nas pastas dos tribunais: o cpopg e o cposg do TJSP e o
 acórdão por processo do TJAC e do TJSP.
 """
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -144,22 +145,42 @@ def test_processos_da_busca_abre_uma_vez_o_codigo_repetido_na_listagem():
     assert pedidos == [("search.do", None), ("show.do", APELACAO)]
 
 
-@pytest.mark.parametrize(
-    "busca",
-    [
-        _listagem(f"/cposg/show.do?processo.codigo={APELACAO}", "/cposg/show.do?outro=1"),
-        '<html><body><div id="modalIncidentes"><input id="processoSelecionado"/></div></body></html>',
-        '<html><body><div id="modalIncidentes"></div></body></html>',
-    ],
-    ids=["link-sem-codigo", "incidente-sem-valor", "modal-vazio"],
-)
-def test_processos_da_busca_recusa_listagem_ou_modal_sem_codigo_antes_do_show_do(busca):
-    """Sem o código, a página é recusada como fora do formato, e nenhum ``show.do`` sai."""
-    pedidos: list = []
+_INCIDENTE = '<input id="processoSelecionado" value="{}"/>'
 
-    with pytest.raises(PaginaInesperadaError, match="listou processos, mas sem o código") as erro:
+
+@pytest.mark.parametrize(
+    ("busca", "mensagem"),
+    [
+        (
+            _listagem(f"/cposg/show.do?processo.codigo={APELACAO}", "/cposg/show.do?outro=1"),
+            r"listou processos, mas sem o código \(processo\.codigo\) do link '/cposg/show\.do\?outro=1'",
+        ),
+        (
+            '<html><body><div id="modalIncidentes">'
+            f'{_INCIDENTE.format(APELACAO)}<input id="processoSelecionado"/></div></body></html>',
+            r"listou processos, mas sem o código \(value\) do 2º incidente do modal",
+        ),
+        (_listagem(), r"abriu a listagem sem nenhum processo \(nenhum a\.linkProcesso\)"),
+        (
+            '<html><body><div id="modalIncidentes"></div></body></html>',
+            r"abriu o modal de incidentes sem nenhum processo \(nenhum input#processoSelecionado\)",
+        ),
+    ],
+    ids=["link-sem-codigo", "incidente-sem-valor", "listagem-vazia", "modal-vazio"],
+)
+def test_processos_da_busca_recusa_listagem_ou_modal_sem_codigo_antes_do_show_do(busca, mensagem):
+    """Sem o código, ou sem nenhum processo, a página é recusada e nenhum ``show.do`` sai.
+
+    A listagem e o modal vazios não listaram processo algum: a mensagem não
+    manda procurar um código que não existe.
+    """
+    pedidos: list = []
+    prefixo = re.escape(f"TJSP cposg search.do: a busca de {CNJ} ")
+
+    with pytest.raises(PaginaInesperadaError, match=prefixo + mensagem) as erro:
         _buscar(busca, pedidos=pedidos)
-    assert (erro.value.tribunal, erro.value.etapa) == ("TJSP", "cposg search.do")
+    esperado = ("TJSP", "cposg search.do", f"{URL_CPOSG}search.do")
+    assert (erro.value.tribunal, erro.value.etapa, erro.value.url) == esperado
     assert pedidos == [("search.do", None)]
 
 

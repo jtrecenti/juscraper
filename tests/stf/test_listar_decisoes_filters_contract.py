@@ -195,7 +195,8 @@ def test_data_isolada_invalida_falha_antes_de_efeitos(stf, mocker, tmp_path, met
     if metodo == "listar_decisoes":
         filtros["checkpoint_dir"] = diretorio
 
-    with pytest.raises(ValueError, match=f"data_{eixo}"):
+    # A mensagem nomeia o limite informado, não o outro lado do par.
+    with pytest.raises(ValueError, match=f"'data_{eixo}_{limite}' inválida"):
         getattr(stf, metodo)(PESQUISA, **filtros)
 
     renovar.assert_not_called()
