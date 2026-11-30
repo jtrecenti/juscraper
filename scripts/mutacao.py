@@ -11,6 +11,7 @@ de cada área ficam em ``AREAS``: este script carrega a configuração, troca es
 dois campos e repassa o resto da linha de comando ao mutmut.
 """
 
+import hashlib
 import importlib
 import shutil
 import sys
@@ -18,7 +19,7 @@ from pathlib import Path
 
 VERSAO_MUTMUT = "3.9.0"
 PASTA_MUTANTES = Path("mutants")
-MARCA_AREA = PASTA_MUTANTES / "area.txt"
+MARCA = PASTA_MUTANTES / "juscraper-area.txt"
 
 # Por área: os globs dos módulos mutados (relativos à raiz), os testes que o
 # mutmut roda contra eles e os testes deixados de fora. Os testes ficam
@@ -71,13 +72,27 @@ AREAS: dict[str, dict[str, list[str]]] = {
 }
 
 
+def impressao_do_src() -> str:
+    """Resume caminho, tamanho e data de cada arquivo de ``src/``, para notar mudança no código."""
+    resumo = hashlib.sha256()
+    for arquivo in sorted(Path("src").rglob("*.py")):
+        estado = arquivo.stat()
+        resumo.update(f"{arquivo}:{estado.st_size}:{estado.st_mtime_ns}\n".encode())
+    return resumo.hexdigest()
+
+
 def preparar_pasta(area: str) -> None:
-    """Apaga ``mutants/`` gerado para outra área, cujos mutantes não servem a esta."""
-    if MARCA_AREA.exists() and MARCA_AREA.read_text(encoding="utf-8").strip() != area:
-        print(f"mutants/ é de outra área ({MARCA_AREA.read_text(encoding='utf-8').strip()}); apagando.")
+    """Apaga ``mutants/`` gerado para outra área ou antes de o ``src/`` mudar.
+
+    O mutmut copia uma vez os arquivos de ``src/`` que não muta e não os
+    atualiza depois: sem apagar, os testes rodariam contra a cópia velha.
+    """
+    marca = f"{area}\n{impressao_do_src()}"
+    if MARCA.exists() and MARCA.read_text(encoding="utf-8") != marca:
+        print("mutants/ é de outra área ou de outra versão de src/; apagando.")
         shutil.rmtree(PASTA_MUTANTES)
     PASTA_MUTANTES.mkdir(exist_ok=True)
-    MARCA_AREA.write_text(area, encoding="utf-8")
+    MARCA.write_text(marca, encoding="utf-8")
 
 
 def main() -> None:
@@ -89,7 +104,8 @@ def main() -> None:
     if mutmut.__version__ != VERSAO_MUTMUT:
         sys.exit(f"mutmut {mutmut.__version__} instalado; use: uv run --with mutmut=={VERSAO_MUTMUT} ...")
 
-    preparar_pasta(area)
+    if sys.argv[2] == "run":
+        preparar_pasta(area)
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = AREAS[area]["mutar"]
     configuracao.pytest_add_cli_args_test_selection = [
