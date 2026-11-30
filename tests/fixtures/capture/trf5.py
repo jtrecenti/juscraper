@@ -87,7 +87,6 @@ def capturar_consulta(scraper: TRF5Scraper) -> tuple[dict[str, bytes], MovsPagin
     return arquivos | paginado, paginador, busca
 
 
-
 def main() -> None:
     """Grava os samples do ``cpopg`` do TRF5, só depois de conferir todas as respostas."""
     dest = samples_dir_for("trf5", "cpopg")

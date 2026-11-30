@@ -78,8 +78,6 @@ def test_apply_input_pipeline_multiple_unknown_kwargs_listed():
     assert_unknown_kwarg_raises(_pipeline_simples, ["foo", "bar"], rotulo=_ROTULO, exata=True)
 
 
-
-
 def test_apply_input_pipeline_invalid_date_interval_raises_valueerror_when_max_dias_set():
     kwargs = {
         "data_julgamento_inicio": "01/01/2024",
@@ -143,8 +141,6 @@ def _pipeline_com_ambas(**kwargs):
 def test_apply_input_pipeline_aliases_removidos_levantam_typeerror():
     """Os aliases de busca e de data saíram na 0.7.0: chegam ao schema e levantam ``TypeError``."""
     assert_unknown_kwarg_raises(_pipeline_com_ambas, ALIASES_REMOVIDOS, rotulo=_ROTULO)
-
-
 
 
 def test_apply_input_pipeline_validates_julgamento_before_publicacao():
@@ -525,7 +521,6 @@ def test_apply_input_pipeline_data_nominal_none_nao_re_injeta():
 # --- Cobertura de conferir_pesquisa / nullable_pesquisa ---------------
 
 
-
 def test_apply_input_pipeline_conferir_pesquisa_sem_termo_levanta():
     """Com ``conferir_pesquisa=True``, ``pesquisa=None`` levanta ``TypeError`` antes do schema."""
     with pytest.raises(TypeError, match="pesquisa"):
@@ -553,7 +548,6 @@ def test_apply_input_pipeline_nullable_pesquisa_aceita_string_vazia():
         nullable_pesquisa=True,
     )
     assert inp.pesquisa == ""
-
 
 
 @pytest.mark.parametrize("campo", ["data_julgamento_inicio", "data_julgamento_fim"])

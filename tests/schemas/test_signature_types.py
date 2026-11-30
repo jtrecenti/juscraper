@@ -44,6 +44,7 @@ class Caso(typing.NamedTuple):
 #: ``list[np.int64]`` no mypy.
 PAGINAS_ASSINATURA = int | np.integer | list | range | None
 
+
 def _regra_data_canonica(caso: Caso) -> object:
     """Data canonica aceita ``date``, que o pipeline converte antes do pydantic.
 
