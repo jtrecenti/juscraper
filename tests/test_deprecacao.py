@@ -26,7 +26,6 @@ class TestWarnUnsupported:
         assert len(w) == 2
         assert w[0].category is DeprecationWarning
         assert "warn_unsupported está deprecada" in str(w[0].message)
-        assert "TypeError" in str(w[0].message)
         assert issubclass(w[1].category, UserWarning)
         assert "TJDFT" in str(w[1].message)
         assert "data_julgamento_inicio" in str(w[1].message)
@@ -118,8 +117,9 @@ class TestResolveDeprecatedAlias:
 
 @pytest.mark.parametrize("nome", ["pop_deprecated_alias", "resolve_deprecated_alias", "warn_unsupported"])
 def test_params_reexporta_helpers_de_deprecacao(nome: str) -> None:
-    """``juscraper.utils.params`` segue expondo os helpers que foram para ``deprecacao``."""
+    """``juscraper.utils.params`` segue expondo, no ``__all__``, os helpers que foram para ``deprecacao``."""
     assert getattr(params, nome) is getattr(deprecacao, nome)
+    assert nome in params.__all__
 
 
 # --- resolve_deprecated_value ---

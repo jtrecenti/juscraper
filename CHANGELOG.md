@@ -277,7 +277,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
   | --- | --- |
   | `htmls` | `brutos` |
 
-- `juscraper.utils.deprecacao.warn_unsupported` (também importável de `juscraper.utils.params`): deprecada a partir da 0.6.0, com remoção prevista na 0.7.0, sem substituto. Nenhum raspador a usa: parâmetro sem suporte num tribunal levanta `TypeError` pelo schema de entrada, em vez de ser ignorado com `UserWarning`. A função continua emitindo o `UserWarning`, agora precedido de um `DeprecationWarning`.
+- `juscraper.utils.deprecacao.warn_unsupported` (também importável de `juscraper.utils.params`): deprecada a partir da 0.6.0, com remoção prevista na 0.7.0, sem substituto: parâmetro sem suporte levanta `TypeError` pelo schema de entrada. Passa a emitir `DeprecationWarning` antes do `UserWarning`.
 
 ### Removed
 

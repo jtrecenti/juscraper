@@ -2,8 +2,7 @@
 
 Aliases de nome (:func:`pop_deprecated_alias`, :func:`resolve_deprecated_alias`),
 valores deprecados (:func:`resolve_deprecated_value`) e o aviso de parametro
-ignorado (:func:`warn_unsupported`, ela mesma deprecada: parametro sem suporte
-levanta ``TypeError`` pelo schema). :func:`resolve_buscar_em` junta os dois
+ignorado (:func:`warn_unsupported`, deprecada). :func:`resolve_buscar_em` junta os dois
 primeiros casos: troca o nome antigo e converte o valor.
 :mod:`juscraper.utils.params` reexporta os nomes que ficavam la.
 """
@@ -27,11 +26,8 @@ _Valores = Mapping[Any, str] | Callable[[object], "str | None"]
 def warn_unsupported(param_name: str, tribunal: str) -> None:
     """Emite ``UserWarning`` avisando que o parâmetro não é suportado e será ignorado.
 
-    Deprecada desde a 0.6.0, com remoção prevista na 0.7.0: nenhum raspador a
-    usa. Parâmetro sem suporte num tribunal levanta ``TypeError`` pelo schema
-    de entrada (``extra="forbid"``), em vez de ser descartado com aviso. Antes
-    do ``UserWarning`` de sempre, emite o ``DeprecationWarning`` da própria
-    função.
+    Deprecada desde a 0.6.0, com remoção prevista na 0.7.0: parâmetro sem
+    suporte levanta ``TypeError`` pelo schema de entrada (``extra="forbid"``).
 
     Args:
         param_name: Nome do parâmetro.

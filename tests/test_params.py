@@ -2,7 +2,6 @@
 import ast
 import itertools
 import warnings
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -18,33 +17,25 @@ from juscraper.utils.params import (
     run_chunked_search,
     validate_intervalo_datas,
 )
+from tests._ast_do_pacote import arvores_do_pacote
 
 # --- __all__ ---
 
 def _nomes_publicos_de_params() -> set[str]:
-    """Nomes públicos que ``params.py`` define ou só reexporta de ``deprecacao``, lidos do código-fonte.
-
-    Reexportado é o nome importado de ``.deprecacao`` que o próprio módulo não usa:
-    ``avisar_alias_deprecado`` vem de lá para uso interno e não entra.
-    """
-    arvore = ast.parse(Path(params.__file__).read_text(encoding="utf-8"))
-    definidos: set[str] = set()
-    de_deprecacao: set[str] = set()
-    for no in arvore.body:
-        if isinstance(no, ast.FunctionDef | ast.ClassDef):
-            definidos.add(no.name)
+    """Funções, classes e constantes públicas definidas em ``params.py``, lidas do código-fonte."""
+    nomes: set[str] = set()
+    for no in arvores_do_pacote()["utils/params.py"].body:
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            nomes.add(no.name)
         elif isinstance(no, ast.Assign):
-            definidos.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
+            nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
         elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
-            definidos.add(no.target.id)
-        elif isinstance(no, ast.ImportFrom) and no.level == 1 and no.module == "deprecacao":
-            de_deprecacao.update(alias.asname or alias.name for alias in no.names)
-    usados = {no.id for no in ast.walk(arvore) if isinstance(no, ast.Name) and isinstance(no.ctx, ast.Load)}
-    return {nome for nome in definidos | (de_deprecacao - usados) if not nome.startswith("_")}
+            nomes.add(no.target.id)
+    return {nome for nome in nomes if not nome.startswith("_")}
 
 
 def test_all_de_params_lista_todo_nome_publico():
-    """Nome público novo em ``params.py``, ou reexportado de ``deprecacao``, precisa entrar no ``__all__``."""
+    """Nome público novo em ``params.py`` precisa entrar no ``__all__``; os reexports, em ``test_deprecacao.py``."""
     assert _nomes_publicos_de_params() - set(params.__all__) == set()
 
 
