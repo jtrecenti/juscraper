@@ -104,12 +104,12 @@ def fetch_cjsg_first_page(
 
     # Body do POST descartado: a resposta é só o "ack" do form submit; o HTML
     # com os resultados vem do GET subsequente em ``trocaDePagina.do?pagina=1``.
-    scraper._request_with_retry(
+    scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
     )
 
     time.sleep(sleep_time)
-    first_resp = scraper._request_with_retry(
+    first_resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "GET",
         first_page_url,
         perfil="cjsg",
@@ -164,7 +164,7 @@ def download_cjsg_pages(
         ValueError: Página seguinte com marcador de erro ou captcha.
     """
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
     raiz = Path(download_path) / "cjsg"
     raiz.mkdir(parents=True, exist_ok=True)
     path = Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
@@ -210,7 +210,7 @@ def download_cjsg_pages(
         conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
     for pag in tqdm(paginas_list, desc=progress_desc, total=len(validas), initial=int(1 in validas)):
         time.sleep(sleep_time)
-        resp = scraper._request_with_retry(
+        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
             "GET",
             f"{base_url}cjsg/trocaDePagina.do",
             params={"tipoDeDecisao": tipo_param, "pagina": pag},

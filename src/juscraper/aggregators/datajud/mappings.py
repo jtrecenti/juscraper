@@ -111,7 +111,7 @@ ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
     ("9", "13"): "api_publica_tjmmg",  # TJMMG (MG)
     ("9", "21"): "api_publica_tjmrs",  # TJMRS (RS)
     ("9", "26"): "api_publica_tjmsp",  # TJMSP (SP)
-    # Conselhos (id_justica="3")
+    # Conselhos: id_justica 3
     ("3", "00"): "api_publica_cnj",  # CNJ
     # Tribunais Superiores (id_justica="1", "2")
     ("1", "00"): "api_publica_stf",  # STF

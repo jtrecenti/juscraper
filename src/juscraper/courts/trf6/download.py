@@ -128,7 +128,7 @@ def solve_captcha(captcha_b64: str) -> str:
     don't need the package installed).
     """
     try:
-        import txtcaptcha
+        import txtcaptcha  # noqa: PLC0415 - extra opcional
     except ImportError as exc:
         raise ImportError(
             "TRF6 requires the optional `txtcaptcha` package "
