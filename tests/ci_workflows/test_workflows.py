@@ -227,7 +227,7 @@ def pacote_do_repo(url):
 
 
 def test_hooks_de_ferramenta_do_lock_seguem_o_uv_lock():
-    # Quem roda a ferramenta pelo ambiente do projeto (uv run isort) tem de ter
+    # Quem roda a ferramenta pelo ambiente do projeto (uv run pylint) tem de ter
     # a versão do hook. Todo repo remoto cujo pacote está no lock segue a versão
     # do lock; repo novo fora do lock entra na exceção abaixo de propósito.
     revs = {repo["repo"]: repo["rev"] for repo in repos_do_pre_commit() if repo["repo"] not in ("local", "meta")}
@@ -242,6 +242,63 @@ def test_hooks_de_ferramenta_do_lock_seguem_o_uv_lock():
         if travada and revs[url].removeprefix("v") != travada
     ]
     assert divergentes == []
+
+
+def hooks_de_ferramenta():
+    """Os hooks de repo remoto que rodam uma ferramenta configurada no pyproject.toml."""
+    return {
+        hook["id"]: hook
+        for repo, hook in hooks_do_pre_commit()
+        if repo["repo"] not in ("local", "meta", "https://github.com/pre-commit/pre-commit-hooks")
+    }
+
+
+def pyproject():
+    return tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+
+
+def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
+    # O `uv run <ferramenta>` só lê o pyproject.toml (e o ruff.toml, que o
+    # estende); régua nos args do hook (tamanho de linha, ignore, select) faz o
+    # hook e o uv run divergirem. Os args ficam declarados mesmo vazios, para os
+    # padrão do manifesto do repo não valerem (o mirrors-mypy traz
+    # --ignore-missing-imports).
+    hooks = hooks_de_ferramenta()
+    assert set(hooks) == {"ruff-check", "mypy", "pylint", "bandit"}
+    sem_args = [hook_id for hook_id, hook in hooks.items() if "args" not in hook]
+    assert sem_args == [], "hook de ferramenta sem args declarados"
+    args_de_regua = {hook_id: hook["args"] for hook_id, hook in hooks.items() if set(hook["args"]) - {"--fix"}}
+    assert args_de_regua == {}
+    # O `uv run ruff check` não recebe caminhos: o hook também não filtra
+    # arquivos, e o que fica de fora sai pelo extend-exclude do pyproject.toml.
+    assert not {"files", "exclude"} & set(hooks["ruff-check"])
+    raiz = {caminho.name for caminho in RAIZ.iterdir()}
+    outras_fontes = {"setup.cfg", "tox.ini", ".flake8", ".isort.cfg", ".pylintrc", "pylintrc", "mypy.ini",
+                     ".mypy.ini", ".ruff.toml", ".bandit"}
+    assert raiz & outras_fontes == set()
+
+
+def test_ruff_substitui_isort_e_flake8():
+    # pycodestyle (E/W), pyflakes (F) e isort (I) são do Ruff; com eles no
+    # select, o RUF100 confere também as supressões em linha desses códigos.
+    lint = pyproject()["tool"]["ruff"]["lint"]
+    assert {"E", "W", "F", "I"} <= set(lint["select"])
+    assert "external" not in lint
+    assert lint["isort"]["known-first-party"] == ["juscraper"]
+    assert not {"isort", "flake8"} & set(pyproject()["tool"])
+    dev = {canonicalize_name(re.split(r"[<>=!~ \[;]", requisito)[0]) for requisito in
+           pyproject()["project"]["optional-dependencies"]["dev"]}
+    assert not {"isort", "flake8", "flake8-docstrings"} & dev
+
+
+def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
+    # Sem as bibliotecas que o projeto importa, a inferência do pylint muda
+    # (ex.: campos de modelo pydantic) e o hook diverge do `uv run pylint`.
+    hooks = hooks_de_ferramenta()
+    assert hooks["pylint"]["additional_dependencies"] == hooks["mypy"]["additional_dependencies"]
+    instaladas = {canonicalize_name(dependencia.partition("==")[0])
+                  for dependencia in hooks["pylint"]["additional_dependencies"]}
+    assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
 
 
 def test_pandas_stubs_segue_a_serie_do_pandas_do_lock():

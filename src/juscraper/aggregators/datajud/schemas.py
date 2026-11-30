@@ -191,8 +191,9 @@ class _InputFiltrosDataJud(BaseModel):
 # ``ValidationError`` listando quais foram passados junto. ``tribunal`` fica
 # de fora porque nao entra na query, e sim no path do alias-indice. Derivado
 # dos campos da base para que um filtro novo entre na regra sem outra edicao.
+# O list() e para o pylint, que nao infere ``model_fields`` como iteravel.
 _FILTROS_AMIGAVEIS = tuple(
-    campo for campo in _InputFiltrosDataJud.model_fields if campo not in {"tribunal", "query"}
+    campo for campo in list(_InputFiltrosDataJud.model_fields) if campo not in {"tribunal", "query"}
 )
 
 

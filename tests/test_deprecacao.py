@@ -20,6 +20,7 @@ from tests._helpers import classe_da_sigla
 
 # --- warn_unsupported ---
 
+
 class TestWarnUnsupported:
 
     def test_emits_warning(self):

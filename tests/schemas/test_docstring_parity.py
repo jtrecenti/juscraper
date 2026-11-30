@@ -43,6 +43,7 @@ from tests.schemas._registro import (
 # ``Args:`` mas nao sao filtros via ``**kwargs``.
 EXPLICIT_PARAMS = frozenset({"pesquisa", "paginas", "diretorio"})
 
+
 def _casos() -> list:
     """Um caso por método com ``**kwargs`` e schema mapeado em ``EXPECTED_*_SCHEMAS``.
 
