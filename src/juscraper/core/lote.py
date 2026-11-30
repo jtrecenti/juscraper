@@ -126,6 +126,7 @@ def baixar_em_lote(
         try:
             return _Download(baixar(linha), None)
         except lote.erros_com_motivo as erro:
+            # As exceções de ``erros_com_motivo`` não têm base comum: cada uma declara o atributo de classe ``motivo``.
             motivo, mensagem = erro.motivo, str(erro)  # type: ignore[attr-defined]
         except _FALHAS_DA_LINHA as erro:
             motivo, mensagem = motivo_falha_ou_inesperada(erro), str(erro)

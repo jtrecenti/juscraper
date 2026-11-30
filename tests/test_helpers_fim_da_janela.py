@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from helpers import DATA_ALVO_FIM_BR, DATA_PUB_FIM_BR, run_fim_da_janela
+
+from tests.helpers import DATA_ALVO_FIM_BR, DATA_PUB_FIM_BR, run_fim_da_janela
 
 JULGAMENTO = ("data_julgamento_inicio", "data_julgamento_fim")
 PUBLICACAO = ("data_publicacao_inicio", "data_publicacao_fim")

@@ -516,11 +516,10 @@ def test_request_policy_aceita_backoff_inteiro_e_fracionario():
 def test_request_policy_aceita_escalares_do_numpy():
     # Política lida de planilha ou DataFrame traz escalares do numpy, que
     # funcionavam antes da validação; ``numpy.bool_`` continua recusado.
-    # O tipo declarado é ``int``; o teste passa o escalar do numpy de propósito.
-    politica = RequestPolicy(max_retries=np.int64(5), base_backoff=np.float64(2.5))  # type: ignore[arg-type]
+    politica = RequestPolicy(max_retries=np.int64(5), base_backoff=np.float64(2.5))
     assert (politica.max_retries, politica.base_backoff) == (5, 2.5)
     with pytest.raises(ValueError, match="max_retries deve ser"):
-        RequestPolicy(max_retries=np.True_)  # type: ignore[arg-type]
+        RequestPolicy(max_retries=np.True_)  # type: ignore[arg-type]  # entrada inválida de propósito
 
 
 @pytest.mark.parametrize(

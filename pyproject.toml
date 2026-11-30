@@ -75,6 +75,13 @@ dev = [
     "ruff==0.15.12",
     "bandit>=1.9.4",
     "types-requests>=2.32.0",
+    # Dependências adicionais dos hooks do pre-commit, aqui para entrar no
+    # uv.lock, contra o qual tests/ci_workflows/test_workflows.py confere as
+    # versões dos hooks. O pandas-stubs segue a série do pandas do lock.
+    "pandas-stubs>=3.0,<3.1",
+    "types-PyYAML>=6.0",
+    "types-tqdm>=4.67",
+    "flake8-docstrings>=1.7.0",
     "pre-commit>=3.0.0",
     "nbmake>=1.5.0",
     "pytest-xdist>=3.0.0",
@@ -353,6 +360,13 @@ warn_unused_ignores = true
 warn_no_return = true
 warn_unreachable = true
 strict_equality = true
+# `# type: ignore` sem código reprova (CONTRIBUTING.md > Gate de tipos).
+enable_error_code = ["ignore-without-code"]
+
+# Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
+# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs).
+[[tool.mypy.overrides]]
+module = ["browser_cookie3", "nbconvert.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -817,7 +817,7 @@ measured. `listar_varas` and `grau="1"` in `listar_classes` and
 
 The `juscraper.utils.params` module provides normalization functions used internally by all scrapers:
 
-- `normalize_paginas(paginas)` — normalizes `int | list | range | None`
+- `normalize_paginas(paginas)` — normalizes `int | np.integer | list | range | None`
 - `normalize_pesquisa(pesquisa, **kwargs)` — handles deprecated aliases
 - `normalize_datas(**kwargs)` — handles deprecated and generic date aliases
 - `coerce_brazilian_date(value, backend_format)` — coerces any of the four supported string formats (or `date` / `datetime`) into the backend's expected format

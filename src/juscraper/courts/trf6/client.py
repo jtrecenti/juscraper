@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Any, NamedTuple
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -64,8 +65,8 @@ class TRF6Scraper(BaseScraper):
         verbose: int = 0,
         download_path: str | None = None,
         sleep_time: float = 1.0,
-        max_captcha_attempts: int = 3,
-        max_captcha_esgotado_seguidos: int | None = 3,
+        max_captcha_attempts: int | np.integer = 3,
+        max_captcha_esgotado_seguidos: int | np.integer | None = 3,
         timeout: float | tuple[float, float] | list[float] = 30.0,
         **kwargs: Any,
     ) -> None:
