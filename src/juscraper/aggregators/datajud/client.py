@@ -367,7 +367,9 @@ class DatajudScraper(HTTPScraper):
                 * ``assunto`` (list[str | int] | None): Códigos de assuntos
                   CNJ. ``assuntos`` (plural) é aceito como alias deprecado.
                 * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim``
-                  (str | None): Intervalo de ajuizamento em ``YYYY-MM-DD``.
+                  (str | date | None): Intervalo de ajuizamento, em
+                  ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``tipos_movimentacao`` (list[str] | None): Categorias de
                   movimentação (``"decisao"``, ``"sentenca"``...).
                 * ``movimentos_codigo`` (list[int | str] | None): Códigos TPU
@@ -397,7 +399,8 @@ class DatajudScraper(HTTPScraper):
                 contagem; as falhas anteriores vão numa nota do erro.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido (ex.:
-                ``data_ajuizamento_*`` fora de ISO 8601), quando
+                ``data_ajuizamento_*`` ilegível, mesmo sozinho, ou com o
+                início depois do fim), quando
                 ``ano_ajuizamento`` coexiste com ``data_ajuizamento_*``,
                 quando ``query`` coexiste com filtros amigáveis, ou
                 quando um nome em ``tipos_movimentacao`` não está mapeado.
@@ -556,9 +559,10 @@ class DatajudScraper(HTTPScraper):
                   Backend recebe ``range`` dual em ``dataAjuizamento`` (ISO
                   ``YYYY-01-01`` + compacto ``YYYYMMDDhhmmss``). Mutuamente
                   exclusivo com ``data_ajuizamento_inicio``/``_fim``.
-                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim`` (str | None):
-                  Range de data de ajuizamento, formato ``YYYY-MM-DD`` (ISO
-                  8601). Backend recebe ``bool.should`` com 2 ``range`` em
+                * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim`` (str | date | None):
+                  Range de data de ajuizamento, em ``DD/MM/AAAA``,
+                  ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD`` ou ``date``,
+                  como no resto da biblioteca. Backend recebe ``bool.should`` com 2 ``range`` em
                   ``dataAjuizamento`` (ISO + compacto), mesmo padrão dual-
                   format do ``ano_ajuizamento`` (refs #51). Pode informar
                   apenas início, apenas fim, ou ambos. **Não** há alias
@@ -618,18 +622,17 @@ class DatajudScraper(HTTPScraper):
                   10000 são instáveis na pratica.
 
         Aliases deprecados:
-            Sem aliases nesta API — DataJud não tem ``pesquisa`` nem
-            filtros de data baseados em ``DD/MM/AAAA``, então o
-            pipeline canônico ``normalize_pesquisa``/``normalize_datas``
-            não se aplica. Todos os filtros aceitam apenas o nome
+            Sem aliases nesta API — DataJud não tem ``pesquisa`` e filtra
+            por ajuizamento, não por julgamento, então o pipeline canônico
+            ``normalize_pesquisa``/``normalize_datas`` não se aplica. Todos os filtros aceitam apenas o nome
             canônico listado acima.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (traduzido de
                 ``ValidationError`` por ``raise_on_extra_kwargs``).
             ValidationError: Quando um filtro tem formato inválido (ex.:
-                ``ano_ajuizamento`` não-int, ``data_ajuizamento_*`` fora de
-                ISO 8601), quando ``ano_ajuizamento`` coexiste com
+                ``ano_ajuizamento`` não-int, ``data_ajuizamento_*`` ilegível,
+                mesmo sozinho, ou com o início depois do fim), quando ``ano_ajuizamento`` coexiste com
                 ``data_ajuizamento_*``, quando ``query`` coexiste com
                 filtros amigáveis, ou quando um nome em ``tipos_movimentacao``
                 não está mapeado.
