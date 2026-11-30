@@ -469,3 +469,13 @@ def test_partir_ao_meio_da_metades_contiguas_sem_dia_em_comum(inicio, fim, fim_d
 def test_partir_ao_meio_recusa_dia_unico_ou_janela_invertida(fim):
     with pytest.raises(ValueError, match="não pode ser partida ao meio"):
         partir_ao_meio(date(2024, 1, 1), fim)
+
+
+def test_contagem_da_busca_confere_os_itens_da_pagina():
+    """A contagem menor que os itens da própria página não é a desta busca."""
+    busca = _busca(_Portal([], teto=6))
+
+    assert busca.contagem({"total": 3, "itens": [{"id": 1}, {"id": 2}]}).n_pags == 2
+    with pytest.raises(PaginaInesperadaError, match="TJXX: a página lida traz 2 resultado") as erro:
+        busca.contagem({"total": 1, "itens": [{"id": 1}, {"id": 2}]})
+    assert erro.value.tribunal == "TJXX"

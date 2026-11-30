@@ -128,6 +128,14 @@ def test_json_invalido_junta_o_inicio_do_corpo_a_mensagem():
     )
 
 
+def test_json_invalido_sem_corpo_fica_so_com_o_contexto():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 1)
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 1 tentativa(s) (status 200, content-type None)."
+    )
+
+
 def test_estado_antigo_so_com_o_dicionario_restaura_os_atributos():
     """Pickle de antes da causa encadeada guardava só ``__dict__`` como estado."""
     erro = RetryExhaustedError.__new__(RetryExhaustedError)

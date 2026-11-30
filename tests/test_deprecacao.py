@@ -126,45 +126,51 @@ class TestResolveDeprecatedValue:
 
 # --- posicionais_deprecados ---
 
-class _Busca:
-    """Método com dois parâmetros que passaram a só nomeados, como os ``cjsg`` decorados."""
+@pytest.fixture
+def busca() -> type:
+    """A classe decorada nasce no teste, para o decorador rodar nele e não na importação do módulo."""
 
-    @deprecacao.posicionais_deprecados
-    def cjsg(self, pesquisa, paginas=None, *, exato=False, ordem="desc", **kwargs):
-        return {"pesquisa": pesquisa, "paginas": paginas, "exato": exato, "ordem": ordem, **kwargs}
+    class _Busca:
+        """Método com dois parâmetros que passaram a só nomeados, como os ``cjsg`` decorados."""
+
+        @deprecacao.posicionais_deprecados
+        def cjsg(self, pesquisa, paginas=None, *, exato=False, ordem="desc", **kwargs):
+            return {"pesquisa": pesquisa, "paginas": paginas, "exato": exato, "ordem": ordem, **kwargs}
+
+    return _Busca
 
 
 class TestPosicionaisDeprecados:
     """A posição deprecada passa por objetos ``Any``: o mypy já recusa a chamada."""
 
-    def test_por_nome_sem_aviso(self):
+    def test_por_nome_sem_aviso(self, busca):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            assert _Busca().cjsg("dano", 1, exato=True) == {
+            assert busca().cjsg("dano", 1, exato=True) == {
                 "pesquisa": "dano", "paginas": 1, "exato": True, "ordem": "desc",
             }
 
-    def test_por_posicao_vira_nome_com_aviso(self):
+    def test_por_posicao_vira_nome_com_aviso(self, busca):
         with pytest.warns(DeprecationWarning, match=r"exato, ordem por posição a _Busca\.cjsg\(\)") as w:
-            resultado = cast(Any, _Busca()).cjsg("dano", 1, True, "asc", extra=2)  # noqa: FBT003 - posição deprecada
-        assert resultado == _Busca().cjsg("dano", 1, exato=True, ordem="asc", extra=2)
+            resultado = cast(Any, busca()).cjsg("dano", 1, True, "asc", extra=2)  # noqa: FBT003 - posição deprecada
+        assert resultado == busca().cjsg("dano", 1, exato=True, ordem="asc", extra=2)
         assert "Passe por nome" in str(w[0].message)
 
-    def test_aviso_da_posicao_deprecada_aponta_para_quem_chamou(self):
+    def test_aviso_da_posicao_deprecada_aponta_para_quem_chamou(self, busca):
         with pytest.warns(DeprecationWarning, match="por posição") as w:
-            cast(Any, _Busca()).cjsg("dano", 1, True)  # noqa: FBT003 - posição deprecada
+            cast(Any, busca()).cjsg("dano", 1, True)  # noqa: FBT003 - posição deprecada
         assert w[0].filename == __file__
 
-    def test_posicionais_demais(self):
+    def test_posicionais_demais(self, busca):
         with pytest.raises(TypeError, match=r"no máximo 4 argumentos posicionais, mas recebeu 5"):
-            cast(Any, _Busca()).cjsg("dano", 1, True, "asc", "x")  # noqa: FBT003 - posição deprecada
+            cast(Any, busca()).cjsg("dano", 1, True, "asc", "x")  # noqa: FBT003 - posição deprecada
 
-    def test_mesmo_parametro_por_posicao_e_por_nome(self):
+    def test_mesmo_parametro_por_posicao_e_por_nome(self, busca):
         with pytest.raises(TypeError, match="mais de um valor para 'exato'"):
-            cast(Any, _Busca()).cjsg("dano", 1, True, exato=False)  # noqa: FBT003 - posição deprecada
+            cast(Any, busca()).cjsg("dano", 1, True, exato=False)  # noqa: FBT003 - posição deprecada
 
-    def test_assinatura_publicada_e_a_so_nomeada(self):
-        parametros = inspect.signature(_Busca.cjsg).parameters
+    def test_assinatura_publicada_e_a_so_nomeada(self, busca):
+        parametros = inspect.signature(busca.cjsg).parameters
         assert parametros["exato"].kind is inspect.Parameter.KEYWORD_ONLY
 
 

@@ -158,6 +158,15 @@ def test_embrulho_vale_para_a_classe_criada_depois_da_importacao():
     assert raspador.a_de_fora()["texto"].isna().tolist() == [True, False]
     assert MixinDeFora.a_de_fora is vars(MixinDeFora)["a_de_fora"]
 
+    # A subclasse reaproveita o embrulho do pai, sem embrulhar de novo.
+    embrulhos = (vars(Raspador)["b_tabela"], vars(Raspador)["c_estatica"].__func__)
+
+    class Neto(Raspador):
+        pass
+
+    assert (vars(Raspador)["b_tabela"], vars(Raspador)["c_estatica"].__func__) == embrulhos
+    assert Neto.b_tabela is Raspador.b_tabela
+
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
 def test_tabela_recebida_nao_e_alterada():
