@@ -136,7 +136,9 @@ def test_cjsg_sem_termo_completa_as_ementas_do_tj_e_da_corte_idh(mocker):
     add_search_page("", 1, "cjsg/results_sem_termo.html")
     _add_ementas_completas()
 
-    df = jus.scraper("tjpr").cjsg("", paginas=1, incluir_corte_idh=True)
+    # Uma linha do TJ traz o aviso de ementa não liberada no lugar do texto.
+    with pytest.warns(UserWarning, match="1 de 50 decisão"):
+        df = jus.scraper("tjpr").cjsg("", paginas=1, incluir_corte_idh=True)
 
     assert len(df) == 50
     assert not df["ementa"].str.contains("Leia mais|Erro ao buscar").any()
