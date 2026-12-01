@@ -17,12 +17,10 @@ from tests._helpers import classe_da_sigla, classes_publicadas
 
 
 def metodos_herdados(classe: type) -> list[str]:
-    """Métodos públicos que a classe herda de outra classe do pacote, fora de ``juscraper.core``.
+    """Métodos públicos que a classe herda de outra classe do pacote, inclusive de ``juscraper.core``.
 
-    Os de ``juscraper.core`` (``set_verbose``, ``set_download_path``) são
-    infraestrutura comum a todos os raspadores e o teste não os exige. Atributo
-    de classe que é ele próprio uma classe, como o schema em ``INPUT_CJSG``, não
-    conta como método.
+    Atributo de classe que é ele próprio uma classe, como o schema em
+    ``INPUT_CJSG``, não conta como método.
     """
     herdados = []
     for nome in dir(classe):
@@ -32,7 +30,7 @@ def metodos_herdados(classe: type) -> list[str]:
         if isinstance(atributo, type) or not callable(atributo):
             continue
         dono = next(base for base in classe.__mro__ if nome in vars(base))
-        if dono.__module__.startswith("juscraper.") and not dono.__module__.startswith("juscraper.core."):
+        if dono.__module__.startswith("juscraper."):
             herdados.append(nome)
     return sorted(herdados)
 
