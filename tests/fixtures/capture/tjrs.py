@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 import requests
 
 from juscraper.courts.tjrs.download import BASE_URL, build_cjsg_inner_payload
+from juscraper.courts.tjrs.schemas import InputCJSGTJRS
 
 from ._util import dump, samples_dir_for
 
@@ -60,7 +61,7 @@ def _minify(raw: bytes) -> bytes:
 
 
 def _fetch(session: requests.Session, pesquisa: str, pagina: int) -> bytes:
-    payload = build_cjsg_inner_payload(pesquisa, pagina)
+    payload = build_cjsg_inner_payload(InputCJSGTJRS(pesquisa=pesquisa), pagina)
     data = {
         "action": "consultas_solr_ajax",
         "metodo": "buscar_resultados",

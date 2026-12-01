@@ -55,6 +55,7 @@ import requests
 
 import juscraper as jus
 from juscraper.courts.tjpe.download import mensagens_de_validacao, step1_get_session, step2_post_search
+from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 
 from ._util import dump, request_fn_da_sessao, samples_dir_for
 
@@ -131,7 +132,8 @@ def capture_relator_invalido() -> None:
     """
     request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
     search_html, viewstate = step1_get_session(request_fn)
-    html, _ = step2_post_search(request_fn, viewstate, "", relator="Relator Inexistente", search_html=search_html)
+    inp = InputCJSGTJPE(pesquisa="", relator="Relator Inexistente")
+    html, _ = step2_post_search(request_fn, viewstate, inp, search_html)
     mensagem = mensagens_de_validacao(html)
     if mensagem is None:
         raise RuntimeError("[tjpe] o portal aceitou o relator inexistente, sem mensagem de validação; nada foi gravado")

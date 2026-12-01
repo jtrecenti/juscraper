@@ -23,6 +23,7 @@ from juscraper.courts.tjrj.download import (
     extract_default_year,
     extract_viewstate_fields,
 )
+from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from tests._helpers import corpo_enviado, load_sample, url_enviada, urlencoded_body_subset_matcher
 
 CJSG_FIELDS = {
@@ -49,7 +50,8 @@ def _expected_body_subset(pesquisa: str, **overrides) -> dict:
     Built off ``build_cjsg_payload`` so the contract drifts with the source.
     """
     hidden = extract_viewstate_fields(_form_html())
-    body = build_cjsg_payload(hidden=hidden, pesquisa=pesquisa, **overrides)
+    anos = {campo: overrides.pop(campo) for campo in ("ano_inicio", "ano_fim", "competencia") if campo in overrides}
+    body = build_cjsg_payload(hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **anos)
     body.pop("__VIEWSTATE", None)
     body.pop("__VIEWSTATEGENERATOR", None)
     body.pop("__EVENTVALIDATION", None)

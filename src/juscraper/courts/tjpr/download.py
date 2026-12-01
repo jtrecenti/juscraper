@@ -21,6 +21,8 @@ from juscraper.utils.pagination import (
     parse_page_number,
 )
 
+from .schemas import InputCJSGTJPR
+
 BASE_URL = "https://portal.tjpr.jus.br/jurisprudencia/"
 SEARCH_URL = "https://portal.tjpr.jus.br/jurisprudencia/publico/pesquisa.do"
 # O "Leia mais.." chama ``insereTextoCompleto`` (linhas do TJ) ou
@@ -137,29 +139,27 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     return texto
 
 
-def build_cjsg_form_body(
-    pesquisa: str,
-    page: int = 1,
-    data_julgamento_inicio: str = "",
-    data_julgamento_fim: str = "",
-    data_publicacao_inicio: str = "",
-    data_publicacao_fim: str = "",
-) -> dict[str, str]:
+def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
     """Build the form-encoded body for the TJPR CJSG search endpoint.
 
     All values are returned as strings so that
     :func:`responses.matchers.urlencoded_params_matcher` can be used with
     ``allow_blank=True`` to assert the full payload in contract tests.
+
+    Args:
+        inp: Busca validada: o termo vai em ``criterioPesquisa`` e as datas,
+            já em ``DD/MM/AAAA``, nos campos de data; data ausente vai vazia.
+        page: Página pedida (1-based).
     """
     return {
         'usuarioCienteSegredoJustica': 'false',
         'segredoJustica': 'pesquisar com',
         'id': '',
         'chave': '',
-        'dataJulgamentoInicio': data_julgamento_inicio,
-        'dataJulgamentoFim': data_julgamento_fim,
-        'dataPublicacaoInicio': data_publicacao_inicio,
-        'dataPublicacaoFim': data_publicacao_fim,
+        'dataJulgamentoInicio': inp.data_julgamento_inicio or '',
+        'dataJulgamentoFim': inp.data_julgamento_fim or '',
+        'dataPublicacaoInicio': inp.data_publicacao_inicio or '',
+        'dataPublicacaoFim': inp.data_publicacao_fim or '',
         'processo': '',
         'acordao': '',
         'idComarca': '',
@@ -178,7 +178,7 @@ def build_cjsg_form_body(
         'idTipoDecisaoAcordao': '',
         'idTipoDecisaoMonocratica': '',
         'idTipoDecisaoDuvidaCompetencia': '',
-        'criterioPesquisa': pesquisa,
+        'criterioPesquisa': inp.pesquisa,
         'pesquisaLivre': '',
         'pageSize': str(RESULTS_PER_PAGE),
         'pageNumber': str(page),
@@ -243,13 +243,8 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
 
 
 def cjsg_download(
-    home_url: str,
-    pesquisa: str,
+    inp: InputCJSGTJPR,
     paginas: Paginas | None = None,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
     *,
     request_fn: RequestFn,
     ler_parcial: Callable[[list[str]], pd.DataFrame],
@@ -257,14 +252,23 @@ def cjsg_download(
 ) -> list:
     """Downloads raw results from the TJPR 'jurisprudence search' (multiple pages).
 
-    Returns a list of HTMLs (one per page).
+    Returns a list of HTMLs (one per page). A sessão abre com o GET de
+    :data:`BASE_URL` (:func:`populate_session`).
+
+    Args:
+        inp: Busca validada, com o termo e as datas
+            (ver :func:`build_cjsg_form_body`).
+        paginas: Páginas 1-based; ``None`` busca todas.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        ler_parcial: Lê as páginas já baixadas quando uma falha depois delas.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
 
     Raises:
         ColetaParcialError: Uma página falhou depois de outras baixadas;
             ``resultado`` é ``ler_parcial`` das baixadas
             (:func:`juscraper.utils.pagination.baixar_paginas_pedidas`).
     """
-    populate_session(request_fn, home_url)
+    populate_session(request_fn, BASE_URL)
     url = f"{SEARCH_URL}?actionType=pesquisar"
     headers = {
         'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6',
@@ -276,14 +280,7 @@ def cjsg_download(
     }
 
     def _fetch_page(pagina_atual: int) -> str:
-        data = build_cjsg_form_body(
-            pesquisa=pesquisa,
-            page=pagina_atual,
-            data_julgamento_inicio=data_julgamento_inicio or '',
-            data_julgamento_fim=data_julgamento_fim or '',
-            data_publicacao_inicio=data_publicacao_inicio or '',
-            data_publicacao_fim=data_publicacao_fim or '',
-        )
+        data = build_cjsg_form_body(inp, page=pagina_atual)
         resp = request_fn("POST", url, data=data, headers=headers, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina_atual, url=url)
 

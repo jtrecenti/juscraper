@@ -3,15 +3,16 @@ from __future__ import annotations
 
 from juscraper.courts.tjpr.download import _contagem, cjsg_download
 from juscraper.courts.tjpr.parse import cjsg_parse
+from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from juscraper.utils.pagination import selecao_de_paginas
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
+
+_INP = InputCJSGTJPR(pesquisa="dano moral")
 
 
 def _baixar(pagina_1: str) -> object:
     """A busca com ``paginas=None``; o primeiro pedido é o GET da home, que abre a sessão."""
-    return cjsg_download(
-        "https://portal.invalid/home", "dano moral", None, request_fn=responder("", pagina_1), ler_parcial=cjsg_parse
-    )
+    return cjsg_download(_INP, None, request_fn=responder("", pagina_1), ler_parcial=cjsg_parse)
 
 
 CASOS = (
@@ -33,8 +34,7 @@ CASOS = (
         texto_do_sample("tjpr", "cjsg/results_normal_page_01.html"),
         trocar_o_ultimo('name="idsSelecionados', 'name="outroCampo'),
         lambda pagina_1: cjsg_download(
-            "https://portal.invalid/home",
-            "dano moral",
+            _INP,
             selecao_de_paginas([1]),
             request_fn=responder("", pagina_1),
             ler_parcial=cjsg_parse,

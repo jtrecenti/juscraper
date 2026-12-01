@@ -213,25 +213,7 @@ class TJROScraper(HTTPScraper):
             termo_exato=termo_exato,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            auto_chunk=inp.auto_chunk,
-            tipo=inp.tipo,
-            nr_processo=inp.numero_processo or "",
-            relator=inp.relator or "",
-            orgao_julgador=inp.orgao_julgador if inp.orgao_julgador is not None else "",
-            orgao_julgador_colegiado=(
-                inp.orgao_julgador_colegiado if inp.orgao_julgador_colegiado is not None else ""
-            ),
-            classe=inp.classe or "",
-            data_julgamento_inicio=inp.data_julgamento_inicio or "",
-            data_julgamento_fim=inp.data_julgamento_fim or "",
-            instancia=inp.instancia,
-            termo_exato=inp.termo_exato,
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.

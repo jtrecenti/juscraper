@@ -12,7 +12,6 @@ from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
-    Paginas,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -21,6 +20,7 @@ from juscraper.utils.pagination import (
 )
 
 from .parse import cjsg_parse_manager, ids_dos_documentos
+from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
 BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 EMENTA_URL = "https://jurisprudencia.tjto.jus.br/ementa.php"
@@ -80,18 +80,7 @@ def _get_total_results(html: str, type_minuta: str) -> int | None:
     return extract_count_with_cascade(html, regex_patterns=(_N_RESULTADOS_RE,), fallback_html=True)
 
 
-def build_cjsg_payload(
-    termo: str,
-    start: int = 0,
-    *,
-    type_minuta: str = "1",
-    tip_criterio_inst: str = "",
-    tip_criterio_data: str = "DESC",
-    numero_processo: str = "",
-    dat_jul_ini: str = "",
-    dat_jul_fim: str = "",
-    soementa: bool = False,
-) -> dict:
+def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, instancia: str) -> dict:
     """Build the form-encoded body for the TJTO jurisprudence search.
 
     Shared by ``cjsg`` and ``cjpg``: only ``tip_criterio_inst`` differs
@@ -102,21 +91,32 @@ def build_cjsg_payload(
     "Intervalo personalizado" option in the UI); an empty value silently
     falls back to "all dates". As datas vão como chegam, em ``DD/MM/AAAA``,
     o ``BACKEND_DATE_FORMAT`` em que ``apply_input_pipeline_search`` as deixa.
+
+    Args:
+        inp: Entrada validada da busca: ``tipo_documento`` vira
+            ``type_minuta_selected`` (:data:`TYPE_MINUTA_MAP`), ``ordenacao``
+            vai em ``tip_criterio_data`` e ``soementa`` vira ``soementa=on``.
+        start: Offset 0-based do Solr.
+        instancia: ``tip_criterio_inst``: ``'2'`` no ``cjsg``, ``'1'`` no
+            ``cjpg``; vazio não filtra. Não está no schema porque vem do
+            método chamado, e não do usuário.
     """
+    dat_jul_ini = inp.data_julgamento_inicio or ""
+    dat_jul_fim = inp.data_julgamento_fim or ""
     tempo_julgados = "pers" if (dat_jul_ini or dat_jul_fim) else ""
     payload: dict[str, str] = {
         "start": str(start),
         "rows": str(RESULTS_PER_PAGE),
-        "type_minuta_selected": type_minuta,
-        "q": termo,
-        "tip_criterio_inst": tip_criterio_inst,
-        "tip_criterio_data": tip_criterio_data,
-        "numero_processo": numero_processo,
+        "type_minuta_selected": TYPE_MINUTA_MAP.get(inp.tipo_documento, "1"),
+        "q": inp.pesquisa,
+        "tip_criterio_inst": instancia,
+        "tip_criterio_data": inp.ordenacao,
+        "numero_processo": inp.numero_processo or "",
         "tempo_julgados": tempo_julgados,
         "dat_jul_ini": dat_jul_ini,
         "dat_jul_fim": dat_jul_fim,
     }
-    if soementa:
+    if inp.soementa:
         payload["soementa"] = "on"
     return payload
 
@@ -133,63 +133,41 @@ def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
 
 
 def cjsg_download_manager(
-    termo: str,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJTO | InputCJPGTJTO,
     *,
+    instancia: str,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    type_minuta: str = "1",
-    tip_criterio_inst: str = "",
-    tip_criterio_data: str = "DESC",
-    numero_processo: str = "",
-    dat_jul_ini: str = "",
-    dat_jul_fim: str = "",
-    soementa: bool = False,
 ) -> list:
     """Download raw HTML pages from TJTO jurisprudence search.
 
     Args:
-        termo: Search term.
-        paginas: Pages to download (1-based). None = all. A menor página pedida
-            sai antes, e o total dela descarta, sem requisição e com aviso no
-            logger ``juscraper.tjto``, as páginas além do fim da busca.
+        inp: Entrada validada da busca: termo, filtros (montados por
+            :func:`build_cjsg_payload`) e ``paginas`` (1-based; ``None`` baixa
+            todas). A menor página pedida sai antes, e o total dela descarta,
+            sem requisição e com aviso no logger ``juscraper.tjto``, as
+            páginas além do fim da busca.
+        instancia: ``tip_criterio_inst``: ``'2'`` no ``cjsg``, ``'1'`` no
+            ``cjpg``; vazio não filtra.
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJTOScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
-        type_minuta: '1' (Acórdãos), '2' (Decisões Monocráticas), '3' (Sentenças).
-        tip_criterio_inst: Instância: ``'2'`` no ``cjsg``, ``'1'`` no ``cjpg``;
-            vazio não filtra.
-        tip_criterio_data: Ordenação: ``'DESC'``, ``'ASC'`` ou ``'RELEV'``.
-        numero_processo: Número do processo; vazio não filtra.
-        dat_jul_ini: Início do intervalo de julgamento; convertido para
-            ``DD/MM/AAAA`` em :func:`build_cjsg_payload`.
-        dat_jul_fim: Fim do intervalo de julgamento; mesmo formato de
-            ``dat_jul_ini``.
-        soementa: Com True, busca só na ementa (``soementa=on``).
 
     Returns:
         List of raw HTML strings, one per page.
 
     Raises:
         ValueError: Quando a primeira página não traz a contagem da aba do
-            ``type_minuta`` pedido nem o "(N resultados)"; ver
+            ``tipo_documento`` pedido nem o "(N resultados)"; ver
             :func:`~juscraper.utils.pagination.resolve_total_pages`.
     """
-    fetch_kwargs: dict[str, Any] = {
-        "type_minuta": type_minuta,
-        "tip_criterio_inst": tip_criterio_inst,
-        "tip_criterio_data": tip_criterio_data,
-        "numero_processo": numero_processo,
-        "dat_jul_ini": dat_jul_ini,
-        "dat_jul_fim": dat_jul_fim,
-        "soementa": soementa,
-    }
+    type_minuta = TYPE_MINUTA_MAP.get(inp.tipo_documento, "1")
 
     def _get_page(pagina: int) -> str:
-        payload = build_cjsg_payload(termo, start=(pagina - 1) * RESULTS_PER_PAGE, **fetch_kwargs)
+        payload = build_cjsg_payload(inp, start=(pagina - 1) * RESULTS_PER_PAGE, instancia=instancia)
         resp = request_fn("POST", BASE_URL, data=payload, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina, url=BASE_URL)
 
@@ -204,7 +182,7 @@ def cjsg_download_manager(
     # descarta o que já veio: a página que falha com outra baixada levanta
     # ``ColetaParcialError``.
     return baixar_paginas_pedidas(
-        paginas,
+        inp.paginas_normalizadas,
         _get_page,
         _contagem,
         tribunal="TJTO",
