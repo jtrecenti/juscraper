@@ -5,9 +5,11 @@ search field. Queries exceeding this limit cause platform errors, so we
 validate early and raise QueryTooLongError.
 """
 import pytest
+import responses
 
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError, validate_pesquisa_length
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
 class TestCJPGQueryValidation:
@@ -57,18 +59,39 @@ class TestQueryValidationBoundary:
         assert issubclass(QueryTooLongError, ValueError)
 
 
-class TestDeprecatedAliases:
-    """Aliases deprecados (`query`/`termo`) devem emitir DeprecationWarning
-    e ser popados antes do pydantic — caso contrario `extra='forbid'` acusa
-    kwarg desconhecido e o `TypeError` amigavel esconde a intencao de
-    retrocompat documentada no CLAUDE.md."""
+_JANELA_LONGA = {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": "31/12/2024"}
+_CAMINHOS = [
+    (metodo, rotulo, extras)
+    for endpoint in ("cjsg", "cjpg")
+    for metodo, rotulo, extras in (
+        (endpoint, f"{endpoint}()", {"paginas": 1}),
+        (endpoint, f"{endpoint}(count_only=True)", {"count_only": True}),
+        (endpoint, f"{endpoint}()", _JANELA_LONGA),
+        (f"{endpoint}_download", f"{endpoint}_download()", {"paginas": 1}),
+    )
+]
 
-    def test_cjsg_accepts_query_alias_with_warning(self, tmp_path):
-        scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-        with pytest.warns(DeprecationWarning, match="query.*deprecado"), pytest.raises(QueryTooLongError):
-            scraper.cjsg_download(pesquisa=None, query="a" * 121, paginas=1)
 
-    def test_cjpg_accepts_termo_alias_with_warning(self, tmp_path):
-        scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-        with pytest.warns(DeprecationWarning, match="termo.*deprecado"), pytest.raises(QueryTooLongError):
-            scraper.cjpg_download(termo="a" * 121, paginas=1)
+@pytest.mark.parametrize(
+    "caminho",
+    _CAMINHOS,
+    ids=[f"{rotulo}-{'janela_longa' if extras is _JANELA_LONGA else 'curta'}" for _, rotulo, extras in _CAMINHOS],
+)
+@responses.activate  # sem stub: uma requisição falharia com ConnectionError, não TypeError
+def test_aliases_removidos_levantam_typeerror(caminho):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos chegam ao schema e levantam ``TypeError``.
+
+    Sem ``pesquisa`` (o TJSP aceita busca aberta), ``query``/``termo`` com um
+    termo acima de 120 caracteres também é ``TypeError``, e não
+    ``QueryTooLongError``: o nome antigo não é mais lido como ``pesquisa``.
+    Os nomes de data recebem o mesmo valor; como nenhum chega a ser lido, o
+    formato não importa.
+    """
+    metodo, rotulo, extras = caminho
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjsp"), metodo),
+        ALIASES_REMOVIDOS,
+        valor="a" * 121,
+        rotulo=f"TJSPScraper.{rotulo}",
+        **extras,
+    )

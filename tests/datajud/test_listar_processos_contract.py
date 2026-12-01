@@ -22,7 +22,8 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from tests._helpers import load_sample
+from tests._helpers import load_sample, url_enviada
+from tests.datajud.test_parse import MOVIMENTO
 from tests.fixtures.capture.datajud import build_payload as _payload
 
 BASE = DatajudScraper.BASE_API_URL
@@ -35,11 +36,12 @@ CNJ_TJSP_FORMATTED = "1000413-22.2017.8.26.0415"
 CNJ_TJSP_CLEAN = "10004132220178260415"
 
 
-def _add_page(alias: str, sample_path: str, **payload_kwargs) -> None:
+def _add_page(alias: str, sample: str | dict, **payload_kwargs) -> None:
+    """Registra a resposta do ``_search``: o caminho de um sample ou o corpo já montado."""
     responses.add(
         responses.POST,
         f"{BASE}/{alias}/_search",
-        body=load_sample("datajud", sample_path),
+        body=load_sample("datajud", sample) if isinstance(sample, str) else json.dumps(sample),
         status=200,
         content_type="application/json",
         match=[
@@ -55,9 +57,12 @@ def _add_page(alias: str, sample_path: str, **payload_kwargs) -> None:
 def test_listar_processos_typical_multi_page(mocker):
     """Two POSTs: page 1 with no ``search_after``; page 2 with the sort
     cursor lifted from page 1's last hit."""
-    mocker.patch("time.sleep")
+    pausa = mocker.patch("time.sleep")
     sample_p1 = json.loads(
         load_sample("datajud", "listar_processos/results_normal_page_01.json")
+    )
+    sample_p2 = json.loads(
+        load_sample("datajud", "listar_processos/results_normal_page_02.json")
     )
     last_sort = sample_p1["hits"]["hits"][-1]["sort"]
 
@@ -77,9 +82,12 @@ def test_listar_processos_typical_multi_page(mocker):
         tribunal="TJSP", paginas=range(1, 3), tamanho_pagina=10
     )
 
-    assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= LISTAR_PROCESSOS_MIN_COLUMNS
-    assert len(df) == 20
+    # As duas páginas, na ordem do cursor.
+    esperados = [hit["_source"]["numeroProcesso"] for hit in sample_p1["hits"]["hits"] + sample_p2["hits"]["hits"]]
+    assert df["numeroProcesso"].tolist() == esperados
+    # Uma pausa entre as páginas, com o ``sleep_time`` default (0,5 s); nenhuma depois da última.
+    pausa.assert_called_once_with(0.5)
 
 
 @responses.activate
@@ -123,8 +131,8 @@ def test_listar_processos_no_results(mocker):
         paginas=range(1, 2),
     )
 
-    assert isinstance(df, pd.DataFrame)
     assert df.empty
+    assert df.columns.tolist() == ["numeroProcesso"]
 
 
 @responses.activate
@@ -148,7 +156,7 @@ def test_listar_processos_filtro_cnj_alias_inferido(mocker):
     # The single POST must have hit api_publica_tjsp regardless of how the
     # alias was resolved.
     assert len(responses.calls) == 1
-    assert "api_publica_tjsp" in responses.calls[0].request.url
+    assert "api_publica_tjsp" in url_enviada(responses.calls[0].request)
 
 
 @responses.activate
@@ -173,18 +181,15 @@ def test_listar_processos_filtro_tribunal_explicito_size_custom(mocker):
 @responses.activate
 def test_listar_processos_mostrar_movs_true(mocker):
     """``mostrar_movs=True`` flips ``_source`` from ``{excludes: [...]}`` to
-    ``True`` — DataJud-specific behaviour the matcher must catch."""
+    ``True`` — DataJud-specific behaviour the matcher must catch — and the
+    movements reach the DataFrame."""
     mocker.patch("time.sleep")
-    _add_page(
-        "api_publica_tjsp",
-        "listar_processos/single_page.json",
-        mostrar_movs=True,
-        tamanho_pagina=5000,
-    )
+    resposta = json.loads(load_sample("datajud", "listar_processos/single_page.json"))
+    resposta["hits"]["hits"][0]["_source"]["movimentos"] = [MOVIMENTO]
+    _add_page("api_publica_tjsp", resposta, mostrar_movs=True, tamanho_pagina=5000)
 
     df = jus.scraper("datajud").listar_processos(
         tribunal="TJSP", paginas=range(1, 2), mostrar_movs=True
     )
 
-    assert isinstance(df, pd.DataFrame)
-    assert len(df) == 1
+    assert df["movimentos"].tolist() == [[MOVIMENTO]]

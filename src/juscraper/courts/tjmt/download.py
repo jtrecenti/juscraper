@@ -1,21 +1,20 @@
-"""
-Baixa resultados brutos da pesquisa de jurisprudência do TJMT.
-"""
-import math
+"""Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
 import re
-import time
 import unicodedata
 from collections import deque
 from collections.abc import Callable, Iterator
-from datetime import date
 from urllib.parse import urljoin, urlparse
 
 import requests
-from tqdm import tqdm
 
-from juscraper.core.avisos import avisar
+from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
-from juscraper.utils.params import coerce_brazilian_date
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import Paginas, RespostaJson, recusar_alem_do_teto
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario
+
+from .parse import cjsg_tabela
 
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 PORTAL_HOST = "jurisprudencia.tjmt.jus.br"
@@ -28,6 +27,18 @@ DEFAULT_PAGE_SIZE = 10
 # (com 10 por página, o índice 999 responde e o 1000 falha; com 100, o 99
 # responde e o 100 falha).
 MAX_RESULTS = 10_000
+# Início das janelas quando a busca dividida por data não informa
+# ``data_publicacao_inicio``: o mesmo piso que a biblioteca dá à busca que só
+# informa a data final (``OPEN_ENDED_DATE_FLOOR``). Medido em 29/11/2026: sem termo, nenhum acórdão até
+# 31/12/1989 e 207 até 31/12/1999; em "dano moral", nenhum até 31/12/1999. As
+# decisões monocráticas sem data de publicação (2.620 sem termo) vêm com
+# ``dataPublicacao`` 0001-01-01 e não caem em janela nenhuma.
+PISO_DATA_PUBLICACAO = OPEN_ENDED_DATE_FLOOR_DATE
+# Onde a resposta traz os resultados e o id de cada um, e a contagem, que muda com o tipo de consulta.
+_RESPOSTAS = {
+    "Acordao": RespostaJson(("value", "countAcordaoDocumento"), ("value", "resultados"), "id"),
+    "DecisaoMonocratica": RespostaJson(("value", "countDecisaoMonocratica"), ("value", "resultados"), "id"),
+}
 
 
 class TJMTConfigError(ValueError):
@@ -151,7 +162,7 @@ def _validate_api_config(config: dict[str, str]) -> dict[str, str]:
 
 def _get_api_config(request_fn: RequestFn) -> dict:
     """Descobre e valida a configuração pública atual da API."""
-    home = request_fn("GET", PORTAL_URL, timeout=30).text
+    home = request_fn("GET", PORTAL_URL, perfil="configuracao").text
     initial_resources = _SCRIPT_SRC_RE.findall(home) + _MODULE_PRELOAD_RE.findall(home)
     resources = deque(urljoin(PORTAL_URL, src) for src in initial_resources)
     visited: set[str] = set()
@@ -162,7 +173,7 @@ def _get_api_config(request_fn: RequestFn) -> dict:
         if parsed.scheme != "https" or parsed.hostname != PORTAL_HOST or resource in visited:
             continue
         visited.add(resource)
-        script = request_fn("GET", resource, timeout=30).text
+        script = request_fn("GET", resource, perfil="configuracao").text
         config = _extract_api_config(script)
         if config is not None:
             return _validate_api_config(config)
@@ -178,12 +189,14 @@ def _build_params(
     pagina: int,
     quantidade: int,
     tipo_consulta: str,
+    *,
     thesaurus: bool,
     data_publicacao_inicio: str | None,
     data_publicacao_fim: str | None,
     relator: str | None,
     orgao_julgador: str | None,
     tipo_processo: str | None,
+    classe: str | None,
 ) -> dict:
     """Monta os parâmetros da query para o endpoint de consulta."""
     params = {
@@ -207,29 +220,35 @@ def _build_params(
         params["fqOrgaoJulgador"] = orgao_julgador
     if tipo_processo is not None:
         params["tipoProcesso"] = tipo_processo
+    if classe is not None:
+        # O nome engana: no portal, ``fqTipoProcesso`` é a faceta de classe
+        # (``facetTipoProcesso``) e filtra por ``nomeClasse``. ``fqClasse``
+        # pertence a outro endpoint do bundle e é ignorado em ``/consulta``.
+        params["fqTipoProcesso"] = classe
     return params
 
 
-def _validate_response(data: object, tipo_consulta: str) -> tuple[dict, int]:
-    """Valida o envelope da API e retorna a página e sua contagem específica."""
+def _validate_response(data: object, resposta: RespostaJson) -> dict:
+    """Valida o envelope da API e a lista e a contagem nos caminhos de ``resposta`` (:data:`_RESPOSTAS`).
+
+    Returns:
+        A página, como veio.
+    """
     if not isinstance(data, dict):
         raise TJMTResponseError("Resposta da API do TJMT não é um objeto JSON.")
     if data.get("success") is not True:
         raise TJMTResponseError("API de jurisprudência do TJMT retornou erro.")
     if data.get("errorMessage") is not None:
         raise TJMTResponseError("API de jurisprudência do TJMT retornou uma mensagem de erro.")
-    value = data.get("value")
-    if not isinstance(value, dict) or not isinstance(value.get("resultados"), list):
+    if not resposta.tem_lista(data):
         raise TJMTResponseError("Resposta da API do TJMT não contém value.resultados válido.")
-    count_key = "countAcordaoDocumento" if tipo_consulta == "Acordao" else "countDecisaoMonocratica"
-    count = value.get(count_key)
-    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
-        raise TJMTResponseError(f"Resposta da API do TJMT não contém {count_key} válido.")
-    return data, count
+    if resposta.n_resultados(data) is None:
+        raise TJMTResponseError(f"Resposta da API do TJMT não contém {resposta.total[-1]} válido.")
+    return data
 
 
 def _normalize_text_filter(value: str | int | None, name: str) -> str | None:
-    """Normaliza nome textual de relator ou órgão julgador."""
+    """Normaliza nome textual de relator, órgão julgador ou classe."""
     if value is None or value == "":
         return None
     if isinstance(value, int):
@@ -238,12 +257,62 @@ def _normalize_text_filter(value: str | int | None, name: str) -> str | None:
         raise TypeError(f"{name} deve ser informado como texto.")
     normalized = " ".join(value.strip().split())
     normalized = "".join(
-        char for char in unicodedata.normalize("NFKD", normalized)
+        # NFD, não NFKD: os nomes da API mantêm "ª" e "º" ("2ª CAMARA").
+        char for char in unicodedata.normalize("NFD", normalized)
         if not unicodedata.combining(char)
     ).upper()
     if normalized.isdigit():
         raise ValueError(f"{name} não aceita identificadores numéricos.")
     return normalized or None
+
+
+def _normalize_nome_unico(value: str | None, name: str) -> str | None:
+    """Normaliza ``relator`` ou ``orgao_julgador`` e recusa nome com vírgula.
+
+    Medido em 16/11/2026: a API parte ``fqRelator`` e ``fqOrgaoJulgador`` na
+    vírgula e soma os resultados de cada parte (dois relatores com 1 e 152
+    resultados devolveram 153). Nenhum nome das facetas tem vírgula, então
+    ela só pode vir de um engano, que filtraria por outros nomes.
+    """
+    if isinstance(value, str) and "," in value:
+        raise ValueError(
+            f"{name} não aceita vírgula: a API do TJMT a lê como separador de nomes "
+            "e somaria os resultados de cada parte. Informe um nome por consulta."
+        )
+    return _normalize_text_filter(value, name)
+
+
+# Vírgula de largura inteira (U+FF0C). Medido em 16/11/2026 em
+# ``fqTipoProcesso``: a API parte o valor na vírgula ASCII e só depois equipara
+# as duas, então é assim que um nome de classe com vírgula chega inteiro ao
+# índice. Barra, aspas, ``%2C`` e o código da classe não filtram.
+_VIRGULA_NO_NOME = "\uff0c"
+
+
+def _normalize_classe(value: str | list[str] | None) -> str | None:
+    """Normaliza um nome de classe, ou uma lista deles, para ``fqTipoProcesso``.
+
+    Medido em 16/11/2026: a API parte ``fqTipoProcesso`` na vírgula e soma as
+    classes (37.389 + 1.727 = 39.116 em "dano moral"). A lista vai separada
+    por vírgula, e a vírgula de dentro de um nome, como
+    :data:`_VIRGULA_NO_NOME`. Só a lista aceita nome com vírgula: numa string,
+    ela tanto pode ser do nome quanto de uma lista escrita como texto, que
+    devolveria busca vazia.
+    """
+    if isinstance(value, str):
+        if "," in value:
+            raise ValueError(
+                "classe em texto não aceita vírgula. Para várias classes, passe uma lista "
+                '(classe=["Apelação Cível", "Agravo de Instrumento"]); para uma classe com vírgula '
+                "no nome, passe-a dentro de uma lista."
+            )
+        return _normalize_text_filter(value, "classe")
+    if value is None:
+        return None
+    nomes = [_normalize_text_filter(nome, "classe") for nome in value]
+    if not any(nomes):
+        raise ValueError("classe recebeu uma lista sem nomes; use None para não filtrar.")
+    return ",".join(nome.replace(",", _VIRGULA_NO_NOME) for nome in nomes if nome)
 
 
 def _normalize_tipo_processo(value: str | None) -> str | None:
@@ -258,34 +327,38 @@ def _normalize_tipo_processo(value: str | None) -> str | None:
         raise ValueError(f"tipo_processo desconhecido: {value}.") from exc
 
 
-def _to_tjmt_date(value) -> str | None:
-    """Converte uma data aceita pelo projeto para ISO e valida seu valor."""
-    normalized = coerce_brazilian_date(value, "%Y-%m-%d")
-    if normalized is None:
+def _to_tjmt_date(value: object) -> str | None:
+    """A data do usuário em ISO, por :func:`ler_data_usuario`; ``None`` e ``""`` passam intactos."""
+    if value is None:
         return None
-    if normalized == "":
+    if value == "":
         return ""
-    if not isinstance(normalized, str):
+    lida = ler_data_usuario(value)
+    if lida is not None:
+        return lida.isoformat()
+    if not isinstance(value, str):
         raise TypeError(f"Data deve ser texto ou data, recebido: {value!r}.")
-    try:
-        return date.fromisoformat(normalized).isoformat()
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"Data inválida para o TJMT: {value!r}.") from exc
+    raise ValueError(f"Data inválida para o TJMT: {value!r}.")
 
 
-def _to_end_of_day(value) -> str | None:
-    """Converte a data final inclusiva no último segundo desse dia.
+def _to_end_of_day(value: object) -> str | None:
+    """Converte a data final inclusiva no último instante desse dia.
 
     A API compara ``periodoDataAte`` com o instante informado, inclusive, e lê
     uma data sem hora como meia-noite. Enviar só o dia perderia o que foi
     publicado nele depois da meia-noite; somar um dia traria o que foi
-    publicado à meia-noite do dia seguinte. ``T23:59:59`` cobre o dia pedido
-    inteiro e nada além dele.
+    publicado à meia-noite do dia seguinte. A comparação vai até a fração de
+    segundo (medido em 29/11/2026: ``T17:31:59.584`` deixa de fora o acórdão
+    publicado às 17:31:59.585, e ``T17:31:59.586`` o inclui), então
+    ``T23:59:59`` perderia o publicado no último segundo do dia, também entre
+    duas janelas da busca dividida por data. ``T23:59:59.9999999``, na
+    precisão de 100 ns do ``DateTime`` do .NET, cobre o dia pedido inteiro e
+    nada além dele.
     """
     normalized = _to_tjmt_date(value)
     if not normalized:
         return normalized
-    return f"{normalized}T23:59:59"
+    return f"{normalized}T23:59:59.9999999"
 
 
 def _validate_page_size(quantidade: int) -> None:
@@ -301,34 +374,11 @@ def _validate_page_size(quantidade: int) -> None:
         )
 
 
-def _reject_pages_beyond_limit(paginas_list: list[int], quantidade: int) -> None:
-    """Rejeita páginas que a API responderia com HTTP 500 por passarem do teto."""
-    limite = _max_paginas(quantidade)
-    alem_do_limite = sorted(pagina for pagina in paginas_list if pagina > limite)
-    if alem_do_limite:
-        raise ValueError(
-            f"A API do TJMT devolve só os {MAX_RESULTS} primeiros resultados de uma "
-            f"consulta; com tamanho_pagina={quantidade}, a última página alcançável é "
-            f"a {limite}, e foram pedidas {alem_do_limite[:5]}. Restrinja a busca por "
-            "data de publicação ou relator para alcançar os demais."
-        )
-
-
-def _validate_download_inputs(quantidade: int, paginas, tipo_consulta: str) -> list[int] | None:
-    """Valida paginação e tipo antes de iniciar requisições HTTP."""
+def _validate_download_inputs(quantidade: int, tipo_consulta: str) -> None:
+    """Valida tamanho de página e tipo antes de iniciar requisições HTTP."""
     _validate_page_size(quantidade)
-    if tipo_consulta not in {"Acordao", "DecisaoMonocratica"}:
+    if tipo_consulta not in _RESPOSTAS:
         raise ValueError(f"Tipo de consulta não suportado pelo TJMT: {tipo_consulta}.")
-    if paginas is None:
-        return None
-    paginas_list = list(paginas)
-    _reject_pages_beyond_limit(paginas_list, quantidade)
-    return paginas_list
-
-
-def _max_paginas(quantidade: int) -> int:
-    """Retorna a última página, 1-based, que cabe no teto de resultados da API."""
-    return MAX_RESULTS // quantidade
 
 
 def _initial_api_config(
@@ -370,7 +420,7 @@ def _request_api_page(
     muda na renovação, porque ``_validate_api_config`` só aceita
     ``PRODUCTION_API_URL``.
     """
-    request_kwargs = {"params": params, "timeout": 60, "expect_json": True}
+    request_kwargs = {"params": params, "perfil": "busca"}
     if api_config_provider is None:
         return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
 
@@ -388,26 +438,32 @@ def _request_api_page(
 
 def cjsg_download(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     tipo_consulta: str = "Acordao",
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
     relator: str | None = None,
     orgao_julgador: str | None = None,
     tipo_processo: str | None = None,
+    *,
     thesaurus: bool = False,
     quantidade_por_pagina: int = DEFAULT_PAGE_SIZE,
-    *,
+    classe: str | list[str] | None = None,
     request_fn: RequestFn,
     session: requests.Session,
     api_config_provider: Callable[..., dict[str, str]] | None = None,
+    sleep_time: float = 1.0,
+    auto_chunk: bool = True,
 ) -> list:
     """Baixa resultados JSON brutos da API de jurisprudência do TJMT.
 
     Args:
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
         pesquisa: Termo de pesquisa.
         paginas: Páginas a baixar, 1-based, como ``range`` ou ``list``. ``None``
-            baixa todas, até o teto de ``MAX_RESULTS`` resultados. Chega já
+            baixa todas: a busca acima do teto de ``MAX_RESULTS`` resultados é
+            dividida por data de publicação (ver ``auto_chunk``). Chega já
             validado pelo método público (``normalize_paginas`` e
             ``PaginasMixin``): ``int`` vira ``range`` e ficam recusados
             ``bool``, página ``0`` ou negativa e seleção vazia.
@@ -415,11 +471,14 @@ def cjsg_download(
         data_publicacao_inicio: Data inicial de publicação.
         data_publicacao_fim: Data final de publicação, inclusiva.
         relator: Nome do relator, normalizado sem acento e em maiúsculas.
+            Com vírgula, levanta ``ValueError``.
         orgao_julgador: Nome do órgão julgador, com a mesma normalização.
         tipo_processo: ``"Civel"``, ``"Cível"`` ou ``"Criminal"``.
         thesaurus: Define se a pesquisa deve usar sinônimos.
         quantidade_por_pagina: Itens por página (padrão 10), no máximo
             ``MAX_RESULTS``.
+        classe: Nome da classe processual, ou lista de nomes, com a mesma
+            normalização de ``relator``.
         request_fn: Callable HTTP que trata retries e ``raise_for_status``,
             normalmente ``TJMTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando o backoff exponencial
@@ -430,70 +489,78 @@ def cjsg_download(
             requisições subsequentes via ``request_fn`` usam essa mesma sessão.
         api_config_provider: Provedor interno opcional de configuração em
             cache. Quando omitido, a função descobre a configuração como antes.
+            A configuração é lida uma vez, antes da primeira página, e vale
+            para todas as janelas da busca dividida.
+        auto_chunk: Com ``paginas=None``, divide por data de publicação a
+            busca que passa de ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
 
     Avisos:
-        ``UserWarning``: com ``paginas=None``, quando a consulta passa do teto
-        de ``MAX_RESULTS`` resultados que a API devolve; baixa só as páginas
-        que cabem no teto.
+        ``UserWarning``: com ``paginas=None`` e ``auto_chunk=False``, quando a
+        consulta passa do teto de ``MAX_RESULTS`` resultados que a API
+        devolve; baixa só as páginas que cabem no teto. Com ``auto_chunk``,
+        na primeira divisão da busca.
 
     Returns:
         Lista de dicionários JSON brutos, um por página.
+
+    Raises:
+        TJMTResponseError: Quando uma resposta não traz ``value.resultados``
+            nem a contagem do tipo de consulta (``_validate_response``).
+        PaginaInesperadaError: Quando uma página dentro do total vem sem
+            resultado ou com os resultados de outra, ou quando a primeira
+            traz mais resultados que a contagem.
+        ColetaParcialError: Quando uma requisição falha depois de a busca ter
+            sido dividida por data; ``resultado`` traz a tabela do que foi
+            baixado.
     """
-    paginas_list = _validate_download_inputs(quantidade_por_pagina, paginas, tipo_consulta)
+    _validate_download_inputs(quantidade_por_pagina, tipo_consulta)
+
+    # A API responde HTTP 500 além do teto; a página pedida além dele é
+    # recusada aqui, antes de qualquer requisição.
+    recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade_por_pagina, tribunal="TJMT")
     data_publicacao_inicio = _to_tjmt_date(data_publicacao_inicio)
-    data_publicacao_fim = _to_end_of_day(data_publicacao_fim)
-    relator = _normalize_text_filter(relator, "relator")
-    orgao_julgador = _normalize_text_filter(orgao_julgador, "orgao_julgador")
+    data_publicacao_fim = _to_tjmt_date(data_publicacao_fim)
+    relator = _normalize_nome_unico(relator, "relator")
+    orgao_julgador = _normalize_nome_unico(orgao_julgador, "orgao_julgador")
     tipo_processo = _normalize_tipo_processo(tipo_processo)
+    classe = _normalize_classe(classe)
+    resposta = _RESPOSTAS[tipo_consulta]
     cfg = _initial_api_config(request_fn, api_config_provider)
     api_url = cfg["api_url"]
     _apply_api_config(session, cfg)
 
-    def _fetch_page(pagina: int) -> tuple[dict, int]:
+    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
+        """A página 1-based da consulta; a API conta as páginas a partir de 0."""
         params = _build_params(
             pesquisa=pesquisa,
-            pagina=pagina,
+            pagina=pagina - 1,
             quantidade=quantidade_por_pagina,
             tipo_consulta=tipo_consulta,
             thesaurus=thesaurus,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
+            data_publicacao_inicio=inicio,
+            data_publicacao_fim=_to_end_of_day(fim),
             relator=relator,
             orgao_julgador=orgao_julgador,
             tipo_processo=tipo_processo,
+            classe=classe,
         )
         resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
         try:
-            data = resp.json()
-        except ValueError as exc:
+            data = exigir_json(resp)
+        except InvalidJSONResponseError as exc:
             raise TJMTResponseError("Resposta da API do TJMT não contém JSON válido.") from exc
-        return _validate_response(data, tipo_consulta)
+        return _validate_response(data, resposta)
 
-    if paginas_list is None:
-        first, total = _fetch_page(0)
-        resultados = [first]
-        n_pags = math.ceil(total / quantidade_por_pagina) if total else 1
-        limite = _max_paginas(quantidade_por_pagina)
-        if n_pags > limite:
-            n_pags = limite
-            avisar(
-                f"A consulta ao TJMT tem {total} resultados, e a API devolve no máximo "
-                f"{MAX_RESULTS} por consulta; com tamanho_pagina={quantidade_por_pagina}, "
-                f"vêm os {limite * quantidade_por_pagina} primeiros. "
-                "Restrinja a busca por data de publicação (data_publicacao_inicio e "
-                "data_publicacao_fim) ou por relator para alcançar os demais."
-            )
-        if n_pags > 1:
-            for pagina in tqdm(range(1, n_pags), desc="Baixando páginas TJMT"):
-                page, _ = _fetch_page(pagina)
-                resultados.append(page)
-                time.sleep(1)
-        return resultados
-
-    resultados = []
-    for pagina in tqdm(paginas_list, desc="Baixando páginas TJMT"):
-        page, _ = _fetch_page(pagina - 1)
-        resultados.append(page)
-        if len(paginas_list) > 1:
-            time.sleep(1)
-    return resultados
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        tribunal="TJMT",
+        rotulo="data_publicacao",
+        teto=MAX_RESULTS,
+        por_pagina=quantidade_por_pagina,
+        piso=PISO_DATA_PUBLICACAO,
+        buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
+        **leitores_json(resposta),
+        parse=lambda baixadas: cjsg_tabela(baixadas, tipo_consulta),
+        sleep_time=sleep_time,
+    )
+    return baixar_com_teto(busca, paginas, data_publicacao_inicio, data_publicacao_fim, auto_chunk=auto_chunk)

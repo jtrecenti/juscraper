@@ -11,26 +11,23 @@ from typing import Literal
 
 from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
 
+# Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPEScraper``.
+TipoDecisao = Literal["acordaos", "monocraticas", "todos"]
+
 
 class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
     """Accepted input for TJPE ``cjsg`` / ``cjsg_download``.
 
-    Endpoint JSF/RichFaces com ViewState. ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
+    Endpoint JSF/RichFaces com ViewState. Os kwargs que sobram caem aqui e
     sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
-    Os aliases tribunal-especificos ``classe_cnj`` / ``assunto_cnj`` sao
-    resolvidos por :func:`juscraper.utils.params.resolve_deprecated_alias`
-    antes deste modelo.
     """
 
     relator: str | None = None
     classe: str | None = None
     assunto: str | None = None
     meio_tramitacao: str | None = None
-    tipo_decisao: Literal["acordaos", "monocraticas", "todos"] = "acordaos"
+    tipo_decisao: TipoDecisao = "acordaos"
 
 
 class OutputCJSGTJPE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
@@ -38,10 +35,13 @@ class OutputCJSGTJPE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     Reflete ``tjpe.parse.cjsg_parse`` apos renomeacao canonica
     (``classe_cnj`` -> ``classe``, ``assunto_cnj`` -> ``assunto``).
+    O texto do acórdão sai em ``acordao``; o da decisão monocrática (rótulo
+    ``Decisão`` do portal, mesmo nome do ``cjsg`` do TJSC) sai em ``decisao``.
     """
 
     classe: str | None = None
     assunto: str | None = None
     acordao: str | None = None
+    decisao: str | None = None
     meio_tramitacao: str | None = None
     url_inteiro_teor: str | None = None

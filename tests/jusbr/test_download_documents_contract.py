@@ -447,7 +447,7 @@ def test_download_documents_limite_conta_so_linhas_produzidas_e_sleep_so_apos_su
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
-    """Metadados extras ficam ordenados antes das colunas preferenciais ausentes."""
+    """Colunas preferenciais, mesmo ausentes do metadado, vêm antes dos extras ordenados."""
     mocker.patch("time.sleep")
     scraper = _authenticated_scraper()
     documento = _doc_meta(
@@ -469,11 +469,17 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
     assert list(df.columns) == [
         "numero_processo",
         "idDocumento",
+        "idCodex",
         "sequencia",
         "descricao",
         "nome",
+        "tipoDocumento",
         "tipo",
+        "dataHoraJuntada",
+        "dataJuntada",
+        "nivelSigilo",
         "hrefTexto",
+        "hrefBinario",
         "texto",
         "_raw_text_api",
         "_raw_binary_api",
@@ -481,12 +487,6 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
         "alphaExtra",
         "arquivo",
         "zetaExtra",
-        "idCodex",
-        "tipoDocumento",
-        "dataHoraJuntada",
-        "dataJuntada",
-        "nivelSigilo",
-        "hrefBinario",
     ]
     assert df.loc[0, "alphaExtra"] == 1
     assert df.loc[0, "zetaExtra"] == 2

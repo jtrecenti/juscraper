@@ -16,6 +16,7 @@ import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
+from ...core.base import recusar_kwargs_sem_efeito
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
@@ -32,7 +33,7 @@ from ...core.failures import (
 from ...core.http import HTTPScraper
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
-from ...utils.params import raise_on_extra_kwargs, resolve_deprecated_alias
+from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
 
@@ -184,6 +185,10 @@ class PJeAPIScraper(HTTPScraper):
     ) -> list[dict[str, Any] | None]:
         """Os brutos de ``*_download``, com as falhas num aviso."""
         schema, app = self._alvo(endpoint)
+        recusar_kwargs_sem_efeito(
+            kwargs, schema, ("download_pecas", "diretorio"), f"{type(self).__name__}.{metodo}",
+            f"para baixar as peças, use {endpoint}(..., download_pecas=True)",
+        )
         cnjs = self._coerce_id_cnj(schema, metodo, id_cnj, **kwargs)
         consultas = self._baixar(cnjs, app, endpoint)
         self._avisar(cnjs, [c.motivo for c in consultas], metodo)
@@ -202,10 +207,9 @@ class PJeAPIScraper(HTTPScraper):
         cnjs = self._coerce_id_cnj(
             schema, endpoint, id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
-        pecas_dir: str | None = None
-        if download_pecas:
-            pecas_dir = diretorio if diretorio is not None else self.download_path
-            Path(pecas_dir).mkdir(parents=True, exist_ok=True)
+        pecas_dir = self._pasta_das_pecas(
+            f"{type(self).__name__}.{endpoint}", diretorio=diretorio, download_pecas=download_pecas
+        )
         consultas = self._baixar(cnjs, app, endpoint, pecas_dir)
         rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
         self._avisar(cnjs, [row[COLUNA_MOTIVO_FALHA] for row in rows], endpoint)
@@ -214,7 +218,8 @@ class PJeAPIScraper(HTTPScraper):
         df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
         if download_pecas:
             df["pecas"] = [c.pecas for c in consultas]
-            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]
+            # Os stubs do pandas não aceitam coluna de listas.
+            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
             self._avisar_pecas(cnjs, consultas, endpoint)
         return df
 
@@ -340,22 +345,25 @@ class PJeAPIScraper(HTTPScraper):
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
         """Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.
 
-        Aceita os mesmos argumentos de :meth:`cpopg`. ``download_pecas`` e
-        ``diretorio`` passam pela validação e são ignorados, porque este
-        método não baixa peças. Devolve uma lista alinhada à entrada: um
+        Aceita os argumentos de :meth:`cpopg`, mas não baixa peças:
+        ``download_pecas=True`` ou um ``diretorio`` levantam ``TypeError``.
+        Devolve uma lista alinhada à entrada: um
         dicionário por processo (chaves ``busca``, ``dados`` e uma por recurso
         paginado) ou ``None`` para o CNJ que a consulta pública não devolveu
         ou cuja consulta falhou. As falhas entram num único ``UserWarning`` ao
         fim; :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``. Um
         bloqueio anti-bot encerra o lote, e os CNJs restantes saem ``None``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
         """
         return self._download("cpopg", "cpopg_download", id_cnj, **kwargs)
 
     def cpopg_parse(
         self,
-        brutos: list[dict[str, Any] | None] | None = None,
-        id_cnj_list: list[str] | None = None,
-        **kwargs: Any,
+        brutos: list[dict[str, Any] | None],
+        id_cnj_list: list[str],
     ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
@@ -369,27 +377,16 @@ class PJeAPIScraper(HTTPScraper):
                 dicionário de envelopes JSON ou ``None`` por CNJ. Entradas
                 ``None`` viram linha só com ``id_cnj``.
             id_cnj_list: CNJs na mesma ordem de ``brutos``.
-            **kwargs: Só o alias deprecado ``htmls``, descrito abaixo. Qualquer
-                outro nome levanta ``TypeError``.
-
-        Aliases deprecados:
-            * ``htmls`` -> ``brutos`` (DeprecationWarning). O nome vem da
-              época em que o ``cpopg_download`` devolvia HTML; o conteúdo
-              agora precisa ser o dicionário da API.
 
         Raises:
-            TypeError: ``brutos`` ou ``id_cnj_list`` ausentes, kwarg
-                desconhecido, ou item de ``brutos`` que não é dicionário nem
-                ``None`` (o HTML do portal antigo, por exemplo).
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes,
-                ou ``brutos`` e ``htmls`` passados juntos.
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``
+                (o HTML do portal antigo, por exemplo).
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
+                ``motivo_falha``.
         """
-        brutos = resolve_deprecated_alias(kwargs, "htmls", "brutos", brutos)
-        if kwargs:
-            names = ", ".join(repr(k) for k in kwargs)
-            raise TypeError(f"{type(self).__name__}.cpopg_parse got unexpected keyword argument(s): {names}")
-        if brutos is None or id_cnj_list is None:
-            raise TypeError(f"{type(self).__name__}.cpopg_parse exige brutos e id_cnj_list")
         return self._parse(brutos, id_cnj_list, "cpopg_parse")
 
     def cpopg(
@@ -408,7 +405,8 @@ class PJeAPIScraper(HTTPScraper):
                 no processo, logo depois dos dados do processo. Só por nome.
                 Default ``False``.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
-                Quando omitido, usa ``download_path`` do construtor.
+                Quando omitido, usa ``download_path`` do construtor. Só tem
+                efeito com ``download_pecas=True``.
             **kwargs: Nenhum outro argumento é aceito; nome desconhecido
                 levanta ``TypeError``.
 
@@ -453,5 +451,14 @@ class PJeAPIScraper(HTTPScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
+
+        Avisos:
+            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
+            consulta segue, sem as peças.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf1 = jus.scraper("trf1")
+            >>> df = trf1.cpopg("0000000-00.0000.0.00.0000")
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)

@@ -1,0 +1,59 @@
+
+
+
+
+
+
+
+
+
+
+<!-- Nodo 3 -->
+
+
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+    
+
+
+
+
+
+
+
+
+    <script language="javascript" type="text/JavaScript"
+            src="https://esaj.tjsp.jus.br/sajcas/verificarLogin.js?script=1795891466578"></script>
+
+    <script language="javascript">
+        if (window.sajcas && window.sajcas.usuarioLogadoNoCasServer) {
+            var GATEWAY_TRUE = 'gateway=true', GATEWAY_FALSE = 'gateway=false';
+            var urlRetornoSistema = '/cjsg/getArquivo.do?cdAcordao=20401626&cdForo=0';
+            if (urlRetornoSistema === '') {
+                urlRetornoSistema = window.location.href;
+            }
+
+            if (urlRetornoSistema.indexOf(GATEWAY_FALSE) !== -1) {
+                urlRetornoSistema = urlRetornoSistema.replace(GATEWAY_FALSE, GATEWAY_TRUE);
+            } else {
+                urlRetornoSistema.lastIndexOf('?') !== -1 ? urlRetornoSistema += '&' : urlRetornoSistema += '?';
+                urlRetornoSistema += GATEWAY_TRUE;
+            }
+
+            window.location.href = urlRetornoSistema;
+        }
+    </script>
+
+
+
+    <script language="javascript">
+        // Fallback: se o usuario NAO esta logado no CAS, volta para getArquivo.do como anonimo
+        if (!window.sajcas || !window.sajcas.usuarioLogadoNoCasServer) {
+            window.location.href = '/cjsg/getArquivo.do?cdAcordao=20401626&cdForo=0&casChecked=true';
+        }
+    </script>
+</head>
+<body></body>
+</html>

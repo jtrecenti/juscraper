@@ -39,31 +39,26 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from helpers import run_filtro_data_unica, run_fim_da_janela, run_paginacao_data_unica
 
 import juscraper as jus
+from tests.helpers import run_filtro_data_unica, run_fim_da_janela, run_paginacao_data_unica
 
 # Every tribunal registered in the public factory.
 TRIBUNAIS = [
     "tjac", "tjal", "tjam", "tjap", "tjba", "tjce", "tjdft", "tjes",
     "tjgo", "tjmg", "tjms", "tjmt", "tjpa", "tjpb", "tjpe", "tjpi",
     "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjsp",
-    "tjto",
+    "tjto", "stm",
 ]
 
 _TJGO_TURNSTILE = (
     "Projudi 3.194.1 (12/11/2026) valida o token Cloudflare Turnstile, que o raspador "
     "não envia: toda busca volta vazia, com UserWarning"
 )
-_TJPE_PESQUISA_FORA_DO_AR = (
-    "pesquisa do TJPE responde 'Nenhum documento encontrado' a qualquer termo, também no navegador "
-    "(15/11/2026): cjsg volta vazio, com UserWarning"
-)
 
 # Tribunals where the date filter itself is broken. Remove once fixed.
 KNOWN_FILTRO_FAILURES = {
     "tjgo": _TJGO_TURNSTILE,
-    "tjpe": _TJPE_PESQUISA_FORA_DO_AR,
     "tjap": "Tucujuris UI/backend does not expose date filtering (no date input exists)",
     "tjrj": "ASP.NET backend exposes only year-level filter (ano_inicio/ano_fim); "
             "InputCJSGTJRJ rejects data_julgamento_*/data_publicacao_* via extra=forbid (refs #143, #220)",
@@ -73,7 +68,6 @@ KNOWN_FILTRO_FAILURES = {
 # bubbling up on page 2). Subset of above for clarity.
 KNOWN_PAGINACAO_FAILURES = {
     "tjgo": _TJGO_TURNSTILE,
-    "tjpe": _TJPE_PESQUISA_FORA_DO_AR,
     "tjap": "Tucujuris UI/backend does not expose date filtering; run_paginacao_data_unica "
             "exhausts every date-filter set and re-raises TypeError (same root cause as "
             "KNOWN_FILTRO_FAILURES).",
@@ -96,21 +90,35 @@ def _params(known: dict[str, str]):
     return [_xfail_if_known(t, known) for t in TRIBUNAIS]
 
 
+# Os tribunais vêm por fixture, e não por ``@pytest.mark.parametrize`` no teste:
+# a marca direta grava o atributo ``pytestmark`` na função, o pytest inclui os
+# atributos da função entre as palavras que ``-k`` procura, e ``-k stm`` casava
+# com "pyteSTMark" em todos os casos, rodando a matriz inteira.
+@pytest.fixture(params=_params(KNOWN_FILTRO_FAILURES))
+def tribunal(request: pytest.FixtureRequest) -> str:
+    """Sigla de cada tribunal, com xfail estrito nos de ``KNOWN_FILTRO_FAILURES``."""
+    return str(request.param)
+
+
+@pytest.fixture(params=_params(KNOWN_PAGINACAO_FAILURES))
+def tribunal_paginacao(request: pytest.FixtureRequest) -> str:
+    """Sigla de cada tribunal, com xfail estrito nos de ``KNOWN_PAGINACAO_FAILURES``."""
+    return str(request.param)
+
+
 @pytest.mark.integration
 @pytest.mark.release
 class TestReleaseFiltroDataUnica:
     """Date-window filter must work on every tribunal."""
 
-    @pytest.mark.parametrize("tribunal", _params(KNOWN_FILTRO_FAILURES))
     def test_filtro_data_unica(self, tribunal):
         """cjsg com janela de datas retorna apenas resultados dentro do intervalo."""
         scraper = jus.scraper(tribunal)
         run_filtro_data_unica(scraper)
 
-    @pytest.mark.parametrize("tribunal", _params(KNOWN_PAGINACAO_FAILURES))
-    def test_paginacao_com_data_unica(self, tribunal):
+    def test_paginacao_com_data_unica(self, tribunal_paginacao):
         """Paginação respeita o filtro de data."""
-        scraper = jus.scraper(tribunal)
+        scraper = jus.scraper(tribunal_paginacao)
         df1, df2 = run_paginacao_data_unica(scraper)
         assert isinstance(df1, pd.DataFrame)
         assert isinstance(df2, pd.DataFrame)
@@ -120,7 +128,6 @@ class TestReleaseFiltroDataUnica:
         # non-date-filtered pagination tests already in per-tribunal files.
         assert len(df2) >= len(df1)
 
-    @pytest.mark.parametrize("tribunal", _params(KNOWN_FILTRO_FAILURES))
     def test_fim_da_janela_sem_dia_seguinte(self, tribunal):
         """Busca de um dia só não traz linha do dia seguinte."""
         conferidas = run_fim_da_janela(jus.scraper(tribunal))

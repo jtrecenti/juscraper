@@ -11,6 +11,7 @@ reads ``response.docs``, so the trimmed payload preserves contract
 coverage while keeping each sample under ~100 KB.
 """
 import json
+import logging
 from urllib.parse import urlencode
 
 import requests
@@ -18,6 +19,8 @@ import requests
 from juscraper.courts.tjrs.download import BASE_URL, build_cjsg_inner_payload
 
 from ._util import dump, samples_dir_for
+
+logger = logging.getLogger(__name__)
 
 # Top-level keys the parser ignores; safe to drop from saved samples.
 _TOPLEVEL_DROP = {"facet_counts", "highlighting", "url", "query", "facets", "pages", "filtro", "hlq"}
@@ -56,7 +59,7 @@ def _minify(raw: bytes) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str) -> None:
+def _fetch(session: requests.Session, pesquisa: str, pagina: int) -> bytes:
     payload = build_cjsg_inner_payload(pesquisa, pagina)
     data = {
         "action": "consultas_solr_ajax",
@@ -65,8 +68,12 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filena
     }
     response = session.post(BASE_URL, data=data, timeout=30)
     response.raise_for_status()
-    dump(dest / filename, _minify(response.content))
-    print(f"[tjrs] wrote {filename}")
+    return response.content
+
+
+def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str) -> None:
+    dump(dest / filename, _minify(_fetch(session, pesquisa, pagina)))
+    logger.info("[tjrs] wrote %s", filename)
 
 
 def main() -> None:
@@ -78,7 +85,14 @@ def main() -> None:
     _capture(session, dest, "dano moral", 2, "results_normal_page_02.json")
     _capture(session, dest, "mandado de seguranca", 1, "single_page.json")
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
+    # Acórdãos em que o redator não é o relator: ``relator_redator`` vem com os dois nomes.
+    _capture(session, dest, "redator para o acórdão vencido o relator", 1, "relator_redator_multi.json")
+    # Aspas sem fechar: o Solr recusa a consulta e o portal devolve HTTP 200 com
+    # ``{"error": ...}`` no lugar de ``response``. Corpo pequeno, salvo como veio.
+    dump(dest / "erro_solr.json", _fetch(session, '"dano moral', 1))
+    logger.info("[tjrs] wrote erro_solr.json")
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()

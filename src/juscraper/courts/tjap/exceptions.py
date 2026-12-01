@@ -9,17 +9,23 @@ de erro disfarçada").
 """
 from __future__ import annotations
 
-from juscraper.core.exceptions import HTTPSemanticError
+from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 
 
-class TJAPApiError(HTTPSemanticError):
+class TJAPApiError(_RecriaSemInit, HTTPSemanticError):
     """Envelope de erro do Tucujuris (``status == "ERRO"``) numa resposta HTTP-200.
 
     Carrega a ``mensagem`` e o ``detalhe`` brutos do backend para o usuário
     entender o que aconteceu, em vez de receber um DataFrame vazio silencioso.
     """
 
-    def __init__(self, mensagem: str, detalhe: str | None = None):
+    def __init__(self, mensagem: str, detalhe: str | None = None) -> None:
+        """Guarda a mensagem do portal e monta o texto do erro.
+
+        Args:
+            mensagem: Mensagem de erro devolvida pelo Tucujuris.
+            detalhe: Detalhe adicional do erro, quando o portal o informa.
+        """
         self.mensagem = mensagem
         self.detalhe = detalhe
         super().__init__(self._build_message(mensagem, detalhe))
@@ -43,7 +49,7 @@ class TJAPSecurityCheckError(TJAPApiError):
     """
 
     @staticmethod
-    def _build_message(mensagem: str, detalhe: str | None) -> str:
+    def _build_message(mensagem: str, detalhe: str | None) -> str:  # noqa: ARG004 - assinatura do método-base
         return (
             f"TJAP (Tucujuris) bloqueou a consulta de jurisprudência: {mensagem!r}. "
             "O tribunal passou a exigir um CAPTCHA Cloudflare Turnstile na busca, "

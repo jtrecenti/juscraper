@@ -9,12 +9,15 @@ Saves raw JSON responses (Elasticsearch) under
 user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
 """
 import json
+import logging
 
 import requests
 
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
 
 from ._util import dump, samples_dir_for
+
+logger = logging.getLogger(__name__)
 
 # Heavy field on each hit: truncate HTML blob to keep samples small.
 _HIT_TRUNCATE = {"ds_modelo_documento": 500}
@@ -44,7 +47,7 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina_1based: int,
     response = session.post(BASE_URL, json=payload, timeout=30)
     response.raise_for_status()
     dump(dest / filename, _minify(response.content))
-    print(f"[tjro] wrote {filename}")
+    logger.info("[tjro] wrote %s", filename)
 
 
 def main() -> None:
@@ -59,7 +62,10 @@ def main() -> None:
     _capture(session, dest, "dano moral", 2, "results_normal_page_02.json")
     _capture(session, dest, "mandado de seguranca", 1, "single_page.json")
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
+    # Página 501 de uma busca com 72 páginas: além do total, dentro do teto de 10.000.
+    _capture(session, dest, "usucapião tabular", 501, "alem_do_total.json")
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()

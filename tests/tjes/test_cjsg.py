@@ -1,40 +1,40 @@
-"""Integration tests for the TJES scraper."""
+"""Integration tests for the TJES scraper.
 
+Os testes comuns do ``cjsg`` e as buscas que eles só leem, uma vez por
+classe, vêm de ``tests/_cjsg_integracao.py``. No cjpg, a página 1 de
+``"direito"`` pelo ``cjpg`` é feita uma vez por módulo, na fixture. Cada teste
+com filtro, ``paginas`` ou download próprio faz a sua.
+"""
 import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.courts.tjes.client import TJESScraper
+from tests._cjsg_integracao import CJSGComum
+
+
+@pytest.fixture(scope="module")
+def scraper_cjpg() -> TJESScraper:
+    """Raspador do cjpg; o cjsg usa o ``scraper`` da classe ``CJSGComum``."""
+    return jus.scraper("tjes")
+
+
+@pytest.fixture(scope="module")
+def cjpg_pagina_1(scraper_cjpg: TJESScraper) -> pd.DataFrame:
+    """Primeira página de ``"direito"`` pelo ``cjpg``."""
+    return scraper_cjpg.cjpg("direito", paginas=1)
 
 
 @pytest.mark.integration
-class TestCJSGTJES:
+class TestCJSGTJES(CJSGComum):
     """Tests for TJES cjsg."""
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
-        self.scraper = jus.scraper("tjes")
+    raspador = TJESScraper
+    colunas_minimas = ("processo", "ementa", "relator", "orgao_julgador")
 
-    def test_busca_simples(self):
-        """Simple search returns results."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
-
-    def test_colunas_esperadas(self):
-        """Result contains expected minimum columns."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        colunas_minimas = {"processo", "ementa", "relator", "orgao_julgador"}
-        assert colunas_minimas.issubset(set(df.columns))
-
-    def test_paginacao(self):
-        """Pagination brings results from multiple pages."""
-        df = self.scraper.cjsg("dano moral", paginas=range(1, 3))
-        df_p1 = self.scraper.cjsg("dano moral", paginas=1)
-        assert len(df) > len(df_p1)
-
-    def test_filtro_data(self):
+    def test_filtro_data(self, scraper: TJESScraper):
         """Date filter works."""
-        df = self.scraper.cjsg(
+        df = scraper.cjsg(
             "direito",
             data_julgamento_inicio="2024-01-01",
             data_julgamento_fim="2024-06-30",
@@ -43,9 +43,9 @@ class TestCJSGTJES:
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
 
-    def test_filtro_relator(self):
+    def test_filtro_relator(self, scraper: TJESScraper):
         """Relator filter works."""
-        df = self.scraper.cjsg(
+        df = scraper.cjsg(
             "direito",
             relator="HELIMAR PINTO",
             paginas=1,
@@ -53,54 +53,36 @@ class TestCJSGTJES:
         assert len(df) > 0
         assert all(df["relator"] == "HELIMAR PINTO")
 
-    def test_download_e_parse(self):
-        """Download + parse produces same result as cjsg."""
-        brutos = self.scraper.cjsg_download("direito", paginas=1)
-        df = self.scraper.cjsg_parse(brutos)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
-
-    def test_paginas_int(self):
-        """paginas=2 is equivalent to range(1, 3)."""
-        df_int = self.scraper.cjsg("direito", paginas=2)
-        df_range = self.scraper.cjsg("direito", paginas=range(1, 3))
-        assert len(df_int) == len(df_range)
-
-    def test_core_pje2g_mono(self):
+    def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""
-        df = self.scraper.cjsg("direito", core="pje2g_mono", paginas=1)
+        df = scraper.cjsg("direito", core="pje2g_mono", paginas=1)
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
 
-    def test_cjsg_rejects_pje1g(self):
+    def test_cjsg_rejects_pje1g(self, scraper: TJESScraper):
         """cjsg raises ValueError when core='pje1g' (use cjpg instead)."""
         with pytest.raises(ValueError, match="cjpg"):
-            self.scraper.cjsg("direito", core="pje1g", paginas=1)
+            # Core de 1º grau de propósito.
+            scraper.cjsg("direito", core="pje1g", paginas=1)  # type: ignore[arg-type]
 
 
 @pytest.mark.integration
 class TestCJPGTJES:
     """Tests for TJES cjpg (first instance)."""
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
-        self.scraper = jus.scraper("tjes")
-
-    def test_busca_simples(self):
+    def test_busca_simples(self, cjpg_pagina_1):
         """Simple cjpg search returns results."""
-        df = self.scraper.cjpg("direito", paginas=1)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
+        assert isinstance(cjpg_pagina_1, pd.DataFrame)
+        assert len(cjpg_pagina_1) > 0
 
-    def test_colunas_esperadas(self):
+    def test_colunas_esperadas(self, cjpg_pagina_1):
         """cjpg result contains expected minimum columns."""
-        df = self.scraper.cjpg("direito", paginas=1)
         colunas_minimas = {"processo", "ementa", "relator"}
-        assert colunas_minimas.issubset(set(df.columns))
+        assert colunas_minimas.issubset(set(cjpg_pagina_1.columns))
 
-    def test_download_e_parse(self):
+    def test_download_e_parse(self, scraper_cjpg: TJESScraper):
         """cjpg_download + cjpg_parse works."""
-        brutos = self.scraper.cjpg_download("direito", paginas=1)
-        df = self.scraper.cjpg_parse(brutos)
+        brutos = scraper_cjpg.cjpg_download("direito", paginas=1)
+        df = scraper_cjpg.cjpg_parse(brutos)
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0

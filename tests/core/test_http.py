@@ -15,7 +15,9 @@ import pytest
 import requests
 import responses
 
+import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.failures import motivo_falha
 from juscraper.core.http import DEFAULT_POLICY, RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 
 URL = "https://example.test/api"
@@ -181,6 +183,23 @@ def test_request_with_retry_max_retries_param(probe, mocker):
         probe._request_with_retry("GET", URL, max_retries=2)
 
     assert exc.value.attempts == 2
+
+
+@pytest.mark.parametrize("sigla", sorted(jus._SCRAPERS))
+def test_construtor_recusa_argumento_desconhecido(sigla):
+    # Antes, o ``HTTPScraper`` guardava o nome errado em ``self.args``, sem efeito e sem aviso.
+    with pytest.raises(TypeError, match="'sleep_tim'"):
+        jus.scraper(sigla, sleep_tim=0)
+
+
+def test_recusa_lista_os_argumentos_e_aponta_politica_quando_ha_perfis():
+    with pytest.raises(TypeError, match=r"^_Probe\(\) não aceita o\(s\) argumento\(s\) 'max_retries', 'proxy'\.$"):
+        _Probe(max_retries=0, proxy="http://localhost")
+    # ``max_retries`` é campo de perfil: no raspador com perfis, a mensagem diz onde ajustá-lo.
+    with pytest.raises(TypeError, match=r"'max_retries'.*politica="):
+        jus.scraper("stf", max_retries=0)
+    with pytest.raises(TypeError, match=r"'proxy'\.$"):
+        jus.scraper("stf", proxy="http://localhost")
 
 
 def test_init_sets_user_agent_and_session():
@@ -500,7 +519,7 @@ def test_request_policy_aceita_escalares_do_numpy():
     politica = RequestPolicy(max_retries=np.int64(5), base_backoff=np.float64(2.5))
     assert (politica.max_retries, politica.base_backoff) == (5, 2.5)
     with pytest.raises(ValueError, match="max_retries deve ser"):
-        RequestPolicy(max_retries=np.True_)
+        RequestPolicy(max_retries=np.True_)  # type: ignore[arg-type]  # entrada inválida de propósito
 
 
 @pytest.mark.parametrize(
@@ -735,6 +754,44 @@ def test_queda_no_meio_do_corpo_real_e_retentada(mocker):
     assert len(enviados) == 2
 
 
+def test_corpo_comprimido_corrompido_nao_e_retentado(mocker):
+    """Gzip que não descomprime levanta ``ContentDecodingError`` dentro de ``session.request``.
+
+    Não é queda de conexão: a queda no meio de um corpo gzip sai
+    ``ChunkedEncodingError`` (ver acima), e o corpo corrompido viria igual de
+    novo. Sem retry mesmo com ``retry_on_connection_error``; a falha por linha
+    o classifica como ``resposta_inesperada``.
+    """
+    class _P(HTTPScraper):
+        perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
+            "p": RequestPolicy(timeout=5, retry_on_connection_error=True),
+        }
+
+    sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
+    srv = socket.create_server(("127.0.0.1", 0))
+    corpo = b"\x1f\x8b\x08\x00" + b"\xff" * 30
+    pedidos: list[bytes] = []
+
+    def atender() -> None:
+        with srv:
+            conn, _ = srv.accept()
+            with conn:
+                pedidos.append(conn.recv(65536))
+                conn.sendall(
+                    b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n"
+                    b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(corpo) + corpo
+                )
+
+    threading.Thread(target=atender, daemon=True).start()
+
+    with pytest.raises(requests.exceptions.ContentDecodingError) as erro:
+        _P()._request_with_retry("GET", f"http://127.0.0.1:{srv.getsockname()[1]}/", perfil="p")
+
+    assert motivo_falha(erro.value) == "resposta_inesperada"
+    assert len(pedidos) == 1
+    sleep_spy.assert_not_called()
+
+
 def test_network_retry_exhausted_reraises_original(probe_perfis, mocker):
     """Esgotado, relança o próprio timeout (motivo ``timeout``), não ``RetryExhaustedError``."""
     request = mocker.patch.object(probe_perfis.session, "request", side_effect=requests.ReadTimeout())
@@ -864,3 +921,13 @@ def test_expect_json_da_chamada_vence_o_perfil():
 
     assert resp.text == "<html></html>"
     assert DEFAULT_POLICY.expect_json is False
+
+
+@responses.activate
+def test_http_400_levanta_http_error_sem_nova_tentativa(probe):
+    """400 é o primeiro status de erro: não volta como resposta nem é retentado."""
+    responses.add(responses.GET, URL, status=400)
+
+    with pytest.raises(requests.HTTPError):
+        probe._request_with_retry("GET", URL)
+    assert len(responses.calls) == 1

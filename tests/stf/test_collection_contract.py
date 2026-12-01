@@ -18,7 +18,7 @@ from tests.stf._collection_helpers import Source, make_rows
 
 @pytest.fixture
 def stf():
-    return jus.scraper("stf", waf_token="secret-test-token", sleep_time=0, max_retries=0)
+    return jus.scraper("stf", waf_token="secret-test-token", sleep_time=0)
 
 
 def manifest(directory):
@@ -117,7 +117,7 @@ def test_resume_does_not_union_abandoned_attempt(stf, tmp_path):
         {"tamanho_pagina": 1},
         {"paginas": [1]},
         {"classe": "Rcl"},
-        {"inteiro_teor": True},
+        {"buscar_em": "inteiro_teor"},
         {"data_julgamento_fim": "2020-01-01"},
     ],
 )
@@ -142,6 +142,7 @@ def test_checkpoint_from_score_order_contract_is_rejected_before_http(stf, tmp_p
     with pytest.raises(ValueError, match="incompatível"):
         stf.listar_decisoes(checkpoint_dir=tmp_path, resume=True)
     assert not source.payloads
+
 
 @responses.activate
 def test_identity_preserves_query_and_normalizes_filters(stf, tmp_path):
@@ -333,7 +334,7 @@ def test_document_identity_is_required_and_unique(stf, kind):
     [{"value": 2, "relation": "gte"}, {"value": True, "relation": "eq"}, {"value": -1, "relation": "eq"}, 2, {}],
 )
 def test_inexact_total_rejected(total):
-    response = json.loads(load_sample("stf", "collection/response.json"))
+    response = json.loads(load_sample("stf", "collection/limites.json"))
     response["result"]["hits"]["total"] = total
     with pytest.raises(ValueError):
         exact_total(response)
@@ -395,7 +396,7 @@ def test_checkpoint_schema_is_forbid_and_accepts_path(tmp_path):
     inp = InputListarDecisoesSTF(pesquisa="*", checkpoint_dir=tmp_path, resume=True)
     assert inp.checkpoint_dir == tmp_path
     with pytest.raises(ValidationError):
-        InputListarDecisoesSTF(pesquisa="*", checkpoint=tmp_path)
+        InputListarDecisoesSTF.model_validate({"pesquisa": "*", "checkpoint": tmp_path})
 
 
 def test_bounds_payload_applies_post_filter_and_exact_format():

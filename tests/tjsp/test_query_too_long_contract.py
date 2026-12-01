@@ -11,13 +11,13 @@ contrato vale igual nos tres caminhos de execucao:
   usuario recebia um DataFrame vazio com ``UserWarning``;
 * ``count_only=True``, que desvia para o probe de contagem.
 
-Vale tambem para os aliases deprecados ``query``/``termo``. O HTTP fica
+Os aliases ``query``/``termo`` sairam na 0.7.0 (ver
+``test_query_validation.py``). O HTTP fica
 mockado com ``responses``: no caso invalido, nenhuma requisicao pode sair;
 no limite (120), a busca precisa chegar ao backend com o termo inteiro.
 """
 import re
 import warnings
-from contextlib import nullcontext
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
@@ -26,7 +26,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
-from tests._helpers import load_sample_bytes
+from tests._helpers import corpo_enviado, load_sample_bytes, url_enviada
 
 BASE = "https://esaj.tjsp.jus.br"
 
@@ -36,33 +36,23 @@ JANELAS = {
 }
 
 
-def _chamar(scraper, endpoint: str, forma: str, termo_busca: str, janela: str, count_only: bool):
-    """Chama ``cjsg``/``cjpg`` passando a busca pelo nome canonico ou por alias."""
+def _chamar(scraper, endpoint: str, termo_busca: str, janela: str, count_only: bool):
+    """Chama ``cjsg``/``cjpg`` com ``pesquisa`` e a janela pedida."""
     kwargs: dict[str, str | bool] = dict(JANELAS[janela])
     if count_only:
         kwargs["count_only"] = True
-    kwargs[forma] = termo_busca
-    return getattr(scraper, endpoint)(**kwargs)
-
-
-def _aviso_de_alias(forma: str):
-    if forma == "pesquisa":
-        return nullcontext()
-    return pytest.warns(DeprecationWarning, match=f"'{forma}' está deprecado")
+    return getattr(scraper, endpoint)(pesquisa=termo_busca, **kwargs)
 
 
 @pytest.mark.parametrize("count_only", [False, True], ids=["busca", "count_only"])
-@pytest.mark.parametrize("forma", ["pesquisa", "query", "termo"])
 @pytest.mark.parametrize("janela", ["curta", "longa"])
 @pytest.mark.parametrize("endpoint", ["cjsg", "cjpg"])
-def test_pesquisa_acima_do_limite_levanta_sem_requisicao(tmp_path, endpoint, janela, forma, count_only):
+def test_pesquisa_acima_do_limite_levanta_sem_requisicao(tmp_path, endpoint, janela, count_only):
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with responses.RequestsMock(assert_all_requests_are_fired=False) as mock_http:
-        with _aviso_de_alias(forma), pytest.raises(
-            QueryTooLongError, match=rf"do {endpoint.upper()} do TJSP.*recebido: 121 caracteres"
-        ):
-            _chamar(scraper, endpoint, forma, "a" * 121, janela, count_only)
+        with pytest.raises(QueryTooLongError, match=rf"do {endpoint.upper()} do TJSP.*recebido: 121 caracteres"):
+            _chamar(scraper, endpoint, "a" * 121, janela, count_only)
         assert len(mock_http.calls) == 0
 
 
@@ -96,19 +86,19 @@ def _termos_enviados(mock_http: responses.RequestsMock) -> list[str]:
     enviados = []
     for chamada in mock_http.calls:
         requisicao = chamada.request
+        url = url_enviada(requisicao)
         if requisicao.method == "POST":
-            corpo = parse_qs(requisicao.body if isinstance(requisicao.body, str) else requisicao.body.decode())
+            corpo = parse_qs(corpo_enviado(requisicao))
             enviados.extend(corpo.get("dados.buscaInteiroTeor", []))
-        elif "/cjpg/pesquisar.do" in requisicao.url:
-            enviados.extend(parse_qs(urlparse(requisicao.url).query).get("dadosConsulta.pesquisaLivre", []))
+        elif "/cjpg/pesquisar.do" in url:
+            enviados.extend(parse_qs(urlparse(url).query).get("dadosConsulta.pesquisaLivre", []))
     return enviados
 
 
 @pytest.mark.parametrize("count_only", [False, True], ids=["busca", "count_only"])
-@pytest.mark.parametrize("forma", ["pesquisa", "query"])
 @pytest.mark.parametrize("janela", ["curta", "longa"])
 @pytest.mark.parametrize("endpoint", ["cjsg", "cjpg"])
-def test_pesquisa_no_limite_chega_ao_backend(tmp_path, mocker, endpoint, janela, forma, count_only):
+def test_pesquisa_no_limite_chega_ao_backend(tmp_path, mocker, endpoint, janela, count_only):
     mocker.patch("time.sleep")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     termo_busca = "a" * 120
@@ -116,12 +106,12 @@ def test_pesquisa_no_limite_chega_ao_backend(tmp_path, mocker, endpoint, janela,
 
     with responses.RequestsMock(assert_all_requests_are_fired=False) as mock_http:
         _registrar_backend_sem_resultados(mock_http)
-        with _aviso_de_alias(forma), warnings.catch_warnings():
+        with warnings.catch_warnings():
             # Uma janela que falhasse viraria ``UserWarning`` e resultado
             # vazio; como erro, a falha aparece no teste em vez de se
             # esconder atras do DataFrame vazio.
             warnings.filterwarnings("error", message="auto_chunk")
-            resultado = _chamar(scraper, endpoint, forma, termo_busca, janela, count_only)
+            resultado = _chamar(scraper, endpoint, termo_busca, janela, count_only)
 
         assert _termos_enviados(mock_http) == [termo_busca] * n_janelas
 

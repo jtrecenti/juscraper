@@ -8,15 +8,11 @@ from pathlib import Path
 
 import pytest
 
+from tests._tooling import git_saida as git
+
 RAIZ = Path(__file__).resolve().parents[2]
-CODIGO_ANTIGO = '"""Módulo de exemplo."""\n\ndef obter_numero():\n    """Retorna o número."""\n    return 1\n'
+CODIGO_ANTIGO = '"""Módulo de exemplo."""\n\n\ndef obter_numero():\n    """Retorna o número."""\n    return 1\n'
 CODIGO_CORRIGIDO = CODIGO_ANTIGO.replace("obter_numero():", "obter_numero() -> int:")
-
-
-def git(raiz, *argumentos):
-    return subprocess.run(
-        ["git", *argumentos], cwd=raiz, check=True, capture_output=True, text=True,
-    ).stdout.strip()
 
 
 def gravar_excecoes(raiz, excecoes):
@@ -91,7 +87,7 @@ def test_arquivo_excluido_exige_retirar_dispensa(repositorio):
 
 def test_nova_ocorrencia_da_regra_dispensada_no_mesmo_arquivo_passa(repositorio):
     caminho = repositorio / "src/antigo.py"
-    caminho.write_text(CODIGO_ANTIGO + '\ndef outro_numero():\n    """Retorna outro número."""\n    return 2\n')
+    caminho.write_text(CODIGO_ANTIGO + '\n\ndef outro_numero():\n    """Retorna outro número."""\n    return 2\n')
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
@@ -100,7 +96,7 @@ def test_arquivo_novo_nao_herda_dispensa(repositorio):
     (repositorio / "src/novo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "src/novo.py:3: ANN201" in resultado.stderr
+    assert "src/novo.py:4: ANN201" in resultado.stderr
     assert executar_ruff(repositorio, "src", "tests").returncode == 1
 
 
@@ -240,9 +236,11 @@ def gravar_modulo_novo(raiz, linha):
 
 @pytest.mark.parametrize(("linha", "codigo"), [
     ("VALOR = 1  # noqa: BLE001", "RUF100"),
-    # FBT e ERA começam como os códigos do flake8 (F e E) que o RUF100 preserva.
     ("VALOR = 1  # noqa: FBT003", "RUF100"),
     ("VALOR = 1  # noqa: ERA001", "RUF100"),
+    # pycodestyle e pyflakes são do Ruff: o `# noqa` deles também é conferido.
+    ('VALOR = f"{1:02d}"  # noqa: E231', "RUF100"),
+    ("VALOR = 1  # noqa: F401", "RUF100"),
     ('print("problema")  # noqa', "PGH004"),
 ])
 def test_noqa_obsoleto_ou_sem_codigo_falha(repositorio, linha, codigo):
@@ -254,10 +252,9 @@ def test_noqa_obsoleto_ou_sem_codigo_falha(repositorio, linha, codigo):
 
 @pytest.mark.parametrize("linha", [
     'print("diagnóstico")  # noqa: T201 - saída de diagnóstico',
-    # O flake8 roda no pre-commit; o Ruff não seleciona os códigos dele e não deve tratá-los como obsoletos.
-    'VALOR = f"{1:02d}"  # noqa: E231',
+    "import os  # noqa: F401 - reexporta o módulo",
 ])
-def test_noqa_com_codigo_usado_ou_do_flake8_passa(repositorio, linha):
+def test_noqa_com_codigo_usado_passa(repositorio, linha):
     gravar_modulo_novo(repositorio, linha)
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr

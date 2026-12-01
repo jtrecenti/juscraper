@@ -18,6 +18,9 @@ dela; cada scraper documenta que sinal é esse.
 ``bloqueio_anti_bot`` é o desafio ou bloqueio de um bot manager (Akamai,
 CloudFront, AWS WAF, F5) que derrubou a requisição da linha.
 ``captcha_esgotado`` é o captcha que o portal recusou em todas as tentativas.
+``limite_de_requisicoes`` é a recusa por excesso de requisições que não vem em
+status HTTP retentável.
+``erro_de_gravacao`` é o arquivo que chegou mas não pôde ser gravado em disco.
 """
 from __future__ import annotations
 
@@ -34,6 +37,7 @@ from juscraper.core.exceptions import (
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
     InvalidJSONResponseError,
+    PaginaInesperadaError,
     RetryExhaustedError,
 )
 
@@ -60,6 +64,8 @@ MOTIVO_NAO_PDF = "nao_pdf"
 MOTIVO_RESPOSTA_INESPERADA = "resposta_inesperada"
 """Página HTML fora do formato conhecido, no lugar da que o fluxo espera.
 
+É o motivo de :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
+
 Também é o motivo de erro do item sem motivo próprio no vocabulário, por
 :func:`motivo_falha_ou_inesperada`, para que a linha siga no lote em vez de
 derrubá-lo.
@@ -85,6 +91,24 @@ sistematicamente: o scraper pode encerrar o lote, e as linhas seguintes saem
 com este motivo sem nova consulta.
 """
 
+MOTIVO_LIMITE_DE_REQUISICOES = "limite_de_requisicoes"
+"""O serviço recusou o pedido por excesso de requisições, em resposta que não é status retentável.
+
+Usado pelo inteiro teor do TSE, que recusa em HTTP 200 com texto. Basta
+esperar e pedir de novo só as linhas que falharam.
+"""
+
+MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
+"""O arquivo foi baixado, mas gravá-lo falhou (disco cheio, pasta sem permissão).
+
+É o :class:`~juscraper.core.download.ErroDeGravacaoError` nos downloads em
+lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
+arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
+com este motivo, sem pedido. O download ``cpopg`` e ``cposg`` do TJSP usa o
+mesmo motivo, mas segue o lote (``CONTRIBUTING.md`` > **Limites conhecidos do
+download cpopg e cposg**).
+"""
+
 MOTIVOS_FALHA: tuple[str, ...] = (
     "http_<status>",
     "retry_esgotado_<status>",
@@ -98,6 +122,8 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_CAPTCHA_ESGOTADO,
+    MOTIVO_LIMITE_DE_REQUISICOES,
+    MOTIVO_ERRO_DE_GRAVACAO,
 )
 """Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP."""
 
@@ -107,6 +133,7 @@ EXCECOES_DE_FALHA_POR_LINHA: tuple[type[BaseException], ...] = (
     requests.HTTPError,
     requests.ConnectionError,
     requests.exceptions.ChunkedEncodingError,
+    requests.exceptions.ContentDecodingError,
     requests.Timeout,
     BotChallengeBlockedError,
 )
@@ -121,15 +148,18 @@ de virar linha: ver :func:`e_token_invalido`. ``BotChallengeBlockedError``
 vira linha: ver :data:`MOTIVO_BLOQUEIO_ANTI_BOT`.
 """
 
-FALHAS_DE_TRANSPORTE: tuple[type[Exception], ...] = (requests.RequestException, RetryExhaustedError)
+FALHAS_DE_TRANSPORTE: tuple[type[Exception], ...] = (
+    requests.RequestException, RetryExhaustedError, InvalidJSONResponseError,
+)
 """Toda falha de transporte de ``HTTPScraper._request_with_retry``, com ou sem motivo no vocabulário.
 
 Mais larga que :data:`EXCECOES_DE_FALHA_POR_LINHA` no transporte: inclui ``TooManyRedirects``,
 ``InvalidURL``, ``requests.JSONDecodeError`` e os demais ``RequestException``, mas
 não ``BotChallengeBlockedError``, que não é falha de transporte. Serve a
 quem converte a falha de um item em resultado parcial mesmo quando
-:func:`motivo_falha` não tem motivo para ela. ``RetryExhaustedError`` entra à
-parte porque não herda de ``RequestException``.
+:func:`motivo_falha` não tem motivo para ela. ``RetryExhaustedError`` e
+``InvalidJSONResponseError`` (o 200 sem JSON de ``expect_json``) entram à parte
+porque não herdam de ``RequestException``.
 """
 
 STATUS_TOKEN_INVALIDO = 401
@@ -151,6 +181,20 @@ dois. A linha traz o motivo em :data:`COLUNA_MOTIVO_FALHA`.
 
 EXEMPLOS_NO_AVISO = 3
 """Quantas falhas o aviso agregado e a nota do 401 citam; as demais entram só na contagem."""
+
+
+_MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
+    ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
+    # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
+    ((requests.ConnectionError, requests.exceptions.ChunkedEncodingError), "conexao"),
+    ((requests.Timeout,), "timeout"),
+    ((BotChallengeBlockedError,), MOTIVO_BLOQUEIO_ANTI_BOT),
+    # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
+    # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
+    ((requests.exceptions.ContentDecodingError,), MOTIVO_RESPOSTA_INESPERADA),
+    ((PaginaInesperadaError,), MOTIVO_RESPOSTA_INESPERADA),
+)
+"""Motivo das exceções sem status, na ordem em que :func:`motivo_falha` testa."""
 
 
 def motivo_falha(exc: BaseException) -> str:
@@ -176,19 +220,13 @@ def motivo_falha(exc: BaseException) -> str:
         if exc.status_code is None:
             raise TypeError("RetryExhaustedError sem status não tem motivo de falha.") from exc
         return f"retry_esgotado_{exc.status_code}"
-    if isinstance(exc, (InvalidJSONResponseError, requests.JSONDecodeError)):
-        return "json_invalido"
     if isinstance(exc, requests.HTTPError):
         if exc.response is None:
             raise TypeError("HTTPError sem resposta não tem motivo de falha.") from exc
         return f"http_{exc.response.status_code}"
-    # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
-    if isinstance(exc, (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)):
-        return "conexao"
-    if isinstance(exc, requests.Timeout):
-        return "timeout"
-    if isinstance(exc, BotChallengeBlockedError):
-        return MOTIVO_BLOQUEIO_ANTI_BOT
+    for tipos, motivo in _MOTIVO_POR_TIPO:
+        if isinstance(exc, tipos):
+            return motivo
     raise TypeError(f"Exceção sem motivo de falha no vocabulário: {type(exc).__name__}.") from exc
 
 

@@ -1,9 +1,10 @@
 """Pydantic schemas for TJSC scraper endpoints."""
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from ...schemas import (
+    BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
@@ -21,18 +22,15 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
     (``download → parse``).
 
-    Endpoint HTML (eproc). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. Datas de julgamento e publicacao
-    aceitam os aliases ``data_inicio``/``data_fim`` via
-    :func:`juscraper.utils.params.normalize_datas`. Filtros de data
-    herdados dos mixins. Backend espera ``DD/MM/YYYY``: em ``YYYY-MM-DD``
+    Endpoint HTML (eproc). Filtros de data herdados dos mixins. Backend
+    espera ``DD/MM/YYYY``: em ``YYYY-MM-DD``
     a busca volta vazia (#495).
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
-    campo: Literal["E", "I"] = "E"
+    # O portal recebe "E" (ementa) ou "I" (inteiro teor) em ``rdoCampo``.
+    buscar_em: BuscarEm = "ementa"
     processo: str | None = None
 
 

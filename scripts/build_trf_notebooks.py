@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import cast
 
 import nbformat
 from nbconvert.preprocessors import ExecutePreprocessor
@@ -23,17 +24,17 @@ DOCS_NB = REPO_ROOT / "docs" / "notebooks"
 
 def md(source: str) -> nbformat.NotebookNode:
     """Build a markdown notebook cell from ``source``."""
-    return nbformat.v4.new_markdown_cell(source.strip("\n"))
+    return cast("nbformat.NotebookNode", nbformat.v4.new_markdown_cell(source.strip("\n")))
 
 
 def code(source: str) -> nbformat.NotebookNode:
     """Build a code notebook cell from ``source``."""
-    return nbformat.v4.new_code_cell(source.strip("\n"))
+    return cast("nbformat.NotebookNode", nbformat.v4.new_code_cell(source.strip("\n")))
 
 
 def make_trf3() -> nbformat.NotebookNode:
     """Build the TRF3 cpopg/cposg/cjsg notebook in-memory."""
-    nb = nbformat.v4.new_notebook()
+    nb: nbformat.NotebookNode = nbformat.v4.new_notebook()
     nb.cells = [
         md(
             """
@@ -291,7 +292,7 @@ df_filtrado[["processo", "relator", "relator_acordao", "data_publicacao"]]
 
 def make_trf5() -> nbformat.NotebookNode:
     """Build the TRF5 cpopg notebook in-memory."""
-    nb = nbformat.v4.new_notebook()
+    nb: nbformat.NotebookNode = nbformat.v4.new_notebook()
     nb.cells = [
         md(
             """

@@ -1,4 +1,6 @@
 """Testes para utilitários de número CNJ."""
+from typing import Any
+
 import pytest
 
 from juscraper.utils.cnj import CNJ_FORMATADO_RE, clean_cnj, format_cnj, split_cnj
@@ -57,6 +59,11 @@ class TestFormatCnj:
 
     def test_format_idempotent(self):
         assert format_cnj("0003325-88.2014.8.01.0001") == "0003325-88.2014.8.01.0001"
+
+    def test_lenient_returns_non_string_input(self):
+        # Valor numérico vindo de JSON volta como veio, como o None e o texto inválido; a assinatura não o prevê.
+        numero: Any = 33258820148010001
+        assert format_cnj(numero, strict=False) is numero
 
     def test_strict_default_raises_on_invalid(self):
         with pytest.raises(ValueError, match="20 dígitos"):

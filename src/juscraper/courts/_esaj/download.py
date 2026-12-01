@@ -2,10 +2,8 @@
 
 Absorbs the near-identical ``cjsg_download.py`` modules from the five eSAJ
 puros (TJAC/TJAL/TJAM/TJCE/TJMS) plus TJSP's ``cjsg_download.py``. TJSP
-sends a slightly different form body (handled via ``body_builder``), a
-Chrome-flavoured User-Agent (``chrome_ua``), and extracts a
-``conversationId`` from the first page that is propagated to subsequent
-pages.
+sends a slightly different form body (handled via ``body_builder``) and a
+Chrome-flavoured User-Agent (``chrome_ua``).
 
 Todas as chamadas HTTP — POST inicial (``resultadoCompleta.do``), GET da
 primeira página (``trocaDePagina.do?pagina=1``, usado também para
@@ -25,6 +23,7 @@ abaixo no nível de módulo.
 from __future__ import annotations
 
 import logging
+import tempfile
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -34,7 +33,8 @@ from typing import TYPE_CHECKING
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
-from ...utils.pagination import paginas_no_intervalo
+from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
+from .parse import _raise_page_error, cjsg_chaves, cjsg_n_itens
 
 if TYPE_CHECKING:
     from ...core.http import HTTPScraper
@@ -61,18 +61,6 @@ _CHROME_HEADERS = {
         "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
     ),
 }
-
-
-def _extract_conversation_id(html: str) -> str:
-    """Extract ``<input name="conversationId" value="...">`` if present."""
-    try:
-        soup = BeautifulSoup(html, "html.parser")
-        elem = soup.find("input", {"name": "conversationId"})
-        if elem is not None:
-            return str(elem.get("value", "") or "")
-    except (ValueError, AttributeError):
-        pass
-    return ""
 
 
 def fetch_cjsg_first_page(
@@ -116,15 +104,15 @@ def fetch_cjsg_first_page(
 
     # Body do POST descartado: a resposta é só o "ack" do form submit; o HTML
     # com os resultados vem do GET subsequente em ``trocaDePagina.do?pagina=1``.
-    scraper._request_with_retry(
-        "POST", link_cjsg, data=body, timeout=30, allow_redirects=True,
+    scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+        "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True,
     )
 
     time.sleep(sleep_time)
-    first_resp = scraper._request_with_retry(
+    first_resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
         "GET",
         first_page_url,
-        timeout=30,
+        perfil="cjsg",
         headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
     )
     first_resp.encoding = "latin1"
@@ -138,11 +126,10 @@ def download_cjsg_pages(
     download_path: str,
     body: dict,
     tipo_decisao: str,
-    paginas: "list | range | None" | None,
+    paginas: Paginas | None,
     get_n_pags_callback: Callable[[str], int],
     sleep_time: float = 1.0,
     chrome_ua: bool = False,
-    extract_conversation_id: bool = False,
     progress_desc: str = "Baixando documentos",
 ) -> str:
     """Execute the eSAJ cjsg two-step flow and save raw HTML files.
@@ -153,7 +140,7 @@ def download_cjsg_pages(
             ``_request_with_retry`` usado nos GETs paginados (#203).
         base_url: ``https://esaj.<tribunal>.jus.br/`` (trailing slash).
         download_path: Base directory; actual files land under
-            ``<download_path>/cjsg/<YYYYMMDDHHMMSS>/cjsg_NNNNN.html``.
+            ``<download_path>/cjsg/<YYYYMMDDHHMMSS>_<sufixo>/cjsg_NNNNN.html``.
         body: Form body for ``POST cjsg/resultadoCompleta.do``. Must include
             ``tipoDecisaoSelecionados`` (``A`` or ``D``).
         tipo_decisao: ``"acordao"`` or ``"monocratica"``. Echoed in the
@@ -164,17 +151,23 @@ def download_cjsg_pages(
         sleep_time: Seconds between requests.
         chrome_ua: When ``True`` sends the Chrome UA (TJSP). Otherwise sends
             the polite juscraper UA (other 5 eSAJ puros).
-        extract_conversation_id: When ``True`` parses ``conversationId`` from
-            page 1 and appends it to subsequent GETs (TJSP).
         progress_desc: Label passed to tqdm.
 
     Returns:
         Path to the directory containing the downloaded files.
+
+    Raises:
+        PaginaInesperadaError: Quando uma página a gravar não é página de
+            resultados (formulário, sessão expirada), vem sem linhas dentro
+            do total ou repete os acórdãos de outra. Como a falha HTTP de uma
+            página, interrompe o download.
+        ValueError: Página seguinte com marcador de erro ou captcha.
     """
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    path = Path(download_path) / "cjsg" / timestamp
-    path.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
+    raiz = Path(download_path) / "cjsg"
+    raiz.mkdir(parents=True, exist_ok=True)
+    path = Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
 
     link_cjsg = f"{base_url}cjsg/resultadoCompleta.do"
 
@@ -190,38 +183,44 @@ def download_cjsg_pages(
 
     n_pags = get_n_pags_callback(first_html)
 
-    with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
-        fp.write(first_html)
-
     if n_pags == 0:
+        with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
+            fp.write(first_html)
         logger.info("Nenhum resultado encontrado para a busca.")
         return str(path)
 
-    conversation_id = _extract_conversation_id(first_html) if extract_conversation_id else ""
-
-    # A página 1 já veio no primeiro GET; as pedidas além do total vão para o log.
+    # A página 1 vem sempre no primeiro GET, porque dela sai o total, mas só
+    # é gravada se foi pedida: o parse lê todos os arquivos do diretório, e
+    # ``paginas=[2]`` traria as linhas dela junto. As pedidas além do total
+    # vão para o log.
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=scraper.tribunal_name)
+    if 1 in validas:
+        with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
+            fp.write(first_html)
     paginas_list = [p for p in validas if p != 1]
+    logger.info("Total de páginas: %s. Baixando: %s", n_pags, len(validas))
     if not paginas_list:
-        logger.info("Total de páginas: %s. Baixando apenas a primeira.", n_pags)
         return str(path)
 
-    logger.info("Total de páginas: %s. Baixando: %s", n_pags, len(paginas_list) + 1)
-
+    # Cada página gravada tem de ser de resultados, com linhas dentro do total
+    # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+    conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
+    if 1 in validas:
+        primeira = BeautifulSoup(first_html, "html.parser")
+        conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
     for pag in tqdm(paginas_list, desc=progress_desc, total=len(validas), initial=int(1 in validas)):
         time.sleep(sleep_time)
-        query: dict[str, object] = {"tipoDeDecisao": tipo_param, "pagina": pag}
-        if conversation_id:
-            query["conversationId"] = conversation_id
-
-        resp = scraper._request_with_retry(
+        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
             "GET",
             f"{base_url}cjsg/trocaDePagina.do",
-            params=query,
-            timeout=30,
+            params={"tipoDeDecisao": tipo_param, "pagina": pag},
+            perfil="cjsg",
             headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
         )
         resp.encoding = "latin1"
+        soup = BeautifulSoup(resp.text, "html.parser")
+        _raise_page_error(soup)
+        conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
         with (path / f"cjsg_{pag:05d}.html").open("w", encoding="latin1") as fp:
             fp.write(resp.text)
 

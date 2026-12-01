@@ -25,7 +25,7 @@ from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, do
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf1.client import API_URL_1G, TRF1Scraper
 from juscraper.courts.trf1.schemas import OutputCpopgTRF1
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes
+from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, urls_enviadas
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
 CNJ_PAGINADO = "10030632720234013304"
@@ -117,7 +117,7 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
         "binario": False,
     }
     OutputCpopgTRF1.model_validate(row.to_dict())
-    assert all(c.request.url.startswith(API_URL_1G + "/v1/processos") for c in responses.calls)
+    assert all(url.startswith(API_URL_1G + "/v1/processos") for url in urls_enviadas())
 
 
 @responses.activate
@@ -157,6 +157,7 @@ def test_cpopg_download_e_parse_igualam_o_cpopg() -> None:
     _registrar("normal")
     scraper = jus.scraper("trf1", sleep_time=0)
     brutos = scraper.cpopg_download(CNJ_NORMAL)
+    assert brutos[0] is not None
     assert set(brutos[0]) == {"busca", "dados", *RECURSOS_PAGINADOS}
 
     df = scraper.cpopg_parse(brutos, [CNJ_NORMAL])
@@ -175,12 +176,31 @@ def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
         scraper.cpopg_parse(htmls=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
 
 
+def test_cpopg_parse_recusa_kwarg_desconhecido_alias_com_canonico_e_entrada_ausente() -> None:
+    """Fora do alias ``htmls``, ``cpopg_parse`` não aceita outro nome nem fica sem ``brutos``/``id_cnj_list``."""
+    scraper = jus.scraper("trf1")
+    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cpopg_parse got unexpected keyword argument\(s\): 'outro'$"):
+        scraper.cpopg_parse([None], [CNJ_NORMAL], outro=1)
+    with pytest.raises(ValueError, match="'brutos' e 'htmls'"):
+        scraper.cpopg_parse([None], [CNJ_NORMAL], htmls=[None])
+    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
+        scraper.cpopg_parse([None])
+
+
+def test_max_renovacoes_falhas_seguidas_e_aceito_sem_efeito_com_aviso() -> None:
+    """O parâmetro do portal JSF (renovação da sessão) é ignorado com ``DeprecationWarning``, sem ``TypeError``."""
+    with pytest.warns(DeprecationWarning, match=r"max_renovacoes_falhas_seguidas não tem efeito .* sai na 0\.8\.0"):
+        scraper = jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
+    assert not hasattr(scraper, "max_renovacoes_falhas_seguidas")
+
+
 def test_cpopg_kwargs_desconhecidos_e_download_pecas_so_por_nome() -> None:
     """Kwarg desconhecido levanta ``TypeError``; ``download_pecas`` não é posicional."""
     scraper = jus.scraper("trf1")
     assert_unknown_kwarg_raises(scraper.cpopg, "filtro_inexistente", CNJ_NORMAL)
-    with pytest.raises(TypeError):
-        scraper.cpopg(CNJ_NORMAL, True)  # noqa: FBT003 (o teste confere que o posicional é recusado)
+    cpopg: Any = scraper.cpopg  # a chamada posicional, recusada, não passa no mypy
+    with pytest.raises(TypeError, match="positional argument"):
+        cpopg(CNJ_NORMAL, True)  # noqa: FBT003 - o teste confere que o booleano posicional é recusado
 
 
 def test_perfis_http_sem_retry_de_rede() -> None:
@@ -259,4 +279,4 @@ def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(t
     assert not list((tmp_path / CNJ_PAGINADO).glob("*.tmp"))
     assert normal["motivo_falha"] is None
     assert len(normal["pecas"]) == len(ids_normal)
-    assert not any(i in c.request.url for i in ids[2:] for c in responses.calls)
+    assert not any(i in url for i in ids[2:] for url in urls_enviadas())

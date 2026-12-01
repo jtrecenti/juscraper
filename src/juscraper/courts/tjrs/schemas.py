@@ -35,10 +35,7 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     """Accepted input for TJRS ``cjsg`` / ``cjsg_download``.
 
     Endpoint GSA (Google Search Appliance) com paginacao por offset.
-    ``pesquisa`` aceita os aliases deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
-    sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
+    Os kwargs que sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtros de data herdados dos mixins. O parametro ``session`` foi
     removido da API publica em #246; quem precisar customizar deve mutar
     ``scraper.session`` apos ``__init__`` (dependencia de runtime, nao da API).
@@ -107,6 +104,7 @@ class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     secao: str | None = None
     ano_julgamento: str | int | None = None
     nome_relator: str | None = None
+    nome_redator: str | None = None
     ind_segredo_justica: str | bool | None = None
     ementa_referencia: str | None = None
     tipo_documento: str | None = None

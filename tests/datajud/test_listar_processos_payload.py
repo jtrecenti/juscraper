@@ -119,6 +119,26 @@ class TestBuildPayloadFiltrosFlexiveis:
         assert should[0]["range"]["dataAjuizamento"] == {"lte": "2024-03-31"}
         assert should[1]["range"]["dataAjuizamento"] == {"lte": "20240331235959"}
 
+    def test_ano_ajuizamento_cobre_o_ano_inteiro_nos_dois_formatos(self):
+        """O ano vira o intervalo de 1/1 a 31/12, em ISO e compacto, e basta um dos dois casar."""
+        payload = build_listar_processos_payload(ano_ajuizamento=2023, tamanho_pagina=10)
+        assert payload["query"]["bool"]["must"] == [{
+            "bool": {
+                "should": [
+                    {"range": {"dataAjuizamento": {"gte": "2023-01-01", "lte": "2023-12-31"}}},
+                    {"range": {"dataAjuizamento": {"gte": "20230101000000", "lte": "20231231235959"}}},
+                ],
+                "minimum_should_match": 1,
+            }
+        }]
+
+    def test_mostrar_movs_pede_o_source_inteiro(self):
+        """Com movimentações, o ``_source`` vem inteiro; sem, o servidor exclui as duas chaves."""
+        com_movs = build_listar_processos_payload(mostrar_movs=True, tamanho_pagina=10)
+        sem_movs = build_listar_processos_payload(tamanho_pagina=10)
+        assert com_movs["_source"] is True
+        assert sem_movs["_source"] == {"excludes": ["movimentacoes", "movimentos"]}
+
     def test_movimentos_codigo(self):
         payload = build_listar_processos_payload(
             movimentos_codigo=[193, 442, 12164],

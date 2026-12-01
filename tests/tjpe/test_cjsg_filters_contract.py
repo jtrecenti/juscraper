@@ -18,9 +18,7 @@ em :func:`test_cjsg_unknown_kwarg_raises`.
 """
 from __future__ import annotations
 
-import warnings
 from datetime import date, datetime, timezone
-from urllib.parse import parse_qs
 
 import pandas as pd
 import pytest
@@ -28,7 +26,13 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, urlencoded_body_subset_matcher
+from tests._helpers import (
+    ALIASES_REMOVIDOS,
+    assert_unknown_kwarg_raises,
+    corpo_form_enviado,
+    load_sample,
+    urlencoded_body_subset_matcher,
+)
 from tests.tjpe.test_cjsg_contract import CONSULTA_URL
 
 FORM = "formPesquisaJurisprudencia"
@@ -121,13 +125,7 @@ def test_cjsg_tipo_decisao_monocraticas_marks_only_monocratica_checkbox(mocker):
     todos = f"{FORM}:tipoTodos"
 
     def assert_only_monocratica(request):
-        body = request.body or b""
-        if isinstance(body, bytes):
-            body = body.decode("utf-8")
-        parsed = {
-            k: v[0] if v else ""
-            for k, v in parse_qs(body, keep_blank_values=True).items()
-        }
+        parsed = corpo_form_enviado(request)
         if parsed.get(monocratica) != "on":
             return False, "tipoDecisaoMonocratica ausente"
         if acordao in parsed:
@@ -159,95 +157,6 @@ def test_cjsg_tipo_decisao_todos_marks_all_three_checkboxes(mocker):
     assert df.empty
 
 
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_query_alias_emits_deprecation_warning(mocker):
-    """O alias deprecado ``query`` e normalizado antes do form ser montado."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:inputBuscaSimples": "dano moral"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        df = jus.scraper("tjpe").cjsg(pesquisa=None, query="dano moral", paginas=1)
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_termo_alias_emits_deprecation_warning(mocker):
-    """O alias deprecado ``termo`` tambem e normalizado para ``pesquisa``."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:inputBuscaSimples": "dano moral"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="termo.*deprecado"):
-        df = jus.scraper("tjpe").cjsg(pesquisa=None, termo="dano moral", paginas=1)
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_classe_cnj_alias_emits_deprecation_warning(mocker):
-    """``classe_cnj`` e alias deprecado de ``classe`` (consumido por
-    :func:`resolve_deprecated_alias` no client antes do envio)."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:selectClasseCNJ": "100"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="classe_cnj.*deprecado"):
-        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, classe_cnj="100")
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_assunto_cnj_alias_emits_deprecation_warning(mocker):
-    """``assunto_cnj`` e alias deprecado de ``assunto``."""
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_no_results(
-        match=[urlencoded_body_subset_matcher({f"{FORM}:selectAssuntoCNJ": "200"})]
-    )
-
-    with pytest.warns(DeprecationWarning, match="assunto_cnj.*deprecado"):
-        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, assunto_cnj="200")
-
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_data_inicio_alias_maps_to_data_julgamento(mocker):
-    """``data_inicio`` / ``data_fim`` mapeiam para ``data_julgamento_inicio`` /
-    ``data_julgamento_fim`` via :func:`normalize_datas` e chegam ao form com o
-    mesmo formato passado pelo usuario (``DD/MM/AAAA``)."""
-    mocker.patch("time.sleep")
-    expected = {
-        f"{FORM}:j_id59InputDate": "01/01/2024",
-        f"{FORM}:periodoFimInputDate": "31/03/2024",
-    }
-    _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        df = jus.scraper("tjpe").cjsg(
-            "dano moral",
-            paginas=1,
-            data_inicio="01/01/2024",
-            data_fim="31/03/2024",
-        )
-
-    assert df.empty
-    msgs = [str(w.message) for w in caught if issubclass(w.category, DeprecationWarning)]
-    assert any("data_inicio" in m and "deprecado" in m for m in msgs)
-    assert any("data_fim" in m and "deprecado" in m for m in msgs)
-
-
 def test_cjsg_unknown_kwarg_raises():
     """Kwargs nao declarados em :class:`InputCJSGTJPE` levantam ``TypeError``
     com o nome do campo, em vez de serem silenciosamente descartados pelo
@@ -258,4 +167,16 @@ def test_cjsg_unknown_kwarg_raises():
         "kwarg_inventado",
         "dano moral",
         paginas=1,
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjpe"), metodo),
+        [*ALIASES_REMOVIDOS, "classe_cnj", "assunto_cnj"],
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJPEScraper.{metodo}()",
     )

@@ -91,16 +91,17 @@ def test_cjsg_single_page(mocker):
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJSG_PAGE1_FIELDS
     assert len(df) > 0
-    # The eproc link text is "<number>/TJSC", including legacy non-CNJ numbers
-    # such as "0000.20.13.007510-0/TJSC"; the suffix must not leak into ``processo``.
-    assert not df["processo"].str.endswith("/TJSC").any()
+    # The eproc link text is "<number>/TJSC" or "<number>/SC", including legacy
+    # non-CNJ numbers such as "0000.20.13.007510-0/TJSC"; the suffix must not
+    # leak into ``processo``.
+    assert not df["processo"].str.contains("/").any()
     hit_urls = {call.request.url for call in responses.calls}
     assert hit_urls == {SEARCH_URL}
 
 
 @responses.activate
 def test_cjsg_paginas_none_descobre_via_html(mocker):
-    r"""``paginas=None`` exercises ``_get_total_pages`` against the HTML.
+    r"""``paginas=None`` exercises ``_contagem`` against the HTML.
 
     The ``single_page`` sample contains "9 documentos encontrados", which
     the regex ``(\d+)\s*documentos?\s*encontrados?`` resolves to 1 page

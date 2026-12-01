@@ -9,9 +9,13 @@ import pytest
 from juscraper.core.exceptions import (
     BotChallengeBlockedError,
     InvalidJSONResponseError,
+    PaginaInesperadaError,
     RetryExhaustedError,
     WafChallengeError,
 )
+from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
+from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
+from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
 from juscraper.courts.trf6.download import DesafioF5Error
 
 URL = "https://example.test/consulta"
@@ -60,8 +64,16 @@ def test_desafio_f5_passa_a_propria_mensagem():
         DesafioF5Error(URL),
         InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         RetryExhaustedError(503, 3),
+        ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"),
+        AcordaoNaoEncontradoError("1000000-00.2024.8.26.0001", "sem acórdão"),
+        DocumentoNaoPdfError("123", "não é PDF"),
+        PastaInesperadaError("123", "sem parametros"),
+        TJAPApiError("falhou", detalhe="banco fora"),
+        TJAPSecurityCheckError("A verificação de segurança falhou"),
+        PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
     ],
-    ids=["padrao", "mensagem", "waf", "f5", "json", "retry"],
+    ids=["padrao", "mensagem", "waf", "f5", "json", "retry", "esaj-processo", "esaj-acordao",
+         "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
@@ -70,3 +82,64 @@ def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
     assert type(copia) is type(erro)
     assert copia.args == erro.args
     assert vars(copia) == vars(erro)
+    assert str(copia) == str(erro)
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"), TJAPApiError("falhou")],
+    ids=["esaj", "tjap"],
+)
+@pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
+def test_erro_com_init_proprio_preserva_causa(erro, copiar):
+    try:
+        raise erro from ValueError("causa original")
+    except type(erro) as capturado:
+        copia = copiar(capturado)
+
+    assert type(copia) is type(erro)
+    assert copia.args == erro.args
+    assert vars(copia) == vars(erro)
+    assert type(copia.__cause__) is ValueError
+    assert copia.__cause__.args == ("causa original",)
+
+
+def test_pagina_inesperada_e_capturada_como_os_erros_que_substitui():
+    """Quem capturava ``ValueError`` (contagem) ou ``RuntimeError`` (TRF3) continua capturando."""
+    erro = PaginaInesperadaError("x", tribunal="STM", etapa="contagem")
+    assert isinstance(erro, ValueError)
+    assert isinstance(erro, RuntimeError)
+    assert (erro.tribunal, erro.etapa, erro.pagina, erro.url) == ("STM", "contagem", None, None)
+
+
+def test_bloqueio_guarda_a_referencia_do_bot_manager():
+    erro = BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br/consulta", "18.6f2e")
+
+    assert erro.reference == "18.6f2e"
+    assert str(erro).endswith(" Reference: 18.6f2e.")
+
+
+def test_json_invalido_junta_o_inicio_do_corpo_a_mensagem():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 3, "text/html", "<html>erro</html>")
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 3 tentativa(s) "
+        "(status 200, content-type 'text/html'). Início do corpo: '<html>erro</html>'"
+    )
+
+
+def test_json_invalido_sem_corpo_fica_so_com_o_contexto():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 1)
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 1 tentativa(s) (status 200, content-type None)."
+    )
+
+
+def test_estado_antigo_so_com_o_dicionario_restaura_os_atributos():
+    """Pickle de antes da causa encadeada guardava só ``__dict__`` como estado."""
+    erro = RetryExhaustedError.__new__(RetryExhaustedError)
+    erro.__setstate__({"status_code": 503, "attempts": 4})
+
+    assert (erro.status_code, erro.attempts) == (503, 4)
+    assert erro.__cause__ is None

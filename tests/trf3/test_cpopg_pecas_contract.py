@@ -20,7 +20,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
 from juscraper.courts._pje_api.download import baixar_documento, documento_download_url
 from juscraper.courts.trf3.download import APLICACAO_1G, BASE_URL_1G, BASE_URL_2G
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, urls_enviadas
 from tests.trf3._api import (
     carregar,
     documentos_em_duas_paginas,
@@ -210,7 +210,7 @@ def test_download_pecas_pula_id_de_documento_fora_do_alfabeto(tmp_path, caplog, 
     assert _arquivos(tmp_path) == [destino / CNJ_PAGINADO / f"{valido['id']}.pdf"]
     assert [c.args[2] for c in espiao.call_args_list] == [valido["id"]]
     assert "id de documento inválido" in caplog.text
-    assert not any("/v1/documentos/" in c.request.url and valido["id"] not in c.request.url for c in responses.calls)
+    assert not any("/v1/documentos/" in url and valido["id"] not in url for url in urls_enviadas())
 
 
 @responses.activate
@@ -276,14 +276,15 @@ def test_download_pecas_erro_de_gravacao_encerra_as_pecas_do_processo(tmp_path, 
         {"id": outro["id"], "motivo_falha": "resposta_inesperada"},
     ]
     assert _arquivos(tmp_path) == []
-    assert not any(outro["id"] in c.request.url for c in responses.calls)
+    assert not any(outro["id"] in url for url in urls_enviadas())
 
 
 @responses.activate
 def test_download_pecas_documentos_fora_do_formato_nao_derruba_a_chamada(tmp_path, caplog) -> None:
     """``result`` de ``/documentos`` que não é lista deixa o processo sem peças e a chamada devolve o DataFrame.
 
-    O parser também recusa o envelope, então a linha sai ``resposta_inesperada``.
+    O download já recusa a página, que não traz a lista de itens, então a linha
+    sai ``resposta_inesperada`` sem chegar às peças.
     """
     (envelope,) = _documentos_com()
     envelope["result"] = 5
@@ -297,7 +298,7 @@ def test_download_pecas_documentos_fora_do_formato_nao_derruba_a_chamada(tmp_pat
     assert df.iloc[0]["pecas"] == []
     assert df.iloc[0]["pecas_falhas"] == []
     assert _arquivos(tmp_path) == []
-    assert "documentos fora do formato esperado" in caplog.text
+    assert "a resposta não é uma página de resultados" in caplog.text
 
 
 @responses.activate
@@ -306,6 +307,7 @@ def test_download_pecas_pula_item_que_nao_e_documento(tmp_path) -> None:
     valido = _doc_real()
     (envelope,) = _documentos_com(valido)
     envelope["result"] = ["texto", None, 3, valido]
+    envelope["pageInfo"]["count"] = 4  # a contagem acompanha os itens, senão o download recusa a página
     registrar_processo(BASE_URL_1G, "cpopg", "paginado", substituir={"documentos": [envelope]})
     _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", valido["id"], body=_pdf(), content_type="application/pdf")
 

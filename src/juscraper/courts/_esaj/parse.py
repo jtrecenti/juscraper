@@ -2,18 +2,19 @@
 
 Absorbs the 6 near-identical ``cjsg_parse.py`` modules from the courts.
 ``cjsg_n_results`` le o total do ``input#totalResultadoAbaRetornoFiltro-*``
-quando ele existe. The TJSP version is the canonical reference for the
-fallback cascade of ``cjsg_n_pags`` (see CLAUDE.md) because its cascade of selectors/regex tolerates both the
-legacy ``bgcolor=#EEEEEE`` layout and the newer ``td Resultados…``
-wording. The parser treats latin-1 as the expected server encoding
-(falls back to utf-8 for test samples that were re-saved).
+quando ele existe; sem ele, o resumo "Resultados X a Y de N" ou o aviso de
+busca vazia no contêiner dele (:func:`contar_pelo_texto`, comum ao cjpg). Sem
+nenhum dos três, a contagem levanta em vez de ser estimada (``CONTRIBUTING.md``
+> **Contagem de páginas e resultados em HTML**). The parser treats latin-1 as
+the expected server encoding (falls back to utf-8 for test samples that were
+re-saved).
 """
 from __future__ import annotations
 
 import logging
 import re
 from pathlib import Path
-from typing import cast
+from typing import NoReturn
 
 import pandas as pd
 import unidecode
@@ -21,13 +22,11 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 from tqdm import tqdm
 
-logger = logging.getLogger("juscraper._esaj.parse")
+from ...core.exceptions import PaginaInesperadaError
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
+from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 
-_ZERO_RESULT_MARKERS = (
-    "nenhum resultado",
-    "não foram encontrados",
-    "sem resultados",
-)
+logger = logging.getLogger("juscraper._esaj.parse")
 
 _TYPO_FIXES = {
     # latin-1 → utf-8 mangling occasionally seen on the TJSP cjsg page.
@@ -35,30 +34,32 @@ _TYPO_FIXES = {
     "argapso_julgador": "orgao_julgador",
 }
 
-_ERROR_CLASS_RE = re.compile(r"error|erro|mensagem.*erro", re.I)
-_FORM_ID_RE = re.compile(r"form|consulta", re.I)
-_PAGINATION_CLASS_RE = re.compile(r".*pag.*", re.I)
-_RESULT_TABLE_CLASS_RE = re.compile(r"fundocinza|resultado", re.I)
-_PAGINATION_COUNT_PATTERNS = (
-    re.compile(r"\d+$"),
-    re.compile(r"(?<=de )\d+"),
-    re.compile(r"\d+(?=\s*(?:resultado|registro|página))", re.I),
-)
-_FIELD_STAMPS = {
-    "data_publicacao": (
-        "Data de publicação:",
-        "Data de Publicação:",
-        "Data de publicassapso:",
-    ),
-    "orgao_julgador": (
-        "Órgão julgador:",
-        "Orgão julgador:",
-        "argapso julgador:",
-    ),
+# "Relator(a):" vira ``relator``, e não ``relatora`` (#713).
+_GENDER_MARKER_RE = re.compile(r"\s*\(a\)")
+
+# O eSAJ declara iso-8859-1, mas manda windows-1252: o travessão "–" chega
+# como o byte 0x96, que o latin-1 lê como o caractere de controle U+0096.
+_C1_PARA_CP1252 = {
+    byte: bytes([byte]).decode("cp1252")
+    for byte in range(0x80, 0xA0)
+    if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)  # sem caractere no windows-1252
 }
 
+_ERROR_CLASS_RE = re.compile(r"error|erro|mensagem.*erro", re.I)
+_FORM_ID_RE = re.compile(r"form|consulta", re.I)
+# Célula acima e abaixo das linhas: "Resultados 1 a 10 de 3565472".
+_RESUMO_RE = re.compile(r"Resultados?\s+\d+\s+a\s+\d+\s+de\s+(\d+)", re.IGNORECASE)
+# Linhas de resultado do cjsg.
+SELETOR_LINHAS_CJSG = "tr.fundocinza1"
+# Busca vazia: o cjsg põe o aviso num ``div.ementaClass`` fora das linhas. As
+# ementas citam a frase do aviso, e por isso ela só vale dentro do contêiner.
+AVISO_VAZIO_CJSG = AvisoVazio(("div.ementaClass",), ("nenhum resultado",))
+# Resultados por página do cjsg na maioria dos tribunais; TJAM e TJMS servem
+# outro tamanho (``EsajSearchScraper.CJSG_RESULTADOS_POR_PAGINA``).
+CJSG_RESULTADOS_POR_PAGINA = 20
 
-def _raise_page_error(soup: BeautifulSoup) -> None:
+
+def _raise_page_error(soup: Tag) -> None:
     error_divs = soup.find_all(["div", "span", "p"], class_=_ERROR_CLASS_RE)
     if not error_divs:
         return
@@ -74,67 +75,55 @@ def _raise_page_error(soup: BeautifulSoup) -> None:
         raise ValueError(f"Erro detectado na página: {error_msg[:200]}")
 
 
-def _has_zero_results(soup: BeautifulSoup) -> bool:
-    page_text = soup.get_text().lower()
-    return any(marker in page_text for marker in _ZERO_RESULT_MARKERS)
-
-
-def _find_short_results_cell(soup: BeautifulSoup) -> Tag | None:
-    for cell in soup.find_all("td"):
-        text = cell.get_text()
-        if "resultados" in text.lower() and len(text.strip()) < 400:
-            return cell
-    return None
-
-
-def _find_page_summary_cell(soup: BeautifulSoup) -> Tag | None:
-    for cell in soup.find_all("td"):
-        text = cell.get_text().lower()
-        if "página" in text and ("de" in text or "total" in text):
-            return cell
-    return None
-
-
-def _find_pagination_element(soup: BeautifulSoup) -> Tag | None:
-    return (
-        _find_short_results_cell(soup)
-        or soup.find("td", bgcolor="#EEEEEE")
-        or soup.find("td", class_=_PAGINATION_CLASS_RE)
-        or _find_page_summary_cell(soup)
-    )
-
-
-def _count_result_rows_or_raise(soup: BeautifulSoup, n_rows: int) -> int:
-    results_table = soup.find("table", class_=_RESULT_TABLE_CLASS_RE)
-    if results_table is not None:
-        return max(n_rows, 1)
-
+def _levantar_sem_contagem(soup: Tag, tribunal: str) -> NoReturn:
     if soup.find("form", id=_FORM_ID_RE):
-        raise ValueError(
-            "Ainda na página de consulta. "
-            "O formulário pode não ter sido submetido corretamente."
-        )
-    raise ValueError(
-        "Não foi possível encontrar o seletor de número de páginas "
-        "na resposta HTML. Verifique se a busca retornou resultados "
-        "ou se a estrutura da página mudou."
+        motivo = "ainda é a página de consulta; o formulário pode não ter sido submetido corretamente"
+    else:
+        motivo = "não traz a contagem de resultados nem o aviso de busca vazia"
+    raise PaginaInesperadaError(
+        f"{tribunal}: a página de resultados {motivo}; o total não pode ser determinado sem estimar.",
+        tribunal=tribunal,
+        etapa="contagem",
     )
 
 
-def _extract_pagination_count(text: str) -> int | None:
-    stripped_text = text.strip()
-    for pattern in _PAGINATION_COUNT_PATTERNS:
-        match = pattern.search(stripped_text)
-        if match is not None:
-            return int(match.group())
-
-    all_numbers = re.findall(r"\d+", text)
-    if all_numbers:
-        return max(int(number) for number in all_numbers)
+def _total_do_resumo(soup: Tag) -> int | None:
+    # A célula tem de ser só o resumo: a de layout, que envolve a página
+    # inteira, também contém "Resultados ..." e termina nos links de
+    # paginação, de onde um ``\d+$`` tiraria o "1" de uma página só.
+    for celula in soup.find_all("td"):
+        resumo = _RESUMO_RE.fullmatch(celula.get_text().strip())
+        if resumo is not None:
+            return int(resumo.group(1))
     return None
 
 
-def _total_declarado(soup: BeautifulSoup) -> int | None:
+def contar_pelo_texto(soup: Tag, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
+    """Total de resultados lido do texto da página, comum ao ``cjsg`` e ao ``cjpg``.
+
+    As ementas e sentenças ficam nas linhas de ``seletor_linhas`` e citam
+    "resultados" ou "nenhum resultado"; os marcadores de contagem ficam fora
+    delas, e por isso as linhas saem antes da procura. Lê o resumo
+    "Resultados X a Y de N", numa célula só com ele; sem o resumo, ``0`` se a
+    página traz o ``aviso`` de busca vazia no contêiner dele.
+
+    Raises:
+        PaginaInesperadaError: A página não traz o resumo nem o aviso (página
+            de consulta, de erro ou markup novo): estimar o total pelas
+            linhas ou pelos números soltos da página faria o download parar
+            antes do fim sem aviso.
+    """
+    for linha in soup.select(seletor_linhas):
+        linha.extract()
+    total = _total_do_resumo(soup)
+    if total is not None:
+        return total
+    if extract_count_with_cascade(soup, aviso_vazio=aviso) == 0:
+        return 0
+    _levantar_sem_contagem(soup, tribunal)
+
+
+def _total_declarado(soup: Tag) -> int | None:
     # A página de ``trocaDePagina.do`` traz um único input, o da aba pedida
     # em ``tipoDeDecisao``: ``-A`` (acórdãos) ou ``-D`` (monocráticas).
     inputs = soup.select("input[id^=totalResultadoAbaRetornoFiltro-]")
@@ -144,12 +133,11 @@ def _total_declarado(soup: BeautifulSoup) -> int | None:
     return int(valor) if re.fullmatch(r"[0-9]+", valor) else None
 
 
-def cjsg_n_results(html_source: str) -> int:
+def cjsg_n_results(html_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
     """Extract the total number of results from a cjsg first-page HTML.
 
     Canonical implementation — used by all six eSAJ courts. Sibling of
-    :func:`cjsg_n_pags`, which is now a thin wrapper that divides by the
-    20-hits-per-page constant.
+    :func:`cjsg_n_pags`, which divides it by the page size.
 
     Used by the ``count_only=True`` short-circuit in
     :meth:`EsajSearchScraper.cjsg` (issue #92) and by
@@ -158,73 +146,105 @@ def cjsg_n_results(html_source: str) -> int:
 
     Le primeiro o ``input#totalResultadoAbaRetornoFiltro-*`` oculto que o eSAJ
     poe na pagina de resultados; o valor nao depende do texto da pagina, entao
-    uma ementa que cite "resultados" nao muda a contagem.
-
-    Sem esse input, ou com valor vazio ou nao numerico, cai numa cascata de
-    seletores e regex, que tolera mudancas de layout. See the
-    "Extração de número de páginas/resultados em raspadores HTML" section of
-    CLAUDE.md for the rationale.
-
-    Fallback for the "results table present but pagination marker missing"
-    edge case: counts ``tr.fundocinza1`` rows on the page (the row class used
-    by the eSAJ results table). Ensures ``count_only`` returns a meaningful
-    estimate instead of a hardcoded ``1``.
+    uma ementa que cite "resultados" nao muda a contagem. Sem esse input, ou
+    com valor vazio ou nao numerico, le o resumo "Resultados X a Y de N" ou o
+    aviso de busca vazia (:func:`contar_pelo_texto`).
 
     Raises:
-        ValueError: If the HTML contains a captcha/error marker, if it still
-            looks like the search form (POST did not submit), or if no
-            pagination marker can be found.
+        ValueError: If the HTML contains a captcha/error marker.
+        PaginaInesperadaError: Quando a página não traz o input, o resumo nem
+            o aviso de busca vazia (formulário de consulta, página de erro,
+            markup novo). Herda de ``ValueError``.
 
     Returns:
         Number of results (0 when the search returned no hits, >=1 otherwise).
     """
-    soup = BeautifulSoup(html_source, "html.parser")
-
+    soup = _sopa(html_source)  # a ``Tag`` recebida perde as linhas em :func:`contar_pelo_texto`
     _raise_page_error(soup)
     total = _total_declarado(soup)
     if total is not None:
         return total
-    # As ementas ficam nas linhas de resultado e podem citar "resultados" ou
-    # "sem resultados" ("BONIFICAÇÃO POR RESULTADOS"); os marcadores de
-    # contagem ficam fora delas.
-    linhas_de_resultado = [linha.extract() for linha in soup.find_all("tr", class_="fundocinza1")]
-    if _has_zero_results(soup):
-        return 0
-
-    pagination_element = _find_pagination_element(soup)
-    if pagination_element is None:
-        return _count_result_rows_or_raise(soup, len(linhas_de_resultado))
-
-    pagination_text = pagination_element.get_text()
-    count = _extract_pagination_count(pagination_text)
-    if count is None:
-        raise ValueError(
-            "Não foi possível extrair o número de resultados da paginação. "
-            f"Formato inesperado encontrado. Texto: {pagination_text[:100]}"
-        )
-    return count
+    return contar_pelo_texto(soup, seletor_linhas=SELETOR_LINHAS_CJSG, aviso=AVISO_VAZIO_CJSG, tribunal=tribunal)
 
 
-def cjsg_n_pags(html_source: str) -> int:
+def cjsg_n_pags(
+    html_source: str | bytes | Tag, *, resultados_por_pagina: int = CJSG_RESULTADOS_POR_PAGINA, tribunal: str = "eSAJ"
+) -> int:
     """Extract the total number of pages from a cjsg first-page HTML.
 
-    Thin wrapper over :func:`cjsg_n_results` that converts result count into
-    page count via ``ceil(n_results / 20)`` (eSAJ serves 20 hits per page).
+    Divide :func:`cjsg_n_results` por ``resultados_por_pagina`` (20 na
+    maioria dos tribunais; 10 no TJAM e 100 no TJMS). Numa busca de mais de
+    uma página, a página lida tem de vir cheia: com outro número de linhas, o
+    tamanho de página do portal não é o esperado, e a conta pediria páginas a
+    mais (vazias) ou a menos (resultados perdidos).
 
     Raises:
         ValueError: Same conditions as :func:`cjsg_n_results`.
+        PaginaInesperadaError: Numa busca de várias páginas, quando a página
+            lida não traz ``resultados_por_pagina`` linhas, ou quando traz
+            mais linhas que a contagem.
 
     Returns:
         Number of pages (0 when the search returned no hits, >=1 otherwise).
     """
-    n_results = cjsg_n_results(html_source)
+    soup = _sopa(html_source)
+    n_linhas = cjsg_n_itens(soup)  # antes da contagem, que pode tirar as linhas da sopa
+    n_results = cjsg_n_results(soup, tribunal=tribunal)
+    return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal)
+
+
+def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> int:
+    """Total de páginas da busca, conferido com as linhas da primeira página (cjsg e cjpg); ``0`` sem resultados.
+
+    ``n_linhas`` é ``None`` quando a página não é de resultados.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página não é de resultados
+            ou vem sem linhas (:class:`~juscraper.utils.pagination.ConferenciaDePaginas`),
+            traz mais linhas que a contagem ou, numa busca de várias páginas,
+            não vem cheia (:func:`~juscraper.utils.pagination.exigir_pagina_cheia`).
+    """
     if n_results == 0:
         return 0
-    return (n_results + 19) // 20
+    n_pags = resolve_total_pages(
+        n_results, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal, n_linhas=n_linhas
+    )
+    conferencia = ConferenciaDePaginas(
+        tribunal, n_pags=n_pags, n_resultados=n_results, resultados_por_pagina=resultados_por_pagina
+    )
+    conferencia.conferir(1, n_linhas)
+    return n_pags
+
+
+def _sopa(pagina: str | bytes | Tag) -> Tag:
+    return pagina if isinstance(pagina, Tag) else BeautifulSoup(pagina, "html.parser")
+
+
+def cjsg_n_itens(pagina: str | bytes | Tag) -> int | None:
+    """Linhas de resultado de uma página do cjsg; ``None`` se ela não é página de resultados.
+
+    A página de resultados, com ou sem linhas, traz o input oculto
+    ``totalResultadoAbaRetornoFiltro-*`` (ver :func:`_total_declarado`);
+    o formulário, a página de erro e a sessão expirada, não.
+    """
+    soup = _sopa(pagina)
+    if not soup.select("input[id^=totalResultadoAbaRetornoFiltro-]"):
+        return None
+    return len(soup.select(SELETOR_LINHAS_CJSG))
+
+
+def cjsg_chaves(pagina: str | bytes | Tag) -> list[str]:
+    """``cdacordao`` de cada linha de uma página do cjsg, para conferir a repetição de páginas.
+
+    A linha traz o link da ementa duas vezes; vale o primeiro.
+    """
+    links = (linha.select_one("a.downloadEmenta[cdacordao]") for linha in _sopa(pagina).select(SELETOR_LINHAS_CJSG))
+    return [str(link["cdacordao"]) for link in links if link is not None]
 
 
 def _normalize_key(label: str) -> str:
     key = label.replace(":", "").strip().lower()
+    key = _GENDER_MARKER_RE.sub("", key)
     key = unidecode.unidecode(key)
     key = key.replace(" ", "_").replace("(", "").replace(")", "").replace("/", "_")
     key = key.replace("_de_", "_").replace("_do_", "_")
@@ -232,21 +252,18 @@ def _normalize_key(label: str) -> str:
     return _TYPO_FIXES.get(key, key)
 
 
-def _clean_value(value: str) -> str:
-    return (
-        value.replace("\xad", "")  # soft hyphen
-        .replace("\u200b", "")  # zero-width space
-        .replace("\u200c", "")  # zero-width non-joiner
-        .replace("\u200d", "")  # zero-width joiner
-    )
-
-
 def _read_html(path: str) -> str:
+    r"""Lê o HTML salvo com os caracteres do windows-1252 (ver ``_C1_PARA_CP1252``).
+
+    O ``\r\n`` das respostas do eSAJ sai do texto em :func:`normalizar_texto`,
+    aplicada à ementa e aos demais campos.
+    """
     raw = Path(path).read_bytes()
     try:
-        return raw.decode("utf-8")
+        texto = raw.decode("utf-8")
     except UnicodeDecodeError:
-        return raw.decode("latin1")
+        texto = raw.decode("latin1")
+    return texto.translate(_C1_PARA_CP1252)
 
 
 def _extract_process_metadata(details_table: Tag, data: dict) -> None:
@@ -260,32 +277,26 @@ def _extract_process_metadata(details_table: Tag, data: dict) -> None:
 
 
 def _extract_ementa(detail_row: Tag) -> str:
-    for div in detail_row.find_all("div", align="justify"):
-        style = str(div.get("style", "display: none;"))
-        if "display: none" not in style:
-            text = cast(str, div.get_text(" ", strip=True))
-            return text.replace("Ementa:", "").strip()
-    text = cast(str, detail_row.get_text(" ", strip=True))
-    return text.replace("Ementa:", "").strip()
+    """Devolve a ementa sem o rótulo ``Ementa:`` do início do texto.
 
-
-def _canonicalize_field(key: str, value: str) -> tuple[str, str]:
-    for canonical_key, stamps in _FIELD_STAMPS.items():
-        if canonical_key not in key:
-            continue
-        for stamp in stamps:
-            value = value.replace(stamp, "")
-        return canonical_key, value.strip()
-    return key, value
+    Ementa longa vem em duas ``div align="justify"``: a prévia truncada,
+    visível e sem ``style``, e a completa, com ``display: none``. Ementa curta
+    vem numa ``div`` só. Preferir a oculta evita colar a prévia na ementa (#713).
+    """
+    divs = detail_row.find_all("div", align="justify")
+    ocultas = [div for div in divs if "display: none" in str(div.get("style", ""))]
+    fonte = ocultas[0] if ocultas else divs[0] if divs else detail_row
+    text = normalizar_texto(fonte.get_text(" ", strip=True))
+    return text.removeprefix("Ementa:").strip()
 
 
 def _extract_labeled_value(detail_row: Tag, label: str) -> tuple[str, str] | None:
     full_text = detail_row.get_text(" ", strip=True)
-    value = _clean_value(full_text.replace(label, "", 1).strip().lstrip(":").strip())
+    value = normalizar_texto(full_text.replace(label, "", 1).strip().lstrip(":").strip())
     key = _normalize_key(label)
     if key == "outros_numeros":
         return None
-    return _canonicalize_field(key, value)
+    return key, value
 
 
 def _extract_detail(detail_row: Tag, data: dict) -> None:
@@ -313,14 +324,26 @@ def _parse_result_row(result_row: Tag) -> dict | None:
     if details_table is None:
         return None
 
-    data: dict = {"ementa": ""}
+    # Decisão sem ementa vem sem a linha ``Ementa:``; o ``N/A`` do eSAJ fica
+    # só no texto oculto de "ementa sem formatação" (#713).
+    data: dict = {"ementa": None}
     _extract_process_metadata(details_table, data)
     for detail_row in details_table.find_all("tr", class_="ementaClass2"):
         _extract_detail(detail_row, data)
     return data
 
 
+# Colunas da busca sem resultado, as mesmas que a página com resultados traz
+# nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
+_COLUNAS_CJSG = [
+    "processo", "cd_acordao", "cd_foro", "classe_assunto", "relator", "comarca",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "ementa",
+]
+
+
 def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
+    if not processes:
+        return pd.DataFrame(columns=_COLUNAS_CJSG)
     dataframe = pd.DataFrame(processes)
     if "ementa" not in dataframe.columns:
         return dataframe
@@ -374,7 +397,7 @@ def parse_arvore(html: str) -> pd.DataFrame:
 
     for span in soup.select("span.node"):
         node_id = span.get("value") or span.get("searchid") or ""
-        classes = span.get("class") or []
+        classes = span.get_attribute_list("class")
         # ``find_parents("li")`` devolve do mais proximo (o <li> do proprio no)
         # ao mais distante (raiz); cada nivel da arvore e exatamente um <li>.
         lis = span.find_parents("li")
@@ -426,11 +449,8 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
         try:
             single = _parse_single_page(file)
         except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
-            logger.error("Erro ao processar %s: %s", file, exc)
+            logger.error("Erro ao processar %s: %s", file, exc)  # noqa: TRY400 - falha por item, sem traceback
             continue
-        if single is not None and not single.empty:
-            result.append(single)
+        result.append(single)
 
-    if not result:
-        return pd.DataFrame()
-    return pd.concat(result, ignore_index=True)
+    return juntar_tabelas(result, pd.DataFrame(columns=_COLUNAS_CJSG))

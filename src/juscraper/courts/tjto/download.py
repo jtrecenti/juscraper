@@ -1,20 +1,26 @@
-"""
-Downloads raw pages from the TJTO jurisprudence search.
-"""
-import math
+"""Downloads raw pages from the TJTO jurisprudence search."""
 import re
-import time
-from collections.abc import Callable
 from typing import Any
 
-from tqdm import tqdm
+import requests
+from bs4 import BeautifulSoup
 
-from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
+from juscraper.core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import extract_count_with_cascade, paginas_no_intervalo
-from juscraper.utils.params import to_br_date
+from juscraper.core.parse_utils import exigir_json
+from juscraper.core.waf import eh_desafio_waf
+from juscraper.utils.pagination import (
+    Contagem,
+    PaginaEsperada,
+    Paginas,
+    baixar_paginas_pedidas,
+    contagem_pelos_resultados,
+    exigir_pagina,
+    extract_count_with_cascade,
+    mensagem_de_coleta_parcial,
+)
 
-from .parse import cjsg_parse_manager
+from .parse import cjsg_parse_manager, ids_dos_documentos
 
 BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 EMENTA_URL = "https://jurisprudencia.tjto.jus.br/ementa.php"
@@ -28,30 +34,50 @@ TYPE_MINUTA_MAP = {
 }
 
 
-_PAGINATION_CSS_SELECTORS: tuple[str, ...] = (
-    ".nav-link.active .num_minuta",
-    ".nav-link.active span",
+# Vale para o ``cjsg`` e o ``cjpg``, que usam a mesma busca.
+_RESULTADOS = PaginaEsperada(
+    "TJTO",
+    "busca",
+    lambda html: "panel-document" in html,
+    "a lista de resultados (.panel-document)",
+    "o portal devolveu outra página no lugar da busca, como manutenção ou erro",
 )
-_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\((\d[\d.]*)\s*resultados?\)", re.IGNORECASE),
-    re.compile(r"\(([\d.]+)\)"),
-)
 
 
-def _get_total_results(html: str) -> int:
-    """Extract the total number of results from the active tab's count.
+def _documentos(html: str) -> tuple[int, tuple[str, ...]] | None:
+    """Documentos da página e o ``data-id`` de cada um; ``None`` se ela não é a lista.
 
-    Sem ``zero_markers``: a página além do total também diz "Nenhum documento
-    encontrado", mas a aba traz o total da busca (``pagina_alem_do_total.html``);
-    a busca sem resultados traz ``(0)`` na aba.
+    O aviso de nenhum documento conta ``0``. Um parse só para a contagem e os ids.
     """
-    n = extract_count_with_cascade(
-        html,
-        css_selectors=_PAGINATION_CSS_SELECTORS,
-        regex_patterns=_PAGINATION_REGEXES,
-        fallback_max_int=False,
-    )
-    return n if n is not None else 0
+    ids = ids_dos_documentos(html)
+    return None if ids is None else (len(ids), ids)
+
+
+_NUM_ABA_RE = re.compile(r"\(([\d.]+)\)")
+_N_RESULTADOS_RE = re.compile(r"\((\d[\d.]*)\s*resultados?\)", re.IGNORECASE)
+
+
+def eh_bloqueio_waf(resp: requests.Response) -> bool:
+    """Diz se o AWS WAF do TJTO desafiou (HTTP 202) ou pediu CAPTCHA em vez de responder."""
+    # O consulta.php não responde 202 fora do desafio, que pode vir sem o cabeçalho.
+    return resp.status_code == 202 or eh_desafio_waf(resp) or resp.headers.get("x-amzn-waf-action") == "captcha"
+
+
+def _get_total_results(html: str, type_minuta: str) -> int | None:
+    """Total de resultados da aba do ``type_minuta`` pedido, ou ``None`` sem a contagem.
+
+    A aba é escolhida pelo ``type_minuta``, e não pela classe ``active``: sem
+    ela, o primeiro "(N)" da página é sempre o da aba de acórdãos. Sem a aba,
+    vale o "(N resultados)" acima da paginação, que só aparece em busca de mais
+    de uma página e já traz o total do tipo pedido. Sem ``aviso_vazio``: a
+    página além do total também diz "Nenhum documento encontrado", mas a aba
+    traz o total da busca (``pagina_alem_do_total.html``); a busca sem
+    resultados traz ``(0)`` na aba.
+    """
+    aba = BeautifulSoup(html, "html.parser").select_one(f'li[type_minuta="{type_minuta}"] .num_minuta')
+    if aba is not None:
+        return extract_count_with_cascade(aba, regex_patterns=(_NUM_ABA_RE,), fallback_html=True)
+    return extract_count_with_cascade(html, regex_patterns=(_N_RESULTADOS_RE,), fallback_html=True)
 
 
 def build_cjsg_payload(
@@ -74,11 +100,10 @@ def build_cjsg_payload(
     (page = ``start // RESULTS_PER_PAGE + 1``). The backend only applies
     ``dat_jul_ini``/``dat_jul_fim`` when ``tempo_julgados="pers"`` (the
     "Intervalo personalizado" option in the UI); an empty value silently
-    falls back to "all dates".
+    falls back to "all dates". As datas vão como chegam, em ``DD/MM/AAAA``,
+    o ``BACKEND_DATE_FORMAT`` em que ``apply_input_pipeline_search`` as deixa.
     """
-    dat_ini_br = to_br_date(dat_jul_ini) or ""
-    dat_fim_br = to_br_date(dat_jul_fim) or ""
-    tempo_julgados = "pers" if (dat_ini_br or dat_fim_br) else ""
+    tempo_julgados = "pers" if (dat_jul_ini or dat_jul_fim) else ""
     payload: dict[str, str] = {
         "start": str(start),
         "rows": str(RESULTS_PER_PAGE),
@@ -88,8 +113,8 @@ def build_cjsg_payload(
         "tip_criterio_data": tip_criterio_data,
         "numero_processo": numero_processo,
         "tempo_julgados": tempo_julgados,
-        "dat_jul_ini": dat_ini_br,
-        "dat_jul_fim": dat_fim_br,
+        "dat_jul_ini": dat_jul_ini,
+        "dat_jul_fim": dat_jul_fim,
     }
     if soementa:
         payload["soementa"] = "on"
@@ -98,16 +123,18 @@ def build_cjsg_payload(
 
 def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
     """Fetch ementa JSON for a given document UUID."""
-    resp = request_fn("GET", EMENTA_URL, params={"id": uuid}, timeout=30)
-    data = resp.json()
-    docs = data.get("response", {}).get("docs", [])
+    resp = request_fn("GET", EMENTA_URL, params={"id": uuid}, perfil="ementa")
+    resposta = exigir_json(resp, dict).get("response", {})
+    docs = resposta.get("docs", []) if isinstance(resposta, dict) else None
+    if not isinstance(docs, list) or not all(isinstance(doc, dict) for doc in docs):
+        raise InvalidJSONResponseError.da_resposta(resp)
     doc: dict[Any, Any] = docs[0] if docs else {}
     return doc
 
 
 def cjsg_download_manager(
     termo: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -133,9 +160,23 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
         type_minuta: '1' (Acórdãos), '2' (Decisões Monocráticas), '3' (Sentenças).
+        tip_criterio_inst: Instância: ``'2'`` no ``cjsg``, ``'1'`` no ``cjpg``;
+            vazio não filtra.
+        tip_criterio_data: Ordenação: ``'DESC'``, ``'ASC'`` ou ``'RELEV'``.
+        numero_processo: Número do processo; vazio não filtra.
+        dat_jul_ini: Início do intervalo de julgamento; convertido para
+            ``DD/MM/AAAA`` em :func:`build_cjsg_payload`.
+        dat_jul_fim: Fim do intervalo de julgamento; mesmo formato de
+            ``dat_jul_ini``.
+        soementa: Com True, busca só na ementa (``soementa=on``).
 
     Returns:
         List of raw HTML strings, one per page.
+
+    Raises:
+        ValueError: Quando a primeira página não traz a contagem da aba do
+            ``type_minuta`` pedido nem o "(N resultados)"; ver
+            :func:`~juscraper.utils.pagination.resolve_total_pages`.
     """
     fetch_kwargs: dict[str, Any] = {
         "type_minuta": type_minuta,
@@ -149,56 +190,35 @@ def cjsg_download_manager(
 
     def _get_page(pagina: int) -> str:
         payload = build_cjsg_payload(termo, start=(pagina - 1) * RESULTS_PER_PAGE, **fetch_kwargs)
-        resp = request_fn("POST", BASE_URL, data=payload, timeout=60)
-        return resp.text
+        resp = request_fn("POST", BASE_URL, data=payload, perfil="cjsg")
+        return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina, url=BASE_URL)
 
-    # A menor página pedida é a única baixada antes de saber o total: se ela
-    # passa do total, as demais também passam, e todas caem no aviso.
-    primeira = 1 if paginas is None else paginas.start if isinstance(paginas, range) else min(paginas)
-    html_primeira = _get_page(primeira)
-    total = _get_total_results(html_primeira)
-    n_pags = math.ceil(total / RESULTS_PER_PAGE) if total else 1
-    validas = paginas_no_intervalo(paginas, n_pags, tribunal="TJTO")
-    return _baixar_paginas(_get_page, validas, primeira, html_primeira, sleep_time)
+    def _contagem(html: str) -> Contagem:
+        # Sem ``n_linhas``: a menor página pedida pode estar além do total, e
+        # a contagem da aba é a da busca, não a desta página.
+        return contagem_pelos_resultados(
+            _get_total_results(html, type_minuta), resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJTO"
+        )
 
-
-def _baixar_paginas(
-    get_page: Callable[[int], str], paginas: list[int], primeira: int, html_primeira: str, sleep_time: float
-) -> list:
-    """Baixa as ``paginas`` (1-based), com ``sleep_time`` antes de cada requisição.
-
-    ``primeira`` já foi baixada, para ler o total, e entra na sua posição sem
-    nova requisição. Por isso a página que falha aqui sempre tem outra baixada
-    e levanta :class:`ColetaParcialError`, com as baixadas lidas em
-    ``.resultado`` (``primeira`` também, se viria depois na ordem pedida), como
-    no TJMG: o bloqueio do AWS WAF, que chega depois de algumas buscas
-    seguidas, não descarta o que já veio. A falha na própria ``primeira`` sobe
-    antes, como a exceção original.
-    """
-    resultados: list[str] = []
-    for posicao, page_num in enumerate(tqdm(paginas, desc="Baixando páginas TJTO")):
-        if page_num == primeira:
-            resultados.append(html_primeira)
-            continue
-        time.sleep(sleep_time)
-        try:
-            resultados.append(get_page(page_num))
-        except Exception as exc:  # vai para ColetaParcialError
-            faltando = paginas[posicao:]
-            if primeira in faltando:
-                resultados.append(html_primeira)
-                faltando.remove(primeira)
-            raise _coleta_parcial(resultados, faltando, exc) from exc
-    return resultados
-
-
-def _coleta_parcial(resultados: list[str], faltando: list[int], exc: Exception) -> ColetaParcialError:
-    """``ColetaParcialError`` com as páginas baixadas antes de ``faltando[0]`` falhar."""
-    mensagem = (
-        f"TJTO: a página {faltando[0]} falhou ({exc!r}), e a busca parou. "
-        f"As {len(resultados)} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
-        f"faltam as páginas {faltando}, que podem ser pedidas de novo com paginas="
+    # O bloqueio do AWS WAF, que chega depois de algumas buscas seguidas, não
+    # descarta o que já veio: a página que falha com outra baixada levanta
+    # ``ColetaParcialError``.
+    return baixar_paginas_pedidas(
+        paginas,
+        _get_page,
+        _contagem,
+        tribunal="TJTO",
+        sleep_time=sleep_time,
+        ler_parcial=cjsg_parse_manager,
+        mensagem_parcial=_mensagem_parcial,
+        itens_da_pagina=_documentos,
+        itens="documentos",
     )
+
+
+def _mensagem_parcial(faltando: list[int], n_baixadas: int, exc: Exception) -> str:
+    """Texto do ``ColetaParcialError``: o padrão e, no bloqueio do WAF, quando pedir de novo."""
+    mensagem = mensagem_de_coleta_parcial("TJTO", faltando, n_baixadas, exc)
     if isinstance(exc, BotChallengeBlockedError):
-        mensagem += " depois de pelo menos 10 minutos, quando o bloqueio do AWS WAF passa"
-    return ColetaParcialError(mensagem + ".", resultado=cjsg_parse_manager(resultados), falhas=[(None, None, exc)])
+        mensagem += " Peça-as de novo depois de pelo menos 10 minutos, quando o bloqueio do AWS WAF passa."
+    return mensagem

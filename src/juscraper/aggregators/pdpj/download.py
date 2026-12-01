@@ -19,17 +19,17 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from functools import partial
-from typing import Any, TypeVar
+from typing import Any
 
+import pandas as pd
 import requests
 
-from ...core.exceptions import InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido
+from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
+from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
+from ...core.parse_utils import corpo_json, exigir_json
 
 logger = logging.getLogger(__name__)
-
-_Forma = TypeVar("_Forma", list[Any], dict[str, Any])
 
 # Base URL completa da API DATALAKE - API Processos.
 BASE_URL = "https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/api/v1"
@@ -65,40 +65,9 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     """
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
-    try:
-        corpo = exc.response.json()
-    except ValueError:
-        return False
+    corpo = corpo_json(exc.response)
     mensagem = corpo.get("message") if isinstance(corpo, dict) else None
     return isinstance(mensagem, str) and _MENSAGEM_SEM_REGISTRO in mensagem.lower()
-
-
-def _forma_invalida(response: requests.Response) -> InvalidJSONResponseError:
-    """Erro para um 200 cujo corpo não tem a forma que o endpoint documenta."""
-    return InvalidJSONResponseError(
-        response.url,
-        response.status_code,
-        1,
-        response.headers.get("Content-Type"),
-        response.text[:200],
-    )
-
-
-def _json(response: requests.Response, forma: type[_Forma]) -> _Forma:
-    """Lê o corpo JSON e confere o tipo do topo.
-
-    Corpo que não é JSON e JSON de outro tipo levantam o mesmo
-    ``InvalidJSONResponseError``: para quem consome, os dois são "o corpo não é
-    o JSON esperado". A leitura não é retentada: um corpo errado num 200 não é
-    status transitório, e retentar só atrasaria a mesma falha.
-    """
-    try:
-        data = response.json()
-    except ValueError as exc:
-        raise _forma_invalida(response) from exc
-    if not isinstance(data, forma):
-        raise _forma_invalida(response)
-    return data
 
 
 def fetch_processo_existe(
@@ -116,7 +85,7 @@ def fetch_processo_existe(
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     body = response.text.strip().lower()
     if body not in ("true", "false"):
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return body == "true"
 
 
@@ -134,16 +103,15 @@ def fetch_processo_detalhes(
     """
     url = f"{base_url}/processos/{numero_processo}"
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
-    detalhes: list[dict[str, Any]] = _json(response, list)
+    detalhes: list[dict[str, Any]] = exigir_json(response, list)
     if not all(isinstance(item, dict) for item in detalhes):
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return detalhes
 
 
 def _fetch_objeto(request_fn: RequestFn, url: str) -> dict[str, Any]:
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
-    data: dict[str, Any] = _json(response, dict)
-    return data
+    return exigir_json(response, dict)
 
 
 def fetch_processo_documentos(
@@ -222,6 +190,25 @@ def fetch_documento_binario_url(
     return response.text.strip().strip('"')
 
 
+def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
+    """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
+
+    Sem linhas, volta sem levantar, e quem chamou relança ``exc``. O cursor não
+    conhece o total, e a página que falhou pode ser de passagem: a mensagem diz
+    só de onde faltam as pedidas.
+
+    Raises:
+        ColetaParcialError: Com ``rows``, que vão no ``resultado``.
+    """
+    if rows:
+        raise ColetaParcialError(
+            f"PDPJ: a página {pagina} da pesquisa falhou ({exc!r}), e a busca parou. As {len(rows)} linha(s) "
+            f"lidas antes estão no atributo .resultado do erro; faltam as pedidas da {pagina} em diante.",
+            resultado=pd.DataFrame(rows),
+            falhas=[(None, None, exc)],
+        ) from exc
+
+
 def fetch_pesquisa(
     request_fn: RequestFn,
     params: dict[str, Any],
@@ -251,7 +238,7 @@ def fetch_pesquisa(
         if _e_sem_registro(exc):
             return None
         raise
-    data: dict[str, Any] = _json(response, dict)
+    data: dict[str, Any] = exigir_json(response, dict)
     content = data.get("content")
     elementos = data.get("numberOfElements")
     # ``false`` e ``0.0`` também são ``== 0``, e ``bool`` herda de ``int``; a
@@ -260,7 +247,7 @@ def fetch_pesquisa(
     if "content" in data and content is None and zero:
         return {**data, "content": []}
     if not isinstance(content, list):
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return data
 
 
@@ -329,10 +316,7 @@ def _contagem(response: requests.Response) -> int | None:
         return int(response.text.strip())
     except ValueError:
         pass
-    try:
-        data = response.json()
-    except ValueError:
-        return None
+    data = corpo_json(response)
     # ``bool`` herda de ``int``: ``true`` não é contagem.
     if isinstance(data, int) and not isinstance(data, bool):
         return data
@@ -358,5 +342,25 @@ def fetch_contar(
     response = request_fn("GET", f"{base_url}/processos:contar", params=params, perfil=PERFIL_LISTAGEM)
     total = _contagem(response)
     if total is None:
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return total
+
+
+def buscar_conteudo(
+    buscar: Callable[..., Any],
+    request_fn: RequestFn,
+    cnj_limpo: str,
+    id_documento: str,
+    base_url: str,
+) -> tuple[Any, str | None]:
+    """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
+
+    O 401 propaga (ver ``e_token_invalido``). Uma resposta 200 com corpo vazio
+    chega como ``""`` ou ``b""`` e não é falha.
+    """
+    try:
+        return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
+    except EXCECOES_DE_FALHA_POR_LINHA as exc:
+        if e_token_invalido(exc):
+            raise
+        return None, motivo_falha(exc)

@@ -24,11 +24,13 @@ from __future__ import annotations
 import logging
 import secrets
 import string
+from datetime import date
 from typing import Any
 
 import requests
 
 from ...core.exceptions import BotChallengeBlockedError
+from ...core.parse_utils import corpo_json
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +56,17 @@ DEFAULT_HEADERS: dict[str, str] = {
 # Espera acima da qual um 429 deixa de ser retentado: o retry do
 # ``HTTPScraper`` espera segundos, e o bloqueio do Falcao dura horas.
 _ESPERA_MAXIMA_RETRY = 60
+
+# ``dataFim`` sem ``dataInicio`` devolve HTTP 400 (``For input string: ""``,
+# visto em 16/11/2026); ``dataInicio`` sozinho funciona. Quando so o limite
+# superior e pedido, este piso vai como ``dataInicio``.
+#
+# Nao usa ``fill_open_ended_dates`` (``utils/params.py``) de proposito: ele
+# tambem preenche o fim com a data de hoje, que mudaria a identidade do
+# checkpoint a cada dia, e avisa a cada chamada. 1900-01-01 e o valor
+# conferido ao vivo.
+DATA_INICIO_PISO_DATE = date(1900, 1, 1)  # Em ``date``, o piso da divisão por data.
+DATA_INICIO_PISO = DATA_INICIO_PISO_DATE.isoformat()
 
 # Mapeamento nome-canonico (juscraper) -> parametro do backend. Cada valor e
 # uma lista no schema; a querystring espera CSV.
@@ -100,10 +113,8 @@ def verificar_resposta(resp: requests.Response) -> None:
     if resp.status_code == 403:
         content_type = resp.headers.get("Content-Type", "")
         if "json" in content_type:
-            try:
-                mensagem = resp.json().get("userMessage")
-            except (ValueError, AttributeError):
-                mensagem = None
+            corpo = corpo_json(resp)
+            mensagem = corpo.get("userMessage") if isinstance(corpo, dict) else None
             if mensagem:
                 raise ValueError(f"O backend do Falcao recusou a busca: {mensagem}")
             return
@@ -125,6 +136,20 @@ def verificar_resposta(resp: requests.Response) -> None:
                 response=resp,
             )
         resp.headers.setdefault("Retry-After", str(max(0, espera)))
+
+
+def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
+    """Parametros que definem a busca de um checkpoint, sem pagina nem sessao.
+
+    Os filtros multivalorados entram com os valores ordenados: a mesma lista
+    em outra ordem e a mesma busca, como no checkpoint do STF. A requisicao
+    segue com a ordem que o usuario passou.
+    """
+    identidade = {k: v for k, v in params.items() if k not in ("sessionId", "page")}
+    for chave in _FILTROS_CSV.values():
+        if chave in identidade:
+            identidade[chave] = ",".join(sorted(identidade[chave].split(",")))
+    return identidade
 
 
 def _as_csv(valor: str | list[str]) -> str:
@@ -162,16 +187,30 @@ def build_pesquisa_params(
         pagina: Numero da pagina **1-based** da API publica do juscraper —
             convertido aqui para o ``page`` 0-based do backend.
         tamanho_pagina: ``size`` (5 ou 10 para nao autenticado).
-        tribunais..prioridade: Filtros multivalorados (str ou list[str]);
-            serializados como CSV. ``classe`` vai para ``classeProcesso``,
-            que so aceita a sigla (``ROT``, ``ATOrd``); o nome por extenso
-            devolve zero resultados sem erro.
-        tem_ementa / somente_ementa: Flags booleanas (``temEmenta`` /
-            ``pesquisaSomenteNasEmentas``).
+        tribunais: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        relator: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        orgao_julgador: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        classe: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV. Vai para
+            ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``); o
+            nome por extenso devolve zero resultados sem erro.
+        fase_processual: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        prioridade: Filtro multivalorado: texto ou lista, que vai
+            serializada como CSV.
+        tem_ementa: Flag booleana ``temEmenta``.
+        somente_ementa: Flag booleana ``pesquisaSomenteNasEmentas``.
         ordenacao: ``ordenacao`` (``mais_relevante``/``mais_recente``/
             ``menos_recente``).
-        data_juntada_inicio / data_juntada_fim: Intervalo de ``dataJuntada``
-            em ISO ``AAAA-MM-DD`` (``dataInicio`` / ``dataFim`` no backend).
+        data_juntada_inicio: Inicio do intervalo de ``dataJuntada``, em ISO
+            ``AAAA-MM-DD`` (``dataInicio`` no backend).
+        data_juntada_fim: Fim do intervalo de ``dataJuntada``, em ISO
+            ``AAAA-MM-DD`` (``dataFim`` no backend). O backend rejeita
+            ``dataFim`` sozinho: sem ``data_juntada_inicio``, ``dataInicio``
+            vai com :data:`DATA_INICIO_PISO`.
     """
     params: dict[str, Any] = {
         "texto": pesquisa,
@@ -199,9 +238,10 @@ def build_pesquisa_params(
         params["pesquisaSomenteNasEmentas"] = str(somente_ementa).lower()
     if ordenacao is not None:
         params["ordenacao"] = ordenacao
-    if data_juntada_inicio is not None:
-        params["dataInicio"] = data_juntada_inicio
     if data_juntada_fim is not None:
+        params["dataInicio"] = DATA_INICIO_PISO if data_juntada_inicio is None else data_juntada_inicio
         params["dataFim"] = data_juntada_fim
+    elif data_juntada_inicio is not None:
+        params["dataInicio"] = data_juntada_inicio
 
     return params

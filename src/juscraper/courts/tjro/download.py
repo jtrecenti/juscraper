@@ -1,13 +1,26 @@
 """Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
-import math
-import time
-
-from tqdm import tqdm
+from typing import Any
 
 from juscraper.core.http import RequestFn
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
+from juscraper.utils.pagination import Paginas, RespostaJson, contagem_json
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
+
+from .parse import cjsg_parse_manager
 
 BASE_URL = "https://juris-back.tjro.jus.br/search/varios_parametros/"
 RESULTS_PER_PAGE = 10
+# O backend Elasticsearch entrega só os 10.000 primeiros resultados de uma
+# busca. Medido em 16/11/2026: ``from`` + ``size`` acima de 10.000 responde
+# HTTP 500 (com 10 por página, ``from=9990`` responde e ``from=10000`` falha),
+# embora ``hits.total`` informe o total inteiro (123.574 em "dano moral").
+MAX_RESULTS = 10_000
+# Início das janelas quando a busca dividida por data não informa
+# ``data_julgamento_inicio``: o mesmo piso que a biblioteca dá à busca que só
+# informa a data final. Medido em 16/11/2026: em "dano moral", os 123.585
+# resultados têm data de julgamento entre 1990 e o dia da medição.
+PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 
 def build_cjsg_payload(
@@ -23,6 +36,7 @@ def build_cjsg_payload(
     data_julgamento_inicio: str = "",
     data_julgamento_fim: str = "",
     instancia: list | None = None,
+    *,
     termo_exato: bool = False,
 ) -> dict:
     """Build the JSON payload for the TJRO CJSG search API.
@@ -72,13 +86,25 @@ def build_cjsg_payload(
     }
 
 
+def _total(pagina: dict) -> int | None:
+    """O ``hits.total`` de uma página: o ``value`` do objeto do Elasticsearch 7, ou o inteiro; ``None`` sem ele."""
+    if (contagem := contagem_json(pagina, "hits", "total")) is not None:
+        return contagem
+    return contagem_json(pagina, "hits", "total", "value")
+
+
+# Onde a resposta traz as decisões e o id de cada uma; a contagem tem duas formas, lidas por ``_total``.
+_RESPOSTA = RespostaJson(("hits", "total", "value"), ("hits", "hits"), "_id")
+
+
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    auto_chunk: bool = True,
+    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJRO jurisprudence search.
 
@@ -86,37 +112,49 @@ def cjsg_download_manager(
 
     Args:
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
         request_fn: HTTP callable que faz retry + raise_for_status — em uso
             normal e ``TJROScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        auto_chunk: Com ``paginas=None``, divide por data de julgamento a
+            busca que passa de ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         **kwargs: Additional filter parameters forwarded to ``build_cjsg_payload``.
+
+    Raises:
+        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
+            janela de data) não traz ``hits.total``, ou quando uma página
+            dentro do total vem sem a lista ``hits.hits``, sem decisão ou com
+            as decisões de outra.
     """
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int, **datas: str) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
-        payload = build_cjsg_payload(pesquisa, offset=offset, **kwargs)
-        resp = request_fn("POST", BASE_URL, json=payload, timeout=30)
-        data: dict = resp.json()
-        return data
+        payload = build_cjsg_payload(pesquisa, offset=offset, **{**kwargs, **datas})
+        resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
+        return exigir_json(resp, dict)
 
-    if paginas is None:
-        first = _get_page(1)
-        resultados = [first]
-        total_info = first.get("hits", {}).get("total", {})
-        total = total_info.get("value", 0) if isinstance(total_info, dict) else total_info
-        n_pags = math.ceil(total / RESULTS_PER_PAGE) if total else 1
-        if n_pags > 1:
-            for pagina in tqdm(range(2, n_pags + 1), desc="Baixando CJSG TJRO"):
-                time.sleep(sleep_time)
-                resultados.append(_get_page(pagina))
-        return resultados
-
-    paginas_iter = list(paginas)
-    resultados = []
-    for pagina_1based in tqdm(paginas_iter, desc="Baixando CJSG TJRO"):
-        if resultados:
-            time.sleep(sleep_time)
-        resultados.append(_get_page(pagina_1based))
-    return resultados
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        tribunal="TJRO",
+        rotulo="data_julgamento",
+        teto=MAX_RESULTS,
+        por_pagina=RESULTS_PER_PAGE,
+        piso=PISO_DATA_JULGAMENTO,
+        buscar=lambda inicio, fim, pagina: _get_page(
+            pagina, data_julgamento_inicio=inicio or "", data_julgamento_fim=fim or ""
+        ),
+        contar_resultados=_total,
+        itens=_RESPOSTA.lista,
+        chave=_RESPOSTA.chave_de,
+        parse=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        nome_dos_itens="decisões",
+    )
+    return baixar_com_teto(
+        busca,
+        paginas,
+        kwargs.get("data_julgamento_inicio"),
+        kwargs.get("data_julgamento_fim"),
+        auto_chunk=auto_chunk,
+    )

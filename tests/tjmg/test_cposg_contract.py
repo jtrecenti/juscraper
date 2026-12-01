@@ -30,7 +30,7 @@ import juscraper as jus
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.cposg_parse import parse_partes
 from juscraper.courts.tjmg.schemas import OutputCPOSGTJMG
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes, timeout_enviado, urls_enviadas
 from tests.tjmg._helpers import FALHAS_DE_REDE
 
 BASE = "https://www4.tjmg.jus.br/juridico/sf"
@@ -184,6 +184,13 @@ def test_cposg_rejects_unknown_kwarg(scraper):
         scraper.cposg("0000359-79.2020.8.13.0205", foo=1)
 
 
+def test_cposg_kwarg_desconhecido_texto_canonico(scraper):
+    """A mensagem segue o formato canônico, com o rótulo do método e nada depois dos nomes."""
+    assert_unknown_kwarg_raises(
+        scraper.cposg, ["foo", "bar"], "0000359-79.2020.8.13.0205", rotulo="TJMGScraper.cposg", exata=True
+    )
+
+
 def test_cposg_rejects_invalid_length(scraper):
     with pytest.raises(ValueError, match="17 digitos"):
         scraper.cposg("123")
@@ -232,8 +239,7 @@ def test_cposg_500_persistente_no_resultado_nao_aborta_lote(scraper, mocker):
     with pytest.warns(UserWarning, match="12345678920208130024"):
         df = scraper.cposg(["1234567-89.2020.8.13.0024", "0000359-79.2020.8.13.0205"])
 
-    falhas = [c for c in responses.calls if "12345678920208130024" in c.request.url]
-    assert len(falhas) == TENTATIVAS
+    assert sum("12345678920208130024" in url for url in urls_enviadas()) == TENTATIVAS
     assert list(df["id_cnj"]) == ["12345678920208130024", "00003597920208130205"]
     assert pd.isna(df.iloc[0]["processo"])
     assert df.iloc[1]["processo_interno"] == "1.0000.26.408376-7/001"
@@ -268,7 +274,7 @@ def test_cposg_500_seguido_de_timeout_divide_as_mesmas_tentativas(scraper, mocke
     df = scraper.cposg("0000359-79.2020.8.13.0205")
 
     assert df.iloc[0]["processo_interno"] == "1.0000.26.408376-7/001"
-    assert [c.request.req_kwargs["timeout"] for c in responses.calls] == [(10, 30)] * 4
+    assert [timeout_enviado(c.request) for c in responses.calls] == [(10, 30)] * 4
 
 
 @responses.activate
@@ -427,3 +433,13 @@ def test_parse_partes_linhas_de_advogado_incompletas(substituto, esperado):
     )
 
     assert parse_partes(html)[0]["advogados"] == esperado
+
+
+def test_parse_partes_baixa_dentro_de_tag():
+    """Data de baixa numa tag depois do rótulo sai em ``baixa``, e não colada ao nome."""
+    original = load_sample_bytes("tjmg", "cposg/partes_baixado.html")
+    baixa = b"04/05/2012 - REMETIDOS \xe0 COMARCA DE ORIGEM"
+    com_tag = original.replace(b"<b>Baixa: </b>" + baixa, b"<b>Baixa: </b><span>" + baixa + b"</span>")
+    assert com_tag != original
+
+    assert parse_partes(com_tag.decode("iso-8859-1")) == parse_partes(original.decode("iso-8859-1"))

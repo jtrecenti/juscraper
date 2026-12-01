@@ -4,6 +4,7 @@ Run from repo root::
 
     pip install txtcaptcha    # required for live captcha decoding
     python -m tests.fixtures.capture.tjmg
+    python -m tests.fixtures.capture.tjmg teto   # only the two cap samples
 
 Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 
@@ -15,8 +16,9 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 - ``results_normal_page_NN.html`` — typical multi-page scenario.
 - ``single_page.html`` — single-page scenario.
 - ``no_results.html`` — zero-hit scenario.
-- ``erro_ora.html`` — search without a date filter: the portal answers with
-  ``ORA-20000 ... DRG-10599`` instead of results.
+- ``erro_ora.html`` — search without a date filter answered with
+  ``ORA-20000 ... DRG-10599`` instead of results (seen on 15/11/2026); only
+  saved when the portal answers with that error.
 - ``muitos_resultados.html`` — a common search with too many hits (11,170;
   1,905 are still listed): the portal answers "Sua pesquisa encontrou muitos
   resultados (N) e não pode ser exibida" instead of results.
@@ -27,6 +29,10 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
   (``listaClasse=600``) that ``cjsg_download`` follows from that page.
 - ``categorizada_acordaos_page_NN.html`` — the other rulings
   (``excluirRepetitivos=true``), pages 1 and 2.
+- ``teto_listada.html`` and ``teto_recusada.html`` — the two sides of the
+  cap of the common search (``MAX_RESULTS`` in ``tjmg/download.py``): "dano
+  moral" from 04/02 to 27/02/2025 is listed (4,927 hits on 30/11/2026), and
+  from 03/02 to 27/02/2025 it is refused with "muitos resultados (5.090)".
 
 The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
@@ -38,10 +44,15 @@ need it unless they use TJMG.
 """
 from __future__ import annotations
 
+import logging
+import sys
+
 import juscraper as jus
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
 
 from ._util import samples_dir_for
+
+logger = logging.getLogger(__name__)
 
 
 def _classify(
@@ -90,14 +101,26 @@ def main() -> None:
             return resp
         method = (resp.request.method or "GET").upper()
         filename = _classify(resp.url, method, scenario, counters)
+        if filename == "erro_ora.html" and b"ORA-20000" not in resp.content:
+            return resp
         if filename and filename not in seen_files:
             (dest / filename).write_bytes(resp.content)
-            print(f"[tjmg/{scenario}] -> {filename}")
+            logger.info("[tjmg/%s] -> %s", scenario, filename)
             seen_files.add(filename)
         return resp
 
     scraper.session.hooks["response"].append(hook)
 
+    if sys.argv[1:] == ["teto"]:
+        # Only the two search pages: the session samples (form, captcha, DWR) stay as they are.
+        seen_files.update({"form_acordao.html", "captcha.png", "dwr_validate.txt"})
+    else:
+        _capture_searches(scraper, state, counters)
+    _capture_teto(scraper, state)
+
+
+def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
+    """The typical, single-page, empty, database-error, too-many and categorized searches."""
     # Typical: 2-page pagination, with date filter to avoid the
     # "muitos resultados" cap (see ``muitos_resultados`` below).
     state["scenario"] = "typical"
@@ -108,11 +131,10 @@ def main() -> None:
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
-    print(f"[tjmg/typical] DataFrame columns: {list(df.columns)}")
-    print(f"[tjmg/typical] rows: {len(df)}")
+    logger.info("[tjmg/typical] DataFrame columns: %s", list(df.columns))
+    logger.info("[tjmg/typical] rows: %s", len(df))
 
-    # Single page: a narrower phrase whose hits fit in one page. Without a
-    # date filter the portal answers with ORA-20000 (see ``erro_ora``).
+    # Single page: a narrower phrase whose hits fit in one page.
     state["scenario"] = "single_page"
     counters.clear()
     df = scraper.cjsg(
@@ -121,9 +143,9 @@ def main() -> None:
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
-    print(f"[tjmg/single_page] rows: {len(df)}")
+    logger.info("[tjmg/single_page] rows: %s", len(df))
 
-    # Zero hits (with a date filter, for the same reason).
+    # Zero hits.
     state["scenario"] = "no_results"
     counters.clear()
     df = scraper.cjsg(
@@ -132,14 +154,18 @@ def main() -> None:
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
-    print(f"[tjmg/no_results] rows: {len(df)} (expected 0)")
+    logger.info("[tjmg/no_results] rows: %s (expected 0)", len(df))
 
     # The database error: only the download, which raises on it.
     state["scenario"] = "erro_ora"
     try:
         scraper.cjsg_download("dano moral", paginas=1)
     except TJMGBuscaSemListaError as exc:
-        print(f"[tjmg/erro_ora] {exc}")
+        logger.info("[tjmg/erro_ora] %s", exc)
+    except ValueError as exc:
+        logger.warning("[tjmg/erro_ora] no ORA-20000 this time (%s); erro_ora.html kept", exc)
+    else:
+        logger.warning("[tjmg/erro_ora] the portal listed the hits; erro_ora.html kept")
     # A common search with too many hits: the download raises ValueError.
     state["scenario"] = "muitos_resultados"
     try:
@@ -150,7 +176,7 @@ def main() -> None:
             data_julgamento_fim="31/03/2025",
         )
     except ValueError as exc:
-        print(f"[tjmg/muitos_resultados] {exc}")
+        logger.info("[tjmg/muitos_resultados] %s", exc)
     else:
         raise SystemExit("[tjmg/muitos_resultados] the portal listed the hits; pick a broader search")
     # The categorized search, followed into each category's list.
@@ -164,5 +190,24 @@ def main() -> None:
     )
 
 
+def _capture_teto(scraper, state: dict) -> None:
+    """Page 1 of a search just below the cap of the common search, and of one just above it."""
+    state["scenario"] = "teto_listada"
+    raw = scraper.cjsg_download(
+        "dano moral", paginas=1, data_julgamento_inicio="04/02/2025", data_julgamento_fim="27/02/2025"
+    )
+    logger.info("[tjmg/teto_listada] pages: %s", len(raw))
+    state["scenario"] = "teto_recusada"
+    try:
+        scraper.cjsg_download(
+            "dano moral", paginas=1, data_julgamento_inicio="03/02/2025", data_julgamento_fim="27/02/2025"
+        )
+    except ValueError as exc:
+        logger.info("[tjmg/teto_recusada] %s", exc)
+    else:
+        raise SystemExit("[tjmg/teto_recusada] the portal listed the hits; the cap moved")
+
+
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()

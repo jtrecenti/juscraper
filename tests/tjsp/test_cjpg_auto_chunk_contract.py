@@ -4,7 +4,6 @@ Mesma estrutura de ``test_cjsg_auto_chunk_contract.py``, com dedup por
 ``id_processo`` (chave canônica do parser cjpg, vide
 ``_esaj/cjpg_parse.py``).
 """
-import warnings
 from datetime import date
 
 import pandas as pd
@@ -103,39 +102,6 @@ def test_auto_chunk_default_short_window_with_paginas_ok(tmp_path, mocker):
     assert kwargs["paginas"] == range(1, 3)
 
 
-def test_sniff_emite_um_deprecation_por_alias_no_caminho_noop(tmp_path, mocker):
-    """Cada alias passado vira exatamente 1 ``DeprecationWarning`` (não 2).
-
-    O ``run_auto_chunk`` normaliza os aliases uma vez e propaga apenas os
-    nomes canônicos, evitando que o ``cjpg_download`` downstream repita os
-    warnings. Como
-    ``cjpg_download`` está mockado, capturamos exatamente os warnings
-    emitidos pelo ``run_auto_chunk``.
-    """
-    _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always")
-        scraper.cjpg(
-            "dano moral",
-            data_inicio="01/01/2024",
-            data_fim="31/12/2024",
-        )
-
-    deprecation_warnings = [
-        warning for warning in w
-        if issubclass(warning.category, DeprecationWarning)
-    ]
-    aliases_passados = {"data_inicio", "data_fim"}
-    mensagens = [str(warning.message) for warning in deprecation_warnings]
-    for alias in aliases_passados:
-        assert sum(1 for m in mensagens if f"'{alias}'" in m) == 1, (
-            f"Esperado exatamente 1 DeprecationWarning para '{alias}', "
-            f"recebido: {mensagens}"
-        )
-
-
 def test_auto_chunk_not_propagated_to_download(tmp_path, mocker):
     """`auto_chunk` nao deve aparecer nos kwargs propagados ao schema."""
     download, _ = _patch_pipeline(mocker)
@@ -175,89 +141,26 @@ def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mock
     download.assert_not_called()
 
 
-def test_pesquisa_plus_query_alias_long_window_raises(tmp_path, mocker):
-    """Conflito ``pesquisa`` + alias ``query`` no caminho chunked = ValueError.
+def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker):
+    """``pesquisa`` em janela longa chega a todas as janelas pela API pública.
 
-    Mesmo gate testado em ``test_cjsg_auto_chunk_contract.py``: sem o
-    ``normalize_pesquisa`` no orquestrador, o alias seria descartado
-    silentemente e o caminho chunked divergiria do noop (que levanta
-    ``ValueError`` via ``cjpg_download``).
+    Se o valor se perdesse no orquestrador, cada janela rodaria com
+    ``pesquisa=""``, uma busca sem termo que devolve todas as sentenças do
+    período.
     """
     download, _ = _patch_pipeline(mocker)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(ValueError, match=r"'pesquisa'.*'query'"):
-        scraper.cjpg(
-            "dano moral",
-            query="outra coisa",
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
-        )
-
-    download.assert_not_called()
-
-
-def test_query_alias_only_long_window_works(tmp_path, mocker):
-    """`cjpg(query="x")` (sem ``pesquisa``) em janela longa: alias funciona.
-
-    cjpg admite ``pesquisa=""`` por default, entao o orquestrador deve
-    chamar ``normalize_pesquisa`` com ``pesquisa or None`` para evitar
-    falso positivo de conflito quando so o alias foi passado.
-    """
-    counter = {"i": 0}
-
-    def fake_parse(_path):
-        counter["i"] += 1
-        return pd.DataFrame({"id_processo": [f"proc-{counter['i']}"]})
-
-    download, _ = _patch_pipeline(mocker, parse_side_effect=fake_parse)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        df = scraper.cjpg(
-            query="dano moral",
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
-        )
-
-    assert download.call_count == 3
-    assert len(df) == 3
-
-
-@pytest.mark.parametrize("alias", ["query", "termo"])
-def test_search_alias_long_window_reaches_every_window(tmp_path, mocker, alias):
-    """Alias de busca em janela longa chega a todas as janelas pela API pública.
-
-    O orquestrador precisa guardar o valor devolvido por
-    ``normalize_pesquisa`` antes de ``pop_normalize_aliases`` consumir o
-    alias. Se o valor for descartado, cada janela roda com ``pesquisa=""``,
-    uma busca sem termo que devolve todas as sentenças do período. O alias
-    também precisa emitir o ``DeprecationWarning`` uma única vez, e não ficar
-    silenciado no caminho dividido.
-    """
-    download, _ = _patch_pipeline(mocker)
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always")
-        scraper.cjpg(
-            **{alias: "via alias"},
-            data_julgamento_inicio="01/01/2022",
-            data_julgamento_fim="31/12/2024",
-        )
+    scraper.cjpg(
+        pesquisa="via pesquisa",
+        data_julgamento_inicio="01/01/2022",
+        data_julgamento_fim="31/12/2024",
+    )
 
     # 01/01/2022 -> 31/12/2024 = 1096 dias = 3 janelas de até 366 dias.
     assert download.call_count == 3
     pesquisas = [call.kwargs["pesquisa"] for call in download.call_args_list]
-    assert pesquisas == ["via alias"] * 3
-
-    mensagens = [
-        str(warning.message) for warning in w
-        if issubclass(warning.category, DeprecationWarning)
-    ]
-    assert len(mensagens) == 1, mensagens
-    assert f"'{alias}'" in mensagens[0]
+    assert pesquisas == ["via pesquisa"] * 3
 
 
 # --- Auto-fill de data parcial (refs bug TJSP cjpg) --------------------------

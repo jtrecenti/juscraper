@@ -1,5 +1,4 @@
-"""
-Downloads raw results from the TJPE jurisprudence search.
+"""Downloads raw results from the TJPE jurisprudence search.
 
 The TJPE website is a stateful JSF/RichFaces application.  The search flow is:
 
@@ -9,17 +8,19 @@ The TJPE website is a stateful JSF/RichFaces application.  The search flow is:
 4. AJAX POST resultado.xhtml    -> paginate to page N
 """
 
+import functools
 import logging
 import math
 import re
 import time
 
 from bs4 import BeautifulSoup, Tag
-from tqdm import tqdm
 
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import extract_count_with_cascade
+from juscraper.utils.pagination import AvisoVazio, Contagem, Paginas, baixar_paginas_pedidas, extract_count_with_cascade
+
+from .parse import cjsg_parse
 
 logger = logging.getLogger(__name__)
 
@@ -40,14 +41,21 @@ _CURRENT_DATE_HINT = "04/2026"
 # O ID real vem do JS `jsfcljs(...)` na pagina de consulta.
 DEFAULT_SUBMIT_ID = "formPesquisaJurisprudencia:j_id101"
 
+# Cascata da contagem: o cabeçalho "Documentos encontrados: N" da página de
+# resultados e as células "N documentos encontrados" da página de escolha.
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = (
     "div.resultado-header table.table-header-resultado",
+    "div.escolha-resultado-table td.text-right",
 )
+_ROTULO_RE = re.compile(r"Documentos\s+encontrados:\s*(\d+)", re.IGNORECASE)
 _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    re.compile(r"Documentos\s+encontrados:\s*(\d+)", re.IGNORECASE),
+    _ROTULO_RE,
     re.compile(r"(\d+)\s+documentos\s+encontrados", re.IGNORECASE),
 )
 _ZERO_MARKERS: tuple[str, ...] = ("nenhum documento encontrado",)
+# Na contagem, o aviso só vale nas células da tabela de escolha do tipo, onde
+# o portal o põe no lugar de "N documentos encontrados".
+_AVISO_VAZIO = AvisoVazio(("div.escolha-resultado-table td",), _ZERO_MARKERS)
 
 
 def extract_viewstate(html: str) -> str:
@@ -61,14 +69,19 @@ def extract_viewstate(html: str) -> str:
 
 
 def extract_total_docs(html: str) -> int:
-    """Extract total document count using cascading selectors + regexes (refs #87)."""
-    n = extract_count_with_cascade(
-        html,
-        css_selectors=_PAGINATION_CSS_SELECTORS,
-        regex_patterns=_PAGINATION_REGEXES,
-        zero_markers=_ZERO_MARKERS,
-        fallback_max_int=False,
-    )
+    """Lê o total de documentos do cabeçalho ou da página de escolha (refs #87).
+
+    Sem os seletores, o HTML da página (``fallback_html``) só é lido com o
+    rótulo "Documentos encontrados: N", que exige os dois-pontos: "3 documentos
+    encontrados" numa ementa não vira total. O aviso de busca vazia só vale
+    quando nenhuma contagem aparece, e só nas células da tabela de escolha.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    n = extract_count_with_cascade(soup, css_selectors=_PAGINATION_CSS_SELECTORS, regex_patterns=_PAGINATION_REGEXES)
+    if n is None:
+        n = extract_count_with_cascade(
+            soup, regex_patterns=(_ROTULO_RE,), aviso_vazio=_AVISO_VAZIO, fallback_html=True
+        )
     return n if n is not None else 0
 
 
@@ -240,7 +253,7 @@ def build_cjsg_form_body(
 
 def step1_get_session(request_fn: RequestFn) -> tuple[str, str]:
     """GET the search page; return (HTML, ViewState)."""
-    resp = request_fn("GET", CONSULTA_URL, timeout=30)
+    resp = request_fn("GET", CONSULTA_URL, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
     return resp.text, extract_viewstate(resp.text)
 
@@ -276,7 +289,7 @@ def step2_post_search(
         meio_tramitacao=meio_tramitacao,
         tipo_decisao=tipo_decisao,
     )
-    resp = request_fn("POST", CONSULTA_URL, data=data, timeout=30)
+    resp = request_fn("POST", CONSULTA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
     return resp.text, extract_viewstate(resp.text)
 
@@ -295,7 +308,7 @@ def step3_choose_tipo(
         "javax.faces.ViewState": viewstate,
         button_id: button_id,
     }
-    resp = request_fn("POST", ESCOLHA_URL, data=data, timeout=30)
+    resp = request_fn("POST", ESCOLHA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
     return resp.text, extract_viewstate(resp.text)
 
@@ -321,14 +334,14 @@ def step4_paginate(
         "X-Requested-With": "XMLHttpRequest",
         "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     }
-    resp = request_fn("POST", RESULTADO_URL, data=data, headers=headers, timeout=30)
+    resp = request_fn("POST", RESULTADO_URL, data=data, headers=headers, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
     return resp.text
 
 
 def cjsg_download(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     data_julgamento_inicio: str | None = None,
@@ -338,14 +351,28 @@ def cjsg_download(
     assunto: str | None = None,
     meio_tramitacao: str | None = None,
     tipo_decisao: str = "acordaos",
+    sleep_time: float = 1.0,
 ) -> list[str]:
-    """
-    Download raw HTML pages from the TJPE jurisprudence search.
+    """Download raw HTML pages from the TJPE jurisprudence search.
 
     Args:
+        pesquisa: Termo de busca livre.
+        paginas: Paginas 1-based; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPEScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        data_julgamento_inicio: Data inicial de julgamento, ja no formato
+            do formulario.
+        data_julgamento_fim: Data final de julgamento, ja no formato do
+            formulario.
+        relator: Nome do relator, igual ao valor do dropdown do formulario.
+        classe: Codigo CNJ da classe.
+        assunto: Codigo CNJ do assunto.
+        meio_tramitacao: Filtro de meio de tramitacao (ex.: ``"ELETRONICO"``).
+        tipo_decisao: ``"acordaos"``, ``"monocraticas"`` ou ``"todos"``; ver
+            :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`.
+        sleep_time: Pausa, em segundos, antes de cada requisição depois da
+            primeira; o client passa ``self.sleep_time``.
 
     Returns a list of HTML strings, one per page.
     """
@@ -356,7 +383,7 @@ def cjsg_download(
 
     # Step 1 - GET search page
     search_html, vs = step1_get_session(request_fn)
-    time.sleep(1)
+    time.sleep(sleep_time)
 
     # Step 2 - POST search form
     response_html, vs = step2_post_search(
@@ -370,7 +397,7 @@ def cjsg_download(
         tipo_decisao=tipo_decisao,
         search_html=search_html,
     )
-    time.sleep(1)
+    time.sleep(sleep_time)
 
     if is_sem_resultados_page(response_html):
         avisar(
@@ -387,7 +414,6 @@ def cjsg_download(
         if tipo_decisao == "todos" and tipo_zerado_na_escolha(response_html, tipo_label):
             tipo_label = "Decisões Monocráticas"
         results_html, vs = step3_choose_tipo(request_fn, vs, response_html, tipo_label)
-        time.sleep(1)
     elif is_results_page(response_html):
         results_html = response_html
     else:
@@ -406,19 +432,14 @@ def cjsg_download(
 
     form_id, scroller_id = extract_pagination_ids(results_html)
 
-    # Determine pages to download
-    pages_iter: list = (
-        list(range(1, total_pages + 1)) if paginas is None else list(paginas)
+    # A busca abre na página 1, que traz o total; ela vai ao laço comum em
+    # ``pagina_1``, e as demais saem de ``buscar``.
+    return baixar_paginas_pedidas(
+        paginas,
+        functools.partial(step4_paginate, request_fn, vs, form_id, scroller_id, pesquisa),
+        Contagem(n_pags=total_pages, n_resultados=total_docs),
+        tribunal="TJPE",
+        ler_parcial=cjsg_parse,
+        sleep_time=sleep_time,
+        pagina_1=results_html,
     )
-
-    results = []
-
-    for page_num in tqdm(pages_iter, desc=f"Downloading TJPE {tipo_label}"):
-        if page_num == 1:
-            results.append(results_html)
-        else:
-            html = step4_paginate(request_fn, vs, form_id, scroller_id, pesquisa, page_num)
-            results.append(html)
-            time.sleep(1)
-
-    return results

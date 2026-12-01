@@ -3,33 +3,32 @@
 Mirrors the exact payload sent by the 5 eSAJ-puros scrapers
 (TJAC/TJAL/TJAM/TJCE/TJMS) before this refactor. TJSP has a slightly
 different body (no ``conversationId``, no ``dtPublicacao*``, different
-field order) and builds its own in ``juscraper.courts.tjsp.forms``.
+field order) and builds its own in ``juscraper.courts.tjsp.forms``; the
+fields both bodies share come from :func:`campos_comuns_cjsg`.
 """
 from __future__ import annotations
 
 from typing import Any
 
 
-def build_cjsg_form_body(
+def campos_comuns_cjsg(
     *,
     pesquisa: str,
-    ementa: str | None = None,
-    numero_recurso: str | None = None,
-    classe: str | None = None,
-    assunto: str | None = None,
-    comarca: str | None = None,
-    orgao_julgador: str | None = None,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    origem: str = "T",
-    tipo_decisao: str = "acordao",
-) -> dict[str, Any]:
-    """Return the form body expected by ``cjsg/resultadoCompleta.do`` (eSAJ-puros)."""
-    tipo_param = "A" if tipo_decisao == "acordao" else "D"
+    ementa: str | None,
+    numero_recurso: str | None,
+    classe: str | None,
+    assunto: str | None,
+    comarca: str | None,
+    orgao_julgador: str | None,
+    data_julgamento_inicio: str | None,
+    data_julgamento_fim: str | None,
+) -> dict[str, str]:
+    """Campos do POST de ``cjsg/resultadoCompleta.do`` iguais no eSAJ-puro e no TJSP.
+
+    Devolve os campos na ordem em que os dois corpos os enviam; cada builder
+    acrescenta antes e depois os campos que só ele manda.
+    """
     return {
-        "conversationId": "",
         "dados.buscaInteiroTeor": pesquisa,
         "dados.pesquisarComSinonimos": "S",
         "dados.buscaEmenta": ementa or "",
@@ -62,6 +61,40 @@ def build_cjsg_form_body(
         "dados.dtJulgamentoFim": data_julgamento_fim or "",
         "dados.dtRegistroInicio": "",
         "dados.dtRegistroFim": "",
+    }
+
+
+def build_cjsg_form_body(
+    *,
+    pesquisa: str,
+    ementa: str | None = None,
+    numero_recurso: str | None = None,
+    classe: str | None = None,
+    assunto: str | None = None,
+    comarca: str | None = None,
+    orgao_julgador: str | None = None,
+    data_julgamento_inicio: str | None = None,
+    data_julgamento_fim: str | None = None,
+    data_publicacao_inicio: str | None = None,
+    data_publicacao_fim: str | None = None,
+    origem: str = "T",
+    tipo_decisao: str = "acordao",
+) -> dict[str, Any]:
+    """Return the form body expected by ``cjsg/resultadoCompleta.do`` (eSAJ-puros)."""
+    tipo_param = "A" if tipo_decisao == "acordao" else "D"
+    return {
+        "conversationId": "",
+        **campos_comuns_cjsg(
+            pesquisa=pesquisa,
+            ementa=ementa,
+            numero_recurso=numero_recurso,
+            classe=classe,
+            assunto=assunto,
+            comarca=comarca,
+            orgao_julgador=orgao_julgador,
+            data_julgamento_inicio=data_julgamento_inicio,
+            data_julgamento_fim=data_julgamento_fim,
+        ),
         "dados.dtPublicacaoInicio": data_publicacao_inicio or "",
         "dados.dtPublicacaoFim": data_publicacao_fim or "",
         "dados.origensSelecionadas": origem,

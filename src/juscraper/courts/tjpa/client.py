@@ -1,72 +1,93 @@
-"""
-Scraper for the Tribunal de Justica do Estado do Para (TJPA).
-"""
-from typing import Literal
+"""Scraper for the Tribunal de Justica do Estado do Para (TJPA)."""
+from collections.abc import Mapping
+from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 
-from juscraper.core.http import HTTPScraper
-from juscraper.utils.params import apply_input_pipeline_search, to_iso_date
+from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.schemas import BuscarEm
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJPA
+from .schemas import InputCJSGTJPA, QueryType, SortBy
 
 
 class TJPAScraper(HTTPScraper):
-    """Scraper for the Tribunal de Justica do Estado do Para."""
+    """Raspador do Tribunal de Justiça do Estado do Pará."""
 
     BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 
-    def __init__(self):
-        super().__init__("TJPA")
+    perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
+        "cjsg": RequestPolicy(timeout=30, expect_json=True),
+    }
 
-    def cpopg(self, id_cnj: str | list[str]):
-        """Stub: first instance case consultation not implemented for TJPA."""
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
+        super().__init__("TJPA", sleep_time=sleep_time, politica=politica)
+
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de primeiro grau: não implementada para o TJPA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJPA.")
 
-    def cposg(self, id_cnj: str | list[str]):
-        """Stub: second instance case consultation not implemented for TJPA."""
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
+        """Consulta processual de segundo grau: não implementada para o TJPA.
+
+        Raises:
+            NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
+        """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJPA.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: str | None = None,
         orgao_julgador_colegiado: str | None = None,
         classe: str | None = None,
         assunto: str | None = None,
         origem: list | None = None,
         tipo: list | None = None,
-        sort_by: str = "datajulgamento",
+        sort_by: SortBy = "datajulgamento",
         sort_order: Literal["asc", "desc"] = "desc",
-        query_type: str = "free",
-        query_scope: str = "ementa",
-        **kwargs,
+        query_type: QueryType = "free",
+        buscar_em: BuscarEm | None = None,
+        **kwargs: Any,
     ) -> list:
-        """Baixa resultados crus da busca de jurisprudencia do TJPA (varias paginas).
+        """Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).
 
-        Filtros de data (``data_julgamento_inicio``/``_fim``,
-        ``data_publicacao_inicio``/``_fim``) chegam via ``**kwargs`` e sao
-        validados pelo schema :class:`InputCJSGTJPA`; as de julgamento vao ao
-        portal um dia antes (#508). Aliases deprecados
-        (``data_inicio``/``data_fim``, ``query``/``termo``) sao popados antes
-        da validacao.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
+        lista completa.
 
         Returns:
-            Respostas JSON cruas (uma por pagina).
+            Respostas JSON cruas (uma por página).
 
-        See also:
+        See Also:
             :class:`InputCJSGTJPA` — fonte da verdade dos filtros aceitos.
         """
+        # ``None`` deixa valer o default do schema.
+        if buscar_em is not None:
+            kwargs["buscar_em"] = buscar_em
         inp = apply_input_pipeline_search(
             InputCJSGTJPA,
             "TJPAScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             relator=relator,
             orgao_julgador_colegiado=orgao_julgador_colegiado,
             classe=classe,
@@ -76,101 +97,114 @@ class TJPAScraper(HTTPScraper):
             sort_by=sort_by,
             sort_order=sort_order,
             query_type=query_type,
-            query_scope=query_scope,
         )
 
         return cjsg_download_manager(
             pesquisa=inp.pesquisa,
-            paginas=inp.paginas,
+            paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             relator=inp.relator,
             orgao_julgador_colegiado=inp.orgao_julgador_colegiado,
             classe=inp.classe,
             assunto=inp.assunto,
             origem=inp.origem,
             tipo=inp.tipo,
-            data_julgamento_inicio=to_iso_date(inp.data_julgamento_inicio),
-            data_julgamento_fim=to_iso_date(inp.data_julgamento_fim),
-            data_publicacao_inicio=to_iso_date(inp.data_publicacao_inicio),
-            data_publicacao_fim=to_iso_date(inp.data_publicacao_fim),
+            data_julgamento_inicio=inp.data_julgamento_inicio,
+            data_julgamento_fim=inp.data_julgamento_fim,
+            data_publicacao_inicio=inp.data_publicacao_inicio,
+            data_publicacao_fim=inp.data_publicacao_fim,
             sort_by=inp.sort_by,
             sort_order=inp.sort_order,
             query_type=inp.query_type,
-            query_scope=inp.query_scope,
+            buscar_em=inp.buscar_em,
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
-        """
-        Extracts relevant data from the raw results returned by TJPA.
-        Returns a DataFrame with the decisions.
+        """Lê as respostas brutas baixadas por :meth:`cjsg_download`.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+
+        Returns:
+            Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: str | None = None,
         orgao_julgador_colegiado: str | None = None,
         classe: str | None = None,
         assunto: str | None = None,
         origem: list | None = None,
         tipo: list | None = None,
-        sort_by: str = "datajulgamento",
+        sort_by: SortBy = "datajulgamento",
         sort_order: Literal["asc", "desc"] = "desc",
-        query_type: str = "free",
-        query_scope: str = "ementa",
-        **kwargs,
+        query_type: QueryType = "free",
+        buscar_em: BuscarEm | None = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudencia no TJPA (download + parse).
+        """Busca jurisprudência no TJPA (download + parse).
 
         Args:
-            pesquisa (str): Termo de busca livre.
-            paginas (int | list | range | None): Paginas 1-based; ``None`` baixa
+            pesquisa: Termo de busca livre, procurado no campo indicado
+                por ``buscar_em``.
+            paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
-            relator (str | None): Nome do relator.
-            orgao_julgador_colegiado (str | None): Orgao colegiado.
-            classe (str | None): Classe processual.
-            assunto (str | None): Assunto.
-            origem (list | None): Lista de origens (default backend:
+            relator: Nome do relator.
+            orgao_julgador_colegiado: Órgão colegiado.
+            classe: Classe processual.
+            assunto: Assunto.
+            origem: Lista de origens (default backend:
                 ``["tribunal de justica do estado do para"]``).
-            tipo (list | None): Lista de tipos de decisao (default backend:
+            tipo: Lista de tipos de decisão (default backend:
                 ``["acordao", "decisao monocratica"]``).
-            sort_by (str): ``"datajulgamento"`` (default), ``"datapublicacao"``
-                ou ``"relevancia"``. O indice do portal tem decisoes com data
-                de julgamento impossivel, como o ano 8201 ou 2106 (observado
+            sort_by: ``"datajulgamento"`` (default), ``"datapublicacao"``
+                ou ``"relevancia"``. O índice do portal tem decisões com data
+                de julgamento impossível, como o ano 8201 ou 2106 (observado
                 em 15/11/2026), e, com o default (``"datajulgamento"`` em
-                ordem ``"desc"``), elas vem primeiro. O juscraper repassa a
+                ordem ``"desc"``), elas vêm primeiro. O juscraper repassa a
                 data como a fonte a entrega; para exclui-las, filtre
-                ``data_julgamento_fim``. Outra ordenacao so as tira do topo.
-            sort_order (str): ``"asc"`` ou ``"desc"``. Default ``"desc"``.
-            query_type (str): ``"free"`` (default) ou ``"anywords"``.
-            query_scope (str): ``"ementa"`` (default) ou ``"inteiroTeor"``.
+                ``data_julgamento_fim``. Outra ordenação só as tira do topo.
+            sort_order: ``"asc"`` ou ``"desc"``. Default ``"desc"``.
+            query_type: ``"free"`` (default) ou ``"anywords"``.
+            buscar_em: Onde procurar ``pesquisa``: ``"ementa"``
+                (default; ``None`` também) ou ``"inteiro_teor"`` (texto
+                integral da decisão, que inclui a ementa), as duas opções do
+                portal. Outro valor levanta ``ValidationError``. Em
+                26/11/2026, a API ignorava a escolha, também no site: as duas
+                procuravam o termo na ementa e no inteiro teor e traziam o
+                mesmo resultado.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPA`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                  Enviadas ao portal um dia antes, que compensa o desvio do
-                  filtro do TJPA (#508).
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): nos mesmos formatos.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
-
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
 
         Returns:
-            DataFrame com as decisoes.
+            DataFrame com as decisões. ``ementa`` e ``None`` na decisão
+                monocrática, que o portal manda sem ementa.
 
-        See also:
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpa = jus.scraper("tjpa")
+            >>> df = tjpa.cjsg("dano moral", paginas=1,
+            ...                data_julgamento_inicio="2024-01-01")
+
+        See Also:
             :class:`InputCJSGTJPA` — schema pydantic e a fonte da verdade dos
             filtros aceitos.
         """
@@ -186,6 +220,6 @@ class TJPAScraper(HTTPScraper):
             sort_by=sort_by,
             sort_order=sort_order,
             query_type=query_type,
-            query_scope=query_scope,
+            buscar_em=buscar_em,
             **kwargs,
         ))

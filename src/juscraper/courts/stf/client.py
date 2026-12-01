@@ -1,13 +1,18 @@
 """Scraper for the Brazilian Supreme Court (STF) jurisprudence search."""
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any, ClassVar, cast
+
+import numpy as np
 import pandas as pd
 import requests
 
-from juscraper.core.http import HTTPScraper
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.parse_utils import coerce_date_columns, corpo_json
 from juscraper.core.waf import eh_desafio_waf
-from juscraper.utils.params import SEARCH_ALIASES
+from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
+from juscraper.utils.params import normalize_paginas
 
 from ._collection import FILTERS, Collection
 from ._input import search_input
@@ -17,12 +22,18 @@ from .download import BASE_URL, build_payload
 from .parse import parse_contagem, validate_search_response
 from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
+# O perfil ``cjsg`` não exige JSON (``expect_json``): o desafio do WAF chega
+# como HTTP 202 com HTML e é reconhecido depois da resposta, em ``_buscar``.
+_RESPOSTA_DA_BUSCA = PaginaEsperada(
+    "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
+    "o objeto JSON da busca",
+    "o portal respondeu outra coisa (manutenção, página do proxy); tente de novo mais tarde",
+)
 
-def _pesquisa_ou_tudo(pesquisa: str | None, kwargs: dict) -> str | None:
-    """Sem termo, a busca vai com ``"*"``, salvo quando o termo chega por um alias deprecado."""
-    if pesquisa is None and not set(SEARCH_ALIASES) & kwargs.keys():
-        return "*"
-    return pesquisa
+
+def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
+    """Sem termo, a busca vai com ``"*"``."""
+    return "*" if pesquisa is None else pesquisa
 
 
 def _levantar_limite_da_api(resp: requests.Response) -> None:
@@ -34,18 +45,20 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
     """
     if resp.status_code != 403:
         return
-    try:
-        detalhe = resp.json().get("detail")
-    except (ValueError, AttributeError):
-        return
+    corpo = corpo_json(resp)
+    detalhe = corpo.get("detail") if isinstance(corpo, dict) else None
     if detalhe:
         raise ValueError(f"A API do STF recusou a busca: {detalhe}")
 
 
 class STFScraper(HTTPScraper):
-    """Scraper for the STF jurisprudence search (acordaos e decisoes monocraticas)."""
+    """Raspador da busca de jurisprudência do STF (acórdãos e decisões monocráticas)."""
 
     BASE_URL = BASE_URL
+
+    perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
+        "cjsg": RequestPolicy(timeout=60),
+    }
 
     def __init__(
         self,
@@ -53,16 +66,19 @@ class STFScraper(HTTPScraper):
         *,
         verbose: int = 0,
         sleep_time: float = 1.0,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         """Cria o scraper.
 
         Args:
-            waf_token (str | None): Cookie ``aws-waf-token`` ja obtido. Sem ele, as
+            waf_token: Cookie ``aws-waf-token`` ja obtido. Sem ele, as
                 buscas vao sem cookie; se o WAF desafiar, o scraper obtem um com o
                 Playwright (extra ``juscraper[waf]``) e o renova a cada novo desafio.
-            verbose (int): Nivel de log.
-            sleep_time (float): Pausa em segundos entre paginas. Default ``1.0``.
+            verbose: Nivel de log.
+            sleep_time: Pausa em segundos entre paginas. Default ``1.0``.
+            **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
+                (``download_path`` e ``politica``); nome desconhecido levanta
+                ``TypeError``.
         """
         self._waf_token = waf_token
         super().__init__("STF", verbose=verbose, sleep_time=sleep_time, **kwargs)
@@ -83,7 +99,7 @@ class STFScraper(HTTPScraper):
 
     def _post(self, payload: dict) -> requests.Response:
         return self._request_with_retry(
-            "POST", BASE_URL, json=payload, timeout=60, on_response=_levantar_limite_da_api
+            "POST", BASE_URL, json=payload, perfil="cjsg", on_response=_levantar_limite_da_api
         )
 
     def _buscar(self, payload: dict) -> dict:
@@ -98,17 +114,17 @@ class STFScraper(HTTPScraper):
                     "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
                     "Aguarde alguns minutos antes de tentar outra vez."
                 )
-        dados: dict = resp.json()
+        dados = cast(dict, exigir_pagina(corpo_json(resp), _RESPOSTA_DA_BUSCA, url=BASE_URL))
         validate_search_response(dados)
         return dados
 
     def listar_decisoes(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        **kwargs,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
-        """Lista acordaos ou decisoes monocraticas da busca de jurisprudencia do STF.
+        """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.
 
         Com ``paginas=None``, divide buscas acima do teto em janelas de datas
         disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e
@@ -117,51 +133,54 @@ class STFScraper(HTTPScraper):
         incompleta reinicia na página 1, sem unir tentativas.
 
         Args:
-            pesquisa (str | None): Termos na sintaxe do portal: ``$`` como curinga
-                (``terceiriz$``), ``ou`` como disjuncao, ``AND``/``NOT`` e aspas do
+            pesquisa: Termos na sintaxe do portal: ``$`` como curinga
+                (``terceiriz$``), ``ou`` como disjunção, ``AND``/``NOT`` e aspas do
                 Elasticsearch. ``None`` busca tudo o que os filtros selecionam.
-            paginas (int | list | range | None): Paginas 1-based; ``None`` baixa
-                todas. Default ``None``.
+            paginas: Páginas 1-based; ``None`` baixa
+                todas. Default ``None``. A página repetida sai uma vez só, e a
+                além do total vai para o log, sem requisição.
             **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesSTF`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
-                * ``base`` (str): ``"decisoes"`` (monocraticas, default) ou
+                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"`` (monocráticas, default) ou
                   ``"acordaos"``. Backend: ``post_filter`` em ``base``.
-                * ``classe`` (str | list[str]): Sigla da classe processual (ex.:
+                * ``classe`` (str | list[str] | None): Sigla da classe processual (ex.:
                   ``"Rcl"``). Backend:
                   ``processo_classe_processual_unificada_classe_sigla.keyword``.
-                * ``inteiro_teor`` (bool): Pesquisa tambem no inteiro teor, como a
-                  opcao do portal. Default ``False``.
+                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde procurar ``pesquisa``. ``"ementa"``
+                  (default) busca nos campos que o portal usa por padrão: a
+                  ementa e também o texto da decisão, a indexação, as partes e
+                  outros dados do documento, sem o inteiro teor.
+                  ``"inteiro_teor"`` soma a esses campos o inteiro teor, como a
+                  opção "pesquisar no inteiro teor" do portal. Outro valor
+                  levanta ``ValidationError``.
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date): ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
+                  (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
                   ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date): nos mesmos formatos.
-                * ``tamanho_pagina`` (int): Documentos por pagina, de 1 a 250.
+                  (str | date | None): nos mesmos formatos.
+                * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
                   Default ``250``.
-                * ``checkpoint_dir`` (str | Path): Diretório opcional de páginas
+                * ``checkpoint_dir`` (str | Path | None): Diretório opcional de páginas
                   e manifesto. Sem ele, não grava arquivos. Diretório ocupado
                   exige retomada compatível, nunca é sobrescrito por coleta nova.
                 * ``resume`` (bool): Retoma o checkpoint compatível. Default ``False``.
 
-        Aliases deprecados (popados com ``DeprecationWarning`` antes do pydantic):
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_julgamento_de`` / ``_ate`` -> ``data_julgamento_inicio`` / ``_fim``
-            * ``data_publicacao_de`` / ``_ate`` -> ``data_publicacao_inicio`` / ``_fim``
-
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
             ValueError: Página além do teto, dia saturado, contagem inexata ou
                 alterada, IDs inválidos ou checkpoint incompatível/corrompido.
+            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
+                com ``result`` (página de manutenção ou do proxy, corpo de erro).
+                Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
-            ImportError: Quando o WAF desafia e o Playwright nao esta instalado.
+            ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Uma linha por documento, com ``processo``, ``classe``,
                 ``relator``, ``data_julgamento``, ``data_publicacao``, ``ementa``
-                (acordaos), ``decisao_texto`` (monocraticas), ``inteiro_teor_url`` e o
+                (acórdãos), ``decisao_texto`` (monocráticas), ``inteiro_teor_url`` e o
                 restante do ``_source`` da API.
 
         Examples: Exemplo
@@ -170,47 +189,68 @@ class STFScraper(HTTPScraper):
             >>> df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=1,
             ...                          data_publicacao_fim="20/08/2023")
 
-        See also:
+        See Also:
             :class:`InputListarDecisoesSTF` — schema pydantic e a fonte da verdade
             dos filtros aceitos.
         """
-        inp = search_input(
+        kwargs["paginas"] = normalize_paginas(paginas)
+        inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa, kwargs), paginas, kwargs,
+            _pesquisa_ou_tudo(pesquisa), kwargs,
         )
-        df = Collection(self._buscar, self.sleep_time, inp).run()
+        df = Collection(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
         return df
 
-    def contar_decisoes(self, pesquisa: str | None = None, **kwargs) -> pd.DataFrame:
+    def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
         """Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.
 
-        Uma requisicao com ``size=0``. Aceita os mesmos filtros de
+        Uma requisição com ``size=0``. Aceita os mesmos filtros de
         :meth:`listar_decisoes`, exceto ``tamanho_pagina``, ``checkpoint_dir`` e ``resume``.
 
         Args:
-            pesquisa (str | None): Termos na sintaxe do portal. ``None`` conta tudo o
+            pesquisa: Termos na sintaxe do portal. ``None`` conta tudo o
                 que os filtros selecionam.
-            **kwargs: Filtros aceitos pelo schema :class:`InputContarDecisoesSTF`.
+            **kwargs: Filtros aceitos pelo schema :class:`InputContarDecisoesSTF`,
+                com a semântica descrita em :meth:`listar_decisoes`:
+
+                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"``
+                  (monocráticas, default) ou ``"acordaos"``.
+                * ``classe`` (str | list[str] | None): Sigla da classe
+                  processual (``"Rcl"``).
+                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde
+                  procurar ``pesquisa``; ``"ementa"`` é o default.
+                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
+                  (str | date | None): Intervalo de data de julgamento.
+                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
+                  (str | date | None): Intervalo de data de publicação.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido e passado.
-            ValidationError: Quando um filtro tem formato invalido.
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem formato inválido.
+            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
+                com ``result`` (página de manutenção ou do proxy, corpo de erro).
+                Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
-            ImportError: Quando o WAF desafia e o Playwright nao esta instalado.
+            ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha e
-                ``faceta="total"``; as demais vem das agregacoes do portal (``base``,
+                ``faceta="total"``; as demais vêm das agregações do portal (``base``,
                 ``ministro_facet``, ``processo_classe_processual_unificada_classe_sigla``,
                 ``procedencia_geografica_uf_sigla``, ``orgao_julgador`` e indicadores).
-                Com ``classe``, a faceta de classe ignora o proprio filtro e as outras
-                facetas o respeitam, como no portal. Uma decisao pode ter mais de um
-                ministro, entao a soma de ``ministro_facet`` pode passar do total.
+                Com ``classe``, a faceta de classe ignora o próprio filtro e as outras
+                facetas o respeitam, como no portal. Uma decisão pode ter mais de um
+                ministro, então a soma de ``ministro_facet`` pode passar do total.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> df = stf.contar_decisoes("pejotização", base="acordaos")
         """
-        inp = search_input(
+        inp, _ = search_input(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa, kwargs), None, kwargs,
+            _pesquisa_ou_tudo(pesquisa), kwargs,
         )
         filtros = inp.model_dump(include=FILTERS)
         resposta = self._buscar(build_payload(inp.pesquisa, tamanho_pagina=0, **filtros))

@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from html import unescape
 from urllib.parse import parse_qsl, urlsplit
 
 import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError
-from juscraper.core.parse_utils import clean_html, coerce_date_columns
+from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto, ler_data_br
 from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
 _INTERNAL_RE = re.compile(r"(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})")
@@ -40,6 +41,8 @@ _CATEGORIA_RE = re.compile(
     r"<td>([^<]+?):</td>\s*<td><a ([^>]*)>(\d+) documento\(s\) encontrado\(s\)</a>",
     re.IGNORECASE,
 )
+# A busca comum com resultados demais: "Sua pesquisa encontrou muitos resultados (11.170) e não pode ser exibida".
+MUITOS_RESULTADOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
 _HREF_RE = re.compile(r"""href=["']([^"']*)["']""", re.IGNORECASE)
 _PROC_ID_RE = re.compile(
     r"procAno=(\d+)&procCodigo=(\d+)&procCodigoOrigem=(\d+)"
@@ -52,8 +55,9 @@ class TJMGBuscaSemListaError(HTTPSemanticError):
 
     Duas páginas observadas ao vivo viravam um DataFrame vazio, como se não
     houvesse resultados: o erro ``ORA-20000 ... DRG-10599: a coluna não está
-    indexada``, nas buscas sem filtro de data e em algumas faixas longas, e a
-    busca categorizada, quando há acórdãos de repetitivos no resultado.
+    indexada``, visto em 15/11/2026 nas buscas sem filtro de data e em algumas
+    faixas longas, e a busca categorizada, quando há acórdãos de repetitivos
+    no resultado.
 
     O ``cjsg_download`` levanta o erro do banco logo depois da página 1 e
     segue as listas da busca categorizada; o parse levanta os dois, para as
@@ -84,7 +88,7 @@ def _busca_sem_lista(html: str) -> str | None:
     if erro:
         return (
             f"TJMG devolveu um erro de busca: {clean_html(erro.group(1))!r}. "
-            "O portal falha assim sem filtro de data e em algumas faixas longas; "
+            "O portal pode falhar assim sem filtro de data e em algumas faixas longas; "
             "informe um filtro de data com uma faixa menor."
         )
     if _CATEGORIZADA_RE.search(html):
@@ -100,6 +104,43 @@ def _busca_sem_lista(html: str) -> str | None:
     return None
 
 
+def total_de_muitos_resultados(html: str) -> int | None:
+    """O total da busca comum que o portal recusa por ter resultados demais ("muitos resultados (N)").
+
+    ``None`` quando ``html`` não é essa página. O ``N`` é o total real:
+    medido em 30/11/2026, os 11.170 de "dano moral" de 01/01 a 31/03/2025 são a
+    soma das buscas de cada mês (1.905, 5.124 e 4.141).
+    """
+    m = MUITOS_RESULTADOS_RE.search(html)
+    return int(m.group(1).replace(".", "").replace(",", "")) if m else None
+
+
+def total_da_busca_categorizada(html: str) -> int | None:
+    """A soma das contagens das categorias da busca categorizada; ``None`` quando ``html`` não é ela."""
+    if not _CATEGORIZADA_RE.search(html):
+        return None
+    return sum(int(n) for _, _, n in _CATEGORIA_RE.findall(html))
+
+
+def levantar_se_muitos_resultados(html: str) -> None:
+    """Levanta ``ValueError`` se a busca comum teve resultados demais para o portal listar.
+
+    É um limite do portal à consulta, e não um erro disfarçado como os de
+    :func:`levantar_se_sem_lista`: o download e o parse o checam à parte. O
+    ``cjsg`` com ``paginas=None`` e ``auto_chunk=True`` não chega aqui: divide a
+    busca por data de julgamento.
+    """
+    if "muitos resultados" not in html:
+        return
+    total = total_de_muitos_resultados(html)
+    tem = f"tem {total} resultados" if total is not None else "tem resultados demais"
+    raise ValueError(
+        f"TJMG: a busca {tem}, mais do que o portal lista (\"muitos resultados\"). Com paginas=None e "
+        "auto_chunk=True (o padrão), o cjsg divide a busca por data de julgamento e a baixa inteira; ou "
+        "restrinja a busca por data_julgamento_inicio/data_julgamento_fim ou pelos termos."
+    )
+
+
 def levantar_se_sem_lista(html: str) -> None:
     """Levanta :class:`TJMGBuscaSemListaError` se ``html`` não traz a lista de resultados."""
     motivo = _busca_sem_lista(html)
@@ -107,8 +148,28 @@ def levantar_se_sem_lista(html: str) -> None:
         raise TJMGBuscaSemListaError(motivo)
 
 
+#: Abertura de cada acórdão da lista; o download conta os acórdãos por ela.
+INICIO_DO_ACORDAO = '<div class="caixa_processo"'
+
+
+def id_do_acordao(bloco: str) -> str | None:
+    """O identificador interno de um acórdão da lista (``procAno=...&procSeqAcordao=...``), estável entre buscas.
+
+    ``bloco`` é o trecho de um acórdão, depois de :data:`INICIO_DO_ACORDAO`.
+    Diferente do ``numeroRegistro``, que é a posição na busca.
+    """
+    m = _PROC_ID_RE.search(bloco)
+    return m.group(0) if m else None
+
+
+def data_de_julgamento(bloco: str) -> date | None:
+    """A data de julgamento de um acórdão da lista; ``None`` quando o trecho não a traz."""
+    m = _DJULG_RE.search(bloco)
+    return ler_data_br(m.group(1)) if m else None
+
+
 def _split_blocks(html: str) -> list:
-    parts = html.split('<div class="caixa_processo"')
+    parts = html.split(INICIO_DO_ACORDAO)
     if len(parts) <= 1:
         return []
     # Each caixa_processo marks the start of a result. End at next caixa_processo.
@@ -125,7 +186,7 @@ def _parse_block(block: str) -> dict:
     ementa_match = _EMENTA_RE.search(block)
     proc_id_match = _PROC_ID_RE.search(block)
 
-    ementa = clean_html(ementa_match.group(1)) if ementa_match else None
+    ementa = html_para_texto(ementa_match.group(1)) if ementa_match else None
     if ementa:
         # Strip leading "EMENTA:" label that appears in the body text.
         ementa = re.sub(r"^EMENTA:\s*", "", ementa, flags=re.IGNORECASE)
@@ -143,14 +204,22 @@ def _parse_block(block: str) -> dict:
     }
 
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "processo_interno", "tipo_ato", "relator", "data_julgamento",
+    "data_publicacao", "ementa", "proc_ano", "proc_numero",
+]
+
+
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
     """Transform raw TJMG HTML pages into a tidy DataFrame."""
     rows: list = []
     for html in raw_pages:
         if not html:
             continue
+        levantar_se_muitos_resultados(html)
         levantar_se_sem_lista(html)
         rows.extend(_parse_block(block) for block in _split_blocks(html))
-    df = pd.DataFrame(rows)
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="%d/%m/%Y")
+    df = pd.DataFrame(rows, columns=_COLUNAS)
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
     return df

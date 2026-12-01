@@ -22,14 +22,22 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
-from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes
+from tests._helpers import (
+    PDF_FALSO,
+    chamadas_para,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    rotas_enviadas,
+    timeout_enviado,
+    url_enviada,
+)
 from tests.tjsp.test_cpopg_contract import (
     CNJ,
     CNJ_INCIDENTE,
     CURSOR_PAGINA_2,
     CURSOR_PAGINA_3,
     ESAJ,
-    _chamadas,
     _registrar_busca_incidente,
     _registrar_pagina_movimentacoes,
 )
@@ -76,11 +84,11 @@ def _registrar_documento(cd_documento, pasta=None, pdf=PDF_FALSO):
 
 
 def _documentos_pedidos():
-    return [r.params["cdDocumento"] for r in _chamadas(ROTA_DOCUMENTO)]
+    return [params_enviados(r)["cdDocumento"] for r in chamadas_para(ROTA_DOCUMENTO)]
 
 
 def _indices(rota):
-    return [i for i, c in enumerate(responses.calls) if c.request.url.split("?")[0].endswith(rota)]
+    return [i for i, enviada in enumerate(rotas_enviadas()) if enviada == rota]
 
 
 @responses.activate
@@ -99,7 +107,7 @@ def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, moc
     # A pasta só libera documento de página que a sessão já carregou: os
     # pedidos de documento vêm depois da última página de movimentações.
     assert min(_indices(ROTA_DOCUMENTO)) > max(_indices("carregarMovimentacoesAjax.do"))
-    assert len(_chamadas("getPDF.do")) == 2
+    assert len(chamadas_para("getPDF.do")) == 2
     assert not download_path.exists()
 
     movimentacoes = result["movimentacoes"].set_index("cd_documento", drop=False)
@@ -107,7 +115,7 @@ def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, moc
     assert movimentacoes.loc[SOB_SENHA, "documento_publico"] is False
     assert movimentacoes.loc[SOB_SENHA, "caminho_documento"] is None
     for cd in PUBLICOS:
-        caminho = Path(movimentacoes.loc[cd, "caminho_documento"])
+        caminho = Path(movimentacoes["caminho_documento"].loc[cd])
         assert movimentacoes.loc[cd, "documento_publico"] is True
         assert caminho.is_relative_to(diretorio)
         assert caminho.parts[-2:] == ("documentos", f"{cd}.pdf")
@@ -212,7 +220,7 @@ def test_erro_de_rede_em_documento_vira_aviso(tmp_path, mocker, resposta, motivo
     with pytest.warns(UserWarning, match=f"{PUBLICOS[1]}: {motivo}"):
         jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE, download_pecas=True)
 
-    assert len(_chamadas("search.do")) == 1
+    assert len(chamadas_para("search.do")) == 1
     assert [p.stem for p in tmp_path.rglob("*.pdf")] == [PUBLICOS[0]]
     assert list(tmp_path.rglob("*.html"))
 
@@ -290,7 +298,7 @@ def test_erro_de_requests_no_documento_vira_aviso_e_nao_refaz_o_processo(tmp_pat
     with pytest.warns(UserWarning, match=f"{PUBLICOS[1]}: {motivo}"):
         jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE, download_pecas=True)
 
-    assert len(_chamadas("search.do")) == 1
+    assert len(chamadas_para("search.do")) == 1
     assert [p.stem for p in tmp_path.rglob("*.pdf")] == [PUBLICOS[0]]
     assert len(list(tmp_path.rglob("*.html"))) == 1
 
@@ -298,7 +306,7 @@ def test_erro_de_requests_no_documento_vira_aviso_e_nao_refaz_o_processo(tmp_pat
 def _show_antigo(codigo, cd_documento):
     """Página de processo no layout com a lista inteira, com uma movimentação e um documento público."""
     return (
-        '<html><body><table><tbody id="tabelaTodasMovimentacoes">'
+        '<html><body><div class="unj-entity-header"></div><table><tbody id="tabelaTodasMovimentacoes">'
         '<tr class="containerMovimentacao"><td>01/01/2025</td><td></td><td>'
         f'<a class="linkMovVincProc" id="linkMovVincProc-{cd_documento}" '
         f'href="/cpopg/{ROTA_DOCUMENTO}?processo.codigo={codigo}&cdDocumento={cd_documento}">Sentença</a>'
@@ -306,11 +314,8 @@ def _show_antigo(codigo, cd_documento):
     )
 
 
-@responses.activate
-def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_path, mocker):
-    """Com a busca em lista, o PDF de cada incidente sai antes de a sessão abrir o incidente seguinte."""
-    mocker.patch("time.sleep")
-    incidentes = {"1W001AAAA0000": PUBLICOS[0], "1W001BBBB0000": PUBLICOS[1]}
+def _registrar_listagem(incidentes):
+    """Busca em lista, com um link de ``show.do`` por incidente."""
     listagem = "".join(f'<a href="/cpopg/show.do?processo.codigo={codigo}">x</a>' for codigo in incidentes)
     responses.add(
         responses.GET,
@@ -318,13 +323,20 @@ def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_
         body=f'<div id="listagemDeProcessos">{listagem}</div>',
         content_type=_HTML,
     )
+
+
+def _url_show(codigo):
+    return re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$")
+
+
+@responses.activate
+def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_path, mocker):
+    """Com a busca em lista, o PDF de cada incidente sai antes de a sessão abrir o incidente seguinte."""
+    mocker.patch("time.sleep")
+    incidentes = {"1W001AAAA0000": PUBLICOS[0], "1W001BBBB0000": PUBLICOS[1]}
+    _registrar_listagem(incidentes)
     for codigo, cd_documento in incidentes.items():
-        responses.add(
-            responses.GET,
-            re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$"),
-            body=_show_antigo(codigo, cd_documento),
-            content_type=_HTML,
-        )
+        responses.add(responses.GET, _url_show(codigo), body=_show_antigo(codigo, cd_documento), content_type=_HTML)
         responses.add(
             responses.GET,
             f"{ESAJ}/cpopg/{ROTA_DOCUMENTO}",
@@ -342,7 +354,7 @@ def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_
 
     jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE, download_pecas=True)
 
-    rotas = [c.request.url.split("?")[0].rsplit("/", 1)[-1] for c in responses.calls]
+    rotas = rotas_enviadas()
     assert rotas == [
         "search.do",
         "show.do",
@@ -382,33 +394,29 @@ def test_todo_pedido_do_cpopg_tem_timeout(tmp_path, mocker):
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     scraper.cpopg_download([CNJ_INCIDENTE, CNJ], download_pecas=True)
 
-    rotas = {c.request.url.split("?")[0].rsplit("/", 1)[-1] for c in responses.calls}
+    rotas = set(rotas_enviadas())
     assert rotas >= {"search.do", "show.do", "carregarMovimentacoesAjax.do", ROTA_DOCUMENTO, "getPDF.do"}
-    sem_timeout = [c.request.url for c in responses.calls if c.request.req_kwargs.get("timeout") is None]
+    sem_timeout = [url_enviada(c.request) for c in responses.calls if timeout_enviado(c.request) is None]
     assert sem_timeout == []
 
 
-def _gravacao_falha_uma_vez(mocker):
-    """O primeiro ``.tmp`` do processo falha por disco cheio: o processo é refeito depois dos documentos."""
-    gravar = Path.write_text
-    falhou: list[Path] = []
-
-    def gravar_falhando_uma_vez(caminho, *args, **kwargs):
-        if caminho.suffix == ".tmp" and not falhou:
-            falhou.append(caminho)
-            raise OSError(28, "No space left on device")
-        return gravar(caminho, *args, **kwargs)
-
-    mocker.patch.object(Path, "write_text", gravar_falhando_uma_vez)
-
-
-@pytest.mark.parametrize("segunda_vez_falha", [True, False])
 @responses.activate
-def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_path, mocker, segunda_vez_falha):
-    """Documento que estoura o prazo antes de o processo ser refeito por outro erro conta só a última tentativa."""
+def test_processo_refeito_nao_pede_de_novo_o_documento_do_incidente_ja_baixado(tmp_path, mocker):
+    """O incidente já completo não é refeito quando outro erro refaz a busca; a falha do documento sai uma vez.
+
+    A busca lista dois incidentes; o documento do primeiro estoura o prazo, e
+    o ``show.do`` do segundo cai uma vez. A nova tentativa refaz a busca e só o
+    segundo incidente: o primeiro, com as movimentações e a falha do
+    documento, fica como estava. O documento que falhou é pedido de novo no
+    próximo download com ``download_pecas`` na mesma pasta.
+    """
     mocker.patch("time.sleep")
-    _gravacao_falha_uma_vez(mocker)
-    _registrar_processo()
+    incidentes = {"1W001AAAA0000": PUBLICOS[1], "1W001BBBB0000": PUBLICOS[0]}
+    _registrar_listagem(incidentes)
+    for indice, (codigo, cd_documento) in enumerate(incidentes.items()):
+        if indice == 1:
+            responses.add(responses.GET, _url_show(codigo), body=requests.ConnectionError("rede"))
+        responses.add(responses.GET, _url_show(codigo), body=_show_antigo(codigo, cd_documento), content_type=_HTML)
     _registrar_documento(PUBLICOS[0])
     responses.add(
         responses.GET,
@@ -416,20 +424,17 @@ def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_p
         body=requests.ReadTimeout("prazo"),
         match=[query_param_matcher({"cdDocumento": PUBLICOS[1]}, strict_match=False)],
     )
-    if not segunda_vez_falha:
-        _registrar_documento(PUBLICOS[1])
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE, download_pecas=True)
 
-    assert len(_chamadas("search.do")) == 2
-    assert _documentos_pedidos() == [*PUBLICOS, PUBLICOS[1]]
+    assert len(chamadas_para("search.do")) == 2
+    assert [dict(parse_qsl(urlsplit(str(c.url)).query))["processo.codigo"] for c in chamadas_para("show.do")] == [
+        "1W001AAAA0000", "1W001BBBB0000", "1W001BBBB0000",
+    ]
+    assert _documentos_pedidos() == [PUBLICOS[1], PUBLICOS[0]]
     mensagens = [str(a.message) for a in avisos if "documento público" in str(a.message)]
-    if segunda_vez_falha:
-        assert len(mensagens) == 1
-        assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
-        assert "1 download(s) de documento público falharam" in mensagens[0]
-    else:
-        assert mensagens == []
-        assert sorted(p.stem for p in tmp_path.rglob("*.pdf")) == sorted(PUBLICOS)
+    assert len(mensagens) == 1
+    assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
+    assert "1 download(s) de documento público falharam" in mensagens[0]
