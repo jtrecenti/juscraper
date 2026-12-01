@@ -8,7 +8,7 @@ import logging
 
 import requests
 
-from juscraper.courts.tjes.download import BASE_URL, _build_params
+from juscraper.courts.tjes.download import BASE_URL, CJPG_CORE, DEFAULT_CORE, _build_params
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
 
 from ._util import dump, samples_dir_for
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str, *, cjpg: bool) -> None:
     inp = InputCJPGTJES(pesquisa=pesquisa) if cjpg else InputCJSGTJES(pesquisa=pesquisa)
-    params = _build_params(inp, pagina)
+    params = _build_params(inp, pagina, CJPG_CORE if cjpg else DEFAULT_CORE)
     response = session.get(f"{BASE_URL}/search", params=params, timeout=30)
     response.raise_for_status()
     dump(dest / filename, response.content)

@@ -148,7 +148,6 @@ def cjsg_download(inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: floa
             ``itemCount``, ou quando uma página dentro do total vem sem a
             lista de decisões, sem decisão ou com as decisões de outra.
     """
-
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {
             "operationName": "filter",

@@ -127,9 +127,9 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
 ) -> list:
-    """Download raw results from the TJAP jurisprudence search (multiple pages).
+    """Baixa os resultados brutos da pesquisa de jurisprudência do TJAP (várias páginas).
 
-    Returns a list of raw JSON responses (one per page).
+    Devolve a lista das respostas JSON brutas, uma por página.
 
     Args:
         inp: Entrada validada de ``cjsg``: o termo, os filtros que vão no

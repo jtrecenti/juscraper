@@ -10,7 +10,7 @@ _PAGINA_1 = "cjsg/results_normal_page_01.json"
 
 def _baixar(*respostas, paginas):
     inp = InputCJSGTJES(pesquisa="dano moral", paginas=paginas)
-    return cjsg_download(inp, request_fn=responder(*respostas), sleep_time=0)
+    return cjsg_download(inp, core=inp.core, request_fn=responder(*respostas), sleep_time=0)
 
 
 CASOS = (

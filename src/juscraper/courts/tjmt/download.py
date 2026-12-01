@@ -21,7 +21,6 @@ PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 PORTAL_HOST = "jurisprudencia.tjmt.jus.br"
 PRODUCTION_API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia"
 MAX_CONFIG_RESOURCES = 32
-DEFAULT_PAGE_SIZE = 10
 # A API devolve no máximo os 10.000 primeiros resultados de uma consulta.
 # Medido em 04/11/2026: quando indicePagina * quantidadePagina +
 # quantidadePagina passa de 10.000, a resposta é HTTP 500 com corpo vazio
@@ -185,11 +184,16 @@ def _get_api_config(request_fn: RequestFn) -> dict:
     raise TJMTConfigError("Configuração da API do TJMT não encontrada nos scripts públicos.")
 
 
-def _build_params(filtros: InputCJSGTJMT, *, pagina: int, inicio: str | None, fim: str | None) -> dict:
+def _build_params(
+    inp: InputCJSGTJMT, filtros: dict[str, str], *, pagina: int, inicio: str | None, fim: str | None
+) -> dict:
     """Monta os parâmetros da query para o endpoint de consulta.
 
     Args:
-        filtros: A entrada com os filtros já na forma da API (:func:`_filtros_da_api`).
+        inp: Entrada validada; daqui saem o tamanho da página, o tipo de
+            consulta, o termo e o ``thesaurus``.
+        filtros: Os filtros de relator, órgão, tipo e classe na forma da API
+            (:func:`_filtros_da_api`).
         pagina: Índice da página, 0-based, como a API conta.
         inicio: Data inicial de publicação em ISO, ou ``None``.
         fim: Data final de publicação como a API a recebe
@@ -200,30 +204,20 @@ def _build_params(filtros: InputCJSGTJMT, *, pagina: int, inicio: str | None, fi
     """
     params = {
         "indicePagina": pagina,
-        "quantidadePagina": filtros.tamanho_pagina,
-        "tipoConsulta": {"Acordao": "1", "DecisaoMonocratica": "2"}[filtros.tipo_consulta],
-        "termoDeBusca": filtros.pesquisa,
+        "quantidadePagina": inp.tamanho_pagina,
+        "tipoConsulta": {"Acordao": "1", "DecisaoMonocratica": "2"}[inp.tipo_consulta],
+        "termoDeBusca": inp.pesquisa,
         "tipoBusca": "1",
         "OrdenarPor": "Relevancia",
         "Decrescente": "true",
-        "thesaurus": str(filtros.thesaurus).lower(),
+        "thesaurus": str(inp.thesaurus).lower(),
         "exibirArquivados": "true",
     }
     if inicio is not None:
         params["periodoDataDe"] = inicio
     if fim is not None:
         params["periodoDataAte"] = fim
-    if filtros.relator is not None:
-        params["fqRelator"] = filtros.relator
-    if filtros.orgao_julgador is not None:
-        params["fqOrgaoJulgador"] = filtros.orgao_julgador
-    if filtros.tipo_processo is not None:
-        params["tipoProcesso"] = filtros.tipo_processo
-    if filtros.classe is not None:
-        # O nome engana: no portal, ``fqTipoProcesso`` é a faceta de classe
-        # (``facetTipoProcesso``) e filtra por ``nomeClasse``. ``fqClasse``
-        # pertence a outro endpoint do bundle e é ignorado em ``/consulta``.
-        params["fqTipoProcesso"] = filtros.classe
+    params.update(filtros)
     return params
 
 
@@ -380,23 +374,25 @@ def _validate_download_inputs(quantidade: int, tipo_consulta: str) -> None:
         raise ValueError(f"Tipo de consulta não suportado pelo TJMT: {tipo_consulta}.")
 
 
-def _filtros_da_api(inp: InputCJSGTJMT) -> InputCJSGTJMT:
-    """Cópia de ``inp`` com as datas e os filtros textuais na forma que a API recebe.
+def _filtros_da_api(inp: InputCJSGTJMT) -> dict[str, str]:
+    """Os parâmetros de relator, órgão julgador, tipo de processo e classe, só os informados.
 
-    Datas em ISO (:func:`_to_tjmt_date`); ``relator``, ``orgao_julgador`` e
-    ``classe`` normalizados (:func:`_normalize_nome_unico`,
-    :func:`_normalize_classe`); ``tipo_processo`` no código da API
-    (:func:`_normalize_tipo_processo`). Levanta ``TypeError`` ou ``ValueError``
-    do primeiro valor inválido, nesta ordem, antes de qualquer requisição.
+    ``relator``, ``orgao_julgador`` e ``classe`` normalizados
+    (:func:`_normalize_nome_unico`, :func:`_normalize_classe`);
+    ``tipo_processo`` no código da API (:func:`_normalize_tipo_processo`).
+    Levanta ``TypeError`` ou ``ValueError`` do primeiro valor inválido, nesta
+    ordem, antes de qualquer requisição.
     """
-    return inp.model_copy(update={
-        "data_publicacao_inicio": _to_tjmt_date(inp.data_publicacao_inicio),
-        "data_publicacao_fim": _to_tjmt_date(inp.data_publicacao_fim),
-        "relator": _normalize_nome_unico(inp.relator, "relator"),
-        "orgao_julgador": _normalize_nome_unico(inp.orgao_julgador, "orgao_julgador"),
-        "tipo_processo": _normalize_tipo_processo(inp.tipo_processo),
-        "classe": _normalize_classe(inp.classe),
-    })
+    filtros = {
+        "fqRelator": _normalize_nome_unico(inp.relator, "relator"),
+        "fqOrgaoJulgador": _normalize_nome_unico(inp.orgao_julgador, "orgao_julgador"),
+        "tipoProcesso": _normalize_tipo_processo(inp.tipo_processo),
+        # O nome engana: no portal, ``fqTipoProcesso`` é a faceta de classe
+        # (``facetTipoProcesso``) e filtra por ``nomeClasse``. ``fqClasse``
+        # pertence a outro endpoint do bundle e é ignorado em ``/consulta``.
+        "fqTipoProcesso": _normalize_classe(inp.classe),
+    }
+    return {chave: valor for chave, valor in filtros.items() if valor is not None}
 
 
 def _initial_api_config(
@@ -519,6 +515,8 @@ def cjsg_download(
     # recusada aqui, antes de qualquer requisição.
     paginas = inp.paginas_normalizadas
     recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade, tribunal="TJMT")
+    data_inicio = _to_tjmt_date(inp.data_publicacao_inicio)
+    data_fim = _to_tjmt_date(inp.data_publicacao_fim)
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
     cfg = _initial_api_config(request_fn, api_config_provider)
@@ -527,7 +525,7 @@ def cjsg_download(
 
     def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
         """A página 1-based da consulta; a API conta as páginas a partir de 0."""
-        params = _build_params(filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
+        params = _build_params(inp, filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
         resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
         try:
             data = exigir_json(resp)
@@ -547,5 +545,5 @@ def cjsg_download(
         sleep_time=sleep_time,
     )
     return baixar_com_teto(
-        busca, paginas, filtros.data_publicacao_inicio, filtros.data_publicacao_fim, auto_chunk=inp.auto_chunk
+        busca, paginas, data_inicio, data_fim, auto_chunk=inp.auto_chunk
     )

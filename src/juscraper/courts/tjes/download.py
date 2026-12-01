@@ -29,25 +29,21 @@ DEFAULT_PER_PAGE = 20
 _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 
-def _core(inp: InputCJSGTJES | InputCJPGTJES) -> str:
-    """O core do Solr da busca: ``inp.core`` no cjsg, :data:`CJPG_CORE` no cjpg."""
-    return inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
-
-
-def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int) -> dict[str, Any]:
+def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) -> dict[str, Any]:
     """Monta os parâmetros da query string do endpoint de busca.
 
     Args:
-        inp: Filtros já validados, do cjsg ou do cjpg (o core sai de
-            :func:`_core`). As datas de julgamento já vêm no formato do
-            backend.
+        inp: Filtros já validados, do cjsg ou do cjpg. As datas de
+            julgamento já vêm no formato do backend.
         pagina: Página pedida, 1-based.
+        core: Core do Solr consultado (``inp.core`` no cjsg,
+            :data:`CJPG_CORE` no cjpg).
 
     Returns:
         Os parâmetros, na ordem em que vão para a URL.
     """
     params = {
-        "core": _core(inp),
+        "core": core,
         "q": inp.pesquisa or "*",
         "page": pagina,
         "per_page": inp.tamanho_pagina,
@@ -77,6 +73,7 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int) -> dict[str, 
 def cjsg_download(
     inp: InputCJSGTJES | InputCJPGTJES,
     *,
+    core: str,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
 ) -> list:
@@ -88,10 +85,11 @@ def cjsg_download(
     centraliza retry exponencial para 429/5xx.
 
     Args:
-        inp: Filtros já validados, do cjsg ou do cjpg (o core sai de
-            :func:`_core`). As páginas saem de ``inp.paginas_normalizadas`` (``None`` baixa
-            todas), e ``inp.tamanho_pagina`` é o número de resultados por
-            página.
+        inp: Filtros já validados, do cjsg ou do cjpg. As páginas saem de
+            ``inp.paginas_normalizadas`` (``None`` baixa todas), e
+            ``inp.tamanho_pagina`` é o número de resultados por página.
+        core: Core do Solr consultado (``inp.core`` no cjsg,
+            :data:`CJPG_CORE` no cjpg).
         request_fn: Função HTTP que cuida do retry e do ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da
             primeira; o client passa ``self.sleep_time``.
@@ -107,7 +105,7 @@ def cjsg_download(
     url = f"{BASE_URL}/search"
 
     def _get_page(pagina: int) -> dict:
-        params = _build_params(inp, pagina)
+        params = _build_params(inp, pagina, core)
         # O perfil cjsg exige JSON: o backend Solr do TJES devolve esporadicamente 200 com
         # corpo vazio; _request_with_retry retenta e, persistindo, levanta
         # InvalidJSONResponseError com contexto em vez de JSONDecodeError opaco (#275).

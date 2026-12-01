@@ -10,7 +10,7 @@ import pandas as pd
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
+from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
 from .parse import cjsg_parse
 from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES, OrdenacaoCJSG
 
@@ -104,6 +104,7 @@ class TJESScraper(HTTPScraper):
         )
         return cjsg_download(
             inp,
+            core=inp.core,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
         )
@@ -232,6 +233,7 @@ class TJESScraper(HTTPScraper):
 
         return cjsg_download(
             inp,
+            core=CJPG_CORE,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
         )

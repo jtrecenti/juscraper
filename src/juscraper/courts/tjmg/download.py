@@ -548,7 +548,7 @@ def _datas_da_janela(inicio: str | None, fim: str | None) -> dict[str, str]:
 
 
 def _iso(data_br: str | None) -> str | None:
-    data = ler_data_usuario(data_br or "")
+    data = ler_data_usuario(data_br)
     return data.isoformat() if data else None
 
 

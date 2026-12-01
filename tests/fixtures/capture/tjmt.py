@@ -10,7 +10,13 @@ from typing import cast
 
 import requests
 
-from juscraper.courts.tjmt.download import _build_params, _filtros_da_api, _get_api_config, _to_end_of_day
+from juscraper.courts.tjmt.download import (
+    _build_params,
+    _filtros_da_api,
+    _get_api_config,
+    _to_end_of_day,
+    _to_tjmt_date,
+)
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 
 from ._util import dump, samples_dir_for
@@ -61,7 +67,7 @@ def _capture(
     thesaurus: bool = False,
     truncar: bool = False,
 ) -> None:
-    filtros = _filtros_da_api(InputCJSGTJMT.model_construct(
+    inp = InputCJSGTJMT.model_construct(
         pesquisa=pesquisa,
         tipo_consulta=tipo_consulta,
         tamanho_pagina=quantidade,
@@ -72,9 +78,13 @@ def _capture(
         tipo_processo=tipo_processo,
         classe=classe,
         thesaurus=thesaurus,
-    ))
+    )
     params = _build_params(
-        filtros, pagina=pagina - 1, inicio=filtros.data_publicacao_inicio, fim=_to_end_of_day(data_publicacao_fim)
+        inp,
+        _filtros_da_api(inp),
+        pagina=pagina - 1,
+        inicio=_to_tjmt_date(data_publicacao_inicio),
+        fim=_to_end_of_day(data_publicacao_fim),
     )
     response = session.get(f"{api_url}/consulta", params=params, timeout=60)
     response.raise_for_status()

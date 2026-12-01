@@ -20,8 +20,7 @@ import time
 
 from juscraper.courts.stf._collection import bounds_payload
 from juscraper.courts.stf.client import STFScraper
-from juscraper.courts.stf.download import build_payload
-from juscraper.courts.stf.schemas import InputContarDecisoesSTF
+from tests.stf._collection_helpers import payload_esperado
 
 from ._util import dump, samples_dir_for
 
@@ -40,16 +39,9 @@ def _sanear(resposta: dict) -> dict:
     return resposta
 
 
-def _payload(pesquisa: str, *, pagina: int = 1, tamanho_pagina: int = 10, **filtros) -> dict:
-    """O corpo da busca, com as datas já em ``ddMMyyyy``, como o client as entrega."""
-    return build_payload(
-        InputContarDecisoesSTF(pesquisa=pesquisa, **filtros), pagina=pagina, tamanho_pagina=tamanho_pagina
-    )
-
-
 def _capture(stf: STFScraper, endpoint: str, filename: str, payload: dict | None = None, **payload_kwargs) -> None:
     time.sleep(stf.sleep_time)
-    payload = _payload(**payload_kwargs) if payload is None else payload
+    payload = payload_esperado(**payload_kwargs) if payload is None else payload
     resposta = _sanear(stf._buscar(payload))  # pylint: disable=protected-access
     dest = samples_dir_for("stf", endpoint)
     dump(dest / filename, json.dumps(resposta, ensure_ascii=False, indent=1).encode("utf-8"))
@@ -75,7 +67,7 @@ def main() -> None:
     _capture(stf, "contar_decisoes", "acordaos_filtered.json",
              pesquisa="pejotização", base="acordaos", classe="Rcl", tamanho_pagina=0)
     _capture(stf, "collection", "limites.json",
-             bounds_payload(_payload("pejotização", classe="Rcl", tamanho_pagina=0), "julgamento_data"))
+             bounds_payload(payload_esperado("pejotização", classe="Rcl", tamanho_pagina=0), "julgamento_data"))
 
 
 if __name__ == "__main__":

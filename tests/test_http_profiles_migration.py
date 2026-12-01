@@ -80,7 +80,7 @@ def test_tjes_requisicao_usa_timeout_ajustado(mocker):
     # O downloader recebe o método HTTP efetivo do scraper.
     request_fn = scraper._request_with_retry  # noqa: SLF001
     inp = InputCJSGTJES(pesquisa="teste", paginas=[1])
-    assert cjsg_download(inp, request_fn=request_fn) == [response.json()]
+    assert cjsg_download(inp, core=inp.core, request_fn=request_fn) == [response.json()]
     assert request.call_args.kwargs["timeout"] == 7
 
 

@@ -19,7 +19,6 @@ from .parse import cjsg_parse, n_resultados, resultados_da_pagina
 from .schemas import InputCJSGTJGO
 
 SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
-RESULTS_PER_PAGE = 10
 
 AVISO_TURNSTILE = (
     "TJGO: a busca voltou sem resultados. Desde 12/11/2026 (Projudi 3.194.1) o "
@@ -99,7 +98,7 @@ def _fetch_page(request_fn: RequestFn, inp: InputCJSGTJGO, page: int) -> str:
 
 
 def cjsg_download(inp: InputCJSGTJGO, *, request_fn: RequestFn, sleep_time: float) -> list:
-    """Run a TJGO search and return the raw HTML of each page.
+    """Faz a busca no TJGO e devolve o HTML bruto de cada página.
 
     Args:
         inp: Entrada validada de ``cjsg``: a pesquisa, as paginas
