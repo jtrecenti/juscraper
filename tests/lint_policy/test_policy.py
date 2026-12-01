@@ -238,7 +238,7 @@ def gravar_modulo_novo(raiz, linha):
     ("VALOR = 1  # noqa: BLE001", "RUF100"),
     ("VALOR = 1  # noqa: FBT003", "RUF100"),
     ("VALOR = 1  # noqa: ERA001", "RUF100"),
-    # pycodestyle e pyflakes são do Ruff: o `# noqa` deles também é conferido.
+    # pycodestyle e pyflakes são do Ruff: a supressão `noqa` deles também é conferida.
     ('VALOR = f"{1:02d}"  # noqa: E231', "RUF100"),
     ("VALOR = 1  # noqa: F401", "RUF100"),
     ('print("problema")  # noqa', "PGH004"),
