@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 import responses
-from pytest_mock import MockerFixture
 
 from juscraper.courts.tjrs.download import BASE_URL
 from tests._helpers import load_sample_bytes
@@ -16,8 +15,9 @@ from tests.fixtures.capture import tjrs
 
 
 @pytest.fixture
-def dump(mocker: MockerFixture) -> MagicMock:
-    mock: MagicMock = mocker.patch.object(tjrs, "dump")
+def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    mock = MagicMock()
+    monkeypatch.setattr(tjrs, "dump", mock)
     return mock
 
 

@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 import responses
-from pytest_mock import MockerFixture
 
 from tests._helpers import PDF_FALSO, load_sample_bytes
 from tests.fixtures.capture import tjsp
@@ -22,8 +21,9 @@ OUTRA_PAGINA = "cpopg/search.html"
 
 
 @pytest.fixture
-def dump(mocker: MockerFixture) -> MagicMock:
-    mock: MagicMock = mocker.patch.object(tjsp, "dump")
+def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    mock = MagicMock()
+    monkeypatch.setattr(tjsp, "dump", mock)
     return mock
 
 

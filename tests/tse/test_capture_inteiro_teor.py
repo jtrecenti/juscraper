@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 import responses
-from pytest_mock import MockerFixture
 
 from juscraper.courts.tse.download import inteiro_teor_url
 from tests._helpers import load_sample_bytes
@@ -21,9 +20,10 @@ def _sample(nome: str) -> bytes:
 
 
 @pytest.fixture
-def dump(mocker: MockerFixture) -> MagicMock:
-    mocker.patch.object(tse.time, "sleep")
-    mock: MagicMock = mocker.patch.object(tse, "dump")
+def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    monkeypatch.setattr(tse.time, "sleep", lambda _segundos: None)
+    mock = MagicMock()
+    monkeypatch.setattr(tse, "dump", mock)
     return mock
 
 

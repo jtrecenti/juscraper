@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 import responses
-from pytest_mock import MockerFixture
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjgo.download import SEARCH_URL
@@ -20,8 +19,9 @@ OUTRA_PAGINA = "cjsg/consulta_jurisprudencia.js"
 
 
 @pytest.fixture
-def dump(mocker: MockerFixture) -> MagicMock:
-    mock: MagicMock = mocker.patch.object(tjgo, "dump")
+def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    mock = MagicMock()
+    monkeypatch.setattr(tjgo, "dump", mock)
     return mock
 
 

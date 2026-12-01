@@ -6,7 +6,6 @@ from unittest.mock import MagicMock
 
 import pytest
 import responses
-from pytest_mock import MockerFixture
 
 from juscraper.courts.tjac.client import TJACScraper
 from tests._helpers import PDF_FALSO, load_sample_bytes
@@ -17,8 +16,9 @@ RECAPTCHA = "acordao/getarquivo_recaptcha.html"
 
 
 @pytest.fixture
-def dump(mocker: MockerFixture) -> MagicMock:
-    mock: MagicMock = mocker.patch.object(tjac, "dump")
+def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    mock = MagicMock()
+    monkeypatch.setattr(tjac, "dump", mock)
     return mock
 
 

@@ -5,7 +5,6 @@ from unittest.mock import MagicMock
 
 import pytest
 import responses
-from pytest_mock import MockerFixture
 
 from juscraper.courts.tjce.client import TJCEScraper
 from tests._helpers import PDF_FALSO, load_sample_bytes
@@ -16,8 +15,9 @@ NAO_LOCALIZADO = "acordao/arquivo_nao_localizado.html"
 
 
 @pytest.fixture
-def dump(mocker: MockerFixture) -> MagicMock:
-    mock: MagicMock = mocker.patch.object(tjce, "dump")
+def dump(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    mock = MagicMock()
+    monkeypatch.setattr(tjce, "dump", mock)
     return mock
 
 
