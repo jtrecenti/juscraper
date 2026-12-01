@@ -4,6 +4,8 @@ Run from repo root::
 
     pip install txtcaptcha    # required for live captcha decoding
     python -m tests.fixtures.capture.tjmg
+    python -m tests.fixtures.capture.tjmg teto   # only the two cap samples
+    python -m tests.fixtures.capture.tjmg sem_palavras   # only the form's refusal
 
 Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 
@@ -28,6 +30,14 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
   (``listaClasse=600``) that ``cjsg_download`` follows from that page.
 - ``categorizada_acordaos_page_NN.html`` — the other rulings
   (``excluirRepetitivos=true``), pages 1 and 2.
+- ``teto_listada.html`` and ``teto_recusada.html`` — the two sides of the
+  cap of the common search (``MAX_RESULTS`` in ``tjmg/download.py``): "dano
+  moral" from 04/02 to 27/02/2025 is listed (4,927 hits on 30/11/2026), and
+  from 03/02 to 27/02/2025 it is refused with "muitos resultados (5.090)".
+- ``sem_palavras.html`` — a search with a judgment date and no words: the
+  form comes back with "Informe o(a) Critério de pesquisa "palavras". ..."
+  (``p.erro``). The scraper refuses it in the schema, so the capture calls
+  the download module directly (:func:`capture_sem_palavras`).
 
 The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
@@ -40,11 +50,15 @@ need it unless they use TJMG.
 from __future__ import annotations
 
 import logging
+import sys
 
 import juscraper as jus
+from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
+from juscraper.utils.pagination import selecao_de_paginas
 
-from ._util import samples_dir_for
+from ._util import dump, request_fn_da_sessao, respostas_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +119,53 @@ def main() -> None:
 
     scraper.session.hooks["response"].append(hook)
 
+    if sys.argv[1:] == ["teto"]:
+        # Only the two search pages: the session samples (form, captcha, DWR) stay as they are.
+        seen_files.update({"form_acordao.html", "captcha.png", "dwr_validate.txt"})
+    else:
+        _capture_searches(scraper, state, counters)
+    _capture_teto(scraper, state)
+    if not sys.argv[1:]:
+        capture_sem_palavras()
+
+
+def capture_sem_palavras() -> None:
+    """Grava ``sem_palavras.html``: a recusa do formulário à busca sem palavras, com data de julgamento.
+
+    O schema do raspador recusa ``pesquisa`` vazia antes do captcha; a captura
+    chama o download do módulo, que confere a página (``levantar_se_sem_lista``
+    levanta :class:`BuscaRecusadaError` com a mensagem do formulário) antes de
+    ela ser gravada. A data mostra que ela não basta ao formulário.
+
+    Raises:
+        RuntimeError: O portal listou acórdãos ou respondeu outra coisa; nada é gravado.
+    """
+    session = jus.scraper("tjmg").session
+    try:
+        with respostas_da_sessao(session) as respostas:
+            tjmg_download.cjsg_download(
+                "",
+                paginas=selecao_de_paginas(1),
+                pesquisar_por="ementa",
+                order_by="2",
+                data_julgamento_inicial="01/01/2025",
+                data_julgamento_final="31/01/2025",
+                data_publicacao_inicial="",
+                data_publicacao_final="",
+                linhas_por_pagina=10,
+                sleep_time=0,
+                request_fn=request_fn_da_sessao(session),
+                session=session,
+            )
+    except BuscaRecusadaError as recusa:
+        dump(samples_dir_for("tjmg", "cjsg") / "sem_palavras.html", respostas[-1].content)
+        logger.info("[tjmg/sem_palavras] -> sem_palavras.html (%r)", recusa.mensagem_do_portal)
+        return
+    raise RuntimeError("[tjmg/sem_palavras] o portal aceitou a busca sem palavras; nada foi gravado")
+
+
+def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
+    """The typical, single-page, empty, database-error, too-many and categorized searches."""
     # Typical: 2-page pagination, with date filter to avoid the
     # "muitos resultados" cap (see ``muitos_resultados`` below).
     state["scenario"] = "typical"
@@ -174,6 +235,27 @@ def main() -> None:
     )
 
 
+def _capture_teto(scraper, state: dict) -> None:
+    """Page 1 of a search just below the cap of the common search, and of one just above it."""
+    state["scenario"] = "teto_listada"
+    raw = scraper.cjsg_download(
+        "dano moral", paginas=1, data_julgamento_inicio="04/02/2025", data_julgamento_fim="27/02/2025"
+    )
+    logger.info("[tjmg/teto_listada] pages: %s", len(raw))
+    state["scenario"] = "teto_recusada"
+    try:
+        scraper.cjsg_download(
+            "dano moral", paginas=1, data_julgamento_inicio="03/02/2025", data_julgamento_fim="27/02/2025"
+        )
+    except ValueError as exc:
+        logger.info("[tjmg/teto_recusada] %s", exc)
+    else:
+        raise SystemExit("[tjmg/teto_recusada] the portal listed the hits; the cap moved")
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] == ["sem_palavras"]:
+        capture_sem_palavras()
+    else:
+        main()

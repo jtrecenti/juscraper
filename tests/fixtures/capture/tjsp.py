@@ -44,6 +44,7 @@ from tests.tjsp.test_arvore_contract import NO_ESPERADO
 from ._util import (
     build_session,
     capture_acordao_samples,
+    capture_cjpg_sem_campo,
     capture_cjsg_samples,
     dump,
     fetch_cjpg_page1,
@@ -227,6 +228,11 @@ def capture_cjpg() -> None:
         logger.info("[tjsp] cjpg no_results → saved")
     except Exception as exc:
         logger.warning("[tjsp] cjpg no_results FAILED: %s", exc)
+
+    try:
+        capture_cjpg_sem_campo("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE)
+    except Exception as exc:
+        logger.warning("[tjsp] cjpg sem_campo FAILED: %s", exc)
 
 
 # ---------- cpopg html ---------------------------------------------------

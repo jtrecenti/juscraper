@@ -14,7 +14,6 @@ import numpy as np
 import pandas as pd
 
 from ...core.avisos import avisar
-from ...utils.deprecacao import pop_deprecated_alias
 from ...utils.params import apply_input_pipeline_search, validate_intervalo_datas
 from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
 from .cjpg_download import cjpg_download as cjpg_download_mod
@@ -22,41 +21,6 @@ from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_n_results, cjpg_parse_manager
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
-
-# Plurais legados de cjpg (refs #232). Singular canonico ja declarado em
-# ``InputCJPGEsaj``; plurais aparecem so como alias deprecados.
-_CJPG_PLURAL_ALIASES: tuple[tuple[str, str], ...] = (
-    ("classes", "classe"),
-    ("assuntos", "assunto"),
-    ("varas", "vara"),
-)
-
-
-def _pop_cjpg_plural_aliases(kwargs: dict) -> None:
-    """Popa aliases plurais cjpg (``classes``/``assuntos``/``varas`` -> singular).
-
-    Chamado em duas posicoes de :class:`EsajCjpgScraper`:
-
-    1. ``cjpg()`` antes de :func:`run_auto_chunk` — a validacao upfront do
-       schema dentro do chunking nao tolera kwargs nao-canonicos
-       (``extra_forbidden`` em :class:`InputCJPGEsaj`), entao precisa
-       acontecer aqui, nao apenas em ``cjpg_download``.
-    2. ``cjpg_download()`` para chamadas diretas que nao passaram por
-       ``cjpg()``. Idempotente: se ``cjpg()`` ja popou, e no-op.
-
-    Conflito plural+singular usa ``kwargs.get(_new) is not None`` (nao
-    ``_new in kwargs``) para nao tratar ``classe=None`` explicito como
-    conflito — alinha com a checagem de TJBA/DataJud. Refs #232.
-    """
-    for _old, _new in _CJPG_PLURAL_ALIASES:
-        if _old not in kwargs:
-            continue
-        if kwargs.get(_new) is not None:
-            kwargs.pop(_old)
-            raise ValueError(
-                f"Nao e possivel passar '{_new}' e '{_old}' simultaneamente."
-            )
-        kwargs[_new] = pop_deprecated_alias(kwargs, _old, _new)
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
@@ -199,21 +163,15 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   soma bruta (sem dedup por ``id_processo``). ``paginas``
                   e ignorado (emite ``UserWarning``).
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``classes`` -> ``classe``
-            * ``assuntos`` -> ``assunto``
-            * ``varas`` -> ``vara``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (via
                 :func:`raise_on_extra_kwargs`).
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou sem
+                termo nem filtro: o eSAJ recusa a busca com "Preencha ao menos
+                um campo de pesquisa.".
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
+                mensagem do portal vai no erro.
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
-            ValueError: Quando ``classe`` e ``classes`` (ou par equivalente)
-                são passados simultaneamente.
             ColetaParcialError: Quando parte das páginas baixadas não pode
                 ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
                 :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_manager`.
@@ -255,9 +213,6 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """
         # Orquestracao (probe count_only -> auto-chunk -> download -> parse
         # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
-        # ``pre_normalize`` popa os plurais antes do auto-chunk: a validacao
-        # upfront do schema dentro do chunking rejeita ``classes``/``assuntos``/
-        # ``varas`` via ``extra_forbidden``. Refs #232.
         return self._run_search(
             endpoint="cjpg",
             input_cls=self.INPUT_CJPG,
@@ -265,7 +220,6 @@ class EsajCjpgScraper(EsajSentencaScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            pre_normalize=_pop_cjpg_plural_aliases,
         )
 
     def _cjpg_count_only(
@@ -302,7 +256,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             pesquisa=pesquisa,
             paginas=None,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             nullable_pesquisa=True,
             max_dias=None,
             origem_mensagem="O eSAJ",
@@ -347,13 +301,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """Baixa as páginas HTML brutas do CJPG (sem parsear).
 
         Delega a normalização de ``pesquisa`` ao pipeline (via
-        ``consume_pesquisa_aliases=True`` + ``nullable_pesquisa=True`` —
+        ``conferir_pesquisa=True`` + ``nullable_pesquisa=True`` —
         CJPG admite busca aberta com ``pesquisa=""``). Roda o hook
-        ``_validate_pesquisa`` sobre o valor já resolvido (após
-        consumir ``query``/``termo``), para que o ``QueryTooLongError`` do
-        TJSP propague mesmo quando o alias trouxe a string longa.
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjpg`; veja lá a
-        lista completa.
+        ``_validate_pesquisa`` sobre o valor validado, para que o
+        ``QueryTooLongError`` do TJSP propague. Aceita os mesmos parâmetros de
+        :meth:`cjpg`; veja lá a lista completa.
 
         Args:
             pesquisa: Termo livre. Default ``""``. No TJSP, limite
@@ -367,36 +319,27 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
-            QueryTooLongError: No TJSP, quando ``pesquisa`` (ou alias
-                resolvido) excede 120 chars.
-            ValueError: Quando o usuário passa um alias deprecado e o nome
-                canônico simultaneamente (ex.: ``classe`` e ``classes``;
-                refs #232).
+            ValidationError: Quando um filtro tem formato inválido, ou sem
+                termo nem filtro, como em :meth:`cjpg`.
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim.
+            QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
 
         Returns:
             Caminho do diretório onde os HTMLs foram salvos.
         """
-        # Aliases plurais ja foram popados em ``cjpg()``; chamada direta a
-        # ``cjpg_download()`` precisa fazer a pop tambem. ``_pop_cjpg_plural_aliases``
-        # e idempotente (no-op quando ``cjpg()`` ja rodou). Refs #232.
-        _pop_cjpg_plural_aliases(kwargs)
-
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             f"{type(self).__name__}.cjpg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             nullable_pesquisa=True,
             max_anos=ESAJ_JANELA_ANOS,
             origem_mensagem="O eSAJ",
         )
-        # Roda apos o pipeline para validar o valor ja resolvido (caso o
-        # usuario passe `query=<string longa>`). InputCJPGEsaj nao tem
-        # ``max_length`` em ``pesquisa``, entao ordem antes/depois do
-        # pydantic e funcionalmente equivalente.
+        # InputCJPGEsaj nao tem ``max_length`` em ``pesquisa``, entao ordem
+        # antes/depois do pydantic e funcionalmente equivalente.
         self._validate_pesquisa(inp.pesquisa, endpoint="cjpg")
 
         path: str = cjpg_download_mod(
@@ -429,5 +372,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
         Returns:
             Uma linha por processo; vazio quando o diretório não tem arquivo
                 HTML ou nenhuma página traz resultados.
+
+        Raises:
+            BuscaRecusadaError: O arquivo é a recusa do eSAJ, com a mensagem
+                do portal; num diretório, a falha da página vai para o
+                ``ColetaParcialError`` ou o ``ValueError`` de
+                :func:`cjpg_parse_manager`.
         """
         return cjpg_parse_manager(path)

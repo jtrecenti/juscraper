@@ -7,13 +7,11 @@ import pandas as pd
 import pytest
 
 from juscraper.utils.params import (
-    DATE_ALIAS_TO_CANONICAL,
     OPEN_ENDED_DATE_FLOOR,
     coerce_brazilian_date,
     converter_intervalo_usuario,
     fill_open_ended_dates,
     ler_data_usuario,
-    normalize_datas,
     to_br_date,
     validate_intervalo_datas,
 )
@@ -164,20 +162,6 @@ def test_open_ended_date_floor_constant():
     assert OPEN_ENDED_DATE_FLOOR == "01/01/1990"
 
 
-def test_normalize_datas_uses_alias_mapping_as_single_source(monkeypatch):
-    """An alias added to the canonical mapping is consumed without another registry."""
-    monkeypatch.setitem(
-        DATE_ALIAS_TO_CANONICAL,
-        "data_julgamento_legada",
-        "data_julgamento_inicio",
-    )
-
-    with pytest.warns(DeprecationWarning, match="data_julgamento_legada"):
-        result = normalize_datas(data_julgamento_legada="01/01/2024")
-
-    assert result["data_julgamento_inicio"] == "01/01/2024"
-
-
 @pytest.mark.parametrize("entrada", [
     "01/03/2024",
     "01-03-2024",
@@ -233,6 +217,20 @@ def test_converter_intervalo_usuario_converte_e_nao_completa():
     datas = {"data_juntada_inicio": date(2024, 3, 1), "outro": "x"}
     converter_intervalo_usuario(datas, "data_juntada", "%Y-%m-%d")
     assert datas == {"data_juntada_inicio": "2024-03-01", "outro": "x"}
+
+
+def test_converter_intervalo_usuario_so_com_o_fim_converte_e_devolve_os_limites():
+    datas = {"data_juntada_fim": "2024-03-01"}
+
+    assert converter_intervalo_usuario(datas, "data_juntada", "%d/%m/%Y") == (None, date(2024, 3, 1))
+    assert datas == {"data_juntada_fim": "01/03/2024"}
+
+
+def test_converter_intervalo_usuario_nomeia_o_par_na_ordem_invertida():
+    datas = {"data_juntada_inicio": "02/03/2024", "data_juntada_fim": "01/03/2024"}
+
+    with pytest.raises(ValueError, match=r"^'data_juntada_inicio' \(02/03/2024\) é posterior a 'data_juntada_fim'"):
+        converter_intervalo_usuario(datas, "data_juntada", "%d/%m/%Y")
 
 
 @pytest.mark.parametrize(

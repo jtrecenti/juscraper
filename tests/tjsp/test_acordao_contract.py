@@ -248,18 +248,12 @@ def test_pagina_vazia_que_anuncia_outra_para_a_paginacao(tmp_path, mocker):
     assert len(pedidos) == 2
 
 
-@responses.activate
-def test_empate_de_data_entre_incidentes_fica_com_o_primeiro_da_busca_e_avisa(tmp_path, mocker, caplog):
-    # A apelação responde com a página real dos embargos sem a primeira linha:
-    # os dois incidentes ficam com acórdão em 27/11, o empate que a data não
-    # resolve. Sem a linha, o acórdão da apelação fica em ``ordem`` 0 e o dos
-    # embargos em 1: comparar ``ordem`` entre incidentes escolheria os
-    # embargos, e a regra escolhe a apelação, listada antes na busca.
-    mocker.patch("time.sleep")
-    pagina = BeautifulSoup(
-        load_sample("tjsp", f"acordao/embargos_no_incidente/movimentacoes_{EMBARGOS_INCIDENTE}_0.html"), "html.parser"
-    )
-    pagina.select("tr.movimentacaoProcesso")[0].decompose()
+def _apelacao_com_o_acordao_dos_embargos(pagina: BeautifulSoup) -> None:
+    """Registra ``pagina`` como as movimentações da apelação de ``embargos_no_incidente``.
+
+    O ``verificarAcessoMovimentacao.do`` da apelação responde com o do
+    acórdão dos embargos (documento 10). Registra também as rotas do cenário.
+    """
     responses.add(
         responses.GET, f"{BASE}cposg/carregarMovimentacoesAjax.do", content_type=_HTML, body=str(pagina),
         match=[responses.matchers.query_param_matcher({"cdProcesso": APELACAO_INCIDENTE})],
@@ -270,6 +264,54 @@ def test_empate_de_data_entre_incidentes_fica_com_o_primeiro_da_busca_e_avisa(tm
         match=[responses.matchers.query_param_matcher({"cdProcesso": APELACAO_INCIDENTE}, strict_match=False)],
     )
     registrar_rota_acordao("tjsp", "embargos_no_incidente", BASE, "cposg/")
+
+
+def _pagina_dos_embargos_sem_a_primeira_linha() -> BeautifulSoup:
+    pagina = BeautifulSoup(
+        load_sample("tjsp", f"acordao/embargos_no_incidente/movimentacoes_{EMBARGOS_INCIDENTE}_0.html"), "html.parser"
+    )
+    pagina.select("tr.movimentacaoProcesso")[0].decompose()
+    return pagina
+
+
+@responses.activate
+def test_empate_de_data_entre_incidentes_fica_com_o_primeiro_da_busca_e_avisa(tmp_path, mocker, caplog):
+    # A apelação responde com a página real dos embargos sem a primeira linha:
+    # os dois incidentes ficam com acórdão em 27/11, o empate que a data não
+    # resolve. Sem a linha, o acórdão da apelação fica em ``ordem`` 0 e o dos
+    # embargos em 1: comparar ``ordem`` entre incidentes escolheria os
+    # embargos, e a regra escolhe a apelação, listada antes na busca.
+    mocker.patch("time.sleep")
+    _apelacao_com_o_acordao_dos_embargos(_pagina_dos_embargos_sem_a_primeira_linha())
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with caplog.at_level(logging.WARNING, logger="juscraper.courts._esaj.acordao"):
+        caminho = tjsp.baixar_acordao_por_processo(CNJ_INCIDENTE, "25/11/2026")
+
+    assert caminho.endswith(f"_{APELACAO_INCIDENTE}_10.pdf")
+    assert _consultas("verificarAcessoMovimentacao.do", "cdProcesso", "cdDocumento") == [
+        (APELACAO_INCIDENTE, "10"), (EMBARGOS_INCIDENTE, "10"),
+    ]
+    assert f"o incidente {EMBARGOS_INCIDENTE} também tem acórdão em 27/11/2026" in caplog.text
+
+
+@responses.activate
+def test_empate_pula_outro_documento_do_dia_no_incidente_escolhido_e_avisa_do_seguinte(tmp_path, mocker, caplog):
+    # A apelação ganha, acima do acórdão, uma cópia da linha com o documento
+    # 11: na ordem das candidatas, ele vem logo depois do escolhido. Documento
+    # do próprio incidente não é empate e não encerra a checagem: os embargos,
+    # do mesmo dia, ainda são consultados.
+    mocker.patch("time.sleep")
+    pagina = _pagina_dos_embargos_sem_a_primeira_linha()
+    acordao = pagina.select("tr.movimentacaoProcesso")[0]
+    copia = BeautifulSoup(str(acordao), "html.parser").select_one("tr")
+    assert copia is not None
+    link = copia.select_one("a.linkMovVincProc")
+    assert link is not None
+    assert link["cddocumento"] == "10"
+    link["cddocumento"], link["href"] = "11", "#?cdDocumento=11"
+    acordao.insert_before(copia)
+    _apelacao_com_o_acordao_dos_embargos(pagina)
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with caplog.at_level(logging.WARNING, logger="juscraper.courts._esaj.acordao"):

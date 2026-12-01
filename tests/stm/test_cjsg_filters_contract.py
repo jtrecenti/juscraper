@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, montar_consulta_avancada
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, params_enviados
 
 
 def _add_single_page() -> None:
@@ -67,19 +67,6 @@ def test_cjsg_sem_filtros_manda_so_a_busca(mocker):
         "start": "0",
         "rows": "100",
     }
-
-
-@pytest.mark.parametrize("alias", ["query", "termo"])
-@responses.activate
-def test_cjsg_alias_deprecado_de_pesquisa(mocker, alias):
-    mocker.patch("time.sleep")
-    _add_single_page()
-
-    with pytest.warns(DeprecationWarning, match=alias):
-        df = jus.scraper("stm").cjsg(paginas=1, **{alias: "deserção"})
-
-    assert params_enviados(responses.calls[0].request)["q"] == "deserção"
-    assert len(df) == 1
 
 
 def test_cjsg_kwarg_desconhecido_levanta_type_error():
@@ -218,17 +205,6 @@ def test_cjsg_inicio_depois_do_fim_levanta():
         jus.scraper("stm").cjsg("", data_julgamento_inicio="02/01/2024", data_julgamento_fim="01/01/2024")
 
 
-@responses.activate
-def test_cjsg_alias_deprecado_de_data(mocker):
-    mocker.patch("time.sleep")
-    _add_avancada()
-
-    with pytest.warns(DeprecationWarning, match="data_inicio"), pytest.warns(DeprecationWarning, match="data_fim"):
-        jus.scraper("stm").cjsg("", data_inicio="01/01/2010", data_fim="08/06/2022")
-
-    assert params_enviados(responses.calls[0].request)["q"] == JULGAMENTO
-
-
 def test_cjsg_buscar_em_fora_do_dominio_levanta():
     with pytest.raises(ValidationError, match="buscar_em"):
         jus.scraper("stm").cjsg("deserção", buscar_em="tudo")
@@ -236,21 +212,23 @@ def test_cjsg_buscar_em_fora_do_dominio_levanta():
 
 @pytest.mark.parametrize("valor", ["ementa", "inteiro_teor", "numero"])
 @responses.activate
-def test_cjsg_alias_campo_avisa_e_manda_o_mesmo_que_buscar_em(mocker, valor):
-    """``campo``, nome antigo de ``buscar_em``, tem os mesmos valores e a mesma query."""
+def test_cjsg_buscar_em_vai_no_search_filter(mocker, valor):
+    """Na busca simples, ``buscar_em`` vira o ``search_filter`` do portal, com o mesmo valor."""
     mocker.patch("time.sleep")
     _add_single_page()
-    _add_single_page()
 
-    with pytest.warns(DeprecationWarning, match="'campo' está deprecado. Use 'buscar_em', com o mesmo valor"):
-        jus.scraper("stm").cjsg("7000612", paginas=1, campo=valor)
     jus.scraper("stm").cjsg("7000612", paginas=1, buscar_em=valor)
 
-    com_alias, com_canonico = (params_enviados(c.request) for c in responses.calls)
-    assert com_alias == com_canonico
-    assert com_alias["search_filter"] == valor
+    assert params_enviados(responses.calls[0].request)["search_filter"] == valor
 
 
-def test_cjsg_alias_campo_junto_com_buscar_em_levanta():
-    with pytest.raises(ValueError, match="'buscar_em' e 'campo' ao mesmo tempo"):
-        jus.scraper("stm").cjsg("deserção", campo="ementa", buscar_em="inteiro_teor")
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("stm"), metodo),
+        [*ALIASES_REMOVIDOS, "campo"],
+        "deserção",
+        paginas=1,
+        rotulo=f"STMScraper.{metodo}()",
+    )

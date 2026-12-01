@@ -34,6 +34,7 @@ import requests
 from juscraper import __version__
 
 from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
+from ...utils.pagination import PaginaEsperada
 
 logger = logging.getLogger("juscraper.trf6.download")
 
@@ -207,6 +208,16 @@ def is_detail_page(response_html: str) -> bool:
         "Detalhes do Processo" in response_html
         and "Capa do Processo" in response_html
     )
+
+
+DETALHE = PaginaEsperada(
+    "TRF6",
+    "cpopg",
+    is_detail_page,
+    "o detalhe do processo",
+    "o portal devolveu outra página, como o formulário, o captcha recusado ou o desafio do F5",
+)
+"""O detalhe do processo, como :func:`is_detail_page` o reconhece; o ``cpopg_parse`` o confere."""
 
 
 def is_search_form(response_html: str) -> bool:

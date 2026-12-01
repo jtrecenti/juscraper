@@ -49,15 +49,14 @@ def executar_git(raiz: Path, *argumentos: str) -> bytes:
     if executavel is None:
         raise FileNotFoundError("Git não está disponível no PATH.")
     # A referência chega como argumento separado; nenhum comando usa shell.
-    return subprocess.run(  # noqa: S603
+    return subprocess.run(
         [executavel, *argumentos], cwd=raiz, check=True, capture_output=True,
     ).stdout
 
 
 def medir_regras(raiz: Path) -> list[dict]:
     """Mede src e tests sem as dispensas temporárias do ruff.toml."""
-    # Executa apenas o Ruff instalado no ambiente deste processo, sem shell.
-    resultado = subprocess.run(  # noqa: S603
+    resultado = subprocess.run(
         [sys.executable, "-m", "ruff", "check", "--config", "pyproject.toml",
          "--no-cache", "--output-format", "json", "src", "tests"],
         cwd=raiz, check=False, capture_output=True, text=True,

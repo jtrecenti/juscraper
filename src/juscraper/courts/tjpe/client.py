@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import posicionais_deprecados, resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
@@ -168,7 +167,6 @@ class TJPEScraper(HTTPScraper):
         """
         return self._consulta_publica.cpopg_parse(htmls, id_cnj_list)
 
-    @posicionais_deprecados
     def cpopg(
         self,
         id_cnj: str | list[str],
@@ -264,21 +262,19 @@ class TJPEScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas brutas do cjsg do TJPE.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa. Levanta e avisa nos mesmos casos.
 
         Returns:
             Lista de strings HTML brutas, uma por página.
         """
-        classe = resolve_deprecated_alias(kwargs, "classe_cnj", "classe", classe)
-        assunto = resolve_deprecated_alias(kwargs, "assunto_cnj", "assunto", assunto)
         inp = apply_input_pipeline_search(
             InputCJSGTJPE,
             "TJPEScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             relator=relator,
@@ -312,6 +308,10 @@ class TJPEScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+
+        Raises:
+            BuscaRecusadaError: Quando uma página é o formulário com a
+                mensagem de validação do portal, como em :meth:`cjsg`.
         """
         return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
 
@@ -337,8 +337,7 @@ class TJPEScraper(HTTPScraper):
         ``<![CDATA[HTML]]>``.
 
         Args:
-            pesquisa: Termo de busca livre (ementa). Aceita os aliases
-                deprecados ``query`` / ``termo``.
+            pesquisa: Termo de busca livre (ementa).
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
             data_julgamento_inicio: Data inicial de julgamento
@@ -347,35 +346,37 @@ class TJPEScraper(HTTPScraper):
             data_julgamento_fim: Data final de julgamento (mesmos
                 formatos de ``data_julgamento_inicio``).
             relator: Nome do relator (deve bater exatamente com o valor
-                do dropdown do formulário).
-            classe: Código CNJ da classe. Aceita o alias deprecado
-                ``classe_cnj``.
-            assunto: Código CNJ do assunto. Aceita o alias deprecado
-                ``assunto_cnj``.
-            meio_tramitacao: Filtro de meio de tramitação
-                (ex.: ``"ELETRONICO"``).
+                do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
+            classe: Código CNJ da classe, como no dropdown do formulário.
+            assunto: Código CNJ do assunto, como no dropdown do formulário.
+            meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``; sozinho, não
+                basta como critério. Sem ele (opção "Ambos" do portal), o
+                portal nem sempre junta os dois meios: em 01/12/2026, também
+                no navegador, "dano moral" e ``classe="202"`` trouxeram só
+                processos físicos (535 agravos, contra 1000 com
+                ``"ELETRONICO"``), enquanto buscas com data de julgamento
+                juntaram os dois. Para cobrir os dois meios, busque com cada
+                um. Na mesma data, as monocráticas de "dano moral" vieram só
+                sem o filtro ou com ``"FISICO"``.
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
                 ``"todos"``. Quando ``"todos"``, o backend marca os dois
                 checkboxes e o fluxo passa pela página de escolha
                 (``escolhaResultado.xhtml``), que traz os acórdãos; se a
                 busca não tiver acórdão, traz as decisões monocráticas.
-            **kwargs: Só os aliases deprecados listados abaixo: todos os
-                filtros de :class:`InputCJSGTJPE` são parâmetros nomeados, e
-                qualquer outro nome levanta ``TypeError``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``classe_cnj`` -> ``classe``
-            * ``assunto_cnj`` -> ``assunto``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
+                :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
+                outro nome levanta ``TypeError``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
-                fora dos formatos aceitos, ``tipo_decisao`` fora do enum).
+                fora dos formatos aceitos, ``tipo_decisao`` fora do enum), ou
+                sem ``pesquisa`` nem filtro, busca que o portal responde com
+                "Nenhum documento encontrado".
+            BuscaRecusadaError: Quando o portal devolve o formulário com a
+                mensagem de validação (``relator``, ``classe``, ``assunto`` ou
+                ``meio_tramitacao`` fora das opções do formulário); a mensagem
+                do portal vai no erro.
             ValueError: Quando a busca devolve uma página fora dos formatos
                 conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
                 documento encontrado").
@@ -383,8 +384,10 @@ class TJPEScraper(HTTPScraper):
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado"; o resultado sai vazio. Com a pesquisa fora do ar,
-                o portal responde assim a qualquer termo, às vezes só num tipo
-                de decisão (as monocráticas, com os acórdãos respondendo).
+                o portal responde assim mesmo a buscas com documentos, às
+                vezes só num tipo de decisão (as monocráticas, com os acórdãos
+                respondendo) ou só nas buscas com data de julgamento (com a
+                busca só por termo respondendo); nos dois casos, de madrugada.
 
         Returns:
             Uma linha por decisão. Colunas canônicas:

@@ -11,7 +11,15 @@ import time
 
 from bs4 import BeautifulSoup
 
-from ._util import build_session, capture_cjsg_samples, dump, fetch_cjpg_page1, make_tjsp_cjpg_params, samples_dir_for
+from ._util import (
+    build_session,
+    capture_cjpg_sem_campo,
+    capture_cjsg_samples,
+    dump,
+    fetch_cjpg_page1,
+    make_tjsp_cjpg_params,
+    samples_dir_for,
+)
 
 ESAJ_BASE = "https://esaj.tjms.jus.br/"
 
@@ -104,6 +112,7 @@ def main() -> None:
     capture_cjpg()
     capture_cjpg_single_page()
     capture_cjpg_sentenca_sem_bens()
+    capture_cjpg_sem_campo("tjms", build_session(), ESAJ_BASE)
 
 
 if __name__ == "__main__":

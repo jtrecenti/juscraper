@@ -338,3 +338,15 @@ def test_consultar_processo(buscar, esperado):
 def test_consultar_processo_propaga_import_error():
     with pytest.raises(ImportError):
         consultar_processo(_buscar(ImportError("txtcaptcha")), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+
+
+def test_consultar_processo_busca_o_cnj_pedido():
+    pedidos: list[str] = []
+
+    def buscar(cnj: str) -> str:
+        pedidos.append(cnj)
+        return "<html>"
+
+    consultar_processo(buscar, "0000001-02.2024.4.01.3400", tribunal="TRF1", logger=logging.getLogger("teste"))
+
+    assert pedidos == ["0000001-02.2024.4.01.3400"]

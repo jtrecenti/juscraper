@@ -35,7 +35,6 @@ def falcao(monkeypatch):
     return jus.scraper("falcao", verbose=0, sleep_time=0)
 
 
-
 def _consulta(url: str) -> dict[str, str]:
     return {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
 

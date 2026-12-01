@@ -6,6 +6,7 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
+from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.parse_utils import coerce_br_date_columns
 
 COLUNAS = [
@@ -41,6 +42,33 @@ _CAMPOS_ROTULO = {"revisor": "Revisor(a):", "assunto": "Assuntos:"}
 _URL_INTEIRO_TEOR = re.compile(r"openInteiroTeor\('([^']+)'\)")
 
 
+# Página do WAF, servida com HTTP 200 no lugar do portal.
+MARCA_DO_WAF = "<title>Request Rejected</title>"
+_WAF_SUPPORT_ID = re.compile(r"support ID is:\s*(\d+)")
+
+
+def levantar_se_bloqueio(html: str, url: str | None = None) -> None:
+    """Levanta :class:`BotChallengeBlockedError` se ``html`` for a página "Request Rejected" do WAF.
+
+    O WAF do STM recusa o pedido com HTTP 200 e essa página. Em 16/11/2026,
+    recusou todos os pedidos de um IP de datacenter fora do Brasil.
+    """
+    if MARCA_DO_WAF not in html:
+        return
+    support_id = _WAF_SUPPORT_ID.search(html)
+    onde = f" em {url}" if url else ""
+    raise BotChallengeBlockedError(
+        "STM",
+        url or "",
+        reference=support_id.group(1) if support_id else None,
+        bot_manager="WAF",
+        mensagem=(
+            f"O WAF do STM recusou a requisição{onde} (página 'Request Rejected', com HTTP 200). "
+            "O bloqueio depende do IP de origem; tente de outra conexão, como uma residencial no Brasil."
+        ),
+    )
+
+
 def _texto(tag: Tag | None) -> str | None:
     return tag.get_text().strip() or None if tag else None
 
@@ -62,9 +90,14 @@ def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
     ``data-id="numero_processo"``; os demais painéis da página (dicas, janela
     modal) não têm esse campo e ficam de fora. As datas viram ``date``; o
     restante sai como o portal publica.
+
+    Raises:
+        BotChallengeBlockedError: Uma página é a "Request Rejected" do WAF,
+            como no download.
     """
     linhas: list[dict[str, str | None]] = []
     for html in paginas:
+        levantar_se_bloqueio(html)
         soup = BeautifulSoup(html, "html.parser")
         linhas.extend(
             _parse_documento(painel)
