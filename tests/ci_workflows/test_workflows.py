@@ -309,6 +309,18 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
     assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
 
 
+def test_todo_subpacote_do_codigo_tem_init():
+    # Sem `__init__.py`, o pylint dá ao módulo o nome do arquivo (o `core/http.py`
+    # virava o `http` da biblioteca padrão), e com `fail-on = useless-suppression`
+    # a supressão passa a reprovar conforme os arquivos que caem no mesmo processo.
+    sem_init = sorted(
+        str(pasta.relative_to(RAIZ))
+        for pasta in (RAIZ / "src/juscraper").rglob("*")
+        if pasta.is_dir() and any(pasta.glob("*.py")) and not (pasta / "__init__.py").exists()
+    )
+    assert sem_init == []
+
+
 def test_pandas_stubs_segue_a_serie_do_pandas_do_lock():
     # Stubs de outra série descrevem outra API (#875).
     serie = ".".join(versao_travada("pandas").split(".")[:2])

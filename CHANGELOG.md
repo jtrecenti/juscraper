@@ -70,7 +70,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | TJRO `cjsg`/`cjsg_download` | `termo_exato` | 10º argumento em diante por posição | `termo_exato=...` |
   | TJTO `cjsg`/`cjsg_download`/`cjpg`/`cjpg_download` | `soementa` | 8º argumento por posição | `soementa=...` |
 
-  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, e o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`.
+  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`, e o argumento `sentinel` de `resolve_deprecated_alias` passa a se chamar `nao_setado` (`sentinel` é nome embutido no Python 3.15).
 
 ## [0.6.0] - 2026-11-30
 
