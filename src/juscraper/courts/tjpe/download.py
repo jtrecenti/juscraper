@@ -36,7 +36,9 @@ RESULTS_PER_PAGE = 5
 
 # Hint do calendario RichFaces (mes/ano corrente exibido pelo widget). O
 # backend nao filtra por esses campos — sao echo do estado UI. Congelados
-# para permitir matching byte-a-byte nos contratos offline.
+# para permitir matching byte-a-byte nos contratos offline. O navegador manda
+# o mes da data escolhida; com "04/2026" no lugar, a busca com data traz os
+# mesmos documentos (01/12/2026).
 _CURRENT_DATE_HINT = "04/2026"
 
 # Submit button ID padrao quando o regex de extracao nao casa em `search_html`.
@@ -372,7 +374,8 @@ def cjsg_download(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: floa
         avisar(
             f"TJPE cjsg: o portal respondeu 'Nenhum documento encontrado' para a busca {inp.pesquisa!r}, "
             "e o resultado sai vazio. Se a busca deveria trazer resultados, confira no portal "
-            f"({CONSULTA_URL}): com a pesquisa fora do ar, ele responde assim a qualquer termo."
+            f"({CONSULTA_URL}): com a pesquisa fora do ar, ele responde assim mesmo a buscas com documentos, "
+            "às vezes só às que têm data de julgamento ou só às monocráticas."
         )
         return []
 
