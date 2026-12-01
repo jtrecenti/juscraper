@@ -53,7 +53,7 @@ _SEM_DIVISAO = "não divide a contagem por um tamanho de página"
 
 # Sigla -> motivo de não ter caso ``pagina_cheia`` (CONTRIBUTING > Seleção de páginas > Limites conhecidos).
 EXCECOES_PAGINA_CHEIA = {
-    **{sigla: motivo for sigla, motivo in EXCECOES.items() if sigla != "stf"},
+    **EXCECOES,
     "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
     "tjap": f"{_SEM_DIVISAO}: o portal não informa o total, e a seleção é percorrida até a maior página pedida",
     "tjrr": f"{_SEM_DIVISAO}: o paginador de cada tabela publica o total de páginas, \"(1 of N)\"",

@@ -28,7 +28,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
 )
 
-from .parse import cjsg_parse, mensagens_de_validacao
+from .parse import cjsg_parse, is_results_page, recusa_da_busca
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,8 @@ DEFAULT_SUBMIT_ID = "formPesquisaJurisprudencia:j_id101"
 
 # Cascata da contagem: o cabeçalho "Documentos encontrados: N" da página de
 # resultados e as células "N documentos encontrados" da página de escolha.
-_TABELA_DA_ESCOLHA = "div.escolha-resultado-table"
+_CLASSE_DA_ESCOLHA = "escolha-resultado-table"
+_TABELA_DA_ESCOLHA = f"div.{_CLASSE_DA_ESCOLHA}"
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = (
     "div.resultado-header table.table-header-resultado",
     f"{_TABELA_DA_ESCOLHA} td.text-right",
@@ -68,10 +69,9 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 # célula da linha só traz o rótulo do tipo.
 _AVISO_VAZIO = AvisoVazio((f"{_TABELA_DA_ESCOLHA} td",), ("nenhum documento encontrado",))
 
-# A lista de resultados é a tabela ``<form>:resultadoDataTable``, na página 1
-# e em cada resposta AJAX. Cada documento traz o seu índice na busca inteira
-# num ``input.resultadoIndexHid`` (1 a 5 na página 1, 6 a 10 na página 2).
-_TABELA_DA_LISTA = re.compile(r'id="[\w-]+:resultadoDataTable"')
+# Cada documento da lista (:func:`~.parse.is_results_page`) traz o seu índice
+# na busca inteira num ``input.resultadoIndexHid`` (1 a 5 na página 1, 6 a 10
+# na página 2).
 _INDICE_DO_DOCUMENTO = re.compile(r'<input(?=[^>]*\bclass="resultadoIndexHid")[^>]*\bvalue="(\d+)"')
 
 
@@ -96,7 +96,7 @@ def extract_total_docs(html: str) -> int | None:
     Returns:
         O total; ``None`` quando a página não traz a contagem nem o aviso de
             busca vazia (markup novo, resposta parcial). O download levanta
-            nesse caso, por :func:`resolve_total_pages`.
+            nesse caso, por :func:`contagem_pelos_resultados`.
     """
     soup = BeautifulSoup(html, "html.parser")
     n = extract_count_with_cascade(soup, css_selectors=_PAGINATION_CSS_SELECTORS, regex_patterns=_PAGINATION_REGEXES)
@@ -107,33 +107,33 @@ def extract_total_docs(html: str) -> int | None:
     return n
 
 
-def is_results_page(html: str) -> bool:
-    """Diz se a resposta traz a lista de resultados (a tabela ``<form>:resultadoDataTable``).
-
-    Vale para a página de resultados e para a resposta AJAX de cada página.
-    """
-    return _TABELA_DA_LISTA.search(html) is not None
+def _tem_link_de_documentos(soup: Tag) -> bool:
+    """Diz se a tabela da escolha traz algum link ``N documentos encontrados``."""
+    links = soup.select(f"{_TABELA_DA_ESCOLHA} a")
+    return any("documentos encontrados" in link.get_text().lower() for link in links)
 
 
 def is_escolha_page(html: str) -> bool:
     """Diz se a resposta é a escolha do tipo com algum tipo com documentos.
 
     É a tabela ``div.escolha-resultado-table`` com ao menos um link ``N
-    documentos encontrados``.
+    documentos encontrados``. A página sem a classe da tabela não é parseada.
     """
-    links = BeautifulSoup(html, "html.parser").select(f"{_TABELA_DA_ESCOLHA} a")
-    return any("documentos encontrados" in link.get_text().lower() for link in links)
+    return _CLASSE_DA_ESCOLHA in html and _tem_link_de_documentos(BeautifulSoup(html, "html.parser"))
 
 
 def is_sem_resultados_page(html: str) -> bool:
     """Diz se o portal respondeu que nenhum tipo de decisão tem documento.
 
-    É a página de escolha em que cada tipo pedido traz ``Nenhum documento
-    encontrado`` no lugar de ``N documentos encontrados``. O aviso só conta
-    na tabela de escolha: na página de resultados, uma ementa pode citar a
-    frase.
+    É a página de escolha em que algum tipo pedido traz ``Nenhum documento
+    encontrado`` e nenhum traz o link ``N documentos encontrados``. O aviso
+    só conta na tabela de escolha: na página de resultados, uma ementa pode
+    citar a frase. A página sem a classe da tabela não é parseada.
     """
-    return "documentos encontrados" not in html.lower() and _AVISO_VAZIO.presente(html)
+    if _CLASSE_DA_ESCOLHA not in html:
+        return False
+    soup = BeautifulSoup(html, "html.parser")
+    return _AVISO_VAZIO.presente(soup) and not _tem_link_de_documentos(soup)
 
 
 # Cada etapa do fluxo JSF confere a resposta antes de ler o ViewState ou a
@@ -349,14 +349,10 @@ def step2_post_search(
     )
     resp = request_fn("POST", CONSULTA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    try:
-        html = exigir_pagina(resp.text, _BUSCA, url=CONSULTA_URL)
-    except PaginaInesperadaError:
-        # Fora das páginas da busca, o formulário com a mensagem de validação
-        # do JSF é a recusa, e a mensagem do portal vai no erro.
-        if mensagem := mensagens_de_validacao(resp.text):
-            raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg", url=CONSULTA_URL) from None
-        raise
+    # A recusa vem antes da conferência genérica, que diria só "página inesperada".
+    if mensagem := recusa_da_busca(resp.text):
+        raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg", url=CONSULTA_URL)
+    html = exigir_pagina(resp.text, _BUSCA, url=CONSULTA_URL)
     return html, extract_viewstate(html)
 
 

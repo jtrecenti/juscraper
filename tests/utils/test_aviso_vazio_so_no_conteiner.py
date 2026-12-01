@@ -20,9 +20,9 @@ import re
 
 import pytest
 
-from tests.test_docstring_examples import RAIZ_PACOTE
+from tests._ast_do_pacote import arvores_do_pacote
 
-PASTAS = ("courts", "aggregators")
+PASTAS = ("courts/", "aggregators/")
 
 _FRASE_DE_BUSCA_VAZIA = re.compile(
     r"nenhuma?\s+\w+\s+(foi\s+)?encontrad"
@@ -71,9 +71,8 @@ def _docstrings(arvore: ast.Module) -> set[int]:
     return {id(no.value) for no in ast.walk(arvore) if isinstance(no, ast.Expr) and isinstance(no.value, ast.Constant)}
 
 
-def checks_fora_do_aviso(codigo: str) -> list[tuple[int, str]]:
+def checks_fora_do_aviso(arvore: ast.Module) -> list[tuple[int, str]]:
     """Lista ``(linha, trecho)`` de cada frase de busca vazia fora de ``AvisoVazio``."""
-    arvore = ast.parse(codigo)
     docstrings = _docstrings(arvore)
     achados: list[tuple[int, str]] = []
 
@@ -99,11 +98,11 @@ def checks_fora_do_aviso(codigo: str) -> list[tuple[int, str]]:
 
 
 def _achados_dos_tribunais() -> dict[str, list[tuple[int, str]]]:
-    achados: dict[str, list[tuple[int, str]]] = {}
-    for arquivo in sorted(caminho for pasta in PASTAS for caminho in (RAIZ_PACOTE / pasta).rglob("*.py")):
-        if encontrados := checks_fora_do_aviso(arquivo.read_text(encoding="utf-8")):
-            achados[arquivo.relative_to(RAIZ_PACOTE).as_posix()] = encontrados
-    return achados
+    return {
+        caminho: encontrados
+        for caminho, arvore in arvores_do_pacote().items()
+        if caminho.startswith(PASTAS) and (encontrados := checks_fora_do_aviso(arvore))
+    }
 
 
 def test_aviso_de_busca_vazia_so_dentro_de_aviso_vazio():
@@ -144,4 +143,4 @@ def test_excecoes_ainda_tem_achado():
     ],
 )
 def test_checks_fora_do_aviso(codigo, esperado):
-    assert checks_fora_do_aviso(codigo) == esperado
+    assert checks_fora_do_aviso(ast.parse(codigo)) == esperado
