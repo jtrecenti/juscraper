@@ -28,7 +28,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import ColetaParcialError, HTTPSemanticError
+from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, HTTPSemanticError
 from juscraper.courts.tjmg import TJMGScraper
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError, cjsg_parse
 from tests._helpers import load_sample, load_sample_bytes, query_param_subset_matcher, urls_enviadas
@@ -264,3 +264,38 @@ def test_cjsg_parse_da_pagina_muitos_resultados_levanta_o_mesmo_value_error():
     assert cjsg_parse([_pagina("no_results.html")]).empty
     with pytest.raises(TJMGBuscaSemListaError):
         cjsg_parse([_pagina("categorizada.html")])
+
+
+_RECUSA_DO_FORMULARIO = (
+    'Informe o(a) Critério de pesquisa "palavras". Informe o(a) Órgão Julgador. Informe o(a) Relator. '
+    "Informe o(a) Sigla Legislativa. Informe o(a) Número da Referência Legislativa. "
+    "Informe o(a) Referência Legislativa. * pelo menos um dos campos é obrigatório."
+)
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_recusa_do_formulario_levanta_com_a_mensagem_do_portal(mocker, metodo):
+    """O formulário de volta com ``p.erro`` (sem palavras, 01/12/2026) sai com o texto do portal.
+
+    A busca sem palavras é recusada antes, no schema; aqui o portal recusa
+    uma busca que passou por ele. Antes, o erro dizia que o captcha podia ter
+    expirado ou o layout mudado.
+    """
+    mocker.patch("time.sleep")
+    _add_sessao()
+    _add_busca("sem_palavras.html")
+
+    with pytest.raises(BuscaRecusadaError) as exc:
+        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 4), **_DATAS)
+
+    assert exc.value.mensagem_do_portal == _RECUSA_DO_FORMULARIO
+    assert "captcha" not in str(exc.value)
+    assert len(_consultas_da_busca()) == 1
+
+
+def test_parse_da_recusa_do_formulario_levanta():
+    """A página da recusa não vira busca vazia no parse."""
+    with pytest.raises(BuscaRecusadaError, match="pelo menos um dos campos"):
+        cjsg_parse([_pagina("sem_palavras.html")])

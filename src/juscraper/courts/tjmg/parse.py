@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pandas as pd
 
-from juscraper.core.exceptions import HTTPSemanticError
+from juscraper.core.exceptions import BuscaRecusadaError, HTTPSemanticError
 from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto, ler_data_br
 from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
@@ -141,8 +141,34 @@ def levantar_se_muitos_resultados(html: str) -> None:
     )
 
 
+# Validação do formulário (Struts): sem nenhum campo do grupo obrigatório, a
+# busca volta ao formulário com "Informe o(a) Critério de pesquisa "palavras".
+# Informe o(a) Órgão Julgador. ..." em ``p.erro`` e a nota "* pelo menos um dos
+# campos é obrigatório." (30/11/2026).
+_RECUSA_DO_FORMULARIO_RE = re.compile(r'<p class="erro">(.*?)</p>', re.DOTALL | re.IGNORECASE)
+_NOTA_DO_FORMULARIO_RE = re.compile(r'class="comentario"[^>]*>\s*(\*[^<]*)', re.IGNORECASE)
+
+
+def recusa_do_formulario(html: str) -> str | None:
+    """A mensagem com que o formulário recusa a busca, numa linha; ``None`` sem ela."""
+    erro = _RECUSA_DO_FORMULARIO_RE.search(html)
+    texto = clean_html(erro.group(1)) if erro else None
+    if not texto:
+        return None
+    nota = _NOTA_DO_FORMULARIO_RE.search(html)
+    return f"{texto} {clean_html(nota.group(1))}" if nota else texto
+
+
 def levantar_se_sem_lista(html: str) -> None:
-    """Levanta :class:`TJMGBuscaSemListaError` se ``html`` não traz a lista de resultados."""
+    """Levanta se ``html`` não traz a lista de resultados.
+
+    Raises:
+        BuscaRecusadaError: O formulário de volta, com a recusa do portal
+            (:func:`recusa_do_formulario`).
+        TJMGBuscaSemListaError: O erro do banco ou a busca categorizada.
+    """
+    if mensagem := recusa_do_formulario(html):
+        raise BuscaRecusadaError(mensagem, tribunal="TJMG", etapa="cjsg")
     motivo = _busca_sem_lista(html)
     if motivo:
         raise TJMGBuscaSemListaError(motivo)

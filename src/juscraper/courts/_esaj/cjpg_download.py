@@ -16,7 +16,7 @@ import requests
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
 from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_chaves, cjpg_n_itens, cjpg_n_pags
@@ -47,6 +47,8 @@ def _save_debug_html(response: requests.Response, download_path: str, error: Exc
 def _extract_page_count(response: requests.Response, download_path: str, tribunal: str) -> int:
     try:
         return cjpg_n_pags(response.content, tribunal=tribunal)
+    except BuscaRecusadaError:
+        raise  # a recusa traz a mensagem do portal; não é a página que o código deixou de ler
     except Exception as error:
         debug_file = _save_debug_html(response, download_path, error)
         mensagem = f"Erro ao extrair número de páginas: {error}. HTML salvo em: {debug_file}"

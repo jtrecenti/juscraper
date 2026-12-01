@@ -126,6 +126,10 @@ class TJROScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
 
         Raises:
+            BotChallengeBlockedError: Quando o WAF do portal serve a página
+                "Página Bloqueada" ("suspeita de robotização") no lugar do
+                JSON; sai na primeira resposta, sem nova tentativa, com o texto
+                da página.
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.

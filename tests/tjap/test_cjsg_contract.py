@@ -221,3 +221,20 @@ def test_cjsg_resposta_html_no_lugar_do_json_levanta(mocker):
 
     with pytest.raises(PaginaInesperadaError, match="não é a página de resultados"):
         jus.scraper("tjap").cjsg("dano moral", paginas=1)
+
+
+@responses.activate
+def test_recusa_sem_criterio_traz_a_mensagem_sem_a_pilha_do_servidor():
+    """"Parametros insuficientes" vem com a pilha PHP em ``detalhe``; o texto do erro fica só com a mensagem.
+
+    A busca sem critério é recusada antes, no schema; aqui o portal recusa uma
+    busca que passou por ele, como faria com uma combinação que deixasse de aceitar.
+    """
+    _add_page("dano moral", "cjsg/parametros_insuficientes.json")
+
+    with pytest.raises(TJAPApiError) as erro:
+        jus.scraper("tjap").cjsg_download("dano moral", paginas=1)
+
+    assert str(erro.value) == "TJAP (Tucujuris) devolveu erro: 'Parametros insuficientes para a consulta.'."
+    assert erro.value.detalhe
+    assert "Application.run" in erro.value.detalhe

@@ -213,7 +213,11 @@ class TJMGScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou
+                ``pesquisa`` está vazia: o formulário exige as palavras, e as
+                datas não bastam.
+            BuscaRecusadaError: Quando o formulário volta com a recusa do
+                portal ("Informe o(a) ..."); a mensagem do portal vai no erro.
             ValueError: A busca comum teve resultados demais ("muitos
                 resultados") com ``paginas`` explícito ou
                 ``auto_chunk=False``; passe ``paginas=None`` ou restrinja as

@@ -241,7 +241,7 @@ def test_cjsg_monocraticas_recusam_filtros_sem_campo(filtro, base):
 
 
 def test_cjsg_sem_criterio_levanta():
-    with pytest.raises(ValueError, match="informe pesquisa"):
+    with pytest.raises(ValueError, match="informe ao menos um de: pesquisa"):
         jus.scraper("trf3").cjsg("   ")
 
 
@@ -262,7 +262,7 @@ def test_cjsg_sem_criterio_levanta():
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
     """Whitespace is not a criterion: without it the portal gets a search with none."""
-    with pytest.raises(ValueError, match="informe pesquisa"):
+    with pytest.raises(ValueError, match="informe ao menos um de: pesquisa"):
         jus.scraper("trf3").cjsg(paginas=1, **{filtro: valor})
 
     assert len(responses.calls) == 0
