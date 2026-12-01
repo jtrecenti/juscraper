@@ -29,7 +29,7 @@ Cenarios capturados:
 A querystring e construida por
 ``juscraper.aggregators.comunica_cnj.download.build_listar_comunicacoes_params`` —
 a mesma funcao que ``client.py:listar_comunicacoes`` chama em producao.
-Reexportada como ``build_params`` aqui apenas pelo nome curto e local;
+``build_params`` aqui so monta o schema de entrada a partir dos filtros;
 capture e contrato compartilham a mesma fonte de verdade
 (``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
 builders públicos").
@@ -44,11 +44,17 @@ from typing import Any
 
 import requests
 
-from juscraper.aggregators.comunica_cnj.download import BASE_URL, DEFAULT_HEADERS
-from juscraper.aggregators.comunica_cnj.download import build_listar_comunicacoes_params as build_params
+from juscraper.aggregators.comunica_cnj.download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
+from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
+
+
+def build_params(pagina: int, **filtros: Any) -> dict[str, Any]:
+    """A querystring do builder de produção para a ``pagina`` da busca com ``filtros``."""
+    return build_listar_comunicacoes_params(InputListarComunicacoesComunicaCNJ(**filtros), pagina)
+
 
 TEXTO_TRUNC = 400  # Trunca o ``texto`` cru pos-captura — a API retorna
 # strings de milhares de chars (HTML inline). O contrato so precisa do
