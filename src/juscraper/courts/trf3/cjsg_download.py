@@ -40,10 +40,9 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
-from ...utils.texto import para_ascii
 from ._tls import montar_tls_navegador, tls_navegador_disponivel
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
-from .cjsg_schemas import InputCJSGTRF3
+from .cjsg_schemas import InputCJSGTRF3, _chave_caso
 from .download import guarda_akamai
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
@@ -246,17 +245,6 @@ def _opcoes_sistema_interamericano(html: str) -> list[tuple[str, str]]:
         if valor:
             opcoes.append((opcao.get_text(" ", strip=True), valor))
     return opcoes
-
-
-def _chave_caso(texto: str) -> str:
-    """Forma de comparação do nome do caso: em ASCII, sem diferença de caixa e de espaços.
-
-    Os rótulos do portal têm espaço duplo (``"CORTE  IDH"``), acento
-    (``"BRASÍLIA"``) e aspas e travessões tipográficos (``“GUERRILHA DO
-    ARAGUAIA”``, ``CASOS BRASILEIROS – PROVIDÊNCIAS``) que quem digita o nome
-    não reproduz; o :func:`~juscraper.utils.texto.para_ascii` os leva à forma digitada.
-    """
-    return " ".join(para_ascii(texto).split()).casefold()
 
 
 def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:

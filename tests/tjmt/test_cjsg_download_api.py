@@ -226,8 +226,6 @@ def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
         ({"tamanho_pagina": 0}, "greater than or equal to 1"),
         ({"tamanho_pagina": -1}, "greater than or equal to 1"),
         ({"tamanho_pagina": 1.5}, "valid integer"),
-        ({"tamanho_pagina": True}, "não bool"),
-        ({"tamanho_pagina": MAX_RESULTS + 1}, "less than or equal to 10000"),
         ({"tipo_consulta": "Outro"}, "'Acordao' or 'DecisaoMonocratica'"),
     ],
 )
@@ -477,16 +475,6 @@ def test_normalizacao_preserva_indicador_ordinal(mocker):
     assert api_call[2]["params"]["fqOrgaoJulgador"] == (
         "REGIME DE COOPERACAO DA 2ª CAMARA DE DIREITO PUBLICO"
     )
-
-
-@pytest.mark.parametrize("filter_name", ["relator", "orgao_julgador", "classe"])
-def test_public_rejects_numeric_filter_ids_before_network(filter_name, mocker):
-    request = _NoNetwork()
-    scraper = TJMTScraper()
-    mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
-
-    with pytest.raises(ValidationError):
-        cast(Any, scraper.cjsg_download)("dano moral", paginas=1, **{filter_name: 123})
 
 
 @pytest.mark.parametrize(

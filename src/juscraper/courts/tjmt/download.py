@@ -262,7 +262,7 @@ def _validate_response(data: dict, resp: requests.Response, resposta: RespostaJs
 
 def _nome_da_api(value: str | None) -> str | None:
     """O nome de relator, órgão julgador ou classe na forma da API (:func:`normalizar_nome`); vazio não filtra."""
-    return (normalizar_nome(value) or None) if value else None
+    return normalizar_nome(value or "") or None
 
 
 # Vírgula de largura inteira (U+FF0C). Medido em 16/11/2026 em
@@ -396,7 +396,8 @@ def cjsg_download(
             ``auto_chunk``). ``tipo_consulta`` é ``"Acordao"`` ou
             ``"DecisaoMonocratica"``; ``tamanho_pagina``, no máximo
             ``MAX_RESULTS``. As datas de publicação (fim inclusivo) chegam
-            em ISO, como o schema as coage; ``relator``, ``orgao_julgador``,
+            em ISO, como ``apply_input_pipeline_search`` as entrega (o
+            ``BACKEND_DATE_FORMAT`` do schema); ``relator``, ``orgao_julgador``,
             ``tipo_processo`` e ``classe`` vão na forma da API
             (:func:`_filtros_da_api`). A validação de entrada é toda do
             schema: aqui não se confere de novo. Com
@@ -447,8 +448,6 @@ def cjsg_download(
     # recusada aqui, antes de qualquer requisição.
     paginas = inp.paginas_normalizadas
     recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade, tribunal="TJMT")
-    data_inicio = inp.data_publicacao_inicio
-    data_fim = inp.data_publicacao_fim
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
     cfg = _initial_api_config(request_fn, api_config_provider)
@@ -480,4 +479,6 @@ def cjsg_download(
         parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
         sleep_time=sleep_time,
     )
-    return baixar_com_teto(busca, paginas, data_inicio, data_fim, auto_chunk=inp.auto_chunk)
+    return baixar_com_teto(
+        busca, paginas, inp.data_publicacao_inicio, inp.data_publicacao_fim, auto_chunk=inp.auto_chunk
+    )
