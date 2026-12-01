@@ -4,8 +4,12 @@ from bs4 import BeautifulSoup
 
 from juscraper.courts.tjpr.client import TJPRScraper
 
+# Quantas decisões vêm sem a ementa liberada depende do dia; o aviso é conferido offline.
+_SEM_EMENTA_LIBERADA = pytest.mark.filterwarnings("ignore:TJPR.*sem ementa liberada:UserWarning")
+
 
 @pytest.mark.integration
+@_SEM_EMENTA_LIBERADA
 def test_cjsg_download_and_parse():
     scraper = TJPRScraper()
     htmls = scraper.cjsg_download(pesquisa="direito civil", paginas=1)
@@ -25,6 +29,7 @@ def test_cjsg_download_and_parse():
 
 
 @pytest.mark.integration
+@_SEM_EMENTA_LIBERADA
 def test_cjsg_interface():
     scraper = TJPRScraper()
     df = scraper.cjsg(pesquisa="direito civil", paginas=1)
