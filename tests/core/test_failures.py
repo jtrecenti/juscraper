@@ -137,14 +137,14 @@ def test_avisar_falhas_fecha_com_a_consequencia_pedida():
         avisar_falhas(["peça 1: http_404"], "Scraper.metodo", "download(s) de peça", "Veja a coluna x.")
 
 
-class _ComMotivo(RuntimeError):
+class _ComMotivo(RuntimeError, failures.ErroComMotivo):
+    motivo = "limite_de_requisicoes"
+
+
+class _MotivoSemBase(RuntimeError):
+    """Declara ``motivo`` sem herdar ``ErroComMotivo``: o motivo é ignorado, e o gate do pacote o recusa."""
+
     motivo: ClassVar[str] = "limite_de_requisicoes"
-
-
-class _BaseSemMotivo(Exception):
-    """Base abstrata de exceções com motivo: só anota o atributo."""
-
-    motivo: ClassVar[str]
 
 
 @pytest.mark.parametrize(
@@ -152,7 +152,7 @@ class _BaseSemMotivo(Exception):
     [
         (ErroDeGravacaoError(28, "No space left on device", "/pasta/1.pdf"), "erro_de_gravacao"),
         (_ComMotivo("aviso de consultas simultâneas"), "limite_de_requisicoes"),
-        (_BaseSemMotivo("sem motivo"), "resposta_inesperada"),
+        (_MotivoSemBase("sem base"), "resposta_inesperada"),
         (CaptchaEsgotadoError("captcha"), "captcha_esgotado"),
         (OSError("leitura"), "resposta_inesperada"),
         (_http_error(404), "http_404"),
@@ -163,7 +163,7 @@ class _BaseSemMotivo(Exception):
     ],
 )
 def test_motivo_falha_ou_inesperada(exc, esperado):
-    """É a fonte única do motivo: o erro de gravação e o atributo de classe ``motivo`` saem daqui, e não de cada lote.
+    """É a fonte única do motivo: o erro de gravação e o ``motivo`` da ``ErroComMotivo`` saem daqui, e não de cada lote.
 
     O que :func:`motivo_falha` recusa (sem status ou sem resposta) sai
     ``resposta_inesperada``, em vez de levantar ``TypeError`` no ``except`` do lote.

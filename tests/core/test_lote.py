@@ -6,12 +6,13 @@ import pytest
 
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from tests.schemas._registro import modulos
 
 LOTE = DownloadEmLote(
     origem="tabela",
     colunas=("codigo",),
-    erros_com_motivo=(),
     coluna_caminho="caminho",
     descricao="download(s)",
     logger=logging.getLogger("juscraper.teste"),
@@ -64,6 +65,43 @@ def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
     assert df["motivo_falha"].iloc[1] == "resposta_inesperada"
     assert df["motivo_falha"].take([0, 2]).isna().all()
     assert pedidos == [1, 2, 3]
+
+
+class _ErroDeOutraArea(ErroComMotivo):
+    """Exceção com motivo que nenhum lote nomeia."""
+
+    motivo = MOTIVO_NAO_ENCONTRADO
+
+
+def _lotes_do_pacote() -> list[DownloadEmLote]:
+    """Todo ``DownloadEmLote`` de módulo do pacote."""
+    return [valor for modulo in modulos() for valor in vars(modulo).values() if isinstance(valor, DownloadEmLote)]
+
+
+def test_descoberta_acha_os_lotes_do_pacote():
+    # A descoberta acha os 4 lotes de hoje; um lote novo entra no teste abaixo sem ninguém lembrar dele.
+    assert {lote.logger.name for lote in _lotes_do_pacote()} >= {
+        "juscraper._esaj.acordao", "juscraper._esaj.acordao_cjsg", "juscraper._esaj.sentenca", "juscraper.tse",
+    }
+
+
+@pytest.mark.parametrize("lote", [*_lotes_do_pacote(), LOTE], ids=lambda lote: lote.logger.name)
+def test_excecao_com_motivo_vira_linha_com_o_motivo_da_classe_em_todo_lote(lote):
+    """Sem lista por lote: toda ``ErroComMotivo`` vira linha com o ``motivo`` da classe, e o lote segue."""
+    tabela = pd.DataFrame({coluna: ["1", "2"] for coluna in lote.colunas})
+
+    def baixar(linha):
+        if getattr(linha, lote.colunas[0]) == "1":
+            raise _ErroDeOutraArea("sem o documento")
+        return "/pasta/2.pdf"
+
+    with pytest.warns(UserWarning, match="1 download"):
+        df = baixar_em_lote(tabela, baixar, lote, "Raspador.baixar")
+
+    assert pd.isna(df[lote.coluna_caminho].iloc[0])
+    assert df[lote.coluna_caminho].iloc[1] == "/pasta/2.pdf"
+    assert df["motivo_falha"].iloc[0] == MOTIVO_NAO_ENCONTRADO
+    assert pd.isna(df["motivo_falha"].iloc[1])
 
 
 @pytest.mark.parametrize("erro", [OSError("Could not find a suitable TLS CA certificate bundle"), ValueError("x")])

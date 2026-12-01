@@ -57,6 +57,7 @@ from ...core.failures import (
     MOTIVO_NAO_PDF,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVO_SEM_ACORDAO,
+    ErroComMotivo,
 )
 from ...core.lote import DownloadEmLote, baixar_em_lote
 from ...core.parse_utils import ler_data_br
@@ -73,14 +74,12 @@ COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
 """Coluna que os downloads de acórdão em lote acrescentam, nas duas rotas (movimentação e ``cd_acordao``)."""
 
 
-class AcordaoIndisponivelError(_RecriaSemInit):
+class AcordaoIndisponivelError(_RecriaSemInit, ErroComMotivo):
     """Base dos casos em que a rota responde, mas não entrega o acórdão.
 
     ``motivo`` é o valor que :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo`
     grava na coluna ``motivo_falha``.
     """
-
-    motivo: ClassVar[str]
 
     def __init__(self, processo: str, mensagem: str) -> None:
         self.processo = processo
@@ -120,7 +119,7 @@ class RespostaInesperadaError(AcordaoIndisponivelError):
     motivo = MOTIVO_RESPOSTA_INESPERADA
 
 
-class EntradaInvalidaError(ValueError):
+class EntradaInvalidaError(ValueError, ErroComMotivo):
     """``processo`` ou ``data_julgamento`` da linha não servem para a consulta.
 
     Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`;
@@ -129,7 +128,7 @@ class EntradaInvalidaError(ValueError):
     motivo de linha.
     """
 
-    motivo: ClassVar[str] = MOTIVO_ENTRADA_INVALIDA
+    motivo = MOTIVO_ENTRADA_INVALIDA
 
 
 class _DocumentoRestritoError(Exception):
@@ -271,7 +270,6 @@ _FALHAS_DA_CHECAGEM_DE_EMPATE: tuple[type[BaseException], ...] = (
 _LOTE_ACORDAO = DownloadEmLote(
     origem="cjsg",
     colunas=("processo", "data_julgamento"),
-    erros_com_motivo=(AcordaoIndisponivelError, EntradaInvalidaError),
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logger,

@@ -21,8 +21,6 @@ from juscraper.core.parse_utils import exigir_json
 from .download import (
     CATALOGO_BODY,
     INTERVALO_INTEIRO_TEOR,
-    CodigoInvalidoError,
-    InteiroTeorIndisponivelError,
     catalogo_url,
     inteiro_teor_url,
     normalizar_codigo_decisao,
@@ -44,7 +42,6 @@ RECUSAS_SEGUIDAS = 2
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
     origem="codigos_decisao",
     colunas=(COLUNA_CODIGO_DECISAO,),
-    erros_com_motivo=(InteiroTeorIndisponivelError, CodigoInvalidoError),
     coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
     descricao="download(s) de inteiro teor",
     logger=logger,
