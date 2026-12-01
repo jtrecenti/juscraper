@@ -103,7 +103,7 @@ def resolve_deprecated_alias(
     new: str,
     current_value: _Canonico,
     *,
-    sentinel: object = None,  # pylint: disable=redefined-builtin  # ``sentinel`` é builtin no Python 3.15
+    nao_setado: object = None,
 ) -> _Canonico | _Valor:
     """Tira o alias ``old`` de ``kwargs`` e o combina com ``current_value``.
 
@@ -112,20 +112,20 @@ def resolve_deprecated_alias(
     reatribuição.
 
     - Alias ausente em ``kwargs``: retorna ``current_value`` inalterado.
-    - Alias presente e ``current_value == sentinel`` (canonico nao
+    - Alias presente e ``current_value == nao_setado`` (canonico nao
       setado pelo usuario): emite ``DeprecationWarning`` e retorna o
       valor do alias.
     - Ambos setados: levanta ``ValueError`` explicando a colisao **sem
       emitir o ``DeprecationWarning``** — o uso esta errado (conflito), nao
       e o caso de uso "alias funcionando ainda" que o warning sinaliza.
 
-    ``sentinel`` descreve o "nao setado" do parametro canonico:
+    ``nao_setado`` é o valor do parametro canonico quando o usuario nao o passa:
     ``None`` para ``X | None``, ``""`` para ``str = ""``. Kw-only
     pra forcar o autor a pensar sobre o default do seu metodo.
     """
     if old not in kwargs:
         return current_value
-    if current_value != sentinel:
+    if current_value != nao_setado:
         kwargs.pop(old)
         raise ValueError(
             f"Não é possível passar '{new}' e '{old}' ao mesmo tempo. Use apenas '{new}'."

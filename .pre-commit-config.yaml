@@ -56,8 +56,16 @@ repos:
         # Versões = uv.lock, conferidas por tests/ci_workflows/test_workflows.py;
         # regras em CONTRIBUTING.md > Gate de tipos. O hook do pylint usa a
         # mesma lista; por isso ela traz também as bibliotecas que têm stubs à
-        # parte (pandas, requests, tqdm), que o mypy ignora em favor dos stubs.
+        # parte (pandas, requests, tqdm), que o mypy ignora em favor dos stubs,
+        # e as dependências do próprio pylint (astroid, isort...), que o hook
+        # instalaria na versão mais nova.
         additional_dependencies: &bibliotecas_do_projeto
+          - astroid==4.3.4
+          - isort==9.0.2
+          - dill==0.4.1
+          - mccabe==0.7.0
+          - platformdirs==4.13.0
+          - tomlkit==0.15.1
           - requests==2.34.2
           - types-requests==2.33.0.20261006
           - types-PyYAML==6.0.12.20261122

@@ -185,6 +185,8 @@ exclude = [
 # Tool configurations
 [tool.pylint.main]
 load-plugins = ["pylint.extensions.docparams"]
+# Supressão que não suprime nada reprova (o fail-on também liga a mensagem).
+fail-on = ["useless-suppression"]
 
 [tool.pylint.format]
 max-line-length = 120

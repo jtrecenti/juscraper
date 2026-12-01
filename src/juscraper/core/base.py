@@ -295,6 +295,11 @@ class BaseScraper(ABC):
 
         Args:
             verbose: Nível de detalhe; ``0`` não registra nada.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_verbose(1)
         """
         self.verbose = verbose
 
@@ -304,6 +309,11 @@ class BaseScraper(ABC):
         Args:
             path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
                 uma pasta temporária é criada no primeiro uso.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_download_path("dados/tjrs")
         """
         if path is None:
             self._download_path = None

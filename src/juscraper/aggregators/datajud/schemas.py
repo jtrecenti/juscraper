@@ -136,12 +136,7 @@ class _InputFiltrosDataJud(BaseModel):
 
     @model_validator(mode="after")
     def _validar_tipos_movimentacao_conhecidos(self) -> Self:
-        if not self.tipos_movimentacao:
-            return self
-        desconhecidos = [
-            t for t in self.tipos_movimentacao  # pylint: disable=not-an-iterable
-            if t not in TIPOS_MOVIMENTACAO
-        ]
+        desconhecidos = [t for t in self.tipos_movimentacao or () if t not in TIPOS_MOVIMENTACAO]
         if desconhecidos:
             validos = sorted(TIPOS_MOVIMENTACAO.keys())
             raise ValueError(
