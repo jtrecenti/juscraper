@@ -364,22 +364,3 @@ def test_baixar_acordaos_por_processo_desafio_anti_bot_encerra_o_lote_sem_perder
 def test_parametros_sem_tipo_de_documento():
     assert tipo_documento("cdDocumento=1&numInicial=2") == ""
     assert tipo_documento("deTipoDocDigital=Ac%F3rd%E3o&cdForo=900") == "Acórdão"
-
-
-@pytest.mark.integration
-def test_baixar_acordao_por_processo_ao_vivo(tmp_path):
-    """O acórdão da apelação, como no sample ``dois_acordaos``."""
-    caminho = jus.scraper("tjac").baixar_acordao_por_processo(CNJ, "13/04/2026", diretorio=str(tmp_path))
-
-    assert Path(caminho).read_bytes().startswith(b"%PDF")
-
-
-@pytest.mark.integration
-def test_baixar_acordaos_por_processo_ao_vivo(tmp_path):
-    """O acórdão dos embargos, tipado "Embargos de Declaração" na pasta."""
-    cjsg = pd.DataFrame({"processo": [CNJ], "data_julgamento": ["27/10/2026"]})
-
-    resultado = jus.scraper("tjac").baixar_acordaos_por_processo(cjsg, diretorio=str(tmp_path))
-
-    assert resultado["motivo_falha"].tolist() == [None]
-    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")

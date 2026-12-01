@@ -1,0 +1,54 @@
+"""Integração dos downloads de acórdão do TJSP, pelo ``cd_acordao`` do cjsg e pela movimentação do processo.
+
+Os códigos e processos são os dos samples de ``test_acordao_cjsg_contract.py``
+e de ``test_acordao_contract.py``: o acórdão 20401626 e os processos
+1502870-48.2020.8.26.0161 (a apelação, julgada em 21/09/2026) e
+1041967-28.2025.8.26.0100 (os embargos, com o acórdão de 25/11/2026 ainda no
+incidente).
+"""
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+import juscraper as jus
+
+pytestmark = pytest.mark.integration
+
+CD_ACORDAO, CD_FORO = "20401626", "0"
+CNJ_APELACAO = "1502870-48.2020.8.26.0161"
+CNJ_EMBARGOS = "1041967-28.2025.8.26.0100"
+
+
+def test_baixar_acordao_numa_sessao_nova_sem_login(tmp_path):
+    """Sessão recém-criada, sem passar pelo cjsg: o ``casChecked`` basta para o PDF vir (#714)."""
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    caminho = Path(scraper.baixar_acordao(CD_ACORDAO, CD_FORO))
+
+    assert caminho.name == f"{CD_ACORDAO}.pdf"
+    assert caminho.read_bytes().startswith(b"%PDF")
+
+
+def test_baixar_acordaos(tmp_path):
+    cjsg = pd.DataFrame({"cd_acordao": [CD_ACORDAO], "cd_foro": [CD_FORO]})
+
+    resultado = jus.scraper("tjsp").baixar_acordaos(cjsg, diretorio=str(tmp_path))
+
+    assert resultado["motivo_falha"].tolist() == [None]
+    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
+
+
+def test_baixar_acordao_por_processo(tmp_path):
+    caminho = jus.scraper("tjsp").baixar_acordao_por_processo(CNJ_EMBARGOS, "25/11/2026", diretorio=str(tmp_path))
+
+    assert Path(caminho).read_bytes().startswith(b"%PDF")
+
+
+def test_baixar_acordaos_por_processo(tmp_path):
+    cjsg = pd.DataFrame({"processo": [CNJ_APELACAO], "data_julgamento": ["21/09/2026"]})
+
+    resultado = jus.scraper("tjsp").baixar_acordaos_por_processo(cjsg, diretorio=str(tmp_path))
+
+    assert resultado["motivo_falha"].tolist() == [None]
+    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")

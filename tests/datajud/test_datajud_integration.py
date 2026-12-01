@@ -9,7 +9,8 @@ O cluster do DataJud recusa buscas quando a fila enche (HTTP 429 com
 ``es_rejected_execution_exception``, timeout ou shards rejeitados), às vezes por
 mais de 40 minutos. O teste falha nesse caso, sem ``xfail``: falha externa
 aparece como falha, e a execução completa do workflow ``Integração`` a registra
-na issue ``tribunal-quebrado`` (ver ``CONTRIBUTING.md`` > **Integração local**).
+na issue ``tribunal-quebrado`` (ver ``CONTRIBUTING.md`` > **Estado-alvo da integração e
+definição de pronto**).
 """
 import pandas as pd
 import pytest

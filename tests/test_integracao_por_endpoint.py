@@ -9,12 +9,15 @@ ser chamado por algum teste ``integration`` de ``tests/<nome>/`` ou estar em
 **Estado-alvo da integração e definição de pronto**.
 
 A leitura é pela árvore sintática, como em ``tests/test_codigo_morto.py``: conta
-o acesso ao método por atributo (``scraper.cjsg(...)``) dentro de um teste
+a chamada do método por atributo (``scraper.cjsg(...)``) dentro de um teste
 marcado ``integration`` (no próprio teste, na classe ou no ``pytestmark`` do
-módulo), dentro das fixtures e funções auxiliares do diretório que esse teste
-usa pelo nome, e dentro das classes-base que ele herda dos módulos auxiliares
-da raiz de ``tests/`` (``tests/_cjsg_integracao.py``). O nome numa docstring ou
-num teste offline não conta.
+módulo), dentro das fixtures e funções auxiliares que esse teste usa pelo nome
+(do mesmo módulo, da mesma classe ou de um ``conftest.py`` do diretório) e
+dentro das classes-base que ele herda dos módulos auxiliares da raiz de
+``tests/`` (``tests/_cjsg_integracao.py``). Não contam o nome numa docstring, a
+referência sem chamada, o teste offline e o teste desligado por ``xfail`` ou
+``skip`` (na marca direta ou num apelido do módulo, como o ``TURNSTILE`` do
+TJGO), que roda sem dar sinal de regressão.
 """
 
 from __future__ import annotations
@@ -36,6 +39,14 @@ SEM_INTEGRACAO: dict[str, str] = {
         "o token sai do login no gov.br, que pede uma pessoa (senha e segundo fator); "
         "não há credencial de serviço para o teste ao vivo usar"
     ),
+    "tjap.cjsg": (
+        "o portal exige o Cloudflare Turnstile (#279); o teste ao vivo segue como xfail não estrito, "
+        "e o XPASS avisa quando a coleta voltar"
+    ),
+    "tjgo.cjsg": (
+        "o portal valida o token Cloudflare Turnstile desde 12/11/2026 (Projudi 3.194.1); "
+        "os testes ao vivo seguem como xfail estrito, que reprova quando a coleta voltar"
+    ),
     "tjto.cjsg_ementa": (
         "o AWS WAF do TJTO bloqueia a 5ª requisição do mesmo IP, e a integração do TJTO "
         "já faz as 4 que cabem (ver o docstring de tests/tjto/test_cjsg.py); "
@@ -45,78 +56,128 @@ SEM_INTEGRACAO: dict[str, str] = {
 """Endpoints sem teste ao vivo, com o motivo: ``"<nome>"`` vale para o raspador inteiro, ``"<nome>.<método>"``
 para um método."""
 
-
-def _tem_integration(no: ast.AST) -> bool:
-    return any(isinstance(filho, ast.Attribute) and filho.attr == "integration" for filho in ast.walk(no))
-
-
-def _modulo_marcado(arvore: ast.Module) -> bool:
-    return any(
-        isinstance(no, ast.Assign)
-        and any(isinstance(alvo, ast.Name) and alvo.id == "pytestmark" for alvo in no.targets)
-        and _tem_integration(no.value)
-        for no in arvore.body
-    )
+_DESLIGAM = frozenset({"xfail", "skip"})
+_Funcao = ast.FunctionDef | ast.AsyncFunctionDef
+_Escopo = dict[str, list[_Funcao]]
 
 
-def _marcado(no: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
-    return any(_tem_integration(decorador) for decorador in no.decorator_list)
+def _atributos(no: ast.AST) -> set[str]:
+    return {filho.attr for filho in ast.walk(no) if isinstance(filho, ast.Attribute)}
 
 
-def _classes_auxiliares(raiz_testes: Path) -> dict[str, ast.ClassDef]:
-    """Classes dos módulos auxiliares da raiz de ``tests/`` (``_*.py``), pelo nome."""
-    classes: dict[str, ast.ClassDef] = {}
-    for arquivo in sorted(raiz_testes.glob("_*.py")):
-        for no in ast.parse(arquivo.read_text(encoding="utf-8")).body:
+def _nomes_usados(no: ast.AST) -> Iterator[str]:
+    for filho in ast.walk(no):
+        if isinstance(filho, ast.Name):
+            yield filho.id
+        elif isinstance(filho, ast.arg):
+            yield filho.arg
+
+
+def _indexar(escopo: _Escopo, corpo: list[ast.stmt]) -> None:
+    """Fixtures e funções auxiliares de ``corpo`` (as que não são teste), pelo nome."""
+    for no in corpo:
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and not no.name.startswith("test"):
+            escopo.setdefault(no.name, []).append(no)
+
+
+class _Modulo:
+    """Um arquivo de teste: marcas do módulo, apelidos de marca e funções que não são teste."""
+
+    def __init__(self, arquivo: Path) -> None:
+        self.arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        self.apelidos: dict[str, set[str]] = {}
+        self.marcas: set[str] = set()
+        for no in self.arvore.body:
+            alvos: list[ast.expr]
+            if isinstance(no, ast.Assign):
+                alvos, valor = no.targets, no.value
+            elif isinstance(no, (ast.AnnAssign, ast.AugAssign)) and no.value is not None:
+                alvos, valor = [no.target], no.value
+            else:
+                continue
+            for alvo in alvos:
+                if isinstance(alvo, ast.Name) and alvo.id == "pytestmark":
+                    self.marcas |= _atributos(valor)
+                elif isinstance(alvo, ast.Name):
+                    self.apelidos[alvo.id] = _atributos(valor)
+        self.funcoes: _Escopo = {}
+        _indexar(self.funcoes, self.arvore.body)
+        for no in self.arvore.body:
             if isinstance(no, ast.ClassDef):
-                classes[no.name] = no
-    return classes
+                _indexar(self.funcoes, no.body)
+
+    def marcas_de(self, decoradores: list[ast.expr]) -> set[str]:
+        marcas: set[str] = set()
+        for decorador in decoradores:
+            marcas |= _atributos(decorador)
+            if isinstance(decorador, ast.Name):
+                marcas |= self.apelidos.get(decorador.id, set())
+        return marcas
 
 
-def _com_bases(classe: ast.ClassDef, auxiliares: dict[str, ast.ClassDef]) -> Iterator[ast.ClassDef]:
-    yield classe
-    for base in classe.bases:
-        if isinstance(base, ast.Name) and base.id in auxiliares:
-            yield from _com_bases(auxiliares[base.id], auxiliares)
+def _ao_vivo(marcas: set[str]) -> bool:
+    return "integration" in marcas and not marcas & _DESLIGAM
+
+
+def _testes_da_classe(
+    classe: ast.ClassDef, marcas: set[str], modulo: _Modulo, auxiliares: dict[str, ast.ClassDef]
+) -> Iterator[tuple[_Funcao, _Escopo]]:
+    """Testes ao vivo da classe e das bases auxiliares, cada um com o escopo de nomes que enxerga."""
+    cadeia = [classe]
+    for elo in cadeia:  # cresce enquanto anda: as bases auxiliares da base também entram
+        cadeia += [auxiliares[b.id] for b in elo.bases if isinstance(b, ast.Name) and b.id in auxiliares]
+    escopo: _Escopo = {nome: list(funcoes) for nome, funcoes in modulo.funcoes.items()}
+    for elo in cadeia:
+        _indexar(escopo, elo.body)
+    marcas = marcas | modulo.marcas_de(classe.decorator_list)
+    for elo in cadeia:
+        for no in elo.body:
+            if (
+                isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and no.name.startswith("test")
+                and _ao_vivo(marcas | modulo.marcas_de(no.decorator_list))
+            ):
+                yield no, escopo
 
 
 def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str]:
-    """Nomes acessados por atributo no código que os testes ``integration`` de ``pasta`` executam."""
-    auxiliares = _classes_auxiliares(raiz_testes)
-    ao_vivo: list[ast.AST] = []
-    por_nome: dict[str, list[ast.AST]] = {}
-    for arquivo in sorted(pasta.rglob("*.py")):
-        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
-        modulo_marcado = _modulo_marcado(arvore)
-        for no in arvore.body:
+    """Métodos chamados por atributo no código que os testes ``integration`` de ``pasta`` executam."""
+    auxiliares = {
+        no.name: no
+        for arquivo in sorted(raiz_testes.glob("_*.py"))
+        for no in ast.parse(arquivo.read_text(encoding="utf-8")).body
+        if isinstance(no, ast.ClassDef)
+    }
+    modulos = {arquivo: _Modulo(arquivo) for arquivo in sorted(pasta.rglob("*.py"))}
+    pendentes: list[tuple[ast.AST, _Escopo]] = []
+    for arquivo, modulo in modulos.items():
+        # O módulo enxerga as próprias funções e as dos ``conftest.py`` do diretório dele para cima, até ``pasta``.
+        diretorios = [d for d in [arquivo.parent, *arquivo.parent.parents] if d == pasta or pasta in d.parents]
+        for conftest in (modulos.get(d / "conftest.py") for d in diretorios):
+            if conftest is not None and conftest is not modulo:
+                for nome, funcoes in conftest.funcoes.items():
+                    modulo.funcoes.setdefault(nome, []).extend(funcoes)
+        for no in modulo.arvore.body:
             if isinstance(no, ast.ClassDef):
-                if modulo_marcado or _marcado(no):
-                    ao_vivo += _com_bases(no, auxiliares)
-                else:
-                    ao_vivo += [
-                        metodo
-                        for metodo in no.body
-                        if isinstance(metodo, (ast.FunctionDef, ast.AsyncFunctionDef)) and _marcado(metodo)
-                    ]
-            elif isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if no.name.startswith("test"):
-                    if modulo_marcado or _marcado(no):
-                        ao_vivo.append(no)
-                else:
-                    por_nome.setdefault(no.name, []).append(no)
-    # Fixtures e funções auxiliares entram quando o código ao vivo as usa pelo nome
-    # (parâmetro do teste ou chamada), e assim por diante.
-    vistos: set[str] = set()
-    pendentes = list(ao_vivo)
+                pendentes += _testes_da_classe(no, modulo.marcas, modulo, auxiliares)
+            elif (
+                isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and no.name.startswith("test")
+                and _ao_vivo(modulo.marcas | modulo.marcas_de(no.decorator_list))
+            ):
+                pendentes.append((no, modulo.funcoes))
+    chamados: set[str] = set()
+    vistos: set[int] = set()
     while pendentes:
-        for filho in ast.walk(pendentes.pop()):
-            nome = filho.id if isinstance(filho, ast.Name) else filho.arg if isinstance(filho, ast.arg) else None
-            if nome in por_nome and nome not in vistos:
-                vistos.add(nome)
-                novos = por_nome[nome]
-                ao_vivo += novos
-                pendentes += novos
-    return {filho.attr for no in ao_vivo for filho in ast.walk(no) if isinstance(filho, ast.Attribute)}
+        atual, escopo = pendentes.pop()
+        if id(atual) in vistos:
+            continue
+        vistos.add(id(atual))
+        for filho in ast.walk(atual):
+            if isinstance(filho, ast.Call) and isinstance(filho.func, ast.Attribute):
+                chamados.add(filho.func.attr)
+        pendentes += [(funcao, escopo) for nome in _nomes_usados(atual) for funcao in escopo.get(nome, [])]
+    return chamados
 
 
 def _endpoints() -> list[tuple[str, str]]:
@@ -179,17 +240,26 @@ def _detectar(tmp_path: Path, **arquivos: str) -> set[str]:
     return metodos_chamados_ao_vivo(pasta, raiz_testes=tmp_path)
 
 
+_MARCADO = "import pytest\n@pytest.mark.integration\n"
+
+
 @pytest.mark.parametrize(
     "fonte",
     [
         "import pytest\npytestmark = [pytest.mark.integration]\ndef test_a(s):\n    s.alvo()\n",
-        "import pytest\n@pytest.mark.integration\ndef test_a(s):\n    s.alvo()\n",
-        "import pytest\n@pytest.mark.integration\nclass TestA:\n    def test_a(self, s):\n        s.alvo()\n",
+        "import pytest\npytestmark: list = [pytest.mark.integration]\ndef test_a(s):\n    s.alvo()\n",
+        _MARCADO + "def test_a(s):\n    s.alvo()\n",
+        _MARCADO + "class TestA:\n    def test_a(self, s):\n        s.alvo()\n",
         "import pytest\nclass TestA:\n    @pytest.mark.integration\n    def test_a(self, s):\n        s.alvo()\n",
-        "import pytest\ndef dados(s):\n    return s.alvo()\n"
-        "@pytest.mark.integration\ndef test_a(dados):\n    assert dados\n",
+        "import pytest\ndef dados(s):\n    return s.alvo()\n" + _MARCADO[len("import pytest\n"):]
+        + "def test_a(dados):\n    assert dados\n",
+        "import pytest\nclass TestA:\n    def dados(self, s):\n        return s.alvo()\n"
+        "    @pytest.mark.integration\n    def test_a(self, dados):\n        assert dados\n",
     ],
-    ids=["pytestmark", "funcao_marcada", "classe_marcada", "metodo_marcado", "fixture_usada"],
+    ids=[
+        "pytestmark", "pytestmark_anotado", "funcao_marcada", "classe_marcada", "metodo_marcado",
+        "fixture_usada", "fixture_da_classe_sem_marca",
+    ],
 )
 def test_detector_conta_o_codigo_ao_vivo(tmp_path, fonte):
     assert "alvo" in _detectar(tmp_path, test_a=fonte)
@@ -199,19 +269,39 @@ def test_detector_conta_o_codigo_ao_vivo(tmp_path, fonte):
     "fonte",
     [
         'def test_a(s):\n    """Chama s.alvo()."""\n    s.outro()\n',
+        _MARCADO + "def test_a(s):\n    metodo = s.alvo\n    s.outro()\n",
         "import pytest\ndef test_a(s):\n    s.alvo()\n@pytest.mark.integration\ndef test_b(s):\n    s.outro()\n",
         "import pytest\ndef dados(s):\n    return s.alvo()\ndef test_a(dados):\n    assert dados\n"
         "@pytest.mark.integration\ndef test_b(s):\n    s.outro()\n",
         "import pytest\nclass TestA:\n    def test_a(self, s):\n        s.alvo()\n"
         "    @pytest.mark.integration\n    def test_b(self, s):\n        s.outro()\n",
+        _MARCADO + "@pytest.mark.xfail(reason='bloqueio permanente')\ndef test_a(s):\n    s.alvo()\n",
+        "import pytest\nBLOQUEIO = pytest.mark.xfail(strict=True)\n"
+        "@pytest.mark.integration\n@BLOQUEIO\ndef test_a(s):\n    s.alvo()\n",
+        _MARCADO + "@pytest.mark.skip\nclass TestA:\n    def test_a(self, s):\n        s.alvo()\n",
+        "import pytest\npytestmark = [pytest.mark.integration, pytest.mark.xfail]\ndef test_a(s):\n    s.alvo()\n",
     ],
-    ids=["docstring", "teste_offline", "fixture_so_do_offline", "metodo_offline_em_classe_mista"],
+    ids=[
+        "docstring", "referencia_sem_chamada", "teste_offline", "fixture_so_do_offline",
+        "metodo_offline_em_classe_mista", "xfail", "xfail_por_apelido", "classe_com_skip", "pytestmark_com_xfail",
+    ],
 )
-def test_detector_ignora_o_codigo_offline(tmp_path, fonte):
+def test_detector_ignora_o_codigo_que_nao_roda_ao_vivo(tmp_path, fonte):
     assert "alvo" not in _detectar(tmp_path, test_a=fonte)
 
 
-def test_detector_segue_a_classe_base_auxiliar_e_a_fixture_de_outro_arquivo(tmp_path):
+def test_detector_nao_mistura_fixtures_de_mesmo_nome_entre_arquivos(tmp_path):
+    """A fixture offline ``scraper`` de outro arquivo não é a que o teste ao vivo usa."""
+    chamados = _detectar(
+        tmp_path,
+        test_a="import pytest\ndef scraper(s):\n    return s.outro()\n" + _MARCADO[len("import pytest\n"):]
+        + "def test_a(scraper):\n    assert scraper\n",
+        test_b="def scraper(s):\n    return s.alvo()\ndef test_b(scraper):\n    assert scraper\n",
+    )
+    assert "alvo" not in chamados
+
+
+def test_detector_segue_a_classe_base_auxiliar_e_a_fixture_do_conftest(tmp_path):
     chamados = _detectar(
         tmp_path,
         conftest="def scraper(s):\n    return s.metodo_da_fixture()\n",
