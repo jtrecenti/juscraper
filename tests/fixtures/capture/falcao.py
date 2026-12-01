@@ -45,7 +45,7 @@ from juscraper.aggregators.falcao.download import (
     gerar_session_id,
     verificar_resposta,
 )
-from juscraper.aggregators.falcao.schemas import COLECOES
+from juscraper.aggregators.falcao.schemas import COLECOES, InputListarDecisoesFalcao
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -83,13 +83,8 @@ def _truncar(valor: Any, inteiros: frozenset[str] = frozenset()) -> Any:
 
 
 def _capture(session: requests.Session, session_id: str, dest: Path, cenario: Cenario) -> None:
-    params = build_pesquisa_params(
-        pesquisa=cenario.pesquisa,
-        colecao=cenario.colecao,
-        session_id=session_id,
-        pagina=cenario.pagina,
-        tamanho_pagina=TAMANHO_PAGINA,
-    )
+    inp = InputListarDecisoesFalcao(pesquisa=cenario.pesquisa, colecao=cenario.colecao, tamanho_pagina=TAMANHO_PAGINA)
+    params = build_pesquisa_params(inp, session_id=session_id, pagina=cenario.pagina)
     resp = session.get(SEARCH_URL, params=params, timeout=60)
     verificar_resposta(resp)
     resp.raise_for_status()

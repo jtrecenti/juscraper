@@ -34,7 +34,7 @@ from .download import (
 )
 
 # Import mappings for tribunal and justice aliases.
-from .mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
+from .mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS
 from .paginacao import (
     _descrever_resposta_parcial,
     _falha_pagina,
@@ -60,21 +60,7 @@ ALIAS_TO_TRIBUNAL = {alias: sigla for sigla, alias in TRIBUNAL_TO_ALIAS.items()}
 
 logger = logging.getLogger(__name__)
 
-DatajudFilterInput = InputListarProcessosDataJud | InputContarProcessosDataJud
 AliasSelection = tuple[str, str | list[str] | None]
-
-
-def _resolve_movimentos_codigo(inp: DatajudFilterInput) -> list[int] | None:
-    """Combina categorias amigáveis e códigos TPU preservando a ordem."""
-    if not inp.tipos_movimentacao and not inp.movimentos_codigo:
-        return None
-    codigos = [
-        codigo
-        for tipo in inp.tipos_movimentacao or []
-        for codigo in TIPOS_MOVIMENTACAO[tipo]
-    ]
-    codigos.extend(inp.movimentos_codigo or [])
-    return list(dict.fromkeys(codigos))
 
 
 def _resolve_cnj_alias(numero_processo: str) -> tuple[str, str] | None:
@@ -419,8 +405,6 @@ class DatajudScraper(HTTPScraper):
             numero_processo=inp.numero_processo,
         )
 
-        movimentos_codigo = _resolve_movimentos_codigo(inp)
-
         # ``_resolve_aliases`` devolve uma list[(alias, cnjs_pra_esse_alias)]
         # — segue o mesmo padrão do ``listar_processos`` para que ``numero_processo``
         # cruzando vários tribunais funcione (cada tribunal recebe só os seus CNJs).
@@ -430,17 +414,7 @@ class DatajudScraper(HTTPScraper):
             # depois do último, como entre as páginas de ``listar_processos``.
             if indice:
                 time.sleep(self.sleep_time)
-            payload = build_contar_processos_payload(
-                numero_processo=cnjs,
-                ano_ajuizamento=inp.ano_ajuizamento,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                data_ajuizamento_inicio=inp.data_ajuizamento_inicio,
-                data_ajuizamento_fim=inp.data_ajuizamento_fim,
-                movimentos_codigo=movimentos_codigo,
-                orgao_julgador=inp.orgao_julgador,
-                query=inp.query,
-            )
+            payload = build_contar_processos_payload(inp, numero_processo=cnjs)
             tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
             try:
                 api_response = self._buscar(alias, payload)
@@ -470,14 +444,7 @@ class DatajudScraper(HTTPScraper):
 
     def _buscar(self, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
         """Busca no alias pelo perfil ``"busca"``; falhas sobem como em :func:`call_datajud_api`."""
-        return call_datajud_api(
-            base_url=self.BASE_API_URL,
-            alias=alias,
-            api_key=self.api_key,
-            requisitar=functools.partial(self._request_with_retry, perfil="busca"),
-            query_payload=query_payload,
-            verbose=self.verbose > 1,
-        )
+        return call_datajud_api(scraper=self, alias=alias, query_payload=query_payload)
 
     def _resolve_aliases(
         self,
@@ -677,13 +644,12 @@ class DatajudScraper(HTTPScraper):
             tribunal=inp.tribunal,
             numero_processo=inp.numero_processo,
         )
-        return self._listar_aliases(aliases, inp, _resolve_movimentos_codigo(inp), inp.paginas_normalizadas)
+        return self._listar_aliases(aliases, inp, inp.paginas_normalizadas)
 
     def _listar_aliases(
         self,
         aliases: list[AliasSelection],
         inp: InputListarProcessosDataJud,
-        movimentos_codigo: list[int] | None,
         paginas: Paginas | None,
     ) -> pd.DataFrame:
         """Coleta cada alias; as falhas saem juntas num ``ColetaParcialError``, e o 401 encerra a coleta."""
@@ -697,7 +663,6 @@ class DatajudScraper(HTTPScraper):
                     alias=alias,
                     numero_processo=cnjs,
                     inp=inp,
-                    movimentos_codigo=movimentos_codigo,
                     paginas=paginas,
                 )
             except ColetaParcialError as exc:
@@ -723,7 +688,6 @@ class DatajudScraper(HTTPScraper):
         alias: str,
         numero_processo: str | list[str] | None,
         inp: InputListarProcessosDataJud,
-        movimentos_codigo: list[int] | None,
         paginas: Paginas | None,
     ) -> pd.DataFrame:
         """Percorre o cursor físico e agrega somente as páginas solicitadas."""
@@ -745,7 +709,6 @@ class DatajudScraper(HTTPScraper):
                 alias=alias,
                 numero_processo=numero_processo,
                 inp=inp,
-                movimentos_codigo=movimentos_codigo,
                 paginas=paginas,
             ):
                 if not pagina_pedida(paginas, current_page):
@@ -785,7 +748,6 @@ class DatajudScraper(HTTPScraper):
         alias: str,
         numero_processo: str | list[str] | None,
         inp: InputListarProcessosDataJud,
-        movimentos_codigo: list[int] | None,
         paginas: Paginas | None,
     ) -> Iterator[tuple[int, dict[str, Any], dict[str, Any] | None, int]]:
         """Percorre o cursor físico até a última página necessária.
@@ -813,16 +775,8 @@ class DatajudScraper(HTTPScraper):
             logger.info("Fetching page %d for alias %s...", current_page, alias)
             size_pedido = _size_do_pedaco(size_maximo, tamanho_pagina - percorridos % tamanho_pagina)
             query_payload = build_listar_processos_payload(
+                inp,
                 numero_processo=numero_processo,
-                ano_ajuizamento=inp.ano_ajuizamento,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                data_ajuizamento_inicio=inp.data_ajuizamento_inicio,
-                data_ajuizamento_fim=inp.data_ajuizamento_fim,
-                movimentos_codigo=movimentos_codigo,
-                orgao_julgador=inp.orgao_julgador,
-                query=inp.query,
-                mostrar_movs=inp.mostrar_movs,
                 tamanho_pagina=size_pedido,
                 search_after=search_after,
             )
