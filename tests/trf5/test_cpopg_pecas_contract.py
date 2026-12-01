@@ -5,6 +5,7 @@ Mirrors the other PJe JSF suite: TRF1 and TRF5 share the same
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import pytest
@@ -292,3 +293,38 @@ def test_peca_fora_do_detalhe_refeito_vai_para_pecas_falhas_sem_pedido(tmp_path)
         "formulario", "busca", "detalhe", "pagina", "peca",
     ]
     assert [params_enviados(r)["ca"] for r in chamadas_para(DOC_URL)] == [ca_1, ca_novo]
+
+
+@responses.activate
+def test_pecas_sem_ca_na_sessao_renovada_avisam_uma_vez_no_log(tmp_path, caplog) -> None:
+    """Sem ``ca`` de nenhuma peça no detalhe refeito, o log avisa uma vez, na primeira, e nenhuma é pedida de novo."""
+    detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
+    (ca_1, id_1), (ca_2, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    detalhe_novo = detalhe
+    for ca, doc_id in ((ca_1, id_1), (ca_2, id_2)):
+        link = f"documentoSemLoginHTML.seam?ca={ca}&amp;idProcessoDoc={doc_id}".encode()
+        assert link in detalhe
+        detalhe_novo = detalhe_novo.replace(link, b"")
+    assert extract_documento_urls(detalhe_novo.decode("latin-1")) == []
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe)
+    _peca_redirecionada_ao_login()
+    _formulario()
+    _busca()
+    _detalhe_paginado(detalhe_novo)
+
+    with (
+        caplog.at_level(logging.WARNING, logger="juscraper._trf"),
+        pytest.warns(UserWarning, match=f"peça {id_2}: resposta_inesperada"),
+    ):
+        df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert df.iloc[0]["pecas_falhas"] == [
+        {"id": id_1, "motivo_falha": "resposta_inesperada"},
+        {"id": id_2, "motivo_falha": "resposta_inesperada"},
+    ]
+    assert len(chamadas_para(DOC_URL)) == 1
+    sem_ca = [r.getMessage() for r in caplog.records if "sem ca da peça" in r.getMessage()]
+    assert len(sem_ca) == 1
+    assert sem_ca[0].startswith(f"TRF5: sem ca da peça {id_1} do {CNJ_PAGINADO} ")

@@ -85,6 +85,18 @@ def test_proxies_da_sessao_seguem_para_o_curl(sessoes: list[_Sessao]) -> None:
     assert sem_proxy is None
 
 
+@pytest.mark.usefixtures("sessoes")
+def test_status_e_reason_do_curl_chegam_ao_erro_http(monkeypatch) -> None:
+    """O texto do status (``reason``) chega à resposta ``requests`` e à mensagem do ``raise_for_status``."""
+    monkeypatch.setattr(_Resposta, "status_code", 404)
+    monkeypatch.setattr(_Resposta, "reason", "Not Found")
+    resp = _sessao(URL).get(URL)
+
+    assert (resp.status_code, resp.reason) == (404, "Not Found")
+    with pytest.raises(requests.HTTPError, match=r"^404 Client Error: Not Found for url: "):
+        resp.raise_for_status()
+
+
 def test_adapter_fechado_abre_outra_sessao_curl_na_requisicao_seguinte(sessoes: list[_Sessao]) -> None:
     """Depois de ``close``, a próxima requisição cria uma sessão nova em vez de usar a fechada."""
     session = _sessao(URL)
