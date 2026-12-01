@@ -10,7 +10,7 @@ import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
-from juscraper.core.waf import eh_desafio_waf
+from juscraper.core.waf import requisitar_com_renovacao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
@@ -47,21 +47,6 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
     detalhe = corpo.get("detail") if isinstance(corpo, dict) else None
     if detalhe:
         raise ValueError(f"A API do STF recusou a busca: {detalhe}")
-
-
-class _DesafioWAF(Exception):
-    """Sinal interno de :func:`_conferir_resposta`: ``_buscar`` renova o cookie e repete."""
-
-
-def _conferir_resposta(resp: requests.Response) -> None:
-    """Gancho ``on_response`` da busca: desafio do WAF e limite da API, antes do ``expect_json``.
-
-    O desafio chega como HTTP 202 com HTML; sem este gancho, o ``expect_json``
-    do perfil o trataria como corpo inválido e repetiria sem cookie novo.
-    """
-    if eh_desafio_waf(resp):
-        raise _DesafioWAF
-    _levantar_limite_da_api(resp)
 
 
 class STFScraper(HTTPScraper):
@@ -110,25 +95,18 @@ class STFScraper(HTTPScraper):
     def _renovar_token(self) -> None:
         self.session.cookies.set(WAF_COOKIE, obter_waf_token())
 
-    def _post(self, payload: dict) -> requests.Response:
-        return self._request_with_retry(
-            "POST", BASE_URL, json=payload, perfil="cjsg", on_response=_conferir_resposta
-        )
-
     def _buscar(self, payload: dict, pagina: int | None = None) -> dict:
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal
         # responde sem desafio e nao emite mais o aws-waf-token.
-        for tentativa in (1, 2):
-            try:
-                resp = self._post(payload)
-                break
-            except _DesafioWAF:
-                if tentativa == 2:
-                    raise RuntimeError(
-                        "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
-                        "Aguarde alguns minutos antes de tentar outra vez."
-                    ) from None
-                self._renovar_token()
+        resp = requisitar_com_renovacao(
+            lambda gancho: self._request_with_retry(
+                "POST", BASE_URL, json=payload, perfil="cjsg", on_response=gancho
+            ),
+            self._renovar_token,
+            tribunal="STF",
+            url=BASE_URL,
+            on_response=_levantar_limite_da_api,
+        )
         dados = exigir_pagina(
             exigir_json(resp, dict, url=BASE_URL), _RESPOSTA_DA_BUSCA, pagina=pagina, url=BASE_URL
         )
@@ -197,7 +175,11 @@ class STFScraper(HTTPScraper):
                 ``result`` (corpo de erro), com a página pedida. Subclasse de
                 ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
-                falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.
+                falhos.
+            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
+                ausente, cookie não emitido no prazo). Subclasse de
+                ``BotChallengeBlockedError``, não de ``RuntimeError``.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
@@ -259,7 +241,11 @@ class STFScraper(HTTPScraper):
             PaginaInesperadaError: Quando o objeto JSON da busca vem sem
                 ``result`` (corpo de erro). Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
-                falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.
+                falhos.
+            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
+                ausente, cookie não emitido no prazo). Subclasse de
+                ``BotChallengeBlockedError``, não de ``RuntimeError``.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:

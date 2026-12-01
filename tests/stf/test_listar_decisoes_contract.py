@@ -7,7 +7,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import PaginaInesperadaError, WafChallengeError
 from juscraper.courts.stf.download import BASE_URL
 from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
@@ -112,8 +112,15 @@ def test_limite_da_api_vira_value_error_sem_retry(stf, mocker):
     [
         {"body": "", "headers": {"x-amzn-waf-action": "challenge"}},
         {"body": "<html><script>window.gokuProps = {}</script></html>", "content_type": "text/html"},
+        {
+            "body": (
+                "<html><head>" + "<meta name='x' content='y'>" * 200
+                + "</head><script>window.gokuProps = {}</script>"
+            ),
+            "content_type": "text/html",
+        },
     ],
-    ids=["cabecalho", "corpo"],
+    ids=["cabecalho", "corpo", "corpo depois de 4 KB"],
 )
 @responses.activate
 def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
@@ -168,9 +175,38 @@ def test_desafio_repetido_depois_da_renovacao_levanta(stf, mocker):
     mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
     responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
 
-    with pytest.raises(RuntimeError, match="desafiou de novo"):
+    with pytest.raises(WafChallengeError, match="desafiou de novo") as info:
         stf.listar_decisoes("pejotização", paginas=1)
+    assert info.value.tribunal == "STF"
+    assert info.value.url == BASE_URL
     assert len(responses.calls) == 2
+
+
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
+@responses.activate
+def test_falha_ao_obter_o_token_levanta_waf_challenge_error(stf, mocker, metodo):
+    """Navegador ausente ou cookie não emitido valem para a sessão inteira, como no TJPE."""
+    mocker.patch(
+        "juscraper.courts.stf.client.obter_waf_token",
+        side_effect=RuntimeError("O portal do STF nao emitiu o cookie aws-waf-token em 60s."),
+    )
+    responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
+
+    with pytest.raises(WafChallengeError, match="nao emitiu o cookie"):
+        getattr(stf, metodo)("pejotização")
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_sem_playwright_o_import_error_chega_ao_usuario(stf, mocker):
+    mocker.patch(
+        "juscraper.courts.stf.client.obter_waf_token",
+        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+    )
+    responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
+
+    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+        stf.listar_decisoes("pejotização", paginas=1)
 
 
 @responses.activate
