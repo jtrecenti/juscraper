@@ -200,12 +200,16 @@ def test_listar_comunicacoes_no_results(mocker):
     assert df.empty
 
 
-@pytest.mark.parametrize("kwargs", [{}, {"numero_processo": ""}, {"numero_processo": "abc"}, {"pesquisa": ""}])
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"numero_processo": ""}, {"numero_processo": "abc"}, {"pesquisa": ""}, {"pesquisa": "   "}]
+)
 @responses.activate
 def test_listar_comunicacoes_exige_pesquisa_ou_numero_processo(kwargs):
     """Sem termo nem número com dígitos, o client levanta antes do schema e da rede.
 
-    Um número sem dígitos iria à API como ``numeroProcesso=""``, uma consulta sem filtro.
+    Um número sem dígitos iria à API como ``numeroProcesso=""``, e o termo só com
+    espaços como ``texto=   ``: a API responde às duas como à consulta sem filtro
+    (01/12/2026, ``count`` 10.000).
     """
     with pytest.raises(ValueError, match="informe pesquisa, numero_processo ou os dois"):
         jus.scraper("comunica_cnj").listar_comunicacoes(**kwargs)
@@ -285,6 +289,10 @@ def test_resposta_de_erro_com_200_levanta(mocker):
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao")
 
     assert erro.value.pagina == 1
+    # O endereço da resposta recusada vai no erro e na mensagem.
+    assert erro.value.url is not None
+    assert erro.value.url.startswith(BASE_URL)
+    assert erro.value.url in str(erro.value)
 
 
 @responses.activate
@@ -304,8 +312,10 @@ def test_contagem_ausente_levanta(mocker):
     del sample["count"]
     _add_corpo(json.dumps(sample), pesquisa="embargos infringentes", pagina=1, itens_por_pagina=100)
 
-    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+    with pytest.raises(PaginaInesperadaError, match=r"^ComunicaCNJ: .*não traz a contagem") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="embargos infringentes")
+
+    assert erro.value.tribunal == "ComunicaCNJ"
 
 
 @responses.activate

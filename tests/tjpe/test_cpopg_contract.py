@@ -519,7 +519,6 @@ def test_cpopg_parse_recusa_listas_de_tamanhos_diferentes(tjpe):
         tjpe.cpopg_parse([None], [CNJ, OUTRO_CNJ])
 
 
-
 def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
     from juscraper.courts._trf.download import extract_form_field_ids
 

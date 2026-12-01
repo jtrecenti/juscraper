@@ -107,6 +107,8 @@ def test_cjsg_auto_chunk_concatena_todas_as_janelas(tribunal, caso, tmp_path, mo
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
+        # O mesmo sample serve a toda janela, com as datas dele, fora do intervalo pedido.
+        warnings.filterwarnings("ignore", r".*fora do intervalo pedido", UserWarning)
         df = scraper.cjsg("dano moral", data_julgamento_inicio=inicio, data_julgamento_fim=fim)
 
     assert len(janelas) == n_janelas

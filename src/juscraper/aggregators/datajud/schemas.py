@@ -59,10 +59,9 @@ class _InputFiltrosDataJud(BaseModel):
 
     **Filtros de data**: o DataJud filtra por ``dataAjuizamento``, nao por
     julgamento. Por isso o nome canonico aqui e ``data_ajuizamento_inicio``/
-    ``_fim`` em vez do alias generico ``data_inicio``/``_fim`` (que
-    ``normalize_datas`` mapeia para ``data_julgamento_*`` no mundo
-    jurisprudencia). ``extra='forbid'`` faz quem usar o nome generico
-    receber um erro explicito.
+    ``_fim``, e nao um nome generico como ``data_inicio``/``_fim``.
+    ``extra='forbid'`` faz quem usar um nome generico receber um erro
+    explicito.
 
     **Override Elasticsearch**: ``query`` recebe um ``dict`` literal que
     vira a chave ``query`` do payload. Mutuamente exclusivo com todos os
@@ -137,12 +136,7 @@ class _InputFiltrosDataJud(BaseModel):
 
     @model_validator(mode="after")
     def _validar_tipos_movimentacao_conhecidos(self) -> Self:
-        if not self.tipos_movimentacao:
-            return self
-        desconhecidos = [
-            t for t in self.tipos_movimentacao  # pylint: disable=not-an-iterable
-            if t not in TIPOS_MOVIMENTACAO
-        ]
+        desconhecidos = [t for t in self.tipos_movimentacao or () if t not in TIPOS_MOVIMENTACAO]
         if desconhecidos:
             validos = sorted(TIPOS_MOVIMENTACAO.keys())
             raise ValueError(
@@ -191,8 +185,9 @@ class _InputFiltrosDataJud(BaseModel):
 # ``ValidationError`` listando quais foram passados junto. ``tribunal`` fica
 # de fora porque nao entra na query, e sim no path do alias-indice. Derivado
 # dos campos da base para que um filtro novo entre na regra sem outra edicao.
+# O list() e para o pylint, que nao infere ``model_fields`` como iteravel.
 _FILTROS_AMIGAVEIS = tuple(
-    campo for campo in _InputFiltrosDataJud.model_fields if campo not in {"tribunal", "query"}
+    campo for campo in list(_InputFiltrosDataJud.model_fields) if campo not in {"tribunal", "query"}
 )
 
 

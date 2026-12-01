@@ -27,7 +27,6 @@ import re
 
 import requests
 from bs4 import BeautifulSoup, Tag
-from unidecode import unidecode
 
 from ...core.http import RequestFn
 from ...utils.pagination import (
@@ -41,6 +40,7 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
+from ...utils.texto import para_ascii
 from ._tls import montar_tls_navegador, tls_navegador_disponivel
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
@@ -254,9 +254,9 @@ def _chave_caso(texto: str) -> str:
     Os rótulos do portal têm espaço duplo (``"CORTE  IDH"``), acento
     (``"BRASÍLIA"``) e aspas e travessões tipográficos (``“GUERRILHA DO
     ARAGUAIA”``, ``CASOS BRASILEIROS – PROVIDÊNCIAS``) que quem digita o nome
-    não reproduz; o ``unidecode`` os leva à forma digitada.
+    não reproduz; o :func:`~juscraper.utils.texto.para_ascii` os leva à forma digitada.
     """
-    return " ".join(unidecode(texto).split()).casefold()
+    return " ".join(para_ascii(texto).split()).casefold()
 
 
 def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
@@ -268,8 +268,9 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
     Raises:
         RuntimeError: A aba não trouxe o dropdown (layout mudado); o ID
             numérico continua aceito.
-        ValueError: O trecho não aparece em nenhuma opção ou aparece em mais
-            de uma. A mensagem lista as opções candidatas com o ID.
+        ValueError: O trecho não tem letra nem número, não aparece em nenhuma
+            opção ou aparece em mais de uma. A mensagem lista as opções
+            candidatas com o ID.
     """
     if not opcoes:
         raise RuntimeError(
@@ -278,6 +279,12 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
             "numérico da opção."
         )
     chave = _chave_caso(nome)
+    if not chave:
+        # Trecho vazio estaria em toda opção e escolheria uma sem casar nada.
+        raise ValueError(
+            f"TRF3 cjsg: o caso {nome!r} não tem letra nem número para buscar no "
+            "dropdown \"Sistema Interamericano\". Passe o ID ou um trecho do nome."
+        )
     exatas = [op for op in opcoes if _chave_caso(op[0]) == chave]
     casadas = exatas or [op for op in opcoes if chave in _chave_caso(op[0])]
     if len(casadas) == 1:

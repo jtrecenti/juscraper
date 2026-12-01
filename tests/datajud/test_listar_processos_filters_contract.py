@@ -33,9 +33,10 @@ CNJ_TJSP_CLEAN = "10004132220178260415"
 @responses.activate
 def test_listar_processos_all_filters_land_in_body(mocker):
     """All filters propagate simultaneously: numero_processo + ano +
-    classe + assunto + mostrar_movs + tamanho_pagina. The matcher
-    confirms the body has the four ``must_conditions`` in canonical order
-    plus the dual ``dataAjuizamento`` range and ``_source: True``."""
+    classe + assunto + movimentos_codigo + orgao_julgador + mostrar_movs +
+    tamanho_pagina. The matcher confirms the body has the six
+    ``must_conditions`` in canonical order plus the dual
+    ``dataAjuizamento`` range and ``_source: True``."""
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
@@ -49,6 +50,8 @@ def test_listar_processos_all_filters_land_in_body(mocker):
                 ano_ajuizamento=2023,
                 classe="436",
                 assunto=["1127", "1156"],
+                movimentos_codigo=[193],
+                orgao_julgador="Vara Civel de Brasilia",
                 mostrar_movs=True,
                 tamanho_pagina=50,
             )),
@@ -64,12 +67,14 @@ def test_listar_processos_all_filters_land_in_body(mocker):
         ano_ajuizamento=2023,
         classe="436",
         assunto=["1127", "1156"],
+        movimentos_codigo=[193],
+        orgao_julgador="Vara Civel de Brasilia",
         mostrar_movs=True,
         tamanho_pagina=50,
         paginas=range(1, 2),
     )
 
-    assert isinstance(df, pd.DataFrame)
+    assert df["numeroProcesso"].tolist() == [CNJ_TJSP_CLEAN]
 
 
 @responses.activate

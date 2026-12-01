@@ -38,23 +38,25 @@ def add_search(
     first_page: str,
     *,
     base: str = "acordaos",
-    aba: str | None = None,
+    aba: str | bytes | None = None,
     documentos: int | None = None,
 ) -> None:
     """Registra o GET de abertura, o POST (exato) e a página 1.
 
     ``aba`` troca o formulário servido no GET de abertura, para simular uma
-    aba que perdeu o dropdown de órgão; sem ele vale o de :data:`ABAS`.
+    aba que perdeu o dropdown de órgão; sem ele vale o de :data:`ABAS`. Em
+    ``bytes``, é o próprio corpo do formulário, montado no teste.
     ``documentos`` completa a página 1 até esse número
     (:func:`pagina_com_documentos`), para o ``tamanho_pagina`` diferente do
     da captura.
     """
     indice = BASES[base][0]
     formulario = ABAS.get(base, "index_acordaos.html") if aba is None else aba
+    corpo_aba = formulario if isinstance(formulario, bytes) else sample(formulario)
     responses.add(
         responses.GET,
         INDEX_URL.format(indice=indice),
-        body=sample(formulario),
+        body=corpo_aba,
         status=200,
         content_type=HTML,
     )
@@ -90,14 +92,27 @@ def pagina_distinta(html: str, pagina: int) -> str:
     return _CNJ_RE.sub(rf"\1/p{pagina}", html)
 
 
-def add_page(pagina: int, nome: str, *, distinta: bool = False) -> None:
-    """Registra a página ``pagina`` (``np``); ``distinta`` passa o sample por :func:`pagina_distinta`."""
-    corpo = sample(nome)
+def add_page(
+    pagina: int,
+    nome: str | None = None,
+    *,
+    distinta: bool = False,
+    corpo: bytes | None = None,
+    status: int = 200,
+) -> None:
+    """Registra a página ``pagina`` (``np``); ``distinta`` passa o sample por :func:`pagina_distinta`.
+
+    ``corpo`` serve um corpo montado no teste no lugar do sample ``nome``, e
+    ``status`` troca o 200 (o 403 do Akamai, por exemplo).
+    """
+    if corpo is None:
+        assert nome is not None, "add_page precisa do sample ``nome`` ou do ``corpo``"
+        corpo = sample(nome)
     responses.add(
         responses.GET,
         PAGE_URL,
         body=pagina_distinta(corpo.decode("utf-8"), pagina).encode("utf-8") if distinta else corpo,
-        status=200,
+        status=status,
         content_type=HTML,
         match=[query_param_matcher({"np": str(pagina)})],
     )

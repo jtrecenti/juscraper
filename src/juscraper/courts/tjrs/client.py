@@ -95,7 +95,7 @@ class TJRSScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas brutas da pesquisa de jurisprudência do TJRS.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Raises:
@@ -113,7 +113,7 @@ class TJRSScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
@@ -203,20 +203,14 @@ class TJRSScraper(HTTPScraper):
             secao: ``"civel"``, ``"crime"`` ou ``None`` (as
                 duas), sem distinção de caixa nem de acento (``"Cível"``
                 vale). Outro valor levanta ``ValidationError``.
-            **kwargs: Só os aliases deprecados abaixo; os filtros aceitos são
+            **kwargs: Nenhum outro parâmetro é aceito; os filtros aceitos são
                 os parâmetros explícitos, campos de :class:`InputCJSGTJRS`.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
 
         Raises:
             TypeError: Quando ``pesquisa`` falta ou quando todos os erros são
                 kwargs desconhecidos.
-            ValueError: Quando uma data é inválida, o início é posterior ao
-                fim, ou um parâmetro e seu alias deprecado são passados juntos.
+            ValueError: Quando uma data é inválida ou o início é posterior ao
+                fim.
             ValidationError: Para os demais erros de validação do schema.
             TJRSBuscaError: Quando o portal responde com erro do Solr no lugar
                 dos resultados, como em ``pesquisa`` com aspas sem fechar
@@ -232,7 +226,6 @@ class TJRSScraper(HTTPScraper):
             ``UserWarning``: Quando um intervalo de datas vem só com o início
                 ou só com o fim. O fim que falta vira a data atual; o início
                 que falta vira 01/01/1990.
-            ``DeprecationWarning``: Quando um alias deprecado é usado.
 
         Returns:
             Uma linha por decisão, com ``processo``, ``relator``,

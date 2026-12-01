@@ -8,6 +8,7 @@ import pytest
 
 from juscraper.core.exceptions import (
     BotChallengeBlockedError,
+    BuscaRecusadaError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
     RetryExhaustedError,
@@ -71,9 +72,10 @@ def test_desafio_f5_passa_a_propria_mensagem():
         TJAPApiError("falhou", detalhe="banco fora"),
         TJAPSecurityCheckError("A verificação de segurança falhou"),
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
+        BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
     ],
     ids=["padrao", "mensagem", "waf", "f5", "json", "retry", "esaj-processo", "esaj-acordao",
-         "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada"],
+         "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada", "busca-recusada"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
@@ -110,3 +112,46 @@ def test_pagina_inesperada_e_capturada_como_os_erros_que_substitui():
     assert isinstance(erro, ValueError)
     assert isinstance(erro, RuntimeError)
     assert (erro.tribunal, erro.etapa, erro.pagina, erro.url) == ("STM", "contagem", None, None)
+
+
+def test_busca_recusada_traz_a_mensagem_do_portal():
+    """A recusa é uma página inesperada com o texto do portal na mensagem."""
+    erro = BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL)
+    assert isinstance(erro, PaginaInesperadaError)
+    assert erro.args == ('TJSP cjpg: o portal recusou a busca: "Preencha ao menos um campo."',)
+    assert (erro.mensagem_do_portal, erro.tribunal, erro.etapa, erro.url) == (
+        "Preencha ao menos um campo.", "TJSP", "cjpg", URL,
+    )
+
+
+def test_bloqueio_guarda_a_referencia_do_bot_manager():
+    erro = BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br/consulta", "18.6f2e")
+
+    assert erro.reference == "18.6f2e"
+    assert str(erro).endswith(" Reference: 18.6f2e.")
+
+
+def test_json_invalido_junta_o_inicio_do_corpo_a_mensagem():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 3, "text/html", "<html>erro</html>")
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 3 tentativa(s) "
+        "(status 200, content-type 'text/html'). Início do corpo: '<html>erro</html>'"
+    )
+
+
+def test_json_invalido_sem_corpo_fica_so_com_o_contexto():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 1)
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 1 tentativa(s) (status 200, content-type None)."
+    )
+
+
+def test_estado_antigo_so_com_o_dicionario_restaura_os_atributos():
+    """Pickle de antes da causa encadeada guardava só ``__dict__`` como estado."""
+    erro = RetryExhaustedError.__new__(RetryExhaustedError)
+    erro.__setstate__({"status_code": 503, "attempts": 4})
+
+    assert (erro.status_code, erro.attempts) == (503, 4)
+    assert erro.__cause__ is None

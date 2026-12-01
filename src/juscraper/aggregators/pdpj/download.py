@@ -177,19 +177,6 @@ def fetch_documento_binario(
     return response.content
 
 
-def fetch_documento_binario_url(
-    request_fn: RequestFn,
-    numero_processo: str,
-    id_documento: str,
-    *,
-    base_url: str = BASE_URL,
-) -> str:
-    """Retorna uma URL temporaria com TTL para o binario do documento."""
-    url = f"{base_url}/processos/{numero_processo}/documentos/{id_documento}/binario-url"
-    response = request_fn("GET", url, perfil=PERFIL_DOCUMENTO)
-    return response.text.strip().strip('"')
-
-
 def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
     """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
 
@@ -311,20 +298,13 @@ def confirmador_de_ausencia(
 
 
 def _contagem(response: requests.Response) -> int | None:
-    """Extrai o total das formas aceitas: ``42``, JSON ``42`` ou ``{"total": 42}``."""
-    try:
-        return int(response.text.strip())
-    except ValueError:
-        pass
+    """Extrai o total das formas aceitas, ``42`` ou ``{"total": 42}``, inteiro não negativo."""
     data = corpo_json(response)
-    # ``bool`` herda de ``int``: ``true`` não é contagem.
-    if isinstance(data, int) and not isinstance(data, bool):
-        return data
     if isinstance(data, dict):
-        for key in ("total", "count", "valor"):
-            value = data.get(key)
-            if isinstance(value, int) and not isinstance(value, bool):
-                return value
+        data = data.get("total")
+    # ``bool`` herda de ``int``: ``true`` não é contagem.
+    if isinstance(data, int) and not isinstance(data, bool) and data >= 0:
+        return data
     return None
 
 

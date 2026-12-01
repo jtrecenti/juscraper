@@ -29,7 +29,9 @@ from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesCo
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
+from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
+from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.courts.tjsp.schemas import InputCJSGTJSP
@@ -131,20 +133,48 @@ class TestInputCJPGEsaj:
         assert model.id_processo == "1000123-45.2023.8.26.0100"
 
     def test_defaults(self):
-        model = InputCJPGEsaj()
-        assert model.pesquisa == ""
+        assert InputCJPGEsaj.model_fields["pesquisa"].default == ""
+        model = InputCJPGEsaj(pesquisa="dano")
         assert model.classe is None
         assert model.assunto is None
         assert model.vara is None
         assert model.id_processo is None
 
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"pesquisa": ""}, {"pesquisa": "   "}, {"id_processo": "abc"}],
+        ids=["vazia", "espacos", "id-sem-digitos"],
+    )
+    def test_exige_ao_menos_um_campo(self, kwargs):
+        """Sem campo, o eSAJ recusa: "Preencha ao menos um campo de pesquisa." (TJSP e TJMS, 30/11/2026).
+
+        ``id_processo`` sem dígitos vai vazio ao portal (o download manda só os dígitos).
+        """
+        with pytest.raises(ValidationError, match="Preencha ao menos um campo de pesquisa"):
+            InputCJPGEsaj(**kwargs)
+
+    @pytest.mark.parametrize(
+        "campo",
+        [
+            {"classe": "8501"},
+            {"assunto": "10433"},
+            {"vara": "1"},
+            {"id_processo": "1000123-45.2023.8.26.0100"},
+            {"data_julgamento_inicio": "01/11/2025"},
+            {"data_julgamento_fim": "31/10/2025"},
+        ],
+        ids=lambda campo: next(iter(campo)),
+    )
+    def test_um_campo_sem_termo_basta(self, campo):
+        """Só com a classe ou só com a data, o eSAJ busca (01/12/2026); os demais campos são do mesmo formulário."""
+        InputCJPGEsaj(**campo)
+
     def test_rejects_cjsg_fields(self):
         """O cjpg nao tem ementa/comarca/orgao_julgador/baixar_sg.
 
         ``classe``/``assunto`` agora **sao** aceitos (singular canonico,
-        refs #232). Os plurais ``classes``/``assuntos``/``varas`` viraram
-        alias deprecados tratados na camada do client; no schema eles
-        ainda sao ``extra_forbidden``.
+        refs #232). Os plurais ``classes``/``assuntos``/``varas`` sairam
+        na 0.7.0 e sao ``extra_forbidden``.
         """
         for bad in ("ementa", "comarca", "orgao_julgador", "baixar_sg", "tipo_decisao"):
             with pytest.raises(ValidationError, match="extra_forbidden"):
@@ -172,14 +202,17 @@ class TestAutoChunkMixin:
     """
 
     #: eSAJ (cjsg e cjpg) e os portais que cortam a busca em 10.000 resultados
-    #: (TJBA, TJMT, TJPB, TJRO, ComunicaCNJ e Falcão), onde ``auto_chunk`` divide a busca por data.
+    #: (TJBA, TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcão) e o TJMG, que recusa a busca acima de 5.000
+    #: ("muitos resultados"), onde ``auto_chunk`` divide a busca por data.
     ESPERADOS = frozenset(
         {
             InputCJSGEsajPuro,
             InputCJSGTJSP,
             InputCJPGEsaj,
             InputCJSGTJBA,
+            InputCJSGTJMG,
             InputCJSGTJMT,
+            InputCJSGTJPA,
             InputCJSGTJPB,
             InputCJSGTJRO,
             InputListarComunicacoesComunicaCNJ,

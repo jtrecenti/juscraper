@@ -64,7 +64,7 @@ class MarcacaoInesperadaError(PaginaInesperadaError):
     """
 
 
-def mensagem_do_esaj(soup: BeautifulSoup) -> str | None:
+def mensagem_do_esaj(soup: Tag) -> str | None:
     """Texto de ``#mensagemRetorno``, o aviso que o eSAJ põe no lugar do resultado; ``None`` sem ele."""
     mensagem = soup.select_one("#mensagemRetorno")
     return mensagem.get_text(" ", strip=True) if mensagem is not None else None

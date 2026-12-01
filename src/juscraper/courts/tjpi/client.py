@@ -99,15 +99,12 @@ class TJPIScraper(HTTPScraper):
                   Mapeado para ``data_min``/``data_max`` no
                   GET (refs #94).
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (inclusive
                 ``data_publicacao_*``, que o backend não expõe).
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou
+                ``pesquisa`` está vazia: sem termo, o portal devolve só a
+                moldura da página, também com os filtros.
             ValueError: Quando a menor página pedida (a 1, com
                 ``paginas=None``) não permite fixar o total de páginas; os casos estão em
                 :func:`juscraper.utils.pagination.resolve_total_pages`. O
@@ -148,7 +145,7 @@ class TJPIScraper(HTTPScraper):
     ) -> list:
         """Baixa as páginas HTML brutas do TJPI.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -164,7 +161,7 @@ class TJPIScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             tipo=tipo,
             relator=relator,
             classe=classe,

@@ -20,6 +20,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_single
 
 _TESTS = Path(__file__).parents[1]
@@ -143,11 +144,18 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
     pd.testing.assert_frame_equal(resultado, esperado)
 
 
-@pytest.mark.parametrize("html", ["<html></html>", '<div id="divDadosResultado"></div>'])
-def test_ausencia_de_resultados(tmp_path, html):
+def test_ausencia_de_resultados(tmp_path):
     caminho = tmp_path / "vazio.html"
-    caminho.write_text(html, encoding="utf-8")
+    caminho.write_text('<div id="divDadosResultado"></div>', encoding="utf-8")
     pd.testing.assert_frame_equal(cjpg_parse_single(caminho), pd.DataFrame(columns=_COLUNAS))
+
+
+def test_pagina_que_nao_e_de_resultados_levanta(tmp_path):
+    """Sem ``#divDadosResultado`` nem o aviso de busca vazia, a página não vira busca vazia."""
+    caminho = tmp_path / "vazio.html"
+    caminho.write_text("<html></html>", encoding="utf-8")
+    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+        cjpg_parse_single(caminho)
 
 
 def test_rotulo_sem_separador_continua_rejeitado(tmp_path):

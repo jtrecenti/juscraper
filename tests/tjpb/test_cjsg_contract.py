@@ -18,6 +18,7 @@ from tests.tjpb._helpers import LARAVEL_COOKIE, add_get_classes
 
 CJSG_FIELDS = {"processo", "ementa", "data_julgamento"}
 
+
 def _add_post(pesquisa: str, page: int, sample_path: str) -> None:
     responses.add(
         responses.POST,

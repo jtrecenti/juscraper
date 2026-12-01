@@ -112,8 +112,6 @@ def fetch_document_text(
     numero_processo: str,
     id_documento: str,
     base_api_url_docs: str,
-    *,
-    authorization: str = "",
 ) -> str:
     """Baixa o texto bruto de um documento.
 
@@ -131,13 +129,11 @@ def fetch_document_text(
         f"?numeroProcesso={numero_processo_param}&idDocumento={id_documento}"
     )
 
-    # Headers explícitos por requisição (override dos defaults da session).
-    # Antes da migração, o caller lia ``session.headers['authorization']`` aqui;
-    # agora o caller passa explicitamente em ``authorization`` para que o
-    # request_fn (``_request_with_retry``) não precise ser ``self`` consciente.
+    # O ``Authorization`` não entra aqui: quem o põe em toda requisição é o
+    # ``AuthPdpj`` em ``session.auth`` (``_pdpj_sso.renovacao``), que sobrescreve
+    # o cabeçalho e renova o token quando ele está para vencer.
     request_headers = {
         'accept': '*/*',
-        'authorization': authorization,
         'user-agent': USER_AGENT,
         'referer': 'https://portaldeservicos.pdpj.jus.br/consulta',
     }

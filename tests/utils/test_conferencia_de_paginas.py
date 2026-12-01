@@ -96,6 +96,10 @@ def test_resposta_json_le_contagem_itens_e_chaves_dos_mesmos_caminhos():
     assert RespostaJson(("t",), ("i",), lambda item: item["n"] * 2).itens_da_pagina({"i": [{"n": 1}]}) == (1, [2])
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
         resposta.contagem({"hits": {"hits": []}}, resultados_por_pagina=10, tribunal="TJXX")
+    # A contagem é conferida com os itens da própria resposta.
+    with pytest.raises(PaginaInesperadaError, match="TJXX: a página lida traz 2 resultado") as erro:
+        resposta.contagem({"hits": {"total": 1, "hits": [{}, {}]}}, resultados_por_pagina=10, tribunal="TJXX")
+    assert erro.value.tribunal == "TJXX"
 
 
 def test_contagem_json_ausente_faz_resolve_total_pages_levantar():
