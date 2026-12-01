@@ -30,6 +30,7 @@ from pydantic import BaseModel, ValidationError
 from ...core.avisos import avisar
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
+from ...core.parse_utils import ler_data_br
 from ...utils.params import (
     apply_input_pipeline_search,
     converter_intervalo_usuario,
@@ -41,6 +42,7 @@ from ...utils.params import (
     pop_datas_canonicas,
     raise_on_extra_kwargs,
     run_chunked_search,
+    to_br_date,
     validate_intervalo_datas,
 )
 from .download import _CHROME_HEADERS, _ESAJ_HEADERS, download_cjsg_pages, fetch_cjsg_first_page
@@ -78,12 +80,12 @@ def _avisar_datas_fora_do_intervalo(
     """
     if (inicio is None and fim is None) or coluna not in df.columns:
         return
-    datas = pd.to_datetime(df[coluna], format="%d/%m/%Y", errors="coerce")  # o parse do eSAJ deixa DD/MM/AAAA
-    antes = int((datas < pd.Timestamp(inicio)).sum()) if inicio else 0
-    depois = int((datas > pd.Timestamp(fim)).sum()) if fim else 0
+    datas = [data for data in map(ler_data_br, df[coluna]) if data is not None]
+    antes = sum(data < inicio for data in datas) if inicio else 0
+    depois = sum(data > fim for data in datas) if fim else 0
     if not antes + depois:
         return
-    pedido = " a ".join(d.strftime("%d/%m/%Y") if d else "…" for d in (inicio, fim))
+    pedido = " a ".join(to_br_date(d.isoformat() if d else None) or "…" for d in (inicio, fim))
     avisar(
         f"{tribunal}: {antes + depois} de {len(df)} linhas têm {coluna} fora do intervalo pedido ({pedido}): "
         f"{antes} antes do início e {depois} depois do fim. O filtro de data é aplicado pelo portal, que casa "
