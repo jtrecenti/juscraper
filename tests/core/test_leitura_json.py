@@ -166,7 +166,6 @@ def test_herda_de_value_error_como_o_json_decode_error():
         exigir_json(_resposta(HTML))
 
 
-
 def test_da_resposta_so_no_nucleo():
     """Fora de ``core/``, o corpo se lê com ``exigir_json``, que cuida do que não é JSON.
 

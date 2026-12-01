@@ -48,9 +48,11 @@ def test_corpo_que_nao_e_objeto_json_sai_json_invalido_com_url_e_corpo(
     assert corpo in str(erro)
     assert erro.attempts == tentativas
     # ``TJMTJSONInvalidoError`` é refeito do erro original e guarda todos os atributos dele.
+    original = erro.__cause__
+    assert isinstance(original, InvalidJSONResponseError)
     assert erro.forma_errada is forma_errada
-    assert vars(erro) == vars(erro.__cause__)
-    assert erro.args == erro.__cause__.args
+    assert vars(erro) == vars(original)
+    assert erro.args == original.args
     assert len(chamadas_para(API_URL)) == tentativas
     assert motivo_falha(erro) == "json_invalido"
     # A cópia do erro levantado, com a causa encadeada; copy e deepcopy da
