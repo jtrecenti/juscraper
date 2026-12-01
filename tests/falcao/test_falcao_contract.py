@@ -116,11 +116,6 @@ def _ordenacoes_enviadas() -> list[str | None]:
     return [parse_qs(urlparse(url).query).get("ordenacao", [None])[0] for url in urls_enviadas()]
 
 
-@pytest.fixture
-def falcao():
-    return jus.scraper("falcao", verbose=0, sleep_time=0)
-
-
 @responses.activate
 def test_listar_decisoes_schema_colunas_canonicas(falcao):
     _register("acordaos")

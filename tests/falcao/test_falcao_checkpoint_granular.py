@@ -21,16 +21,12 @@ _IDENTIDADE = identidade_da_busca(
 
 
 def _manifesto(pasta: Path, **campos) -> None:
-    pasta.mkdir(parents=True, exist_ok=True)
     manifesto = {"version": 1, "identity": _IDENTIDADE, "total": 20, **campos}
     (pasta / _checkpoint.MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
 
 
-def _pagina(pasta: Path, nome: str) -> Path:
-    arquivo = pasta / nome
-    arquivo.parent.mkdir(parents=True, exist_ok=True)
-    _checkpoint.gravar_json(arquivo, _sample("acordaos"))
-    return arquivo
+def _pagina(pasta: Path, nome: str) -> None:
+    _checkpoint.gravar_json(pasta / nome, _sample("acordaos"))
 
 
 @pytest.mark.parametrize(

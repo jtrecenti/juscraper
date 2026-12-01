@@ -38,13 +38,14 @@ _DE_FORA = token(sub="de-fora")
 _APOS_RELOAD = token(sub="apos-reload")
 
 
-def _requisicao(url, bearer):
-    return "request", types.SimpleNamespace(url=url, headers={"authorization": f"Bearer {bearer}"})
+def _requisicao(url, bearer=None):
+    headers = {} if bearer is None else {"authorization": f"Bearer {bearer}"}
+    return "request", types.SimpleNamespace(url=url, headers=headers)
 
 
-def _resposta_token(dados, *, ok=True):
+def _resposta_token(dados, *, ok=True, url=_TOKEN, metodo="POST"):
     return "response", types.SimpleNamespace(
-        url=_TOKEN, ok=ok, request=types.SimpleNamespace(method="POST"), json=lambda: dados,
+        url=url, ok=ok, request=types.SimpleNamespace(method=metodo), json=lambda: dados,
     )
 
 
@@ -950,20 +951,14 @@ def test_worker_recebe_os_defaults_e_nao_segura_a_saida(mocker):
 
 def test_requisicao_sem_authorization_e_ignorada():
     captura = _Captura()
-    captura.ao_requisitar(types.SimpleNamespace(url=_API, headers={}))  # type: ignore[arg-type]  # dublê do Request
+    captura.ao_requisitar(_requisicao(_API)[1])
     assert captura.bearer is None
 
 
 def test_post_fora_do_endpoint_de_token_nao_e_lido():
     captura = _Captura()
-    outro_post = types.SimpleNamespace(
-        url=_API, ok=True, request=types.SimpleNamespace(method="POST"), json=lambda: {"access_token": token()},
-    )
-    get_do_token = types.SimpleNamespace(
-        url=_TOKEN, ok=True, request=types.SimpleNamespace(method="GET"), json=lambda: {"access_token": token()},
-    )
-    captura.ao_responder(outro_post)  # type: ignore[arg-type]  # dublê do Response
-    captura.ao_responder(get_do_token)  # type: ignore[arg-type]  # dublê do Response
+    captura.ao_responder(_resposta_token({"access_token": token()}, url=_API)[1])
+    captura.ao_responder(_resposta_token({"access_token": token()}, metodo="GET")[1])
     captura.processar()
     assert captura.resultado() is None
 

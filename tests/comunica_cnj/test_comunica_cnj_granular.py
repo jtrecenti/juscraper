@@ -17,16 +17,17 @@ import pandas as pd
 import pytest
 import requests
 import responses
-from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.client import PISO_DATA_DISPONIBILIZACAO, ComunicaCNJScraper
-from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
+from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.parse import ler_resposta, parse_items
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.parse_utils import normalizar_texto
-from tests._helpers import load_sample, params_enviados, timeout_enviado
+from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados, timeout_enviado
+from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_corpo
+from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_page as _add_sample
 
 
 def _sample(nome: str) -> dict:
@@ -41,15 +42,7 @@ def _resposta(corpo: dict) -> requests.Response:
 
 
 def _add_page(sample: str, **builder_kwargs) -> None:
-    params = build_listar_comunicacoes_params(**builder_kwargs)
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("comunica_cnj", f"listar_comunicacoes/{sample}"),
-        status=200,
-        content_type="application/json",
-        match=[query_param_matcher({k: str(v) for k, v in params.items()})],
-    )
+    _add_sample(f"listar_comunicacoes/{sample}", **builder_kwargs)
 
 
 # --- parse ---
@@ -69,11 +62,8 @@ def test_parse_items_normaliza_o_texto_em_copias():
 
     itens = parse_items(dados)
 
-    assert [item["texto"] for item in itens] == [normalizar_texto(item["texto"]) for item in original["items"]]
+    assert itens == [{**item, "texto": normalizar_texto(item["texto"])} for item in original["items"]]
     assert any(item["texto"] != bruto["texto"] for item, bruto in zip(itens, original["items"], strict=True))
-    assert [{k: v for k, v in item.items() if k != "texto"} for item in itens] == [
-        {k: v for k, v in item.items() if k != "texto"} for item in original["items"]
-    ]
     assert dados == original
 
 
@@ -95,7 +85,6 @@ def test_verbose_registra_o_total_no_log(mocker, caplog):
         "data_disponibilizacao_inicio": "2024-06-03",
         "data_disponibilizacao_fim": "2024-06-03",
     }
-    _add_page("single_page.json", pagina=1, **filtros)
     _add_page("single_page.json", pagina=1, **filtros)
 
     with caplog.at_level(logging.INFO, logger="juscraper.aggregators.comunica_cnj.client"):
@@ -157,7 +146,6 @@ def test_divisao_sem_data_inicial_comeca_no_piso(mocker):
 
     primeira, *janelas = [params_enviados(chamada.request) for chamada in responses.calls]
     assert "dataDisponibilizacaoInicio" not in primeira
-    assert janelas
     assert min(janela["dataDisponibilizacaoInicio"] for janela in janelas) == PISO_DATA_DISPONIBILIZACAO.isoformat()
 
 
@@ -174,14 +162,11 @@ def test_falha_depois_da_divisao_devolve_as_comunicacoes_ja_baixadas(mocker):
     )
     # As 10 comunicações do sample real são de 2026-04-30; a contagem fica nelas, abaixo do teto.
     recente = {**_sample("results_normal_page_01.json"), "count": 10}
-    params = build_listar_comunicacoes_params(
-        data_disponibilizacao_inicio="2025-05-18", data_disponibilizacao_fim="2026-04-30", **filtros
-    )
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        json=recente,
-        match=[query_param_matcher({k: str(v) for k, v in params.items()})],
+    _add_corpo(
+        json.dumps(recente),
+        data_disponibilizacao_inicio="2025-05-18",
+        data_disponibilizacao_fim="2026-04-30",
+        **filtros,
     )
     _add_page(
         "erro_api.json",
@@ -203,12 +188,13 @@ def test_falha_depois_da_divisao_devolve_as_comunicacoes_ja_baixadas(mocker):
 
 
 def test_kwarg_com_erro_de_digitacao_sugere_o_filtro_do_schema():
-    with pytest.raises(
-        TypeError,
-        match=r"^ComunicaCNJScraper\.listar_comunicacoes\(\) got unexpected keyword argument\(s\): "
-        r"'itens_por_pagin' \(você quis dizer 'itens_por_pagina'\?\)",
-    ):
-        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagin=10)
+    assert_unknown_kwarg_raises(
+        jus.scraper("comunica_cnj").listar_comunicacoes,
+        "itens_por_pagin",
+        rotulo="ComunicaCNJScraper.listar_comunicacoes()",
+        sugestao="itens_por_pagina",
+        pesquisa="resolucao",
+    )
 
 
 def test_sem_pesquisa_nem_numero_a_mensagem_cita_o_metodo():

@@ -1,6 +1,7 @@
 """Cache local da credencial e ordem de busca da credencial padrao."""
 import json
 import logging
+import re
 import sys
 
 import pytest
@@ -36,11 +37,26 @@ def test_arquivo_legivel_so_pelo_dono():
     assert caminho.parent.stat().st_mode & 0o777 == 0o700
 
 
-@pytest.mark.parametrize("conteudo", ["{nao e json", "[]", '{"refresh_token": "x"}'])
-def test_cache_corrompido_vira_none(conteudo):
+def _gravar_cache_bruto(conteudo: str) -> None:
     caminho = caminho_cache()
     caminho.parent.mkdir(parents=True)
     caminho.write_text(conteudo, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [
+        "{nao e json",
+        "[]",
+        '{"refresh_token": "x"}',
+        # access_token que nao e texto
+        '{"access_token": ""}',
+        '{"access_token": 123}',
+        '{"access_token": null}',
+    ],
+)
+def test_cache_corrompido_vira_none(conteudo):
+    _gravar_cache_bruto(conteudo)
     assert carregar_credencial_cache() is None
 
 
@@ -153,29 +169,13 @@ def test_gravacao_escreve_num_temporario_oculto_na_pasta_do_cache(mocker):
     mocker.patch.object(cache.json, "dump", side_effect=dump)
     salvar_credencial(CredencialPdpj(token()))
 
-    assert len(vistos) == 1
-    assert vistos[0].startswith(".pdpj_token.")
-    assert vistos[0].endswith(".tmp")
-
-
-@pytest.mark.parametrize(
-    "dados",
-    [{"access_token": ""}, {"access_token": 123}, {"access_token": None}],
-    ids=["vazio", "numero", "nulo"],
-)
-def test_cache_com_access_token_que_nao_e_texto_vira_none(dados):
-    caminho = caminho_cache()
-    caminho.parent.mkdir(parents=True)
-    caminho.write_text(json.dumps(dados), encoding="utf-8")
-    assert carregar_credencial_cache() is None
+    assert [re.fullmatch(r"\.pdpj_token\..*\.tmp", nome) is not None for nome in vistos] == [True]
 
 
 @pytest.mark.parametrize("refresh", ["", 5, None], ids=["vazio", "numero", "nulo"])
 def test_refresh_que_nao_e_texto_vira_none(refresh):
     access = token()
-    caminho = caminho_cache()
-    caminho.parent.mkdir(parents=True)
-    caminho.write_text(json.dumps({"access_token": access, "refresh_token": refresh}), encoding="utf-8")
+    _gravar_cache_bruto(json.dumps({"access_token": access, "refresh_token": refresh}))
     assert carregar_credencial_cache() == CredencialPdpj(access, None)
 
 

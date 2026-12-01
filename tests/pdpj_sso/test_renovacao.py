@@ -352,11 +352,11 @@ def test_access_do_cache_perto_de_vencer_nao_e_adotado():
         assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo}"
 
 
-@pytest.mark.parametrize("com_cache", [False, True], ids=["sem-leitura-do-cache", "cache-ausente"])
-def test_renova_sem_credencial_no_cache(com_cache):
+@pytest.mark.parametrize("ler_cache", [None, carregar_credencial_cache], ids=["sem-leitura-do-cache", "cache-ausente"])
+def test_renova_sem_credencial_no_cache(ler_cache):
     """Sem leitura do cache (``salvar=False``) ou com o arquivo ausente, renova com o proprio refresh."""
     refresh = token(3600, sub="r")
-    auth = AuthPdpj(CredencialPdpj(token(-60), refresh), ler_cache=carregar_credencial_cache if com_cache else None)
+    auth = AuthPdpj(CredencialPdpj(token(-60), refresh), ler_cache=ler_cache)
     sessao = requests.Session()
     sessao.auth = auth
     novo = token(sub="novo")

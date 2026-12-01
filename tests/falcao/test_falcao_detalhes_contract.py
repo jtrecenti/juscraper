@@ -15,16 +15,11 @@ from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
-from tests._helpers import timeout_enviado
-from tests.falcao.test_falcao_contract import _register, _sample
+from tests._helpers import assert_unknown_kwarg_raises, timeout_enviado
+from tests.falcao.test_falcao_contract import _ENVELOPE_DE_ERRO, _register, _sample
 from tests.falcao.test_falcao_divisao_contract import _JANELA, _TETO, _metades, _registrar
 
 _MENOS_RECENTE = {"ordenacao": "menos_recente"}
-
-
-@pytest.fixture
-def falcao():
-    return jus.scraper("falcao", verbose=0, sleep_time=0)
 
 
 def _responder_com(corpo: dict) -> None:
@@ -36,7 +31,6 @@ def _responder_com(corpo: dict) -> None:
 
 @responses.activate
 def test_verbose_registra_o_total_no_log(caplog):
-    _register("acordaos")
     _register("acordaos")
 
     with caplog.at_level(logging.INFO, logger="juscraper.aggregators.falcao.client"):
@@ -181,7 +175,7 @@ def test_checkpoint_dividido_so_retoma_com_a_mesma_divisao(falcao, monkeypatch, 
 @responses.activate
 def test_falha_com_checkpoint_anota_como_retomar(falcao, tmp_path):
     checkpoint = tmp_path / "coleta"
-    _responder_com({"userMessage": "erro"})
+    _responder_com(_ENVELOPE_DE_ERRO)
 
     with pytest.raises(PaginaInesperadaError) as erro:
         falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
@@ -195,7 +189,7 @@ def test_falha_com_checkpoint_anota_como_retomar(falcao, tmp_path):
 @responses.activate
 def test_falha_sem_checkpoint_preserva_as_paginas_em_pasta_do_falcao(falcao, temporarios):
     _register("acordaos", total=20, pagina=1)
-    _responder_com({"userMessage": "erro"})
+    _responder_com(_ENVELOPE_DE_ERRO)
 
     with pytest.raises(PaginaInesperadaError) as erro:
         falcao.listar_decisoes("dano moral", paginas=[1, 2], **_MENOS_RECENTE)
@@ -221,9 +215,12 @@ def test_download_grava_em_subpasta_com_a_colecao_no_nome(falcao, tmp_path):
 def test_kwarg_com_erro_de_digitacao_sugere_o_filtro_e_cita_o_metodo(falcao, tmp_path, extra):
     extra = {k: tmp_path / v for k, v in extra.items()}
 
-    with pytest.raises(
-        TypeError,
-        match=r"^FalcaoScraper\.listar_decisoes\(\) got unexpected keyword argument\(s\): "
-        r"'tribunal' \(você quis dizer 'tribunais'\?\)",
-    ):
-        falcao.listar_decisoes("dano moral", tribunal="TST", **extra)
+    assert_unknown_kwarg_raises(
+        falcao.listar_decisoes,
+        "tribunal",
+        "dano moral",
+        valor="TST",
+        rotulo="FalcaoScraper.listar_decisoes()",
+        sugestao="tribunais",
+        **extra,
+    )

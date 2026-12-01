@@ -6,6 +6,7 @@ import pytest
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.cache import caminho_cache, carregar_credencial_cache
 from juscraper.aggregators._pdpj_sso.credencial import CredencialPdpj
+from tests._helpers import assert_unknown_kwarg_raises
 from tests.pdpj_sso._jwt import token
 
 _LOGIN = "juscraper.aggregators._pdpj_sso.mixin.obter_credencial_govbr"
@@ -58,8 +59,9 @@ def test_access_vencido_vindo_do_login_e_recusado(mocker, scraper):
 def test_kwarg_desconhecido_levanta_type_error(mocker, scraper):
     login = mocker.patch(_LOGIN)
 
-    with pytest.raises(TypeError, match=rf"{type(scraper).__name__}\.auth_govbr\(\).*parametro_inexistente"):
-        scraper.auth_govbr(parametro_inexistente=1)
+    assert_unknown_kwarg_raises(
+        scraper.auth_govbr, "parametro_inexistente", rotulo=f"{type(scraper).__name__}.auth_govbr()"
+    )
 
     login.assert_not_called()
 
@@ -119,25 +121,23 @@ def test_login_com_falha_ao_gravar_nao_le_cache_antigo(mocker, scraper):
 def test_kwarg_com_erro_de_digitacao_sugere_o_nome_certo(mocker, scraper):
     mocker.patch(_LOGIN)
 
-    with pytest.raises(TypeError, match=r"timout.*timeout"):
-        scraper.auth_govbr(timout=60)
+    assert_unknown_kwarg_raises(
+        scraper.auth_govbr, "timout", rotulo=f"{type(scraper).__name__}.auth_govbr()", sugestao="timeout"
+    )
 
 
-def test_defaults_chegam_ao_login(mocker, scraper):
-    """``timeout`` de 300 s e navegador procurado na maquina, como documentado."""
+@pytest.mark.parametrize(
+    ("kwargs", "navegador"),
+    [({}, None), ({"navegador": "/opt/chromium/chrome"}, "/opt/chromium/chrome")],
+    ids=["defaults", "navegador-informado"],
+)
+def test_timeout_e_navegador_chegam_ao_login(mocker, scraper, kwargs, navegador):
+    """``timeout`` de 300 s e, sem ``navegador``, um procurado na maquina, como documentado."""
     login = mocker.patch(_LOGIN, return_value=CredencialPdpj(token(), token(7200)))
 
-    scraper.auth_govbr()
+    scraper.auth_govbr(**kwargs)
 
-    login.assert_called_once_with(timeout=300.0, navegador=None)
-
-
-def test_navegador_informado_chega_ao_login(mocker, scraper):
-    login = mocker.patch(_LOGIN, return_value=CredencialPdpj(token(), token(7200)))
-
-    scraper.auth_govbr(navegador="/opt/chromium/chrome")
-
-    login.assert_called_once_with(timeout=300.0, navegador="/opt/chromium/chrome")
+    login.assert_called_once_with(timeout=300.0, navegador=navegador)
 
 
 def test_login_salvo_renova_pelo_cache_e_grava_as_renovacoes(mocker, scraper):

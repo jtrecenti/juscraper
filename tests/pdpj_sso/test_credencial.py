@@ -40,11 +40,10 @@ def test_ler_exp_de_token_sem_exp_e_none():
 
 @pytest.mark.parametrize(
     ("agora", "margem", "esperado"),
-    [(999.5, None, True), (1000.0, None, False), (999.5, 1.0, False), (998.0, 1.0, True)],
+    [(999.5, (), True), (1000.0, (), False), (999.5, (1.0,), False), (998.0, (1.0,), True)],
     ids=["antes-do-exp", "no-exp", "dentro-da-margem", "fora-da-margem"],
 )
 def test_vigente_no_limite(monkeypatch, agora, margem, esperado):
     """Vale enquanto ``exp - margem`` esta no futuro; sem ``margem``, ela e zero."""
     monkeypatch.setattr(credencial, "time", types.SimpleNamespace(time=lambda: agora))
-    valor = token(None, exp=1000)
-    assert (vigente(valor) if margem is None else vigente(valor, margem)) is esperado
+    assert vigente(token(None, exp=1000), *margem) is esperado

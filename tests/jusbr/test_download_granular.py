@@ -56,11 +56,9 @@ _ERROS_PROPAGADOS = [
 ]
 
 _FETCHES = [
-    pytest.param(fetch_process_details, (CNJ, BASE_API_URL_V2), {}, id="details"),
-    pytest.param(
-        fetch_document_text, (CNJ, DOC_ID, BASE_API_URL_V1_DOCS), {}, id="texto"
-    ),
-    pytest.param(fetch_document_binary, (CNJ, DOC_ID, BASE_API_URL_V2), {}, id="binario"),
+    pytest.param(fetch_process_details, (CNJ, BASE_API_URL_V2), id="details"),
+    pytest.param(fetch_document_text, (CNJ, DOC_ID, BASE_API_URL_V1_DOCS), id="texto"),
+    pytest.param(fetch_document_binary, (CNJ, DOC_ID, BASE_API_URL_V2), id="binario"),
 ]
 
 
@@ -70,23 +68,23 @@ _FETCHES = [
 
 
 @pytest.mark.parametrize("erro", _ERROS_PROPAGADOS, ids=lambda e: type(e).__name__)
-@pytest.mark.parametrize(("fetch_fn", "extra_args", "extra_kwargs"), [
-    pytest.param(fetch_process_list, (CNJ, BASE_API_URL_V2), {}, id="lista"), *_FETCHES,
+@pytest.mark.parametrize(("fetch_fn", "extra_args"), [
+    pytest.param(fetch_process_list, (CNJ, BASE_API_URL_V2), id="lista"), *_FETCHES,
 ])
-def test_fetch_propaga_erro_do_request_fn(fetch_fn, extra_args, extra_kwargs, erro):
+def test_fetch_propaga_erro_do_request_fn(fetch_fn, extra_args, erro):
     request_fn = MagicMock(side_effect=erro)
     with pytest.raises(type(erro)) as capturado:
-        fetch_fn(request_fn, *extra_args, **extra_kwargs)
+        fetch_fn(request_fn, *extra_args)
     assert capturado.value is erro
     request_fn.assert_called_once()
 
 
-@pytest.mark.parametrize(("fetch_fn", "extra_args", "extra_kwargs"), _FETCHES)
-def test_404_fora_da_listagem_propaga(fetch_fn, extra_args, extra_kwargs):
+@pytest.mark.parametrize(("fetch_fn", "extra_args"), _FETCHES)
+def test_404_fora_da_listagem_propaga(fetch_fn, extra_args):
     """Só a listagem documenta o 404 como CNJ inexistente."""
     request_fn = MagicMock(side_effect=_http_error(404))
     with pytest.raises(requests.HTTPError):
-        fetch_fn(request_fn, *extra_args, **extra_kwargs)
+        fetch_fn(request_fn, *extra_args)
 
 
 # ---------------------------------------------------------------------------
@@ -228,21 +226,19 @@ def test_fetch_document_binary_happy_path_returns_bytes():
 
 
 @pytest.mark.parametrize(
-    ("fetch_fn", "extra_args", "extra_kwargs"),
+    ("fetch_fn", "extra_args"),
     [
-        (fetch_process_list, (CNJ, BASE_API_URL_V2), {}),
-        (fetch_process_details, (CNJ, BASE_API_URL_V2), {}),
-        (fetch_document_text, (CNJ, DOC_ID, BASE_API_URL_V1_DOCS), {}),
-        (fetch_document_binary, (CNJ, DOC_ID, BASE_API_URL_V2), {}),
+        (fetch_process_list, (CNJ, BASE_API_URL_V2)),
+        (fetch_process_details, (CNJ, BASE_API_URL_V2)),
+        (fetch_document_text, (CNJ, DOC_ID, BASE_API_URL_V1_DOCS)),
+        (fetch_document_binary, (CNJ, DOC_ID, BASE_API_URL_V2)),
     ],
 )
-def test_request_fn_is_called_with_get_and_positional_url(
-    fetch_fn, extra_args, extra_kwargs
-):
+def test_request_fn_is_called_with_get_and_positional_url(fetch_fn, extra_args):
     """Todas as funcoes invocam request_fn como ``("GET", url, **kwargs)``."""
     request_fn = MagicMock(return_value=_json_response({"content": []}))
 
-    fetch_fn(request_fn, *extra_args, **extra_kwargs)
+    fetch_fn(request_fn, *extra_args)
 
     method, url = request_fn.call_args.args
     assert method == "GET"
@@ -250,19 +246,19 @@ def test_request_fn_is_called_with_get_and_positional_url(
 
 
 @pytest.mark.parametrize(
-    ("fetch_fn", "extra_args", "extra_kwargs", "perfil"),
+    ("fetch_fn", "extra_args", "perfil"),
     [
-        (fetch_process_list, (CNJ, BASE_API_URL_V2), {}, "listagem"),
-        (fetch_process_details, (CNJ, BASE_API_URL_V2), {}, "listagem"),
-        (fetch_document_text, (CNJ, DOC_ID, BASE_API_URL_V1_DOCS), {}, "documento"),
-        (fetch_document_binary, (CNJ, DOC_ID, BASE_API_URL_V2), {}, "documento"),
+        (fetch_process_list, (CNJ, BASE_API_URL_V2), "listagem"),
+        (fetch_process_details, (CNJ, BASE_API_URL_V2), "listagem"),
+        (fetch_document_text, (CNJ, DOC_ID, BASE_API_URL_V1_DOCS), "documento"),
+        (fetch_document_binary, (CNJ, DOC_ID, BASE_API_URL_V2), "documento"),
     ],
 )
-def test_fetch_usa_perfil_sem_timeout_literal(fetch_fn, extra_args, extra_kwargs, perfil):
+def test_fetch_usa_perfil_sem_timeout_literal(fetch_fn, extra_args, perfil):
     """``timeout=`` na chamada venceria o perfil e anularia ``politica=``."""
     request_fn = MagicMock(return_value=_json_response({"content": []}))
 
-    fetch_fn(request_fn, *extra_args, **extra_kwargs)
+    fetch_fn(request_fn, *extra_args)
 
     assert request_fn.call_args.kwargs["perfil"] == perfil
     assert "timeout" not in request_fn.call_args.kwargs

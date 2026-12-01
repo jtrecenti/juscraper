@@ -293,20 +293,20 @@ def test_verificar_resposta_429_longo_vira_httperror():
 
 
 @pytest.mark.parametrize(
-    "status,headers",
+    "status,headers,corpo",
     [
-        (200, {}),
-        (429, {"x-rate-limit-retry-after-seconds": "30"}),
-        (429, {}),
-        (403, {"Server": "Apache", "Content-Type": "text/html"}),
-        (500, {"Server": "CloudFront"}),
+        (200, {}, b""),
+        (429, {"x-rate-limit-retry-after-seconds": "30"}, b""),
+        (429, {}, b""),
+        (403, {"Server": "Apache", "Content-Type": "text/html"}, b'["lista"]'),
+        (500, {"Server": "CloudFront"}, b""),
         # 403 sem Content-Type nem Server, e JSON que não é objeto: nada a converter.
-        (403, {}),
-        (403, {"Content-Type": "application/json"}),
+        (403, {}, b""),
+        (403, {"Content-Type": "application/json"}, b'["lista"]'),
     ],
 )
-def test_verificar_resposta_deixa_passar_o_resto(status, headers):
-    verificar_resposta(_resposta(status, b'["lista"]' if headers.get("Content-Type") else b"", **headers))
+def test_verificar_resposta_deixa_passar_o_resto(status, headers, corpo):
+    verificar_resposta(_resposta(status, corpo, **headers))
 
 
 # --- parse: casos que o teste de mutação mostrou sem conferência ---
@@ -334,7 +334,7 @@ def test_processo_de_precedente_nos_casos_de_borda(campos, esperado):
 def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
     assert _documento("acordaos", tribunal="TRT2")["tribunal"] == "TRT2"
     sem = _documento("acordaos", numeroProcesso="1")
-    assert "tribunal" in sem and sem["tribunal"] is None
+    assert sem["tribunal"] is None
     assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"}
 
 
@@ -347,13 +347,14 @@ def test_campos_de_texto_corrido_do_sample_sao_normalizados():
     brutos = _sample("precedentes")["documentos"]
     docs = parse_documentos(_sample("precedentes"), "precedentes")
     campos = ("textoDecisaoAdmissao", "textoEmentaAdmissao", "textoEmentaMerito")
-    mudaram = 0
-    for bruto, doc in zip(brutos, docs, strict=True):
-        for campo in campos:
-            if isinstance(bruto.get(campo), str):
-                assert doc[campo] == normalizar_texto(bruto[campo])
-                mudaram += doc[campo] != bruto[campo]
-    assert mudaram == 3
+    pares = [
+        (bruto[campo], doc[campo])
+        for bruto, doc in zip(brutos, docs, strict=True)
+        for campo in campos
+        if isinstance(bruto.get(campo), str)
+    ]
+    assert all(lido == normalizar_texto(original) for original, lido in pares)
+    assert sum(lido != original for original, lido in pares) == 3
 
 
 def test_chave_do_documento_nao_depende_da_ordem_dos_campos():

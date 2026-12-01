@@ -99,21 +99,20 @@ def test_auth_kwarg_desconhecido_levanta_type_error():
 
 
 @pytest.mark.parametrize(
-    ("metodo", "rotulo", "argumentos", "errado", "certo"),
+    ("metodo", "argumentos", "errado", "certo"),
     [
-        ("auth", "JusbrScraper.auth()", (_token({"sub": "t"}),), "tokem", "token"),
-        ("cpopg", "JusbrScraper.cpopg()", ("0000000-00.0000.0.00.0000",), "id_cjn", "id_cnj"),
-        (
-            "download_documents", "JusbrScraper.download_documents()", (pd.DataFrame(),),
-            "max_docs_per_proces", "max_docs_per_process",
+        pytest.param("auth", (_token({"sub": "t"}),), "tokem", "token", id="auth"),
+        pytest.param("cpopg", ("0000000-00.0000.0.00.0000",), "id_cjn", "id_cnj", id="cpopg"),
+        pytest.param(
+            "download_documents", (pd.DataFrame(),), "max_docs_per_proces", "max_docs_per_process",
+            id="download_documents",
         ),
     ],
-    ids=["auth", "cpopg", "download_documents"],
 )
-def test_kwarg_com_erro_de_digitacao_cita_o_metodo_e_sugere_o_nome(metodo, rotulo, argumentos, errado, certo):
-    scraper = jus.scraper("jusbr")
-    with pytest.raises(TypeError, match=rf"^{re.escape(rotulo)} .*'{errado}' \(você quis dizer '{certo}'\?\)"):
-        getattr(scraper, metodo)(*argumentos, **{errado: "x"})
+def test_kwarg_com_erro_de_digitacao_cita_o_metodo_e_sugere_o_nome(metodo, argumentos, errado, certo):
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("jusbr"), metodo), errado, *argumentos, rotulo=f"JusbrScraper.{metodo}()", sugestao=certo
+    )
 
 
 def test_auth_com_token_explicito_nao_le_o_cache_ao_renovar():

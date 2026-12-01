@@ -298,14 +298,7 @@ def confirmador_de_ausencia(
 
 
 def _contagem(response: requests.Response) -> int | None:
-    """Extrai o total das formas aceitas: ``42``, JSON ``42`` ou ``{"total": 42}``.
-
-    Só inteiro não negativo conta: ``-1``, ``+3`` e ``1_000``, que o ``int()``
-    aceitaria, não são contagem.
-    """
-    texto = response.text.strip()
-    if texto.isascii() and texto.isdigit():
-        return int(texto)
+    """Extrai o total das formas aceitas, ``42`` ou ``{"total": 42}``, inteiro não negativo."""
     data = corpo_json(response)
     if isinstance(data, dict):
         data = data.get("total")
