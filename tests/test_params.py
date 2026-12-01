@@ -444,6 +444,20 @@ class TestRunChunkedSearch:
         assert [(i, f) for i, f, _ in erro.falhas] == [("01/01/2023", "31/12/2023")]
         assert isinstance(erro.__cause__, RuntimeError)
 
+    def test_falha_numa_janela_e_busca_vazia_na_outra_traz_as_colunas_da_vazia(self):
+        """Só uma tabela chega à junção, e a vazia dela dá as colunas do resultado parcial."""
+        def fetch(i, f):
+            if i == "01/01/2023":
+                raise RuntimeError("boom")
+            return pd.DataFrame(columns=["cd_acordao", "ementa"])
+
+        with pytest.raises(ColetaParcialError, match="1 de 2 janela") as exc_info:
+            run_chunked_search(
+                fetch, data_inicio="01/01/2022", data_fim="31/12/2023", dedup_key="cd_acordao", max_anos=1,
+            )
+        assert exc_info.value.resultado.empty
+        assert list(exc_info.value.resultado.columns) == ["cd_acordao", "ementa"]
+
     def test_janela_com_coleta_parcial_entra_no_resultado_com_o_que_leu(self):
         """Janela que leu parte das páginas (cjpg do TJSP, #460) é falha, mas o lido não se perde."""
         def fetch(i, f):
