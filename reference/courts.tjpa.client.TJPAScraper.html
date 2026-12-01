@@ -224,8 +224,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    sort_order<span class="op">=</span><span class="st">'desc'</span>,</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    query_type<span class="op">=</span><span class="st">'free'</span>,</span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    buscar_em<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    auto_chunk<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Busca jurisprudência no TJPA (download + parse).</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
@@ -248,7 +250,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Default <code>None</code>. O portal só entrega os 10.000 primeiros resultados de uma busca (400 páginas de 25): página pedida além da 400 levanta <code>ValueError</code> antes de qualquer requisição, e <code>None</code> numa busca que chega a esse teto divide a busca por data de julgamento (ver <code>auto_chunk</code>).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -312,6 +314,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
+<td>auto_chunk</td>
+<td><code>bool</code></td>
+<td>Default <code>True</code>. Acima de 10.000 resultados, o portal informa 10.000 (com <code>excedeuLimiteTecnico</code>) e não diz o total real. Com <code>paginas=None</code>, a busca que chega a esse número é dividida em janelas de data de julgamento que cabem no teto, da mais recente para a mais antiga, e todas são baixadas; a busca sem data começa no ano 1, porque o índice tem datas como 0015. A ordem pedida em <code>sort_by</code> vale dentro de cada janela, não entre elas. A primeira divisão emite <code>UserWarning</code> com o mínimo de requisições, e a coleta de um termo amplo pode ser muito longa. O dia que sozinho fica no teto vem até 10.000 decisões, com <code>UserWarning</code>: em 01/12/2026, mais de 10.000 decisões do índice tinham data de julgamento 01/01/1970. Ficam fora de toda janela a decisão sem data de julgamento e a datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem aviso, porque a contagem no teto não permite conferir a soma das janelas. A decisão que reaparece em outra janela sai uma vez só. Se uma requisição falha depois da divisão, levanta <code>ColetaParcialError</code>: <code>.resultado</code> traz o DataFrame do que foi baixado (também em <code>cjsg_download</code>), e a mensagem diz o intervalo que falta. Com <code>False</code>, <code>None</code> baixa as 400 primeiras páginas e emite <code>UserWarning</code> quando a contagem chega ao teto. Sem efeito com <code>paginas</code> explícito.</td>
+<td><code>True</code></td>
+</tr>
+<tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
 <td>Filtros aceitos pelo schema <code>InputCJSGTJPA</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos.</td>
@@ -345,6 +353,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td></td>
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando uma página pedida passa da 400, a última do teto de 10.000 resultados do portal.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando a resposta não traz a contagem ou a lista de decisões, ou quando o portal sinaliza um teto diferente de 10.000 resultados. Subclasse de <code>ValueError</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Quando uma requisição falha depois de outra página baixada, ou depois da divisão por data de <code>auto_chunk</code>; <code>.resultado</code> traz o que foi baixado.</td>
 </tr>
 </tbody>
 </table>
@@ -395,8 +418,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    sort_order<span class="op">=</span><span class="st">'desc'</span>,</span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    query_type<span class="op">=</span><span class="st">'free'</span>,</span>
 <span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    buscar_em<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    auto_chunk<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).</p>
 <p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjpa.client.TJPAScraper.html#juscraper.courts.tjpa.client.TJPAScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
