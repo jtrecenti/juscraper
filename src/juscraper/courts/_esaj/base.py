@@ -18,6 +18,8 @@ import functools
 import logging
 import shutil
 from collections.abc import Callable, Mapping
+from contextvars import ContextVar
+from datetime import date
 from typing import Any, ClassVar, Literal, overload
 
 import numpy as np
@@ -28,16 +30,19 @@ from pydantic import BaseModel, ValidationError
 from ...core.avisos import avisar
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
+from ...core.parse_utils import ler_data_br
 from ...utils.params import (
     apply_input_pipeline_search,
     converter_intervalo_usuario,
     fill_open_ended_dates,
     iter_date_windows,
+    ler_data_usuario,
     normalize_datas,
     normalize_pesquisa,
     pop_datas_canonicas,
     raise_on_extra_kwargs,
     run_chunked_search,
+    to_br_date,
     validate_intervalo_datas,
 )
 from .download import _CHROME_HEADERS, _ESAJ_HEADERS, download_cjsg_pages, fetch_cjsg_first_page
@@ -55,6 +60,38 @@ logger = logging.getLogger("juscraper._esaj.base")
 # regra trava ``auto_chunk=False`` e ``data_publicacao_*`` (probe TJAC 2026-10:
 # publicacao 01/01/2013-01/01/2014 tambem da 404).
 ESAJ_JANELA_ANOS = 1
+
+
+# Ligado enquanto :func:`run_auto_chunk` baixa uma de suas janelas: a data de
+# cada linha é conferida contra o intervalo de quem chamou, uma vez, e não
+# contra a janela interna, cujos limites o usuário não pediu.
+_DENTRO_DA_DIVISAO: ContextVar[bool] = ContextVar("_DENTRO_DA_DIVISAO", default=False)
+
+
+def _avisar_datas_fora_do_intervalo(
+    df: pd.DataFrame, coluna: str, inicio: date | None, fim: date | None, tribunal: str,
+) -> None:
+    """Avisa quantas linhas têm ``coluna`` fora do intervalo pedido, sem mexer nelas.
+
+    O filtro de data é aplicado pelo portal, e no TJSP parte dos acórdãos casa
+    com ele no dia seguinte ao da ``data_julgamento`` mostrada (medido em
+    30/11/2026; ver "Portal behaviors that look like bugs" em
+    ``docs/api-conventions.qmd``).
+    """
+    if (inicio is None and fim is None) or coluna not in df.columns:
+        return
+    datas = [data for data in map(ler_data_br, df[coluna]) if data is not None]
+    antes = sum(data < inicio for data in datas) if inicio else 0
+    depois = sum(data > fim for data in datas) if fim else 0
+    if not antes + depois:
+        return
+    pedido = " a ".join(to_br_date(d.isoformat() if d else None) or "…" for d in (inicio, fim))
+    avisar(
+        f"{tribunal}: {antes + depois} de {len(df)} linhas têm {coluna} fora do intervalo pedido ({pedido}): "
+        f"{antes} antes do início e {depois} depois do fim. O filtro de data é aplicado pelo portal, que casa "
+        f"parte das decisões com um dia diferente do mostrado em {coluna}; as linhas vêm como ele as devolve. "
+        f"Para recortar pela data mostrada, peça um dia a mais no fim e filtre {coluna} localmente."
+    )
 
 
 def _normalize_auto_chunk_dates(
@@ -208,15 +245,19 @@ def run_auto_chunk(
         raise
 
     def _fetch(win_i: str | None, win_f: str | None) -> pd.DataFrame:
-        return method(
-            pesquisa=pesquisa,
-            paginas=None,
-            data_julgamento_inicio=win_i,
-            data_julgamento_fim=win_f,
-            auto_chunk=False,
-            **extras,
-            **kwargs,
-        )
+        dentro = _DENTRO_DA_DIVISAO.set(True)
+        try:
+            return method(
+                pesquisa=pesquisa,
+                paginas=None,
+                data_julgamento_inicio=win_i,
+                data_julgamento_fim=win_f,
+                auto_chunk=False,
+                **extras,
+                **kwargs,
+            )
+        finally:
+            _DENTRO_DA_DIVISAO.reset(dentro)
 
     return run_chunked_search(
         _fetch,
@@ -321,6 +362,7 @@ class EsajSearchScraper(HTTPScraper):
         pesquisa: str,
         paginas: int | np.integer | list | range | None,
         kwargs: dict,
+        coluna_data: str | None = None,
     ) -> pd.DataFrame | int:
         """Template Method que orquestra um endpoint de busca eSAJ (refs #205).
 
@@ -346,6 +388,10 @@ class EsajSearchScraper(HTTPScraper):
             paginas: Paginas 1-based; ``None`` busca todas.
             kwargs: Filtros do endpoint, ainda nao validados; com
                 ``count_only=True``, so conta os resultados.
+            coluna_data: Coluna de data filtrada por ``<coluna_data>_inicio``
+                e ``_fim``. A linha que o portal devolve com ela fora do
+                intervalo pedido entra num ``UserWarning``, uma vez por busca
+                (:func:`_avisar_datas_fora_do_intervalo`). ``None`` não confere.
 
         Returns:
             ``pd.DataFrame`` com os resultados parseados, ou ``int`` quando
@@ -357,6 +403,12 @@ class EsajSearchScraper(HTTPScraper):
             count_probe: Callable[..., int] = getattr(self, f"_{endpoint}_count_only")
             return count_probe(pesquisa=pesquisa, paginas=paginas, **kwargs)
 
+        # Lido antes de ``run_auto_chunk``, que tira as datas de ``kwargs``.
+        intervalo = (
+            (ler_data_usuario(kwargs.get(f"{coluna_data}_inicio")), ler_data_usuario(kwargs.get(f"{coluna_data}_fim")))
+            if coluna_data and not _DENTRO_DA_DIVISAO.get()
+            else None
+        )
         chunked = run_auto_chunk(
             method=getattr(self, endpoint),
             method_label=f"{type(self).__name__}.{endpoint}()",
@@ -368,15 +420,18 @@ class EsajSearchScraper(HTTPScraper):
             validate_pesquisa=functools.partial(self._validate_pesquisa, endpoint=endpoint),
         )
         if chunked is not None:
-            return chunked
-
-        download = getattr(self, f"{endpoint}_download")
-        parse: Callable[..., pd.DataFrame] = getattr(self, f"{endpoint}_parse")
-        path = download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-        try:
-            return parse(path)
-        finally:
-            shutil.rmtree(path, ignore_errors=True)
+            resultado = chunked
+        else:
+            download = getattr(self, f"{endpoint}_download")
+            parse: Callable[..., pd.DataFrame] = getattr(self, f"{endpoint}_parse")
+            path = download(pesquisa=pesquisa, paginas=paginas, **kwargs)
+            try:
+                resultado = parse(path)
+            finally:
+                shutil.rmtree(path, ignore_errors=True)
+        if coluna_data and intervalo:
+            _avisar_datas_fora_do_intervalo(resultado, coluna_data, *intervalo, self.tribunal_name)
+        return resultado
 
     def _validate_pesquisa(self, pesquisa: str | None, *, endpoint: Literal["cjsg", "cjpg"]) -> None:
         """Hook para rejeitar o termo de busca antes de qualquer requisicao.
@@ -451,8 +506,11 @@ class EsajSearchScraper(HTTPScraper):
         ``data_julgamento`` mostrada (em 30/11/2026, a janela de 01/06/2021
         trouxe 8 de 41 acórdãos com data 31/05/2021, que não saíram na janela
         de 31/05/2021). A janela pode trazer linhas da véspera do início e
-        deixar de fora as do último dia; para recortar pela data mostrada,
-        peça um dia a mais no fim e filtre ``data_julgamento`` localmente.
+        deixar de fora as do último dia. As linhas vêm como o portal as
+        devolve, e um ``UserWarning`` diz quantas têm ``data_julgamento`` fora
+        do intervalo pedido (no intervalo inteiro, também quando
+        ``auto_chunk`` o divide). Para recortar pela data mostrada, peça um
+        dia a mais no fim e filtre ``data_julgamento`` localmente.
         Outros comportamentos do portal estão em "Portal behaviors that look
         like bugs", na página API Conventions da documentação.
 
@@ -554,6 +612,7 @@ class EsajSearchScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
+            coluna_data="data_julgamento",
         )
 
     def _cjsg_count_only(

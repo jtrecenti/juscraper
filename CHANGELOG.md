@@ -185,6 +185,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 #### eSAJ (TJAC, TJAL, TJAM, TJCE, TJMS e TJSP)
 
+- `cjsg`: um `UserWarning` diz quantas linhas vieram com `data_julgamento` fora do intervalo pedido em `data_julgamento_inicio`/`data_julgamento_fim`, sem mexer nelas. O filtro é aplicado pelo portal, e no TJSP parte dos acórdãos de 2019 e 2021 casa com ele no dia seguinte ao da data mostrada (em 30/11/2026, a janela de 01/06/2021 trouxe 8 de 41 acórdãos com data 31/05/2021). Com `auto_chunk`, a conferência é feita uma vez, contra o intervalo inteiro, e não contra cada janela interna. Detalhes em "Portal behaviors that look like bugs" das [convenções da API](https://jtrecenti.github.io/juscraper/api-conventions.html).
 - **BREAKING:** `cjsg` e `cjsg_parse`: o relator sai na coluna `relator`, o nome que os demais tribunais usam, e não mais em `relatora`. O portal rotula o campo como "Relator(a):", e o parser colava o "a" ao nome. No TJSP, as linhas com o rótulo "Relator:" já saíam em `relator`, e uma busca que trouxesse os dois rótulos dividia o relator entre duas colunas, cada uma vazia nas linhas da outra; agora fica tudo em `relator`. Sem ciclo de deprecação, como na padronização de colunas da 0.3.0 (#117): o DataFrame não tem como manter as duas colunas sem duplicar o dado. Para migrar, troque `df["relatora"]` por `df["relator"]`, ou renomeie DataFrames salvos com `df.rename(columns={"relatora": "relator"})` (#713, refs #12).
 
   | Nome antigo | Nome canônico |

@@ -948,8 +948,11 @@ Each entry gives the measurement date; the portals change without notice.
   days of the month tested in 2019 and 2021, and on none of the six tested in
   2023. A window can therefore bring rows dated the day before its start and
   miss rows dated its last day, while a collection of contiguous windows
-  still gets each acórdão once. To select by the date shown, request one more
-  day at the end and filter the `data_julgamento` column locally.
+  still gets each acórdão once. The rows come as the portal returns them, and
+  `cjsg` emits a `UserWarning` with the number of rows whose `data_julgamento`
+  falls outside the requested interval (checked against the whole interval,
+  also when `auto_chunk` splits it). To select by the date shown, request one
+  more day at the end and filter the `data_julgamento` column locally.
 - **`pesquisa` versus `ementa`.** `pesquisa` is the portal's free search and
   matches the term in the text of the decision, not only in the ementa. For
   a phrase that must appear in the ementa, pass it in `ementa=` (in the TJSP,
