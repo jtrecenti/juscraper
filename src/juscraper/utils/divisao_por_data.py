@@ -4,10 +4,9 @@ Para o portal que limita a quantidade de resultados: as janelas saem da
 contagem que ele informa. O portal que limita o tamanho do intervalo de datas
 (eSAJ, 1 ano) usa janelas fixas, em :func:`juscraper.utils.params.run_chunked_search`.
 
-O raspador que informa o total inteiro declara a busca uma vez
-(:class:`BuscaComTeto`, com :func:`leitores_json` no portal JSON) e
-chama :func:`baixar_com_teto`, que escolhe entre a divisão e o laço de páginas
-comum com os mesmos ganchos.
+O raspador declara a busca uma vez (:class:`BuscaComTeto`, com
+:func:`leitores_json` no portal JSON) e chama :func:`baixar_com_teto`, que
+escolhe entre a divisão e o laço de páginas comum com os mesmos ganchos.
 """
 from __future__ import annotations
 
@@ -26,8 +25,10 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
+    ContagemComTeto,
     Paginas,
     RespostaJson,
+    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
 )
@@ -73,7 +74,7 @@ class BuscaComTeto(Generic[_Pagina]):
         parse: Transforma páginas em DataFrame, para o resultado parcial.
         sleep_time: Segundos de espera entre requisições.
         contagem_para_no_teto: A contagem do portal para em ``teto``
-            (ComunicaCNJ), em vez de trazer o total inteiro. A janela com a
+            (ComunicaCNJ, Falcão e TJPA), em vez de trazer o total inteiro. A janela com a
             contagem no teto pode ter mais resultados e é dividida, e os avisos
             dizem "pelo menos". Sem o total real, não há a conferência de que
             as janelas somam no máximo o dobro da busca: ``data_do_item``
@@ -153,7 +154,7 @@ class BuscaComTeto(Generic[_Pagina]):
         itens = self.itens(pagina)
         return None if itens is None else (len(itens), [self.chave(item) for item in itens])
 
-    def contagem(self, pagina: _Pagina) -> Contagem:
+    def contagem(self, pagina: _Pagina) -> Contagem[int]:
         """Os totais da busca, lidos na primeira página do laço comum e conferidos com os itens dela."""
         return contagem_pelos_resultados(
             self.contar_resultados(pagina),
@@ -182,14 +183,16 @@ def baixar_com_teto(
 ) -> list[_Pagina]:
     """Baixa a busca dividindo-a por data (:func:`baixar_dividindo_por_data`) ou pelo laço de páginas comum.
 
-    Para o portal que informa o total inteiro (não serve a
-    ``busca.contagem_para_no_teto``). Com ``paginas=None`` e ``auto_chunk``,
-    a busca é dividida quando passa do teto. Senão, as ``paginas`` saem de
+    Com ``paginas=None`` e ``auto_chunk``, a busca é dividida quando passa do
+    teto. Senão, as ``paginas`` saem de
     :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`, com os ganchos
     da ``busca``: a contagem e a conferência pelos ``itens`` e ``chave``, o
     teto (a página pedida além dele levanta ``ValueError``; com
     ``paginas=None``, o download para nele com ``UserWarning``) e
-    ``busca.parse`` na coleta parcial.
+    ``busca.parse`` na coleta parcial. Com ``busca.contagem_para_no_teto``, a
+    contagem no teto não diz se a busca passa dele: com ``paginas=None``, o
+    aviso sai quando ela chega ao teto
+    (:func:`~juscraper.utils.pagination.avisar_contagem_no_teto`).
 
     Args:
         busca: A busca e o portal que a corta.
@@ -200,22 +203,25 @@ def baixar_com_teto(
 
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
-
-    Raises:
-        TypeError: Com ``busca.contagem_para_no_teto``.
     """
-    if busca.contagem_para_no_teto:
-        raise TypeError("baixar_com_teto: a busca cuja contagem para no teto tem laço próprio.")
     if paginas is None and auto_chunk:
         return baixar_dividindo_por_data(busca, inicio, fim)
+
+    def contagem(pagina: _Pagina) -> Contagem[int]:
+        lida = busca.contagem(pagina)
+        if busca.contagem_para_no_teto:
+            no_teto = ContagemComTeto(busca.tribunal, busca.teto, busca.rotulo)
+            avisar_contagem_no_teto(no_teto, paginas, lida.n_resultados, lida.n_pags)
+        return lida
+
     return baixar_paginas_pedidas(
         paginas,
         lambda pagina: busca.buscar(inicio, fim, pagina),
-        busca.contagem,
+        contagem,
         tribunal=busca.tribunal,
         ler_parcial=busca.parse,
         sleep_time=busca.sleep_time,
-        teto=busca.teto // busca.por_pagina,
+        teto=busca.paginas_ao_alcance(busca.teto),
         itens_da_pagina=busca.itens_da_pagina,
         itens=busca.nome_dos_itens,
     )

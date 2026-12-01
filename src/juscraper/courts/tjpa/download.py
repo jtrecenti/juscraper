@@ -1,18 +1,29 @@
 """Downloads raw results from the TJPA jurisprudence search."""
 import json
+from datetime import date
 from typing import Any
 
 import requests
 
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import Paginas, RespostaJson, paginas_declaradas_json
 
 from .parse import cjsg_parse_manager
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
 RESULTS_PER_PAGE = 25
+#: Quantos resultados o BFF entrega de uma busca. Acima disso, ``totalElements``
+#: para nesse número e a resposta traz ``excedeuLimiteTecnico: true`` e
+#: ``limiteMaximo`` (01/12/2026).
+MAX_RESULTS = 10_000
+#: Início das janelas de data de julgamento quando a busca não tem data inicial.
+#: O índice tem decisões com o ano errado, como 0015 e 1015 (01/12/2026): o
+#: piso no ano 1 as alcança, ao custo de poucas janelas vazias.
+PISO_DATA_JULGAMENTO = date(1, 1, 1)
 #: ``buscar_em`` -> valor de ``queryScope`` no front do portal.
 QUERY_SCOPE = {"ementa": "ementa", "inteiro_teor": "inteiroTeor"}
 
@@ -101,12 +112,43 @@ def post_cjsg(request_fn: RequestFn, payload: dict) -> requests.Response:
     return request_fn("POST", BASE_URL, data=body, headers=CJSG_HEADERS, perfil="cjsg")
 
 
+def _conferir_teto(dados: dict, pagina: int) -> dict:
+    """Devolve ``dados``; levanta se o BFF sinaliza um teto diferente de :data:`MAX_RESULTS`.
+
+    A divisão por data conta com o teto de 10.000: com outro, a contagem
+    cortada passaria por total real, e a busca viria truncada sem aviso.
+
+    Raises:
+        PaginaInesperadaError: Quando ``excedeuLimiteTecnico`` vem verdadeiro
+            com ``limiteMaximo`` diferente de :data:`MAX_RESULTS`.
+    """
+    corpo = dados.get("data")
+    if isinstance(corpo, dict) and corpo.get("excedeuLimiteTecnico") and corpo.get("limiteMaximo") != MAX_RESULTS:
+        raise PaginaInesperadaError(
+            f"TJPA: o portal sinaliza um teto de {corpo.get('limiteMaximo')!r} resultados por busca, e o juscraper "
+            f"conta com {MAX_RESULTS}; a busca não pode ser dividida nem baixada sem truncar.",
+            tribunal="TJPA",
+            etapa="contagem",
+            pagina=pagina,
+        )
+    return dados
+
+
+def _data_julgamento(item: dict) -> date | None:
+    """O ``datajulgamento`` (ISO) de uma decisão; ``None`` sem ele ou em outro formato."""
+    try:
+        return date.fromisoformat(item.get("datajulgamento") or "")
+    except ValueError:
+        return None
+
+
 def cjsg_download_manager(
     pesquisa: str,
     paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    auto_chunk: bool = True,
     **kwargs: Any,
 ) -> list:
     """Downloads raw results from the TJPA jurisprudence search (multiple pages).
@@ -122,37 +164,49 @@ def cjsg_download_manager(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPAScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        auto_chunk: Com ``paginas=None``, divide por data de julgamento a
+            busca cuja contagem chega a ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         **kwargs: Additional parameters forwarded to ``build_cjsg_payload``.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página pedida não traz
-            ``data.totalElements``, ou quando uma página dentro do total vem
-            sem a lista ``data.content``, sem decisão ou com as decisões de outra.
+        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
+            janela de data) não traz ``data.totalElements``, quando o portal
+            sinaliza um teto diferente de ``MAX_RESULTS``, ou quando uma página
+            dentro do total vem sem a lista ``data.content``, sem decisão ou
+            com as decisões de outra.
     """
-    def _get_page(pagina_1based: int) -> dict:
-        payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **kwargs)
+    por_pagina = kwargs.get("size", RESULTS_PER_PAGE)
+
+    def _get_page(pagina_1based: int, inicio: str | None, fim: str | None) -> dict:
+        filtros = {**kwargs, "data_julgamento_inicio": inicio, "data_julgamento_fim": fim}
+        payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **filtros)
         resp = post_cjsg(request_fn, payload)
         resp.encoding = "utf-8"
-        return exigir_json(resp, dict)
+        return _conferir_teto(exigir_json(resp, dict), pagina_1based)
 
-    def _contagem(first: dict) -> Contagem:
-        # ``totalElements`` já vem cortado no limite técnico de 10.000 do BFF.
-        return _RESPOSTA.contagem(
-            first,
-            resultados_por_pagina=kwargs.get("size", RESULTS_PER_PAGE),
-            totais_links=paginas_declaradas_json(first, "data", "totalPages"),
-            tribunal="TJPA",
-        )
-
+    # Acima do teto, ``totalElements`` para em ``MAX_RESULTS``: a contagem não diz o total real.
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(_RESPOSTA),
+        tribunal="TJPA",
+        rotulo="data_julgamento",
+        teto=MAX_RESULTS,
+        por_pagina=por_pagina,
+        piso=PISO_DATA_JULGAMENTO,
+        buscar=lambda inicio, fim, pagina: _get_page(pagina, inicio, fim),
+        parse=cjsg_parse_manager,
+        sleep_time=sleep_time,
+        contagem_para_no_teto=True,
+        data_do_item=_data_julgamento,
+        nome_dos_itens="decisões",
+        paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "totalPages"),
+    )
     # O BFF responde a uma página além do total com a última, sem erro; por
     # isso o total corta as páginas pedidas antes da requisição.
-    return baixar_paginas_pedidas(
+    return baixar_com_teto(
+        busca,
         paginas,
-        _get_page,
-        _contagem,
-        tribunal="TJPA",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="decisões",
+        kwargs.get("data_julgamento_inicio"),
+        kwargs.get("data_julgamento_fim"),
+        auto_chunk=auto_chunk,
     )
