@@ -27,6 +27,19 @@ FIELD_MAP = {
 }
 
 
+# A lista de resultados é a tabela ``<form>:resultadoDataTable``, na página 1
+# e em cada resposta AJAX da paginação.
+_TABELA_DA_LISTA = re.compile(r'id="[\w-]+:resultadoDataTable"')
+
+
+def is_results_page(html: str) -> bool:
+    """Diz se a resposta traz a lista de resultados (a tabela ``<form>:resultadoDataTable``).
+
+    Vale para a página de resultados e para a resposta AJAX de cada página.
+    """
+    return _TABELA_DA_LISTA.search(html) is not None
+
+
 def mensagens_de_validacao(html: str | Tag) -> str | None:
     """As mensagens de validação do JSF que o formulário traz de volta; ``None`` sem elas.
 
@@ -39,6 +52,22 @@ def mensagens_de_validacao(html: str | Tag) -> str | None:
     rotulos = soup.select("span.rich-messages-label")
     textos = [rotulo.get_text(" ", strip=True) for rotulo in rotulos]
     return " ".join(texto for texto in textos if texto) or None
+
+
+def recusa_da_busca(html: str, soup: Tag | None = None) -> str | None:
+    """A mensagem de validação da página de recusa; ``None`` na lista de resultados ou sem a mensagem.
+
+    O formulário de volta com a mensagem (:func:`mensagens_de_validacao`) é a
+    recusa, que o download e o parse levantam como ``BuscaRecusadaError``. Na
+    lista, uma mensagem do JSF ao lado das decisões não é recusa.
+
+    Args:
+        html: A página.
+        soup: A página já parseada, para não parsear de novo.
+    """
+    if is_results_page(html):
+        return None
+    return mensagens_de_validacao(html if soup is None else soup)
 
 
 def _extract_inteiro_teor_urls(soup: BeautifulSoup) -> dict[int, str]:
@@ -111,19 +140,12 @@ _COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
 }
 
 
-# O cabeçalho de cada decisão ("Documento 1"), na página de resultados e no XML da paginação.
-_CABECALHO_DO_DOCUMENTO = re.compile(r"Documento\s+\d+", re.IGNORECASE)
-
-
 def _linhas_da_pagina(html: str) -> list[dict]:
     """As decisões de uma página de resultados (HTML ou XML da paginação)."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
         soup = BeautifulSoup(html, "html.parser")
-    # O formulário de volta com a mensagem de validação, que o download
-    # também levanta, não é página sem resultado. Na página com decisões, a
-    # mensagem não é recusa: o download só a lê fora da página de resultados.
-    if not _CABECALHO_DO_DOCUMENTO.search(html) and (mensagem := mensagens_de_validacao(soup)):
+    if mensagem := recusa_da_busca(html, soup):
         raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg")
 
     inteiro_teor_urls = _extract_inteiro_teor_urls(soup)

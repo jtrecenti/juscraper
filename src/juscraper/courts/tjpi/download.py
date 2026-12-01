@@ -92,12 +92,13 @@ _ITEM_ID = re.compile(r'href="/jurisprudences/(\d+)/public"')
 def _jurisprudencias(html: str) -> tuple[int, list[str]] | None:
     """Jurisprudências da página e os ids delas; ``None`` quando ela não traz a contagem nem o aviso de busca vazia.
 
-    As regex da contagem e o marcador do aviso rodam no HTML bruto, como no
-    ``fallback_html`` de :func:`_contagem`, sem parsear a página de novo.
+    As regex da contagem rodam no HTML bruto, como no ``fallback_html`` de
+    :func:`_contagem`, sem parsear a página de novo. Só a página sem a
+    contagem é parseada, para procurar o aviso de busca vazia no contêiner dele.
     """
     if any(regex.search(html) for regex in _COUNT_PATTERNS):
         n_itens = html.count(_ITEM)
-    elif any(marcador in html for marcador in _AVISO_VAZIO.marcadores):
+    elif _AVISO_VAZIO.presente(html):
         n_itens = 0
     else:
         return None
