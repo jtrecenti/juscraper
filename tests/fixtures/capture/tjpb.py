@@ -14,6 +14,7 @@ import logging
 import requests
 
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload, fetch_csrf_token
+from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 
 from ._util import dump, samples_dir_for
 
@@ -39,7 +40,8 @@ def _minify(raw: bytes) -> bytes:
 
 def _capture(session: requests.Session, dest, xsrf_token: str, pesquisa: str,
              page: int, filename: str, *, dt_inicio: str = "", dt_fim: str = "") -> None:
-    payload = build_cjsg_payload(pesquisa=pesquisa, page=page, dt_inicio=dt_inicio, dt_fim=dt_fim)
+    inp = InputCJSGTJPB(pesquisa=pesquisa, data_julgamento_inicio=dt_inicio, data_julgamento_fim=dt_fim)
+    payload = build_cjsg_payload(inp, page=page)
     response = session.post(
         SEARCH_URL,
         json=payload,

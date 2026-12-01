@@ -96,7 +96,9 @@ class TJAPScraper(HTTPScraper):
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros de validação do schema, como
-                ``votacao`` fora das opções.
+                ``votacao`` fora das opções, ou a busca sem ``pesquisa`` nem
+                outro critério, que o portal recusa com "Parametros
+                insuficientes para a consulta.".
             TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
                 falhou" — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile,
                 validado server-side, que o raspador HTTP não consegue produzir
@@ -181,22 +183,7 @@ class TJAPScraper(HTTPScraper):
             votacao=votacao,
             origem=origem,
         )
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            orgao=inp.orgao,
-            numero_cnj=inp.numero_processo,
-            numero_acordao=inp.numero_acordao,
-            numero_ano=inp.numero_ano,
-            palavras_exatas=inp.palavras_exatas,
-            relator=inp.relator,
-            secretaria=inp.secretaria,
-            classe=inp.classe,
-            votacao=inp.votacao,
-            origem=inp.origem,
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
@@ -206,5 +193,11 @@ class TJAPScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão.
+
+        Raises:
+            TJAPSecurityCheckError: Uma resposta é o envelope da verificação
+                de segurança, como em :meth:`cjsg`.
+            TJAPApiError: Uma resposta é outro envelope de erro do Tucujuris,
+                como "Parametros insuficientes para a consulta.".
         """
         return cjsg_parse_manager(resultados_brutos)

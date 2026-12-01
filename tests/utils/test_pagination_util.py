@@ -709,3 +709,21 @@ def test_extract_count_with_cascade_so_regex_no_html_bruto_nao_parseia(mocker):
     assert extract_count_with_cascade(html, regex_patterns=regex, fallback_html=True) == 1234
     assert extract_count_with_cascade(html, regex_patterns=regex) is None  # sem fallback_html, nada a ler
     parse.assert_not_called()
+
+
+def test_aviso_vazio_presente_so_nos_seletores():
+    """``presente`` acha o marcador só nos elementos dos seletores, com HTML ou ``Tag``."""
+    aviso = AvisoVazio(("div.tabela td.aviso",), ("Nenhum documento encontrado",))
+    html = """
+    <div class="tabela"><table>
+      <tr id="vazia"><td>A</td><td class="aviso">Nenhum documento encontrado</td></tr>
+      <tr id="cheia"><td>B</td><td class="aviso"><a>3 documentos encontrados</a></td></tr>
+    </table></div>
+    <p>nenhum documento encontrado nos autos</p>
+    """
+    vazia, cheia = BeautifulSoup(html, "html.parser").select("tr")
+
+    assert aviso.presente(html) is True
+    assert aviso.presente(vazia) is True
+    assert aviso.presente(cheia) is False
+    assert aviso.presente("<p>nenhum documento encontrado nos autos</p>") is False

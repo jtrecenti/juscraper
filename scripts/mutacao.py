@@ -116,6 +116,43 @@ AREAS: dict[str, dict[str, list[str]]] = {
         "fora": [
             # Lê o fonte do pacote.
             "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+            # Lista os métodos das classes, e o mutmut põe nelas os métodos-mutante.
+            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+        ],
+    },
+    "trf": {
+        # TRF1, TRF5 e o cpopg do TJPE herdam do `_trf` (PJe JSF); TRF3 (API JSON e cjsg) e TRF6 (eproc) são próprios.
+        "mutar": [
+            "src/juscraper/courts/_trf/*",
+            "src/juscraper/courts/trf1/*",
+            "src/juscraper/courts/trf3/*",
+            "src/juscraper/courts/trf5/*",
+            "src/juscraper/courts/trf6/*",
+        ],
+        "testes": [
+            "tests/_trf",
+            "tests/trf1",
+            "tests/trf3",
+            "tests/trf5",
+            "tests/trf6",
+            "tests/tjpe/test_cpopg_contract.py",
+            "tests/schemas",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            # Dos arquivos de vários tribunais, só os testes com casos do TRF.
+            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
+            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
+            "tests/test_deprecacao.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
+        ],
+        "fora": [
+            # Leem o fonte ou listam as funções do pacote.
+            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
+            "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
         ],
     },
 }

@@ -185,17 +185,7 @@ class TJRRScraper(HTTPScraper):
             especie=especie,
         )
         self._descartar_sessao_jsf()
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            relator=inp.relator,
-            data_inicio=inp.data_julgamento_inicio or "",
-            data_fim=inp.data_julgamento_fim or "",
-            orgao_julgador=inp.orgao_julgador,
-            especie=inp.especie,
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def _descartar_sessao_jsf(self) -> None:
         """Descarta o ``JSESSIONID`` para que a busca comece numa sessão JSF nova.

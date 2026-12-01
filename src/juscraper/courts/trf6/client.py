@@ -31,8 +31,9 @@ from ...core.failures import (
 )
 from ...core.http import timeout_em_tupla, timeout_valido
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination import exigir_pagina
 from ...utils.params import raise_on_extra_kwargs
-from .download import HEADERS, fetch_detail
+from .download import DETALHE, HEADERS, fetch_detail
 from .parse import COLUNAS_DETALHE, parse_detail
 from .schemas import InputCpopgTRF6
 
@@ -46,6 +47,17 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     um lote sem nenhuma linha lida sairia sem as colunas do detalhe.
     """
     return pd.DataFrame([{**dict.fromkeys(COLUNAS_DETALHE), **row} for row in rows])
+
+
+def _detalhe_conferido(html: str) -> dict[str, Any]:
+    """:func:`parse_detail` do HTML conferido como :data:`~juscraper.courts.trf6.download.DETALHE`.
+
+    O formulário, o captcha recusado e o desafio do F5 no lugar do detalhe,
+    que o download não devolve, levantam
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError` em vez de virar
+    processo sem dados.
+    """
+    return parse_detail(exigir_pagina(html, DETALHE))
 
 
 class _Consulta(NamedTuple):
@@ -218,9 +230,10 @@ class TRF6Scraper(BaseScraper):
 
         A entrada ``None`` vira linha com ``id_cnj`` e ``None`` nas demais
         colunas, para separar "consultado, mas ausente" de "nunca consultado".
-        Um HTML que o parser recusa vira linha só com ``id_cnj`` preenchido,
-        com ``UserWarning``, e o lote continua. As colunas do detalhe existem
-        mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
+        Um HTML que o parser recusa, ou que não é o detalhe do processo (o
+        formulário, o captcha recusado, o desafio do F5), vira linha só com
+        ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua. As
+        colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
         ``None`` vindo de :meth:`cpopg_download` pode ser processo ausente ou
         consulta que falhou, e só :meth:`cpopg` sabe qual.
 
@@ -242,7 +255,9 @@ class TRF6Scraper(BaseScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        rows = linhas_de_processos(id_cnj_list, htmls, [None] * len(htmls), parse=parse_detail, logger=logger)
+        rows = linhas_de_processos(
+            id_cnj_list, htmls, [None] * len(htmls), parse=_detalhe_conferido, logger=logger
+        )
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
         _avisar_sem_polos(rows, "cpopg_parse")
         return _detalhe_em_dataframe(rows)

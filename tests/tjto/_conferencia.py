@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from juscraper.courts.tjto.download import cjsg_download_manager
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjto.schemas import InputCJSGTJTO
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
 
 
 def _baixar(*respostas, paginas):
     return cjsg_download_manager(
-        "alimentos avoengos", selecao_de_paginas(paginas), request_fn=responder(*respostas), sleep_time=0
+        InputCJSGTJTO(pesquisa="alimentos avoengos", paginas=paginas),
+        instancia="2",
+        request_fn=responder(*respostas),
+        sleep_time=0,
     )
 
 

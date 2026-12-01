@@ -37,13 +37,15 @@ import juscraper as jus
 # (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
 # navegador, e os matchers de payload dos contratos dependem disso.
 from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
-from juscraper.courts._esaj.processo import paginas_movimentacoes
+from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_pasta
+from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes
 from juscraper.courts.tjsp.cpopg_parse import _split_party_cell
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
 from ._util import (
     build_session,
     capture_acordao_samples,
+    capture_cjpg_sem_campo,
     capture_cjsg_samples,
     dump,
     fetch_cjpg_page1,
@@ -55,6 +57,8 @@ from ._util import (
 logger = logging.getLogger(__name__)
 
 ESAJ_BASE = "https://esaj.tjsp.jus.br/"
+# Mensagem de ``verificarAcessoMovimentacao.do`` quando a sessão não listou as movimentações.
+OPERACAO_RECUSADA = "Não foi possível executar esta operação".encode()
 
 # CNJ used by the existing integration tests (tests/tjsp/test_cpopg.py).
 # If it disappears from the TJSP index, pass --cnj to override.
@@ -228,6 +232,11 @@ def capture_cjpg() -> None:
     except Exception as exc:
         logger.warning("[tjsp] cjpg no_results FAILED: %s", exc)
 
+    try:
+        capture_cjpg_sem_campo("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE)
+    except Exception as exc:
+        logger.warning("[tjsp] cjpg sem_campo FAILED: %s", exc)
+
 
 # ---------- cpopg html ---------------------------------------------------
 
@@ -258,15 +267,24 @@ def capture_cpopg_html(cnj: str) -> None:
     dump(dest / "search.html", r_search.content)
     logger.info("[tjsp] cpopg html search for %s → saved", cnj)
 
-    # Número sem processo: "Não existem informações disponíveis" (#460).
+    # Número sem processo: "Não existem informações disponíveis" (#460). Numa
+    # sessão nova: na mesma, logo depois da busca acima, o eSAJ responde
+    # "Foram identificadas multiplas consultas simultâneas" (30/11/2026).
     params_inexistente = {
         **params,
         "numeroDigitoAnoUnificado": "0000001-12.2024",
         "foroNumeroUnificado": "0100",
         "dadosConsulta.valorConsultaNuUnificado": CPOPG_CNJ_INEXISTENTE,
     }
-    r_inexistente = session.get(f"{ESAJ_BASE}cpopg/search.do", params=params_inexistente, timeout=60)
+    r_inexistente = build_session(headers=TJSP_CHROME_HEADERS).get(
+        f"{ESAJ_BASE}cpopg/search.do", params=params_inexistente, timeout=60
+    )
     r_inexistente.raise_for_status()
+    if not busca_sem_informacoes(BeautifulSoup(r_inexistente.content, "html.parser")):
+        raise RuntimeError(
+            f"[tjsp] {CPOPG_CNJ_INEXISTENTE}: esperava 'Não existem informações disponíveis'; "
+            "search_sem_informacoes.html não foi regravado"
+        )
     dump(dest / "search_sem_informacoes.html", r_inexistente.content)
     logger.info("[tjsp] cpopg html search for %s → saved", CPOPG_CNJ_INEXISTENTE)
 
@@ -474,6 +492,19 @@ def capture_acordao() -> None:
     listou; sem as movimentações carregadas ele devolve uma página HTML.
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
+    capture_verificar_acesso_nao_listado()
+    capture_getarquivo_sem_caschecked()
+
+
+def capture_verificar_acesso_nao_listado() -> None:
+    """Grava a recusa de ``verificarAcessoMovimentacao.do`` sem as movimentações carregadas.
+
+    Se o eSAJ devolver a URL da pasta digital, avisa e o sample gravado fica
+    como está.
+
+    Raises:
+        RuntimeError: Nem a recusa nem a URL da pasta; nada é gravado.
+    """
     cnj = "1502870-48.2020.8.26.0161"
     session = build_session(headers=TJSP_CHROME_HEADERS)
     session.get(f"{ESAJ_BASE}cposg/search.do", params={
@@ -485,9 +516,19 @@ def capture_acordao() -> None:
     r = session.get(f"{ESAJ_BASE}cposg/verificarAcessoMovimentacao.do", params={
         "cdDocumento": "16", "origemRecurso": "M", "cdProcesso": "RI009HVDD0000", "conversationId": "",
     }, timeout=60)
+    if r.text.strip().startswith(f"{ESAJ_BASE}pastadigital/"):
+        logger.warning(
+            "[tjsp] verificarAcesso liberou o documento sem as movimentações carregadas; "
+            "verificar_acesso_nao_listado.html fica como está"
+        )
+        return
+    if OPERACAO_RECUSADA not in r.content:
+        raise RuntimeError(
+            f"[tjsp] esperava a recusa de verificarAcessoMovimentacao.do, veio HTTP {r.status_code} sem ela; "
+            "nada foi gravado"
+        )
     dump(samples_dir_for("tjsp", "acordao") / "verificar_acesso_nao_listado.html", r.content)
     logger.info("[tjsp] acordao: verificarAcesso sem movimentações carregadas → saved")
-    capture_getarquivo_sem_caschecked()
 
 
 def capture_getarquivo_sem_caschecked() -> None:
@@ -495,12 +536,27 @@ def capture_getarquivo_sem_caschecked() -> None:
 
     With ``casChecked=true`` the same route serves the PDF (``baixar_acordao``);
     without it, a page that loads ``sajcas/verificarLogin.js`` and redirects in
-    JavaScript. The code is the first row of ``cjsg/single_page.html``.
+    JavaScript. The code is the first row of ``cjsg/single_page.html``. Se
+    vier o PDF, avisa e o sample gravado fica como está.
+
+    Raises:
+        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
     """
     session = build_session(headers=TJSP_CHROME_HEADERS)
     r = session.get(
         f"{ESAJ_BASE}cjsg/getArquivo.do", params={"cdAcordao": "20401626", "cdForo": "0"}, timeout=60
     )
+    if r.content.startswith(b"%PDF"):
+        logger.warning(
+            "[tjsp] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está"
+        )
+        return
+    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
+    if b"casChecked=true" not in r.content:
+        raise RuntimeError(
+            f"[tjsp] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
+            "sem ela; nada foi gravado"
+        )
     dump(samples_dir_for("tjsp", "acordao") / "getarquivo_sem_caschecked.html", r.content)
     logger.info("[tjsp] acordao: getArquivo.do sem casChecked → saved")
 
@@ -523,6 +579,26 @@ def _redirecionamento(session: requests.Session, url: str, params: dict) -> str:
     return resposta.headers["Location"]
 
 
+def gravar_acesso_nao_validado(resposta: requests.Response) -> None:
+    """Grava ``documentos/acesso_nao_validado.html`` se ``resposta`` for a recusa da pasta, como no raspador.
+
+    Se vier a pasta (com ``parametros``), avisa e o sample gravado fica como
+    está.
+
+    Raises:
+        RuntimeError: Nem a recusa nem a pasta; nada é gravado.
+    """
+    if parse_parametros_pasta(resposta.text) is not None:
+        logger.warning("[tjsp] a pasta abriu sem listar o documento; acesso_nao_validado.html fica como está")
+        return
+    if _ACESSO_NAO_VALIDADO.encode() not in resposta.content:
+        raise RuntimeError(
+            f"[tjsp] esperava a recusa da pasta ({_ACESSO_NAO_VALIDADO!r}), veio HTTP {resposta.status_code} "
+            "sem ela; nada foi gravado"
+        )
+    dump(samples_dir_for("tjsp", "documentos") / "acesso_nao_validado.html", resposta.content)
+
+
 def capture_documentos() -> None:
     """Capture the pasta digital pages behind the public documents.
 
@@ -543,7 +619,7 @@ def capture_documentos() -> None:
     resposta = session.get(
         abrir, params={"processo.codigo": DOCUMENTOS_CD_PROCESSO, "cdDocumento": DOCUMENTOS_PUBLICOS[0]}, timeout=60,
     )
-    dump(dest / "acesso_nao_validado.html", resposta.content)
+    gravar_acesso_nao_validado(resposta)
     time.sleep(1.5)
 
     session = build_session(headers=TJSP_CHROME_HEADERS)

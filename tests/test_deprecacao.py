@@ -67,32 +67,32 @@ class TestResolveDeprecatedAlias:
             with pytest.raises(ValueError, match=r"relator.*magistrado"):
                 resolve_deprecated_alias(kwargs, "magistrado", "relator", "Beltrana")
 
-    def test_custom_sentinel_empty_string(self):
+    def test_custom_nao_setado_empty_string(self):
         """Para clients que usam ``str = ""`` como default (TJPB/TJRN/TJRO)."""
         kwargs = {"nr_processo": "0000000-00.2024.8.15.0001"}
         with warnings.catch_warnings(record=True):
             warnings.simplefilter("always")
             result = resolve_deprecated_alias(
-                kwargs, "nr_processo", "numero_processo", "", sentinel=""
+                kwargs, "nr_processo", "numero_processo", "", nao_setado=""
             )
         assert result == "0000000-00.2024.8.15.0001"
 
-    def test_custom_sentinel_collision(self):
+    def test_custom_nao_setado_collision(self):
         kwargs = {"nr_processo": "A"}
         with warnings.catch_warnings():
             warnings.simplefilter("always")
             with pytest.raises(ValueError, match=r"numero_processo.*nr_processo"):
                 resolve_deprecated_alias(
-                    kwargs, "nr_processo", "numero_processo", "B", sentinel=""
+                    kwargs, "nr_processo", "numero_processo", "B", nao_setado=""
                 )
 
-    def test_custom_sentinel_empty_current_not_collision(self):
-        """``current_value=""`` com sentinel=="" nao colide — trata como nao setado."""
+    def test_custom_nao_setado_empty_current_not_collision(self):
+        """``current_value=""`` com nao_setado=="" nao colide — trata como nao setado."""
         kwargs = {"nr_processo": "X"}
         with warnings.catch_warnings(record=True):
             warnings.simplefilter("always")
             result = resolve_deprecated_alias(
-                kwargs, "nr_processo", "numero_processo", "", sentinel=""
+                kwargs, "nr_processo", "numero_processo", "", nao_setado=""
             )
         assert result == "X"
 

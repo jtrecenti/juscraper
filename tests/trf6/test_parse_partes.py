@@ -1,14 +1,10 @@
-"""Polos do TRF6 ``cpopg`` pela posição na tabela de partes, qualquer que seja o rótulo."""
+"""Polos, MPF e perito do TRF6 ``cpopg`` na tabela de partes; os polos pela posição, qualquer que seja o rótulo."""
 from __future__ import annotations
 
 import pytest
 
 from juscraper.courts.trf6.parse import parse_detail
-from tests._helpers import load_sample_bytes
-
-
-def _detalhe(sample: str) -> str:
-    return load_sample_bytes("trf6", f"cpopg/{sample}").decode("latin-1")
+from tests.trf6._mock import detalhe, sem, sem_faixa_dupla
 
 
 @pytest.mark.parametrize(
@@ -21,7 +17,7 @@ def _detalhe(sample: str) -> str:
     ],
 )
 def test_polos_pela_posicao(sample, passivo):
-    record = parse_detail(_detalhe(sample))
+    record = parse_detail(detalhe(sample))
 
     assert [p["descricao"] for p in record["polo_ativo"]] == [
         "- SANDRA MARCIA TOSTES (017.**********) | ALESSANDRA APARECIDA ESTEVAO SOARES MG142599"
@@ -33,25 +29,49 @@ def test_polos_pela_posicao(sample, passivo):
     assert record["perito"]
 
 
-def _sem_faixa_dupla(rotulo: str) -> str:
-    """O sample real com a faixa dos polos trocada por uma de um só rótulo, como a do MPF."""
-    return _detalhe("detail_cumprimento_sentenca.html").replace(
-        '<th class="infraTh" width="50%">EXEQUENTE</th><th class="infraTh" width="50%">EXECUTADO</th>',
-        f'<th class="infraTh" colspan="2">{rotulo}</th>',
-    )
+@pytest.mark.parametrize(
+    ("sample", "rotulo", "polo_lido", "polo_vazio"),
+    [
+        ("detail_cumprimento_sentenca.html", "AUTOR", "polo_ativo", "polo_passivo"),
+        ("detail_normal.html", "RÉU", "polo_passivo", "polo_ativo"),
+    ],
+)
+def test_sem_faixa_dupla_vale_o_rotulo(sample: str, rotulo: str, polo_lido: str, polo_vazio: str) -> None:
+    """Sem a faixa de dois rótulos, a faixa ``AUTOR`` dá o polo ativo e a ``RÉU``, o passivo."""
+    record = parse_detail(sem_faixa_dupla(rotulo, sample))
 
-
-def test_sem_faixa_dupla_vale_o_rotulo_autor():
-    record = parse_detail(_sem_faixa_dupla("AUTOR"))
-    assert [p["descricao"].split(" (")[0] for p in record["polo_ativo"]] == ["- SANDRA MARCIA TOSTES"]
-    assert record["polo_passivo"] == []
+    assert [p["descricao"].split(" (")[0] for p in record[polo_lido]] == ["- SANDRA MARCIA TOSTES"]
+    assert record[polo_vazio] == []
 
 
 def test_faixa_dupla_de_mpf_e_perito_nao_e_a_dos_polos():
-    html = _detalhe("detail_normal.html").replace(
+    html = detalhe("detail_normal.html").replace(
         '<th class="infraTh" width="50%">AUTOR</th><th class="infraTh" width="50%">RÉU</th>',
         '<th class="infraTh" width="50%">MPF</th><th class="infraTh" width="50%">PERITO</th>',
     )
     record = parse_detail(html)
     assert record["polo_ativo"] == []
     assert record["polo_passivo"] == []
+
+
+def test_sem_mpf_nem_perito_saem_listas_vazias() -> None:
+    """Sem as faixas de MPF e de perito, as colunas saem ``[]``, e não ``None``."""
+    html = detalhe("detail_normal.html")
+    html = sem(r'<tr><th class="infraTh" colspan=2>MPF</th></tr>.*?</tr>', html)
+    html = sem(r'<tr><th class="infraTh" colspan=2>PERITO</th></tr>.*?</tr>', html)
+
+    record = parse_detail(html)
+
+    assert record["mpf"] == []
+    assert record["perito"] == []
+    assert record["polo_ativo"]
+
+
+def test_sem_tabela_de_partes_todos_os_polos_vazios() -> None:
+    tabela = r'<table class="infraTable " summary="Partes e Representantes">.*?</table>'
+    html = sem(tabela, detalhe("detail_normal.html"))
+
+    record = parse_detail(html)
+
+    assert [record[k] for k in ("polo_ativo", "polo_passivo", "mpf", "perito")] == [[], [], [], []]
+    assert record["processo"] == "1005229-55.2023.4.06.3801"

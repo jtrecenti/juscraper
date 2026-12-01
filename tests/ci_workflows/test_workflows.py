@@ -11,6 +11,8 @@ from packaging.markers import Marker
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
+from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
+
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # Workflows cujo resultado barra o PR; o de integração tolera falha de
@@ -307,6 +309,20 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
     instaladas = {canonicalize_name(dependencia.partition("==")[0])
                   for dependencia in hooks["pylint"]["additional_dependencies"]}
     assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
+    # As dependências do pylint (astroid, isort...) também: soltas, seguem a versão mais nova.
+    (pylint,) = pacotes_do_lock()["pylint"]
+    do_pylint = {dependencia["name"] for dependencia in pylint["dependencies"] if "marker" not in dependencia}
+    assert do_pylint <= instaladas
+
+
+def test_todo_subpacote_do_codigo_tem_init():
+    # Razão em CONTRIBUTING.md > Gate de tipos (supressão inútil do pylint).
+    sem_init = sorted({
+        arquivo.parent.relative_to(RAIZ_PACOTE).as_posix()
+        for arquivo, _ in arquivos_do_pacote()
+        if not (arquivo.parent / "__init__.py").exists()
+    })
+    assert sem_init == []
 
 
 def test_pandas_stubs_segue_a_serie_do_pandas_do_lock():

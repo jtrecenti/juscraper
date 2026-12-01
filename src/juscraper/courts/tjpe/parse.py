@@ -6,6 +6,7 @@ import warnings
 import pandas as pd
 from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
 
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.parse_utils import coerce_br_date_columns
 
 from .schemas import TipoDecisao
@@ -24,6 +25,49 @@ FIELD_MAP = {
     "Decisão": "decisao",
     "Meio de Tramitação": "meio_tramitacao",
 }
+
+
+# A lista de resultados é a tabela ``<form>:resultadoDataTable``, na página 1
+# e em cada resposta AJAX da paginação.
+_TABELA_DA_LISTA = re.compile(r'id="[\w-]+:resultadoDataTable"')
+
+
+def is_results_page(html: str) -> bool:
+    """Diz se a resposta traz a lista de resultados (a tabela ``<form>:resultadoDataTable``).
+
+    Vale para a página de resultados e para a resposta AJAX de cada página.
+    """
+    return _TABELA_DA_LISTA.search(html) is not None
+
+
+def mensagens_de_validacao(html: str | Tag) -> str | None:
+    """As mensagens de validação do JSF que o formulário traz de volta; ``None`` sem elas.
+
+    Com um campo que o portal não aceita, o POST devolve o formulário com a
+    mensagem em ``span.rich-messages-label``, como em
+    ``formPesquisaJurisprudencia:selectRelator: Erro de validação: informação
+    inválida.`` (relator fora do dropdown, 01/12/2026).
+    """
+    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
+    rotulos = soup.select("span.rich-messages-label")
+    textos = [rotulo.get_text(" ", strip=True) for rotulo in rotulos]
+    return " ".join(texto for texto in textos if texto) or None
+
+
+def recusa_da_busca(html: str, soup: Tag | None = None) -> str | None:
+    """A mensagem de validação da página de recusa; ``None`` na lista de resultados ou sem a mensagem.
+
+    O formulário de volta com a mensagem (:func:`mensagens_de_validacao`) é a
+    recusa, que o download e o parse levantam como ``BuscaRecusadaError``. Na
+    lista, uma mensagem do JSF ao lado das decisões não é recusa.
+
+    Args:
+        html: A página.
+        soup: A página já parseada, para não parsear de novo.
+    """
+    if is_results_page(html):
+        return None
+    return mensagens_de_validacao(html if soup is None else soup)
 
 
 def _extract_inteiro_teor_urls(soup: BeautifulSoup) -> dict[int, str]:
@@ -96,6 +140,25 @@ _COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
 }
 
 
+def _linhas_da_pagina(html: str) -> list[dict]:
+    """As decisões de uma página de resultados (HTML ou XML da paginação)."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
+        soup = BeautifulSoup(html, "html.parser")
+    if mensagem := recusa_da_busca(html, soup):
+        raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg")
+
+    inteiro_teor_urls = _extract_inteiro_teor_urls(soup)
+    linhas = []
+    for idx, table in enumerate(_find_result_tables(soup)):
+        result = _parse_result_table(table)
+        if result:
+            if idx in inteiro_teor_urls:
+                result["url_inteiro_teor"] = inteiro_teor_urls[idx]
+            linhas.append(result)
+    return linhas
+
+
 def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
     """Parse a list of raw HTML pages from cjsg_download into a DataFrame.
 
@@ -112,24 +175,13 @@ def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> 
     A página sem resultado não diz o tipo de decisão pedido: a busca vazia
     traz as colunas da busca com resultados do ``tipo_decisao`` (as dos dois
     tipos em ``"todos"``).
+
+    Raises:
+        BuscaRecusadaError: Uma página é o formulário com a mensagem de
+            validação do portal (:func:`mensagens_de_validacao`), como no
+            download.
     """
-    all_results = []
-
-    for html in raw_pages:
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-            soup = BeautifulSoup(html, "html.parser")
-
-        inteiro_teor_urls = _extract_inteiro_teor_urls(soup)
-        tables = _find_result_tables(soup)
-
-        for idx, table in enumerate(tables):
-            result = _parse_result_table(table)
-            if result:
-                if idx in inteiro_teor_urls:
-                    result["url_inteiro_teor"] = inteiro_teor_urls[idx]
-                all_results.append(result)
-
+    all_results = [linha for html in raw_pages for linha in _linhas_da_pagina(html)]
     if not all_results:
         return pd.DataFrame(columns=_COLUNAS_BUSCA_VAZIA[tipo_decisao])
     df = pd.DataFrame(all_results)

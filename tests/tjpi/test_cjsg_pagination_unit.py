@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from juscraper.courts.tjpi.download import _contagem
+from juscraper.courts.tjpi.download import _contagem, _jurisprudencias
 from juscraper.utils.pagination import Contagem
 from tests._helpers import load_sample
 
@@ -219,3 +219,18 @@ def test_contagem_sem_resultados_na_ementa_sem_contagem_nem_link_levanta(texto: 
     html = _com_texto_na_ementa(html, texto)
     with pytest.raises(ValueError, match="não traz a contagem"):
         _contagem(html)
+
+
+def test_jurisprudencias_sem_contagem_com_o_aviso_numa_ementa_nao_conta_zero():
+    """A página 2 sem a contagem, com "Sem resultados para:" numa ementa, não é a busca vazia.
+
+    Antes, o marcador valia em qualquer lugar do HTML, e a página contava 0
+    jurisprudências em vez de ``None`` (resposta fora do formato).
+    """
+    html = _sem_rotulo(_sample("results_normal_page_02.html"))
+    html = _com_texto_na_ementa(html, "Sem resultados para: bens penhoráveis, conforme certidão")
+    assert _jurisprudencias(html) is None
+
+
+def test_jurisprudencias_busca_vazia_conta_zero():
+    assert _jurisprudencias(_sample("no_results.html")) == (0, [])

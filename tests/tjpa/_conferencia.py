@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from juscraper.courts.tjpa.download import _RESPOSTA, cjsg_download_manager
+from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from tests._conferencia import CasoDeConferencia, casos_json, json_do_sample, responder
 
 _PAGINA_1 = "cjsg/results_normal_page_01.json"
 
 
 def _baixar(*respostas, paginas):
-    return cjsg_download_manager("dano moral", paginas, request_fn=responder(*respostas), sleep_time=0)
+    return cjsg_download_manager(
+        InputCJSGTJPA(pesquisa="dano moral", paginas=paginas), request_fn=responder(*respostas), sleep_time=0
+    )
 
 
 CASOS = (

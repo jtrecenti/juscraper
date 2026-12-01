@@ -45,6 +45,10 @@ class _RecriaSemInit(Exception):
         self.__cause__ = causa
 
 
+TRECHO_DO_CORPO = 200
+"""Quantos caracteres do começo do corpo vão na mensagem de erro de uma resposta inválida."""
+
+
 def _recriar_sem_init(cls: type[BaseException], *args: object) -> BaseException:
     # ``BaseException.__new__`` já guarda ``args``; o ``__init__`` fica de fora.
     return cls.__new__(cls, *args)
@@ -119,6 +123,55 @@ class PaginaInesperadaError(_RecriaSemInit, HTTPSemanticError, ValueError, Runti
         self.pagina = pagina
         self.url = url
         super().__init__(mensagem)
+
+
+class BuscaRecusadaError(PaginaInesperadaError):
+    """O portal recusou a busca e disse por quê, numa resposta HTTP 200.
+
+    É a página de recusa que o raspador reconhece: o formulário de volta com
+    a mensagem de validação do portal (eSAJ ``#mensagemRetorno``, TJMG
+    ``p.erro``, TJPE ``rich-messages``) no lugar dos resultados. A mensagem do
+    erro traz o texto do portal, para quem usa a biblioteca saber o que
+    corrigir na busca, em vez de um aviso genérico de página inesperada. Os
+    critérios que o portal exige e que a biblioteca conhece são conferidos
+    antes da requisição, no schema; este erro é a recusa que chega mesmo
+    assim.
+
+    Herda de :class:`PaginaInesperadaError`: segue o mesmo caminho na coleta
+    (``ColetaParcialError`` com as páginas anteriores, motivo
+    ``resposta_inesperada``) e continua capturada por quem já capturava a
+    página inesperada.
+
+    Attributes:
+        mensagem_do_portal: O texto da recusa, como o portal o mostra.
+    """
+
+    def __init__(
+        self,
+        mensagem_do_portal: str,
+        *,
+        tribunal: str,
+        etapa: str,
+        pagina: int | None = None,
+        url: str | None = None,
+    ) -> None:
+        """Guarda a mensagem do portal e o contexto da busca recusada.
+
+        Args:
+            mensagem_do_portal: O texto da recusa, como o portal o mostra.
+            tribunal: Sigla do tribunal ou nome do agregador.
+            etapa: Onde a recusa chegou (``"cjpg"``, ``"contagem"``).
+            pagina: Página da busca, quando a etapa é paginada.
+            url: Endereço da resposta, quando conhecido.
+        """
+        self.mensagem_do_portal = mensagem_do_portal
+        super().__init__(
+            f'{tribunal} {etapa}: o portal recusou a busca: "{mensagem_do_portal}"',
+            tribunal=tribunal,
+            etapa=etapa,
+            pagina=pagina,
+            url=url,
+        )
 
 
 class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
@@ -341,7 +394,7 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     def da_resposta(
         cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
     ) -> InvalidJSONResponseError:
-        """O erro de ``response``, com status, ``Content-Type`` e os 200 primeiros caracteres do corpo.
+        """O erro de ``response``, com status, ``Content-Type`` e o começo do corpo (:data:`TRECHO_DO_CORPO`).
 
         Args:
             response: A resposta cujo corpo não é o JSON esperado.
@@ -356,5 +409,5 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
             response.status_code,
             attempts,
             response.headers.get("Content-Type"),
-            response.text[:200],
+            response.text[:TRECHO_DO_CORPO],
         )

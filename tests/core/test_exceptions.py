@@ -8,6 +8,7 @@ import pytest
 
 from juscraper.core.exceptions import (
     BotChallengeBlockedError,
+    BuscaRecusadaError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
     RetryExhaustedError,
@@ -16,6 +17,7 @@ from juscraper.core.exceptions import (
 from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
+from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
 from juscraper.courts.trf6.download import DesafioF5Error
 
 URL = "https://example.test/consulta"
@@ -63,6 +65,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
         WafChallengeError("TJPE", URL, motivo="navegador ausente"),
         DesafioF5Error(URL),
         InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
+        TJMTJSONInvalidoError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         RetryExhaustedError(503, 3),
         ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"),
         AcordaoNaoEncontradoError("1000000-00.2024.8.26.0001", "sem acórdão"),
@@ -71,9 +74,10 @@ def test_desafio_f5_passa_a_propria_mensagem():
         TJAPApiError("falhou", detalhe="banco fora"),
         TJAPSecurityCheckError("A verificação de segurança falhou"),
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
+        BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
     ],
-    ids=["padrao", "mensagem", "waf", "f5", "json", "retry", "esaj-processo", "esaj-acordao",
-         "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada"],
+    ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "retry", "esaj-processo", "esaj-acordao",
+         "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada", "busca-recusada"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
@@ -110,6 +114,16 @@ def test_pagina_inesperada_e_capturada_como_os_erros_que_substitui():
     assert isinstance(erro, ValueError)
     assert isinstance(erro, RuntimeError)
     assert (erro.tribunal, erro.etapa, erro.pagina, erro.url) == ("STM", "contagem", None, None)
+
+
+def test_busca_recusada_traz_a_mensagem_do_portal():
+    """A recusa é uma página inesperada com o texto do portal na mensagem."""
+    erro = BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL)
+    assert isinstance(erro, PaginaInesperadaError)
+    assert erro.args == ('TJSP cjpg: o portal recusou a busca: "Preencha ao menos um campo."',)
+    assert (erro.mensagem_do_portal, erro.tribunal, erro.etapa, erro.url) == (
+        "Preencha ao menos um campo.", "TJSP", "cjpg", URL,
+    )
 
 
 def test_bloqueio_guarda_a_referencia_do_bot_manager():

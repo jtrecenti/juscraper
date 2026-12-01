@@ -24,6 +24,7 @@ status HTTP retentável.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Collection, Sequence
@@ -231,16 +232,26 @@ def motivo_falha(exc: BaseException) -> str:
 
 
 def motivo_falha_ou_inesperada(exc: BaseException) -> str:
-    """:func:`motivo_falha` da exceção, ou :data:`MOTIVO_RESPOSTA_INESPERADA` fora do vocabulário.
+    """Motivo de falha da linha cujo item levantou ``exc``; :data:`MOTIVO_RESPOSTA_INESPERADA` fora do vocabulário.
 
-    Só as :data:`EXCECOES_DE_FALHA_POR_LINHA` e :class:`CaptchaEsgotadoError`
-    têm motivo próprio. Serve a quem converte qualquer erro de um item em
-    linha de falha, inclusive o que não tem motivo no vocabulário.
+    É o único lugar que escolhe o motivo pela exceção, e serve a quem converte
+    qualquer erro de um item em linha de falha. Têm motivo próprio, nesta ordem:
+
+    - a exceção que declara o atributo de classe ``motivo`` (``ClassVar[str]``),
+      como :class:`~juscraper.core.download.ErroDeGravacaoError` e as exceções
+      de domínio dos raspadores; a base abstrata, que só anota o atributo, não conta;
+    - :class:`CaptchaEsgotadoError`, que sai :data:`MOTIVO_CAPTCHA_ESGOTADO`;
+    - as :data:`EXCECOES_DE_FALHA_POR_LINHA`, por :func:`motivo_falha`, menos as
+      que ele recusa (``RetryExhaustedError`` sem status, ``HTTPError`` sem resposta).
     """
+    motivo = getattr(type(exc), "motivo", None)
+    if isinstance(motivo, str):
+        return motivo
     if isinstance(exc, CaptchaEsgotadoError):
         return MOTIVO_CAPTCHA_ESGOTADO
     if isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA):
-        return motivo_falha(exc)
+        with contextlib.suppress(TypeError):
+            return motivo_falha(exc)
     return MOTIVO_RESPOSTA_INESPERADA
 
 

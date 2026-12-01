@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 
 from ...core.download import erro_de_gravacao, gravar_textos
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, avisar_falhas
+from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, avisar_falhas, motivo_falha_ou_inesperada
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
@@ -27,7 +27,7 @@ from .._esaj.processo import (
     pagina_do_processo,
     problema_da_busca,
 )
-from ._falhas import baixar_processos, motivo_do_processo
+from ._falhas import baixar_processos
 from ._tentativas import com_novas_tentativas, verificar_bloqueio
 
 logger = logging.getLogger('juscraper.cpopg_download')
@@ -124,20 +124,13 @@ class _PecasPublicas:
                 conteudo = pdf_pela_pasta(get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
             except _FALHAS_DE_DOCUMENTO as erro:
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)
-                self.falhas[chave] = _motivo_do_documento(erro)
+                self.falhas[chave] = motivo_falha_ou_inesperada(erro)
                 continue
             gravar_pdf(conteudo, destino)
             self.falhas.pop(chave, None)
 
 
-def _motivo_do_documento(erro: BaseException) -> str:
-    """Motivo de falha de um documento; erro de requests fora do vocabulário vira ``resposta_inesperada``."""
-    if isinstance(erro, DocumentoIndisponivelError):
-        return erro.motivo
-    return motivo_do_processo(erro)
-
-
-def cpopg_download_html(
+def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
     id_cnj_list: list,
     session: requests.Session,
     u_base: str,
@@ -196,7 +189,7 @@ def cpopg_download_html(
             )
 
 
-def cpopg_download_html_single(
+def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
     id_cnj: str,
     session: requests.Session,
     u_base: str,
@@ -338,7 +331,7 @@ def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) 
     )
 
 
-def _baixar_documentos(
+def _baixar_documentos(  # noqa: PLR0913 - a busca lida, a sessão, a pasta e o estado da tentativa
     resposta: requests.Response,
     soup: BeautifulSoup,
     links: list[str],
@@ -404,7 +397,7 @@ def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) 
     gravar_textos(destinos)
 
 
-def _completar_documento(
+def _completar_documento(  # noqa: PLR0913 - sessão, URL e pasta do processo e as opções do download
     html: str,
     sessao: requests.Session,
     url_base: str,

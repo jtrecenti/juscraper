@@ -125,19 +125,10 @@ class TJMGScraper(HTTPScraper):
         )
 
         return _cjsg_download(
-            pesquisa=inp.pesquisa or "",
-            paginas=inp.paginas_normalizadas,
-            pesquisar_por=inp.pesquisar_por,
-            order_by=str(inp.order_by),
-            data_julgamento_inicial=inp.data_julgamento_inicio or "",
-            data_julgamento_final=inp.data_julgamento_fim or "",
-            data_publicacao_inicial=inp.data_publicacao_inicio or "",
-            data_publicacao_final=inp.data_publicacao_fim or "",
-            linhas_por_pagina=inp.tamanho_pagina,
+            inp,
             sleep_time=self.sleep_time,
             request_fn=self._request_with_retry,
             session=self.session,
-            auto_chunk=inp.auto_chunk,
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
@@ -213,7 +204,11 @@ class TJMGScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou
+                ``pesquisa`` está vazia: o formulário exige as palavras, e as
+                datas não bastam.
+            BuscaRecusadaError: Quando o formulário volta com a recusa do
+                portal ("Informe o(a) ..."); a mensagem do portal vai no erro.
             ValueError: A busca comum teve resultados demais ("muitos
                 resultados") com ``paginas`` explícito ou
                 ``auto_chunk=False``; passe ``paginas=None`` ou restrinja as

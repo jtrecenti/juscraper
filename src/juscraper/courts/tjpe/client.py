@@ -13,7 +13,7 @@ from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
-from .download import cjsg_download
+from .download import cjsg_download_dos_meios
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJPE, TipoDecisao
 
@@ -263,10 +263,15 @@ class TJPEScraper(HTTPScraper):
         """Baixa as páginas brutas do cjsg do TJPE.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa. Levanta e avisa nos mesmos casos.
+        lista completa. Levanta e avisa nos mesmos casos. Sem
+        ``meio_tramitacao``, faz a busca dos processos físicos e depois a dos
+        eletrônicos, com ``paginas`` valendo para cada uma, como em
+        :meth:`cjsg`.
 
         Returns:
-            Lista de strings HTML brutas, uma por página.
+            Lista de strings HTML brutas, uma por página: sem
+                ``meio_tramitacao``, as páginas dos físicos e depois as dos
+                eletrônicos.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJPE,
@@ -283,19 +288,7 @@ class TJPEScraper(HTTPScraper):
             meio_tramitacao=meio_tramitacao,
             tipo_decisao=tipo_decisao,
         )
-        return cjsg_download(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            relator=inp.relator,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            meio_tramitacao=inp.meio_tramitacao,
-            tipo_decisao=inp.tipo_decisao,
-        )
+        return cjsg_download_dos_meios(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, raw_pages: list, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
@@ -308,6 +301,10 @@ class TJPEScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+
+        Raises:
+            BuscaRecusadaError: Quando uma página é o formulário com a
+                mensagem de validação do portal, como em :meth:`cjsg`.
         """
         return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
 
@@ -342,16 +339,31 @@ class TJPEScraper(HTTPScraper):
             data_julgamento_fim: Data final de julgamento (mesmos
                 formatos de ``data_julgamento_inicio``).
             relator: Nome do relator (deve bater exatamente com o valor
-                do dropdown do formulário).
-            classe: Código CNJ da classe.
-            assunto: Código CNJ do assunto.
-            meio_tramitacao: Filtro de meio de tramitação
-                (ex.: ``"ELETRONICO"``).
+                do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
+            classe: Código CNJ da classe, como no dropdown do formulário.
+            assunto: Código CNJ do assunto, como no dropdown do formulário.
+            meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``, que faz uma
+                busca só; sozinho, não basta como critério. Sem ele (ou em
+                branco), o raspador faz duas buscas, a dos processos físicos e depois a
+                dos eletrônicos, e junta as linhas; a coluna
+                ``meio_tramitacao`` diz de qual veio cada uma. A opção "Ambos"
+                do portal não serve: em 01/12/2026, também no navegador,
+                "dano moral" e ``classe="202"`` trouxeram com ela só os
+                processos físicos (535 agravos, contra 1000 eletrônicos). Com
+                as duas buscas, ``paginas`` vale para cada meio
+                (``paginas=1`` traz a página 1 dos físicos e a dos
+                eletrônicos, até 10 linhas), e o número de requisições
+                dobra. Um meio sem documentos é comum (as monocráticas de
+                "dano moral" vieram só nos físicos; os acórdãos de "dano"
+                julgados em 15/01/2025, só nos eletrônicos) e não gera aviso.
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
                 ``"todos"``. Quando ``"todos"``, o backend marca os dois
                 checkboxes e o fluxo passa pela página de escolha
                 (``escolhaResultado.xhtml``), que traz os acórdãos; se a
-                busca não tiver acórdão, traz as decisões monocráticas.
+                busca não tiver acórdão, traz as decisões monocráticas. Sem
+                ``meio_tramitacao``, essa escolha vale para cada meio: os
+                físicos podem vir como monocráticas e os eletrônicos como
+                acórdãos.
             **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
                 :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
                 outro nome levanta ``TypeError``.
@@ -359,16 +371,38 @@ class TJPEScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
-                fora dos formatos aceitos, ``tipo_decisao`` fora do enum).
-            ValueError: Quando a busca devolve uma página fora dos formatos
-                conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
-                documento encontrado").
+                fora dos formatos aceitos, ``tipo_decisao`` fora do enum), ou
+                sem ``pesquisa`` nem filtro, busca que o portal responde com
+                "Nenhum documento encontrado".
+            BuscaRecusadaError: Quando o portal devolve o formulário com a
+                mensagem de validação (``relator``, ``classe``, ``assunto`` ou
+                ``meio_tramitacao`` fora das opções do formulário); a mensagem
+                do portal vai no erro.
+            PaginaInesperadaError: Quando uma etapa do fluxo devolve outra
+                página: o formulário de busca, a resposta da busca (nem
+                resultados, nem escolha do tipo, nem "Nenhum documento
+                encontrado", nem a recusa), a escolha do tipo ou uma página
+                da paginação sem a lista de resultados (sessão JSF expirada);
+                quando a página de resultados vem sem o cabeçalho "Documentos
+                encontrados: N" ou com mais documentos que ele; quando a
+                primeira página de uma busca de várias não vem cheia; ou
+                quando uma página dentro do total vem sem documentos ou
+                repete outra. Subclasse de ``ValueError``; com outra página
+                pedida já baixada, vem dentro do ``ColetaParcialError``.
+            ColetaParcialError: Quando uma página falha depois de outra já
+                baixada, inclusive quando a busca dos eletrônicos falha depois
+                da dos físicos. ``resultado`` traz as linhas já lidas dos dois
+                meios, e a mensagem diz o ``meio_tramitacao`` e as páginas a
+                pedir de novo.
 
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento
-                encontrado"; o resultado sai vazio. Com a pesquisa fora do ar,
-                o portal responde assim a qualquer termo, às vezes só num tipo
-                de decisão (as monocráticas, com os acórdãos respondendo).
+                encontrado" (sem ``meio_tramitacao``, nos dois meios); o
+                resultado sai vazio. Com a pesquisa fora do ar,
+                o portal responde assim mesmo a buscas com documentos, às
+                vezes só num tipo de decisão (as monocráticas, com os acórdãos
+                respondendo) ou só nas buscas com data de julgamento (com a
+                busca só por termo respondendo); nos dois casos, de madrugada.
 
         Returns:
             Uma linha por decisão. Colunas canônicas:

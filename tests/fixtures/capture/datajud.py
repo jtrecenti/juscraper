@@ -30,8 +30,8 @@ Cenários capturados:
 O body Elasticsearch e construido por
 ``juscraper.aggregators.datajud.download.build_listar_processos_payload`` —
 a mesma funcao que ``client.py:_listar_processos_por_alias`` chama em
-producao. Reexportada como ``build_payload`` aqui apenas pelo nome curto
-e local; capture e contrato compartilham a mesma fonte de verdade
+producao. ``build_payload`` aqui so monta o schema de entrada a partir
+dos filtros; capture e contrato compartilham a mesma fonte de verdade
 (``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
 builders públicos").
 """
@@ -46,8 +46,9 @@ from typing import Any
 import requests
 
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.aggregators.datajud.download import build_listar_processos_payload as build_payload
+from juscraper.aggregators.datajud.download import build_listar_processos_payload
 from juscraper.aggregators.datajud.paginacao import _descrever_resposta_parcial
+from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,14 @@ BASE_API_URL = DatajudScraper.BASE_API_URL
 ALIAS = "api_publica_tjsp"
 #: Movimentações guardadas por processo em ``single_page_com_movs.json``.
 MOVS_NO_SAMPLE = 3
+
+
+def build_payload(*, tamanho_pagina: int, search_after: list[Any] | None = None, **filtros: Any) -> dict[str, Any]:
+    """O body do builder de produção para a busca com ``filtros``, com os CNJs de ``numero_processo``."""
+    inp = InputListarProcessosDataJud(**filtros)
+    return build_listar_processos_payload(
+        inp, numero_processo=inp.numero_processo, tamanho_pagina=tamanho_pagina, search_after=search_after
+    )
 
 
 def _sanitize(body: dict[str, Any], max_movs: int = 0) -> dict[str, Any]:

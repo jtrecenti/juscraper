@@ -2,6 +2,8 @@
 
 import re
 
+from ..core.avisos import avisar
+
 _SAFE_PATH_COMPONENT_RE = re.compile(r"[A-Za-z0-9._-]+")
 
 
@@ -44,10 +46,18 @@ def safe_path_component(value: object, *, field: str = "identificador") -> str:
 def sanitize_filename(filename: str) -> str:
     """Remove ou substitui caracteres de uma string que não são adequados para nomes de arquivo.
 
+    Deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem
+    substituto: nenhuma parte do juscraper a usa. Emite ``DeprecationWarning``.
+
     Permite letras, números, espaços, hífens, underscores e pontos. Substitui sequências
     de caracteres inválidos por um único underscore. Remove underscores no início ou fim
     do nome.
     """
+    avisar(
+        "juscraper.utils.sanitize_filename está deprecada e vai deixar de existir, sem substituto. "
+        "Se precisar dela, copie a função para o seu código.",
+        DeprecationWarning,
+    )
     # Remove caracteres inválidos, substituindo por underscore
     # Permite letras (incluindo acentuadas), números, espaços, hífens, underscores, pontos.
     # Caracteres como / \ : * ? " < > | são problemáticos

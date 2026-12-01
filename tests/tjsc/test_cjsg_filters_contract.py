@@ -7,6 +7,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
 
 
@@ -22,14 +23,16 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         content_type="text/html; charset=iso-8859-1",
         match=[urlencoded_params_matcher(
             build_cjsg_form_body(
-                "dano moral",
+                InputCJSGTJSC(
+                    pesquisa="dano moral",
+                    buscar_em="inteiro_teor",
+                    processo="00000000000000000000",
+                    data_julgamento_inicio="01/01/2024",
+                    data_julgamento_fim="31/03/2024",
+                    data_publicacao_inicio="01/02/2024",
+                    data_publicacao_fim="30/04/2024",
+                ),
                 page=1,
-                buscar_em="inteiro_teor",
-                processo="00000000000000000000",
-                dt_decisao_inicio="01/01/2024",
-                dt_decisao_fim="31/03/2024",
-                dt_publicacao_inicio="01/02/2024",
-                dt_publicacao_fim="30/04/2024",
             ),
             allow_blank=True,
         )],
@@ -95,12 +98,14 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
         content_type="text/html; charset=iso-8859-1",
         match=[urlencoded_params_matcher(
             build_cjsg_form_body(
-                "dano moral",
+                InputCJSGTJSC(
+                    pesquisa="dano moral",
+                    data_julgamento_inicio="01/01/2024",
+                    data_julgamento_fim="31/03/2024",
+                    data_publicacao_inicio="01/02/2024",
+                    data_publicacao_fim="30/04/2024",
+                ),
                 page=1,
-                dt_decisao_inicio="01/01/2024",
-                dt_decisao_fim="31/03/2024",
-                dt_publicacao_inicio="01/02/2024",
-                dt_publicacao_fim="30/04/2024",
             ),
             allow_blank=True,
         )],
@@ -144,7 +149,7 @@ def test_cjsg_buscar_em_chega_ao_rdo_campo(mocker, metodo, buscar_em, rdo_campo)
         status=200,
         content_type="text/html; charset=iso-8859-1",
         match=[urlencoded_params_matcher(
-            build_cjsg_form_body("dano moral", page=1, buscar_em=buscar_em), allow_blank=True,
+            build_cjsg_form_body(InputCJSGTJSC(pesquisa="dano moral", buscar_em=buscar_em), page=1), allow_blank=True,
         )],
     )
 

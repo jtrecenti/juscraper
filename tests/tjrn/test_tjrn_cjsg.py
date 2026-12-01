@@ -4,6 +4,7 @@ import pytest
 
 from juscraper.courts.tjrn.client import TJRNScraper
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._cjsg_integracao import CJSGComum
 
 
@@ -89,12 +90,13 @@ class TestCJSGTJRN(CJSGComum):
         (``test_filtro_decisoes_traz_so_o_tipo_pedido`` e
         ``test_filtro_grau_traz_so_o_grau_pedido``).
         """
-        payload = build_cjsg_payload(
-            "",
-            dt_inicio="01-11-2026",
-            dt_fim="20-11-2026",
+        # ``model_construct`` pula os validadores que recusam a combinacao.
+        payload = build_cjsg_payload(InputCJSGTJRN.model_construct(
+            pesquisa="",
+            data_julgamento_inicio="01-11-2026",
+            data_julgamento_fim="20-11-2026",
             **filtros,
-        )
+        ))
         resp = scraper.session.post(BASE_URL, json=payload, timeout=60)
         resp.raise_for_status()
         assert resp.json()["hits"]["hits"] == []
@@ -121,7 +123,9 @@ class TestCJSGTJRN(CJSGComum):
         (``test_inteiro_teor_busca_termo_em_sentencas``).
         """
         resp = scraper.session.post(
-            BASE_URL, json=build_cjsg_payload("dano moral", **filtros), timeout=60,
+            BASE_URL,
+            json=build_cjsg_payload(InputCJSGTJRN.model_construct(pesquisa="dano moral", **filtros)),
+            timeout=60,
         )
         resp.raise_for_status()
         assert resp.json()["hits"]["total"] == 0

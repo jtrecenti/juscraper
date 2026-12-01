@@ -17,14 +17,27 @@ from pathlib import Path
 from typing import NoReturn
 
 import pandas as pd
-import unidecode
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 from tqdm import tqdm
 
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
+from ...utils.texto import para_ascii
+from .processo import mensagem_do_esaj
+
+FALHAS_DE_LEITURA: tuple[type[Exception], ...] = (OSError, ValueError, AttributeError)
+"""Exceções da leitura de um arquivo baixado que perdem só aquele arquivo, e não encerram a leitura do diretório.
+
+A mesma em todo parse por arquivo da família eSAJ (``cjsg``, ``cjpg`` e o
+``cpopg`` e o ``cposg`` do TJSP); cada um diz o que faz com o arquivo perdido.
+``ValueError`` inclui o ``UnicodeDecodeError`` do arquivo que não é UTF-8 e a
+página de erro que o parser recusa; o ``AttributeError`` é o sinal
+usual da marcação que o parser não lê (um ``find`` que volta ``None``).
+``KeyError`` e ``TypeError`` propagam: ver **Limites conhecidos do download
+cpopg e cposg** em ``CONTRIBUTING.md``.
+"""
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -75,8 +88,21 @@ def _raise_page_error(soup: Tag) -> None:
         raise ValueError(f"Erro detectado na página: {error_msg[:200]}")
 
 
+# Mensagens de ``#mensagemRetorno`` com que o eSAJ recusa a busca em si (30/11/2026).
+_RECUSAS_DA_BUSCA = ("Preencha ao menos um campo de pesquisa",)
+
+
 def _levantar_sem_contagem(soup: Tag, tribunal: str) -> NoReturn:
-    if soup.find("form", id=_FORM_ID_RE):
+    # O eSAJ põe em ``#mensagemRetorno`` tanto a recusa da busca ("Preencha ao
+    # menos um campo de pesquisa." no cjpg sem campo) quanto erros passageiros
+    # ("Tente novamente mais tarde", consultas simultâneas). Só a recusa vira
+    # ``BuscaRecusadaError``; o texto das demais vai na mensagem do erro.
+    mensagem = mensagem_do_esaj(soup)
+    if mensagem and any(recusa in mensagem for recusa in _RECUSAS_DA_BUSCA):
+        raise BuscaRecusadaError(mensagem, tribunal=tribunal, etapa="contagem")
+    if mensagem:
+        motivo = f'traz no lugar dos resultados a mensagem do eSAJ "{mensagem}"'
+    elif soup.find("form", id=_FORM_ID_RE):
         motivo = "ainda é a página de consulta; o formulário pode não ter sido submetido corretamente"
     else:
         motivo = "não traz a contagem de resultados nem o aviso de busca vazia"
@@ -245,7 +271,7 @@ def cjsg_chaves(pagina: str | bytes | Tag) -> list[str]:
 def _normalize_key(label: str) -> str:
     key = label.replace(":", "").strip().lower()
     key = _GENDER_MARKER_RE.sub("", key)
-    key = unidecode.unidecode(key)
+    key = para_ascii(key)
     key = key.replace(" ", "_").replace("(", "").replace(")", "").replace("/", "_")
     key = key.replace("_de_", "_").replace("_do_", "_")
     key = re.sub(r"_+", "_", key).strip("_")
@@ -448,7 +474,7 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
     for file in tqdm(arquivos, desc="Processando documentos"):
         try:
             single = _parse_single_page(file)
-        except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
+        except FALHAS_DE_LEITURA as exc:
             logger.error("Erro ao processar %s: %s", file, exc)  # noqa: TRY400 - falha por item, sem traceback
             continue
         result.append(single)
