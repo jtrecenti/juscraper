@@ -110,8 +110,16 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/trf5",
             "tests/trf6",
             "tests/tjpe/test_cpopg_contract.py",
+            "tests/schemas",
+            "tests/test_conferencia_de_paginas_comportamento.py",
+            "tests/test_contrato_colunas_busca_vazia.py",
+            # Dos arquivos de vários tribunais, só os testes com casos do TRF.
+            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
         ],
         "fora": [
+            # Leem o fonte ou listam as funções do pacote.
+            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",

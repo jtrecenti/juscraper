@@ -82,7 +82,7 @@ def test_proxies_da_sessao_seguem_para_o_curl(sessoes: list[_Sessao]) -> None:
 
     com_proxy, sem_proxy = (kwargs["proxies"] for _, _, kwargs in sessoes[0].chamadas)
     assert com_proxy == {"https": "http://proxy.local:3128"}
-    assert not sem_proxy
+    assert sem_proxy is None
 
 
 def test_adapter_fechado_abre_outra_sessao_curl_na_requisicao_seguinte(sessoes: list[_Sessao]) -> None:

@@ -32,8 +32,8 @@ def test_tribunal_name_e_a_sigla_do_tribunal() -> None:
     assert jus.scraper("trf5").tribunal_name == "TRF5"
 
 
-@pytest.mark.parametrize("valor", [0, "2"])
-def test_teto_de_renovacoes_invalido_cita_o_parametro(valor: object) -> None:
+@pytest.mark.parametrize(("valor", "erro"), [(0, ValueError), ("2", TypeError)])
+def test_teto_de_renovacoes_invalido_cita_o_parametro(valor: object, erro: type[Exception]) -> None:
     """O erro do teto inválido começa pelo nome do parâmetro, como o usuário o escreveu."""
-    with pytest.raises((TypeError, ValueError), match=r"^max_renovacoes_falhas_seguidas deve ser None ou um inteiro"):
+    with pytest.raises(erro, match=r"^max_renovacoes_falhas_seguidas deve ser None ou um inteiro"):
         jus.scraper("trf5", max_renovacoes_falhas_seguidas=valor)
