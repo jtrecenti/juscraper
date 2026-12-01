@@ -37,12 +37,13 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Schemas pydantic | `CONTRIBUTING.md` > **Schemas pydantic** |
 | Docstrings com filtros em `**kwargs` | `CONTRIBUTING.md` > **Docstrings de métodos públicos com kwargs** |
 | HTTP, retry, falhas por linha, coleta parcial | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** |
+| Busca que o portal recusa (sem termo ou campo) ou página de bloqueio | `CONTRIBUTING.md` > **Falhas HTTP, falhas por linha e coleta parcial** > **Recusa e bloqueio do portal** |
 | Laço de páginas, `paginas` explícito | `CONTRIBUTING.md` > **Seleção de páginas** |
 | Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | `CONTRIBUTING.md` > **Intervalo de datas enviado ao backend** |
 | Contagem de páginas/resultados em HTML | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** |
 | Conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida) | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta** |
 | Raspador novo ou que passa a paginar: casos em `tests/<sigla>/_conferencia.py` | `CONTRIBUTING.md` > **Conferência de cada resposta** (gate de comportamento) |
-| Samples, integração, CI | `CONTRIBUTING.md` > **Tests** |
+| Samples, integração, CI, rodar testes localmente | `CONTRIBUTING.md` > **Tests** (com **Rodar os testes localmente** e **Integração local**) |
 | Lint, tipos e complexidade | `CONTRIBUTING.md` > **Política de lint e adoção gradual** (com **Gate de tipos**) e **Complexidade de código (lizard + complexipy)** |
 
 ## API pública e changelog

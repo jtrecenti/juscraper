@@ -250,6 +250,31 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         return None
 
 
+_DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
+
+
+def ler_data_iso(valor: object) -> date | None:
+    """``date`` de ``AAAA-MM-DD`` estrito; ``None`` fora do formato ou em data impossível.
+
+    É a regra única para a data ISO que vem de um portal (a data do item que a
+    divisão por data confere com a janela). O ``date.fromisoformat`` aceitaria
+    também ``20240305`` e ``2024-W10-2``.
+
+    Examples: Exemplo
+        >>> ler_data_iso("2024-03-05")
+        datetime.date(2024, 3, 5)
+        >>> ler_data_iso("20240305") is None
+        True
+    """
+    achado = _DATA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None:
+        return None
+    try:
+        return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+    except ValueError:
+        return None
+
+
 def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     """Coage colunas ``DD/MM/AAAA`` para ``date`` com a regra estrita de :func:`ler_data_br`.
 

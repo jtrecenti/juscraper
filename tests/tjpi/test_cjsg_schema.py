@@ -1,0 +1,29 @@
+"""Regras do schema ``InputCJSGTJPI`` que valem so para o TJPI."""
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from juscraper.courts.tjpi.schemas import InputCJSGTJPI
+
+
+@pytest.mark.parametrize(
+    "filtros",
+    [
+        {},
+        {"tipo": "Acórdão"},
+        {"classe": "AGRAVO DE INSTRUMENTO"},
+        {"orgao": "1ª Câmara Especializada Cível"},
+        {"data_julgamento_inicio": "2025-01-01", "data_julgamento_fim": "2025-01-31"},
+    ],
+    ids=["sem-filtro", "tipo", "classe", "orgao", "datas"],
+)
+@pytest.mark.parametrize("pesquisa", ["", "   "], ids=["vazia", "espacos"])
+def test_tjpi_exige_termo_mesmo_com_filtros(pesquisa, filtros):
+    """Sem termo, o portal devolve só a moldura da página, também com cada filtro (01/12/2026)."""
+    with pytest.raises(ValidationError, match="TJPI cjsg: informe pesquisa"):
+        InputCJSGTJPI(pesquisa=pesquisa, **filtros)
+
+
+def test_tjpi_aceita_termo():
+    assert InputCJSGTJPI(pesquisa="dano").pesquisa == "dano"

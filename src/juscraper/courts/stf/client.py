@@ -11,9 +11,8 @@ import requests
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
 from juscraper.core.waf import eh_desafio_waf
-from juscraper.utils.deprecacao import buscar_em_de_inteiro_teor, resolve_buscar_em
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
-from juscraper.utils.params import SEARCH_ALIASES, normalize_paginas
+from juscraper.utils.params import normalize_paginas
 
 from ._collection import FILTERS, Collection
 from ._input import search_input
@@ -30,11 +29,9 @@ _RESPOSTA_DA_BUSCA = PaginaEsperada(
 )
 
 
-def _pesquisa_ou_tudo(pesquisa: str | None, kwargs: dict) -> str | None:
-    """Sem termo, a busca vai com ``"*"``, salvo quando o termo chega por um alias deprecado."""
-    if pesquisa is None and not set(SEARCH_ALIASES) & kwargs.keys():
-        return "*"
-    return pesquisa
+def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
+    """Sem termo, a busca vai com ``"*"``."""
+    return "*" if pesquisa is None else pesquisa
 
 
 def _levantar_limite_da_api(resp: requests.Response) -> None:
@@ -186,21 +183,11 @@ class STFScraper(HTTPScraper):
                   exige retomada compatível, nunca é sobrescrito por coleta nova.
                 * ``resume`` (bool): Retoma o checkpoint compatível. Default ``False``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``inteiro_teor`` -> ``buscar_em``: ``inteiro_teor=True`` vira
-              ``buscar_em="inteiro_teor"`` e ``inteiro_teor=False``,
-              ``buscar_em="ementa"``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ValueError: ``inteiro_teor`` e ``buscar_em`` juntos, página além do
-                teto, dia saturado, contagem inexata ou alterada, IDs inválidos
-                ou checkpoint incompatível/corrompido.
+            ValueError: Página além do teto, dia saturado, contagem inexata ou
+                alterada, IDs inválidos ou checkpoint incompatível/corrompido.
             InvalidJSONResponseError: Quando a resposta da busca continua sem
                 corpo JSON em objeto (página de manutenção ou do proxy) depois
                 das novas tentativas do perfil ``cjsg``, com a URL, o status e o
@@ -228,11 +215,10 @@ class STFScraper(HTTPScraper):
             :class:`InputListarDecisoesSTF` — schema pydantic e a fonte da verdade
             dos filtros aceitos.
         """
-        resolve_buscar_em(kwargs, "inteiro_teor", valores=buscar_em_de_inteiro_teor)
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa, kwargs), kwargs,
+            _pesquisa_ou_tudo(pesquisa), kwargs,
         )
         df = Collection(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
@@ -241,7 +227,7 @@ class STFScraper(HTTPScraper):
     def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
         """Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.
 
-        Uma requisição com ``size=0``. Aceita os mesmos filtros e aliases deprecados de
+        Uma requisição com ``size=0``. Aceita os mesmos filtros de
         :meth:`listar_decisoes`, exceto ``tamanho_pagina``, ``checkpoint_dir`` e ``resume``.
 
         Args:
@@ -261,18 +247,9 @@ class STFScraper(HTTPScraper):
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): Intervalo de data de publicação.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``inteiro_teor`` -> ``buscar_em``, como em :meth:`listar_decisoes`
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ValueError: Quando ``inteiro_teor`` e ``buscar_em`` são passados juntos,
-                ou quando um parâmetro canônico e seu alias deprecado são passados juntos.
             InvalidJSONResponseError: Quando a resposta da busca continua sem
                 corpo JSON em objeto (página de manutenção ou do proxy) depois
                 das novas tentativas do perfil ``cjsg``, com a URL, o status e o
@@ -297,10 +274,9 @@ class STFScraper(HTTPScraper):
             >>> stf = jus.scraper("stf")
             >>> df = stf.contar_decisoes("pejotização", base="acordaos")
         """
-        resolve_buscar_em(kwargs, "inteiro_teor", valores=buscar_em_de_inteiro_teor)
         inp, _ = search_input(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa, kwargs), kwargs,
+            _pesquisa_ou_tudo(pesquisa), kwargs,
         )
         filtros = inp.model_dump(include=FILTERS)
         resposta = self._buscar(build_payload(inp.pesquisa, tamanho_pagina=0, **filtros))

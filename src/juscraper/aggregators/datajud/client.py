@@ -24,7 +24,6 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj  # Assuming this utility exists and is relevant
-from ...utils.deprecacao import pop_deprecated_alias
 from ...utils.pagination import Paginas, maior_pagina, pagina_pedida, paginas_unicas
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .download import (
@@ -63,23 +62,6 @@ logger = logging.getLogger(__name__)
 
 DatajudFilterInput = InputListarProcessosDataJud | InputContarProcessosDataJud
 AliasSelection = tuple[str, str | list[str] | None]
-
-
-def _pop_plural_aliases(kwargs: dict) -> None:
-    """Popa aliases plurais deprecados antes de instanciar o schema.
-
-    Refs #232 — singular canonico (``assunto``); ``assuntos`` (plural) emite
-    :class:`DeprecationWarning` e segue funcionando. Passar plural + singular
-    juntos -> :class:`ValueError` (uso conflitante).
-    """
-    if "assuntos" not in kwargs:
-        return
-    if kwargs.get("assunto") is not None:
-        kwargs.pop("assuntos")
-        raise ValueError(
-            "Nao e possivel passar 'assunto' e 'assuntos' simultaneamente."
-        )
-    kwargs["assunto"] = pop_deprecated_alias(kwargs, "assuntos", "assunto")
 
 
 def _resolve_movimentos_codigo(inp: DatajudFilterInput) -> list[int] | None:
@@ -365,7 +347,7 @@ class DatajudScraper(HTTPScraper):
                 * ``ano_ajuizamento`` (int | None): Ano de ajuizamento.
                 * ``classe`` (str | None): Código da classe processual CNJ.
                 * ``assunto`` (list[str | int] | None): Códigos de assuntos
-                  CNJ. ``assuntos`` (plural) é aceito como alias deprecado.
+                  CNJ.
                 * ``data_ajuizamento_inicio`` / ``data_ajuizamento_fim``
                   (str | date | None): Intervalo de ajuizamento, em
                   ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
@@ -426,7 +408,6 @@ class DatajudScraper(HTTPScraper):
             :meth:`listar_processos` — usa o mesmo conjunto de filtros mas
             baixa os processos.
         """
-        _pop_plural_aliases(kwargs)
         try:
             inp = InputContarProcessosDataJud(**kwargs)
         except ValidationError as exc:
@@ -565,10 +546,8 @@ class DatajudScraper(HTTPScraper):
                   como no resto da biblioteca. Backend recebe ``bool.should`` com 2 ``range`` em
                   ``dataAjuizamento`` (ISO + compacto), mesmo padrão dual-
                   format do ``ano_ajuizamento`` (refs #51). Pode informar
-                  apenas início, apenas fim, ou ambos. **Não** há alias
-                  ``data_inicio``/``data_fim`` aqui (a convenção genérica
-                  do projeto mapeia esses para ``data_julgamento_*``, e o
-                  DataJud filtra por ajuizamento, não julgamento).
+                  apenas início, apenas fim, ou ambos. O nome diz a data:
+                  o DataJud filtra por ajuizamento, não por julgamento.
                 * ``classe`` (str | None): Código da classe processual CNJ.
                 * ``assunto`` (list[str | int] | None): Lista de códigos de
                   assuntos CNJ (TPU). Aceita int e str — int e a forma
@@ -576,8 +555,7 @@ class DatajudScraper(HTTPScraper):
                   compatibilidade. O schema normaliza para str antes do
                   payload, já que o Elasticsearch coage int -> str em
                   campos ``keyword``. Backend: ``terms`` em
-                  ``assuntos.codigo``. ``assuntos`` (plural) é aceito como
-                  alias deprecado. Refs #232.
+                  ``assuntos.codigo``.
                 * ``tipos_movimentacao`` (list[str] | None): Nomes amigáveis de
                   categorias de movimentação (ex.: ``["decisao", "sentenca"]``).
                   Resolvidos via ``TIPOS_MOVIMENTACAO`` para uma lista plana
@@ -620,12 +598,6 @@ class DatajudScraper(HTTPScraper):
                   desse tamanho; ``paginas`` continua contando páginas de
                   ``tamanho_pagina``. Ainda assim, valores próximos de
                   10000 são instáveis na pratica.
-
-        Aliases deprecados:
-            Sem aliases nesta API — DataJud não tem ``pesquisa`` e filtra
-            por ajuizamento, não por julgamento, então o pipeline canônico
-            ``normalize_pesquisa``/``normalize_datas`` não se aplica. Todos os filtros aceitam apenas o nome
-            canônico listado acima.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (traduzido de
@@ -696,7 +668,6 @@ class DatajudScraper(HTTPScraper):
             filtros aceitos.
         """
         paginas_norm = normalize_paginas(paginas)
-        _pop_plural_aliases(kwargs)
         try:
             inp = InputListarProcessosDataJud(paginas=paginas_norm, **kwargs)
         except ValidationError as exc:

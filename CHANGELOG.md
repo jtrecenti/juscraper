@@ -7,6 +7,106 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- A busca sem critério que o portal recusa levanta `ValueError` antes de qualquer requisição, com os parâmetros que bastam ao portal (`ValidationError`, subclasse dele, onde o schema confere; `ValueError` simples no TRF3 e no ComunicaCNJ). `pesquisa` só com espaços conta como ausente. Antes, a busca ia ao portal e o erro não dizia o motivo, ou o resultado saía vazio. Ver [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#searches-the-portal-refuses).
+
+  | Tribunal e método | O que o portal exige | Antes |
+  | --- | --- | --- |
+  | TJSP e TJMS `cjpg` | `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` ou data de julgamento | `PaginaInesperadaError` sobre a contagem ausente |
+  | TJAP `cjsg` | `pesquisa`, número, relator, secretaria, classe, origem ou `votacao` diferente de `"0"` | `TJAPApiError` com a pilha do servidor |
+  | TJMG `cjsg` | `pesquisa`, também com datas | `PaginaInesperadaError` depois do captcha, sugerindo captcha expirado |
+  | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` ou data de julgamento (`meio_tramitacao` não basta) | DataFrame vazio com aviso de "Nenhum documento encontrado" |
+  | TJPI `cjsg` | `pesquisa`, também com filtros | `PaginaInesperadaError` sobre a contagem ausente |
+  | TJRJ `cjsg` | `pesquisa` | `RuntimeError` "o form de busca nao redirecionou" |
+  | ComunicaCNJ `listar_comunicacoes` | `pesquisa` ou `numero_processo` | `pesquisa` só com espaços ia à API como consulta sem filtro |
+
+- O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
+
+### Deprecated
+
+- `juscraper.utils.sanitize_filename`: deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto: nenhuma parte do juscraper a usa. Passa a emitir `DeprecationWarning`; o resultado não muda.
+
+### Removed
+
+- **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos. Os deprecados na 0.6.0 saem na versão anunciada; os demais, inclusive os que tinham a 1.0 como alvo, saem antes do prazo, por decisão do mantenedor. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.7.0).
+
+  Busca e datas, em todos os métodos de busca que têm o canônico:
+
+  | Nome antigo | Nome canônico |
+  | --- | --- |
+  | `query`, `termo` | `pesquisa` |
+  | `data_inicio` / `data_fim` | `data_julgamento_inicio` / `data_julgamento_fim` |
+  | `data_julgamento_de` / `data_julgamento_ate` | `data_julgamento_inicio` / `data_julgamento_fim` |
+  | `data_publicacao_de` / `data_publicacao_ate` | `data_publicacao_inicio` / `data_publicacao_fim` |
+
+  Nomes próprios de cada tribunal:
+
+  | Tribunal e método | Nome antigo | Nome canônico |
+  | --- | --- | --- |
+  | TJPB, TJRN, TJRO `cjsg` | `nr_processo` | `numero_processo` |
+  | TJAP `cjsg` | `numero_cnj` | `numero_processo` |
+  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `magistrado` | `relator` |
+  | TJES `cjsg`/`cjpg`, TJRO `cjsg` | `classe_judicial` | `classe` |
+  | TJPE `cjsg` | `classe_cnj` / `assunto_cnj` | `classe` / `assunto` |
+  | TJPB, TJRN `cjsg` | `id_classe_judicial` | `id_classe` |
+  | TJBA `cjsg` | `items_per_page` | `tamanho_pagina` |
+  | TJDFT, TJMT `cjsg` | `quantidade_por_pagina` | `tamanho_pagina` |
+  | TJES `cjsg`/`cjpg` | `per_page` | `tamanho_pagina` |
+  | TJGO `cjsg` | `qtde_itens_pagina` | `tamanho_pagina` |
+  | TJMG `cjsg` | `linhas_por_pagina` | `tamanho_pagina` |
+  | TJSP e TJMS `cjpg` | `classes` / `assuntos` / `varas` | `classe` / `assunto` / `vara` |
+  | TJBA `cjsg` | `classes` | `classe` |
+  | DataJud `listar_processos`/`contar_processos` | `assuntos` | `assunto` |
+  | STM `cjsg` | `campo` | `buscar_em`, com o mesmo valor |
+  | TJSC `cjsg` | `campo="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TJPA `cjsg` | `query_scope` | `buscar_em` |
+  | STF `listar_decisoes`/`contar_decisoes`, TJDFT `cjsg` | `inteiro_teor=False` / `True` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TRF3 `cpopg_parse` | `htmls` | `brutos` |
+
+  Cada linha vale também para o `*_download` do método. Valores antigos, agora `ValidationError`:
+
+  | Tribunal | Valor antigo | Valor canônico |
+  | --- | --- | --- |
+  | TJGO `cjsg` | `id_instancia=2` / `3` | `id_instancia=151` / `15` |
+  | TJGO `cjsg` | `id_instancia=1` | sem substituto: o formulário do Projudi não tem o 1º grau |
+  | TJAP `cjsg` | `votacao="Unanime"` | `votacao="Unânime"` |
+  | TJSC `cjsg` | `buscar_em="E"` / `"I"` | `buscar_em="ementa"` / `"inteiro_teor"` |
+  | TJPA `cjsg` | `buscar_em="inteiroTeor"` / `"inteiroteor"` | `buscar_em="inteiro_teor"` |
+  | TJDFT `cjsg` | `buscar_em=True` / `False` | `buscar_em="inteiro_teor"` / `"ementa"` |
+
+  Parâmetros só nomeados, que por posição agora levantam `TypeError`:
+
+  | Tribunal e método | Primeiro parâmetro só nomeado | Uso antigo | Uso canônico |
+  | --- | --- | --- | --- |
+  | TJAP `cjsg`/`cjsg_download` | `palavras_exatas` | `cjsg("dano", 1, "0", None, None, None, True)` | `cjsg("dano", 1, palavras_exatas=True)` |
+  | TJBA `cjsg`/`cjsg_download` | `segundo_grau` | 9º argumento em diante por posição | `segundo_grau=...`, `turmas_recursais=...` |
+  | TJDFT `cjsg_download` | `sinonimos` | `cjsg_download("dano", 1, False)` | `cjsg_download("dano", 1, sinonimos=False)` |
+  | TJES `cjsg`/`cjsg_download` | `busca_exata` | `cjsg("dano", 1, "pje2g", True)` | `cjsg("dano", 1, core="pje2g", busca_exata=True)` |
+  | TJMT `cjsg`/`cjsg_download` | `thesaurus` | 7º argumento em diante por posição | `thesaurus=...` |
+  | TJPB `cjsg`/`cjsg_download` | `decisoes` | 8º argumento em diante por posição | `decisoes=...` |
+  | TJPE, TRF1 e TRF5 `cpopg` | `download_pecas` | `cpopg(cnj, True)` | `cpopg(cnj, download_pecas=True)` |
+  | TJRJ `cjsg_download` | `tipo_acordao` | 7º argumento em diante por posição | `tipo_acordao=...` |
+  | TJRO `cjsg`/`cjsg_download` | `termo_exato` | 10º argumento em diante por posição | `termo_exato=...` |
+  | TJTO `cjsg`/`cjsg_download`/`cjpg`/`cjpg_download` | `soementa` | 8º argumento por posição | `soementa=...` |
+
+  Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`, e o argumento `sentinel` de `resolve_deprecated_alias` passa a se chamar `nao_setado` (`sentinel` é nome embutido no Python 3.15).
+
+### Fixed
+
+- PDPJ `contar`: o corpo `-1`, `+3` ou `1_000`, e `{"total": -2}`, levanta `InvalidJSONResponseError` em vez de virar contagem. O total embrulhado em `{"count": N}` ou `{"valor": N}` também deixa de ser aceito: nenhuma das duas chaves está na especificação da API (`processo-api/v2/api-docs`, v1.7.36), e a resposta real é o inteiro puro; `{"total": N}` continua aceito.
+- TJRS `cjsg`/`cjsg_download`: `secao` só com símbolos sem letra (como `"☃"`) levanta `ValidationError`; antes virava `""` e a busca seguia sem filtro de seção.
+- TRF3 `cjsg`: `sistema_interamericano` com nome sem letra nem número levanta `ValueError` explicando o problema; antes o trecho vazio casava com toda opção do dropdown, e com uma opção só ela era escolhida sem aviso.
+- TJPA `cjsg` e `cjsg_download`: a busca com mais de 10.000 resultados deixa de vir cortada em silêncio. Acima disso, o portal informa 10.000 (`totalElements`, com `excedeuLimiteTecnico` e `limiteMaximo` na resposta) e só entrega os 10.000 primeiros; o juscraper tratava esse número como o total e, com `paginas=None`, devolvia 10.000 decisões sem aviso. Agora, com `paginas=None`, a busca que chega ao teto é dividida por data de julgamento e baixada inteira (novo parâmetro `auto_chunk`, default `True`, como no TJBA, TJMT, TJPB e TJRO), com `UserWarning` na primeira divisão e `ColetaParcialError` se uma requisição falha depois dela. A busca sem data é dividida do ano 1 até hoje, porque o índice tem datas de julgamento como 0015; ficam de fora a decisão sem data de julgamento e a datada depois de hoje (20 em 01/12/2026), e o dia que sozinho passa do teto (01/01/1970 tinha mais de 10.000 decisões) vem até 10.000, com `UserWarning`. Com `auto_chunk=False`, a coleta para nas 400 páginas do teto e emite `UserWarning`. A página pedida além da 400 levanta `ValueError` antes de qualquer requisição, como nos demais portais com teto; antes, a busca vinha vazia. Se o portal sinalizar outro teto em `limiteMaximo`, a busca levanta `PaginaInesperadaError` em vez de vir truncada.
+- O eSAJ (`cjsg` e `cjpg`) que responde com uma mensagem em `#mensagemRetorno` no lugar dos resultados, como "Tente novamente mais tarde", levanta `PaginaInesperadaError` com essa mensagem, em vez de dizer só que a página não traz a contagem.
+- A recusa que o portal manda mesmo assim sai com a mensagem dele: `BuscaRecusadaError` (subclasse de `PaginaInesperadaError`, em `juscraper.core.exceptions`), com o texto em `mensagem_do_portal`, no `cjpg` do eSAJ ("Preencha ao menos um campo de pesquisa."), no TJMG (os campos obrigatórios do formulário) e no TJPE (a mensagem de validação do formulário, como a do relator fora da lista, que antes saía como "página fora dos formatos conhecidos").
+- TJAP `cjsg`: a mensagem do `TJAPApiError` deixa de trazer a pilha de chamadas interna do servidor, que continua no atributo `detalhe`.
+- TJRO `cjsg`: a página "Página Bloqueada" do WAF (HTTP 200, "suspeita de robotização") levanta `BotChallengeBlockedError` na primeira resposta, com o texto da página e o support ID. Antes, a busca repetia o pedido 3 vezes, com espera, e levantava `InvalidJSONResponseError`.
+- O `*_parse` público, chamado sobre páginas já salvas, levanta sobre a página de recusa, bloqueio ou erro do portal o mesmo erro que o download levantaria, em vez de devolver busca vazia (sucesso falso): o `cjpg_parse` do eSAJ (TJSP e TJMS) sobre o arquivo da recusa da busca sem campo (`BuscaRecusadaError`) ou de outra página que não é de resultados (`PaginaInesperadaError`), e, num diretório, a página entra nas falhas (`ColetaParcialError`, ou `ValueError` quando nenhuma página é lida) com a mensagem do portal; o `cjsg_parse` do TJAP sobre o envelope de erro (`TJAPApiError`, `TJAPSecurityCheckError`), sem mudar a busca vazia; o do TJPE sobre o formulário com a mensagem de validação (`BuscaRecusadaError`, antes lido como uma linha); o do STM sobre a página "Request Rejected" do WAF (`BotChallengeBlockedError`); e o do TJPR sobre a página da intranet ou de erro (`PaginaInesperadaError`). No `cpopg_parse` do TRF1, TRF5, TJPE e TRF6, o HTML que não é o detalhe do processo ("Acesso negado!", desafio do WAF ou do F5, formulário com o captcha recusado) vira linha com `UserWarning`, como as demais falhas por linha, e não mais processo sem dados e sem aviso.
+- TJSP `cpopg_parse`: no nome da coluna de um campo dinâmico de `basicos`, toda letra acentuada vira a letra sem acento. Antes, só os acentos do português eram trocados, e letras como `è`, `î`, `û` e `ï` sumiam do nome (`Crèche` virava `crche`). `º` e `ª` continuam fora do nome.
+
+## [0.6.0] - 2026-11-30
+
 As mudanças incompatíveis declaradas estão marcadas com **BREAKING**, com a migração na própria entrada e, para as maiores, no [guia de migração](https://jtrecenti.github.io/juscraper/api-conventions.html#migration-guide). Além delas, muitas correções desta versão trocam uma falha silenciosa (linha sumida, coluna vazia, resultado parcial que parecia completo) por linha de falha, aviso ou erro, o que pode exigir rever o código que chama o raspador: o vocabulário de `motivo_falha`, os métodos que o usam e o `ColetaParcialError` estão em [Per-row failures](https://jtrecenti.github.io/juscraper/api-conventions.html#per-row-failures). Dentro de cada categoria, as entradas estão agrupadas por família de raspadores.
 
 ### Added
@@ -118,6 +218,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 #### eSAJ (TJAC, TJAL, TJAM, TJCE, TJMS e TJSP)
 
+- `cjsg`: um `UserWarning` diz quantas linhas vieram com `data_julgamento` fora do intervalo pedido em `data_julgamento_inicio`/`data_julgamento_fim`, sem mexer nelas. O filtro é aplicado pelo portal, e no TJSP parte dos acórdãos de 2019 e 2021 casa com ele no dia seguinte ao da data mostrada (em 30/11/2026, a janela de 01/06/2021 trouxe 8 de 41 acórdãos com data 31/05/2021). Com `auto_chunk`, a conferência é feita uma vez, contra o intervalo inteiro, e não contra cada janela interna. Detalhes em "Portal behaviors that look like bugs" das [convenções da API](https://jtrecenti.github.io/juscraper/api-conventions.html).
 - **BREAKING:** `cjsg` e `cjsg_parse`: o relator sai na coluna `relator`, o nome que os demais tribunais usam, e não mais em `relatora`. O portal rotula o campo como "Relator(a):", e o parser colava o "a" ao nome. No TJSP, as linhas com o rótulo "Relator:" já saíam em `relator`, e uma busca que trouxesse os dois rótulos dividia o relator entre duas colunas, cada uma vazia nas linhas da outra; agora fica tudo em `relator`. Sem ciclo de deprecação, como na padronização de colunas da 0.3.0 (#117): o DataFrame não tem como manter as duas colunas sem duplicar o dado. Para migrar, troque `df["relatora"]` por `df["relator"]`, ou renomeie DataFrames salvos com `df.rename(columns={"relatora": "relator"})` (#713, refs #12).
 
   | Nome antigo | Nome canônico |
@@ -193,6 +294,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 #### TJMG
 
+- `cjsg` e `cjsg_download`: com `paginas=None`, a busca que o portal recusa por ter resultados demais ("Sua pesquisa encontrou muitos resultados (N) e não pode ser exibida") passa a vir inteira, dividida em janelas de data de julgamento, como no TJBA, no TJMT, no TJPB e no TJRO. Antes, levantava `ValueError`, e a coleta tinha de ser fatiada à mão. Medido em 30/11/2026, o portal lista a busca comum até cerca de 5.000 resultados (4.927 listados, 5.023 recusados), e o `N` da recusa é o total real; o raspador parte ao meio a janela acima de 5.000, ou que venha recusada, até caber. A janela com acórdãos de repetitivos vem como a busca categorizada e é seguida lista a lista. A busca sem data é dividida de 01/01/1990 até hoje. A primeira divisão emite `UserWarning` com o total e o número aproximado de requisições; o dia que sozinho passa do teto fica de fora, com `UserWarning`, porque o portal não lista nenhum resultado dele; o acórdão repetido entre janelas sai uma vez só; e a falha depois da divisão levanta `ColetaParcialError` com o que foi baixado e o intervalo que falta. O novo parâmetro `auto_chunk=False` mantém o `ValueError`, como `paginas` explícito; a mensagem do erro passa a trazer o total e a sugerir `paginas=None` ou um filtro de data. Detalhes em "Result caps" das [convenções da API](https://jtrecenti.github.io/juscraper/api-conventions.html).
 - `cjsg`, `cjsg_download`, `cposg` e `cposg_download`: timeout e conexão derrubada, inclusive no meio do corpo da resposta, ganham nova tentativa, em até 3 tentativas por requisição contando a primeira, com espera de 2 e 4 segundos, como os status 403, 429, 500, 502, 503 e 504. Antes, no `cjsg`, a primeira queda ou o `ReadTimeout` no formulário ou no captcha derrubava a busca; no `cposg`, a queda no meio do corpo virava consulta sem dados. No `cposg`, status, timeout e queda de conexão dividem as mesmas 3 tentativas. O prazo de conexão passa a 10 s; o de leitura fica em 120 s no `cjsg` (antes, 60 s no formulário e no captcha) e em 30 s no `cposg`. Persistindo, a exceção original sobe no `cjsg`, e a consulta entra no `UserWarning` de falhas no `cposg`. `jus.scraper("tjmg", politica={"cjsg": {...}, "cposg": {...}})` ajusta prazo, tentativas e espera. Refs #440.
 - TJMG `cjsg` e `cjsg_download`, e TJTO `cjsg`, `cjsg_download`, `cjpg` e `cjpg_download`: a página que falha (no TJMG, depois das tentativas do perfil `"cjsg"`; no TJTO, também pelo bloqueio do AWS WAF, que chega depois de cerca de 7 buscas seguidas, então toda paginação longa terminava assim), com outra já baixada antes dela, levanta `ColetaParcialError`, com as páginas anteriores em `.resultado` (DataFrame, também nos `*_download`). A busca para na página que falhou: `.falhas` traz só a exceção dela, que também vem em `__cause__`, e a mensagem diz as páginas que faltam, para pedi-las de novo com `paginas=`; a sequência sem saltos sai como `range(3, 8241)`, em vez da lista inteira de números, e continua valendo como `paginas=`. Antes, a exceção de rede (no TJTO, o `BotChallengeBlockedError`) subia sozinha e as páginas já baixadas se perdiam. Falha antes de qualquer página continua subindo como a exceção original.
 - `cjsg` e `cjsg_parse`: o erro `ORA-20000 ... DRG-10599: a coluna não está indexada`, que o portal devolvia em 15/11/2026 a toda busca sem filtro de data e a algumas faixas longas (de 2000 a 2026 e o ano de 2010), virava um DataFrame vazio como se a busca não tivesse resultado; passa a levantar `TJMGBuscaSemListaError` (subclasse de `HTTPSemanticError`, em `juscraper.courts.tjmg.parse`), já logo depois da página 1 também no `cjsg_download`. Com faixa de datas curta, como um trimestre, a busca segue normal.
@@ -361,6 +463,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 #### eSAJ (TJAC, TJAL, TJAM, TJCE, TJMS e TJSP)
 
+- Downloads de acórdão e de processo do eSAJ e `cpopg` do TJSP: o código do processo ou do acórdão que chega da resposta do tribunal com uma quebra de linha no fim (`"..\n"`, `"123\n"`) passa a ser recusado antes da gravação, como os demais códigos fora de `[A-Za-z0-9._-]`; antes, a quebra de linha entrava no nome do arquivo.
 - `cjsg`: nas ementas longas, a coluna `ementa` trazia a prévia truncada colada antes do texto completo (numa coleta do TJSP, em cerca de metade das linhas). Passa a trazer só a ementa completa; ementas curtas, que vêm sem prévia, não mudam.
 - `cjsg`: as quebras de linha da coluna `ementa` vinham como `\r\n`, como no HTML do eSAJ. Passam a vir como `\n`; as quebras, que separam parágrafos, continuam no texto. O travessão "–" podia vir como o caractere de controle `\x96` (nas amostras, no TJAC e no TJCE), porque o eSAJ declara iso-8859-1 mas manda windows-1252; passa a vir como "–". Além disso, o rótulo `Ementa:` era apagado em qualquer ponto do texto, e uma ementa que citasse "Ementa:" no corpo perdia essa palavra. Passa a ser retirado só do início.
 - `cjsg` e `cjsg_download` com `paginas` sem a página 1 (como `paginas=[2]` ou `range(3, 5)`): o resultado trazia também as linhas da página 1. Ela é baixada sempre, porque dá o total de páginas, mas era gravada no diretório do download mesmo quando não pedida, e o parse lia todos os arquivos. Passa a ser gravada só quando pedida; cada chamada usa uma pasta exclusiva para não ler arquivos de uma busca anterior no mesmo segundo. `paginas` só com páginas além do total devolve o DataFrame vazio, com o aviso no logger do tribunal. O `cjpg` do TJSP e do TJMS já fazia assim.
@@ -524,6 +627,7 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
   - as ementas truncadas são completadas também em buscas sem termo (`pesquisa=""`) e em `cjsg_parse` sem `criterio`;
   - a ementa do TJPR deixa de trazer a nota do portal "A expressão foi encontrada no texto do inteiro teor";
   - se o portal devolver resposta vazia ou uma página no lugar do texto da ementa, a linha fica truncada com o aviso `[Erro ao buscar ementa completa: ...]`, como nas falhas de rede, terminando nas reticências do portal, sem o "Leia mais..".
+- TJPR `cjsg` e `cjsg_parse`: a decisão cuja ementa o portal ainda não liberou ao público trazia na coluna `ementa` o aviso dele, "Conteúdo pendente de análise e liberação para consulta pública.", como se fosse o texto (em 30/11/2026, 79 das 100 primeiras linhas de `cjsg('"apostas online"')`). Passa a trazer `None`, como a decisão monocrática sem ementa, e um `UserWarning` diz quantas linhas vieram assim.
 - TJRJ `cjsg`: buscas seguidas na mesma instância devolviam, sem erro, o resultado da primeira busca da sessão (numa coleta com termos, anos e origens diferentes, todas as consultas davam 962 documentos); agora cada busca lê o próprio resultado. Na Turma Recursal (`origem="4"`) e nas demais origens fora da 2ª instância, o filtro `ano_inicio`/`ano_fim` era trocado pelo ano corrente. `tipo_acordao=False` e `tipo_monocratica=False` não tinham efeito. Se o formulário de busca não redirecionar para os resultados, `cjsg` levanta `RuntimeError` em vez de ler outra busca.
 - TJRJ `cjsg`/`cjsg_download` com `origem="2"` (Tribunal de Alçada Cível), `"3"` (Alçada Criminal) ou `"5"` (Conselho da Magistratura) passa a trazer resultados sem filtro de ano; antes, o portal respondia HTTP 500 até esgotar as tentativas, porque o raspador mandava o ano corrente e a competência `"1"`, que essas origens não oferecem. `ano_inicio`, `ano_fim` e `competencia` em `None` usam a primeira opção do formulário da origem, como o navegador (salvo `ano_inicio` com `ano_fim` informado; ver a entrada abaixo); `competencia` passa a ter default `None`, que na 2ª instância e na Turma Recursal continua sendo `"1"`. Um ano ou uma competência que o formulário da origem não oferece (por exemplo, `origem="2", ano_inicio=2020`) levanta `ValueError` com as opções da origem, antes da busca.
 - TJRJ `cjsg`/`cjsg_download` só com `ano_fim` buscam do ano mais antigo da origem (1975) até `ano_fim`. Antes, o início ia com o ano mais recente da origem, e o intervalo invertido não trazia nada: `cjsg("dano moral", ano_fim=2020)` dava 0 documentos e passa a dar 739.852 (16/11/2026). `ano_inicio` posterior a `ano_fim` levanta `ValidationError` antes de qualquer requisição, em vez de voltar sem resultados.
@@ -883,7 +987,8 @@ Os métodos abaixo baixam o PDF como o tribunal o publica, sem login e sem captc
 
 - First release of `juscraper`!
 
-[Unreleased]: https://github.com/jtrecenti/juscraper/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jtrecenti/juscraper/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jtrecenti/juscraper/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jtrecenti/juscraper/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jtrecenti/juscraper/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jtrecenti/juscraper/compare/v0.2.1...v0.3.0

@@ -415,6 +415,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputCPOPGJusBR`, ``extra="forbid"``).
+            ValidationError: Quando ``id_cnj`` não é texto nem lista de textos.
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as
@@ -536,7 +537,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         numero_processo: str,
         text_uuid: str | None,
         binary_uuid: str | None,
-        authorization: str,
         falhas: list[str],
     ) -> _Conteudos:
         """Baixa texto e binário de forma independente para um documento.
@@ -562,7 +562,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                     numero_processo_clean,
                     text_uuid,
                     self.BASE_API_URL_V1_DOCS,
-                    authorization=authorization,
                 ),
                 f"{descricao}, documento {text_uuid}, texto", falhas,
             )
@@ -610,10 +609,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             # há o que baixar, e a requisição só produziria uma falha falsa.
             logger.debug("Documento sem arquivo no processo %s; sem download.", numero_processo)
             return _linha_documento(document_metadata, numero_processo, _SEM_CONTEUDO)
-        authorization = self.session.headers.get('authorization', '')
-        if isinstance(authorization, bytes):
-            authorization = authorization.decode('latin-1')
-        conteudos = self._fetch_document_contents(numero_processo, text_uuid, binary_uuid, authorization, falhas)
+        conteudos = self._fetch_document_contents(numero_processo, text_uuid, binary_uuid, falhas)
         raw_text, cleaned_text, _raw_binary, _motivo = conteudos
         if text_uuid and cleaned_text:
             logger.debug(

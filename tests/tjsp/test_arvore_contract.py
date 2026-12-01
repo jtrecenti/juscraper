@@ -69,8 +69,9 @@ def test_roteamento_e_contrato(label, chamada, path, campo_id):
     no = df.loc[df["id"] == id_].iloc[0]
     assert no["caminho"] == caminho
     assert no["selecionavel"]
-    # Bateu exatamente no endpoint esperado.
+    # Bateu exatamente no endpoint esperado, com o UA do Chrome do TJSP.
     assert path in url_enviada(responses.calls[0].request)
+    assert "Chrome/" in responses.calls[0].request.headers["User-Agent"]
 
 
 @responses.activate

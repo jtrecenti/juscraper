@@ -27,7 +27,6 @@ import juscraper
 import juscraper.aggregators
 import juscraper.courts
 from juscraper.core.lote import DownloadEmLote
-from juscraper.utils.params import DATE_ALIASES, SEARCH_ALIASES
 
 _LOOKUP = (
     "devolve a tabela de codigos do formulario do portal; so recebe um literal "
@@ -61,9 +60,6 @@ FORA_DO_REGISTRO: dict[str, str] = {
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
 _COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjsp")
 _COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
-
-#: Aliases deprecados de busca e data, resolvidos antes do pydantic.
-ALIASES_DEPRECADOS = frozenset(SEARCH_ALIASES) | frozenset(DATE_ALIASES)
 
 # (tribunal_code_lowercase, endpoint_name) -> (module_path, class_name)
 #
@@ -480,10 +476,15 @@ def _valor_neutro(anotacao: object) -> Any:
     return "x"
 
 
+#: Campos opcionais que o payload minimo informa assim mesmo: a busca sem termo
+#: nem filtro e recusada no schema do portal que exige um criterio (cjpg do eSAJ).
+_SEMPRE_INFORMADOS = frozenset({"pesquisa"})
+
+
 def payload_minimo(schema: type[BaseModel]) -> dict[str, Any]:
-    """Valores neutros para os campos obrigatorios de ``schema`` (Input ou Output)."""
+    """Valores neutros para os campos obrigatorios de ``schema`` (Input ou Output), e o termo da busca."""
     return {
         nome: _VALORES_POR_NOME[nome] if nome in _VALORES_POR_NOME else _valor_neutro(info.annotation)
         for nome, info in schema.model_fields.items()
-        if info.is_required()
+        if info.is_required() or nome in _SEMPRE_INFORMADOS
     }

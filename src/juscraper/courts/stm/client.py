@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_buscar_em
 from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
 
 from .download import avisar_expressao_exata, cjsg_download_manager
@@ -103,20 +102,12 @@ class STMScraper(HTTPScraper):
                 curinga, fora de aspas, emite ``UserWarning``. Informado só um lado do intervalo, o
                 outro é preenchido (01/01/1990 ou hoje), com ``UserWarning``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``campo`` -> ``buscar_em``, com os mesmos valores
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem valor inválido, como um
                 ``buscar_em`` fora das três opções.
             ValueError: Quando uma data é inválida ou o início vem depois do
-                fim; quando ``campo`` e ``buscar_em`` são passados juntos;
-                quando há filtro de data e ``pesquisa`` tem aspas no
+                fim; quando há filtro de data e ``pesquisa`` tem aspas no
                 meio ou barra invertida, ou, em ``buscar_em="numero"``, algo além
                 do número do processo; quando a página devolvida não traz o
                 contador de documentos nem o aviso de busca vazia, ou uma
@@ -159,20 +150,19 @@ class STMScraper(HTTPScraper):
     ) -> list[str]:
         """Baixa as páginas de resultados da busca de jurisprudência do STM.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
             O HTML de cada página, na ordem pedida.
         """
-        resolve_buscar_em(kwargs, "campo")
         inp = apply_input_pipeline_search(
             InputCJSGSTM,
             "STMScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
         )
         datas = inp.model_dump(include=set(DATE_CANONICAL))
         if any(datas.values()):
@@ -199,5 +189,9 @@ class STMScraper(HTTPScraper):
 
         Returns:
             O DataFrame descrito em :meth:`cjsg`.
+
+        Raises:
+            BotChallengeBlockedError: Quando uma página é a "Request Rejected"
+                do WAF, como em :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)

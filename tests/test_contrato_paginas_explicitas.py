@@ -134,8 +134,6 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
     )
 
 
-
-
 def _registrar_alem_do_total(tribunal: str) -> None:
     """A busca do ``alem_do_total`` (total dentro do teto) com as decisões da página 2 em toda página pedida.
 
@@ -153,11 +151,12 @@ def _registrar_alem_do_total(tribunal: str) -> None:
 
 
 # Por portal: registro das respostas, leitura da página pedida e uma página
-# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do ``alem_do_total``).
+# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do ``alem_do_total``;
+# no TJPA, a de um dia com 175 decisões, 7 páginas, porque a página além da 400 levanta).
 PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = {
     "tjba": (partial(_registrar_alem_do_total, "tjba"), _pagina_tjba, 901),
     "tjes": (partial(_registrar_busca, "tjes"), _pagina_da_query, 10**6),
-    "tjpa": (partial(_registrar_busca, "tjpa"), _pagina_tjpa, 10**6),
+    "tjpa": (partial(_registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
     "tjpb": (partial(_registrar_alem_do_total, "tjpb"), _pagina_tjpb, 901),
     "tjpi": (partial(_registrar_busca, "tjpi"), _pagina_da_query, 10**6),
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),

@@ -32,6 +32,17 @@ def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> r
         (200, b"<script>window.gokuProps = {}</script>", {}, False),
         (200, b"<html>formulario</html>", {}, False),
     ],
+    # Id explícito: com o escape de ids desligado (scripts/mutacao.py), o pytest
+    # não monta o id a partir de bytes.
+    ids=[
+        "202 com cabecalho do WAF",
+        "405 com cabecalho do WAF",
+        "202 com gokuProps",
+        "202 com awsWafCookieDomainList",
+        "202 sem marca do WAF",
+        "200 com gokuProps",
+        "200 sem marca do WAF",
+    ],
 )
 def test_eh_desafio_waf(status, corpo, headers, esperado):
     assert eh_desafio_waf(_resposta(status, corpo, headers)) is esperado

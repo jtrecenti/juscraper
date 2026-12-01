@@ -143,6 +143,7 @@ def test_checkpoint_from_score_order_contract_is_rejected_before_http(stf, tmp_p
         stf.listar_decisoes(checkpoint_dir=tmp_path, resume=True)
     assert not source.payloads
 
+
 @responses.activate
 def test_identity_preserves_query_and_normalizes_filters(stf, tmp_path):
     source = Source(make_rows(2)).install()

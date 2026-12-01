@@ -6,9 +6,15 @@ import pytest
 import requests
 
 from juscraper.aggregators.falcao.client import FalcaoScraper
-from juscraper.aggregators.falcao.download import build_pesquisa_params, gerar_session_id, verificar_resposta
-from juscraper.aggregators.falcao.parse import RESPOSTA, parse_documentos
+from juscraper.aggregators.falcao.download import (
+    build_pesquisa_params,
+    gerar_session_id,
+    identidade_da_busca,
+    verificar_resposta,
+)
+from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
 from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
 
 
@@ -45,6 +51,26 @@ def test_build_params_pagina_1based_para_0based():
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=3
     )
     assert p3["page"] == 2
+
+
+def test_build_params_envia_a_sessao_e_o_tamanho_padrao():
+    """Sem ``sessionId`` o backend responde 403; o ``size`` padrão é 10, o máximo sem login."""
+    p = build_pesquisa_params(pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=1)
+    assert p["sessionId"] == "_abc1234"
+    assert p["size"] == 10
+
+
+def test_identidade_da_busca_ignora_sessao_e_pagina_e_ordena_os_filtros_csv():
+    """A mesma busca em outra sessão, em outra página ou com a lista em outra ordem tem a mesma identidade."""
+    params = build_pesquisa_params(
+        pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=3,
+        tribunais=["TRT3", "TRT1", "TST"], relator="B,A",
+    )
+    assert identidade_da_busca(params) == {
+        "texto": "x", "colecao": "acordaos", "size": 10, "tribunais": "TRT1,TRT3,TST", "nomeRelator": "A,B",
+    }
+    # A requisição segue com a ordem pedida.
+    assert params["tribunais"] == "TRT3,TRT1,TST"
 
 
 def test_build_params_lista_vira_csv():
@@ -242,8 +268,9 @@ def test_total_paginas_respeita_teto(total, tamanho, esperado):
 def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():
     resp = _resposta(403, b"<HTML><TITLE>ERROR: The request could not be satisfied</TITLE></HTML>",
                      **{"Server": "CloudFront", "Content-Type": "text/html"})
-    with pytest.raises(BotChallengeBlockedError, match="CloudFront"):
+    with pytest.raises(BotChallengeBlockedError, match=r"^Falcao bloqueou a requisição .*CloudFront") as erro:
         verificar_resposta(resp)
+    assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("Falcao", resp.url, "CloudFront")
 
 
 def test_verificar_resposta_403_json_vira_valueerror():
@@ -256,19 +283,87 @@ def test_verificar_resposta_403_json_vira_valueerror():
 def test_verificar_resposta_429_longo_vira_httperror():
     resp = _resposta(429, b'{"userMessage":"Too Many Requests"}',
                      **{"Content-Type": "application/json", "x-rate-limit-retry-after-seconds": "20880"})
-    with pytest.raises(requests.HTTPError, match="5h48min"):
+    with pytest.raises(requests.HTTPError, match="5h48min") as erro:
         verificar_resposta(resp)
+    assert str(erro.value).endswith(
+        "Aguarde a liberação antes de tentar outra busca; aumentar sleep_time não remove o bloqueio ativo."
+    )
+    # O ``HTTPError`` leva a resposta, como os do ``requests``: quem trata o erro lê o status nela.
+    assert erro.value.response is resp
 
 
 @pytest.mark.parametrize(
-    "status,headers",
+    "status,headers,corpo",
     [
-        (200, {}),
-        (429, {"x-rate-limit-retry-after-seconds": "30"}),
-        (429, {}),
-        (403, {"Server": "Apache", "Content-Type": "text/html"}),
-        (500, {"Server": "CloudFront"}),
+        (200, {}, b""),
+        (429, {"x-rate-limit-retry-after-seconds": "30"}, b""),
+        (429, {}, b""),
+        (403, {"Server": "Apache", "Content-Type": "text/html"}, b'["lista"]'),
+        (500, {"Server": "CloudFront"}, b""),
+        # 403 sem Content-Type nem Server, e JSON que não é objeto: nada a converter.
+        (403, {}, b""),
+        (403, {"Content-Type": "application/json"}, b'["lista"]'),
     ],
 )
-def test_verificar_resposta_deixa_passar_o_resto(status, headers):
-    verificar_resposta(_resposta(status, **headers))
+def test_verificar_resposta_deixa_passar_o_resto(status, headers, corpo):
+    verificar_resposta(_resposta(status, corpo, **headers))
+
+
+# --- parse: casos que o teste de mutação mostrou sem conferência ---
+
+
+@pytest.mark.parametrize(
+    "campos,esperado",
+    [
+        # Sem tribunal, a chave usa "?".
+        ({"tipo": "SUMULA", "numero": "1", "id": 5}, "?-SUM-1"),
+        # ``id`` vazio conta como ausente: vale o ``idTema``.
+        ({"tribunal": "TRT1", "id": "", "idTema": "12"}, "TRT1-idTema12"),
+        # ``idTema`` vazio não é tema: vale tipo e número.
+        ({"tribunal": "TRT1", "id": None, "idTema": "", "tipo": "SUMULA", "numero": "3"}, "TRT1-SUM-3"),
+        # Número vazio cai para o id.
+        ({"tribunal": "TST", "tipo": "SUMULA", "numero": "", "id": 9}, "TST-id9"),
+        # Sem tipo, número nem id: não há chave.
+        ({"tribunal": "TST"}, None),
+    ],
+)
+def test_processo_de_precedente_nos_casos_de_borda(campos, esperado):
+    assert _documento("precedentes", **campos)["processo"] == esperado
+
+
+def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
+    assert _documento("acordaos", tribunal="TRT2")["tribunal"] == "TRT2"
+    sem = _documento("acordaos", numeroProcesso="1")
+    assert sem["tribunal"] is None
+    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"}
+
+
+def test_classe_do_documento_nao_e_sobrescrita():
+    assert _documento("acordaos", classe="Própria", classeProcesso="Outra")["classe"] == "Própria"
+
+
+def test_campos_de_texto_corrido_do_sample_sao_normalizados():
+    r"""O sample de precedentes traz ``\r\n`` nos textos de admissão e mérito."""
+    brutos = _sample("precedentes")["documentos"]
+    docs = parse_documentos(_sample("precedentes"), "precedentes")
+    campos = ("textoDecisaoAdmissao", "textoEmentaAdmissao", "textoEmentaMerito")
+    pares = [
+        (bruto[campo], doc[campo])
+        for bruto, doc in zip(brutos, docs, strict=True)
+        for campo in campos
+        if isinstance(bruto.get(campo), str)
+    ]
+    assert all(lido == normalizar_texto(original) for original, lido in pares)
+    assert sum(lido != original for original, lido in pares) == 3
+
+
+def test_chave_do_documento_nao_depende_da_ordem_dos_campos():
+    doc = _sample("acordaos")["documentos"][0]
+    invertido = dict(reversed(list(doc.items())))
+    assert chave_do_documento(invertido) == chave_do_documento(doc)
+    assert chave_do_documento({**doc, "score": "outro"}) != chave_do_documento(doc)
+
+
+@pytest.mark.parametrize("doc", [None, "01/02/2024", ["01/02/2024"]])
+def test_data_juntada_de_quem_nao_e_documento_e_none(doc):
+    assert data_juntada(doc) is None

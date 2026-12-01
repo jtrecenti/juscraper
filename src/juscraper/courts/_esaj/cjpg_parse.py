@@ -12,7 +12,7 @@ from tqdm import tqdm
 from ...core.exceptions import ColetaParcialError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
-from .parse import _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
+from .parse import _levantar_sem_contagem, _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
 
 logger = logging.getLogger("juscraper.cjpg_parse")
 
@@ -161,6 +161,11 @@ def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
             if tabela_dados is not None:
                 processos.append(_extrair_dados_processo(tabela_dados))
     if not processos:
+        if cjpg_n_itens(soup) is None:
+            # Nem resultados nem o aviso de busca vazia: a recusa ("Preencha ao
+            # menos um campo de pesquisa."), o formulário ou outra página de
+            # erro, que o download também levanta.
+            _levantar_sem_contagem(soup, tribunal="eSAJ")
         return pd.DataFrame(columns=_COLUNAS)
     return pd.DataFrame(processos)
 
@@ -222,6 +227,12 @@ def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
         ValueError: Quando o HTML de um arquivo passado diretamente não pôde
             ser interpretado, ou quando todos os arquivos de um diretório
             falharam.
+        BuscaRecusadaError: Quando um arquivo passado diretamente é a recusa
+            do eSAJ ("Preencha ao menos um campo de pesquisa."), com a
+            mensagem do portal, como no download.
+        PaginaInesperadaError: Quando um arquivo passado diretamente não é
+            página de resultados nem de busca vazia (formulário, outra
+            mensagem do eSAJ).
         ColetaParcialError: Quando parte dos arquivos de um diretório falha;
             ``.resultado`` traz o DataFrame das páginas lidas e ``.falhas`` uma tupla
             ``(None, None, excecao)`` por página perdida, nomeada na mensagem.

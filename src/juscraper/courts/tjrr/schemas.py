@@ -16,10 +16,7 @@ class InputCJSGTJRR(SearchBase, DataJulgamentoMixin):
     """Accepted input for TJRR ``cjsg`` / ``cjsg_download``.
 
     Endpoint JSF/PrimeFaces com ViewState (jurisprudencia.tjrr.jus.br).
-    ``pesquisa`` aceita os aliases deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
-    sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
+    Os kwargs que sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtro de data de julgamento herdado de :class:`DataJulgamentoMixin`.
     """
 
