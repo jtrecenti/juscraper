@@ -74,7 +74,7 @@ def fetch_process_list(
     data = exigir_json(response, dict, url=url)
     content = data.get("content")
     if not isinstance(content, list) or not all(isinstance(item, dict) for item in content):
-        raise InvalidJSONResponseError.da_resposta(response, url=url)
+        raise InvalidJSONResponseError.fora_da_forma(response, url=url)
     return data
 
 
@@ -104,7 +104,7 @@ def fetch_process_details(
         return data
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data
-    raise InvalidJSONResponseError.da_resposta(response, url=url)
+    raise InvalidJSONResponseError.fora_da_forma(response, url=url)
 
 
 def fetch_document_text(
