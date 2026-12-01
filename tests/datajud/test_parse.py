@@ -26,9 +26,19 @@ def test_sem_resultado_vira_tabela_vazia_com_a_coluna_garantida(resposta):
     assert df.columns.tolist() == ["numeroProcesso"]
 
 
-@pytest.mark.parametrize("resposta", [{}, {"hits": {}}, {"hits": {"hits": "texto"}}])
+@pytest.mark.parametrize(
+    "resposta",
+    # ``hits`` que não é objeto levantava ``AttributeError`` (``[].get``), fora do que a docstring promete.
+    [{}, {"hits": {}}, {"hits": {"hits": "texto"}}, {"hits": []}, {"hits": None}, {"hits": "texto"}],
+)
 def test_hits_ausente_ou_fora_do_formato_levanta(resposta):
     with pytest.raises(TypeError, match=r"^Campo 'hits\.hits' da resposta DataJud deve ser uma lista\.$"):
+        parse_datajud_api_response(resposta)
+
+
+@pytest.mark.parametrize("resposta", [[], "erro"])
+def test_resposta_que_nao_e_objeto_levanta(resposta):
+    with pytest.raises(TypeError, match=r"^Resposta DataJud deve ser um objeto JSON\.$"):
         parse_datajud_api_response(resposta)
 
 
@@ -39,6 +49,7 @@ def test_hits_ausente_ou_fora_do_formato_levanta(resposta):
         ({}, ValueError, r"^Hit sem campo '_source': N/A$"),
         ({"_id": "TJSP_123", "_source": "texto"}, TypeError, r"^Campo '_source' do hit TJSP_123 deve ser um objeto\.$"),
         ({"_source": ["lista"]}, TypeError, r"^Campo '_source' do hit N/A deve ser um objeto\.$"),
+        ("texto", TypeError, r"^Item de 'hits\.hits' da resposta DataJud deve ser um objeto: 'texto'\.$"),
     ],
 )
 def test_hit_sem_source_objeto_levanta_com_o_id(hit, erro, mensagem):

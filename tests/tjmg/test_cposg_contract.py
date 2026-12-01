@@ -187,7 +187,7 @@ def test_cposg_rejects_unknown_kwarg(scraper):
 def test_cposg_kwarg_desconhecido_texto_canonico(scraper):
     """A mensagem segue o formato canônico, com o rótulo do método e nada depois dos nomes."""
     assert_unknown_kwarg_raises(
-        scraper.cposg, ["foo", "bar"], "0000359-79.2020.8.13.0205", rotulo="TJMGScraper.cposg", exata=True
+        scraper.cposg, ["foo", "bar"], "0000359-79.2020.8.13.0205", rotulo="TJMGScraper.cposg", sugestao=False
     )
 
 

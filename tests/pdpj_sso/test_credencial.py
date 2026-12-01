@@ -1,7 +1,10 @@
 """Validade dos tokens da credencial do PDPJ."""
+import types
+
 import pytest
 
-from juscraper.aggregators._pdpj_sso.credencial import MARGEM_RENOVACAO, vigente
+from juscraper.aggregators._pdpj_sso import credencial
+from juscraper.aggregators._pdpj_sso.credencial import MARGEM_RENOVACAO, ler_exp, vigente
 from tests.pdpj_sso._jwt import token
 
 
@@ -24,3 +27,23 @@ def test_vigente_desconta_a_margem():
     quase_vencendo = token(MARGEM_RENOVACAO / 2)
     assert vigente(quase_vencendo)
     assert not vigente(quase_vencendo, MARGEM_RENOVACAO)
+
+
+def test_ler_exp_aceita_token_com_audiencia_e_vencido():
+    """Tokens do Keycloak trazem ``aud``; sem conferir a assinatura, nem ``aud`` nem ``exp`` sao conferidos."""
+    assert ler_exp(token(None, exp=1000, aud="account")) == 1000.0
+
+
+def test_ler_exp_de_token_sem_exp_e_none():
+    assert ler_exp(token(None)) is None
+
+
+@pytest.mark.parametrize(
+    ("agora", "margem", "esperado"),
+    [(999.5, (), True), (1000.0, (), False), (999.5, (1.0,), False), (998.0, (1.0,), True)],
+    ids=["antes-do-exp", "no-exp", "dentro-da-margem", "fora-da-margem"],
+)
+def test_vigente_no_limite(monkeypatch, agora, margem, esperado):
+    """Vale enquanto ``exp - margem`` esta no futuro; sem ``margem``, ela e zero."""
+    monkeypatch.setattr(credencial, "time", types.SimpleNamespace(time=lambda: agora))
+    assert vigente(token(None, exp=1000), *margem) is esperado
