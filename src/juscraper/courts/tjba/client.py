@@ -102,21 +102,7 @@ class TJBAScraper(HTTPScraper):
             auto_chunk=auto_chunk,
         )
         return cjsg_download(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            numero_recurso=inp.numero_recurso,
-            orgaos=inp.orgaos,
-            relatores=inp.relatores,
-            classes=inp.classe,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            segundo_grau=inp.segundo_grau,
-            turmas_recursais=inp.turmas_recursais,
-            tipo_acordaos=inp.tipo_acordaos,
-            tipo_decisoes_monocraticas=inp.tipo_decisoes_monocraticas,
-            ordenado_por=inp.ordenado_por,
-            items_per_page=inp.tamanho_pagina,
-            auto_chunk=inp.auto_chunk,
+            inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
         )

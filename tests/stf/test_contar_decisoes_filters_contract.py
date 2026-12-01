@@ -8,7 +8,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.stf.download import BASE_URL, build_payload
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
-from tests.stf._collection_helpers import assert_filtros_no_corpo
+from tests.stf._collection_helpers import assert_filtros_no_corpo, filtros, payload_esperado
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
 
@@ -20,7 +20,7 @@ def _add_no_results(pesquisa, **payload_kwargs) -> None:
         body=load_sample("stf", "listar_decisoes/no_results.json"),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_payload(pesquisa, tamanho_pagina=0, **payload_kwargs))],
+        match=[json_params_matcher(payload_esperado(pesquisa, tamanho_pagina=0, **payload_kwargs))],
     )
 
 
@@ -100,8 +100,8 @@ def test_class_filter_reaches_base_and_boolean_facets(stf, base):
 
 @pytest.mark.parametrize("base", ["decisoes", "acordaos"])
 def test_class_filter_preserves_buckets_and_unfiltered_template(base):
-    original = build_payload(base=base)
-    filtered = build_payload(base=base, classe=["Rcl", "ADI"])
+    original = build_payload(filtros(base=base))
+    filtered = build_payload(filtros(base=base, classe=["Rcl", "ADI"]))
     class_facet = "processo_classe_processual_unificada_classe_sigla_agg"
     class_filter = {"terms": {"processo_classe_processual_unificada_classe_sigla.keyword": ["Rcl", "ADI"]}}
 
@@ -111,7 +111,7 @@ def test_class_filter_preserves_buckets_and_unfiltered_template(base):
         if "filters" in aggregation:
             assert filtered["aggs"][name]["aggs"][name] == aggregation
             assert filtered["aggs"][name]["filter"] == {"bool": {"must": [class_filter]}}
-    assert build_payload(base=base) == original
+    assert build_payload(filtros(base=base)) == original
 
 
 @pytest.mark.parametrize("valor", ["inteiroTeor", "numero", "sim", True])
