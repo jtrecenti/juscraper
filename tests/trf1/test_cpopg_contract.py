@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import errno
 import itertools
-import json
 from pathlib import Path
 from typing import Any
 
@@ -21,10 +20,11 @@ import responses
 from responses import matchers
 
 import juscraper as jus
-from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url, recurso_url
+from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
-from juscraper.courts.trf1.client import API_URL_1G, TRF1Scraper
+from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G, TRF1Scraper
 from juscraper.courts.trf1.schemas import OutputCpopgTRF1
+from tests import _pje_api
 from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, urls_enviadas
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
@@ -40,50 +40,16 @@ def _sem_espera(mocker):
 
 
 def _carregar(nome: str) -> dict[str, Any]:
-    resultado: dict[str, Any] = json.loads((SAMPLES / nome).read_text(encoding="utf-8"))
-    return resultado
+    return _pje_api.carregar(SAMPLES, nome)
 
 
-def _sem_pagina_origem(request) -> tuple[bool, str]:
-    """A aplicação do TRF1 não manda ``x-pagina-origem``; a requisição também não."""
-    if "x-pagina-origem" in request.headers:
-        return False, "x-pagina-origem não deveria ir ao TRF1"
-    return True, ""
-
-
-def _registrar(cenario: str) -> str:
-    """Registra busca, ``/dados`` e as páginas de cada recurso; devolve o ``idProcesso``."""
-    busca = _carregar(f"{cenario}_busca.json")
-    numero = busca["result"][0]["numeroProcesso"] if busca["result"] else None
-    responses.add(
-        responses.GET,
-        busca_url(API_URL_1G),
-        json=busca,
-        match=[matchers.query_param_matcher({"page": "0", "numeroProcesso": numero}), _sem_pagina_origem],
-    )
-    id_processo: str = busca["result"][0]["idProcesso"]
-    responses.add(
-        responses.GET,
-        recurso_url(API_URL_1G, id_processo, "dados"),
-        json=_carregar(f"{cenario}_dados.json"),
-        match=[_sem_pagina_origem],
-    )
-    for recurso in RECURSOS_PAGINADOS:
-        for arquivo in sorted(SAMPLES.glob(f"{cenario}_{recurso}_page_*.json")):
-            responses.add(
-                responses.GET,
-                recurso_url(API_URL_1G, id_processo, recurso),
-                json=json.loads(arquivo.read_text(encoding="utf-8")),
-                match=[matchers.query_param_matcher({"page": arquivo.stem.rsplit("_", 1)[1]}), _sem_pagina_origem],
-            )
-    return id_processo
+def _registrar(cenario: str) -> None:
+    """Registra busca, ``/dados`` e as páginas de cada recurso, sem ``x-pagina-origem``."""
+    _pje_api.registrar_processo(APLICACAO_1G, SAMPLES, cenario)
 
 
 def _itens(cenario: str, recurso: str) -> list[dict[str, Any]]:
-    itens: list[dict[str, Any]] = []
-    for arquivo in sorted(SAMPLES.glob(f"{cenario}_{recurso}_page_*.json")):
-        itens.extend(json.loads(arquivo.read_text(encoding="utf-8"))["result"])
-    return itens
+    return _pje_api.itens_do_cenario(SAMPLES, cenario, recurso)
 
 
 @responses.activate
@@ -192,6 +158,9 @@ def test_max_renovacoes_falhas_seguidas_e_aceito_sem_efeito_com_aviso() -> None:
     with pytest.warns(DeprecationWarning, match=r"max_renovacoes_falhas_seguidas não tem efeito .* sai na 0\.8\.0"):
         scraper = jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
     assert not hasattr(scraper, "max_renovacoes_falhas_seguidas")
+    # Era o 4º parâmetro posicional do construtor da família ``_trf``.
+    with pytest.warns(DeprecationWarning, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("trf1", 0, None, 1.0, 3)
 
 
 def test_cpopg_kwargs_desconhecidos_e_download_pecas_so_por_nome() -> None:
@@ -280,3 +249,32 @@ def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(t
     assert normal["motivo_falha"] is None
     assert len(normal["pecas"]) == len(ids_normal)
     assert not any(i in url for i in ids[2:] for url in urls_enviadas())
+
+
+@responses.activate
+def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lote_segue(tmp_path) -> None:
+    """Sem como criar ``<diretorio>/<cnj>``, as peças daquele processo param, e o lote segue com o DataFrame."""
+    _registrar("paginado")
+    _registrar("normal")
+    pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
+    ids = [d["id"] for d in _itens("paginado", "documentos")]
+    ids_normal = [d["id"] for d in _itens("normal", "documentos")]
+    for id_documento in ids + ids_normal:
+        responses.add(
+            responses.GET, documento_download_url(API_URL_1G, id_documento), body=pdf, content_type="application/pdf"
+        )
+    # Um arquivo com o nome da pasta do 1º processo: criar a pasta levanta ``FileExistsError``.
+    (tmp_path / CNJ_PAGINADO).write_bytes(b"")
+
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        df = jus.scraper("trf1", sleep_time=0).cpopg(
+            [CNJ_PAGINADO, CNJ_NORMAL], download_pecas=True, diretorio=str(tmp_path)
+        )
+
+    paginado, normal = df.iloc[0], df.iloc[1]
+    assert paginado["processo"] == "1003063-27.2023.4.01.3304"
+    assert paginado["motivo_falha"] == "resposta_inesperada"
+    assert paginado["pecas"] == []
+    assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "resposta_inesperada"} for i in ids]
+    assert normal["motivo_falha"] is None
+    assert len(normal["pecas"]) == len(ids_normal)

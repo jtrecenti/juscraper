@@ -82,9 +82,9 @@ class TRF3Scraper(PJeAPIScraper):
     jurisprudência, timeout de leitura de 60 s, 4 tentativas).
     """
 
-    #: Raiz da aplicação de 1º grau, usada pelo ``cpopg``.
+    #: Raiz da aplicação de 1º grau, só informativa: o ``cpopg`` consulta :attr:`APLICACAO_1G`.
     BASE_URL: str = BASE_URL_1G
-    #: Raiz da aplicação de 2º grau, usada pelo ``cposg``.
+    #: Raiz da aplicação de 2º grau, só informativa: o ``cposg`` consulta :attr:`APLICACAO_2G`.
     BASE_URL_2G: str = BASE_URL_2G
     TRIBUNAL_NAME: str = TRIBUNAL
     APLICACAO_1G: ClassVar[AplicacaoPJe] = APLICACAO_1G

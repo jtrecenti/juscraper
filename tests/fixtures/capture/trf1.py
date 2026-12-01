@@ -10,7 +10,7 @@ cada resposta crua. Se a API mudar de forma, a captura quebra antes de os
 samples ficarem velhos.
 
 Arquivos gravados em ``tests/trf1/samples/cpopg/``, um por requisição, com os
-mesmos nomes de ``tests/fixtures/capture/trf3.py``:
+nomes que ``tests/fixtures/capture/_pje_api.py`` define (os mesmos do TRF3):
 
 * ``<cenario>_busca.json``: envelope de ``/v1/processos?numeroProcesso=...``;
 * ``<cenario>_dados.json``: envelope de ``/v1/processos/<id>/dados``;
@@ -22,17 +22,14 @@ documento do cenário ``paginado``.
 """
 from __future__ import annotations
 
-import json
 import logging
-import time
 from pathlib import Path
 from typing import Any
 
-import requests
-
 import juscraper as jus
-from juscraper.courts._pje_api.download import PROCESSOS_PATH, baixar_documento, baixar_processo, buscar_processo
+from juscraper.courts._pje_api.download import baixar_documento, baixar_processo, buscar_processo
 from juscraper.courts.trf1.client import APLICACAO_1G
+from tests.fixtures.capture._pje_api import gravador
 
 logger = logging.getLogger("juscraper.capture.trf1")
 
@@ -50,33 +47,6 @@ CENARIOS: list[tuple[str, str]] = [
 ]
 
 
-def _nome_arquivo(cenario: str, url: str, params: dict[str, Any] | None) -> str:
-    """Deriva o nome do sample a partir da rota pedida."""
-    caminho = url.split(PROCESSOS_PATH, 1)[1].strip("/")
-    if not caminho:
-        return f"{cenario}_busca.json"
-    recurso = caminho.split("/")[-1]
-    if params and "page" in params:
-        return f"{cenario}_{recurso}_page_{params['page']}.json"
-    return f"{cenario}_{recurso}.json"
-
-
-def _gravador(scraper, cenario: str, dest: Path):
-    """``request_fn`` que delega ao retry do scraper e grava a resposta JSON."""
-
-    def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
-        # A captura passa pelo retry do próprio raspador, que não é público.
-        resp: requests.Response = scraper._request_with_retry(method, url, **kwargs)  # noqa: SLF001
-        nome = _nome_arquivo(cenario, url, kwargs.get("params"))
-        corpo = json.dumps(resp.json(), ensure_ascii=False, indent=1) + "\n"
-        (dest / nome).write_text(corpo, encoding="utf-8")
-        logger.info("  %s", nome)
-        time.sleep(0.5)
-        return resp
-
-    return request_fn
-
-
 def main() -> None:
     """Captura os samples do TRF1."""
     logging.basicConfig(level=logging.INFO, format="[trf1] %(message)s")
@@ -88,7 +58,7 @@ def main() -> None:
     brutos: dict[str, Any] = {}
     for cenario, cnj in CENARIOS:
         logger.info("cpopg/%s: %s", cenario, cnj)
-        request_fn = _gravador(scraper, cenario, dest)
+        request_fn = gravador(scraper, cenario, dest, logger)
         if cenario == "sem_resultado":
             if buscar_processo(request_fn, APLICACAO_1G, cnj)["result"]:
                 raise RuntimeError(f"[trf1] {cnj} deveria não ter resultado")

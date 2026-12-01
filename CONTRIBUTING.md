@@ -220,7 +220,7 @@ Medição ao vivo demorada roda em segundo plano desde o início, com `python -u
 
 Código comum, como `core/` e `utils/`, não aponta tribunal; nesse caso, e antes de versão ou depois de refatoração ampla, rodar a execução completa: `uv run pytest tests -m "integration and not release"` e os notebooks pelo comando de **Notebooks como sanity check**.
 
-De IP residencial os testes `anti_bot` também passam, então `-m integration` os inclui; um bloqueio Akamai ainda vira `xfail` (ver **Marker `anti_bot`**). Uma falha que já existia na `main` aparece também na branch: para saber se a quebra veio da mudança, rodar o mesmo comando na `main` e comparar.
+De IP residencial os testes `anti_bot` também passam, então `-m integration` os inclui; um bloqueio Akamai ainda vira `xfail` (ver **Marker `anti_bot`**). Uma falha que já existia na `main` aparece também na branch: para saber se a quebra veio da mudança, rodar o mesmo comando na `main` e comparar. Rodar as duas ao mesmo tempo, uma vez cada (dois comandos em segundo plano, cada um na sua worktree), e não em sequência: com o Akamai do TRF3 segurando as requisições, cada rodada do `cpopg` leva minutos em timeouts e novas tentativas, e o resultado varia entre rodadas (em 01/12/2026, três rodadas seguidas da branch e da `main` levaram 15 min e deram `xfail` e `timeout` alternados nos dois lados).
 
 ### Workflow `Integração` (disparo manual)
 

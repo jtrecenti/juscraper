@@ -100,6 +100,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Fixed
 
 - TRF1 `cpopg`: volta a consultar processos, pela API JSON que substituiu a consulta pública JSF (ver `Changed`). Desde a troca, toda consulta saía como linha só com `id_cnj` e `motivo_falha` `http_404`.
+- TRF3 `cpopg`, `cposg`, `cpopg_parse` e `cposg_parse`: o DataFrame traz sempre as colunas do detalhe, vazias nas linhas que não foram lidas. Antes, quando nenhum CNJ do lote era lido, o resultado saía só com `id_cnj` (e `motivo_falha`), e `df[["processo", "classe"]]` levantava `KeyError`, como já valia para TRF1, TRF5 e TJPE (#442).
+- TRF3 `cpopg(..., download_pecas=True)` e `cposg(..., download_pecas=True)`: um erro ao gravar uma peça (disco cheio, sem permissão, pasta que não pode ser criada) deixa de derrubar o lote inteiro, com as consultas já feitas. As peças daquele processo param ali: a peça e as seguintes, que não são pedidas, entram em `pecas_falhas` com `resposta_inesperada`, a linha mantém o detalhe e sai com `motivo_falha` `resposta_inesperada`, e os demais processos seguem, como no TRF1, no TRF5 e no TJPE.
 
 ## [0.6.0] - 2026-11-30
 

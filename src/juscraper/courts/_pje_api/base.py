@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.base import recusar_kwargs_sem_efeito
-from ...core.download import gravar_arquivo
+from ...core.download import ErroDeGravacaoError, gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -257,14 +257,14 @@ class PJeAPIScraper(HTTPScraper):
         if alvo is None:
             return _Consulta(bruto, None, [], [])
         id_processo, documentos = alvo
+        # A pasta do processo é criada por ``gravar_arquivo``, já dentro do erro de gravação tratado abaixo.
         proc_dir = Path(base_dir) / cnj
-        proc_dir.mkdir(parents=True, exist_ok=True)
         paths: list[str] = []
         falhas: list[dict[str, Any]] = []
         for i, doc in enumerate(documentos):
             try:
                 resultado = self._baixar_peca(cnj, doc, proc_dir, app, id_processo)
-            except (BotChallengeBlockedError, OSError) as exc:
+            except (BotChallengeBlockedError, ErroDeGravacaoError) as exc:
                 return self._encerrar_pecas(cnj, _Consulta(bruto, None, paths, falhas), documentos[i:], exc)
             if isinstance(resultado, str):
                 paths.append(resultado)
@@ -314,9 +314,11 @@ class PJeAPIScraper(HTTPScraper):
         ausente ou recusado por :func:`token_valido` (alfabeto ou comprimento)
         sai ``resposta_inesperada`` antes de qualquer requisição, e o caminho
         final ainda é conferido contra o diretório do processo. Bloqueio
-        anti-bot, dependência ausente e erro de gravação (``OSError`` de
-        :func:`~juscraper.core.download.gravar_arquivo`, que não deixa arquivo
-        truncado) sobem; os demais erros saem com o motivo.
+        anti-bot, dependência ausente e erro de gravação
+        (:class:`~juscraper.core.download.ErroDeGravacaoError` de
+        :func:`~juscraper.core.download.gravar_arquivo`, que cria a pasta do
+        processo e não deixa arquivo truncado) sobem; os demais erros saem com
+        o motivo.
         """
         id_documento = _id_documento(doc)
         falha = {"id": id_documento, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}

@@ -25,6 +25,9 @@ from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
 from .schemas import InputCpopgTRF1
 
+#: Default de ``max_renovacoes_falhas_seguidas``, que separa o parâmetro omitido do informado.
+_NAO_INFORMADO = object()
+
 #: Raiz da API da consulta pública de 1º grau.
 API_URL_1G = "https://pje1g-consultapublica.trf1.jus.br/consultapublica/api"
 
@@ -52,6 +55,7 @@ class TRF1Scraper(PJeAPIScraper):
         verbose: int = 0,
         download_path: str | None = None,
         sleep_time: float = 1.0,
+        max_renovacoes_falhas_seguidas: object = _NAO_INFORMADO,
         **kwargs: Any,
     ) -> None:
         """Cria o raspador.
@@ -60,17 +64,17 @@ class TRF1Scraper(PJeAPIScraper):
             verbose: Nível de log.
             download_path: Diretório de downloads (as peças do ``cpopg``).
             sleep_time: Pausa entre requisições, em segundos.
+            max_renovacoes_falhas_seguidas: Deprecado, sem efeito: o TRF1
+                passou à API JSON, que não usa a sessão do PJe que ele
+                limitava. Informado (por nome ou na 4ª posição), é ignorado
+                com ``DeprecationWarning``; sai na 0.8.0, sem substituto.
             **kwargs: ``politica=``, repassado a
                 :class:`~juscraper.core.http.HTTPScraper`.
-                ``max_renovacoes_falhas_seguidas`` (deprecado) é ignorado com
-                ``DeprecationWarning`` e sai na 0.8.0: não tem efeito desde
-                que o TRF1 passou à API JSON, que não usa a sessão do PJe.
 
         Raises:
             TypeError: Argumento desconhecido.
         """
-        if "max_renovacoes_falhas_seguidas" in kwargs:
-            kwargs.pop("max_renovacoes_falhas_seguidas")
+        if max_renovacoes_falhas_seguidas is not _NAO_INFORMADO:
             avisar(
                 f"{type(self).__name__}: max_renovacoes_falhas_seguidas não tem efeito desde que o TRF1 passou à "
                 "API JSON da consulta pública, que não usa a sessão do PJe. O parâmetro é ignorado e sai na "
