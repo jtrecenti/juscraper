@@ -11,6 +11,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
 
+### Deprecated
+
+- `juscraper.utils.sanitize_filename`: deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto: nenhuma parte do juscraper a usa. Passa a emitir `DeprecationWarning`; o resultado não muda.
+
 ### Removed
 
 - **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos. Os deprecados na 0.6.0 saem na versão anunciada; os demais, inclusive os que tinham a 1.0 como alvo, saem antes do prazo, por decisão do mantenedor. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.7.0).
