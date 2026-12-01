@@ -155,6 +155,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#juscraper.courts.tjam.client.TJAMScraper" id="toc-juscraper.courts.tjam.client.TJAMScraper" class="nav-link active" data-scroll-target="#juscraper.courts.tjam.client.TJAMScraper">courts.tjam.client.TJAMScraper</a>
   <ul class="collapse">
+  <li><a href="#attributes" id="toc-attributes" class="nav-link" data-scroll-target="#attributes">Attributes</a></li>
   <li><a href="#methods" id="toc-methods" class="nav-link" data-scroll-target="#methods">Methods</a>
   <ul class="collapse">
   <li><a href="#juscraper.courts.tjam.client.TJAMScraper.cjsg" id="toc-juscraper.courts.tjam.client.TJAMScraper.cjsg" class="nav-link" data-scroll-target="#juscraper.courts.tjam.client.TJAMScraper.cjsg">cjsg</a></li>
@@ -163,6 +164,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#juscraper.courts.tjam.client.TJAMScraper.listar_assuntos" id="toc-juscraper.courts.tjam.client.TJAMScraper.listar_assuntos" class="nav-link" data-scroll-target="#juscraper.courts.tjam.client.TJAMScraper.listar_assuntos">listar_assuntos</a></li>
   <li><a href="#juscraper.courts.tjam.client.TJAMScraper.listar_classes" id="toc-juscraper.courts.tjam.client.TJAMScraper.listar_classes" class="nav-link" data-scroll-target="#juscraper.courts.tjam.client.TJAMScraper.listar_classes">listar_classes</a></li>
   <li><a href="#juscraper.courts.tjam.client.TJAMScraper.listar_orgaos" id="toc-juscraper.courts.tjam.client.TJAMScraper.listar_orgaos" class="nav-link" data-scroll-target="#juscraper.courts.tjam.client.TJAMScraper.listar_orgaos">listar_orgaos</a></li>
+  <li><a href="#juscraper.courts.tjam.client.TJAMScraper.set_download_path" id="toc-juscraper.courts.tjam.client.TJAMScraper.set_download_path" class="nav-link" data-scroll-target="#juscraper.courts.tjam.client.TJAMScraper.set_download_path">set_download_path</a></li>
+  <li><a href="#juscraper.courts.tjam.client.TJAMScraper.set_verbose" id="toc-juscraper.courts.tjam.client.TJAMScraper.set_verbose" class="nav-link" data-scroll-target="#juscraper.courts.tjam.client.TJAMScraper.set_verbose">set_verbose</a></li>
   </ul></li>
   </ul></li>
   </ul>
@@ -183,6 +186,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador do Tribunal de Justiça do Amazonas, na plataforma eSAJ; só o <code>cjsg</code> está implementado.</p>
+<section id="attributes" class="level2">
+<h2 class="anchored" data-anchor-id="attributes">Attributes</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="#juscraper.courts.tjam.client.TJAMScraper.download_path">download_path</a></td>
+<td>Diretório de download.</td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
 <table class="caption-top table">
@@ -216,6 +236,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><a href="#juscraper.courts.tjam.client.TJAMScraper.listar_orgaos">listar_orgaos</a></td>
 <td>Lista os órgãos julgadores (seções) de segundo grau.</td>
+</tr>
+<tr class="odd">
+<td><a href="#juscraper.courts.tjam.client.TJAMScraper.set_download_path">set_download_path</a></td>
+<td>Define a pasta dos downloads.</td>
+</tr>
+<tr class="even">
+<td><a href="#juscraper.courts.tjam.client.TJAMScraper.set_verbose">set_verbose</a></td>
+<td>Define o nível de detalhe das mensagens do raspador.</td>
 </tr>
 </tbody>
 </table>
@@ -681,6 +709,70 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjac <span class="op">=</span> jus.scraper(<span class="st">"tjac"</span>)  <span class="co"># ou outro tribunal eSAJ</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> orgaos <span class="op">=</span> tjac.listar_orgaos(grau<span class="op">=</span><span class="st">"2"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+</section>
+<section id="juscraper.courts.tjam.client.TJAMScraper.set_download_path" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.tjam.client.TJAMScraper.set_download_path">set_download_path</h3>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>courts.tjam.client.TJAMScraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Define a pasta dos downloads.</p>
+<section id="parameters-6" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>path</td>
+<td><code>str</code> | None</td>
+<td>Pasta onde os <code>*_download</code> gravam os arquivos; com <code>None</code>, uma pasta temporária é criada no primeiro uso.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="exemplo-4" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-4">Exemplo</h4>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_download_path(<span class="st">"dados/tjrs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+</section>
+<section id="juscraper.courts.tjam.client.TJAMScraper.set_verbose" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.tjam.client.TJAMScraper.set_verbose">set_verbose</h3>
+<div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>courts.tjam.client.TJAMScraper.set_verbose(verbose)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Define o nível de detalhe das mensagens do raspador.</p>
+<section id="parameters-7" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-7">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>verbose</td>
+<td><code>int</code></td>
+<td>Nível de detalhe; <code>0</code> não registra nada.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="exemplo-5" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-5">Exemplo</h4>
+<div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_verbose(<span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 
 
 </section>
