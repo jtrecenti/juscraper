@@ -57,7 +57,7 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
 
 
 def build_cjsg_form_body(inp: InputCJSGEsajBase) -> dict[str, Any]:
-    """Return the form body expected by ``cjsg/resultadoCompleta.do`` (eSAJ-puros).
+    """Corpo do POST de ``cjsg/resultadoCompleta.do`` nos eSAJ-puros.
 
     ``origem`` e ``data_publicacao_*`` são de
     :class:`~juscraper.courts._esaj.schemas.InputCJSGEsajPuro`; com outro

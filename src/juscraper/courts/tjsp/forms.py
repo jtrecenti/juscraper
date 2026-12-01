@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 
 def build_tjsp_cjsg_body(inp: InputCJSGEsajBase) -> dict[str, Any]:
-    """Build the POST body for TJSP ``cjsg/resultadoCompleta.do``.
+    """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP.
 
     ``baixar_sg`` é de :class:`~juscraper.courts.tjsp.schemas.InputCJSGTJSP`;
     com outro schema da família, vale ``True``.

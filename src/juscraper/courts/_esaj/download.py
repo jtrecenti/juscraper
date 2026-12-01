@@ -1,10 +1,10 @@
 """Shared POST-then-paginated-GET download flow for eSAJ cjsg.
 
-Absorbs the near-identical ``cjsg_download.py`` modules from the five eSAJ
-puros (TJAC/TJAL/TJAM/TJCE/TJMS) plus TJSP's ``cjsg_download.py``. TJSP
-sends a slightly different form body (built by its ``_build_cjsg_body``) and a
-Chrome-flavoured User-Agent (``CJSG_CHROME_UA``). A URL base, a pausa e o
-User-Agent saem do raspador; o tipo de decisão e as páginas, do ``inp``.
+Junta os ``cjsg_download.py`` quase iguais dos cinco eSAJ-puros
+(TJAC/TJAL/TJAM/TJCE/TJMS) e o do TJSP. O TJSP manda um corpo um pouco
+diferente (montado pelo seu ``_build_cjsg_body``) e o User-Agent do Chrome
+(``CJSG_CHROME_UA``). A URL base, a pausa e o User-Agent saem do raspador; o
+tipo de decisão e as páginas, do ``inp``.
 
 Todas as chamadas HTTP — POST inicial (``resultadoCompleta.do``), GET da
 primeira página (``trocaDePagina.do?pagina=1``, usado também para
@@ -81,8 +81,8 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
             (#203 retry policy), ``BASE_URL``, ``sleep_time`` (pausa entre o
             POST e o GET seguinte) e ``CJSG_CHROME_UA`` (com ``True``, o UA do
             Chrome, do TJSP; senão, o UA do juscraper).
-        body: Form body for ``POST cjsg/resultadoCompleta.do``.
-        tipo_decisao: ``"acordao"`` or ``"monocratica"``.
+        body: Corpo do ``POST cjsg/resultadoCompleta.do``.
+        tipo_decisao: ``"acordao"`` ou ``"monocratica"``.
 
     Returns:
         First-page HTML as a ``str`` (latin1-decoded).
@@ -120,7 +120,7 @@ def download_cjsg_pages(
     download_path: str,
     get_n_pags_callback: Callable[[str], int],
 ) -> str:
-    """Execute the eSAJ cjsg two-step flow and save raw HTML files.
+    """Faz o fluxo de dois passos do cjsg do eSAJ e grava os HTMLs brutos.
 
     Args:
         scraper: Raspador eSAJ que provê ``session`` (com adapters já
@@ -131,13 +131,13 @@ def download_cjsg_pages(
         inp: Filtros validados do cjsg. Dele saem ``tipo_decisao``, repetido
             como ``tipoDeDecisao`` na query de ``trocaDePagina.do``, e as
             páginas pedidas (``paginas_normalizadas``; ``None`` baixa todas).
-        body: Form body for ``POST cjsg/resultadoCompleta.do``, montado de
-            ``inp`` pelo ``_build_cjsg_body`` do raspador. Must include
-            ``tipoDecisaoSelecionados`` (``A`` or ``D``).
-        download_path: Base directory; actual files land under
-            ``<download_path>/cjsg/<YYYYMMDDHHMMSS>_<sufixo>/cjsg_NNNNN.html``.
-        get_n_pags_callback: Callable that receives the first-page HTML and
-            returns the total page count.
+        body: Corpo do ``POST cjsg/resultadoCompleta.do``, montado de ``inp``
+            pelo ``_build_cjsg_body`` do raspador, com
+            ``tipoDecisaoSelecionados`` (``A`` ou ``D``).
+        download_path: Pasta base; os arquivos vão para
+            ``<download_path>/cjsg/<AAAAMMDDhhmmss>_<sufixo>/cjsg_NNNNN.html``.
+        get_n_pags_callback: Função que recebe o HTML da primeira página e
+            devolve o total de páginas.
 
     Returns:
         Path to the directory containing the downloaded files.
