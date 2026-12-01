@@ -12,7 +12,8 @@ import sys
 import requests
 
 import juscraper as jus
-from juscraper.courts.tjap.download import BASE_URL, FRONT_URL, RESULTS_PER_PAGE, _build_payload
+from juscraper.core.parse_utils import corpo_json
+from juscraper.courts.tjap.download import _HEADERS, BASE_URL, RESULTS_PER_PAGE, _build_payload
 
 from ._util import dump, samples_dir_for
 
@@ -26,12 +27,7 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filena
     response = session.post(
         BASE_URL,
         data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "Referer": FRONT_URL,
-            "tucujuris-front-url": FRONT_URL,
-        },
+        headers=dict(_HEADERS),
         timeout=30,
     )
     response.raise_for_status()
@@ -65,15 +61,10 @@ def capture_parametros_insuficientes() -> None:
     resposta = jus.scraper("tjap").session.post(
         BASE_URL,
         json=_build_payload(""),
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "Referer": FRONT_URL,
-            "tucujuris-front-url": FRONT_URL,
-        },
+        headers=dict(_HEADERS),
         timeout=30,
     )
-    dados = resposta.json() if "json" in resposta.headers.get("Content-Type", "") else None
+    dados = corpo_json(resposta)
     if not isinstance(dados, dict) or dados.get("mensagem") != "Parametros insuficientes para a consulta.":
         raise RuntimeError(
             f"[tjap] esperava a recusa 'Parametros insuficientes', veio HTTP {resposta.status_code}: "

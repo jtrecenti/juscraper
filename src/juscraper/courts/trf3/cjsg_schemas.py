@@ -12,7 +12,7 @@ from pydantic import BeforeValidator, Field
 
 from ...schemas import DataJulgamentoMixin, DataPublicacaoMixin, InteiroSemBool, OutputCJSGBase, SearchBase
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
-from ...utils.params import informado
+from ...utils.params import exigir_algum_criterio, informado
 
 BaseCJSGTRF3 = Literal[
     "acordaos",
@@ -153,9 +153,12 @@ def validar_combinacoes(inp: InputCJSGTRF3) -> None:
             f"TRF3 cjsg: a base {inp.base!r} não aceita o(s) filtro(s) "
             f"{', '.join(recusados)}; o formulário dessa base não tem esses campos."
         )
-    if not informado(inp.pesquisa) and not any(informado(getattr(inp, nome)) for nome in _CRITERIOS):
-        filtros = ", ".join(nome for nome in _CRITERIOS if not nome.startswith("data_"))
-        raise ValueError(f"TRF3 cjsg: informe pesquisa ou ao menos um filtro ({filtros} ou datas).")
+    exigir_algum_criterio(
+        "TRF3 cjsg",
+        "Sem critério, o portal recusa a busca.",
+        pesquisa=inp.pesquisa,
+        **{nome: getattr(inp, nome) for nome in _CRITERIOS},
+    )
 
 
 class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

@@ -49,7 +49,6 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Any
 from urllib.parse import urlparse
 
 import requests
@@ -57,7 +56,7 @@ import requests
 import juscraper as jus
 from juscraper.courts.tjpe.download import mensagens_de_validacao, step1_get_session, step2_post_search
 
-from ._util import dump, samples_dir_for
+from ._util import dump, request_fn_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -130,12 +129,7 @@ def capture_relator_invalido() -> None:
     Raises:
         RuntimeError: A resposta não traz a mensagem de validação; nada é gravado.
     """
-    session = jus.scraper("tjpe").session
-
-    def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
-        kwargs.pop("perfil", None)  # perfil da política do raspador; aqui o pedido vai direto, sem retry
-        return session.request(method, url, timeout=60, **kwargs)
-
+    request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
     search_html, viewstate = step1_get_session(request_fn)
     html, _ = step2_post_search(request_fn, viewstate, "", relator="Relator Inexistente", search_html=search_html)
     mensagem = mensagens_de_validacao(html)
@@ -155,6 +149,8 @@ def main() -> None:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
     if not pedidos or "relator_invalido" in pedidos:
         capture_relator_invalido()
+    if pedidos == {"relator_invalido"}:
+        return
     dest = samples_dir_for("tjpe", "cjsg")
     scraper = jus.scraper("tjpe")
 

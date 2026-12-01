@@ -20,6 +20,7 @@ import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.parse_utils import corpo_json
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload, conferir_bloqueio
 
 from ._util import dump, samples_dir_for
@@ -93,7 +94,7 @@ def capture_bloqueio() -> None:
         dump(samples_dir_for("tjro", "cjsg") / "bloqueio_robotizacao.html", resposta.content)
         logger.info("[tjro] wrote bloqueio_robotizacao.html (bytes=%s)", len(resposta.content))
         return
-    if "json" in resposta.headers.get("Content-Type", ""):
+    if corpo_json(resposta) is not None:
         logger.warning(
             "[tjro] o portal respondeu a busca com JSON, sem bloqueio; bloqueio_robotizacao.html fica como está"
         )

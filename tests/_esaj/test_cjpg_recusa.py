@@ -12,13 +12,14 @@ import pytest
 import requests
 import responses
 
+import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts._esaj.cjpg_download import cjpg_download
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 from tests._helpers import load_sample_bytes
 
 MENSAGEM = "Preencha ao menos um campo de pesquisa."
-BASES = {"tjsp": "https://esaj.tjsp.jus.br/", "tjms": "https://esaj.tjms.jus.br/"}
+BASES = {sigla: jus.scraper(sigla).BASE_URL for sigla in ("tjsp", "tjms")}
 
 
 @pytest.mark.parametrize("tribunal", sorted(BASES))

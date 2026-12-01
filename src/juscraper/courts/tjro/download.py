@@ -46,16 +46,17 @@ def conferir_bloqueio(resp: requests.Response) -> None:
         return
     soup = BeautifulSoup(resp.content, "html.parser")
     paragrafo = soup.select_one("#content p")
-    texto = re.sub(r"\s+([,.])", r"\1", paragrafo.get_text(" ", strip=True)) if paragrafo else ""
+    texto = " ".join(paragrafo.get_text().split()) if paragrafo else ""
     support_id = _SUPPORT_ID.search(soup.get_text(" "))
+    referencia = support_id.group(1) if support_id else None
     mensagem = f'O portal do TJRO bloqueou a requisição em {resp.url} (página "Página Bloqueada", com HTTP 200)'
     mensagem += f': "{texto}"' if texto else "."
-    if support_id:
-        mensagem += f" Support ID: {support_id.group(1)}."
+    if referencia:
+        mensagem += f" Support ID: {referencia}."
     raise BotChallengeBlockedError(
         "TJRO",
         resp.url,
-        reference=support_id.group(1) if support_id else None,
+        reference=referencia,
         bot_manager="WAF",
         mensagem=mensagem,
     )

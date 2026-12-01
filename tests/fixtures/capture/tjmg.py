@@ -51,9 +51,6 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Any
-
-import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError
@@ -61,7 +58,7 @@ from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
 from juscraper.utils.pagination import selecao_de_paginas
 
-from ._util import dump, samples_dir_for
+from ._util import dump, request_fn_da_sessao, respostas_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -122,9 +119,6 @@ def main() -> None:
 
     scraper.session.hooks["response"].append(hook)
 
-    if sys.argv[1:] == ["sem_palavras"]:
-        capture_sem_palavras()
-        return
     if sys.argv[1:] == ["teto"]:
         # Only the two search pages: the session samples (form, captcha, DWR) stay as they are.
         seen_files.update({"form_acordao.html", "captcha.png", "dwr_validate.txt"})
@@ -147,30 +141,22 @@ def capture_sem_palavras() -> None:
         RuntimeError: O portal listou acórdãos ou respondeu outra coisa; nada é gravado.
     """
     session = jus.scraper("tjmg").session
-    respostas: list[requests.Response] = []
-
-    def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
-        kwargs.pop("perfil", None)  # perfil da política do raspador; aqui o pedido vai direto, sem retry
-        resposta = session.request(method, url, timeout=60, **kwargs)
-        resposta.raise_for_status()
-        respostas.append(resposta)
-        return resposta
-
     try:
-        tjmg_download.cjsg_download(
-            "",
-            paginas=selecao_de_paginas(1),
-            pesquisar_por="ementa",
-            order_by="2",
-            data_julgamento_inicial="01/01/2025",
-            data_julgamento_final="31/01/2025",
-            data_publicacao_inicial="",
-            data_publicacao_final="",
-            linhas_por_pagina=10,
-            sleep_time=0,
-            request_fn=request_fn,
-            session=session,
-        )
+        with respostas_da_sessao(session) as respostas:
+            tjmg_download.cjsg_download(
+                "",
+                paginas=selecao_de_paginas(1),
+                pesquisar_por="ementa",
+                order_by="2",
+                data_julgamento_inicial="01/01/2025",
+                data_julgamento_final="31/01/2025",
+                data_publicacao_inicial="",
+                data_publicacao_final="",
+                linhas_por_pagina=10,
+                sleep_time=0,
+                request_fn=request_fn_da_sessao(session),
+                session=session,
+            )
     except BuscaRecusadaError as recusa:
         dump(samples_dir_for("tjmg", "cjsg") / "sem_palavras.html", respostas[-1].content)
         logger.info("[tjmg/sem_palavras] -> sem_palavras.html (%r)", recusa.mensagem_do_portal)
@@ -269,4 +255,7 @@ def _capture_teto(scraper, state: dict) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] == ["sem_palavras"]:
+        capture_sem_palavras()
+    else:
+        main()
