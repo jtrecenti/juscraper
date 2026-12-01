@@ -63,8 +63,7 @@ class TestApiFailureRaisesPartialError:
 
 class TestParseErrorEmitsWarning:
     def test_malformed_hits_lanca_excecao_de_parse(self):
-        # hits deveria ser lista de dicts; passando string, o .get() sobre cada
-        # "hit" propaga AttributeError no parser.
+        # hits deveria ser lista de dicts; item que não é objeto levanta TypeError no parser.
         malformed = {"hits": {"hits": ["not-a-dict"]}}
-        with pytest.raises(AttributeError, match="has no attribute 'get'"):
+        with pytest.raises(TypeError, match="deve ser um objeto: 'not-a-dict'"):
             parse_datajud_api_response(malformed)

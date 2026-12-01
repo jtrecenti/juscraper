@@ -25,7 +25,7 @@ from juscraper.courts.trf3.cjsg_download import (
     build_cjsg_payload,
 )
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
-from tests._helpers import assert_no_mojibake, load_sample_bytes
+from tests._helpers import AKAMAI_ACCESS_DENIED, assert_no_mojibake, load_sample_bytes
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sample
 
 CJSG_MIN_COLUMNS = {
@@ -277,16 +277,10 @@ def test_cjsg_sessao_expirada_na_pagina_2_levanta(mocker):
     assert len(responses.calls) == 5
 
 
-_ACCESS_DENIED = (
-    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
-)
-
-
 @pytest.mark.parametrize(
     ("corpo", "referencia"),
     [
-        (_ACCESS_DENIED, "18.27f62917.1779623119.a59b1f4c"),
+        (AKAMAI_ACCESS_DENIED, "18.27f62917.1779623119.a59b1f4c"),
         # 403 do sensor de bot, sem "Access Denied", capturado na consulta processual
         # (pje1g-consultapublica). O do portal de jurisprudência não foi observado;
         # a guarda é a mesma, e a página do portal traz o mesmo ``sec-overlay``.

@@ -64,6 +64,14 @@ def _pdf() -> bytes:
     return load_sample_bytes("trf3", "cpopg_pecas/documento.pdf")
 
 
+def _registrar_pdfs_do_paginado() -> list[str]:
+    """Registra o PDF de cada documento do ``paginado`` e devolve os ids, na ordem da API."""
+    ids = _ids_documentos("cpopg", "paginado")
+    for id_documento in ids:
+        _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", id_documento, body=_pdf(), content_type="application/pdf")
+    return ids
+
+
 def test_cpopg_download_pecas_default_false() -> None:
     """``download_pecas=False`` e ``diretorio=None`` por default, aceitos só por nome."""
     for metodo in ("cpopg", "cposg"):
@@ -97,9 +105,7 @@ def test_cpopg_sem_download_pecas_nao_pede_documento(tmp_path) -> None:
 def test_cpopg_download_pecas_grava_pdfs(tmp_path) -> None:
     """Cada documento vira ``<diretorio>/<cnj>/<id>.pdf`` e a coluna ``pecas`` lista os caminhos."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    ids = _ids_documentos("cpopg", "paginado")
-    for id_documento in ids:
-        _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", id_documento, body=_pdf(), content_type="application/pdf")
+    ids = _registrar_pdfs_do_paginado()
 
     df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
@@ -113,12 +119,42 @@ def test_cpopg_download_pecas_grava_pdfs(tmp_path) -> None:
 def test_cpopg_download_pecas_usa_download_path(tmp_path) -> None:
     """Sem ``diretorio``, as peças vão para o ``download_path`` do construtor."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    for id_documento in _ids_documentos("cpopg", "paginado"):
-        _registrar_pdf(BASE_URL_1G, "cpopg", "paginado", id_documento, body=_pdf(), content_type="application/pdf")
+    _registrar_pdfs_do_paginado()
 
     df = jus.scraper("trf3", sleep_time=0, download_path=str(tmp_path)).cpopg(CNJ_PAGINADO, download_pecas=True)
 
     assert all(Path(p).parent == tmp_path / CNJ_PAGINADO for p in df.iloc[0]["pecas"])
+
+
+@responses.activate
+def test_cpopg_download_pecas_espera_sleep_time_antes_de_cada_peca(mocker, tmp_path) -> None:
+    """Com ``download_pecas``, as 3 peças somam 3 pausas às 4 das páginas de movimentações."""
+    sleep = mocker.patch("time.sleep")
+    registrar_processo(BASE_URL_1G, "cpopg", "paginado")
+    ids = _registrar_pdfs_do_paginado()
+
+    df = jus.scraper("trf3", sleep_time=0.25).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert len(df.iloc[0]["pecas"]) == len(ids) == 3
+    assert sleep.call_args_list == [mocker.call(0.25)] * (4 + 3)
+
+
+@responses.activate
+def test_cpopg_download_pecas_regrava_no_mesmo_diretorio(tmp_path) -> None:
+    """A pasta do processo já criada pela chamada anterior não derruba a seguinte, que regrava os PDFs."""
+    registrar_processo(BASE_URL_1G, "cpopg", "paginado")
+    _registrar_pdfs_do_paginado()
+    scraper = jus.scraper("trf3", sleep_time=0)
+
+    primeira = scraper.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+    for caminho in primeira.iloc[0]["pecas"]:
+        Path(caminho).write_bytes(b"")
+    segunda = scraper.cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    assert segunda.iloc[0]["pecas"] == primeira.iloc[0]["pecas"]
+    assert len(segunda.iloc[0]["pecas"]) == 3
+    assert segunda.iloc[0]["pecas_falhas"] == []
+    assert all(Path(caminho).read_bytes() == _pdf() for caminho in segunda.iloc[0]["pecas"])
 
 
 @responses.activate

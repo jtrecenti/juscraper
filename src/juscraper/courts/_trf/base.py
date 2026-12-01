@@ -44,6 +44,7 @@ from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
     BROWSER_HEADERS,
+    DETALHE,
     DOCUMENTOS,
     MOVIMENTACOES,
     FormFieldIds,
@@ -51,6 +52,7 @@ from .download import (
     build_search_payload,
     ca_da_busca,
     com_paginas_extras,
+    conferir,
     extract_documento_urls,
     extract_form_field_ids,
     fetch_detail,
@@ -404,9 +406,10 @@ class TRFConsultaScraper(HTTPScraper):
 
         A entrada ``None`` vira linha com ``id_cnj`` e ``None`` nas demais
         colunas, para separar "consultado, mas ausente" de "nunca consultado".
-        Um HTML que sobreviveu ao download mas falhou no parse vira linha só
-        com ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua. As
-        colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a
+        Um HTML que sobreviveu ao download mas falhou no parse, ou que não é o
+        detalhe do processo (a página "Acesso negado!", o desafio do WAF), vira
+        linha só com ``id_cnj`` preenchido, com ``UserWarning``, e o lote
+        continua. As colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a
         coluna ``motivo_falha``: um ``None`` vindo de :meth:`cpopg_download`
         pode ser processo ausente ou requisição que falhou, e só :meth:`cpopg`
         sabe qual.
@@ -429,7 +432,13 @@ class TRFConsultaScraper(HTTPScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        rows = linhas_de_processos(id_cnj_list, htmls, [None] * len(htmls), parse=parse_detail, logger=logger)
+        rows = linhas_de_processos(
+            id_cnj_list,
+            htmls,
+            [None] * len(htmls),
+            parse=lambda html: parse_detail(conferir(html, DETALHE, self.TRIBUNAL_NAME)),
+            logger=logger,
+        )
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
         return _detalhe_em_dataframe(rows)
 

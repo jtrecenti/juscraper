@@ -376,7 +376,7 @@ class HTTPScraper(BaseScraper):
         return replace(policy, **ajustes) if ajustes else policy
 
     @staticmethod
-    def _send_once(
+    def _send_once(  # noqa: PLR0913 - espelha requests.Session.request, mais a política e a tentativa
         sess: requests.Session,
         method: str,
         url: str,
@@ -417,7 +417,7 @@ class HTTPScraper(BaseScraper):
         o override existente do TJCE continua funcionando sem mudança.
         """
 
-    def _request_with_retry(
+    def _request_with_retry(  # noqa: PLR0913 - espelha requests.Session.request, mais as opções da política
         self,
         method: str,
         url: str,

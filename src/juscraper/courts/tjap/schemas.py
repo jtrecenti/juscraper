@@ -10,7 +10,10 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
+from pydantic import model_validator
+
 from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from ...utils.params import exigir_algum_criterio
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJAPScraper``.
 Orgao = Literal["0", "tj", "recursal"]
@@ -22,6 +25,11 @@ class InputCJSGTJAP(SearchBase):
 
     Endpoint REST JSON da plataforma Tucujuris. Kwargs desconhecidos sao
     rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
+
+    Sem ``pesquisa`` nem outro criterio (numero, relator, secretaria, classe,
+    origem ou ``votacao`` diferente de ``"0"``), levanta ``ValidationError``
+    antes da requisicao: o portal responde "Parametros insuficientes para a
+    consulta.". ``orgao`` e ``palavras_exatas`` sozinhos nao bastam.
     """
 
     orgao: Orgao = "0"
@@ -36,6 +44,27 @@ class InputCJSGTJAP(SearchBase):
     # ``"Unanime"`` e rejeitado: o portal o trata como ``"Maioria"`` (15/11/2026).
     votacao: Votacao = "0"
     origem: str | None = None
+
+    @model_validator(mode="after")
+    def _exige_criterio(self) -> InputCJSGTJAP:
+        # Sondagem de 01/12/2026: cada um destes, sozinho, passou da checagem
+        # de parametros (o portal respondeu com a do Turnstile); ``orgao``,
+        # ``palavras_exatas`` e ``pesquisa`` so com espacos, nao.
+        exigir_algum_criterio(
+            "TJAP cjsg",
+            'A votacao conta quando diferente de "0". Sem esses criterios, o portal responde '
+            '"Parametros insuficientes para a consulta."',
+            pesquisa=self.pesquisa,
+            numero_processo=self.numero_processo,
+            numero_acordao=self.numero_acordao,
+            numero_ano=self.numero_ano,
+            relator=self.relator,
+            secretaria=self.secretaria,
+            classe=self.classe,
+            origem=self.origem,
+            votacao=self.votacao != "0",
+        )
+        return self
 
 
 class OutputCJSGTJAP(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

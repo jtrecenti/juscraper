@@ -39,12 +39,14 @@ def paginas_do_recurso(pasta: Path, cenario: str, recurso: str) -> list[Path]:
     return sorted(pasta.glob(f"{cenario}_{recurso}_page_*.json"), key=lambda p: int(p.stem.rsplit("_", 1)[1]))
 
 
+def envelopes_do_recurso(pasta: Path, cenario: str, recurso: str) -> list[dict[str, Any]]:
+    """Os envelopes de todas as páginas de um recurso do cenário, na ordem da API."""
+    return [json.loads(a.read_text(encoding="utf-8")) for a in paginas_do_recurso(pasta, cenario, recurso)]
+
+
 def itens_do_cenario(pasta: Path, cenario: str, recurso: str) -> list[dict[str, Any]]:
     """Concatena o ``result`` de todas as páginas de um recurso do cenário."""
-    itens: list[dict[str, Any]] = []
-    for arquivo in paginas_do_recurso(pasta, cenario, recurso):
-        itens.extend(json.loads(arquivo.read_text(encoding="utf-8"))["result"])
-    return itens
+    return [item for envelope in envelopes_do_recurso(pasta, cenario, recurso) for item in envelope["result"]]
 
 
 def matcher_de_origem(app: AplicacaoPJe, rota: str) -> Callable[..., tuple[bool, str]]:

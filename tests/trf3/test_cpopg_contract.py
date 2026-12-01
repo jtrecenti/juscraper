@@ -20,8 +20,21 @@ from juscraper.courts._pje_api.download import busca_url, recurso_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, timeout_enviado, urls_enviadas
-from tests.trf3._api import carregar, id_processo_do_cenario, itens_do_cenario, registrar_busca, registrar_processo
+from tests._helpers import (
+    AKAMAI_ACCESS_DENIED,
+    assert_unknown_kwarg_raises,
+    load_sample_bytes,
+    timeout_enviado,
+    urls_enviadas,
+)
+from tests.trf3._api import (
+    carregar,
+    id_processo_do_cenario,
+    itens_do_cenario,
+    paginas_do_cenario,
+    registrar_busca,
+    registrar_processo,
+)
 
 COLUNAS = {
     "id_cnj",
@@ -101,6 +114,23 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     OutputCpopgTRF3.model_validate(row.to_dict())
     # Cada página registrada foi pedida exatamente uma vez: busca + dados + páginas.
     assert len(responses.calls) == 2 + paginas
+
+
+@responses.activate
+def test_cpopg_sleep_time_entre_cnjs_e_entre_paginas_dos_recursos(mocker) -> None:
+    """O ``sleep_time`` do construtor espaça os CNJs do lote e as páginas do mesmo recurso.
+
+    Dois processos: 7 pausas nas 8 páginas de movimentações do ``normal``, 1
+    entre os CNJs e 4 nas 5 do ``paginado``.
+    """
+    sleep = mocker.patch("time.sleep")
+    for cenario in ("normal", "paginado"):
+        registrar_processo(BASE_URL_1G, "cpopg", cenario)
+
+    df = jus.scraper("trf3", sleep_time=0.25).cpopg(["50211226520184036100", CNJ_PAGINADO])
+
+    assert df["motivo_falha"].isna().all()
+    assert sleep.call_args_list == [mocker.call(0.25)] * (7 + 1 + 4)
 
 
 @responses.activate
@@ -217,16 +247,12 @@ def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     assert df.iloc[1]["processo"] == "5021122-65.2018.4.03.6100"
 
 
-_ACCESS_DENIED = (
-    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
-)
 # 403 que a API do 1º grau devolveu em 15/11/2026 a um cliente que o sensor de
 # bot do Akamai não liberou: nginx genérico com os scripts do sensor.
 _SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
 
 
-@pytest.mark.parametrize("corpo", [_ACCESS_DENIED, _SENSOR_403], ids=["access_denied", "sensor"])
+@pytest.mark.parametrize("corpo", [AKAMAI_ACCESS_DENIED, _SENSOR_403], ids=["access_denied", "sensor"])
 @responses.activate
 def test_cpopg_bloqueio_akamai_encerra_o_lote(corpo) -> None:
     """403 do Akamai encerra o lote sem retentar: o bloqueado e os seguintes saem ``bloqueio_anti_bot``."""
@@ -531,10 +557,6 @@ def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
 # movimentações), com a mudança de cada teste feita em memória.
 
 
-def _movimentacoes_do_paginado() -> list[dict]:
-    return [carregar("cpopg", f"paginado_movimentacoes_page_{n}.json") for n in range(5)]
-
-
 def _cpopg_paginado_falha(movimentacoes: list[dict]) -> str:
     """O ``motivo_falha`` do processo paginado com as páginas de movimentações dadas."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado", substituir={"movimentacoes": movimentacoes})
@@ -554,7 +576,7 @@ def test_cpopg_page_info_sem_a_contagem_derruba_o_processo(chave: str) -> None:
     como no 500 conhecido da API: não há caso conhecido de ``pageInfo`` fora
     do formato que justifique seguir.
     """
-    paginas = _movimentacoes_do_paginado()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     del paginas[0]["pageInfo"][chave]
     assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
     assert not any("page=1" in url for url in urls_enviadas() if "movimentacoes" in url)
@@ -563,7 +585,7 @@ def test_cpopg_page_info_sem_a_contagem_derruba_o_processo(chave: str) -> None:
 @responses.activate
 def test_cpopg_last_diferente_da_contagem_derruba_o_processo() -> None:
     """``last`` que não bate com ``count``/``size`` levanta, em vez de baixar menos páginas."""
-    paginas = _movimentacoes_do_paginado()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     paginas[0]["pageInfo"]["last"] = 1
     assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
 
@@ -571,7 +593,7 @@ def test_cpopg_last_diferente_da_contagem_derruba_o_processo() -> None:
 @responses.activate
 def test_cpopg_pagina_que_repete_a_anterior_derruba_o_processo() -> None:
     """A API que ignora ``page`` e devolve a página anterior não duplica movimentações sem erro."""
-    paginas = _movimentacoes_do_paginado()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     paginas[2] = paginas[1]
     assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
 
@@ -579,7 +601,7 @@ def test_cpopg_pagina_que_repete_a_anterior_derruba_o_processo() -> None:
 @responses.activate
 def test_cpopg_pagina_vazia_dentro_do_total_derruba_o_processo() -> None:
     """Página dentro do total sem itens não vira coleta menor sem erro."""
-    paginas = _movimentacoes_do_paginado()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     paginas[3]["result"] = []
     assert _cpopg_paginado_falha(paginas) == "resposta_inesperada"
 

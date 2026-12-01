@@ -14,6 +14,18 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   - `cpopg(..., download_pecas=True)` grava `<diretorio>/<cnj>/<id>.pdf` (antes `<id>.html`), e o `id` de `documentos` e do nome do arquivo passa a ser o token opaco da API, no lugar do `idProcessoDoc` do PJe.
   - Colunas: entram `orgao_julgador_colegiado` e `outros_interessados`, e a ordem passa a ser `id_cnj`, `processo`, `classe`, `assunto`, `data_distribuicao`, `orgao_julgador`, `orgao_julgador_colegiado`, `jurisdicao`, `endereco_orgao`, `polo_ativo`, `polo_passivo`, `outros_interessados`, `movimentacoes`, `documentos` e `motivo_falha`. O formato dos itens de `polo_ativo`, `polo_passivo`, `movimentacoes` e `documentos` é o do TRF3 (ver as quebras do TRF3 na 0.6.0); quem lê as colunas por posição precisa passar a ler por nome.
   - Perfis HTTP: `api` (busca e detalhe, timeout de leitura de 60 s) e `documento` (PDF das peças, 120 s), sem nova tentativa em timeout ou erro de conexão, no lugar do perfil `cpopg`; `politica={"cpopg": ...}` levanta `ValueError`. O TRF1 não exige o extra `juscraper[tls]`: a API respondeu ao `requests` comum, inclusive de IP de datacenter.
+- A busca sem critério que o portal recusa levanta `ValueError` antes de qualquer requisição, com os parâmetros que bastam ao portal (`ValidationError`, subclasse dele, onde o schema confere; `ValueError` simples no TRF3 e no ComunicaCNJ). `pesquisa` só com espaços conta como ausente. Antes, a busca ia ao portal e o erro não dizia o motivo, ou o resultado saía vazio. Ver [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#searches-the-portal-refuses).
+
+  | Tribunal e método | O que o portal exige | Antes |
+  | --- | --- | --- |
+  | TJSP e TJMS `cjpg` | `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` ou data de julgamento | `PaginaInesperadaError` sobre a contagem ausente |
+  | TJAP `cjsg` | `pesquisa`, número, relator, secretaria, classe, origem ou `votacao` diferente de `"0"` | `TJAPApiError` com a pilha do servidor |
+  | TJMG `cjsg` | `pesquisa`, também com datas | `PaginaInesperadaError` depois do captcha, sugerindo captcha expirado |
+  | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` ou data de julgamento (`meio_tramitacao` não basta) | DataFrame vazio com aviso de "Nenhum documento encontrado" |
+  | TJPI `cjsg` | `pesquisa`, também com filtros | `PaginaInesperadaError` sobre a contagem ausente |
+  | TJRJ `cjsg` | `pesquisa` | `RuntimeError` "o form de busca nao redirecionou" |
+  | ComunicaCNJ `listar_comunicacoes` | `pesquisa` ou `numero_processo` | `pesquisa` só com espaços ia à API como consulta sem filtro |
+
 - O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
 
 ### Deprecated
@@ -25,6 +37,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | `htmls` | `brutos` |
 
 - TRF1 (construtor e `jus.scraper("trf1", ...)`): `max_renovacoes_falhas_seguidas` deixa de ter efeito, porque a API JSON não usa a sessão do PJe que ele limitava, e passa a ser aceito só com `DeprecationWarning`. Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto.
+
+- `juscraper.utils.sanitize_filename`: deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto: nenhuma parte do juscraper a usa. Passa a emitir `DeprecationWarning`; o resultado não muda.
 
 ### Removed
 
@@ -93,11 +107,16 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- PDPJ `contar`: o corpo `-1`, `+3` ou `1_000`, e `{"total": -2}`, levanta `InvalidJSONResponseError` em vez de virar contagem. O total embrulhado em `{"count": N}` ou `{"valor": N}` também deixa de ser aceito: nenhuma das duas chaves está na especificação da API (`processo-api/v2/api-docs`, v1.7.36), e a resposta real é o inteiro puro; `{"total": N}` continua aceito.
 - TJRS `cjsg`/`cjsg_download`: `secao` só com símbolos sem letra (como `"☃"`) levanta `ValidationError`; antes virava `""` e a busca seguia sem filtro de seção.
 - TRF3 `cjsg`: `sistema_interamericano` com nome sem letra nem número levanta `ValueError` explicando o problema; antes o trecho vazio casava com toda opção do dropdown, e com uma opção só ela era escolhida sem aviso.
 - TJPA `cjsg` e `cjsg_download`: a busca com mais de 10.000 resultados deixa de vir cortada em silêncio. Acima disso, o portal informa 10.000 (`totalElements`, com `excedeuLimiteTecnico` e `limiteMaximo` na resposta) e só entrega os 10.000 primeiros; o juscraper tratava esse número como o total e, com `paginas=None`, devolvia 10.000 decisões sem aviso. Agora, com `paginas=None`, a busca que chega ao teto é dividida por data de julgamento e baixada inteira (novo parâmetro `auto_chunk`, default `True`, como no TJBA, TJMT, TJPB e TJRO), com `UserWarning` na primeira divisão e `ColetaParcialError` se uma requisição falha depois dela. A busca sem data é dividida do ano 1 até hoje, porque o índice tem datas de julgamento como 0015; ficam de fora a decisão sem data de julgamento e a datada depois de hoje (20 em 01/12/2026), e o dia que sozinho passa do teto (01/01/1970 tinha mais de 10.000 decisões) vem até 10.000, com `UserWarning`. Com `auto_chunk=False`, a coleta para nas 400 páginas do teto e emite `UserWarning`. A página pedida além da 400 levanta `ValueError` antes de qualquer requisição, como nos demais portais com teto; antes, a busca vinha vazia. Se o portal sinalizar outro teto em `limiteMaximo`, a busca levanta `PaginaInesperadaError` em vez de vir truncada.
-
-### Fixed
+- O eSAJ (`cjsg` e `cjpg`) que responde com uma mensagem em `#mensagemRetorno` no lugar dos resultados, como "Tente novamente mais tarde", levanta `PaginaInesperadaError` com essa mensagem, em vez de dizer só que a página não traz a contagem.
+- A recusa que o portal manda mesmo assim sai com a mensagem dele: `BuscaRecusadaError` (subclasse de `PaginaInesperadaError`, em `juscraper.core.exceptions`), com o texto em `mensagem_do_portal`, no `cjpg` do eSAJ ("Preencha ao menos um campo de pesquisa."), no TJMG (os campos obrigatórios do formulário) e no TJPE (a mensagem de validação do formulário, como a do relator fora da lista, que antes saía como "página fora dos formatos conhecidos").
+- TJAP `cjsg`: a mensagem do `TJAPApiError` deixa de trazer a pilha de chamadas interna do servidor, que continua no atributo `detalhe`.
+- TJRO `cjsg`: a página "Página Bloqueada" do WAF (HTTP 200, "suspeita de robotização") levanta `BotChallengeBlockedError` na primeira resposta, com o texto da página e o support ID. Antes, a busca repetia o pedido 3 vezes, com espera, e levantava `InvalidJSONResponseError`.
+- O `*_parse` público, chamado sobre páginas já salvas, levanta sobre a página de recusa, bloqueio ou erro do portal o mesmo erro que o download levantaria, em vez de devolver busca vazia (sucesso falso): o `cjpg_parse` do eSAJ (TJSP e TJMS) sobre o arquivo da recusa da busca sem campo (`BuscaRecusadaError`) ou de outra página que não é de resultados (`PaginaInesperadaError`), e, num diretório, a página entra nas falhas (`ColetaParcialError`, ou `ValueError` quando nenhuma página é lida) com a mensagem do portal; o `cjsg_parse` do TJAP sobre o envelope de erro (`TJAPApiError`, `TJAPSecurityCheckError`), sem mudar a busca vazia; o do TJPE sobre o formulário com a mensagem de validação (`BuscaRecusadaError`, antes lido como uma linha); o do STM sobre a página "Request Rejected" do WAF (`BotChallengeBlockedError`); e o do TJPR sobre a página da intranet ou de erro (`PaginaInesperadaError`). No `cpopg_parse` do TRF5, TJPE e TRF6, o HTML que não é o detalhe do processo ("Acesso negado!", desafio do WAF ou do F5, formulário com o captcha recusado) vira linha com `UserWarning`, como as demais falhas por linha, e não mais processo sem dados e sem aviso.
+- TJSP `cpopg_parse`: no nome da coluna de um campo dinâmico de `basicos`, toda letra acentuada vira a letra sem acento. Antes, só os acentos do português eram trocados, e letras como `è`, `î`, `û` e `ï` sumiam do nome (`Crèche` virava `crche`). `º` e `ª` continuam fora do nome.
 
 - TRF1 `cpopg`: volta a consultar processos, pela API JSON que substituiu a consulta pública JSF (ver `Changed`). Desde a troca, toda consulta saía como linha só com `id_cnj` e `motivo_falha` `http_404`.
 - TRF3 `cpopg`, `cposg`, `cpopg_parse` e `cposg_parse`: o DataFrame traz sempre as colunas do detalhe, vazias nas linhas que não foram lidas. Antes, quando nenhum CNJ do lote era lido, o resultado saía só com `id_cnj` (e `motivo_falha`), e `df[["processo", "classe"]]` levantava `KeyError`, como já valia para TRF1, TRF5 e TJPE (#442).

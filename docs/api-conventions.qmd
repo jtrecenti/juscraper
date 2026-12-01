@@ -43,6 +43,36 @@ values searched the headnote and the full text. The older names (STM and TJSC
 `pesquisa` already searches the whole document and `ementa` is a separate
 text filter that combines with it.
 
+#### Searches the portal refuses
+
+Some portals refuse a search without a term or without any field filled
+in. juscraper checks those requirements before any request and raises
+`ValueError` naming the parameters that would satisfy the portal: a
+`ValidationError` (a subclass of `ValueError`) where the schema checks
+them, a plain `ValueError` in TRF3 and ComunicaCNJ. A `pesquisa` with only
+spaces counts as missing.
+
+| Tribunal and method | What the portal requires |
+|---|---|
+| TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` or a judgment date |
+| TJAP `cjsg` | `pesquisa`, `numero_processo`, `numero_acordao`, `numero_ano`, `relator`, `secretaria`, `classe`, `origem` or a `votacao` other than `"0"` |
+| TJMG `cjsg` | `pesquisa` (dates are not enough) |
+| TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
+| TJPI `cjsg` | `pesquisa` (the filters are not enough) |
+| TJRJ `cjsg` | `pesquisa` |
+| TRF3 `cjsg` | `pesquisa` or a filter |
+| ComunicaCNJ `listar_comunicacoes` | `pesquisa` or `numero_processo` |
+
+When a portal refuses a search anyway, the error carries the portal's own
+message: `juscraper.core.exceptions.BuscaRecusadaError`, a subclass of
+`PaginaInesperadaError`, with the text in `mensagem_do_portal` (eSAJ `cjpg`,
+TJMG and TJPE). Other messages the eSAJ shows in place of the results, such
+as "Tente novamente mais tarde", come in the text of the
+`PaginaInesperadaError`. A block page served with HTTP 200 raises
+`BotChallengeBlockedError` on the first response, without retrying; in
+TJRO, the message quotes the portal's page, which asks for a support ticket
+by e-mail and shows a support ID.
+
 ### Date Filters
 
 | Parameter | Description |
@@ -157,6 +187,14 @@ was removed in 0.7.0 and raises `TypeError`:
 | `paginas=None` (all pages) | Yes | Yes | Yes | Yes |
 
 ## Migration Guide
+
+### `juscraper.utils.sanitize_filename`: deprecated, no replacement
+
+`juscraper.utils.sanitize_filename` is deprecated since 0.7.0 and will be
+removed in 0.8.0. No part of juscraper uses it, and there is no replacement.
+Until then it still returns the same file name and emits a
+`DeprecationWarning`. If your code needs it, copy the function into your own
+project.
 
 ### Deprecated names and values removed in 0.7.0
 

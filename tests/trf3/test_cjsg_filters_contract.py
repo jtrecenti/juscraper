@@ -25,7 +25,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3, validar_combinacoes
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, params_enviados, url_enviada
-from tests.trf3._cjsg_mock import add_page, add_search
+from tests.trf3._cjsg_mock import add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
 
 #: Bases cujo formulário não tem os filtros só de acórdãos.
@@ -153,6 +153,33 @@ def test_cjsg_sistema_interamericano_por_nome_vira_id_da_opcao(mocker, nome, tem
     jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano=nome)
 
 
+_OPCAO_HERZOG = '<option value="3" >CORTE  IDH - CASO HERZOG E OUTROS VS. BRASIL </option>'
+_OPCAO_QUE_CONTEM_HERZOG = (
+    '<option value="99" >CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL - SUPERVISÃO DE CUMPRIMENTO</option>'
+)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker):
+    """``"CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL"`` vai como ``tema=3``, sem erro de ambiguidade.
+
+    O dropdown capturado não tem um caso cujo nome contenha o de outro; o teste
+    acrescenta ao formulário real da aba de acórdãos uma opção que contém o
+    nome inteiro do caso Herzog (ID 3), como seria uma supervisão de
+    cumprimento do mesmo caso.
+    """
+    mocker.patch("time.sleep")
+    formulario = sample("index_acordaos.html").decode("utf-8")
+    assert formulario.count(_OPCAO_HERZOG) == 1
+    formulario = formulario.replace(_OPCAO_HERZOG, _OPCAO_HERZOG + _OPCAO_QUE_CONTEM_HERZOG)
+    add_search(_body(tema="3"), "no_results.html", aba=formulario.encode("utf-8"))
+
+    df = jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano="CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL")
+
+    assert df.empty
+    assert len(responses.calls) == 3
+
+
 @pytest.mark.parametrize(
     ("nome", "mensagem", "candidatas"),
     [
@@ -241,7 +268,7 @@ def test_cjsg_monocraticas_recusam_filtros_sem_campo(filtro, base):
 
 
 def test_cjsg_sem_criterio_levanta():
-    with pytest.raises(ValueError, match="informe pesquisa"):
+    with pytest.raises(ValueError, match="informe ao menos um de: pesquisa"):
         jus.scraper("trf3").cjsg("   ")
 
 
@@ -262,7 +289,7 @@ def test_cjsg_sem_criterio_levanta():
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
     """Whitespace is not a criterion: without it the portal gets a search with none."""
-    with pytest.raises(ValueError, match="informe pesquisa"):
+    with pytest.raises(ValueError, match="informe ao menos um de: pesquisa"):
         jus.scraper("trf3").cjsg(paginas=1, **{filtro: valor})
 
     assert len(responses.calls) == 0

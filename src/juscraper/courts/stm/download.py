@@ -8,7 +8,6 @@ from typing import Any
 import requests
 
 from juscraper.core.avisos import avisar
-from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
@@ -19,7 +18,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
 )
 
-from .parse import cjsg_parse_manager
+from .parse import MARCA_DO_WAF, cjsg_parse_manager, levantar_se_bloqueio
 
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
 # O portal oferece 25, 50 e 100 documentos por página; 100 reduz os pedidos.
@@ -54,9 +53,7 @@ _COUNT_PATTERNS = (re.compile(r"[\d.]+\s*-\s*[\d.]+\s*de\s*([\d.]+)\s*documentos
 _AVISO_VAZIO = AvisoVazio(("div.alert-danger",), ("Nenhum documento encontrado",))
 # Abertura desse ``div`` no HTML bruto; o aviso cabe em ``_COUNT_TRECHO``.
 _AVISO_ANCHOR = '<div class="alert alert-danger'
-# Página do WAF, servida com HTTP 200 no lugar do portal.
-_WAF_MARKER = b"<title>Request Rejected</title>"
-_WAF_SUPPORT_ID = re.compile(r"support ID is:\s*(\d+)")
+_WAF_MARKER = MARCA_DO_WAF.encode()
 
 
 def _termo_exato(pesquisa: str) -> tuple[str, bool]:
@@ -175,24 +172,10 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     """Levanta :class:`BotChallengeBlockedError` se a resposta for a página do WAF.
 
     Vai em ``on_response=``, para valer antes da política de novas tentativas.
-
-    O WAF do STM recusa o pedido com HTTP 200 e uma página "Request
-    Rejected". Em 16/11/2026, recusou todos os pedidos de um IP de datacenter
-    fora do Brasil.
+    A página e o erro estão em :func:`~juscraper.courts.stm.parse.levantar_se_bloqueio`.
     """
-    if _WAF_MARKER not in resp.content:
-        return
-    support_id = _WAF_SUPPORT_ID.search(resp.text)
-    raise BotChallengeBlockedError(
-        "STM",
-        resp.url,
-        reference=support_id.group(1) if support_id else None,
-        bot_manager="WAF",
-        mensagem=(
-            f"O WAF do STM recusou a requisição em {resp.url} (página 'Request Rejected', com HTTP 200). "
-            "O bloqueio depende do IP de origem; tente de outra conexão, como uma residencial no Brasil."
-        ),
-    )
+    if _WAF_MARKER in resp.content:
+        levantar_se_bloqueio(resp.text, resp.url)
 
 
 def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:

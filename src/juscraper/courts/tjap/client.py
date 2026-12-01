@@ -96,7 +96,9 @@ class TJAPScraper(HTTPScraper):
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros de validação do schema, como
-                ``votacao`` fora das opções.
+                ``votacao`` fora das opções, ou a busca sem ``pesquisa`` nem
+                outro critério, que o portal recusa com "Parametros
+                insuficientes para a consulta.".
             TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
                 falhou" — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile,
                 validado server-side, que o raspador HTTP não consegue produzir
@@ -206,5 +208,11 @@ class TJAPScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão.
+
+        Raises:
+            TJAPSecurityCheckError: Uma resposta é o envelope da verificação
+                de segurança, como em :meth:`cjsg`.
+            TJAPApiError: Uma resposta é outro envelope de erro do Tucujuris,
+                como "Parametros insuficientes para a consulta.".
         """
         return cjsg_parse_manager(resultados_brutos)

@@ -22,11 +22,8 @@ from juscraper.courts._trf.download import (
     extract_documento_urls,
     paginacao_da_tabela,
 )
-from tests._helpers import load_sample_bytes
-
-
-def _detail(nome: str) -> str:
-    return load_sample_bytes("_trf", f"cpopg/{nome}").decode("latin-1")
+from tests._helpers import AKAMAI_ACCESS_DENIED
+from tests._trf._samples import cpopg_html
 
 
 def _paginador(detail: str, tabela: TabelaPaginada) -> MovsPagination | None:
@@ -45,11 +42,7 @@ class _FakeResp:
 
 def test_akamai_block_raises_dedicated_exception() -> None:
     """403 ``Access Denied`` (Akamai) vira ``BotChallengeBlockedError`` com a referência."""
-    resp = _FakeResp(
-        403,
-        b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-        b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>",
-    )
+    resp = _FakeResp(403, AKAMAI_ACCESS_DENIED)
     with pytest.raises(BotChallengeBlockedError) as exc_info:
         _check_bot_challenge(resp, "TRF1")  # type: ignore[arg-type]
     err = exc_info.value
@@ -72,7 +65,7 @@ def test_check_bot_challenge_ignores_non_403() -> None:
 
 def test_paginador_das_movimentacoes_e_o_das_movimentacoes_nao_o_dos_documentos() -> None:
     """Com dois sliders na página, a tabela das movimentações pega o das movimentações."""
-    info = _paginador(_detail("detail_paginated.html"), MOVIMENTACOES)
+    info = _paginador(cpopg_html("_trf", "detail_paginated.html"), MOVIMENTACOES)
     assert info is not None
     assert info.max_pages > 1
     assert info.container_id != info.form_id
@@ -84,13 +77,13 @@ def test_paginador_das_movimentacoes_e_o_das_movimentacoes_nao_o_dos_documentos(
 @pytest.mark.parametrize("tabela", [MOVIMENTACOES, DOCUMENTOS], ids=["movimentacoes", "documentos"])
 def test_mesclar_sem_paginas_extras_devolve_o_detalhe(tabela: TabelaPaginada) -> None:
     """Sem páginas extras, o HTML volta idêntico."""
-    detail = _detail("detail_paginated.html")
+    detail = cpopg_html("_trf", "detail_paginated.html")
     assert tabela.mesclar(detail, []) is detail
 
 
 def test_paginador_dos_documentos_e_proprio() -> None:
     """Mais de 15 documentos expõem um slider próprio, distinto do das movimentações."""
-    detail = _detail("detail_paginated.html")
+    detail = cpopg_html("_trf", "detail_paginated.html")
     movs_info = _paginador(detail, MOVIMENTACOES)
     docs_info = _paginador(detail, DOCUMENTOS)
     assert movs_info is not None
@@ -102,12 +95,12 @@ def test_paginador_dos_documentos_e_proprio() -> None:
 
 def test_documentos_sem_slider_ate_15() -> None:
     """Até 15 documentos, o PJe não renderiza o slider."""
-    assert _paginador(_detail("detail_normal.html"), DOCUMENTOS) is None
+    assert _paginador(cpopg_html("_trf", "detail_normal.html"), DOCUMENTOS) is None
 
 
 def test_mesclar_documentos_acrescenta_no_tbody_dos_documentos() -> None:
     """``DOCUMENTOS.mesclar`` acrescenta as linhas no tbody dos documentos."""
-    detail = _detail("detail_paginated.html")
+    detail = cpopg_html("_trf", "detail_paginated.html")
     page1_urls = extract_documento_urls(detail)
     m = re.search(
         r'<tbody[^>]*\bid="[^"]*:processoDocumentoGridTab:tb"[^>]*>.*?</tbody>',

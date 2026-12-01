@@ -10,7 +10,7 @@ from juscraper.courts._pje_api import download
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, baixar_recurso_paginado, token_valido
 from juscraper.courts._pje_api.parse import parse_processo
 from juscraper.courts.trf3.download import APLICACAO_1G
-from tests.trf3._api import SAMPLES, carregar, id_processo_do_cenario
+from tests.trf3._api import SAMPLES, bruto_do_cenario, id_processo_do_cenario, paginas_do_cenario
 
 _COLUNA_DO_RECURSO = {
     "poloAtivo": "polo_ativo",
@@ -21,21 +21,10 @@ _COLUNA_DO_RECURSO = {
 }
 
 
-def _bruto(cenario: str = "paginado") -> dict[str, Any]:
-    bruto: dict[str, Any] = {
-        "busca": carregar("cpopg", f"{cenario}_busca.json")["result"][0],
-        "dados": carregar("cpopg", f"{cenario}_dados.json"),
-    }
-    for recurso in RECURSOS_PAGINADOS:
-        arquivos = sorted((SAMPLES / "cpopg").glob(f"{cenario}_{recurso}_page_*.json"))
-        bruto[recurso] = [json.loads(a.read_text(encoding="utf-8")) for a in arquivos]
-    return bruto
-
-
 @pytest.mark.parametrize("recurso", RECURSOS_PAGINADOS)
 def test_recurso_que_falhou_sai_none_e_nao_lista_vazia(recurso: str) -> None:
     """``None`` no bruto (erro HTTP) vira ``None``; ``[]`` significaria "o processo não tem itens"."""
-    bruto = _bruto()
+    bruto = bruto_do_cenario("paginado")
     bruto[recurso] = None
     registro = parse_processo(bruto)
     assert registro[_COLUNA_DO_RECURSO[recurso]] is None
@@ -45,14 +34,14 @@ def test_recurso_que_falhou_sai_none_e_nao_lista_vazia(recurso: str) -> None:
 
 def test_recurso_sem_itens_sai_lista_vazia() -> None:
     """Página com ``result`` vazio vira lista vazia, não ``None``."""
-    bruto = _bruto()
+    bruto = bruto_do_cenario("paginado")
     bruto["documentos"] = [{"status": "ok", "result": [], "pageInfo": {"current": 1, "last": 0}}]
     assert parse_processo(bruto)["documentos"] == []
 
 
 def test_paginacao_espera_sleep_time_entre_paginas(mocker) -> None:
     """Entre uma página e a seguinte do mesmo recurso, ``baixar_recurso_paginado`` espera ``sleep_time``."""
-    paginas = [carregar("cpopg", f"paginado_movimentacoes_page_{n}.json") for n in range(5)]
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     assert paginas[0]["pageInfo"]["last"] == 5
     respostas = iter(paginas)
 

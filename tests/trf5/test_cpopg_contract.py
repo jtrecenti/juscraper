@@ -301,14 +301,14 @@ def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
 CNJ_PAGINADO = "08102157820254058300"
 
 
-def _registrar_ate_o_detalhe(detalhe: str) -> None:
-    """Formulário, busca com um resultado e o detalhe ``detalhe`` do TRF5."""
+def _registrar_ate_o_detalhe(detalhe: str, tribunal: str = "trf5") -> None:
+    """Formulário e busca com um resultado do TRF5, e o sample ``detalhe`` de ``tribunal`` como detalhe."""
     responses.add(
         responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
     )
     responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
     responses.add(
-        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", f"cpopg/{detalhe}"), content_type=HTML_LATIN1
+        responses.GET, DETAIL_URL, body=load_sample_bytes(tribunal, f"cpopg/{detalhe}"), content_type=HTML_LATIN1
     )
 
 
@@ -496,5 +496,7 @@ def test_cpopg_sem_teto_de_renovacoes_consulta_todos_os_cnjs() -> None:
 
 @pytest.mark.parametrize(("valor", "erro"), [(0, ValueError), ("2", TypeError), (2.0, TypeError), (True, TypeError)])
 def test_max_renovacoes_falhas_seguidas_invalido(valor: object, erro: type[Exception]) -> None:
-    with pytest.raises(erro, match="max_renovacoes_falhas_seguidas"):
+    """O teto inválido levanta exatamente ``erro``, com a mensagem começando pelo nome do parâmetro."""
+    with pytest.raises(erro, match=r"^max_renovacoes_falhas_seguidas deve ser None ou um inteiro") as exc_info:
         jus.scraper("trf5", max_renovacoes_falhas_seguidas=valor)
+    assert type(exc_info.value) is erro

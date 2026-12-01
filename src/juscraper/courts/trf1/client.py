@@ -91,9 +91,8 @@ class TRF1Scraper(PJeAPIScraper):
     ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
-        Como em :meth:`PJeAPIScraper.cpopg_parse
-        <juscraper.courts._pje_api.base.PJeAPIScraper.cpopg_parse>`, sem a
-        coluna ``motivo_falha``.
+        Como em :meth:`juscraper.courts._pje_api.base.PJeAPIScraper.cpopg_parse`,
+        sem a coluna ``motivo_falha``.
 
         Args:
             brutos: Lista devolvida por :meth:`cpopg_download`, com um

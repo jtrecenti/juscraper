@@ -121,6 +121,55 @@ class PaginaInesperadaError(_RecriaSemInit, HTTPSemanticError, ValueError, Runti
         super().__init__(mensagem)
 
 
+class BuscaRecusadaError(PaginaInesperadaError):
+    """O portal recusou a busca e disse por quê, numa resposta HTTP 200.
+
+    É a página de recusa que o raspador reconhece: o formulário de volta com
+    a mensagem de validação do portal (eSAJ ``#mensagemRetorno``, TJMG
+    ``p.erro``, TJPE ``rich-messages``) no lugar dos resultados. A mensagem do
+    erro traz o texto do portal, para quem usa a biblioteca saber o que
+    corrigir na busca, em vez de um aviso genérico de página inesperada. Os
+    critérios que o portal exige e que a biblioteca conhece são conferidos
+    antes da requisição, no schema; este erro é a recusa que chega mesmo
+    assim.
+
+    Herda de :class:`PaginaInesperadaError`: segue o mesmo caminho na coleta
+    (``ColetaParcialError`` com as páginas anteriores, motivo
+    ``resposta_inesperada``) e continua capturada por quem já capturava a
+    página inesperada.
+
+    Attributes:
+        mensagem_do_portal: O texto da recusa, como o portal o mostra.
+    """
+
+    def __init__(
+        self,
+        mensagem_do_portal: str,
+        *,
+        tribunal: str,
+        etapa: str,
+        pagina: int | None = None,
+        url: str | None = None,
+    ) -> None:
+        """Guarda a mensagem do portal e o contexto da busca recusada.
+
+        Args:
+            mensagem_do_portal: O texto da recusa, como o portal o mostra.
+            tribunal: Sigla do tribunal ou nome do agregador.
+            etapa: Onde a recusa chegou (``"cjpg"``, ``"contagem"``).
+            pagina: Página da busca, quando a etapa é paginada.
+            url: Endereço da resposta, quando conhecido.
+        """
+        self.mensagem_do_portal = mensagem_do_portal
+        super().__init__(
+            f'{tribunal} {etapa}: o portal recusou a busca: "{mensagem_do_portal}"',
+            tribunal=tribunal,
+            etapa=etapa,
+            pagina=pagina,
+            url=url,
+        )
+
+
 class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
     """O portal recusou o captcha resolvido em todas as tentativas de uma consulta.
 

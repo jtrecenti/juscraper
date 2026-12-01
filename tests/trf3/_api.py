@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS
 from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
 from tests import _pje_api
 
@@ -32,6 +33,22 @@ def id_processo_do_cenario(endpoint: str, cenario: str) -> str:
     """Token ``idProcesso`` do cenário, que compõe as URLs do detalhe."""
     id_processo: str = _pje_api.primeiro_resultado(SAMPLES / endpoint, cenario)["idProcesso"]
     return id_processo
+
+
+def paginas_do_cenario(endpoint: str, cenario: str, recurso: str) -> list[dict[str, Any]]:
+    """Os envelopes de todas as páginas de um recurso do cenário, na ordem da API."""
+    return _pje_api.envelopes_do_recurso(SAMPLES / endpoint, cenario, recurso)
+
+
+def bruto_do_cenario(cenario: str, endpoint: str = "cpopg") -> dict[str, Any]:
+    """O bruto que o download montaria para o cenário: busca, ``/dados`` e as páginas de cada recurso."""
+    bruto: dict[str, Any] = {
+        "busca": carregar(endpoint, f"{cenario}_busca.json")["result"][0],
+        "dados": carregar(endpoint, f"{cenario}_dados.json"),
+    }
+    for recurso in RECURSOS_PAGINADOS:
+        bruto[recurso] = paginas_do_cenario(endpoint, cenario, recurso)
+    return bruto
 
 
 def registrar_busca(base_url: str, endpoint: str, cenario: str, numero_processo: str) -> None:

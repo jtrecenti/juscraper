@@ -1,6 +1,11 @@
 """Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
+import re
 from typing import Any
 
+import requests
+from bs4 import BeautifulSoup
+
+from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
@@ -21,6 +26,41 @@ MAX_RESULTS = 10_000
 # informa a data final. Medido em 16/11/2026: em "dano moral", os 123.585
 # resultados têm data de julgamento entre 1990 e o dia da medição.
 PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
+
+
+# Título da página do WAF do TJRO, servida com HTTP 200 e ``text/html`` no
+# lugar do JSON a todo pedido com o User-Agent do raspador (30/11 e 01/12/2026).
+# Só a parte ASCII do título, que vale em qualquer codificação da página.
+_MARCA_DO_BLOQUEIO = b"Bloqueada</title>"
+_SUPPORT_ID = re.compile(r"support ID é:\s*<(\d+)>")
+
+
+def conferir_bloqueio(resp: requests.Response) -> None:
+    """Levanta :class:`BotChallengeBlockedError` se a resposta for a página "STIC - Página Bloqueada".
+
+    Vai em ``on_response=``, para valer antes da política de novas tentativas:
+    o perfil ``cjsg`` exige JSON e repetiria o pedido ao WAF. A mensagem traz
+    o texto da página, que pede um chamado ao suporte do tribunal, e o
+    support ID que ela mostra.
+    """
+    if _MARCA_DO_BLOQUEIO not in resp.content:
+        return
+    soup = BeautifulSoup(resp.content, "html.parser")
+    paragrafo = soup.select_one("#content p")
+    texto = " ".join(paragrafo.get_text().split()) if paragrafo else ""
+    support_id = _SUPPORT_ID.search(soup.get_text(" "))
+    referencia = support_id.group(1) if support_id else None
+    mensagem = f'O portal do TJRO bloqueou a requisição em {resp.url} (página "Página Bloqueada", com HTTP 200)'
+    mensagem += f': "{texto}"' if texto else "."
+    if referencia:
+        mensagem += f" Support ID: {referencia}."
+    raise BotChallengeBlockedError(
+        "TJRO",
+        resp.url,
+        reference=referencia,
+        bot_manager="WAF",
+        mensagem=mensagem,
+    )
 
 
 def build_cjsg_payload(
@@ -124,6 +164,8 @@ def cjsg_download_manager(
         **kwargs: Additional filter parameters forwarded to ``build_cjsg_payload``.
 
     Raises:
+        BotChallengeBlockedError: O WAF do portal serviu a página "Página
+            Bloqueada" no lugar do JSON; sem nova tentativa.
         PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
             janela de data) não traz ``hits.total``, ou quando uma página
             dentro do total vem sem a lista ``hits.hits``, sem decisão ou com
@@ -132,7 +174,7 @@ def cjsg_download_manager(
     def _get_page(pagina_1based: int, **datas: str) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = build_cjsg_payload(pesquisa, offset=offset, **{**kwargs, **datas})
-        resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
+        resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg", on_response=conferir_bloqueio)
         return exigir_json(resp, dict)
 
     busca: BuscaComTeto[dict] = BuscaComTeto(

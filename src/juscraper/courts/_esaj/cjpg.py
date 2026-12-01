@@ -166,7 +166,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (via
                 :func:`raise_on_extra_kwargs`).
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou sem
+                termo nem filtro: o eSAJ recusa a busca com "Preencha ao menos
+                um campo de pesquisa.".
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
+                mensagem do portal vai no erro.
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
             ColetaParcialError: Quando parte das páginas baixadas não pode
                 ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
@@ -315,7 +319,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou sem
+                termo nem filtro, como em :meth:`cjpg`.
+            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim.
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
 
         Returns:
@@ -366,5 +372,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
         Returns:
             Uma linha por processo; vazio quando o diretório não tem arquivo
                 HTML ou nenhuma página traz resultados.
+
+        Raises:
+            BuscaRecusadaError: O arquivo é a recusa do eSAJ, com a mensagem
+                do portal; num diretório, a falha da página vai para o
+                ``ColetaParcialError`` ou o ``ValueError`` de
+                :func:`cjpg_parse_manager`.
         """
         return cjpg_parse_manager(path)
