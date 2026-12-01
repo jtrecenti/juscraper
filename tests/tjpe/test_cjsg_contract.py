@@ -20,6 +20,10 @@ POST that returns either escolha or results, and the scraper threads
 the ``ViewState`` between requests, the contract uses
 ``OrderedRegistry`` so each ``responses.add`` call matches the next
 request in sequence.
+
+Os testes daqui passam ``meio_tramitacao="FISICO"``, uma busca só, como as
+amostras (buscas físicas). A busca sem meio, que faz a dos físicos e depois a
+dos eletrônicos, fica em :mod:`tests.tjpe.test_cjsg_meios_contract`.
 """
 from __future__ import annotations
 
@@ -130,7 +134,7 @@ def test_cjsg_escolha_typical(mocker):
     _add_post_ajax("cjsg/step_04_pagina_02.xml")
 
     df = jus.scraper("tjpe").cjsg(
-        "dano moral", paginas=range(1, 3), tipo_decisao="todos"
+        "dano moral", paginas=range(1, 3), tipo_decisao="todos", meio_tramitacao="FISICO"
     )
 
     assert isinstance(df, pd.DataFrame)
@@ -158,7 +162,7 @@ def test_cjsg_simples_typical(mocker):
     _add_post_consulta("cjsg/simples_resultado.html")
     _add_post_ajax("cjsg/simples_pagina_02.xml")
 
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3), meio_tramitacao="FISICO")
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJSG_MIN_COLUMNS
@@ -181,7 +185,7 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     _add_post_ajax("cjsg/simples_pagina_02.xml")
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjpe"):
-        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[2, 2, 10**6])
+        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[2, 2, 10**6], meio_tramitacao="FISICO")
 
     assert len(brutos) == 1
     assert urls_enviadas().count(RESULTADO_URL) == 1
@@ -200,7 +204,9 @@ def test_cjsg_monocraticas_typical(mocker):
     _add_post_consulta("cjsg/monocraticas_resultado.html")
     _add_post_ajax("cjsg/monocraticas_pagina_02.xml")
 
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3), tipo_decisao="monocraticas")
+    df = jus.scraper("tjpe").cjsg(
+        "dano moral", paginas=range(1, 3), tipo_decisao="monocraticas", meio_tramitacao="FISICO"
+    )
 
     assert len(df) == 10
     assert df["processo"].nunique() == 10
@@ -217,7 +223,7 @@ def test_cjsg_no_results(mocker):
     _add_post_consulta("cjsg/no_results.html")
 
     with pytest.warns(UserWarning, match="Nenhum documento encontrado"):
-        df = jus.scraper("tjpe").cjsg("juscraperprobeztzeroxyz", paginas=1)
+        df = jus.scraper("tjpe").cjsg("juscraperprobeztzeroxyz", paginas=1, meio_tramitacao="FISICO")
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
@@ -239,7 +245,9 @@ def test_cjsg_busca_vazia_traz_as_colunas_do_tipo_pedido(mocker, tipo_decisao, c
     _add_post_consulta("cjsg/no_results.html")
 
     with pytest.warns(UserWarning, match="Nenhum documento encontrado"):
-        df = jus.scraper("tjpe").cjsg("juscraperprobeztzeroxyz", paginas=1, tipo_decisao=tipo_decisao)
+        df = jus.scraper("tjpe").cjsg(
+            "juscraperprobeztzeroxyz", paginas=1, tipo_decisao=tipo_decisao, meio_tramitacao="FISICO"
+        )
 
     cheia = cjsg_parse([load_sample("tjpe", caminho) for caminho in com_resultados])
     assert df.empty
@@ -258,7 +266,7 @@ def test_cjsg_sem_resultados_em_todos_os_tipos_avisa(mocker):
     _add_post_consulta("cjsg/no_results_todos.html")
 
     with pytest.warns(UserWarning, match="Nenhum documento.*'dano moral'"):
-        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+        df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
 
     assert df.empty
 
@@ -271,7 +279,7 @@ def test_cjsg_pagina_desconhecida_levanta_erro(mocker):
     _add_post_consulta("cjsg/step_01_consulta.html")
 
     with pytest.raises(PaginaInesperadaError, match=r"TJPE passo 2: busca: .* não é a lista de resultados") as info:
-        jus.scraper("tjpe").cjsg("dano moral", paginas=1)
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao="FISICO")
     assert info.value.etapa == "passo 2: busca"
 
 
@@ -285,7 +293,7 @@ def test_cjsg_passo_1_sem_o_formulario_levanta(mocker):
     responses.add(responses.GET, CONSULTA_URL, body=load_sample("tjpe", "cjsg/simples_resultado.html"), status=200)
 
     with pytest.raises(PaginaInesperadaError, match="não é o formulário de busca") as info:
-        jus.scraper("tjpe").cjsg("dano moral", paginas=1)
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao="FISICO")
     assert info.value.etapa == "passo 1: formulário de busca"
 
 
@@ -302,7 +310,7 @@ def test_cjsg_passo_3_que_devolve_a_escolha_de_novo_levanta(mocker):
     _add_post_escolha("cjsg/step_02_escolha.html")
 
     with pytest.raises(PaginaInesperadaError, match="não é a lista de resultados") as info:
-        jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
     assert (info.value.etapa, info.value.pagina) == ("passo 3: escolha do tipo", 1)
 
 
@@ -318,7 +326,7 @@ def test_cjsg_pagina_2_sem_a_lista_levanta_com_a_pagina_1(mocker):
     _add_post_ajax("cjsg/step_01_consulta.html")
 
     with pytest.raises(ColetaParcialError) as info:
-        jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3))
+        jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3), meio_tramitacao="FISICO")
     causa = info.value.__cause__
     assert isinstance(causa, PaginaInesperadaError)
     assert (causa.etapa, causa.pagina) == ("paginação", 2)
@@ -335,7 +343,7 @@ def test_cjsg_pagina_que_repete_outra_levanta(mocker):
     _add_post_ajax("cjsg/simples_pagina_02.xml")
 
     with pytest.raises(ColetaParcialError) as info:
-        jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 4))
+        jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 4), meio_tramitacao="FISICO")
     assert "repete os itens da página 2" in str(info.value.__cause__)
     assert len(info.value.resultado) == 10
 
@@ -355,7 +363,7 @@ def test_cjsg_pagina_1_com_mais_documentos_que_a_contagem_levanta(mocker):
     _add_post_consulta_html(_resultado_com_contagem(3))
 
     with pytest.raises(PaginaInesperadaError, match="traz 5 resultado"):
-        jus.scraper("tjpe").cjsg("dano moral", paginas=1)
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao="FISICO")
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -366,7 +374,7 @@ def test_cjsg_busca_de_pagina_unica_sem_documentos_levanta(mocker):
     _add_post_consulta_html(_resultado_com_contagem(3).replace('class="resultadoIndexHid"', 'class="outro"'))
 
     with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
-        jus.scraper("tjpe").cjsg("dano moral", paginas=1)
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao="FISICO")
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -387,7 +395,7 @@ def test_cjsg_resultado_sem_contagem_levanta_erro(mocker):
     )
 
     with pytest.raises(ValueError, match="TJPE cjsg: a página lida não traz a contagem"):
-        jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
 
 
 def _escolha_com_tipo_zerado(botao_zerado: str) -> str:
@@ -427,7 +435,7 @@ def test_cjsg_todos_escolhe_o_tipo_com_documentos(mocker, botao_zerado, botao_es
         match=[urlencoded_body_subset_matcher({"resultadoForm": "resultadoForm", botao_escolhido: botao_escolhido})],
     )
 
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
 
     assert len(df) > 0
 
@@ -446,7 +454,7 @@ def test_cjsg_todos_com_linha_de_acordaos_fora_do_formato_levanta_erro(mocker):
     _add_post_consulta_html(escolha.replace("953 documentos encontrados", "953 Documentos encontrados"))
 
     with pytest.raises(PaginaInesperadaError, match="não traz o link de documentos de 'Acórdãos'"):
-        jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+        jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
 
 
 @responses.activate(registry=OrderedRegistry)

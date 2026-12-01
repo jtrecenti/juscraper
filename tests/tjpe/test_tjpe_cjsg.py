@@ -45,3 +45,12 @@ class TestCJSGTJPE(CJSGComum):
         df = scraper.cjsg("", paginas=1, classe="202", meio_tramitacao=meio)
         assert len(df) > 0
         assert set(df["meio_tramitacao"]) == {meio}
+
+    def test_sem_meio_traz_os_dois_meios(self, scraper: TJPEScraper):
+        """Sem ``meio_tramitacao``, as linhas vêm das duas buscas, a dos físicos e a dos eletrônicos.
+
+        Com a opção "Ambos" do portal, os agravos (``classe="202"``) vinham só
+        físicos (535, contra 1000 eletrônicos, em 01/12/2026).
+        """
+        df = scraper.cjsg("", paginas=1, classe="202")
+        assert set(df["meio_tramitacao"]) == {"FISICO", "ELETRONICO"}
