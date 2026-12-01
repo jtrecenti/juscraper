@@ -198,6 +198,14 @@ class TJPRScraper(HTTPScraper):
         uma página rende menos de 50 linhas e o total fica abaixo da contagem
         "registro(s) encontrado(s)" do portal, que soma as duas fontes.
 
+        ``ementa`` sai ``None`` em dois casos, ambos do portal: a decisão
+        monocrática, que ele publica sem ementa, e a decisão cuja ementa ele
+        ainda não liberou ao público, que mostra "Conteúdo pendente de análise e
+        liberação para consulta pública." no lugar do texto. Este segundo caso
+        é comum nas decisões recentes (em 30/11/2026, 79 das 100 primeiras
+        linhas de ``cjsg('"apostas online"')``) e gera um ``UserWarning`` com
+        a contagem.
+
         Args:
             pesquisa: Termo de busca livre.
             paginas: Páginas 1-based; None busca
