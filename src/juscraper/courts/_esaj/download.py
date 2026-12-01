@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
-from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
+from ...utils.pagination import ConferenciaDePaginas, paginas_no_intervalo
 from .parse import _raise_page_error, cjsg_chaves, cjsg_n_itens
 
 if TYPE_CHECKING:
@@ -151,7 +151,6 @@ def download_cjsg_pages(
     """
     base_url = scraper.BASE_URL
     tipo_decisao = inp.tipo_decisao
-    paginas: Paginas | None = inp.paginas_normalizadas
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
     timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
     raiz = Path(download_path) / "cjsg"
@@ -175,7 +174,7 @@ def download_cjsg_pages(
     # é gravada se foi pedida: o parse lê todos os arquivos do diretório, e
     # ``paginas=[2]`` traria as linhas dela junto. As pedidas além do total
     # vão para o log.
-    validas = paginas_no_intervalo(paginas, n_pags, tribunal=scraper.tribunal_name)
+    validas = paginas_no_intervalo(inp.paginas_normalizadas, n_pags, tribunal=scraper.tribunal_name)
     if 1 in validas:
         with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
             fp.write(first_html)

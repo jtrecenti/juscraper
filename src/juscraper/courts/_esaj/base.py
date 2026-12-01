@@ -20,7 +20,7 @@ import shutil
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import date
-from typing import Any, ClassVar, Literal, overload
+from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
@@ -888,4 +888,4 @@ class EsajSearchScraper(HTTPScraper):
         because its body drops ``conversationId``/``dtPublicacao*`` and
         swaps ``origem`` for ``baixar_sg``.
         """
-        return build_cjsg_form_body(inp)
+        return build_cjsg_form_body(cast(InputCJSGEsajPuro, inp))

@@ -26,17 +26,13 @@ from typing import TYPE_CHECKING, Any
 from .._esaj.forms import campos_comuns_cjsg
 
 if TYPE_CHECKING:
-    from .._esaj.schemas import InputCJSGEsajBase
+    from .schemas import InputCJSGTJSP
 
 
-def build_tjsp_cjsg_body(inp: InputCJSGEsajBase) -> dict[str, Any]:
-    """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP.
-
-    ``baixar_sg`` é de :class:`~juscraper.courts.tjsp.schemas.InputCJSGTJSP`;
-    com outro schema da família, vale ``True``.
-    """
+def build_tjsp_cjsg_body(inp: InputCJSGTJSP) -> dict[str, Any]:
+    """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP."""
     tipo_param = "A" if inp.tipo_decisao == "acordao" else "D"
-    origem = "T" if getattr(inp, "baixar_sg", True) else "R"
+    origem = "T" if inp.baixar_sg else "R"
     return {
         **campos_comuns_cjsg(inp),
         "dados.ordenacao": "dtPublicacao",

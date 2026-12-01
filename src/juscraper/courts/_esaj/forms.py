@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from .schemas import InputCJSGEsajBase
+    from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
 
 def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
@@ -56,20 +56,15 @@ def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
     }
 
 
-def build_cjsg_form_body(inp: InputCJSGEsajBase) -> dict[str, Any]:
-    """Corpo do POST de ``cjsg/resultadoCompleta.do`` nos eSAJ-puros.
-
-    ``origem`` e ``data_publicacao_*`` são de
-    :class:`~juscraper.courts._esaj.schemas.InputCJSGEsajPuro`; com outro
-    schema da família, saem ``"T"`` e vazios.
-    """
+def build_cjsg_form_body(inp: InputCJSGEsajPuro) -> dict[str, Any]:
+    """Corpo do POST de ``cjsg/resultadoCompleta.do`` nos eSAJ-puros."""
     tipo_param = "A" if inp.tipo_decisao == "acordao" else "D"
     return {
         "conversationId": "",
         **campos_comuns_cjsg(inp),
-        "dados.dtPublicacaoInicio": getattr(inp, "data_publicacao_inicio", None) or "",
-        "dados.dtPublicacaoFim": getattr(inp, "data_publicacao_fim", None) or "",
-        "dados.origensSelecionadas": getattr(inp, "origem", "T"),
+        "dados.dtPublicacaoInicio": inp.data_publicacao_inicio or "",
+        "dados.dtPublicacaoFim": inp.data_publicacao_fim or "",
+        "dados.origensSelecionadas": inp.origem,
         "tipoDecisaoSelecionados": tipo_param,
         "dados.ordenacao": "dtPublicacao",
     }

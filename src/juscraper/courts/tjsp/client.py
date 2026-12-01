@@ -5,7 +5,7 @@ import logging
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
+from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
@@ -331,7 +331,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         validate_pesquisa_length(pesquisa, endpoint=endpoint.upper())
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
-        return build_tjsp_cjsg_body(inp)
+        return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
 
     # --- cpopg ----------------------------------------------------------
     # Kept as-is — unique to TJSP, not eSAJ-search-shaped.

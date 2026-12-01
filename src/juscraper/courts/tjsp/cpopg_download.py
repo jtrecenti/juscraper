@@ -137,7 +137,7 @@ def _motivo_do_documento(erro: BaseException) -> str:
     return motivo_do_processo(erro)
 
 
-def cpopg_download_html(  # noqa: PLR0913 - sessão, URL e pasta, como no cposg, e as opções do download
+def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
     id_cnj_list: list,
     session: requests.Session,
     u_base: str,
@@ -196,7 +196,7 @@ def cpopg_download_html(  # noqa: PLR0913 - sessão, URL e pasta, como no cposg,
             )
 
 
-def cpopg_download_html_single(  # noqa: PLR0913 - sessão, URL e pasta, como no cposg, e as opções do download
+def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
     id_cnj: str,
     session: requests.Session,
     u_base: str,
