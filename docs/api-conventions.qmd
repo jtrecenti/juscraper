@@ -456,6 +456,11 @@ except ColetaParcialError as erro:
     df = erro.resultado
 ```
 
+Reading a folder of saved eSAJ `cjsg` pages (`cjsg_parse`) follows the same
+rule: a file that cannot be read raises `ColetaParcialError` with the pages
+read in `.resultado`, and a folder where no file can be read raises
+`ValueError`.
+
 ### Date format flexibility
 
 Wired endpoints accept multiple input formats and coerce to the

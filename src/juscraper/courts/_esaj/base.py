@@ -761,13 +761,22 @@ class EsajSearchScraper(HTTPScraper):
     def cjsg_parse(self, path: str) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjsg_download`.
 
+        Página que falha num diretório levanta ``ColetaParcialError``, com o
+        DataFrame das demais em ``.resultado``. Ver
+        :func:`~juscraper.courts._esaj.parse.cjsg_parse_manager`.
+
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
                 percorrido de forma recursiva.
 
         Returns:
-            (pd.DataFrame): Uma linha por acórdão; vazio quando nenhum arquivo
-                pôde ser lido.
+            (pd.DataFrame): Uma linha por acórdão; vazio quando o diretório
+                não tem arquivo HTML ou nenhuma página traz resultados.
+
+        Raises:
+            ColetaParcialError: Quando parte dos arquivos de um diretório não
+                pode ser lida; ``.resultado`` traz o DataFrame das páginas lidas.
+            ValueError: Quando nenhum arquivo de um diretório pode ser lido.
         """
         return cjsg_parse_manager(path)
 

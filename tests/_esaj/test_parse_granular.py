@@ -11,7 +11,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.parse_utils import normalizar_texto
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
@@ -658,25 +658,63 @@ class TestCJSGParseManager:
             assert isinstance(df, pd.DataFrame)
             assert len(df) == 0
 
-    def test_parse_with_invalid_file(self):
-        """Test parsing directory with invalid file (should skip it)."""
-        html = load_sample('tjsp', 'cjsg/monocratica_single_page.html')
+    @staticmethod
+    def _falhar_em(monkeypatch, *ruins):
+        """Faz o parser de um arquivo levantar o ``AttributeError`` da marcação ilegível nos arquivos ``ruins``."""
+        ler = _parse_single_page
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            valid_file = Path(temp_dir) / 'valid.html'
-            invalid_file = Path(temp_dir) / 'invalid.html'
+        def ler_ou_falhar(caminho):
+            if Path(caminho).name in ruins:
+                raise AttributeError("'NoneType' object has no attribute 'find'")
+            return ler(caminho)
 
-            with valid_file.open('w', encoding='utf-8') as f:
-                f.write(html)
-            # Create an invalid file (binary data)
-            with invalid_file.open('wb') as f:
-                f.write(b'\x00\x01\x02\x03')
+        monkeypatch.setattr(esaj_parse, "_parse_single_page", ler_ou_falhar)
 
-            # Should not raise exception, should skip invalid file
-            df = cjsg_parse_manager(temp_dir)
-            assert isinstance(df, pd.DataFrame)
-            # Should have parsed the valid file
-            assert len(df) >= 0
+    def test_diretorio_com_arquivo_ilegivel_levanta_coleta_parcial(self, tmp_path, monkeypatch):
+        """Página perdida não some do resultado: o erro sobe com as lidas em ``.resultado``, como no cjpg.
+
+        Antes, o arquivo que falhava saía só num ``logger.error``, e o DataFrame
+        das demais páginas voltava como se estivesse completo.
+        """
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
+        (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
+        (tmp_path / "janela_2").mkdir()
+        (tmp_path / "janela_2" / "cjsg_00002.htm").write_text(html, encoding="utf-8")
+        (tmp_path / "ruim.html").write_text(html, encoding="utf-8")
+        self._falhar_em(monkeypatch, "ruim.html")
+
+        with pytest.raises(ColetaParcialError, match=r"cjsg: 1 de 3 página\(s\) falharam: ruim\.html\.") as excecao:
+            cjsg_parse_manager(str(tmp_path))
+
+        uma_pagina = _parse_single_page(tmp_path / "cjsg_00001.html")
+        resultado = excecao.value.resultado
+        assert len(resultado) == 2 * len(uma_pagina)
+        assert list(resultado.index) == list(range(len(resultado)))
+        assert [(inicio, fim, type(erro)) for inicio, fim, erro in excecao.value.falhas] == [
+            (None, None, AttributeError)
+        ]
+        assert excecao.value.__cause__ is excecao.value.falhas[0][2]
+
+    def test_diretorio_em_que_todos_os_arquivos_falham_levanta_value_error(self, tmp_path, monkeypatch):
+        """Com falha total, o vazio confundiria "nada foi lido" com "a busca não trouxe resultados"."""
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
+        (tmp_path / "ruim_1.html").write_text(html, encoding="utf-8")
+        (tmp_path / "ruim_2.html").write_text(html, encoding="utf-8")
+        self._falhar_em(monkeypatch, "ruim_1.html", "ruim_2.html")
+
+        with pytest.raises(ValueError, match=r"Nenhum dos 2 arquivo\(s\)") as excecao:
+            cjsg_parse_manager(str(tmp_path))
+
+        assert isinstance(excecao.value.__cause__, AttributeError)
+
+    def test_arquivo_unico_com_erro_propaga_o_erro_do_parser(self, tmp_path, monkeypatch):
+        """Sem diretório não há o que descartar: o erro original sobe sem embrulho."""
+        arquivo = tmp_path / "ruim.html"
+        arquivo.write_text("<html></html>", encoding="utf-8")
+        self._falhar_em(monkeypatch, "ruim.html")
+
+        with pytest.raises(AttributeError):
+            cjsg_parse_manager(str(arquivo))
 
     def test_parse_directory_reads_nested_folders(self, tmp_path):
         """O auto-chunk grava uma pasta por janela; o parse desce nelas."""

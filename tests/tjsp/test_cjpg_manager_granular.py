@@ -59,7 +59,7 @@ def test_diretorio_com_arquivo_com_erro_levanta_coleta_parcial(tmp_path, caplog)
     _gravar(tmp_path / "lote" / "ruim.html", _COM_ERRO)
 
     with (
-        caplog.at_level(logging.ERROR, logger="juscraper.cjpg_parse"),
+        caplog.at_level(logging.ERROR, logger="juscraper._esaj.parse"),
         pytest.raises(ColetaParcialError, match=r"cjpg: 1 de 3 página\(s\) falharam: ruim\.html\.") as excecao,
     ):
         cjpg_parse_manager(tmp_path)

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import NoReturn
 
@@ -21,7 +22,7 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 from tqdm import tqdm
 
-from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
+from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 from ...utils.texto import para_ascii
@@ -278,7 +279,7 @@ def _normalize_key(label: str) -> str:
     return _TYPO_FIXES.get(key, key)
 
 
-def _read_html(path: str) -> str:
+def _read_html(path: str | Path) -> str:
     r"""Lê o HTML salvo com os caracteres do windows-1252 (ver ``_C1_PARA_CP1252``).
 
     O ``\r\n`` das respostas do eSAJ sai do texto em :func:`normalizar_texto`,
@@ -377,7 +378,7 @@ def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
     return dataframe[[*columns, "ementa"]]
 
 
-def _parse_single_page(path: str) -> pd.DataFrame:
+def _parse_single_page(path: str | Path) -> pd.DataFrame:
     content = _read_html(path)
 
     soup = BeautifulSoup(content, "html.parser")
@@ -456,27 +457,87 @@ def parse_arvore(html: str) -> pd.DataFrame:
     return pd.DataFrame(linhas, columns=_ARVORE_COLUNAS)
 
 
-def cjsg_parse_manager(path: str) -> pd.DataFrame:
-    """Parse downloaded cjsg HTML files into a single DataFrame.
+def ler_diretorio(
+    diretorio: Path,
+    ler_pagina: Callable[[Path], pd.DataFrame],
+    vazio: pd.DataFrame,
+    *,
+    endpoint: str,
+) -> pd.DataFrame:
+    """Lê cada HTML do diretório; arquivo que falha impede devolver o resto como completo.
+
+    Leitura de diretório comum ao ``cjsg`` e ao ``cjpg`` da família eSAJ. Uma
+    página traz várias decisões, e a perdida não tem linha onde ser marcada.
+    Por isso a falha parcial levanta
+    :class:`~juscraper.core.exceptions.ColetaParcialError`, com o DataFrame
+    das páginas lidas em ``.resultado``, como no auto-chunk do eSAJ (#459).
 
     Args:
-        path: File or directory containing downloaded HTML files.
+        diretorio: Pasta percorrida de forma recursiva (``*.htm`` e ``*.html``).
+        ler_pagina: Parser de um arquivo; o erro de :data:`FALHAS_DE_LEITURA`
+            perde só aquele arquivo, e o resto propaga.
+        vazio: Tabela sem linhas, com as colunas do endpoint.
+        endpoint: Nome do método na mensagem do erro (``"cjsg"``, ``"cjpg"``).
 
     Returns:
-        Combined DataFrame. Empty when no files parse successfully.
+        As páginas lidas, juntas; ``vazio`` quando o diretório não tem HTML.
+
+    Raises:
+        ColetaParcialError: Quando parte dos arquivos falha.
+        ValueError: Quando todos os arquivos falham.
+    """
+    arquivos = [f for f in diretorio.rglob("*.ht*") if f.is_file()]
+    resultados = []
+    falhas: list[tuple[Path, Exception]] = []
+    for arquivo in tqdm(arquivos, desc="Processando documentos"):
+        try:
+            resultados.append(ler_pagina(arquivo))
+        except FALHAS_DE_LEITURA as e:
+            falhas.append((arquivo, e))
+    for arquivo_falho, erro_falho in falhas:
+        logger.error("Erro ao processar %s: %s", arquivo_falho, erro_falho)
+    resultado = juntar_tabelas(resultados, vazio)
+    if not falhas:
+        return resultado
+    arquivo, erro = falhas[0]
+    # Com falha total, devolver vazio confundiria "o layout mudou e nada foi
+    # lido" com "a busca não trouxe resultados".
+    if not resultados:
+        raise ValueError(
+            f"Nenhum dos {len(arquivos)} arquivo(s) em {diretorio} pôde ser "
+            f"processado. Primeiro erro, em {arquivo.name}: {erro}"
+        ) from erro
+    # Todas as páginas perdidas vão na mensagem, e não só os exemplos de
+    # resumir_falhas: é por ela que se sabe quais baixar de novo.
+    raise ColetaParcialError(
+        f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) falharam: "
+        f"{', '.join(arquivo.name for arquivo, _ in falhas)}. Primeiro erro, em {arquivo.name}: {erro}. "
+        f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
+        ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",
+        resultado=resultado,
+        falhas=[(None, None, falha) for _, falha in falhas],
+    ) from erro
+
+
+def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
+    """Lê os arquivos HTML baixados pelo ``cjsg`` num DataFrame.
+
+    Args:
+        path: Arquivo HTML ou diretório com os arquivos baixados, percorrido
+            de forma recursiva.
+
+    Returns:
+        Uma linha por acórdão. Vazio quando o diretório não tem arquivo HTML
+            ou quando nenhuma página traz resultados.
+
+    Raises:
+        ColetaParcialError: Quando parte dos arquivos de um diretório não pode
+            ser lida; ``.resultado`` traz o DataFrame das páginas lidas (ver
+            :func:`ler_diretorio`).
+        ValueError: Quando todos os arquivos de um diretório falham.
     """
     if Path(path).is_file():
         return _parse_single_page(path)
-
-    arquivos = [str(f) for f in Path(path).rglob("*.ht*") if f.is_file()]
-
-    result: list[pd.DataFrame] = []
-    for file in tqdm(arquivos, desc="Processando documentos"):
-        try:
-            single = _parse_single_page(file)
-        except FALHAS_DE_LEITURA as exc:
-            logger.error("Erro ao processar %s: %s", file, exc)  # noqa: TRY400 - falha por item, sem traceback
-            continue
-        result.append(single)
-
-    return juntar_tabelas(result, pd.DataFrame(columns=_COLUNAS_CJSG))
+    return ler_diretorio(
+        Path(path), _parse_single_page, pd.DataFrame(columns=_COLUNAS_CJSG), endpoint="cjsg",
+    )
