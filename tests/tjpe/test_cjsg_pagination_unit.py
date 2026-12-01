@@ -49,6 +49,12 @@ def test_extract_total_docs_escolha_page_fallback():
     assert extract_total_docs(_sample("step_02_escolha.html")) == 953
 
 
+def test_extract_total_docs_um_documento():
+    """Com 1 documento, a célula da escolha fica no singular, e o cabeçalho dos resultados, no plural."""
+    assert extract_total_docs(_sample("um_documento_escolha.html")) == 1
+    assert extract_total_docs(_sample("um_documento_resultado.html")) == 1
+
+
 def test_extract_total_docs_ementa_com_o_marcador_de_zero_nao_zera():
     """HTML derivado do sample real ``simples_resultado.html``.
 
@@ -121,6 +127,7 @@ def test_is_results_page_exige_a_tabela_e_nao_o_texto():
     ("sample", "esperado"),
     [
         ("step_02_escolha.html", True),
+        ("um_documento_escolha.html", True),
         ("no_results_todos.html", False),
         ("step_03_resultado.html", False),
         ("step_01_consulta.html", False),
@@ -150,6 +157,7 @@ def test_indice_do_documento_independe_da_ordem_dos_atributos():
         ("no_results.html", True),
         ("no_results_todos.html", True),
         ("step_02_escolha.html", False),
+        ("um_documento_escolha.html", False),
         ("step_03_resultado.html", False),
     ],
 )

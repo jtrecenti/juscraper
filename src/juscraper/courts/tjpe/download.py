@@ -55,6 +55,8 @@ DEFAULT_SUBMIT_ID = "formPesquisaJurisprudencia:j_id101"
 
 # Cascata da contagem: o cabeçalho "Documentos encontrados: N" da página de
 # resultados e as células "N documentos encontrados" da página de escolha.
+# O cabeçalho fica no plural mesmo com 1 documento; a célula da escolha, não:
+# "1 documento encontrado" (01/12/2026, sample ``um_documento_escolha.html``).
 _CLASSE_DA_ESCOLHA = "escolha-resultado-table"
 _TABELA_DA_ESCOLHA = f"div.{_CLASSE_DA_ESCOLHA}"
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = (
@@ -62,12 +64,12 @@ _PAGINATION_CSS_SELECTORS: tuple[str, ...] = (
     f"{_TABELA_DA_ESCOLHA} td.text-right",
 )
 _ROTULO_RE = re.compile(r"Documentos\s+encontrados:\s*(\d+)", re.IGNORECASE)
-_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    _ROTULO_RE,
-    re.compile(r"(\d+)\s+documentos\s+encontrados", re.IGNORECASE),
-)
+# O texto do link de cada tipo na escolha. Sem o número, casaria com o aviso
+# "Nenhum documento encontrado".
+_LINK_DE_DOCUMENTOS_RE = re.compile(r"(\d+)\s+documentos?\s+encontrados?", re.IGNORECASE)
+_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (_ROTULO_RE, _LINK_DE_DOCUMENTOS_RE)
 # O portal põe o aviso numa célula da tabela de escolha do tipo, no lugar do
-# link "N documentos encontrados" (samples ``no_results*.html``). A outra
+# link do tipo (samples ``no_results*.html``). A outra
 # célula da linha só traz o rótulo do tipo.
 _AVISO_VAZIO = AvisoVazio((f"{_TABELA_DA_ESCOLHA} td",), ("nenhum documento encontrado",))
 
@@ -110,16 +112,17 @@ def extract_total_docs(html: str) -> int | None:
 
 
 def _tem_link_de_documentos(soup: Tag) -> bool:
-    """Diz se a tabela da escolha traz algum link ``N documentos encontrados``."""
+    """Diz se a tabela da escolha traz algum link do tipo (:data:`_LINK_DE_DOCUMENTOS_RE`)."""
     links = soup.select(f"{_TABELA_DA_ESCOLHA} a")
-    return any("documentos encontrados" in link.get_text().lower() for link in links)
+    return any(_LINK_DE_DOCUMENTOS_RE.search(link.get_text()) for link in links)
 
 
 def is_escolha_page(html: str) -> bool:
     """Diz se a resposta é a escolha do tipo com algum tipo com documentos.
 
     É a tabela ``div.escolha-resultado-table`` com ao menos um link ``N
-    documentos encontrados``. A página sem a classe da tabela não é parseada.
+    documentos encontrados`` ou ``1 documento encontrado``. A página sem a
+    classe da tabela não é parseada.
     """
     return _CLASSE_DA_ESCOLHA in html and _tem_link_de_documentos(BeautifulSoup(html, "html.parser"))
 
@@ -128,7 +131,7 @@ def is_sem_resultados_page(html: str) -> bool:
     """Diz se o portal respondeu que nenhum tipo de decisão tem documento.
 
     É a página de escolha em que algum tipo pedido traz ``Nenhum documento
-    encontrado`` e nenhum traz o link ``N documentos encontrados``. O aviso
+    encontrado`` e nenhum traz o link com o número de documentos. O aviso
     só conta na tabela de escolha: na página de resultados, uma ementa pode
     citar a frase. A página sem a classe da tabela não é parseada.
     """
@@ -175,7 +178,7 @@ def _documentos(html: str) -> tuple[int, list[str]]:
 
 def _link_corresponde_tipo(link: Tag, tipo: str) -> bool:
     """Diz se o link é o de resultados e se a primeira célula da sua linha rotula o tipo pedido."""
-    if "documentos encontrados" not in link.get_text():
+    if not _LINK_DE_DOCUMENTOS_RE.search(link.get_text()):
         return False
     celula = link.find_parent("td")
     if not celula:
