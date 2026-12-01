@@ -100,19 +100,7 @@ class TJGOScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
         )
 
-        return _cjsg_download(
-            request_fn=self._request_with_retry,
-            pesquisa=inp.pesquisa or "",
-            paginas=inp.paginas_normalizadas,
-            id_instancia=str(inp.id_instancia),
-            id_area=str(inp.id_area),
-            id_serventia_subtipo=str(inp.id_serventia_subtipo),
-            data_publicacao_inicio=inp.data_publicacao_inicio or "",
-            data_publicacao_fim=inp.data_publicacao_fim or "",
-            numero_processo=inp.numero_processo or "",
-            qtde_itens_pagina=inp.tamanho_pagina,
-            sleep_time=self.sleep_time,
-        )
+        return _cjsg_download(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
         """Lê as páginas HTML baixadas por :meth:`cjsg_download`.

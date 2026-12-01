@@ -2,23 +2,15 @@
 from __future__ import annotations
 
 from juscraper.courts.tjgo.download import cjsg_download
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar, trocar_o_ultimo
 
 
 def _baixar(pagina_1, paginas=(1,)):
     """A busca abre na página 1; o primeiro pedido é o GET do formulário."""
     return cjsg_download(
-        "dano moral",
-        selecao_de_paginas(paginas),
+        InputCJSGTJGO(pesquisa="dano moral", paginas=None if paginas is None else list(paginas)),
         request_fn=responder("", pagina_1),
-        id_instancia="",
-        id_area="",
-        id_serventia_subtipo="",
-        data_publicacao_inicio="",
-        data_publicacao_fim="",
-        numero_processo="",
-        qtde_itens_pagina=10,
         sleep_time=0,
     )
 

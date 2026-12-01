@@ -2,15 +2,16 @@
 import logging
 import time
 from types import MappingProxyType
-from typing import Any, cast
+from typing import cast
 
 from tqdm import tqdm
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
-from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, Paginas, exigir_pagina, paginas_unicas
+from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
 
 from .exceptions import TJAPApiError, TJAPSecurityCheckError
+from .schemas import InputCJSGTJAP
 
 logger = logging.getLogger(__name__)
 
@@ -47,48 +48,44 @@ def _raise_for_error_envelope(data: dict) -> None:
     raise TJAPApiError(mensagem, detalhe)
 
 
-def _build_payload(
-    pesquisa: str,
-    offset: int = 0,
-    orgao: str = "0",
-    numero_cnj: str | None = None,
-    numero_acordao: str | None = None,
-    numero_ano: str | None = None,
-    *,
-    palavras_exatas: bool = False,
-    relator: str | None = None,
-    secretaria: str | None = None,
-    classe: str | None = None,
-    votacao: str = "0",
-    origem: str | None = None,
-    tipo_jurisprudencia: str | None = None,
-) -> dict:
-    """Build the JSON payload for the TJAP search API."""
+def _build_payload(inp: InputCJSGTJAP, offset: int = 0) -> dict:
+    """Monta o corpo JSON da API de pesquisa do TJAP.
+
+    Os filtros vazios ficam de fora do corpo; ``tipo_jurisprudencia`` vai
+    sempre ``None``.
+
+    Args:
+        inp: Entrada validada de ``cjsg``.
+        offset: Registro inicial; ``0`` (a primeira página) não vai no corpo.
+
+    Returns:
+        O corpo JSON da requisição.
+    """
     payload: dict = {
-        "orgao": orgao,
-        "ementa": pesquisa,
-        "votacao": votacao,
-        "tipo_jurisprudencia": tipo_jurisprudencia,
+        "orgao": inp.orgao,
+        "ementa": inp.pesquisa,
+        "votacao": inp.votacao,
+        "tipo_jurisprudencia": None,
     }
 
     if offset > 0:
         payload["offset"] = offset
-    if numero_cnj:
-        payload["numeroCNJ"] = numero_cnj
-    if numero_acordao:
-        payload["numeroAcordao"] = numero_acordao
-    if numero_ano:
-        payload["numeroAno"] = numero_ano
-    if palavras_exatas:
+    if inp.numero_processo:
+        payload["numeroCNJ"] = inp.numero_processo
+    if inp.numero_acordao:
+        payload["numeroAcordao"] = inp.numero_acordao
+    if inp.numero_ano:
+        payload["numeroAno"] = inp.numero_ano
+    if inp.palavras_exatas:
         payload["palavrasExatas"] = True
-    if relator:
-        payload["relator"] = relator
-    if secretaria:
-        payload["secretaria"] = secretaria
-    if classe:
-        payload["classe"] = classe
-    if origem:
-        payload["origem"] = origem
+    if inp.relator:
+        payload["relator"] = inp.relator
+    if inp.secretaria:
+        payload["secretaria"] = inp.secretaria
+    if inp.classe:
+        payload["classe"] = inp.classe
+    if inp.origem:
+        payload["origem"] = inp.origem
 
     return payload
 
@@ -125,28 +122,25 @@ _HEADERS = MappingProxyType({
 
 
 def cjsg_download_manager(
-    pesquisa: str,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJAP,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJAP jurisprudence search (multiple pages).
 
     Returns a list of raw JSON responses (one per page).
 
     Args:
-        sleep_time: Pausa, em segundos, depois de cada requisição; o client
-            passa ``self.sleep_time``.
-        pesquisa: Search term.
-        paginas: Pages to download (1-based).
-            None: downloads all available pages.
+        inp: Entrada validada de ``cjsg``: o termo, os filtros que vão no
+            corpo (:func:`_build_payload`) e ``paginas`` (1-based; ``None``
+            baixa todas as disponíveis).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJAPScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
-        **kwargs: Additional parameters forwarded to ``_build_payload``.
+        sleep_time: Pausa, em segundos, depois de cada requisição; o client
+            passa ``self.sleep_time``.
 
     Raises:
         TJAPSecurityCheckError: O portal pediu o token do Turnstile.
@@ -159,10 +153,11 @@ def cjsg_download_manager(
     # Sem o total, a página vazia é aceita em qualquer posição: a conferência
     # só reprova a resposta que não é de resultados e a página repetida.
     conferencia = ConferenciaDePaginas("TJAP", itens="itens")
+    paginas = inp.paginas_normalizadas
 
     def _get_page(pagina_1based: int) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
-        payload = _build_payload(pesquisa, offset=offset, **kwargs)
+        payload = _build_payload(inp, offset=offset)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
         resp.encoding = "utf-8"
         data = corpo_json(resp)

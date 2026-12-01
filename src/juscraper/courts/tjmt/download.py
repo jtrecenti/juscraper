@@ -11,10 +11,11 @@ from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import Paginas, RespostaJson, recusar_alem_do_teto
+from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario
 
 from .parse import cjsg_tabela
+from .schemas import InputCJSGTJMT
 
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 PORTAL_HOST = "jurisprudencia.tjmt.jus.br"
@@ -184,47 +185,45 @@ def _get_api_config(request_fn: RequestFn) -> dict:
     raise TJMTConfigError("Configuração da API do TJMT não encontrada nos scripts públicos.")
 
 
-def _build_params(
-    pesquisa: str,
-    pagina: int,
-    quantidade: int,
-    tipo_consulta: str,
-    *,
-    thesaurus: bool,
-    data_publicacao_inicio: str | None,
-    data_publicacao_fim: str | None,
-    relator: str | None,
-    orgao_julgador: str | None,
-    tipo_processo: str | None,
-    classe: str | None,
-) -> dict:
-    """Monta os parâmetros da query para o endpoint de consulta."""
+def _build_params(filtros: InputCJSGTJMT, *, pagina: int, inicio: str | None, fim: str | None) -> dict:
+    """Monta os parâmetros da query para o endpoint de consulta.
+
+    Args:
+        filtros: A entrada com os filtros já na forma da API (:func:`_filtros_da_api`).
+        pagina: Índice da página, 0-based, como a API conta.
+        inicio: Data inicial de publicação em ISO, ou ``None``.
+        fim: Data final de publicação como a API a recebe
+            (:func:`_to_end_of_day`), ou ``None``.
+
+    Returns:
+        Os parâmetros, na ordem em que vão na URL.
+    """
     params = {
         "indicePagina": pagina,
-        "quantidadePagina": quantidade,
-        "tipoConsulta": {"Acordao": "1", "DecisaoMonocratica": "2"}[tipo_consulta],
-        "termoDeBusca": pesquisa,
+        "quantidadePagina": filtros.tamanho_pagina,
+        "tipoConsulta": {"Acordao": "1", "DecisaoMonocratica": "2"}[filtros.tipo_consulta],
+        "termoDeBusca": filtros.pesquisa,
         "tipoBusca": "1",
         "OrdenarPor": "Relevancia",
         "Decrescente": "true",
-        "thesaurus": str(thesaurus).lower(),
+        "thesaurus": str(filtros.thesaurus).lower(),
         "exibirArquivados": "true",
     }
-    if data_publicacao_inicio is not None:
-        params["periodoDataDe"] = data_publicacao_inicio
-    if data_publicacao_fim is not None:
-        params["periodoDataAte"] = data_publicacao_fim
-    if relator is not None:
-        params["fqRelator"] = relator
-    if orgao_julgador is not None:
-        params["fqOrgaoJulgador"] = orgao_julgador
-    if tipo_processo is not None:
-        params["tipoProcesso"] = tipo_processo
-    if classe is not None:
+    if inicio is not None:
+        params["periodoDataDe"] = inicio
+    if fim is not None:
+        params["periodoDataAte"] = fim
+    if filtros.relator is not None:
+        params["fqRelator"] = filtros.relator
+    if filtros.orgao_julgador is not None:
+        params["fqOrgaoJulgador"] = filtros.orgao_julgador
+    if filtros.tipo_processo is not None:
+        params["tipoProcesso"] = filtros.tipo_processo
+    if filtros.classe is not None:
         # O nome engana: no portal, ``fqTipoProcesso`` é a faceta de classe
         # (``facetTipoProcesso``) e filtra por ``nomeClasse``. ``fqClasse``
         # pertence a outro endpoint do bundle e é ignorado em ``/consulta``.
-        params["fqTipoProcesso"] = classe
+        params["fqTipoProcesso"] = filtros.classe
     return params
 
 
@@ -381,6 +380,25 @@ def _validate_download_inputs(quantidade: int, tipo_consulta: str) -> None:
         raise ValueError(f"Tipo de consulta não suportado pelo TJMT: {tipo_consulta}.")
 
 
+def _filtros_da_api(inp: InputCJSGTJMT) -> InputCJSGTJMT:
+    """Cópia de ``inp`` com as datas e os filtros textuais na forma que a API recebe.
+
+    Datas em ISO (:func:`_to_tjmt_date`); ``relator``, ``orgao_julgador`` e
+    ``classe`` normalizados (:func:`_normalize_nome_unico`,
+    :func:`_normalize_classe`); ``tipo_processo`` no código da API
+    (:func:`_normalize_tipo_processo`). Levanta ``TypeError`` ou ``ValueError``
+    do primeiro valor inválido, nesta ordem, antes de qualquer requisição.
+    """
+    return inp.model_copy(update={
+        "data_publicacao_inicio": _to_tjmt_date(inp.data_publicacao_inicio),
+        "data_publicacao_fim": _to_tjmt_date(inp.data_publicacao_fim),
+        "relator": _normalize_nome_unico(inp.relator, "relator"),
+        "orgao_julgador": _normalize_nome_unico(inp.orgao_julgador, "orgao_julgador"),
+        "tipo_processo": _normalize_tipo_processo(inp.tipo_processo),
+        "classe": _normalize_classe(inp.classe),
+    })
+
+
 def _initial_api_config(
     request_fn: RequestFn,
     api_config_provider: Callable[..., dict[str, str]] | None,
@@ -437,48 +455,29 @@ def _request_api_page(
 
 
 def cjsg_download(
-    pesquisa: str,
-    paginas: Paginas | None = None,
-    tipo_consulta: str = "Acordao",
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    relator: str | None = None,
-    orgao_julgador: str | None = None,
-    tipo_processo: str | None = None,
+    inp: InputCJSGTJMT,
     *,
-    thesaurus: bool = False,
-    quantidade_por_pagina: int = DEFAULT_PAGE_SIZE,
-    classe: str | list[str] | None = None,
     request_fn: RequestFn,
     session: requests.Session,
     api_config_provider: Callable[..., dict[str, str]] | None = None,
     sleep_time: float = 1.0,
-    auto_chunk: bool = True,
 ) -> list:
     """Baixa resultados JSON brutos da API de jurisprudência do TJMT.
 
     Args:
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
-        pesquisa: Termo de pesquisa.
-        paginas: Páginas a baixar, 1-based, como ``range`` ou ``list``. ``None``
-            baixa todas: a busca acima do teto de ``MAX_RESULTS`` resultados é
-            dividida por data de publicação (ver ``auto_chunk``). Chega já
-            validado pelo método público (``normalize_paginas`` e
-            ``PaginasMixin``): ``int`` vira ``range`` e ficam recusados
-            ``bool``, página ``0`` ou negativa e seleção vazia.
-        tipo_consulta: ``"Acordao"`` ou ``"DecisaoMonocratica"``.
-        data_publicacao_inicio: Data inicial de publicação.
-        data_publicacao_fim: Data final de publicação, inclusiva.
-        relator: Nome do relator, normalizado sem acento e em maiúsculas.
-            Com vírgula, levanta ``ValueError``.
-        orgao_julgador: Nome do órgão julgador, com a mesma normalização.
-        tipo_processo: ``"Civel"``, ``"Cível"`` ou ``"Criminal"``.
-        thesaurus: Define se a pesquisa deve usar sinônimos.
-        quantidade_por_pagina: Itens por página (padrão 10), no máximo
-            ``MAX_RESULTS``.
-        classe: Nome da classe processual, ou lista de nomes, com a mesma
-            normalização de ``relator``.
+        inp: Entrada validada pelo método público (:class:`InputCJSGTJMT`).
+            ``paginas_normalizadas`` diz as páginas a baixar, 1-based; ``None``
+            baixa todas, e a busca acima do teto de ``MAX_RESULTS``
+            resultados é dividida por data de publicação (ver
+            ``auto_chunk``). ``tipo_consulta`` é ``"Acordao"`` ou
+            ``"DecisaoMonocratica"``; ``tamanho_pagina``, no máximo
+            ``MAX_RESULTS``. As datas de publicação (fim inclusivo),
+            ``relator``, ``orgao_julgador``, ``tipo_processo`` e ``classe``
+            são normalizados por :func:`_filtros_da_api`, que recusa nome
+            com vírgula e tipo de processo desconhecido. Com
+            ``paginas_normalizadas`` ``None``, ``auto_chunk`` divide por data
+            de publicação a busca que passa de ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         request_fn: Callable HTTP que trata retries e ``raise_for_status``,
             normalmente ``TJMTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando o backoff exponencial
@@ -491,12 +490,11 @@ def cjsg_download(
             cache. Quando omitido, a função descobre a configuração como antes.
             A configuração é lida uma vez, antes da primeira página, e vale
             para todas as janelas da busca dividida.
-        auto_chunk: Com ``paginas=None``, divide por data de publicação a
-            busca que passa de ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
 
     Avisos:
-        ``UserWarning``: com ``paginas=None`` e ``auto_chunk=False``, quando a
+        ``UserWarning``: sem ``paginas`` e com ``auto_chunk=False``, quando a
         consulta passa do teto de ``MAX_RESULTS`` resultados que a API
         devolve; baixa só as páginas que cabem no teto. Com ``auto_chunk``,
         na primeira divisão da busca.
@@ -514,37 +512,22 @@ def cjsg_download(
             sido dividida por data; ``resultado`` traz a tabela do que foi
             baixado.
     """
-    _validate_download_inputs(quantidade_por_pagina, tipo_consulta)
+    quantidade = inp.tamanho_pagina
+    _validate_download_inputs(quantidade, inp.tipo_consulta)
 
     # A API responde HTTP 500 além do teto; a página pedida além dele é
     # recusada aqui, antes de qualquer requisição.
-    recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade_por_pagina, tribunal="TJMT")
-    data_publicacao_inicio = _to_tjmt_date(data_publicacao_inicio)
-    data_publicacao_fim = _to_tjmt_date(data_publicacao_fim)
-    relator = _normalize_nome_unico(relator, "relator")
-    orgao_julgador = _normalize_nome_unico(orgao_julgador, "orgao_julgador")
-    tipo_processo = _normalize_tipo_processo(tipo_processo)
-    classe = _normalize_classe(classe)
-    resposta = _RESPOSTAS[tipo_consulta]
+    paginas = inp.paginas_normalizadas
+    recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade, tribunal="TJMT")
+    filtros = _filtros_da_api(inp)
+    resposta = _RESPOSTAS[inp.tipo_consulta]
     cfg = _initial_api_config(request_fn, api_config_provider)
     api_url = cfg["api_url"]
     _apply_api_config(session, cfg)
 
     def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
         """A página 1-based da consulta; a API conta as páginas a partir de 0."""
-        params = _build_params(
-            pesquisa=pesquisa,
-            pagina=pagina - 1,
-            quantidade=quantidade_por_pagina,
-            tipo_consulta=tipo_consulta,
-            thesaurus=thesaurus,
-            data_publicacao_inicio=inicio,
-            data_publicacao_fim=_to_end_of_day(fim),
-            relator=relator,
-            orgao_julgador=orgao_julgador,
-            tipo_processo=tipo_processo,
-            classe=classe,
-        )
+        params = _build_params(filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
         resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
         try:
             data = exigir_json(resp)
@@ -556,11 +539,13 @@ def cjsg_download(
         tribunal="TJMT",
         rotulo="data_publicacao",
         teto=MAX_RESULTS,
-        por_pagina=quantidade_por_pagina,
+        por_pagina=quantidade,
         piso=PISO_DATA_PUBLICACAO,
         buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
         **leitores_json(resposta),
-        parse=lambda baixadas: cjsg_tabela(baixadas, tipo_consulta),
+        parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
         sleep_time=sleep_time,
     )
-    return baixar_com_teto(busca, paginas, data_publicacao_inicio, data_publicacao_fim, auto_chunk=auto_chunk)
+    return baixar_com_teto(
+        busca, paginas, filtros.data_publicacao_inicio, filtros.data_publicacao_fim, auto_chunk=inp.auto_chunk
+    )

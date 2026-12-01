@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 from juscraper.courts.tjes.download import _RESPOSTA, cjsg_download
+from juscraper.courts.tjes.schemas import InputCJSGTJES
 from tests._conferencia import CasoDeConferencia, casos_json, json_do_sample, responder
 
 _PAGINA_1 = "cjsg/results_normal_page_01.json"
 
 
 def _baixar(*respostas, paginas):
-    return cjsg_download("dano moral", paginas, request_fn=responder(*respostas), sleep_time=0)
+    inp = InputCJSGTJES(pesquisa="dano moral", paginas=paginas)
+    return cjsg_download(inp, request_fn=responder(*respostas), sleep_time=0)
 
 
 CASOS = (

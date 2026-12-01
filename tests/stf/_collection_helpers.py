@@ -7,7 +7,24 @@ from datetime import date, datetime, timezone
 import responses
 
 from juscraper.courts.stf.download import BASE_URL, build_payload
+from juscraper.courts.stf.schemas import InputContarDecisoesSTF
 from tests._helpers import load_sample
+
+
+def filtros(pesquisa=None, **kwargs):
+    """Os filtros de ``build_payload`` como o client os entrega, com as datas já em ``ddMMyyyy``.
+
+    ``model_construct`` não valida: ``pesquisa=None`` é a busca por tudo, e os
+    demais campos ficam com o default do schema.
+    """
+    return InputContarDecisoesSTF.model_construct(pesquisa=pesquisa, **kwargs)
+
+
+def payload_esperado(pesquisa=None, *, pagina=1, tamanho_pagina=10, reference_time=None, **kwargs):
+    """O corpo de ``build_payload`` para a busca com estes filtros e esta página."""
+    return build_payload(
+        filtros(pesquisa, **kwargs), pagina=pagina, tamanho_pagina=tamanho_pagina, reference_time=reference_time
+    )
 
 
 def assert_filtros_no_corpo(corpo, pesquisa, classes):
@@ -116,7 +133,7 @@ def add_sample(sample, integral=False, **kwargs):
     if kwargs.get("classe"):
         value = kwargs["classe"]
         kwargs["classe"] = sorted(set([value] if isinstance(value, str) else value))
-    expected = build_payload(**kwargs)
+    expected = payload_esperado(**kwargs)
     expected["aggs"] = {}
     expected["track_total_hits"] = True
     if integral:

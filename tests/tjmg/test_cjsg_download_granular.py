@@ -36,25 +36,13 @@ from juscraper.courts.tjmg.download import (
     _fetch_page_revalidating,
     _solve_captcha,
 )
+from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
 
 
-def _build_params_defaults(**overrides):
-    """Argumentos padrao para ``_build_params``; cada teste sobrescreve o que importa."""
-    kwargs: dict[str, Any] = {
-        "pesquisa": "termo",
-        "pagina": 1,
-        "total": 1,
-        "pesquisar_por": "ementa",
-        "order_by": "2",
-        "data_julgamento_inicial": "",
-        "data_julgamento_final": "",
-        "data_publicacao_inicial": "",
-        "data_publicacao_final": "",
-        "linhas_por_pagina": 10,
-    }
-    kwargs.update(overrides)
-    return _build_params(**kwargs)
+def _build_params_defaults(pagina: int = 1, total: int = 1, **filtros: Any) -> dict:
+    """``_build_params`` com ``pesquisa="termo"`` e os defaults do input; cada teste sobrescreve o que importa."""
+    return _build_params(InputCJSGTJMG(**{"pesquisa": "termo", **filtros}), pagina, total)
 
 
 # ---------------------------------------------------------------------------
@@ -66,15 +54,15 @@ class TestBuildParams:
     """``_build_params`` e funcao pura; testamos cada propagacao isoladamente."""
 
     def test_offset_pagina_1_linhas_10(self):
-        params = _build_params_defaults(pagina=1, linhas_por_pagina=10)
+        params = _build_params_defaults(pagina=1, tamanho_pagina=10)
         assert params["numeroRegistro"] == "1"
 
     def test_offset_pagina_2_linhas_10(self):
-        params = _build_params_defaults(pagina=2, linhas_por_pagina=10)
+        params = _build_params_defaults(pagina=2, tamanho_pagina=10)
         assert params["numeroRegistro"] == "11"
 
     def test_offset_pagina_3_linhas_50(self):
-        params = _build_params_defaults(pagina=3, linhas_por_pagina=50)
+        params = _build_params_defaults(pagina=3, tamanho_pagina=50)
         assert params["numeroRegistro"] == "101"
 
     def test_pesquisa_propaga_para_palavras(self):
@@ -96,16 +84,16 @@ class TestBuildParams:
 
     def test_datas_julgamento_propagam(self):
         params = _build_params_defaults(
-            data_julgamento_inicial="01/01/2025",
-            data_julgamento_final="31/01/2025",
+            data_julgamento_inicio="01/01/2025",
+            data_julgamento_fim="31/01/2025",
         )
         assert params["dataJulgamentoInicial"] == "01/01/2025"
         assert params["dataJulgamentoFinal"] == "31/01/2025"
 
     def test_datas_publicacao_propagam(self):
         params = _build_params_defaults(
-            data_publicacao_inicial="01/02/2025",
-            data_publicacao_final="28/02/2025",
+            data_publicacao_inicio="01/02/2025",
+            data_publicacao_fim="28/02/2025",
         )
         assert params["dataPublicacaoInicial"] == "01/02/2025"
         assert params["dataPublicacaoFinal"] == "28/02/2025"
@@ -122,7 +110,7 @@ class TestBuildParams:
             assert params[key] == ""
 
     def test_linhas_por_pagina_propaga(self):
-        params = _build_params_defaults(linhas_por_pagina=20)
+        params = _build_params_defaults(tamanho_pagina=20)
         assert params["linhasPorPagina"] == "20"
 
     def test_chaves_estaticas_presentes(self):

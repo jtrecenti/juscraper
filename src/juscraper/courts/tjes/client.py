@@ -10,7 +10,7 @@ import pandas as pd
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
+from .download import CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
 from .parse import cjsg_parse
 from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES, OrdenacaoCJSG
 
@@ -103,20 +103,7 @@ class TJESScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
         )
         return cjsg_download(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            core=inp.core,
-            busca_exata=inp.busca_exata,
-            # TJES only supports a single date range (dataIni/dataFim mapped to dt_juntada)
-            data_inicio=inp.data_julgamento_inicio,
-            data_fim=inp.data_julgamento_fim,
-            magistrado=inp.relator,
-            orgao_julgador=inp.orgao_julgador,
-            classe_judicial=inp.classe,
-            jurisdicao=inp.jurisdicao,
-            assunto=inp.assunto,
-            ordenacao=inp.ordenacao,
-            per_page=inp.tamanho_pagina,
+            inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
         )
@@ -244,20 +231,7 @@ class TJESScraper(HTTPScraper):
         )
 
         return cjsg_download(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            core=CJPG_CORE,
-            busca_exata=inp.busca_exata,
-            # TJES only supports a single date range (dataIni/dataFim mapped to dt_juntada)
-            data_inicio=inp.data_julgamento_inicio,
-            data_fim=inp.data_julgamento_fim,
-            magistrado=inp.relator,
-            orgao_julgador=inp.orgao_julgador,
-            classe_judicial=inp.classe,
-            jurisdicao=inp.jurisdicao,
-            assunto=inp.assunto,
-            ordenacao=inp.ordenacao,
-            per_page=inp.tamanho_pagina,
+            inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
         )

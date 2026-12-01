@@ -183,22 +183,7 @@ class TJAPScraper(HTTPScraper):
             votacao=votacao,
             origem=origem,
         )
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            orgao=inp.orgao,
-            numero_cnj=inp.numero_processo,
-            numero_acordao=inp.numero_acordao,
-            numero_ano=inp.numero_ano,
-            palavras_exatas=inp.palavras_exatas,
-            relator=inp.relator,
-            secretaria=inp.secretaria,
-            classe=inp.classe,
-            votacao=inp.votacao,
-            origem=inp.origem,
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.

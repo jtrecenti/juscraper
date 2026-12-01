@@ -3,10 +3,10 @@ from typing import Any, Final, get_args
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse
-from .schemas import CoreCJSG
+from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -29,65 +29,54 @@ DEFAULT_PER_PAGE = 20
 _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 
-def _build_params(
-    *,
-    pesquisa: str | None,
-    pagina: int,
-    per_page: int,
-    core: str,
-    busca_exata: bool,
-    data_inicio: str | None,
-    data_fim: str | None,
-    magistrado: str | None,
-    orgao_julgador: str | None,
-    classe_judicial: str | None,
-    jurisdicao: str | None,
-    assunto: str | None,
-    ordenacao: str | None,
-) -> dict[str, Any]:
-    """Build the query-string parameters for the search endpoint."""
+def _core(inp: InputCJSGTJES | InputCJPGTJES) -> str:
+    """O core do Solr da busca: ``inp.core`` no cjsg, :data:`CJPG_CORE` no cjpg."""
+    return inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
+
+
+def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int) -> dict[str, Any]:
+    """Monta os parâmetros da query string do endpoint de busca.
+
+    Args:
+        inp: Filtros já validados, do cjsg ou do cjpg (o core sai de
+            :func:`_core`). As datas de julgamento já vêm no formato do
+            backend.
+        pagina: Página pedida, 1-based.
+
+    Returns:
+        Os parâmetros, na ordem em que vão para a URL.
+    """
     params = {
-        "core": core,
-        "q": pesquisa or "*",
+        "core": _core(inp),
+        "q": inp.pesquisa or "*",
         "page": pagina,
-        "per_page": per_page,
+        "per_page": inp.tamanho_pagina,
     }
-    if busca_exata:
+    if inp.busca_exata:
         params["exact_match"] = "true"
-    if data_inicio:
-        params["dataIni"] = data_inicio
-    if data_fim:
-        params["dataFim"] = data_fim
-    if magistrado:
-        params["magistrado"] = magistrado
-    if orgao_julgador:
-        params["orgao_julgador"] = orgao_julgador
-    if classe_judicial:
-        params["classe_judicial"] = classe_judicial
-    if jurisdicao:
-        params["jurisdicao"] = jurisdicao
-    if assunto:
-        params["lista_assunto"] = assunto
-    if ordenacao:
-        params["sort"] = ordenacao
+    # O TJES só tem um intervalo de datas: dataIni/dataFim, sobre o dt_juntada.
+    if inp.data_julgamento_inicio:
+        params["dataIni"] = inp.data_julgamento_inicio
+    if inp.data_julgamento_fim:
+        params["dataFim"] = inp.data_julgamento_fim
+    if inp.relator:
+        params["magistrado"] = inp.relator
+    if inp.orgao_julgador:
+        params["orgao_julgador"] = inp.orgao_julgador
+    if inp.classe:
+        params["classe_judicial"] = inp.classe
+    if inp.jurisdicao:
+        params["jurisdicao"] = inp.jurisdicao
+    if inp.assunto:
+        params["lista_assunto"] = inp.assunto
+    if inp.ordenacao:
+        params["sort"] = inp.ordenacao
     return params
 
 
 def cjsg_download(
-    pesquisa: str | None = None,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJES | InputCJPGTJES,
     *,
-    core: str = DEFAULT_CORE,
-    busca_exata: bool = False,
-    data_inicio: str | None = None,
-    data_fim: str | None = None,
-    magistrado: str | None = None,
-    orgao_julgador: str | None = None,
-    classe_judicial: str | None = None,
-    jurisdicao: str | None = None,
-    assunto: str | None = None,
-    ordenacao: str | None = None,
-    per_page: int = DEFAULT_PER_PAGE,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
 ) -> list:
@@ -98,29 +87,27 @@ def cjsg_download(
     ``TJESScraper._request_with_retry`` de ``core.http.HTTPScraper``), que
     centraliza retry exponencial para 429/5xx.
 
+    Args:
+        inp: Filtros já validados, do cjsg ou do cjpg (o core sai de
+            :func:`_core`). As páginas saem de ``inp.paginas_normalizadas`` (``None`` baixa
+            todas), e ``inp.tamanho_pagina`` é o número de resultados por
+            página.
+        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da
+            primeira; o client passa ``self.sleep_time``.
+
+    Returns:
+        As respostas JSON brutas, uma por página.
+
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida não traz
             ``total``, ou quando uma página dentro do total vem sem a lista
             ``docs``, sem documento ou com os documentos de outra.
     """
     url = f"{BASE_URL}/search"
-    common: dict[str, Any] = {
-        "pesquisa": pesquisa,
-        "per_page": per_page,
-        "core": core,
-        "busca_exata": busca_exata,
-        "data_inicio": data_inicio,
-        "data_fim": data_fim,
-        "magistrado": magistrado,
-        "orgao_julgador": orgao_julgador,
-        "classe_judicial": classe_judicial,
-        "jurisdicao": jurisdicao,
-        "assunto": assunto,
-        "ordenacao": ordenacao,
-    }
 
     def _get_page(pagina: int) -> dict:
-        params = _build_params(pagina=pagina, **common)
+        params = _build_params(inp, pagina)
         # O perfil cjsg exige JSON: o backend Solr do TJES devolve esporadicamente 200 com
         # corpo vazio; _request_with_retry retenta e, persistindo, levanta
         # InvalidJSONResponseError com contexto em vez de JSONDecodeError opaco (#275).
@@ -130,13 +117,13 @@ def cjsg_download(
     def _contagem(first: dict) -> Contagem:
         return _RESPOSTA.contagem(
             first,
-            resultados_por_pagina=per_page,
+            resultados_por_pagina=inp.tamanho_pagina,
             totais_links=paginas_declaradas_json(first, "total_pages"),
             tribunal="TJES",
         )
 
     return baixar_paginas_pedidas(
-        paginas,
+        inp.paginas_normalizadas,
         _get_page,
         _contagem,
         tribunal="TJES",

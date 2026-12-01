@@ -19,7 +19,6 @@ from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
-    Paginas,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     descrever_paginas,
@@ -40,6 +39,7 @@ from .parse import (
     total_da_busca_categorizada,
     total_de_muitos_resultados,
 )
+from .schemas import InputCJSGTJMG
 
 logger = logging.getLogger("juscraper.tjmg")
 
@@ -175,34 +175,29 @@ def _solve_captcha(
     return False
 
 
-def _build_params(
-    pesquisa: str,
-    pagina: int,
-    total: int,
-    pesquisar_por: str,
-    order_by: str,
-    data_julgamento_inicial: str,
-    data_julgamento_final: str,
-    data_publicacao_inicial: str,
-    data_publicacao_final: str,
-    linhas_por_pagina: int,
-) -> dict:
+def _build_params(inp: InputCJSGTJMG, pagina: int, total: int) -> dict:
+    """Os parâmetros da página ``pagina`` da busca, com os filtros de ``inp`` (datas em ``DD/MM/AAAA``).
+
+    ``total`` é o ``totalLinhas`` que a página 1 informou (``1`` na própria
+    página 1). Filtro ausente vai como ``""``: o backend exige as chaves.
+    """
+    linhas_por_pagina = inp.tamanho_pagina
     offset = (pagina - 1) * linhas_por_pagina + 1
     return {
         "numeroRegistro": str(offset),
         "totalLinhas": str(total),
         "paginaNumero": str(pagina),
-        "palavras": pesquisa,
-        "pesquisarPor": pesquisar_por,
-        "orderByData": order_by,
+        "palavras": inp.pesquisa or "",
+        "pesquisarPor": inp.pesquisar_por,
+        "orderByData": str(inp.order_by),
         "codigoOrgaoJulgador": "",
         "codigoCompostoRelator": "",
         "classe": "",
         "codigoAssunto": "",
-        "dataPublicacaoInicial": data_publicacao_inicial,
-        "dataPublicacaoFinal": data_publicacao_final,
-        "dataJulgamentoInicial": data_julgamento_inicial,
-        "dataJulgamentoFinal": data_julgamento_final,
+        "dataPublicacaoInicial": inp.data_publicacao_inicio or "",
+        "dataPublicacaoFinal": inp.data_publicacao_fim or "",
+        "dataJulgamentoInicial": inp.data_julgamento_inicio or "",
+        "dataJulgamentoFinal": inp.data_julgamento_fim or "",
         "siglaLegislativa": "",
         "referenciaLegislativa": (
             "Clique na lupa para pesquisar as referências cadastradas..."
@@ -301,36 +296,23 @@ def _contagem(primeira: str, linhas_por_pagina: int) -> Contagem[int]:
 
 
 def cjsg_download(
-    pesquisa: str,
-    paginas: Paginas | None,
-    pesquisar_por: str,
-    order_by: str,
-    data_julgamento_inicial: str,
-    data_julgamento_final: str,
-    data_publicacao_inicial: str,
-    data_publicacao_final: str,
-    linhas_por_pagina: int,
-    sleep_time: float,
+    inp: InputCJSGTJMG,
     *,
+    sleep_time: float,
     request_fn: RequestFn,
     session: requests.Session,
-    auto_chunk: bool = True,
 ) -> list:
     """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
     Args:
-        pesquisa: Termo de busca livre.
-        paginas: Páginas a baixar (1-based), em
-            cada lista da busca; ``None`` baixa todas.
-        pesquisar_por: Campo em que buscar: ``"ementa"`` ou ``"acordao"``.
-        order_by: Ordem, como o portal a recebe (``"2"``, ``"1"`` ou ``"0"``).
-        data_julgamento_inicial: Início do intervalo de julgamento
-            (``DD/MM/AAAA``).
-        data_julgamento_final: Fim do intervalo de julgamento (``DD/MM/AAAA``).
-        data_publicacao_inicial: Início do intervalo de publicação
-            (``DD/MM/AAAA``).
-        data_publicacao_final: Fim do intervalo de publicação (``DD/MM/AAAA``).
-        linhas_por_pagina: Resultados por página.
+        inp: Entrada validada de ``cjsg``, com as datas já em
+            ``DD/MM/AAAA``. ``inp.paginas_normalizadas`` são as páginas a
+            baixar (1-based) em cada lista da busca (``None`` baixa todas), e
+            ``inp.tamanho_pagina``, os resultados por página.
+            ``inp.auto_chunk``: com ``paginas=None``, a busca que o portal
+            recusa por passar de :data:`MAX_RESULTS` ("muitos resultados") é
+            dividida por data de julgamento (:func:`_baixar_dividindo`). Sem
+            ele, ou com ``paginas`` explícito, ela levanta ``ValueError``.
         sleep_time: Pausa, em segundos, entre as páginas.
         request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
             uso normal, ``TJMGScraper._request_with_retry`` (via
@@ -340,10 +322,6 @@ def cjsg_download(
         session: Compartilhada com ``request_fn`` (mesma session do
             :class:`HTTPScraper`). Precisamos do handle direto para ler o
             ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
-        auto_chunk: Com ``paginas=None``, a busca que o portal recusa por
-            passar de :data:`MAX_RESULTS` ("muitos resultados") é dividida por
-            data de julgamento (:func:`_baixar_dividindo`). Sem ele, ou com
-            ``paginas`` explícito, ela levanta ``ValueError``.
 
     Returns:
         HTML bruto de cada página baixada.
@@ -351,31 +329,18 @@ def cjsg_download(
     _validate_session(request_fn, session)
 
     def params(pagina: int, total: int, extra: dict[str, str]) -> dict:
-        base = _build_params(
-            pesquisa=pesquisa,
-            pagina=pagina,
-            total=total,
-            pesquisar_por=pesquisar_por,
-            order_by=order_by,
-            data_julgamento_inicial=data_julgamento_inicial,
-            data_julgamento_final=data_julgamento_final,
-            data_publicacao_inicial=data_publicacao_inicial,
-            data_publicacao_final=data_publicacao_final,
-            linhas_por_pagina=linhas_por_pagina,
-        )
-        return {**base, **extra}
+        return {**_build_params(inp, pagina, total), **extra}
 
+    paginas = inp.paginas_normalizadas
     base = params(1, 1, {})
     first_html = _fetch_page(request_fn, base)
-    if paginas is None and auto_chunk and _passa_do_teto(first_html):
+    if paginas is None and inp.auto_chunk and _passa_do_teto(first_html):
         return _baixar_dividindo(
             first_html,
             lambda pagina, total, extra: _fetch_page_revalidating(request_fn, session, params(pagina, total, extra)),
-            data_julgamento_inicial,
-            data_julgamento_final,
-            linhas_por_pagina,
-            sleep_time,
+            inp,
             base,
+            sleep_time=sleep_time,
         )
     levantar_se_muitos_resultados(first_html)
     listas = _listas(first_html, base)
@@ -386,9 +351,8 @@ def cjsg_download(
             results,
             functools.partial(_buscar_pagina, request_fn, session, functools.partial(params, extra=extra)),
             lista,
-            paginas,
-            linhas_por_pagina,
-            sleep_time,
+            inp,
+            sleep_time=sleep_time,
         )
     return results
 
@@ -428,21 +392,23 @@ def _baixar_lista(
     results: list,
     buscar: Callable[[int, int], str],
     lista: _Lista,
-    paginas: Paginas | None,
-    linhas_por_pagina: int,
+    inp: InputCJSGTJMG,
+    *,
     sleep_time: float,
 ) -> None:
-    """Acrescenta a ``results`` as ``paginas`` de uma lista, a partir da página 1.
+    """Acrescenta a ``results`` as páginas pedidas de uma lista, a partir da página 1.
 
     ``buscar(pagina, total)`` baixa uma página da lista. A página 1 sai antes
-    das demais, porque elas mandam o total lido nela. A página que falha com
-    outra já em ``results`` (inclusive de uma lista anterior) levanta
-    :class:`ColetaParcialError`.
+    das demais, porque elas mandam o total lido nela. As páginas pedidas são
+    ``inp.paginas_normalizadas``, com ``inp.tamanho_pagina`` acórdãos cada.
+    A página que falha com outra já em ``results`` (inclusive de uma lista
+    anterior) levanta :class:`ColetaParcialError`.
     """
+    paginas = inp.paginas_normalizadas
     primeira = _primeira_da_lista(results, buscar, lista, sleep_time)
     pagina = 1
     try:
-        contagem = _contagem(primeira, linhas_por_pagina)
+        contagem = _contagem(primeira, inp.tamanho_pagina)
         total = contagem.n_resultados
         if total == 0:
             logger.info("TJMG: nenhum resultado para a pesquisa.")
@@ -581,19 +547,18 @@ def _datas_da_janela(inicio: str | None, fim: str | None) -> dict[str, str]:
     return {"dataJulgamentoInicial": to_br_date(inicio) or "", "dataJulgamentoFinal": to_br_date(fim) or ""}
 
 
-def _iso(data_br: str) -> str | None:
-    data = ler_data_usuario(data_br)
+def _iso(data_br: str | None) -> str | None:
+    data = ler_data_usuario(data_br or "")
     return data.isoformat() if data else None
 
 
 def _baixar_dividindo(
     primeira: str,
     pedir: Callable[[int, int, dict[str, str]], str],
-    data_julgamento_inicial: str,
-    data_julgamento_final: str,
-    linhas_por_pagina: int,
-    sleep_time: float,
+    inp: InputCJSGTJMG,
     base: dict,
+    *,
+    sleep_time: float,
 ) -> list[str]:
     """Baixa a busca que o portal recusou ("muitos resultados"), dividida por data de julgamento.
 
@@ -609,17 +574,17 @@ def _baixar_dividindo(
         pedir: ``pedir(pagina, total, extra)`` baixa uma página da busca,
             com ``extra`` sobre os parâmetros dela; ``total`` é o
             ``totalLinhas`` que a página 1 da lista informou.
-        data_julgamento_inicial: Início pedido, em ``DD/MM/AAAA`` ou vazio.
-        data_julgamento_final: Fim pedido, em ``DD/MM/AAAA`` ou vazio.
-        linhas_por_pagina: Resultados por página.
-        sleep_time: Pausa, em segundos, entre as requisições.
+        inp: Entrada validada de ``cjsg``: o intervalo de julgamento pedido
+            (``DD/MM/AAAA``, ou ``None``) e os resultados por página
+            (``tamanho_pagina``).
         base: Os parâmetros da página 1 da busca, para separar os de cada
             lista da busca categorizada.
+        sleep_time: Pausa, em segundos, entre as requisições.
 
     Returns:
         O HTML de cada página baixada, sem os acórdãos repetidos entre janelas.
     """
-    inicio, fim = _iso(data_julgamento_inicial), _iso(data_julgamento_final)
+    inicio, fim = _iso(inp.data_julgamento_inicio), _iso(inp.data_julgamento_fim)
     guardadas = {(inicio, fim): primeira}
     totais: dict[tuple[tuple[str, str], ...], int] = {}
 
@@ -651,7 +616,7 @@ def _baixar_dividindo(
         tribunal="TJMG",
         rotulo="data_julgamento",
         teto=MAX_RESULTS,
-        por_pagina=linhas_por_pagina,
+        por_pagina=inp.tamanho_pagina,
         piso=PISO_DATA_JULGAMENTO,
         buscar=buscar,
         contar_resultados=_contar_na_divisao,

@@ -14,7 +14,7 @@ from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
-from ._collection import FILTERS, Collection
+from ._collection import Collection
 from ._input import search_input
 from ._tls import _STFTLSAdapter
 from ._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
@@ -252,6 +252,5 @@ class STFScraper(HTTPScraper):
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
             _pesquisa_ou_tudo(pesquisa), kwargs,
         )
-        filtros = inp.model_dump(include=FILTERS)
-        resposta = self._buscar(build_payload(inp.pesquisa, tamanho_pagina=0, **filtros))
+        resposta = self._buscar(build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(parse_contagem(resposta), columns=["faceta", "valor", "n"])
