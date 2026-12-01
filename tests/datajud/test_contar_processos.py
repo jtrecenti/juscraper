@@ -127,6 +127,8 @@ class TestReturnShape:
 
         assert len(df) == 1
         row = df.iloc[0]
+        assert row["tribunal"] == "TJSP"
+        assert row["alias"] == "api_publica_tjsp"
         assert row["count"] is pd.NA
         assert row["error"] == "http_404"
         assert row["relation"] is None
@@ -227,17 +229,21 @@ class TestReturnShape:
         ],
     )
     def test_resposta_200_fora_do_formato_vira_json_invalido_na_linha(self, corpo):
-        """Antes levantava ``AttributeError`` (ou contava 0) e perdia a contagem do TJSP (#511)."""
+        """Antes levantava ``AttributeError`` (ou contava 0) e perdia a contagem do TJSP (#511).
+
+        O tribunal com a resposta fora do formato vem antes: a contagem segue para o seguinte.
+        """
         total_tjsp = {"hits": {"total": {"value": 12345, "relation": "eq"}}}
-        responses.add(responses.POST, f"{URL_API}/api_publica_tjsp/_search", json=total_tjsp)
         responses.add(responses.POST, f"{URL_API}/api_publica_tjrs/_search", json=corpo)
+        responses.add(responses.POST, f"{URL_API}/api_publica_tjsp/_search", json=total_tjsp)
 
-        df = jus.scraper("datajud").contar_processos(numero_processo=[CNJ_TJSP, CNJ_TJRS])
+        df = jus.scraper("datajud").contar_processos(numero_processo=[CNJ_TJRS, CNJ_TJSP])
 
-        assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
-        assert df["count"].tolist() == [12345, pd.NA]
-        assert df["relation"].tolist() == ["eq", None]
-        assert df["error"].tolist() == [None, "json_invalido"]
+        assert df["tribunal"].tolist() == ["TJRS", "TJSP"]
+        assert df["alias"].tolist() == ["api_publica_tjrs", "api_publica_tjsp"]
+        assert df["count"].tolist() == [pd.NA, 12345]
+        assert df["relation"].tolist() == [None, "eq"]
+        assert df["error"].tolist() == ["json_invalido", None]
 
     def test_relation_gte_quando_truncado(self, monkeypatch):
         def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
@@ -402,7 +408,7 @@ class TestMultiplosTribunais:
         chamadas = []
 
         def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
-            chamadas.append(alias)
+            chamadas.append((alias, query_payload["query"]))
             return {
                 "hits": {"total": {"value": len(alias), "relation": "eq"}, "hits": []}
             }
@@ -413,12 +419,17 @@ class TestMultiplosTribunais:
         # 1 CNJ TJAC + 1 CNJ TJSP — devem virar 2 chamadas, 2 linhas no df
         cnj_tjac = "00033258820148010001"  # id_justica=8, id_tribunal=01 → TJAC
         cnj_tjsp = "01234567820238260001"  # id_justica=8, id_tribunal=26 → TJSP
-        df = scraper.contar_processos(numero_processo=[cnj_tjac, cnj_tjsp])
+        # Um CNJ inválido no meio não interrompe os seguintes.
+        with pytest.warns(UserWarning, match="CNJ inválido"):
+            df = scraper.contar_processos(numero_processo=[cnj_tjac, "123", cnj_tjsp])
 
-        assert len(chamadas) == 2
-        assert len(df) == 2
-        # Cada linha deve referir-se ao tribunal certo
-        assert set(df["alias"].tolist()) == {"api_publica_tjac", "api_publica_tjsp"}
+        # Cada tribunal conta só os seus CNJs.
+        assert chamadas == [
+            ("api_publica_tjac", {"bool": {"must": [{"terms": {"numeroProcesso": [cnj_tjac]}}]}}),
+            ("api_publica_tjsp", {"bool": {"must": [{"terms": {"numeroProcesso": [cnj_tjsp]}}]}}),
+        ]
+        assert df["tribunal"].tolist() == ["TJAC", "TJSP"]
+        assert df["alias"].tolist() == ["api_publica_tjac", "api_publica_tjsp"]
 
     def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch):
         eventos: list[str] = []

@@ -3,10 +3,8 @@
 Os testes de docstring que valem só para a API publicada partem daqui: cada
 entrada de ``quartodoc.sections`` em ``docs/_quarto.yml`` e, nas classes, os
 métodos públicos que a página mostra, inclusive os herdados quando a seção
-declara ``include_inherited``. Como o quartodoc, o griffe não carrega
-``juscraper.core`` (subpacote sem ``__init__.py``), então ``set_verbose`` e
-``set_download_path`` da base comum não aparecem nas páginas, a menos que a
-classe os redefina.
+declara ``include_inherited``, como ``set_verbose`` e ``set_download_path`` da
+base comum em ``juscraper.core``.
 """
 
 import ast

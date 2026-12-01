@@ -6,16 +6,19 @@ Scraper for Brazilian courts and other systems of the Brazilian judiciary.
 
 ## Installation
 
-### From PyPI (recommended)
+### With uv (recommended)
+
+[uv](https://docs.astral.sh/uv/) installs juscraper and its dependencies in a few seconds, much faster than `pip`.
+
+```bash
+uv add juscraper           # in a project managed by uv
+uv pip install juscraper   # in an existing virtual environment
+```
+
+### With pip
 
 ```bash
 pip install juscraper
-```
-
-### With uv
-
-```bash
-uv add juscraper
 ```
 
 ### Development version

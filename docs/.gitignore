@@ -1,1 +1,3 @@
 /.quarto/
+# gerado pelo `quartodoc build`; o filtro interlinks o lê no `quarto render`
+/objects.json
