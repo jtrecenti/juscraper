@@ -20,7 +20,6 @@ from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
-from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
@@ -32,8 +31,9 @@ from ...core.failures import (
 )
 from ...core.http import timeout_em_tupla, timeout_valido
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination import exigir_pagina
 from ...utils.params import raise_on_extra_kwargs
-from .download import HEADERS, fetch_detail, is_detail_page
+from .download import DETALHE, HEADERS, fetch_detail
 from .parse import COLUNAS_DETALHE, parse_detail
 from .schemas import InputCpopgTRF6
 
@@ -50,20 +50,14 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
 
 
 def _detalhe_conferido(html: str) -> dict[str, Any]:
-    """:func:`parse_detail` do HTML que é o detalhe do processo, como o download o reconhece.
+    """:func:`parse_detail` do HTML conferido como :data:`~juscraper.courts.trf6.download.DETALHE`.
 
     O formulário, o captcha recusado e o desafio do F5 no lugar do detalhe,
     que o download não devolve, levantam
     :class:`~juscraper.core.exceptions.PaginaInesperadaError` em vez de virar
     processo sem dados.
     """
-    if not is_detail_page(html):
-        raise PaginaInesperadaError(
-            "TRF6 cpopg: o HTML não é o detalhe do processo (formulário, captcha recusado ou desafio do F5).",
-            tribunal="TRF6",
-            etapa="cpopg",
-        )
-    return parse_detail(html)
+    return parse_detail(exigir_pagina(html, DETALHE))
 
 
 class _Consulta(NamedTuple):
@@ -238,8 +232,8 @@ class TRF6Scraper(BaseScraper):
         colunas, para separar "consultado, mas ausente" de "nunca consultado".
         Um HTML que o parser recusa, ou que não é o detalhe do processo (o
         formulário, o captcha recusado, o desafio do F5), vira linha só com
-        ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua. As colunas do detalhe existem
-        mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
+        ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua. As
+        colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
         ``None`` vindo de :meth:`cpopg_download` pode ser processo ausente ou
         consulta que falhou, e só :meth:`cpopg` sabe qual.
 

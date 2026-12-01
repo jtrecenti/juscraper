@@ -511,6 +511,11 @@ def _colunas(resultado: Any) -> set[str]:
     raise TypeError(f"parser devolveu {type(resultado).__name__}, sem colunas")
 
 
+def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any]:
+    """O parser da leitura ou, sem ele, o ``<endpoint>_parse`` público do raspador."""
+    return leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
+
+
 @cache
 def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     """Arquivo de sample -> o que o parser do endpoint devolve para ele.
@@ -518,7 +523,7 @@ def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     Também lido por ``tests/test_contrato_colunas_busca_vazia.py``.
     """
     leitura = LEITURAS[(tribunal, endpoint)]
-    parser = leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
+    parser = _parser(tribunal, endpoint, leitura)
     resultados = {}
     for arquivo in _arquivos(tribunal, endpoint, leitura):
         with warnings.catch_warnings():
@@ -697,7 +702,7 @@ def test_pagina_de_erro_levanta_no_parser(tribunal, endpoint, padrao):
     do portal).
     """
     leitura = LEITURAS[(tribunal, endpoint)]
-    parser = leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
+    parser = _parser(tribunal, endpoint, leitura)
     arquivos = sorted(_pasta(tribunal, endpoint, leitura).glob(padrao))
     assert arquivos, f"{tribunal}.{endpoint}: {padrao!r} não casa com nenhum sample"
     falhas = [
@@ -722,9 +727,8 @@ def test_motivo_de_pagina_de_erro_diz_quem_levanta():
         f"{tribunal}.{endpoint} {padrao!r}: {motivo!r}"
         for (tribunal, endpoint), leitura in LEITURAS.items()
         for padrao, motivo in leitura.ignorar.items()
-        if ("download levanta" in motivo and "não chega ao parser" not in motivo)
-        or (re.search(r"(levanta|recusa)\b", motivo) and "parser" in motivo
-            and not motivo.endswith(PARSER_LEVANTA) and "não chega ao parser" not in motivo)
+        if re.search(r"\b(levanta|recusa)\b", motivo)
+        and not (motivo.endswith(PARSER_LEVANTA) or "não chega ao parser" in motivo)
     ]
     assert not errados, (
         "Motivo de página de erro fora da regra; use PARSER_LEVANTA (e faça o parser levantar) "

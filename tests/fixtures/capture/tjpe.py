@@ -54,7 +54,8 @@ from urllib.parse import urlparse
 import requests
 
 import juscraper as jus
-from juscraper.courts.tjpe.download import mensagens_de_validacao, step1_get_session, step2_post_search
+from juscraper.courts.tjpe.download import step1_get_session, step2_post_search
+from juscraper.courts.tjpe.parse import mensagens_de_validacao
 
 from ._util import dump, request_fn_da_sessao, samples_dir_for
 
@@ -123,7 +124,7 @@ def capture_relator_invalido() -> None:
     Um relator que o dropdown não tem volta como
     ``formPesquisaJurisprudencia:selectRelator: Erro de validação: informação
     inválida.`` (01/12/2026). A página é conferida como no raspador
-    (:func:`~juscraper.courts.tjpe.download.mensagens_de_validacao`) antes de
+    (:func:`~juscraper.courts.tjpe.parse.mensagens_de_validacao`) antes de
     ser gravada.
 
     Raises:

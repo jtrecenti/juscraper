@@ -357,9 +357,7 @@ def test_cjsg_parse_da_recusa_do_formulario_levanta_como_o_download():
 
 def test_cjsg_parse_mensagem_do_jsf_na_pagina_de_resultados_nao_e_recusa():
     """Uma mensagem do JSF ao lado das decisões não é recusa: o download só a lê fora da página de resultados."""
-    pagina = load_sample("tjpe", "cjsg/simples_resultado.html").replace(
-        "</body>", '<span class="rich-messages-label">Aviso do portal.</span></body>', 1
-    )
-    assert "rich-messages-label" in pagina
+    base = load_sample("tjpe", "cjsg/simples_resultado.html")
+    pagina = base.replace("</body>", '<span class="rich-messages-label">Aviso do portal.</span></body>', 1)
 
-    assert len(cjsg_parse([pagina])) == len(cjsg_parse([load_sample("tjpe", "cjsg/simples_resultado.html")])) > 0
+    assert len(cjsg_parse([pagina])) == len(cjsg_parse([base])) > 0

@@ -409,8 +409,7 @@ class TRFConsultaScraper(HTTPScraper):
         Um HTML que sobreviveu ao download mas falhou no parse, ou que não é o
         detalhe do processo (a página "Acesso negado!", o desafio do WAF), vira
         linha só com ``id_cnj`` preenchido, com ``UserWarning``, e o lote
-        continua. As
-        colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a
+        continua. As colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a
         coluna ``motivo_falha``: um ``None`` vindo de :meth:`cpopg_download`
         pode ser processo ausente ou requisição que falhou, e só :meth:`cpopg`
         sabe qual.
@@ -433,8 +432,6 @@ class TRFConsultaScraper(HTTPScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        # O HTML que não é o detalhe ("Acesso negado!", desafio do WAF), que o
-        # download recusa, vira linha com aviso, e não processo sem dados.
         rows = linhas_de_processos(
             id_cnj_list,
             htmls,
