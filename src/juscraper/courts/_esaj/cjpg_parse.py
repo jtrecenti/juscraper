@@ -14,7 +14,7 @@ from .parse import (
     _raise_page_error,
     _sopa,
     contar_pelo_texto,
-    ler_diretorio,
+    ler_arquivo_ou_diretorio,
     paginas_da_busca,
 )
 
@@ -199,9 +199,4 @@ def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
             ``(None, None, excecao)`` por página perdida, nomeada na mensagem.
         OSError: Quando um arquivo passado diretamente não pôde ser lido.
     """
-    caminho = Path(path)
-    if caminho.is_file():
-        return cjpg_parse_single(caminho)
-    if caminho.is_dir():
-        return ler_diretorio(caminho, cjpg_parse_single, pd.DataFrame(columns=_COLUNAS), endpoint="cjpg")
-    raise FileNotFoundError(f"Caminho não encontrado ou inacessível: {caminho}")
+    return ler_arquivo_ou_diretorio(path, cjpg_parse_single, _COLUNAS, endpoint="cjpg")

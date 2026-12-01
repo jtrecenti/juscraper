@@ -573,6 +573,9 @@ class EsajSearchScraper(HTTPScraper):
             TypeError: Quando um kwarg desconhecido é passado (via
                 :func:`raise_on_extra_kwargs`).
             ValidationError: Quando um filtro tem formato inválido.
+            ColetaParcialError: Quando parte das páginas baixadas não pode
+                ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
+                :meth:`cjsg_parse`.
 
         Returns:
             Resultados parseados (colunas conforme
@@ -761,10 +764,6 @@ class EsajSearchScraper(HTTPScraper):
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjsg_download`.
-
-        Página que falha num diretório levanta ``ColetaParcialError``, com o
-        DataFrame das demais em ``.resultado``. Ver
-        :func:`~juscraper.courts._esaj.parse.cjsg_parse_manager`.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,

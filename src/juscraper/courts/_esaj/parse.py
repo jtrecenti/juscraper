@@ -460,7 +460,7 @@ def parse_arvore(html: str) -> pd.DataFrame:
 def ler_diretorio(
     diretorio: Path,
     ler_pagina: Callable[[Path], pd.DataFrame],
-    vazio: pd.DataFrame,
+    colunas: list[str],
     *,
     endpoint: str,
 ) -> pd.DataFrame:
@@ -476,11 +476,12 @@ def ler_diretorio(
         diretorio: Pasta percorrida de forma recursiva (``*.htm`` e ``*.html``).
         ler_pagina: Parser de um arquivo; o erro de :data:`FALHAS_DE_LEITURA`
             perde só aquele arquivo, e o resto propaga.
-        vazio: Tabela sem linhas, com as colunas do endpoint.
+        colunas: Colunas da tabela sem linhas do endpoint.
         endpoint: Nome do método na mensagem do erro (``"cjsg"``, ``"cjpg"``).
 
     Returns:
-        As páginas lidas, juntas; ``vazio`` quando o diretório não tem HTML.
+        As páginas lidas, juntas; sem linhas, com ``colunas``, quando o
+            diretório não tem HTML.
 
     Raises:
         ColetaParcialError: Quando parte dos arquivos falha.
@@ -496,7 +497,7 @@ def ler_diretorio(
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error("Erro ao processar %s: %s", arquivo_falho, erro_falho)
-    resultado = juntar_tabelas(resultados, vazio)
+    resultado = juntar_tabelas(resultados, pd.DataFrame(columns=colunas))
     if not falhas:
         return resultado
     # O caminho relativo, e não só o nome: o auto-chunk grava uma pasta por
@@ -522,28 +523,27 @@ def ler_diretorio(
     ) from erro
 
 
-def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
-    """Lê os arquivos HTML baixados pelo ``cjsg`` num DataFrame.
-
-    Args:
-        path: Arquivo HTML ou diretório com os arquivos baixados, percorrido
-            de forma recursiva.
-
-    Returns:
-        Uma linha por acórdão. Vazio quando o diretório não tem arquivo HTML
-            ou quando nenhuma página traz resultados.
+def ler_arquivo_ou_diretorio(
+    path: str | Path,
+    ler_pagina: Callable[[Path], pd.DataFrame],
+    colunas: list[str],
+    *,
+    endpoint: str,
+) -> pd.DataFrame:
+    """Lê um HTML baixado, cujo erro propaga como veio, ou a pasta deles, por :func:`ler_diretorio`.
 
     Raises:
-        ColetaParcialError: Quando parte dos arquivos de um diretório não pode
-            ser lida; ``.resultado`` traz o DataFrame das páginas lidas (ver
-            :func:`ler_diretorio`).
-        ValueError: Quando todos os arquivos de um diretório falham.
         FileNotFoundError: Quando ``path`` não existe ou não é arquivo nem
             diretório acessível.
     """
     caminho = Path(path)
     if caminho.is_file():
-        return _parse_single_page(caminho)
+        return ler_pagina(caminho)
     if caminho.is_dir():
-        return ler_diretorio(caminho, _parse_single_page, pd.DataFrame(columns=_COLUNAS_CJSG), endpoint="cjsg")
+        return ler_diretorio(caminho, ler_pagina, colunas, endpoint=endpoint)
     raise FileNotFoundError(f"Caminho não encontrado ou inacessível: {caminho}")
+
+
+def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
+    """Lê os HTMLs baixados pelo ``cjsg``; ver :func:`ler_diretorio`."""
+    return ler_arquivo_ou_diretorio(path, _parse_single_page, _COLUNAS_CJSG, endpoint="cjsg")
