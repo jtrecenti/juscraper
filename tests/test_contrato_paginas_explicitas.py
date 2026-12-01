@@ -134,8 +134,6 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
     )
 
 
-
-
 def _registrar_alem_do_total(tribunal: str) -> None:
     """A busca do ``alem_do_total`` (total dentro do teto) com as decisões da página 2 em toda página pedida.
 

@@ -6,6 +6,8 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 import pytest
 import requests
@@ -495,62 +497,30 @@ def test_cpopg_preserva_jurisdicao_endereco_segredo_e_documento_da_movimentacao(
 
 
 @responses.activate
-def test_cpopg_parse_aceita_htmls_como_alias_deprecado() -> None:
-    """``htmls=`` continua aceito com ``DeprecationWarning`` e produz o mesmo DataFrame de ``brutos=``."""
+def test_cpopg_parse_aceita_brutos_por_nome() -> None:
+    """``brutos=`` e ``id_cnj_list=`` por nome produzem o mesmo DataFrame da chamada por posição."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     scraper = jus.scraper("trf3", sleep_time=0)
     brutos = scraper.cpopg_download(CNJ_PAGINADO)
-    canonico = scraper.cpopg_parse(brutos=brutos, id_cnj_list=[CNJ_PAGINADO])
 
-    with pytest.warns(DeprecationWarning, match="'htmls' está deprecado. Use 'brutos'") as avisos:
-        via_alias = scraper.cpopg_parse(htmls=brutos, id_cnj_list=[CNJ_PAGINADO])
+    por_nome = scraper.cpopg_parse(brutos=brutos, id_cnj_list=[CNJ_PAGINADO])
 
-    pd.testing.assert_frame_equal(via_alias, canonico)
-    assert avisos[0].filename == __file__
-
-
-def test_cpopg_parse_recusa_brutos_e_htmls_juntos() -> None:
-    """Canônico e alias juntos levantam ``ValueError`` sem aviso de deprecação."""
-    scraper = jus.scraper("trf3", sleep_time=0)
-    with pytest.raises(ValueError, match="ao mesmo tempo"):
-        scraper.cpopg_parse(brutos=[None], htmls=[None], id_cnj_list=[CNJ_PAGINADO])
+    pd.testing.assert_frame_equal(por_nome, scraper.cpopg_parse(brutos, [CNJ_PAGINADO]))
+    assert por_nome.iloc[0]["processo"] == "5003536-21.2025.4.03.6342"
 
 
 def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
-    """HTML passado por posição ou pelo alias levanta ``TypeError`` explicando o formato novo."""
+    """HTML passado por posição ou por nome levanta ``TypeError`` explicando o formato novo."""
     scraper = jus.scraper("trf3", sleep_time=0)
     html = "<html><body>Detalhe do processo</body></html>"
     with pytest.raises(TypeError, match="envelopes JSON da API"):
         # HTML de propósito.
         scraper.cpopg_parse([html, None], [CNJ_PAGINADO, CNJ_SEM_RESULTADO])  # type: ignore[list-item]
-    with pytest.warns(DeprecationWarning, match="htmls"), pytest.raises(TypeError, match="não o HTML do portal antigo"):
-        scraper.cpopg_parse(htmls=[html], id_cnj_list=[CNJ_PAGINADO])
+    with pytest.raises(TypeError, match="não o HTML do portal antigo"):
+        scraper.cpopg_parse(brutos=[html], id_cnj_list=[CNJ_PAGINADO])  # type: ignore[list-item]
     with pytest.raises(TypeError, match="envelopes JSON da API"):
         # HTML de propósito.
         scraper.cposg_parse([html], [CNJ_PAGINADO])  # type: ignore[list-item]
-
-
-def test_cpopg_parse_argumentos_ausentes_ou_desconhecidos() -> None:
-    """Sem ``brutos``/``id_cnj_list`` ou com kwarg desconhecido, ``TypeError``."""
-    scraper = jus.scraper("trf3", sleep_time=0)
-    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
-        scraper.cpopg_parse(id_cnj_list=[CNJ_PAGINADO])
-    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
-        scraper.cpopg_parse([None])
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        scraper.cpopg_parse([None], [CNJ_PAGINADO], formato="html")
-
-
-def test_cpopg_parse_kwarg_desconhecido_texto_canonico() -> None:
-    """A mensagem segue o formato canônico, com o rótulo do método e nada depois dos nomes."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("trf3", sleep_time=0).cpopg_parse,
-        ["formato", "outro"],
-        [None],
-        [CNJ_PAGINADO],
-        rotulo="TRF3Scraper.cpopg_parse",
-        exata=True,
-    )
 
 
 # Conferência das páginas dos recursos (CONTRIBUTING > Conferência de cada
@@ -622,3 +592,12 @@ def test_cpopg_busca_sem_lista_de_processos_derruba_o_processo() -> None:
         df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO)
 
     _linha_so_com_id_cnj(df, "resposta_inesperada")
+
+
+def test_cpopg_parse_recusa_alias_removido_htmls() -> None:
+    """O alias ``htmls`` saiu na 0.7.0: levanta ``TypeError``, sozinho ou junto de ``brutos``."""
+    scraper: Any = jus.scraper("trf3", sleep_time=0)  # o mypy recusaria a chamada errada de propósito
+    with pytest.raises(TypeError, match="htmls"):
+        scraper.cpopg_parse(htmls=[None], id_cnj_list=[CNJ_PAGINADO])
+    with pytest.raises(TypeError, match="htmls"):
+        scraper.cpopg_parse(brutos=[None], id_cnj_list=[CNJ_PAGINADO], htmls=[None])

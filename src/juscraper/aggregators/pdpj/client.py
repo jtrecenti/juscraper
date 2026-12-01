@@ -846,21 +846,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             da verdade dos parâmetros aceitos.
         """
         self._check_auth()
-        # Validacao via schema -- garante que kwargs desconhecidos viram TypeError.
-        try:
-            inp = InputDownloadDocumentsPdpj(
-                base_df=base_df,
-                max_docs_per_process=max_docs_per_process,
-                with_text=with_text,
-                with_binary=with_binary,
-            )
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc,
-                "PdpjScraper.download_documents()",
-                schema_cls=InputDownloadDocumentsPdpj,
-            )
-            raise
+        # A assinatura não tem ``**kwargs``: o nome desconhecido já é ``TypeError`` do Python.
+        inp = InputDownloadDocumentsPdpj(
+            base_df=base_df,
+            max_docs_per_process=max_docs_per_process,
+            with_text=with_text,
+            with_binary=with_binary,
+        )
         base_df = inp.base_df
         max_docs_per_process = inp.max_docs_per_process
         conteudos = Conteudos(texto=inp.with_text, binario=inp.with_binary)

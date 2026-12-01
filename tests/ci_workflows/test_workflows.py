@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 from packaging.markers import Marker
+from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -21,6 +22,15 @@ INSTALACAO_DO_PISO = 'uv pip install "pandas==2.0.*" "numpy<2"'
 BASE_DO_EVENTO = (
     "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 )
+
+
+# Repo de hooks genéricos, sem ferramenta configurada no pyproject.toml nem pacote no uv.lock.
+PRE_COMMIT_HOOKS = "https://github.com/pre-commit/pre-commit-hooks"
+
+
+@functools.cache
+def pyproject():
+    return tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
 
 
 def linhas(nome):
@@ -46,7 +56,7 @@ def test_lock_versionado_e_conferido():
 
 
 def test_piso_de_cobertura():
-    projeto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    projeto = pyproject()
     assert projeto["tool"]["coverage"]["report"]["fail_under"] == 94
 
 
@@ -122,7 +132,7 @@ def test_nenhum_workflow_instala_fora_do_lock():
 
 
 def test_perna_do_piso_do_pandas_roda_o_piso_do_pyproject():
-    projeto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    projeto = pyproject()
     (pandas,) = [dep for dep in projeto["project"]["dependencies"] if dep.startswith("pandas")]
     piso = re.match(r"pandas\s*>=\s*(\d+\.\d+)", pandas)
     assert piso, f"piso do pandas não reconhecido em {pandas!r}"
@@ -189,7 +199,7 @@ def versao_travada(nome):
     numpy tem uma para 3.11 e outra para 3.12+). O hook mypy confere o código
     como o Python do ``[tool.mypy]``, e vale a versão que o lock instala nele.
     """
-    python = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mypy"]["python_version"]
+    python = pyproject()["tool"]["mypy"]["python_version"]
     ambiente = {"python_version": python, "python_full_version": f"{python}.0", "sys_platform": "linux"}
     candidatos = pacotes_do_lock().get(canonicalize_name(nome), [])
     versoes = [
@@ -227,13 +237,13 @@ def pacote_do_repo(url):
 
 
 def test_hooks_de_ferramenta_do_lock_seguem_o_uv_lock():
-    # Quem roda a ferramenta pelo ambiente do projeto (uv run isort) tem de ter
+    # Quem roda a ferramenta pelo ambiente do projeto (uv run pylint) tem de ter
     # a versão do hook. Todo repo remoto cujo pacote está no lock segue a versão
     # do lock; repo novo fora do lock entra na exceção abaixo de propósito.
     revs = {repo["repo"]: repo["rev"] for repo in repos_do_pre_commit() if repo["repo"] not in ("local", "meta")}
     travadas = {url: versao_travada(pacote_do_repo(url)) for url in revs}
     fora_do_lock = [url for url, travada in travadas.items() if travada is None]
-    assert fora_do_lock == ["https://github.com/pre-commit/pre-commit-hooks"], (
+    assert fora_do_lock == [PRE_COMMIT_HOOKS], (
         "repo sem pacote no uv.lock (ou nome que pacote_do_repo não deriva)"
     )
     divergentes = [
@@ -242,6 +252,61 @@ def test_hooks_de_ferramenta_do_lock_seguem_o_uv_lock():
         if travada and revs[url].removeprefix("v") != travada
     ]
     assert divergentes == []
+
+
+def hooks_de_ferramenta():
+    """Os hooks de repo remoto que rodam uma ferramenta configurada no pyproject.toml."""
+    return {
+        hook["id"]: hook
+        for repo, hook in hooks_do_pre_commit()
+        if repo["repo"] not in ("local", "meta", PRE_COMMIT_HOOKS)
+    }
+
+
+def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
+    # O `uv run <ferramenta>` só lê o pyproject.toml (e o ruff.toml, que o
+    # estende); régua nos args do hook (tamanho de linha, ignore, select) faz o
+    # hook e o uv run divergirem. Os args ficam declarados mesmo vazios, para os
+    # padrão do manifesto do repo não valerem (o mirrors-mypy traz
+    # --ignore-missing-imports).
+    hooks = hooks_de_ferramenta()
+    assert set(hooks) == {"ruff-check", "mypy", "pylint", "bandit"}
+    fora_da_regra = {
+        hook_id: hook.get("args")
+        for hook_id, hook in hooks.items()
+        if "args" not in hook or set(hook["args"]) - {"--fix"}
+    }
+    assert fora_da_regra == {}, "hook sem args declarados (None) ou com args de régua"
+    # O `uv run ruff check` não recebe caminhos: o hook também não filtra
+    # arquivos, e o que fica de fora sai pelo extend-exclude do pyproject.toml.
+    assert not {"files", "exclude"} & set(hooks["ruff-check"])
+    raiz = {caminho.name for caminho in RAIZ.iterdir()}
+    outras_fontes = {"setup.cfg", "tox.ini", ".flake8", ".isort.cfg", ".pylintrc", "pylintrc", "mypy.ini",
+                     ".mypy.ini", ".ruff.toml", ".bandit"}
+    assert raiz & outras_fontes == set()
+
+
+def test_ruff_substitui_isort_e_flake8():
+    # pycodestyle (E/W), pyflakes (F) e isort (I) são do Ruff; com eles no
+    # select, o RUF100 confere também as supressões em linha desses códigos.
+    projeto = pyproject()
+    lint = projeto["tool"]["ruff"]["lint"]
+    assert {"E", "W", "F", "I"} <= set(lint["select"])
+    assert "external" not in lint
+    assert lint["isort"]["known-first-party"] == ["juscraper"]
+    assert not {"isort", "flake8"} & set(projeto["tool"])
+    dev = projeto["project"]["optional-dependencies"]["dev"]
+    assert not {"isort", "flake8", "flake8-docstrings"} & {canonicalize_name(Requirement(r).name) for r in dev}
+
+
+def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
+    # Sem as bibliotecas que o projeto importa, a inferência do pylint muda
+    # (ex.: campos de modelo pydantic) e o hook diverge do `uv run pylint`.
+    hooks = hooks_de_ferramenta()
+    assert hooks["pylint"]["additional_dependencies"] == hooks["mypy"]["additional_dependencies"]
+    instaladas = {canonicalize_name(dependencia.partition("==")[0])
+                  for dependencia in hooks["pylint"]["additional_dependencies"]}
+    assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
 
 
 def test_pandas_stubs_segue_a_serie_do_pandas_do_lock():

@@ -190,7 +190,8 @@ def _linhas(raspadores: list[dict[str, object]]) -> list[tuple[str, str]]:
     linhas = []
     for raspador in raspadores:
         metodos = raspador["metodos"]
-        assert isinstance(metodos, list)
+        if not isinstance(metodos, list):
+            raise TypeError(f"metodos de {raspador['sigla']} deveria ser lista: {metodos!r}")
         linhas.append((str(raspador["nome"]), _celula(str(raspador["sigla"]), metodos)))
     return linhas
 

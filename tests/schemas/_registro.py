@@ -27,7 +27,6 @@ import juscraper
 import juscraper.aggregators
 import juscraper.courts
 from juscraper.core.lote import DownloadEmLote
-from juscraper.utils.params import DATE_ALIASES, SEARCH_ALIASES
 
 _LOOKUP = (
     "devolve a tabela de codigos do formulario do portal; so recebe um literal "
@@ -61,9 +60,6 @@ FORA_DO_REGISTRO: dict[str, str] = {
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
 _COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjsp")
 _COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
-
-#: Aliases deprecados de busca e data, resolvidos antes do pydantic.
-ALIASES_DEPRECADOS = frozenset(SEARCH_ALIASES) | frozenset(DATE_ALIASES)
 
 # (tribunal_code_lowercase, endpoint_name) -> (module_path, class_name)
 #
