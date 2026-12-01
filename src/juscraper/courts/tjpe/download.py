@@ -319,7 +319,6 @@ def step2_post_search(
     request_fn: RequestFn,
     viewstate: str,
     pesquisa: str,
-    search_html: str,
     data_julgamento_inicio: str | None = None,
     data_julgamento_fim: str | None = None,
     relator: str | None = None,
@@ -327,6 +326,8 @@ def step2_post_search(
     assunto: str | None = None,
     meio_tramitacao: str | None = None,
     tipo_decisao: str = "acordaos",
+    *,
+    search_html: str,
 ) -> tuple[str, str]:
     """POST the search form; return (response HTML, ViewState).
 
@@ -466,7 +467,7 @@ def cjsg_download(
 
     # Step 2 - POST search form
     response_html, vs = step2_post_search(
-        request_fn, vs, pesquisa, search_html,
+        request_fn, vs, pesquisa,
         data_julgamento_inicio=data_julgamento_inicio,
         data_julgamento_fim=data_julgamento_fim,
         relator=relator,
@@ -474,6 +475,7 @@ def cjsg_download(
         assunto=assunto,
         meio_tramitacao=meio_tramitacao,
         tipo_decisao=tipo_decisao,
+        search_html=search_html,
     )
     time.sleep(sleep_time)
 

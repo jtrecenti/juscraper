@@ -62,10 +62,12 @@ import requests
 
 import juscraper as jus
 from juscraper.courts.tjpe.download import (
+    CONSULTA_URL,
+    build_cjsg_form_body,
+    extract_submit_id,
     extract_total_docs,
     is_results_page,
     step1_get_session,
-    step2_post_search,
 )
 from juscraper.courts.tjpe.parse import cjsg_parse, mensagens_de_validacao
 
@@ -131,11 +133,17 @@ def _classify(
 
 
 def _post_consulta(pesquisa: str, **filtros: str) -> str:
-    """A resposta do POST de busca em ``consulta.xhtml``, numa sessão nova do raspador."""
+    """A resposta do POST de busca em ``consulta.xhtml``, numa sessão nova do raspador.
+
+    Sem a conferência do passo 2 (``step2_post_search``), que levantaria na
+    recusa: cada cenário confere a resposta antes de gravá-la.
+    """
     request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
     search_html, viewstate = step1_get_session(request_fn)
-    html, _ = step2_post_search(request_fn, viewstate, pesquisa, search_html=search_html, **filtros)
-    return html
+    corpo = build_cjsg_form_body(viewstate, extract_submit_id(search_html), pesquisa, **filtros)
+    resp = request_fn("POST", CONSULTA_URL, data=corpo, perfil="cjsg")
+    resp.encoding = resp.apparent_encoding
+    return resp.text
 
 
 def capture_relator_invalido() -> None:
@@ -177,8 +185,8 @@ def capture_data_julgamento() -> None:
     pesquisa, dia = DATA_JULGAMENTO
     texto_dia = dia.strftime("%d/%m/%Y")
     html = _post_consulta(pesquisa, data_julgamento_inicio=texto_dia, data_julgamento_fim=texto_dia)
-    total = extract_total_docs(html) if is_results_page(html) else 0
-    if total == 0:
+    total = extract_total_docs(html) if is_results_page(html) else None
+    if not total:
         raise RuntimeError("[tjpe] a busca com data não trouxe a página de resultados; nada foi gravado")
     datas = set(cjsg_parse([html])["data_julgamento"])
     if datas != {dia}:
