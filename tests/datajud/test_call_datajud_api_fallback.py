@@ -14,7 +14,6 @@ depender da rede. Quando o fallback não resolve, a exceção original sobe.
 """
 from __future__ import annotations
 
-import functools
 import warnings
 
 import pytest
@@ -30,10 +29,8 @@ URL = f"{BASE}/{ALIAS}/_search"
 SUCCESS_BODY = {"hits": {"total": {"value": 1, "relation": "eq"}, "hits": []}}
 
 
-def _requisitar():
-    """``_request_with_retry`` do scraper ligado ao perfil ``"busca"``, como no client."""
-    scraper = DatajudScraper(verbose=0)
-    return functools.partial(scraper._request_with_retry, perfil="busca")  # noqa: SLF001
+def _scraper() -> DatajudScraper:
+    return DatajudScraper(verbose=0, api_key="dummy")
 
 
 def _payload(size: int) -> dict:
@@ -57,10 +54,8 @@ def test_fallback_em_504_refaz_com_size_reduzido():
 
     with pytest.warns(UserWarning, match=r"504/timeout em ``size=4000``"):
         result = call_datajud_api(
-            base_url=BASE,
+            scraper=_scraper(),
             alias=ALIAS,
-            api_key="dummy",
-            requisitar=_requisitar(),
             query_payload=payload,
         )
 
@@ -80,10 +75,8 @@ def test_fallback_em_timeout_refaz_com_size_reduzido():
     payload = _payload(size=5000)
     with pytest.warns(UserWarning, match="504/timeout"):
         result = call_datajud_api(
-            base_url=BASE,
+            scraper=_scraper(),
             alias=ALIAS,
-            api_key="dummy",
-            requisitar=_requisitar(),
             query_payload=payload,
         )
 
@@ -100,10 +93,8 @@ def test_fallback_so_uma_vez_se_falhar_de_novo_levanta_o_504():
     payload = _payload(size=5000)
     with pytest.warns(UserWarning, match="504/timeout"), pytest.raises(requests.HTTPError) as exc_info:
         call_datajud_api(
-            base_url=BASE,
+            scraper=_scraper(),
             alias=ALIAS,
-            api_key="dummy",
-            requisitar=_requisitar(),
             query_payload=payload,
         )
 
@@ -122,10 +113,8 @@ def test_sem_fallback_quando_size_ja_no_minimo():
         warnings.simplefilter("always")
         with pytest.raises(requests.HTTPError) as exc_info:
             call_datajud_api(
-                base_url=BASE,
+                scraper=_scraper(),
                 alias=ALIAS,
-                api_key="dummy",
-                requisitar=_requisitar(),
                 query_payload=payload,
             )
 
@@ -147,10 +136,8 @@ def test_sem_fallback_em_outros_5xx():
         warnings.simplefilter("always")
         with pytest.raises(requests.HTTPError) as exc_info:
             call_datajud_api(
-                base_url=BASE,
+                scraper=_scraper(),
                 alias=ALIAS,
-                api_key="dummy",
-                requisitar=_requisitar(),
                 query_payload=payload,
             )
 
