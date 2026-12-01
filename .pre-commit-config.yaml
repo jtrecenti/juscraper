@@ -73,7 +73,6 @@ repos:
           - pyjwt==2.15.1
           - griffe==2.3.2
           - packaging==26.3
-          - unidecode==1.4.0
           - nbformat==5.11.1
           - playwright==1.64.0
           - curl_cffi==0.17.0

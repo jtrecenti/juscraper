@@ -58,12 +58,13 @@ dependencies = [
     "pydantic>=2.9",
     "requests>=2.32.3",
     "tqdm>=4.67.1",
-    "unidecode>=1.3.8",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.5",
+    # Só para conferir utils.texto.para_ascii contra ele; o pacote não depende dele (GPLv2+).
+    "unidecode>=1.3.8",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.12.0",
@@ -217,7 +218,7 @@ valid-classmethod-first-arg = "cls"
 valid-metaclass-classmethod-first-arg = "mcs"
 
 [tool.pylint.imports]
-known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm", "unidecode"]
+known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm"]
 
 [tool.pylint.messages_control]
 disable = [

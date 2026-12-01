@@ -94,7 +94,7 @@ def test_cjsg_secao_ignora_caixa_e_acento_e_vazio_nao_filtra(mocker, metodo, sec
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize("secao", ["familia", "civil", "todas"])
+@pytest.mark.parametrize("secao", ["familia", "civil", "todas", "☃"])
 @responses.activate
 def test_cjsg_secao_fora_de_civel_e_crime_levanta(metodo, secao):
     """Seção desconhecida falha antes da busca, em vez de cobrir as duas em silêncio."""

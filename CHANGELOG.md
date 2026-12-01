@@ -7,6 +7,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
+
 ### Removed
 
 - **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos. Os deprecados na 0.6.0 saem na versão anunciada; os demais, inclusive os que tinham a 1.0 como alvo, saem antes do prazo, por decisão do mantenedor. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.7.0).
@@ -74,6 +78,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- TJRS `cjsg`/`cjsg_download`: `secao` só com símbolos sem letra (como `"☃"`) levanta `ValidationError`; antes virava `""` e a busca seguia sem filtro de seção.
+- TRF3 `cjsg`: `sistema_interamericano` com nome sem letra nem número levanta `ValueError` explicando o problema; antes o trecho vazio casava com toda opção do dropdown, e com uma opção só ela era escolhida sem aviso.
 - TJPA `cjsg` e `cjsg_download`: a busca com mais de 10.000 resultados deixa de vir cortada em silêncio. Acima disso, o portal informa 10.000 (`totalElements`, com `excedeuLimiteTecnico` e `limiteMaximo` na resposta) e só entrega os 10.000 primeiros; o juscraper tratava esse número como o total e, com `paginas=None`, devolvia 10.000 decisões sem aviso. Agora, com `paginas=None`, a busca que chega ao teto é dividida por data de julgamento e baixada inteira (novo parâmetro `auto_chunk`, default `True`, como no TJBA, TJMT, TJPB e TJRO), com `UserWarning` na primeira divisão e `ColetaParcialError` se uma requisição falha depois dela. A busca sem data é dividida do ano 1 até hoje, porque o índice tem datas de julgamento como 0015; ficam de fora a decisão sem data de julgamento e a datada depois de hoje (20 em 01/12/2026), e o dia que sozinho passa do teto (01/01/1970 tinha mais de 10.000 decisões) vem até 10.000, com `UserWarning`. Com `auto_chunk=False`, a coleta para nas 400 páginas do teto e emite `UserWarning`. A página pedida além da 400 levanta `ValueError` antes de qualquer requisição, como nos demais portais com teto; antes, a busca vinha vazia. Se o portal sinalizar outro teto em `limiteMaximo`, a busca levanta `PaginaInesperadaError` em vez de vir truncada.
 
 ## [0.6.0] - 2026-11-30
