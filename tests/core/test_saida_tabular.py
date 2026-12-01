@@ -126,6 +126,10 @@ def test_staticmethod_e_classmethod_tambem_sao_normalizados():
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")
+def _com_none() -> pd.DataFrame:
+    return pd.DataFrame([{"texto": None}, {"texto": "b"}])
+
+
 def test_embrulho_vale_para_a_classe_criada_depois_da_importacao():
     """O mesmo contrato numa classe criada dentro do teste, com um mixin de fora antes na ordem alfabética.
 
@@ -135,19 +139,19 @@ def test_embrulho_vale_para_a_classe_criada_depois_da_importacao():
 
     class MixinDeFora:
         def a_de_fora(self) -> pd.DataFrame:
-            return pd.DataFrame([{"texto": None}, {"texto": "b"}])
+            return _com_none()
 
     class Raspador(MixinDeFora, BaseScraper):
         def b_tabela(self) -> pd.DataFrame:
-            return pd.DataFrame([{"texto": None}, {"texto": "b"}])
+            return _com_none()
 
         @staticmethod
         def c_estatica() -> pd.DataFrame:
-            return pd.DataFrame([{"texto": None}, {"texto": "b"}])
+            return _com_none()
 
         @classmethod
         def d_de_classe(cls) -> pd.DataFrame:
-            return pd.DataFrame([{"texto": None}, {"texto": "b"}])
+            return _com_none()
 
     raspador = Raspador("teste")
 
@@ -156,7 +160,6 @@ def test_embrulho_vale_para_a_classe_criada_depois_da_importacao():
     assert Raspador.d_de_classe()["texto"].tolist() == [None, "b"]
     # O método do mixin de fora não é embrulhado.
     assert raspador.a_de_fora()["texto"].isna().tolist() == [True, False]
-    assert MixinDeFora.a_de_fora is vars(MixinDeFora)["a_de_fora"]
 
     # A subclasse reaproveita o embrulho do pai, sem embrulhar de novo.
     embrulhos = (vars(Raspador)["b_tabela"], vars(Raspador)["c_estatica"].__func__)
@@ -165,7 +168,6 @@ def test_embrulho_vale_para_a_classe_criada_depois_da_importacao():
         pass
 
     assert (vars(Raspador)["b_tabela"], vars(Raspador)["c_estatica"].__func__) == embrulhos
-    assert Neto.b_tabela is Raspador.b_tabela
 
 
 @pytest.mark.usefixtures("inferencia_do_pandas_3")

@@ -59,8 +59,8 @@ AREAS: dict[str, dict[str, list[str]]] = {
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
             "tests/core/test_avisos.py::test_aviso_emitido_dentro_do_pacote_pula_os_quadros_do_pacote",
-            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_aviso_do_valor_deprecado",
-            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_aviso_da_posicao_deprecada",
+            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_aviso_do_valor_deprecado_aponta_para_quem_chamou",
+            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_aviso_da_posicao_deprecada_aponta_para_quem_chamou",
         ],
     },
     "agregadores": {
@@ -160,19 +160,16 @@ def listar_sobreviventes() -> None:
 
     O ``mutmut show`` abre um processo por mutante; para a triagem de centenas, este lê todos de uma vez.
     """
-    dados = importlib.import_module("mutmut.mutation.data")
+    mutantes, _ = importlib.import_module("mutmut.__main__").collect_source_file_mutation_data(mutant_names=())
     diferenca = importlib.import_module("mutmut.mutation.diff_apply").get_diff_for_mutant
     estado = importlib.import_module("mutmut.stats").status_by_exit_code
-    for caminho in importlib.import_module("mutmut.utils.file_utils").walk_mutatable_files():
-        arquivo = dados.SourceFileMutationData(path=caminho)
-        arquivo.load()
-        for nome, codigo in arquivo.exit_code_by_key.items():
-            if estado[codigo] not in ("survived", "no tests"):
-                continue
-            print(f"## {nome}: {estado[codigo]}")
-            for linha in diferenca(nome, path=caminho).splitlines():
-                if linha[:1] in ("-", "+") and linha[:3] not in ("---", "+++"):
-                    print(f"  {linha}")
+    for arquivo, nome, codigo in mutantes:
+        if estado[codigo] not in ("survived", "no tests"):
+            continue
+        print(f"## {nome}: {estado[codigo]}")
+        for linha in diferenca(nome, path=arquivo.path).splitlines():
+            if linha[:1] in ("-", "+") and linha[:3] not in ("---", "+++"):
+                print(f"  {linha}")
 
 
 if __name__ == "__main__":

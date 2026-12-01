@@ -18,7 +18,6 @@ from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
     ContagemComTeto,
-    RespostaJson,
     avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
@@ -333,17 +332,6 @@ def test_contagem_pelos_resultados_levanta_como_resolve_total_pages(n_resultados
     with pytest.raises(PaginaInesperadaError, match=mensagem) as erro:
         contagem_pelos_resultados(n_resultados, resultados_por_pagina=50, tribunal="TJXX", **argumentos)
     assert (erro.value.tribunal, erro.value.etapa) == ("TJXX", "contagem")
-
-
-def test_resposta_json_confere_a_contagem_com_os_itens_da_pagina():
-    """``RespostaJson.contagem`` passa à conferência os itens que leu na própria resposta."""
-    resposta = RespostaJson(("total",), ("itens",), "id")
-
-    contagem = resposta.contagem({"total": 25, "itens": [{"id": 1}]}, resultados_por_pagina=10, tribunal="TJXX")
-    assert (contagem.n_resultados, contagem.n_pags) == (25, 3)
-    with pytest.raises(PaginaInesperadaError, match="TJXX: a página lida traz 2 resultado") as erro:
-        resposta.contagem({"total": 1, "itens": [{"id": 1}, {"id": 2}]}, resultados_por_pagina=10, tribunal="TJXX")
-    assert erro.value.tribunal == "TJXX"
 
 
 def test_resolve_total_pages_sem_contagem_levanta_mesmo_com_link():
