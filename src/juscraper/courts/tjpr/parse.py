@@ -7,8 +7,9 @@ from juscraper.core.avisos import avisar
 from juscraper.core.failures import FALHAS_DE_TRANSPORTE
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import coerce_br_date_columns
+from juscraper.utils.pagination import exigir_pagina
 
-from .download import TJPREmentaIndisponivelError, get_ementa_completa
+from .download import _RESULTADOS, TJPREmentaIndisponivelError, get_ementa_completa
 
 _FALHAS_DA_EMENTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, TJPREmentaIndisponivelError)
 
@@ -187,10 +188,18 @@ def cjsg_parse(
     A decisão cuja ementa o portal ainda não liberou ao público (ele mostra
     :data:`EMENTA_PENDENTE` no lugar do texto) sai com ``ementa`` ``None``, e
     um ``UserWarning`` diz quantas linhas ficaram assim.
+
+    Raises:
+        PaginaInesperadaError: Um HTML não é página de resultados
+            (``#navigator``), como a da intranet ou de erro; o download
+            levanta o mesmo erro.
     """
     resultados = []
     n_pendentes = 0
-    for html in htmls:
+    for pagina, html in enumerate(htmls, start=1):
+        # A página da intranet ou de erro no lugar dos resultados, que o
+        # download também levanta, não é busca sem resultado.
+        exigir_pagina(html, _RESULTADOS, pagina=pagina)
         soup = BeautifulSoup(html, "html.parser")
         tabela = soup.select_one("table.resultTable.jurisprudencia")
         if not tabela:

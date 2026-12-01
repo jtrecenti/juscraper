@@ -308,6 +308,10 @@ class TJPEScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+
+        Raises:
+            BuscaRecusadaError: Quando uma página é o formulário com a
+                mensagem de validação do portal, como em :meth:`cjsg`.
         """
         return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
 

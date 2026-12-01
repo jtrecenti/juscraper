@@ -23,8 +23,10 @@ TRUNCATED_WITHOUT_VALUE = "Resumo com id sem valor. Leia mais..."
 # gravadas não reproduzem: metadados em ``<div>`` ou em texto irmão do
 # ``<span>``, linha sem metadados, ementa truncada ("Leia mais...") com id,
 # sem ``<input>`` e com ``<input>`` sem valor, e linha sem a célula da ementa.
+# O ``#navigator`` marca a página de resultados, que o parser confere.
 # Não é resposta do portal; por isso fica aqui e não em ``samples/``.
 PAGINA_COM_BORDAS = """\
+<div id="navigator"></div>
 <table class="resultTable jurisprudencia">
     <tr>
         <th>Tipo</th>

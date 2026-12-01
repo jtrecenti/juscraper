@@ -347,3 +347,9 @@ def test_cjsg_recusa_do_formulario_traz_a_mensagem_do_portal(mocker):
     )
     assert erro.value.mensagem_do_portal in str(erro.value)
     assert len(responses.calls) == 2
+
+
+def test_cjsg_parse_da_recusa_do_formulario_levanta_como_o_download():
+    """O ``cjsg_parse`` sobre o formulário com a mensagem de validação levanta, e não lê o formulário como linha."""
+    with pytest.raises(BuscaRecusadaError, match="Erro de validação: informação inválida"):
+        cjsg_parse([load_sample("tjpe", "cjsg/relator_invalido.html")])
