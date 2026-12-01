@@ -75,7 +75,7 @@ def test_apply_input_pipeline_unknown_kwarg_raises_typeerror():
 
 
 def test_apply_input_pipeline_multiple_unknown_kwargs_listed():
-    assert_unknown_kwarg_raises(_pipeline_simples, ["foo", "bar"], rotulo=_ROTULO, exata=True)
+    assert_unknown_kwarg_raises(_pipeline_simples, ["foo", "bar"], rotulo=_ROTULO, sugestao=False)
 
 
 def test_apply_input_pipeline_invalid_date_interval_raises_valueerror_when_max_dias_set():
@@ -190,7 +190,7 @@ def test_raise_on_extra_kwargs_raises_typeerror_for_pure_extra_forbidden():
 
     # Sem ``schema_cls``, nenhuma sugestão: a mensagem termina no nome.
     assert_unknown_kwarg_raises(
-        lambda **_: raise_on_extra_kwargs(erro.value, "Test"), "extra", rotulo="Test", exata=True
+        lambda **_: raise_on_extra_kwargs(erro.value, "Test"), "extra", rotulo="Test", sugestao=False
     )
 
 

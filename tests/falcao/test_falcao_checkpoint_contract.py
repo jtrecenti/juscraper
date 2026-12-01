@@ -11,7 +11,6 @@ import pytest
 import requests
 import responses
 
-import juscraper as jus
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import query_param_subset_matcher
@@ -26,11 +25,6 @@ from tests.falcao.test_falcao_contract import (
 )
 
 _POR_PAGINA = len(_sample("acordaos")["documentos"])
-
-
-@pytest.fixture
-def falcao():
-    return jus.scraper("falcao", verbose=0, sleep_time=0)
 
 
 def _bloquear_por_cota() -> None:

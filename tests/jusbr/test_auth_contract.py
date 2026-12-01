@@ -12,13 +12,16 @@ documentado.
 """
 import io
 import json
+import re
 import sys
 
 import jwt
+import pandas as pd
 import pytest
 import requests
 
 import juscraper as jus
+from juscraper.aggregators._pdpj_sso.renovacao import AuthPdpj
 from tests._helpers import assert_unknown_kwarg_raises
 
 # PyJWT emite ``InsecureKeyLengthWarning`` para chaves HMAC < 32 bytes em SHA256;
@@ -93,6 +96,37 @@ def test_auth_kwarg_desconhecido_levanta_type_error():
     assert_unknown_kwarg_raises(
         scraper.auth, "kwarg_inventado", _token({"sub": "tester", "exp": 9999999999})
     )
+
+
+@pytest.mark.parametrize(
+    ("metodo", "argumentos", "errado", "certo"),
+    [
+        pytest.param("auth", (_token({"sub": "t"}),), "tokem", "token", id="auth"),
+        pytest.param("cpopg", ("0000000-00.0000.0.00.0000",), "id_cjn", "id_cnj", id="cpopg"),
+        pytest.param(
+            "download_documents", (pd.DataFrame(),), "max_docs_per_proces", "max_docs_per_process",
+            id="download_documents",
+        ),
+    ],
+)
+def test_kwarg_com_erro_de_digitacao_cita_o_metodo_e_sugere_o_nome(metodo, argumentos, errado, certo):
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("jusbr"), metodo), errado, *argumentos, rotulo=f"JusbrScraper.{metodo}()", sugestao=certo
+    )
+
+
+def test_auth_com_token_explicito_nao_le_o_cache_ao_renovar():
+    """O token passado à mão não é trocado pelo do cache do ``auth_govbr``."""
+    scraper = jus.scraper("jusbr")
+    scraper.auth(_token({"sub": "tester", "exp": 9999999999}))
+
+    auth = scraper.session.auth
+    assert isinstance(auth, AuthPdpj)
+    assert auth.ler_cache is None
+
+
+def test_construtor_repassa_download_path(tmp_path):
+    assert jus.scraper("jusbr", download_path=str(tmp_path)).download_path == str(tmp_path)
 
 
 # ---------------------------------------------------------------------------
@@ -179,9 +213,30 @@ def test_auth_firefox_troca_o_code_pelo_token_e_passa_pelo_auth(preparar_sso):
 
     assert scraper.token == token
     assert scraper.session.headers["authorization"] == f"Bearer {token}"
-    assert sessao_sso.post.call_args.kwargs["data"]["code"] == "codigo-sso"
-    assert sessao_sso.get.call_args.kwargs["timeout"] == 15
-    assert sessao_sso.post.call_args.kwargs["timeout"] == 15
+    # Os cookies do SSO lidos do Firefox vão na sessão avulsa.
+    falso = sys.modules["browser_cookie3"]
+    falso.firefox.assert_called_once_with(domain_name="sso.cloud.pje.jus.br")
+    sessao_sso.cookies.update.assert_called_once_with(falso.firefox.return_value)
+    # Sem seguir o redirecionamento: o ``code`` vem no ``Location`` do 302.
+    sessao_sso.get.assert_called_once_with(
+        "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth"
+        "?client_id=portalexterno-frontend"
+        "&redirect_uri=https://portaldeservicos.pdpj.jus.br/home?state=meu_state"
+        "&session_state=1234&state=1234&response_mode=fragment&response_type=code"
+        "&scope=openid&nonce=1234&prompt=none",
+        allow_redirects=False,
+        timeout=15,
+    )
+    sessao_sso.post.assert_called_once_with(
+        "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": "codigo-sso",
+            "client_id": "portalexterno-frontend",
+            "redirect_uri": "https://portaldeservicos.pdpj.jus.br/home?state=meu_state&session_state=1234",
+        },
+        timeout=15,
+    )
 
 
 def test_auth_firefox_sem_o_extra_levanta_import_error_com_a_instalacao(mocker):
@@ -189,7 +244,12 @@ def test_auth_firefox_sem_o_extra_levanta_import_error_com_a_instalacao(mocker):
     # ``None`` em ``sys.modules`` faz o ``import`` levantar ``ImportError``.
     mocker.patch.dict(sys.modules, {"browser_cookie3": None})
 
-    with pytest.raises(ImportError, match=r"pip install 'juscraper\[firefox\]'"):
+    mensagem = (
+        "`auth_firefox()` precisa do browser_cookie3 para ler os cookies do Firefox. "
+        "Instale com `pip install 'juscraper[firefox]'`, ou passe um token já obtido "
+        "em `auth(token)`."
+    )
+    with pytest.raises(ImportError, match=rf"^{re.escape(mensagem)}$"):
         scraper.auth_firefox()
 
 
@@ -206,14 +266,14 @@ def test_auth_firefox_usa_timeout_da_politica(preparar_sso):
 def test_auth_firefox_sem_location_levanta_runtime_error(preparar_sso):
     scraper, sessao_sso = preparar_sso()
     sessao_sso.get.return_value = _resposta(200)
-    with pytest.raises(RuntimeError, match="Location"):
+    with pytest.raises(RuntimeError, match=r"^JusBR: cabeçalho 'Location' ausente na resposta de auth\.$"):
         scraper.auth_firefox()
 
 
 def test_auth_firefox_sem_code_levanta_runtime_error(preparar_sso):
     scraper, sessao_sso = preparar_sso()
     sessao_sso.get.return_value = _resposta(302, {"Location": "https://x.test/home#error=login_required"})
-    with pytest.raises(RuntimeError, match="code"):
+    with pytest.raises(RuntimeError, match=r"^JusBR: parâmetro 'code' ausente no fragmento de auth\.$"):
         scraper.auth_firefox()
 
 
@@ -223,8 +283,9 @@ def test_auth_firefox_sem_code_levanta_runtime_error(preparar_sso):
         _resposta(400, corpo={"error": "invalid_grant"}),
         _resposta(200, texto="<html>erro</html>"),
         _resposta(200, corpo=["access_token"]),
+        _resposta(200, corpo={"access_token": ""}),
     ],
-    ids=["sem-chave", "sem-json", "lista"],
+    ids=["sem-chave", "sem-json", "lista", "vazio"],
 )
 def test_auth_firefox_sem_access_token_levanta_runtime_error(preparar_sso, resposta):
     scraper, sessao_sso = preparar_sso()
