@@ -11,6 +11,8 @@ from packaging.markers import Marker
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
+from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
+
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # Workflows cujo resultado barra o PR; o de integração tolera falha de
@@ -306,18 +308,19 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
     assert hooks["pylint"]["additional_dependencies"] == hooks["mypy"]["additional_dependencies"]
     instaladas = {canonicalize_name(dependencia.partition("==")[0])
                   for dependencia in hooks["pylint"]["additional_dependencies"]}
-    assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
+    # O astroid é o motor de inferência do pylint; solto, segue a versão mais nova.
+    assert {"astroid", "pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
 
 
 def test_todo_subpacote_do_codigo_tem_init():
     # Sem `__init__.py`, o pylint dá ao módulo o nome do arquivo (o `core/http.py`
     # virava o `http` da biblioteca padrão), e com `fail-on = useless-suppression`
     # a supressão passa a reprovar conforme os arquivos que caem no mesmo processo.
-    sem_init = sorted(
-        str(pasta.relative_to(RAIZ))
-        for pasta in (RAIZ / "src/juscraper").rglob("*")
-        if pasta.is_dir() and any(pasta.glob("*.py")) and not (pasta / "__init__.py").exists()
-    )
+    sem_init = sorted({
+        arquivo.parent.relative_to(RAIZ_PACOTE).as_posix()
+        for arquivo, _ in arquivos_do_pacote()
+        if not (arquivo.parent / "__init__.py").exists()
+    })
     assert sem_init == []
 
 

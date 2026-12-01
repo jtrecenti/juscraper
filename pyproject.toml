@@ -184,7 +184,7 @@ exclude = [
 # Tool configurations
 [tool.pylint.main]
 load-plugins = ["pylint.extensions.docparams"]
-# Supressão que não suprime nada reprova: `disable` sobra quando o código muda.
+# Supressão que não suprime nada reprova (o fail-on também liga a mensagem).
 fail-on = ["useless-suppression"]
 
 [tool.pylint.format]
@@ -222,7 +222,6 @@ valid-metaclass-classmethod-first-arg = "mcs"
 known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm", "unidecode"]
 
 [tool.pylint.messages_control]
-enable = ["useless-suppression"]
 disable = [
     "missing-module-docstring",
     "missing-class-docstring",
