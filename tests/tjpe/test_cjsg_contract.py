@@ -347,3 +347,17 @@ def test_cjsg_recusa_do_formulario_traz_a_mensagem_do_portal(mocker):
     )
     assert erro.value.mensagem_do_portal in str(erro.value)
     assert len(responses.calls) == 2
+
+
+def test_cjsg_parse_da_recusa_do_formulario_levanta_como_o_download():
+    """O ``cjsg_parse`` sobre o formulário com a mensagem de validação levanta, e não lê o formulário como linha."""
+    with pytest.raises(BuscaRecusadaError, match="Erro de validação: informação inválida"):
+        cjsg_parse([load_sample("tjpe", "cjsg/relator_invalido.html")])
+
+
+def test_cjsg_parse_mensagem_do_jsf_na_pagina_de_resultados_nao_e_recusa():
+    """Uma mensagem do JSF ao lado das decisões não é recusa: o download só a lê fora da página de resultados."""
+    base = load_sample("tjpe", "cjsg/simples_resultado.html")
+    pagina = base.replace("</body>", '<span class="rich-messages-label">Aviso do portal.</span></body>', 1)
+
+    assert len(cjsg_parse([pagina])) == len(cjsg_parse([base])) > 0

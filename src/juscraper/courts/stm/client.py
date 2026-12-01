@@ -189,5 +189,9 @@ class STMScraper(HTTPScraper):
 
         Returns:
             O DataFrame descrito em :meth:`cjsg`.
+
+        Raises:
+            BotChallengeBlockedError: Quando uma página é a "Request Rejected"
+                do WAF, como em :meth:`cjsg`.
         """
         return cjsg_parse_manager(resultados_brutos)
