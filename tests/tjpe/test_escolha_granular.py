@@ -41,7 +41,8 @@ LINHAS_INVALIDAS: dict[str, list[tuple[str, str]]] = {
         (CELULA_DO_LINK, '<td class="text-right"><label>Ac&oacute;rd&atilde;os</label><a'),
     ],
     "rotulo_que_so_contem_o_tipo": [(ROTULO, "<label>\nAc&oacute;rd&atilde;os e S&uacute;mulas</label>")],
-    "texto_em_outra_caixa": [(TEXTO, "953 Documentos encontrados")],
+    "texto_sem_encontrados": [(TEXTO, "953 documentos listados")],
+    "texto_sem_numero": [(TEXTO, "documentos encontrados")],
     "link_sem_onclick": [(ONCLICK, "")],
     "onclick_sem_par": [(PAR, "{}")],
     "link_fora_de_td": [(CELULA_DO_LINK, '<div class="text-right"><a')],
@@ -139,6 +140,9 @@ def test_escolha_primeira_linha_valida_vence():
         pytest.param(
             [(TEXTO, "953 <span>documentos</span> encontrados")], ID_ACORDAOS, id="texto_partido_por_tag"
         ),
+        pytest.param([(TEXTO, "953 Documentos encontrados")], ID_ACORDAOS, id="texto_em_outra_caixa"),
+        # O portal escreve assim o tipo com 1 documento (``um_documento_escolha.html``).
+        pytest.param([(TEXTO, "1 documento encontrado")], ID_ACORDAOS, id="texto_no_singular"),
         pytest.param(
             [(ROTULO, "<label>\nAc&oacute;rd&atilde;os&nbsp;</label>")], ID_ACORDAOS, id="rotulo_com_nbsp"
         ),
