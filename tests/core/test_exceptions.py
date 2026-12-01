@@ -17,6 +17,7 @@ from juscraper.core.exceptions import (
 from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
+from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
 from juscraper.courts.trf6.download import DesafioF5Error
 
 URL = "https://example.test/consulta"
@@ -64,6 +65,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
         WafChallengeError("TJPE", URL, motivo="navegador ausente"),
         DesafioF5Error(URL),
         InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
+        TJMTJSONInvalidoError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         RetryExhaustedError(503, 3),
         ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"),
         AcordaoNaoEncontradoError("1000000-00.2024.8.26.0001", "sem acórdão"),
@@ -74,7 +76,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
         BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
     ],
-    ids=["padrao", "mensagem", "waf", "f5", "json", "retry", "esaj-processo", "esaj-acordao",
+    ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "retry", "esaj-processo", "esaj-acordao",
          "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada", "busca-recusada"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
