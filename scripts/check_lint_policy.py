@@ -9,15 +9,19 @@ import sys
 import tomllib
 from pathlib import Path, PurePosixPath
 
-# Só os testes têm dispensa temporária: ``src/`` cumpre a régua inteira, e a
-# exceção deliberada vai num noqa com código completo e justificativa, na própria linha.
-PREFIXOS_COM_DISPENSA = ("tests/",)
-# A base de uma branch anterior ao fim das dispensas de ``src/`` ainda as tem.
-PREFIXOS_DA_BASE = ("src/", "tests/")
+# Só os testes têm dispensa temporária. Diretório que já cumpre a régua inteira
+# recusa caminho no ruff.toml atual (a base ainda pode tê-lo, e retirá-lo passa).
+DIRETORIOS_SEM_DISPENSA = {
+    "src/": (
+        "corrija o código ou, se for exceção deliberada, use # noqa: CÓDIGO - justificativa na linha "
+        "(CONTRIBUTING.md > Estado-alvo de src/). Se a branch é anterior ao fim dessas dispensas, "
+        "integre a main (merge ou rebase) e fique com o ruff.toml dela"
+    ),
+}
 
 
-def ler_excecoes(texto: str, prefixos: tuple[str, ...] = PREFIXOS_COM_DISPENSA) -> set[tuple[str, str]]:
-    """Lê apenas caminhos literais, sob ``prefixos``, e códigos completos da configuração central."""
+def ler_excecoes(texto: str) -> set[tuple[str, str]]:
+    """Lê apenas caminhos literais e códigos completos da configuração central."""
     configuracao = tomllib.loads(texto)
     if set(configuracao) != {"extend", "lint"} or configuracao["extend"] != "pyproject.toml":
         raise ValueError("ruff.toml deve estender pyproject.toml e conter apenas as dispensas temporárias.")
@@ -30,21 +34,14 @@ def ler_excecoes(texto: str, prefixos: tuple[str, ...] = PREFIXOS_COM_DISPENSA) 
     pares = set()
     for caminho, regras in tabela.items():
         partes = PurePosixPath(caminho).parts
-        if caminho.startswith("src/") and "src/" not in prefixos:
-            raise ValueError(
-                f"src/ não tem dispensa no ruff.toml: corrija o código ou, se for exceção deliberada, "
-                f"use # noqa: CÓDIGO - justificativa na linha (CONTRIBUTING.md > Estado-alvo de src/): {caminho}",
-            )
         if (
-            not caminho.startswith(prefixos)
+            not caminho.startswith(("src/", "tests/"))
             or PurePosixPath(caminho).as_posix() != caminho
             or ".." in partes
             or any(caractere in caminho for caractere in "*?[]{}!\\")
             or not caminho.endswith(".py")
         ):
-            raise ValueError(
-                f"Dispensa exige caminho literal de um arquivo Python em {' ou '.join(prefixos)}: {caminho}",
-            )
+            raise ValueError(f"Dispensa exige caminho literal de um arquivo Python em src/ ou tests/: {caminho}")
         if not isinstance(regras, list) or not regras:
             raise ValueError(f"Lista de dispensas vazia ou inválida: {caminho}")
         for regra in regras:
@@ -87,6 +84,14 @@ def pares_dos_achados(achados: list[dict]) -> set[tuple[str, str]]:
     return {(achado["filename"], achado["code"]) for achado in achados}
 
 
+def recusar_diretorios_sem_dispensa(excecoes: set[tuple[str, str]]) -> None:
+    """Recusa dispensa em diretório que já cumpre a régua inteira, com a orientação dele."""
+    for caminho, _ in sorted(excecoes):
+        for prefixo, orientacao in DIRETORIOS_SEM_DISPENSA.items():
+            if caminho.startswith(prefixo):
+                raise ValueError(f"{prefixo} não tem dispensa no ruff.toml: {orientacao}: {caminho}")
+
+
 def excecoes_da_base(raiz: Path, revisao: str) -> set[tuple[str, str]]:
     """Lê as dispensas do ruff.toml versionado na base."""
     if "ruff.toml" not in executar_git(raiz, "ls-tree", "--name-only", revisao).decode().splitlines():
@@ -94,12 +99,13 @@ def excecoes_da_base(raiz: Path, revisao: str) -> set[tuple[str, str]]:
             f"A base {revisao[:12]} não tem ruff.toml: é anterior à adoção da régua (#396). "
             "Atualize a referência com git fetch e integre a main à branch (merge ou rebase).",
         )
-    return ler_excecoes(executar_git(raiz, "show", f"{revisao}:ruff.toml").decode(), PREFIXOS_DA_BASE)
+    return ler_excecoes(executar_git(raiz, "show", f"{revisao}:ruff.toml").decode())
 
 
 def conferir(raiz: Path, referencia: str) -> list[str]:
     """Rejeita dispensas novas, obsoletas e violações não dispensadas."""
     excecoes = ler_excecoes((raiz / "ruff.toml").read_text(encoding="utf-8"))
+    recusar_diretorios_sem_dispensa(excecoes)
     revisao = executar_git(raiz, "merge-base", "HEAD", referencia).decode().strip()
     anteriores = excecoes_da_base(raiz, revisao)
     achados = medir_regras(raiz)

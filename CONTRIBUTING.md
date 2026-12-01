@@ -296,7 +296,7 @@ Os testes têm uma política permanente própria: aceitam `assert`, dispensam an
 
 O estado-alvo de `src/` é nenhuma entrada em `ruff.toml`: o código do pacote cumpre a régua inteira, e o que fica de fora dela é exceção deliberada, escrita na própria linha. Esse estado foi alcançado em 01/12/2026, e o `lint-policy` passou a recusar caminho de `src/` no `ruff.toml` (a base de uma branch anterior ainda pode tê-los, e retirá-los passa). A área se mantém pronta quando:
 
-- `ruff.toml` não tem nenhum caminho de `src/`, e o `lint-policy` recusa caminho de `src/` na lista, além da dispensa nova que já recusava;
+- `ruff.toml` não tem nenhum caminho de `src/`;
 - cada exceção restante é um `# noqa: CÓDIGO - justificativa` na linha que viola a regra, como o `# noqa: PLR0913 - laço comum; ...` de `baixar_paginas_pedidas` em `utils/pagination/laco.py`;
 - cada regra que tem exceção recorrente segue o critério abaixo, e o que não valeu a pena corrigir está em **Limites conhecidos**.
 

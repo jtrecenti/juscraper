@@ -16,7 +16,6 @@ CODIGO_ANTIGO = "def obter_numero(valor):\n    return 1\n"
 CODIGO_CORRIGIDO = CODIGO_ANTIGO.replace("obter_numero(valor):", "obter_numero():")
 # Em src/, o exemplo de dívida é a anotação de retorno (ANN201), que os testes dispensam de vez.
 MODULO_SEM_ANOTACAO = '"""Módulo."""\n\n\ndef obter():\n    """Retorna."""\n    return 1\n'
-MODULO_ANOTADO = MODULO_SEM_ANOTACAO.replace("obter():", "obter() -> int:")
 
 
 def gravar_excecoes(raiz, excecoes):
@@ -91,7 +90,7 @@ def test_arquivo_excluido_exige_retirar_dispensa(repositorio):
 
 def test_nova_ocorrencia_da_regra_dispensada_no_mesmo_arquivo_passa(repositorio):
     caminho = repositorio / "tests/antigo.py"
-    caminho.write_text(CODIGO_ANTIGO + '\n\ndef outro_numero():\n    """Retorna outro número."""\n    return 2\n')
+    caminho.write_text(CODIGO_ANTIGO + '\n\ndef outro_numero(extra):\n    return 2\n')
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
@@ -201,14 +200,17 @@ def test_rejeita_dispensa_ampla_ou_malformada(repositorio, excecoes):
     assert "Política de lint inválida" in resultado.stderr
 
 
-def test_src_nao_aceita_dispensa_mesmo_que_a_base_a_tenha(repositorio):
+@pytest.mark.parametrize("na_base", [False, True])
+def test_src_nao_aceita_dispensa_nova_nem_herdada_da_base(repositorio, na_base):
     (repositorio / "src/antigo.py").write_text(MODULO_SEM_ANOTACAO, encoding="utf-8")
     gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"], "src/antigo.py": ["ANN201"]})
-    registrar_base(repositorio)
+    if na_base:
+        registrar_base(repositorio)
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "src/ não tem dispensa no ruff.toml" in resultado.stderr
     assert "# noqa: CÓDIGO - justificativa" in resultado.stderr
+    assert "Nova dispensa proibida" not in resultado.stderr
 
 
 def test_base_com_dispensa_de_src_aceita_a_retirada(repositorio):
@@ -216,7 +218,8 @@ def test_base_com_dispensa_de_src_aceita_a_retirada(repositorio):
     (repositorio / "src/antigo.py").write_text(MODULO_SEM_ANOTACAO, encoding="utf-8")
     gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"], "src/antigo.py": ["ANN201"]})
     registrar_base(repositorio)
-    (repositorio / "src/antigo.py").write_text(MODULO_ANOTADO, encoding="utf-8")
+    anotado = MODULO_SEM_ANOTACAO.replace("obter():", "obter() -> int:")
+    (repositorio / "src/antigo.py").write_text(anotado, encoding="utf-8")
     gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"]})
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
