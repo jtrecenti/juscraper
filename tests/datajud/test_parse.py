@@ -29,7 +29,7 @@ def test_sem_resultado_vira_tabela_vazia_com_a_coluna_garantida(resposta):
 @pytest.mark.parametrize(
     "resposta",
     # ``hits`` que não é objeto levantava ``AttributeError`` (``[].get``), fora do que a docstring promete.
-    [{}, {"hits": {}}, {"hits": {"hits": "texto"}}, {"hits": []}, {"hits": None}, {"hits": "texto"}],
+    [{}, {"hits": {}}, {"hits": {"hits": "texto"}}, {"hits": []}, {"hits": None}, {"hits": "texto"}, [], "erro"],
 )
 def test_hits_ausente_ou_fora_do_formato_levanta(resposta):
     with pytest.raises(TypeError, match=r"^Campo 'hits\.hits' da resposta DataJud deve ser uma lista\.$"):

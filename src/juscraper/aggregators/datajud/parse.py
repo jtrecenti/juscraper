@@ -36,9 +36,9 @@ def contagem_da_resposta(api_response: object) -> tuple[int, str]:
     return value, relation
 
 
-def _lista_de_hits(api_response_json: dict[str, Any]) -> list[Any]:
-    """Devolve ``hits.hits``; ``hits`` que não é objeto também levanta ``TypeError``."""
-    envelope = api_response_json.get("hits")
+def _lista_de_hits(api_response_json: object) -> list[Any]:
+    """Devolve ``hits.hits``; resposta ou ``hits`` que não é objeto também levanta ``TypeError``."""
+    envelope = api_response_json.get("hits") if isinstance(api_response_json, dict) else None
     hits = envelope.get("hits") if isinstance(envelope, dict) else None
     if not isinstance(hits, list):
         raise TypeError("Campo 'hits.hits' da resposta DataJud deve ser uma lista.")

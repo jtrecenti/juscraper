@@ -94,8 +94,7 @@ class AuthPdpj(requests.auth.AuthBase):
 
     Fica em ``session.auth``. O ``requests`` aplica o ``auth`` depois de mesclar
     os cabecalhos da sessao e da chamada, entao o valor posto aqui vence o
-    cabecalho fixo da sessao e o ``authorization`` explicito que o JusBR passa
-    ao baixar texto de documento. Isso cobre todo HTTP dos scrapers, inclusive
+    cabecalho fixo da sessao e o de qualquer chamada. Isso cobre todo HTTP dos scrapers, inclusive
     os lacos longos de download, sem checagem de validade em cada metodo.
     """
 

@@ -382,7 +382,11 @@ def test_existe_resposta_sem_true_ou_false():
 @pytest.mark.parametrize(
     "body",
     # ``count`` e ``valor`` não estão na especificação (``/processo-api/v2/api-docs``, v1.7.36).
-    ["muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]", '{"count": 3}', '{"valor": 3}'],
+    [
+        "muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]", '{"count": 3}', '{"valor": 3}',
+        # ``int()`` aceitaria estes.
+        "-1", "+3", "1_000", '{"total": -2}',
+    ],
 )
 @responses.activate
 def test_contar_sem_inteiro_levanta_json_invalido(body):
