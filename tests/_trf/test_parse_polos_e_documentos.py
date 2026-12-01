@@ -11,13 +11,13 @@ from __future__ import annotations
 import pytest
 
 from juscraper.courts._trf.parse import parse_detail
-from tests._helpers import load_sample_bytes
+from tests._trf._samples import cpopg_html
 
 Linha = dict[str, str | None]
 
 
 def _detalhe(tribunal: str, nome: str) -> dict:
-    return parse_detail(load_sample_bytes(tribunal, f"cpopg/{nome}").decode("latin-1"))
+    return parse_detail(cpopg_html(tribunal, nome))
 
 
 def _parte(participante: str) -> Linha:

@@ -12,25 +12,24 @@ CNJ = "50035362120254036342"
 
 
 @pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
+@pytest.mark.parametrize(
+    ("download_pecas", "diretorio", "campo"),
+    [("talvez", None, "download_pecas"), (True, 123, "diretorio")],
+    ids=["download_pecas_nao_booleano", "diretorio_nao_texto"],
+)
 @responses.activate
-def test_download_pecas_que_nao_e_booleano_levanta_validation_error(metodo: str, tmp_path) -> None:
-    """``download_pecas="talvez"`` é recusado pelo schema, sem baixar nada."""
+def test_argumento_das_pecas_de_tipo_errado_levanta_validation_error(
+    metodo: str, download_pecas: object, diretorio: object, campo: str, tmp_path
+) -> None:
+    """``download_pecas="talvez"`` e ``diretorio=123`` são recusados pelo schema, sem baixar nada.
+
+    ``diretorio`` ``None`` aqui quer dizer um diretório válido (``tmp_path``).
+    """
     scraper = jus.scraper("trf3", sleep_time=0)
+    diretorio = str(tmp_path) if diretorio is None else diretorio
 
-    with pytest.raises(ValidationError, match="download_pecas"):
-        getattr(scraper, metodo)(CNJ, download_pecas="talvez", diretorio=str(tmp_path))
-
-    assert len(responses.calls) == 0
-
-
-@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
-@responses.activate
-def test_diretorio_que_nao_e_texto_levanta_validation_error(metodo: str) -> None:
-    """``diretorio=123`` é recusado pelo schema, sem baixar nada."""
-    scraper = jus.scraper("trf3", sleep_time=0)
-
-    with pytest.raises(ValidationError, match="diretorio"):
-        getattr(scraper, metodo)(CNJ, download_pecas=True, diretorio=123)
+    with pytest.raises(ValidationError, match=campo):
+        getattr(scraper, metodo)(CNJ, download_pecas=download_pecas, diretorio=diretorio)
 
     assert len(responses.calls) == 0
 

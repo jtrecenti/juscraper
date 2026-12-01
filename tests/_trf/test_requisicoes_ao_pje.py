@@ -35,13 +35,17 @@ from juscraper.courts._trf.download import (
 from juscraper.courts._trf.parse import parse_detail
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from juscraper.courts.trf5.client import TRF5Scraper
-from tests._helpers import corpo_form_enviado, load_sample, load_sample_bytes, params_enviados, url_enviada
+from tests._helpers import (
+    AKAMAI_ACCESS_DENIED,
+    corpo_form_enviado,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    url_enviada,
+)
+from tests._trf._samples import cpopg_html
 
 FORM_URLENCODED_UTF8 = "application/x-www-form-urlencoded; charset=utf-8"
-
-
-def _detalhe(tribunal: str, nome: str) -> str:
-    return load_sample_bytes(tribunal, f"cpopg/{nome}").decode("latin-1")
 
 
 def _content_type(request: PreparedRequest) -> str:
@@ -180,7 +184,7 @@ def test_pagina_2_das_movimentacoes_reproduz_o_post_do_slider_do_detalhe(
     detail_url = scraper.BASE_URL + DETAIL_PATH
     responses.add(responses.POST, detail_url, body=load_sample_bytes(sigla, "cpopg/movs_page_2.html"))
 
-    mesclado = com_paginas_extras(scraper, _detalhe(sigla, "detail_paginated.html"), MOVIMENTACOES, "ca-do-detalhe")
+    mesclado = com_paginas_extras(scraper, cpopg_html(sigla, "detail_paginated.html"), MOVIMENTACOES, "ca-do-detalhe")
 
     (pagina_2,) = (chamada.request for chamada in responses.calls)
     assert (pagina_2.method, url_enviada(pagina_2)) == ("POST", detail_url)
@@ -210,7 +214,7 @@ def test_peca_e_pedida_com_o_ca_e_o_id_do_link_do_detalhe(raspador: type[TRFCons
     """O ``GET`` da peça leva o ``ca`` e o ``idProcessoDoc`` do link do detalhe e o ``codigo`` vazio do PJe."""
     scraper = raspador(sleep_time=0)
     doc_url = scraper.BASE_URL + DOC_HTML_PATH
-    ca, id_peca = extract_documento_urls(_detalhe(sigla, "detail_normal.html"))[0]
+    ca, id_peca = extract_documento_urls(cpopg_html(sigla, "detail_normal.html"))[0]
     responses.add(responses.GET, doc_url, body=b"<html><body>Despacho</body></html>")
 
     conteudo = fetch_documento(scraper, scraper.BASE_URL, ca, id_peca)
@@ -223,14 +227,9 @@ def test_peca_e_pedida_com_o_ca_e_o_id_do_link_do_detalhe(raspador: type[TRFCons
 
 # --- bloqueio do Akamai -------------------------------------------------------
 
-AKAMAI_403 = (
-    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
-)
-
 
 def _pagina_2(scraper: TRFConsultaScraper) -> object:
-    paginacao = paginacao_da_tabela(_detalhe("trf5", "detail_paginated.html"), MOVIMENTACOES, "TRF5")
+    paginacao = paginacao_da_tabela(cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "TRF5")
     assert paginacao is not None
     assert paginacao.paginador is not None
     return fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, 2, "ca")
@@ -258,7 +257,7 @@ def test_bloqueio_do_akamai_levanta_sem_retentar_em_cada_requisicao(
     retentar só alongaria a espera.
     """
     scraper = TRF5Scraper(sleep_time=0, politica={"cpopg": {"max_retries": 3, "base_backoff": 0.001}})
-    responses.add(metodo, scraper.BASE_URL + caminho, body=AKAMAI_403, status=403)
+    responses.add(metodo, scraper.BASE_URL + caminho, body=AKAMAI_ACCESS_DENIED, status=403)
 
     with pytest.raises(BotChallengeBlockedError) as exc_info:
         pedir(scraper)

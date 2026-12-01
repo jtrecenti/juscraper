@@ -15,21 +15,16 @@ import re
 
 import pytest
 import responses
-from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.trf3.cjsg_download import BASE_URL, INDEX_URL, PAGE_URL, SEARCH_URL
-from tests._helpers import load_sample_bytes
+from tests._helpers import AKAMAI_ACCESS_DENIED, load_sample_bytes
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, corpo_busca, sample
 
 URL_PAGINA_1 = FIRST_PAGE_URL + "?np=0"
 URL_PAGINA_2 = PAGE_URL + "?np=2"
-ACCESS_DENIED = (
-    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
-)
 
 
 @pytest.fixture(autouse=True)
@@ -84,13 +79,7 @@ def test_mesmos_processos_em_outra_posicao_da_busca_nao_sao_repeticao() -> None:
     )
     assert pagina_2 != pagina_1
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "results_normal_page_01.html")
-    responses.add(
-        responses.GET,
-        PAGE_URL,
-        body=pagina_2.encode("utf-8"),
-        content_type=HTML,
-        match=[query_param_matcher({"np": "2"})],
-    )
+    add_page(2, corpo=pagina_2.encode("utf-8"))
 
     df = jus.scraper("trf3").cjsg("medicamento", paginas=range(1, 3))
 
@@ -140,21 +129,14 @@ def test_sessao_expirada_traz_a_url_da_resposta() -> None:
 
 @pytest.mark.parametrize(
     "corpo",
-    [ACCESS_DENIED, load_sample_bytes("trf3", "cpopg/akamai_403.html")],
+    [AKAMAI_ACCESS_DENIED, load_sample_bytes("trf3", "cpopg/akamai_403.html")],
     ids=["access_denied", "sensor"],
 )
 @responses.activate(registry=OrderedRegistry)
 def test_bloqueio_akamai_na_pagina_2_levanta_bot_challenge(corpo: bytes) -> None:
     """O 403 do Akamai na página 2 é bloqueio do TRF3 naquela URL, não erro HTTP comum a retentar."""
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "results_normal_page_01.html")
-    responses.add(
-        responses.GET,
-        PAGE_URL,
-        status=403,
-        body=corpo,
-        content_type=HTML,
-        match=[query_param_matcher({"np": "2"})],
-    )
+    add_page(2, corpo=corpo, status=403)
 
     causa = _causa_na_pagina_2()
 

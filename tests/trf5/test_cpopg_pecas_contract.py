@@ -81,9 +81,7 @@ def test_cpopg_with_download_pecas_writes_files_and_adds_column(tmp_path) -> Non
         )
     )
     for _ in range(n_pecas):
-        responses.add(
-            responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html"
-        )
+        _peca()
 
     scraper = jus.scraper("trf5", sleep_time=0)
     df = scraper.cpopg(
@@ -170,6 +168,10 @@ def _detalhe_paginado(detalhe: bytes) -> None:
     )
 
 
+def _peca(status: int = 200, body: bytes = DOCUMENTO) -> None:
+    responses.add(responses.GET, DOC_URL, status=status, body=body, content_type="text/html")
+
+
 def _peca_redirecionada_ao_login() -> None:
     """A peça com a sessão expirada: 302 para o login, 302 para o formulário de busca."""
     responses.add(responses.GET, DOC_URL, status=302, headers={"Location": f"{LOGIN_URL}?cid=1015723"})
@@ -198,12 +200,12 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tmp_path
     _formulario()
     _busca()
     _detalhe_paginado(detalhe)
-    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+    _peca()
     _peca_redirecionada_ao_login()
     _formulario()
     _busca()
     _detalhe_paginado(detalhe_novo)
-    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+    _peca()
 
     df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
@@ -278,7 +280,7 @@ def test_peca_fora_do_detalhe_refeito_vai_para_pecas_falhas_sem_pedido(tmp_path)
     _formulario()
     _busca()
     _detalhe_paginado(detalhe_novo)
-    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
+    _peca()
 
     with pytest.warns(UserWarning, match=f"peça {id_1}: resposta_inesperada"):
         df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
@@ -299,9 +301,10 @@ def test_peca_fora_do_detalhe_refeito_vai_para_pecas_falhas_sem_pedido(tmp_path)
 def test_pecas_sem_ca_na_sessao_renovada_avisam_uma_vez_no_log(tmp_path, caplog) -> None:
     """Sem ``ca`` de nenhuma peça no detalhe refeito, o log avisa uma vez, na primeira, e nenhuma é pedida de novo."""
     detalhe = load_sample_bytes("trf5", "cpopg/detail_paginated.html")
-    (ca_1, id_1), (ca_2, id_2) = extract_documento_urls(detalhe.decode("latin-1"))
+    documentos = extract_documento_urls(detalhe.decode("latin-1"))
+    (_, id_1), (_, id_2) = documentos
     detalhe_novo = detalhe
-    for ca, doc_id in ((ca_1, id_1), (ca_2, id_2)):
+    for ca, doc_id in documentos:
         link = f"documentoSemLoginHTML.seam?ca={ca}&amp;idProcessoDoc={doc_id}".encode()
         assert link in detalhe
         detalhe_novo = detalhe_novo.replace(link, b"")

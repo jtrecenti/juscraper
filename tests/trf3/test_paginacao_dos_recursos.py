@@ -28,8 +28,9 @@ from juscraper.courts.trf3.download import (
     documento_download_url,
     recurso_url,
 )
-from tests.trf3._api import carregar, id_processo_do_cenario, numero_do_cenario
+from tests.trf3._api import carregar, id_processo_do_cenario, numero_do_cenario, paginas_do_cenario
 
+# O cenário ``paginado`` tem 5 páginas reais de movimentações (70 itens, 15 por página).
 ID_PROCESSO = id_processo_do_cenario("cpopg", "paginado")
 URL_MOVIMENTACOES = recurso_url(BASE_URL_1G, ID_PROCESSO, "movimentacoes")
 
@@ -44,11 +45,6 @@ def _request_fn(
 ) -> requests.Response:
     """O ``GET`` sem retry nem guarda do Akamai, como o ``_request_with_retry`` o faria."""
     return requests.request(method, url, params=params, headers=headers, timeout=5)
-
-
-def _movimentacoes() -> list[dict[str, Any]]:
-    """As 5 páginas reais de movimentações do cenário ``paginado`` (70 itens, 15 por página)."""
-    return [carregar("cpopg", f"paginado_movimentacoes_page_{n}.json") for n in range(5)]
 
 
 def _servir(paginas: list[dict[str, Any]]) -> None:
@@ -81,7 +77,7 @@ def test_page_info_sem_size_ou_last_levanta_na_contagem(chave: str, valor: int |
     divisão daria ``ZeroDivisionError``. O erro diz que a falha é na contagem
     e de qual recurso.
     """
-    paginas = _movimentacoes()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     if valor is None:
         del paginas[0]["pageInfo"][chave]
     else:
@@ -95,7 +91,7 @@ def test_page_info_sem_size_ou_last_levanta_na_contagem(chave: str, valor: int |
 @responses.activate
 def test_last_diferente_da_contagem_levanta_com_o_tribunal() -> None:
     """``last`` que não bate com ``count``/``size`` levanta na contagem, com a sigla do tribunal."""
-    paginas = _movimentacoes()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     paginas[0]["pageInfo"]["last"] = 4
 
     erro = _erro_das_movimentacoes(paginas)
@@ -111,7 +107,7 @@ def test_primeira_pagina_incompleta_de_recurso_com_varias_paginas_levanta() -> N
     o tamanho da página: a conta de 5 páginas de 15 perderia ou repetiria
     movimentações sem erro.
     """
-    paginas = _movimentacoes()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     paginas[0]["result"] = paginas[0]["result"][:10]
 
     erro = _erro_das_movimentacoes(paginas)
@@ -137,7 +133,7 @@ def test_primeira_pagina_vazia_com_contagem_positiva_levanta() -> None:
 @responses.activate
 def test_ultima_pagina_vazia_dentro_do_total_levanta_com_o_numero_dela() -> None:
     """A 5ª e última página sem itens, com 70 movimentações contadas, levanta e aponta a página 5."""
-    paginas = _movimentacoes()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     paginas[4]["result"] = []
 
     erro = _erro_das_movimentacoes(paginas)
@@ -148,7 +144,7 @@ def test_ultima_pagina_vazia_dentro_do_total_levanta_com_o_numero_dela() -> None
 @responses.activate
 def test_segunda_pagina_que_repete_a_primeira_levanta() -> None:
     """A API que ignora ``page=1`` e devolve a primeira página de novo não duplica movimentações."""
-    paginas = _movimentacoes()
+    paginas = paginas_do_cenario("cpopg", "paginado", "movimentacoes")
     paginas[1] = paginas[0]
 
     erro = _erro_das_movimentacoes(paginas)

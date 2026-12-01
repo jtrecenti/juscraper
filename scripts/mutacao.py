@@ -138,7 +138,9 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_conferencia_de_paginas_comportamento.py",
             "tests/test_contrato_colunas_busca_vazia.py",
             # Dos arquivos de vários tribunais, só os testes com casos do TRF.
+            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
             "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
+            "tests/test_deprecacao.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
         ],
         "fora": [
             # Leem o fonte ou listam as funções do pacote.

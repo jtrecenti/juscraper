@@ -13,27 +13,24 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.courts.trf6 import download
 from juscraper.courts.trf6.download import DesafioF5Error, fetch_form, solve_captcha
-from tests._helpers import load_sample_bytes
+from tests.trf6._mock import GET_URL, busca, form
 
-URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
-URL_DO_FORMULARIO = f"{URL}?acao=processo_consulta_publica"
+URL_DO_FORMULARIO = f"{GET_URL}?acao=processo_consulta_publica"
 
 
 @responses.activate
-def test_corpo_da_busca_enviado_ao_eproc(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_corpo_da_busca_enviado_ao_eproc(fake_captcha_solver: str) -> None:
     """O POST leva o CNJ formatado, o captcha resolvido e os demais campos do formulário como o eproc espera."""
-    monkeypatch.setattr(download, "solve_captcha", lambda _b64: "x7k2")
-    responses.add(responses.GET, URL, body=load_sample_bytes("trf6", "cpopg/form_initial.html"))
-    responses.add(responses.POST, URL, body=load_sample_bytes("trf6", "cpopg/detail_normal.html"))
+    form()
+    busca("cpopg/detail_normal.html")
 
     df = jus.scraper("trf6", sleep_time=0).cpopg("10052295520234063801")
 
     assert df["motivo_falha"].tolist() == [None]
-    busca = responses.calls[1].request
-    assert isinstance(busca.body, str)
-    assert dict(parse_qsl(busca.body, keep_blank_values=True)) == {
+    requisicao = responses.calls[1].request
+    assert isinstance(requisicao.body, str)
+    assert dict(parse_qsl(requisicao.body, keep_blank_values=True)) == {
         "hdnInfraTipoPagina": "1",
         "txtNumProcesso": "1005229-55.2023.4.06.3801",
         "txtNumChave": "",
@@ -43,7 +40,7 @@ def test_corpo_da_busca_enviado_ao_eproc(monkeypatch: pytest.MonkeyPatch) -> Non
         "rdoTipo": "CPF",
         "txtCpfCnpj": "",
         "txtStrOAB": "",
-        "txtInfraCaptcha": "x7k2",
+        "txtInfraCaptcha": fake_captcha_solver,
         "hdnInfraCaptcha": "0",
         "hdnInfraSelecoes": "Infra",
         "sbmNovo": "Consultar",
@@ -52,7 +49,7 @@ def test_corpo_da_busca_enviado_ao_eproc(monkeypatch: pytest.MonkeyPatch) -> Non
 
 @responses.activate
 def test_desafio_f5_guarda_tribunal_url_e_bot_manager() -> None:
-    responses.add(responses.GET, URL, body=load_sample_bytes("trf6", "cpopg/form_desafio_f5.html"))
+    form("cpopg/form_desafio_f5.html")
 
     with pytest.raises(DesafioF5Error) as erro:
         fetch_form(requests.Session())

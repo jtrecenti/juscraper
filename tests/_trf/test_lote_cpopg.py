@@ -18,16 +18,10 @@ import juscraper as jus
 from juscraper.courts._trf import base as trf_base
 from juscraper.courts._trf.download import extract_ca_token
 from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados
-from tests.trf5.test_cpopg_contract import (
-    CNJ_PAGINADO,
-    DETAIL_URL,
-    _buscas,
-    _pedidos,
-    _registrar_ate_o_detalhe,
-)
-
-CNJ = "00584573120254058000"
-OUTRO_CNJ = "00000000020994050000"
+from tests._trf._samples import cpopg_html
+from tests._trf.test_pecas_cpopg import CNJ, OUTRO_CNJ
+from tests.trf5.test_cpopg_contract import CNJ_PAGINADO, DETAIL_URL, _buscas, _pedidos
+from tests.trf5.test_cpopg_pecas_contract import _busca, _detalhe_paginado, _formulario
 
 
 @responses.activate
@@ -71,13 +65,9 @@ def test_detalhe_e_paginas_do_processo_levam_o_ca_da_busca() -> None:
 
     A página 2 do paginador o cita no ``Referer``, como o navegador.
     """
-    _registrar_ate_o_detalhe("detail_paginated.html")
-    responses.add(
-        responses.POST,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
-        content_type="text/xml;charset=UTF-8",
-    )
+    _formulario()
+    _busca()
+    _detalhe_paginado(load_sample_bytes("trf5", "cpopg/detail_paginated.html"))
     ca = extract_ca_token(load_sample("trf5", "cpopg/search_one_result.html"))
     assert ca
 
@@ -93,7 +83,7 @@ def test_detalhe_e_paginas_do_processo_levam_o_ca_da_busca() -> None:
 
 def test_cpopg_parse_com_detalhe_ilegivel_avisa_citando_o_metodo(monkeypatch: pytest.MonkeyPatch) -> None:
     """O detalhe que o parser recusa vira linha só com ``id_cnj``, num aviso do ``cpopg_parse``, e o lote segue."""
-    detalhe = load_sample_bytes("trf5", "cpopg/detail_normal.html").decode("latin-1")
+    detalhe = cpopg_html("trf5", "detail_normal.html")
     real = trf_base.parse_detail
 
     def parse_que_recusa_o_primeiro(html: str) -> dict[str, object]:

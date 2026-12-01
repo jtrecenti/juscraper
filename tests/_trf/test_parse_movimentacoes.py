@@ -10,13 +10,9 @@ from __future__ import annotations
 import pytest
 
 from juscraper.courts._trf.parse import parse_detail
-from tests._helpers import load_sample_bytes
+from tests._trf._samples import cpopg_html
 
 Mov = dict[str, str | None]
-
-
-def _detalhe(tribunal: str) -> str:
-    return load_sample_bytes(tribunal, "cpopg/detail_normal.html").decode("latin-1")
 
 
 def _mov(data: str, descricao: str, documento: str | None = None) -> Mov:
@@ -72,7 +68,7 @@ def test_movimentacoes_trazem_data_descricao_e_documento(
     tribunal: str, n_movs: int, primeira: Mov, com_documento: list[Mov]
 ) -> None:
     """Cada linha sai com a data, a descrição e o documento da segunda célula, ``None`` quando ela vem vazia."""
-    movimentacoes = parse_detail(_detalhe(tribunal))["movimentacoes"]
+    movimentacoes = parse_detail(cpopg_html(tribunal, "detail_normal.html"))["movimentacoes"]
 
     assert len(movimentacoes) == n_movs
     assert movimentacoes[0] == primeira
@@ -85,7 +81,7 @@ def test_movimentacao_fora_do_formato_guarda_o_texto_inteiro() -> None:
     O detalhe real do TRF5 tem a primeira movimentação reescrita sem a data
     na frente; as outras linhas continuam lidas normalmente.
     """
-    detalhe = _detalhe("trf5").replace(
+    detalhe = cpopg_html("trf5", "detail_normal.html").replace(
         "10/04/2026 15:13:41 - Arquivado Definitivamente", "Arquivado Definitivamente em 10/04/2026"
     )
 

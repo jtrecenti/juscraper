@@ -18,36 +18,25 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
 from juscraper.courts._trf.download import extract_documento_urls
 from juscraper.courts._trf.parse import parse_detail
-from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, urls_enviadas
-from tests.trf5.test_cpopg_pecas_contract import DETAIL_URL, DOC_URL, DOCUMENTO, HTML_LATIN1, LIST_URL
+from tests._helpers import AKAMAI_ACCESS_DENIED, chamadas_para, params_enviados, urls_enviadas
+from tests._trf._samples import cpopg_html
+from tests.trf5.test_cpopg_contract import _registrar_ate_o_detalhe
+from tests.trf5.test_cpopg_pecas_contract import DOC_URL, DOCUMENTO, _peca
 
 # O processo de ``trf5/cpopg/search_one_result.html``.
 CNJ = "00584573120254058000"
+# Um 2º processo para os lotes.
 OUTRO_CNJ = "00000000020994050000"
-# Detalhe JSF de página única da família, com duas peças.
-DETALHE_DUAS_PECAS = ("_trf", "cpopg/detail_normal.html")
-# 403 do Akamai, no formato que os TRFs devolvem a IP bloqueado.
-ACESSO_NEGADO = (
-    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
-)
 
 
 def _detalhe() -> str:
-    return load_sample_bytes(*DETALHE_DUAS_PECAS).decode("latin-1")
+    """O detalhe JSF de página única da família, com duas peças."""
+    return cpopg_html("_trf", "detail_normal.html")
 
 
 def _ate_o_detalhe() -> None:
     """Formulário e busca com um resultado do TRF5, e o detalhe de duas peças."""
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
-    responses.add(responses.GET, DETAIL_URL, body=load_sample_bytes(*DETALHE_DUAS_PECAS), content_type=HTML_LATIN1)
-
-
-def _peca(status: int = 200, body: bytes = DOCUMENTO) -> None:
-    responses.add(responses.GET, DOC_URL, status=status, body=body, content_type="text/html")
+    _registrar_ate_o_detalhe("detail_normal.html", tribunal="_trf")
 
 
 @responses.activate
@@ -121,14 +110,16 @@ def test_bloqueio_numa_peca_encerra_o_lote_preservando_o_detalhe_e_as_pecas_ja_s
     (_, id_1), (_, id_2) = extract_documento_urls(_detalhe())
     _ate_o_detalhe()
     _peca()
-    _peca(status=403, body=ACESSO_NEGADO)
+    _peca(status=403, body=AKAMAI_ACCESS_DENIED)
 
     with pytest.warns(BloqueioAntiBotWarning) as avisos:
         df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, OUTRO_CNJ], download_pecas=True, diretorio=str(tmp_path))
 
     bloqueado, seguinte = df.iloc[0], df.iloc[1]
     assert bloqueado["motivo_falha"] == "bloqueio_anti_bot"
-    assert bloqueado["processo"] == parse_detail(_detalhe())["processo"] is not None
+    esperado = parse_detail(_detalhe())["processo"]
+    assert esperado is not None
+    assert bloqueado["processo"] == esperado
     assert bloqueado["pecas"] == [str(tmp_path / CNJ / f"{id_1}.html")]
     assert bloqueado["pecas_falhas"] == [{"id": id_2, "motivo_falha": "bloqueio_anti_bot"}]
     assert seguinte["motivo_falha"] == "bloqueio_anti_bot"

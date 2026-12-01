@@ -9,26 +9,16 @@ import responses
 
 import juscraper as jus
 from juscraper.core import failures
-from juscraper.courts.trf6 import client, download
-from tests._helpers import load_sample_bytes
+from juscraper.courts.trf6 import client
+from tests.trf6._mock import CNJS, busca, form, sem_faixa_dupla
 
-URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
-CNJS = ["00000000020994060000", "00000000030994060000", "00000000040994060000", "10052295520234063801"]
+pytestmark = pytest.mark.usefixtures("fake_captcha_solver")
 
 
 def _consulta(sample: str) -> None:
     """Registra o formulário e a resposta da busca a partir de um sample."""
-    responses.add(responses.GET, URL, body=load_sample_bytes("trf6", "cpopg/form_initial.html"))
-    responses.add(responses.POST, URL, body=load_sample_bytes("trf6", f"cpopg/{sample}"))
-
-
-def _detalhe(sample: str) -> str:
-    return load_sample_bytes("trf6", f"cpopg/{sample}").decode("latin-1")
-
-
-@pytest.fixture(autouse=True)
-def _captcha_fixo(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(download, "solve_captcha", lambda _b64: "abc1")
+    form()
+    busca(f"cpopg/{sample}")
 
 
 @responses.activate
@@ -81,10 +71,7 @@ def test_cpopg_html_que_o_parser_recusa_vira_linha_e_o_lote_segue(monkeypatch: p
 
 def test_so_polo_ativo_nao_avisa_sem_polos() -> None:
     """Um processo com polo ativo e sem polo passivo tem polo: não entra no aviso."""
-    html = _detalhe("detail_cumprimento_sentenca.html").replace(
-        '<th class="infraTh" width="50%">EXEQUENTE</th><th class="infraTh" width="50%">EXECUTADO</th>',
-        '<th class="infraTh" colspan="2">AUTOR</th>',
-    )
+    html = sem_faixa_dupla("AUTOR")
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
@@ -96,10 +83,7 @@ def test_so_polo_ativo_nao_avisa_sem_polos() -> None:
 
 
 def test_cpopg_parse_avisa_processo_sem_polos() -> None:
-    html = _detalhe("detail_cumprimento_sentenca.html").replace(
-        '<th class="infraTh" width="50%">EXEQUENTE</th><th class="infraTh" width="50%">EXECUTADO</th>',
-        '<th class="infraTh" colspan="2">EXEQUENTE</th>',
-    )
+    html = sem_faixa_dupla("EXEQUENTE")
 
     with pytest.warns(UserWarning, match=r"^TRF6Scraper\.cpopg_parse: 1 processo\(s\) sem polo ativo nem passivo"):
         jus.scraper("trf6").cpopg_parse([html], ["10052295520234063801"])

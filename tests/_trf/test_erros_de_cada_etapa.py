@@ -14,7 +14,6 @@ import responses
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._trf.download import (
     DETAIL_PATH,
-    DOC_HTML_PATH,
     DOCUMENTOS,
     LISTVIEW_PATH,
     MOVIMENTACOES,
@@ -29,15 +28,12 @@ from juscraper.courts._trf.download import (
 )
 from juscraper.courts.trf5.client import TRF5Scraper
 from tests._helpers import load_sample_bytes
+from tests._trf._samples import cpopg_html
+from tests.trf5.test_cpopg_pecas_contract import _peca_redirecionada_ao_login
 
 BASE = TRF5Scraper.BASE_URL
 LIST_URL = BASE + LISTVIEW_PATH
 DETAIL_URL = BASE + DETAIL_PATH
-LOGIN_URL = BASE + "login.seam"
-
-
-def _sample(nome: str, encoding: str = "latin-1") -> str:
-    return load_sample_bytes("trf5", f"cpopg/{nome}").decode(encoding)
 
 
 def _contexto(exc: PaginaInesperadaError) -> tuple[str, str, int | None, str | None]:
@@ -85,9 +81,7 @@ def test_detalhe_com_acesso_negado_diz_tribunal_etapa_e_url() -> None:
 @responses.activate
 def test_peca_redirecionada_ao_login_diz_tribunal_etapa_e_url() -> None:
     """A peça redirecionada pelo ``login.seam`` ao formulário levanta ``SessaoExpiradaError`` com a URL final."""
-    responses.add(responses.GET, BASE + DOC_HTML_PATH, status=302, headers={"Location": f"{LOGIN_URL}?cid=1015723"})
-    responses.add(responses.GET, LOGIN_URL, status=302, headers={"Location": LIST_URL})
-    responses.add(responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/peca_sessao_expirada.html"))
+    _peca_redirecionada_ao_login()
 
     with pytest.raises(SessaoExpiradaError) as exc_info:
         fetch_documento(TRF5Scraper(sleep_time=0), BASE, "abc123", "145557160")
@@ -101,7 +95,7 @@ def test_pagina_2_que_nao_e_pagina_da_tabela_diz_a_pagina() -> None:
     responses.add(responses.POST, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_acesso_negado.html"))
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
-        com_paginas_extras(TRF5Scraper(sleep_time=0), _sample("detail_paginated.html"), MOVIMENTACOES, "ca")
+        com_paginas_extras(TRF5Scraper(sleep_time=0), cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
 
     assert type(exc_info.value) is PaginaInesperadaError
     assert _contexto(exc_info.value) == ("TRF5", "página de movimentações", 2, None)
@@ -112,7 +106,7 @@ def test_pagina_2_que_nao_e_pagina_da_tabela_diz_a_pagina() -> None:
 
 def test_busca_sem_o_corpo_da_tabela_levanta() -> None:
     """A tabela de processos sem o ``<tbody>`` esperado (markup novo) não vira processo ausente."""
-    html = _sample("search_one_result.html", "utf-8").replace('id="fPP:processosTable:tb"', 'id="outro"')
+    html = cpopg_html("trf5", "search_one_result.html", "utf-8").replace('id="fPP:processosTable:tb"', 'id="outro"')
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
         ca_da_busca(html, "TRF5")
@@ -122,7 +116,7 @@ def test_busca_sem_o_corpo_da_tabela_levanta() -> None:
 
 def test_busca_cortada_antes_do_fim_da_tabela_levanta() -> None:
     """A resposta que termina antes do ``</tbody>`` da tabela de processos levanta, em vez de ler o resto."""
-    html = _sample("search_one_result.html", "utf-8")
+    html = cpopg_html("trf5", "search_one_result.html", "utf-8")
     html = html[: html.index("</tbody>", html.index('id="fPP:processosTable:tb"'))]
 
     with pytest.raises(PaginaInesperadaError):
@@ -134,7 +128,7 @@ def test_busca_cortada_antes_do_fim_da_tabela_levanta() -> None:
 
 def test_paginador_sem_coordenadas_diz_tribunal_e_etapa() -> None:
     """O slider sem ``containerId`` levanta na etapa ``paginação``."""
-    detalhe = _sample("detail_paginated.html").replace("containerId", "outroId")
+    detalhe = cpopg_html("trf5", "detail_paginated.html").replace("containerId", "outroId")
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF5")
@@ -144,7 +138,7 @@ def test_paginador_sem_coordenadas_diz_tribunal_e_etapa() -> None:
 
 def test_painel_sem_contagem_diz_o_tribunal() -> None:
     """O painel sem ``N resultados encontrados`` levanta com a sigla do tribunal."""
-    detalhe = _sample("detail_normal.html").replace(">15 resultados encontrados<", "><")
+    detalhe = cpopg_html("trf5", "detail_normal.html").replace(">15 resultados encontrados<", "><")
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF5")
@@ -157,7 +151,7 @@ def test_contagem_sem_o_paginador_diz_tribunal_e_etapa() -> None:
 
     O detalhe paginado real do TRF5 perde o slider das movimentações; a contagem fica como veio.
     """
-    detalhe = _sample("detail_paginated.html")
+    detalhe = cpopg_html("trf5", "detail_paginated.html")
     assert detalhe.count("new Richfaces.Slider") == 1
     detalhe = detalhe.replace("new Richfaces.Slider", "new Richfaces.OutroWidget")
 
@@ -169,7 +163,7 @@ def test_contagem_sem_o_paginador_diz_tribunal_e_etapa() -> None:
 
 def test_pagina_1_incompleta_diz_o_tribunal() -> None:
     """A página 1 de várias sem as 15 linhas levanta com a sigla do tribunal."""
-    detalhe = _sample("detail_paginated.html")
+    detalhe = cpopg_html("trf5", "detail_paginated.html")
     inicio = MOVIMENTACOES.tbody.search(detalhe)
     assert inicio is not None
     fim = detalhe.index("</tbody>", inicio.end())
@@ -183,7 +177,7 @@ def test_pagina_1_incompleta_diz_o_tribunal() -> None:
 
 def test_painel_sem_o_corpo_da_tabela_levanta() -> None:
     """O painel das movimentações com contagem e sem o ``<tbody>`` (markup novo) levanta, em vez de quebrar."""
-    detalhe = _sample("detail_normal.html").replace(":processoEvento:tb", ":outraTabela:tb")
+    detalhe = cpopg_html("trf5", "detail_normal.html").replace(":processoEvento:tb", ":outraTabela:tb")
 
     with pytest.raises(PaginaInesperadaError):
         paginacao_da_tabela(detalhe, MOVIMENTACOES, "TRF5")
@@ -198,8 +192,8 @@ def test_pagina_2_que_repete_a_pagina_1_levanta() -> None:
 
     A página 2 real do TRF5 tem as linhas trocadas pelas 15 da página 1 do detalhe.
     """
-    detalhe = _sample("detail_paginated.html")
-    pagina_2 = _sample("movs_page_2.html", "utf-8")
+    detalhe = cpopg_html("trf5", "detail_paginated.html")
+    pagina_2 = cpopg_html("trf5", "movs_page_2.html", "utf-8")
     abre_1, abre_2 = MOVIMENTACOES.tbody.search(detalhe), MOVIMENTACOES.tbody.search(pagina_2)
     assert abre_1 is not None
     assert abre_2 is not None
@@ -216,7 +210,7 @@ def test_pagina_2_que_repete_a_pagina_1_levanta() -> None:
 @responses.activate
 def test_detalhe_sem_o_painel_da_tabela_sai_como_veio() -> None:
     """Sem o painel dos documentos, o detalhe volta igual e nenhuma página é pedida."""
-    detalhe = _sample("detail_normal.html").replace(DOCUMENTOS.painel, "outroPainel")
+    detalhe = cpopg_html("trf5", "detail_normal.html").replace(DOCUMENTOS.painel, "outroPainel")
 
     assert com_paginas_extras(TRF5Scraper(sleep_time=0), detalhe, DOCUMENTOS, "ca") is detalhe
     assert len(responses.calls) == 0
@@ -229,6 +223,6 @@ def test_pausa_de_sleep_time_entre_as_paginas(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr("juscraper.courts._trf.download.time.sleep", pausas.append)
     responses.add(responses.POST, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"))
 
-    com_paginas_extras(TRF5Scraper(sleep_time=0.25), _sample("detail_paginated.html"), MOVIMENTACOES, "ca")
+    com_paginas_extras(TRF5Scraper(sleep_time=0.25), cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
 
     assert pausas == [0.25]
