@@ -420,6 +420,13 @@ def query_param_subset_matcher(expected: dict[str, str]):
     return matcher
 
 
+AKAMAI_ACCESS_DENIED = (
+    b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
+    b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>"
+)
+"""403 ``Access Denied`` do Akamai a IP bloqueado nos TRFs; referência ``18.27f62917.1779623119.a59b1f4c``."""
+
+
 PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a gravacao\n"
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 

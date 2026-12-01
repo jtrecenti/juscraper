@@ -20,36 +20,14 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
 from juscraper.courts.trf6.parse import COLUNAS_DETALHE, parse_detail
 from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
+from tests.trf6._mock import CNJS, GET_URL, POST_URL, busca, form
 
-GET_URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
 GET_PARAMS = {"acao": "processo_consulta_publica"}
-POST_URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
 POST_PARAMS = {
     "acao": "processo_consulta_publica",
     "acao_origem": "principal",
     "acao_retorno": "processo_consulta_publica",
 }
-
-FAKE_CAPTCHA = "abc1"
-
-
-def _form(sample: str = "cpopg/form_initial.html") -> None:
-    """Registra uma resposta ao GET do formulário."""
-    responses.add(responses.GET, GET_URL, body=load_sample_bytes("trf6", sample))
-
-
-def _busca(sample: str) -> None:
-    """Registra uma resposta ao POST da busca, a partir de um sample."""
-    responses.add(responses.POST, POST_URL, body=load_sample_bytes("trf6", sample))
-
-
-@pytest.fixture
-def fake_captcha_solver(monkeypatch):
-    """Replace the txtcaptcha-backed solver with a deterministic stub."""
-    from juscraper.courts.trf6 import download
-
-    monkeypatch.setattr(download, "solve_captcha", lambda b64: FAKE_CAPTCHA)
-    return FAKE_CAPTCHA
 
 
 def _com_prazo(timeout: object) -> None:
@@ -279,10 +257,10 @@ def test_cpopg_retries_on_captcha_failure(monkeypatch):
 def test_cpopg_captcha_esgotado_vira_linha_e_o_lote_segue(monkeypatch):
     """Captcha recusado ``max_captcha_attempts`` vezes: a linha sai ``captcha_esgotado``; o 2º CNJ é consultado."""
     for _ in range(3):
-        _form()
-        _busca("cpopg/search_bad_captcha.html")
-    _form()
-    _busca("cpopg/detail_normal.html")
+        form()
+        busca("cpopg/search_bad_captcha.html")
+    form()
+    busca("cpopg/detail_normal.html")
 
     from juscraper.courts.trf6 import download
 
@@ -297,16 +275,13 @@ def test_cpopg_captcha_esgotado_vira_linha_e_o_lote_segue(monkeypatch):
     assert df.iloc[1]["processo"] == "1005229-55.2023.4.06.3801"
 
 
-CNJS = ["00000000020994060000", "00000000030994060000", "00000000040994060000", "10052295520234063801"]
-
-
 @responses.activate
 @pytest.mark.parametrize(("limite", "consultados"), [(2, 2), (3, 3), (None, 4)])
 def test_cpopg_captcha_errando_sempre_encerra_o_lote(fake_captcha_solver, limite, consultados):
     """Após ``max_captcha_esgotado_seguidos`` CNJs com captcha esgotado, os seguintes saem sem consulta."""
     for _ in range(consultados):
-        _form()
-        _busca("cpopg/search_bad_captcha.html")
+        form()
+        busca("cpopg/search_bad_captcha.html")
 
     scraper = jus.scraper("trf6", sleep_time=0, max_captcha_attempts=1, max_captcha_esgotado_seguidos=limite)
     with pytest.warns(UserWarning, match="4 consulta.*captcha_esgotado"):
@@ -320,8 +295,8 @@ def test_cpopg_captcha_errando_sempre_encerra_o_lote(fake_captcha_solver, limite
 def test_cpopg_captcha_que_volta_a_acertar_zera_a_contagem(fake_captcha_solver):
     """O limite conta CNJs seguidos: um acerto no meio zera a contagem, e o lote vai até o fim."""
     for sample in ["search_bad_captcha", "detail_normal", "search_bad_captcha", "detail_normal"]:
-        _form()
-        _busca(f"cpopg/{sample}.html")
+        form()
+        busca(f"cpopg/{sample}.html")
 
     scraper = jus.scraper("trf6", sleep_time=0, max_captcha_attempts=1, max_captcha_esgotado_seguidos=2)
     with pytest.warns(UserWarning, match="2 consulta.*captcha_esgotado"):
@@ -338,7 +313,7 @@ def test_cpopg_sem_polos_avisa_uma_vez_ao_fim(fake_captcha_solver):
         b'<th class="infraTh" colspan="2">EXEQUENTE</th>',
     )
     for _ in range(2):
-        _form()
+        form()
         responses.add(responses.POST, POST_URL, body=detalhe)
 
     scraper = jus.scraper("trf6", sleep_time=0)
@@ -386,8 +361,8 @@ def test_max_captcha_esgotado_seguidos_none_desliga():
 @responses.activate
 def test_cpopg_nao_envia_user_agent_de_navegador(fake_captcha_solver):
     """O F5 do portal desafia user agents ``Mozilla/...``; a sessão usa o padrão do ``requests``."""
-    _form()
-    _busca("cpopg/detail_normal.html")
+    form()
+    busca("cpopg/detail_normal.html")
 
     scraper = jus.scraper("trf6", sleep_time=0)
     scraper.cpopg("10052295520234063801")
@@ -399,7 +374,7 @@ def test_cpopg_nao_envia_user_agent_de_navegador(fake_captcha_solver):
 @responses.activate
 def test_cpopg_desafio_f5_encerra_o_lote_com_bloqueio_anti_bot(fake_captcha_solver):
     """O desafio do F5 no lugar do formulário: o 1º CNJ e os seguintes saem ``bloqueio_anti_bot``, sem novos pedidos."""
-    _form("cpopg/form_desafio_f5.html")
+    form("cpopg/form_desafio_f5.html")
 
     scraper = jus.scraper("trf6", sleep_time=0)
     with pytest.warns(BloqueioAntiBotWarning, match="2 consulta.*bloqueio_anti_bot"):
@@ -412,8 +387,8 @@ def test_cpopg_desafio_f5_encerra_o_lote_com_bloqueio_anti_bot(fake_captcha_solv
 @responses.activate
 def test_cpopg_desafio_f5_na_busca_tambem_encerra_o_lote(fake_captcha_solver):
     """O desafio do F5 na resposta do POST não passa por processo ausente."""
-    _form()
-    _busca("cpopg/form_desafio_f5.html")
+    form()
+    busca("cpopg/form_desafio_f5.html")
 
     scraper = jus.scraper("trf6", sleep_time=0)
     with pytest.warns(BloqueioAntiBotWarning):
@@ -426,7 +401,7 @@ def test_cpopg_desafio_f5_na_busca_tambem_encerra_o_lote(fake_captcha_solver):
 @responses.activate
 def test_cpopg_pagina_desconhecida_na_busca_vira_resposta_inesperada(fake_captcha_solver):
     """Uma página que não é detalhe nem formulário (manutenção, erro) não passa por processo ausente."""
-    _form()
+    form()
     responses.add(responses.POST, POST_URL, body="<html><body>Sistema em manutenção</body></html>")
 
     scraper = jus.scraper("trf6", sleep_time=0)
@@ -449,7 +424,7 @@ def test_desafio_f5_tem_mensagem_propria():
 @responses.activate
 def test_cpopg_txtcaptcha_ausente_propaga(monkeypatch):
     """Sem o ``txtcaptcha``, nenhum CNJ passaria: o ``ImportError`` sobe em vez de virar linha."""
-    _form()
+    form()
     from juscraper.courts.trf6 import download
 
     def sem_txtcaptcha(b64):
