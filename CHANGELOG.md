@@ -99,7 +99,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
-- STF `listar_decisoes` e `contar_decisoes` e TJPE `cpopg`: o desafio do AWS WAF que chega como HTTP 202 sem o cabeçalho `x-amzn-waf-action` passa a ser reconhecido mesmo com as marcas da página de desafio depois dos primeiros 4 KB do corpo. Antes, no STF, a busca repetia sem cookie novo e terminava em `InvalidJSONResponseError`; no TJPE, o desafio passava como página comum.
+- STF `listar_decisoes` e `contar_decisoes` e TJPE `cpopg`: o desafio do AWS WAF que chega como HTTP 202 sem o cabeçalho `x-amzn-waf-action` passa a ser reconhecido mesmo com as marcas da página de desafio depois dos primeiros 4 KB do corpo. Antes, no STF, a busca repetia sem cookie novo e terminava em `InvalidJSONResponseError`; no TJPE, o desafio passava como página comum. No TJPE, a resposta 4xx com o cabeçalho `x-amzn-waf-action: challenge` (o 405 que o WAF pode devolver a um POST) também passa a renovar o cookie e repetir, como no STF, em vez de levantar `HTTPError` na linha.
 
 - `cjpg` do TJSP e do TJMS: o arquivo baixado com marcação que o parser não lê (o `AttributeError` de um elemento ausente) passa a ser uma página perdida, como o arquivo que não decodifica: a leitura do diretório levanta `ColetaParcialError` com as demais páginas em `.resultado`, e, se nenhum arquivo for lido, `ValueError` com o primeiro erro. Antes, o `AttributeError` subia e descartava as páginas lidas.
 

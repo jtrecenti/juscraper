@@ -14,12 +14,13 @@ voltar sem resultado e este módulo precisa mudar.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlparse
 
 import requests
 
-from juscraper.core.waf import USER_AGENT, WAF_COOKIE, Gancho, obter_waf_token, requisitar_com_renovacao
+from juscraper.core.waf import USER_AGENT, WAF_COOKIE, obter_waf_token, requisitar_com_renovacao
 
 from .._trf.base import TRFConsultaScraper
 from .._trf.download import LISTVIEW_PATH
@@ -45,7 +46,7 @@ class TJPEConsultaPublicaScraper(TRFConsultaScraper):
         method: str,
         url: str,
         *,
-        on_response: Gancho | None = None,
+        on_response: Callable[[requests.Response], None] | None = None,
         **kwargs: Any,
     ) -> requests.Response:
         """Repete a requisição uma vez com cookie novo quando o WAF desafia.
@@ -56,11 +57,12 @@ class TJPEConsultaPublicaScraper(TRFConsultaScraper):
         ``on_response`` da família (o 403 do Akamai) roda depois da conferência
         do desafio.
         """
-        enviar = super()._request_with_retry
         return requisitar_com_renovacao(
-            lambda gancho: enviar(method, url, on_response=gancho, **kwargs),
-            self._renovar_cookie_waf,
+            super()._request_with_retry,
+            method,
+            url,
+            renovar=self._renovar_cookie_waf,
             tribunal=self.TRIBUNAL_NAME,
-            url=url,
             on_response=on_response,
+            **kwargs,
         )

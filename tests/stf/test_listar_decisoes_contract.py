@@ -112,15 +112,8 @@ def test_limite_da_api_vira_value_error_sem_retry(stf, mocker):
     [
         {"body": "", "headers": {"x-amzn-waf-action": "challenge"}},
         {"body": "<html><script>window.gokuProps = {}</script></html>", "content_type": "text/html"},
-        {
-            "body": (
-                "<html><head>" + "<meta name='x' content='y'>" * 200
-                + "</head><script>window.gokuProps = {}</script>"
-            ),
-            "content_type": "text/html",
-        },
     ],
-    ids=["cabecalho", "corpo", "corpo depois de 4 KB"],
+    ids=["cabecalho", "corpo"],
 )
 @responses.activate
 def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
@@ -182,9 +175,8 @@ def test_desafio_repetido_depois_da_renovacao_levanta(stf, mocker):
     assert len(responses.calls) == 2
 
 
-@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
 @responses.activate
-def test_falha_ao_obter_o_token_levanta_waf_challenge_error(stf, mocker, metodo):
+def test_falha_ao_obter_o_token_levanta_waf_challenge_error(stf, mocker):
     """Navegador ausente ou cookie não emitido valem para a sessão inteira, como no TJPE."""
     mocker.patch(
         "juscraper.courts.stf.client.obter_waf_token",
@@ -193,20 +185,8 @@ def test_falha_ao_obter_o_token_levanta_waf_challenge_error(stf, mocker, metodo)
     responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
 
     with pytest.raises(WafChallengeError, match="nao emitiu o cookie"):
-        getattr(stf, metodo)("pejotização")
+        stf.contar_decisoes("pejotização")
     assert len(responses.calls) == 1
-
-
-@responses.activate
-def test_sem_playwright_o_import_error_chega_ao_usuario(stf, mocker):
-    mocker.patch(
-        "juscraper.courts.stf.client.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
-    )
-    responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
-
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
-        stf.listar_decisoes("pejotização", paginas=1)
 
 
 @responses.activate

@@ -99,13 +99,14 @@ class STFScraper(HTTPScraper):
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal
         # responde sem desafio e nao emite mais o aws-waf-token.
         resp = requisitar_com_renovacao(
-            lambda gancho: self._request_with_retry(
-                "POST", BASE_URL, json=payload, perfil="cjsg", on_response=gancho
-            ),
-            self._renovar_token,
+            self._request_with_retry,
+            "POST",
+            BASE_URL,
+            renovar=self._renovar_token,
             tribunal="STF",
-            url=BASE_URL,
             on_response=_levantar_limite_da_api,
+            json=payload,
+            perfil="cjsg",
         )
         dados = exigir_pagina(
             exigir_json(resp, dict, url=BASE_URL), _RESPOSTA_DA_BUSCA, pagina=pagina, url=BASE_URL

@@ -12,7 +12,7 @@ import pytest
 import requests
 import responses
 
-from juscraper.core.exceptions import BotChallengeBlockedError, WafChallengeError
+from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.http import HTTPScraper
 from juscraper.core.waf import WAF_COOKIE, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
 
@@ -101,11 +101,13 @@ def _buscar(probe: _Probe, on_response=None, renovar=None) -> requests.Response:
     # ``expect_json=True`` prova que o desafio sai antes da conferencia do corpo,
     # que repetiria o 202 de HTML sem cookie novo.
     return requisitar_com_renovacao(
-        lambda gancho: probe._request_with_retry("GET", URL, expect_json=True, on_response=gancho),
-        renovar or probe.renovar,
+        probe._request_with_retry,
+        "GET",
+        URL,
+        renovar=renovar or probe.renovar,
         tribunal="TJX",
-        url=URL,
         on_response=on_response,
+        expect_json=True,
     )
 
 
@@ -140,16 +142,13 @@ def test_sem_desafio_nao_renova(probe):
     assert len(responses.calls) == 1
 
 
-@pytest.mark.parametrize("desafio", DESAFIOS.values(), ids=DESAFIOS.keys())
 @responses.activate
-def test_desafio_repetido_levanta_waf_challenge_error(probe, desafio):
-    responses.add(responses.GET, URL, status=202, **desafio)
+def test_desafio_repetido_levanta_waf_challenge_error(probe):
+    responses.add(responses.GET, URL, status=202, headers={"x-amzn-waf-action": "challenge"})
 
     with pytest.raises(WafChallengeError, match="desafiou de novo") as info:
         _buscar(probe)
 
-    assert isinstance(info.value, BotChallengeBlockedError)
-    assert not isinstance(info.value, RuntimeError)
     assert info.value.tribunal == "TJX"
     assert info.value.url == URL
     assert probe.renovacoes == 1

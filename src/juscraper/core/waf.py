@@ -19,6 +19,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from concurrent import futures
+from typing import Any
 
 import requests
 
@@ -34,8 +35,6 @@ USER_AGENT = (
 # ``x-amzn-waf-action`` e o sinal documentado; o corpo cobre a resposta que chega
 # sem ele, como a que o TJPE devolveu no lugar do formulario da consulta publica.
 _MARCADORES_DESAFIO = (b"gokuProps", b"awsWafCookieDomainList")
-
-Gancho = Callable[[requests.Response], None]
 
 
 def eh_desafio_waf(resp: requests.Response) -> bool:
@@ -57,13 +56,15 @@ class _DesafioWAF(Exception):
     """Sinal interno do gancho de :func:`requisitar_com_renovacao`."""
 
 
-def requisitar_com_renovacao(
-    requisitar: Callable[[Gancho], requests.Response],
-    renovar: Callable[[], None],
-    *,
-    tribunal: str,
+def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, mais renovar e tribunal
+    enviar: Callable[..., requests.Response],
+    method: str,
     url: str,
-    on_response: Gancho | None = None,
+    *,
+    renovar: Callable[[], None],
+    tribunal: str,
+    on_response: Callable[[requests.Response], None] | None = None,
+    **kwargs: Any,
 ) -> requests.Response:
     """Faz a requisicao e, se o WAF desafiar, renova o cookie uma vez e a repete.
 
@@ -74,13 +75,15 @@ def requisitar_com_renovacao(
     outros cookies (no PJe, o ``JSESSIONID`` e os tokens ``ca`` da conversa Seam).
 
     Args:
-        requisitar: Faz a requisicao com o gancho recebido como ``on_response``;
-            e chamada de novo, igual, depois da renovacao.
+        enviar: O ``_request_with_retry`` do raspador, chamado como
+            ``enviar(method, url, on_response=..., **kwargs)``.
+        method: Verbo HTTP.
+        url: Endereco pedido, tambem citado em :class:`WafChallengeError`.
         renovar: Obtem o cookie ``aws-waf-token`` e o grava na sessao do raspador.
         tribunal: Sigla usada em :class:`WafChallengeError`.
-        url: Endereco citado em :class:`WafChallengeError`.
         on_response: Gancho do proprio raspador, chamado depois da conferencia
             do desafio em cada resposta. Default ``None``.
+        **kwargs: Repassados a ``enviar``.
 
     Returns:
         A resposta da primeira requisicao sem desafio.
@@ -99,7 +102,7 @@ def requisitar_com_renovacao(
             on_response(resp)
 
     try:
-        return requisitar(gancho)
+        return enviar(method, url, on_response=gancho, **kwargs)
     except _DesafioWAF:
         pass
     try:
@@ -111,7 +114,7 @@ def requisitar_com_renovacao(
         # por item, viraria "nao encontrado" e relancaria o navegador.
         raise WafChallengeError(tribunal, url, motivo=str(exc)) from exc
     try:
-        return requisitar(gancho)
+        return enviar(method, url, on_response=gancho, **kwargs)
     except _DesafioWAF:
         raise WafChallengeError(tribunal, url) from None
 
