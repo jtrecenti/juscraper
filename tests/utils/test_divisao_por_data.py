@@ -1,7 +1,10 @@
 """Testes de ``baixar_dividindo_por_data``: divisão por data da busca que passa do teto do portal."""
 from __future__ import annotations
 
+import functools
+from dataclasses import replace
 from datetime import date, timedelta
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -205,6 +208,90 @@ def test_dia_que_sozinho_passa_do_teto_vem_ate_o_teto_com_aviso():
     assert len(avisos) == 2  # o da primeira divisão e o do dia
     assert _ids(paginas) == [100, 101, 102, 103, 104, 105, 3, 2, 1, 0]
     assert (cheio, cheio, 4) not in portal.pedidos
+
+
+class _PortalSemListaAcimaDoTeto(_Portal):
+    """Como o TJMG: acima do teto, o portal só dá a contagem, sem lista nenhuma."""
+
+    def buscar(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
+        resposta = super().buscar(inicio, fim, pagina)
+        if resposta["total"] > self.teto:
+            del resposta["itens"]
+        return resposta
+
+
+def test_sem_lista_acima_do_teto_o_dia_cheio_fica_de_fora_com_avisos():
+    cheio = PISO + timedelta(days=40)
+    portal = _PortalSemListaAcimaDoTeto([{"id": i, "data": cheio} for i in range(100, 109)] + _um_por_dia(4), teto=6)
+
+    with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
+        paginas = baixar_dividindo_por_data(replace(_busca(portal), lista_acima_do_teto=False), None, None)
+
+    assert [str(aviso.message) for aviso in avisos] == [
+        "TJXX: a busca tem 13 resultados, e o portal não lista a busca com mais de 6. Ela será dividida por "
+        "data_julgamento e baixada inteira, em cerca de 7 requisições. Para não dividir, restrinja a busca; com "
+        "auto_chunk=False, a busca acima do teto levanta.",
+        f"TJXX: o dia {cheio} tem 9 resultados, e o portal não lista a busca com mais de 6; nenhum desses "
+        "resultados foi baixado. Restrinja a busca por outro filtro para alcançá-los.",
+        "TJXX: a busca informou 13 resultados, e as janelas de data_julgamento somaram 4. A diferença não foi "
+        "baixada: é registro sem essa data, com data fora do intervalo dividido, ou que saiu do índice do portal "
+        "durante a coleta.",
+    ]
+    assert _ids(paginas) == [3, 2, 1, 0]
+    assert [pedido for pedido in portal.pedidos if pedido[:2] == (cheio, cheio)] == [(cheio, cheio, 1)]
+
+
+def test_sem_lista_acima_do_teto_a_busca_de_um_dia_cheio_volta_vazia():
+    cheio = PISO + timedelta(days=40)
+    portal = _PortalSemListaAcimaDoTeto([{"id": i, "data": cheio} for i in range(9)], teto=6)
+    busca = replace(_busca(portal), lista_acima_do_teto=False)
+
+    with pytest.warns(UserWarning, match=f"o dia {cheio} tem 9 resultados") as avisos:
+        assert baixar_dividindo_por_data(busca, cheio.isoformat(), cheio.isoformat()) == []
+
+    assert len(avisos) == 1
+    assert portal.pedidos == [(cheio, cheio, 1)]
+
+
+def test_janela_com_indice_de_listas_baixa_cada_lista_sem_a_pagina_do_indice():
+    """Como a busca categorizada do TJMG: a janela com item da lista "b" vem só com a contagem de cada lista."""
+    itens: list[dict[str, Any]] = [
+        {"id": i, "data": PISO + timedelta(days=i), "lista": "b" if i == 2 else "a"} for i in reversed(range(10))
+    ]
+    portal = _Portal(itens, teto=6)
+    pedidos_de_lista: list[tuple[str, int]] = []
+
+    def na_janela(inicio: str | None, fim: str | None) -> list[dict]:
+        return [item for item in itens if (_data(inicio) or date.min) <= item["data"] <= (_data(fim) or date.max)]
+
+    def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
+        janela = na_janela(inicio, fim)
+        if len(janela) <= portal.teto and any(item["lista"] == "b" for item in janela):
+            return {"total": len(janela), "janela": (inicio, fim)}
+        return portal.buscar(inicio, fim, pagina)
+
+    def buscar_lista(janela: tuple[str | None, str | None], lista: str, pagina: int) -> dict:
+        pedidos_de_lista.append((lista, pagina))
+        selecionados = [item for item in na_janela(*janela) if item["lista"] == lista]
+        corte = (pagina - 1) * POR_PAGINA
+        return {"total": len(selecionados), "itens": selecionados[corte:corte + POR_PAGINA]}
+
+    def listas_da_janela(pagina: dict) -> list:
+        if "janela" not in pagina:
+            return []
+        return [functools.partial(buscar_lista, pagina["janela"], lista) for lista in ("a", "b")]
+
+    paginas = baixar_dividindo_por_data(
+        replace(_busca(portal), buscar=buscar, listas_da_janela=listas_da_janela), None, None
+    )
+
+    assert sorted(_ids(paginas)) == list(range(10))
+    assert all("itens" in pagina for pagina in paginas)
+    assert ("b", 1) in pedidos_de_lista
+    # A lista "a" da janela do índice tem várias páginas, pedidas em ordem a partir da 1.
+    paginas_de_a = [pagina for lista, pagina in pedidos_de_lista if lista == "a"]
+    assert len(paginas_de_a) > 1
+    assert paginas_de_a == list(range(1, len(paginas_de_a) + 1))
 
 
 def test_item_repetido_entre_janelas_sai_uma_vez_e_o_repetido_na_mesma_janela_fica():

@@ -249,6 +249,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "categorizada*.html": "busca categorizada, que o parser recusa de propósito",
             "erro_ora.html": "erro do portal, que o parser levanta de propósito",
             "muitos_resultados.html": "aviso de muitos resultados, que o parser levanta de propósito",
+            "teto_recusada.html": "aviso de muitos resultados (5.090, logo acima do teto), que o parser levanta",
             "form_acordao.html": "formulário de busca, não chega ao parser",
             "captcha.png": "imagem do captcha, resolvida no download",
             "dwr_validate.txt": "resposta DWR da validação do captcha, lida no download",
