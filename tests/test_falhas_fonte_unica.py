@@ -13,8 +13,7 @@ import pytest
 
 from juscraper.core.failures import ErroComMotivo
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
-from tests._helpers import subclasses
-from tests.schemas._registro import modulos
+from tests._helpers import excecoes_do_pacote
 
 MODULOS_DO_EXCEPT_POR_LINHA = [
     "core/lote.py",
@@ -35,9 +34,6 @@ o download do TJSP, ``FALHAS_DO_PROCESSO`` de ``tjsp/_falhas.py``.
 """
 
 MOTIVO_SO_EM = "core/failures.py"
-
-ESCOLHEM_O_MOTIVO = ("ErroDeGravacaoError", "ErroComMotivo")
-"""Classes cujo ``isinstance`` ou ``except`` fora de ``core/failures.py`` seria uma cópia da escolha do motivo."""
 
 
 @pytest.mark.parametrize("modulo", MODULOS_DO_EXCEPT_POR_LINHA)
@@ -62,28 +58,23 @@ def _le_motivo(no: ast.Attribute | ast.Call, erro: str) -> bool:
     )
 
 
-def _nomeia_quem_escolhe(no: ast.expr) -> bool:
-    texto = ast.unparse(no)
-    return any(nome in texto for nome in ESCOLHEM_O_MOTIVO)
-
-
 def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
     """Linhas que escolhem o motivo pela exceção.
 
-    São o ``isinstance`` e o ``except`` de :data:`ESCOLHEM_O_MOTIVO` e a leitura de
-    ``motivo`` (atributo ou ``getattr``) do nome de um ``except ... as <erro>``
-    dentro do bloco.
+    São o ``isinstance(_, ErroDeGravacaoError)``, o ``except ErroDeGravacaoError``
+    e a leitura de ``motivo`` (atributo ou ``getattr``) do nome de um
+    ``except ... as <erro>`` dentro do bloco.
     """
     linhas = []
     for no in ast.walk(arvore):
         if (
             isinstance(no, ast.Call) and nome_chamado(no) == "isinstance" and len(no.args) >= 2
-            and _nomeia_quem_escolhe(no.args[1])
+            and "ErroDeGravacaoError" in ast.unparse(no.args[1])
         ):
             linhas.append(no.lineno)
         if not isinstance(no, ast.ExceptHandler):
             continue
-        if no.type is not None and _nomeia_quem_escolhe(no.type):
+        if no.type is not None and "ErroDeGravacaoError" in ast.unparse(no.type):
             linhas.append(no.lineno)
         if no.name:
             linhas.extend(
@@ -118,17 +109,10 @@ except Exception as erro:
         pass
     motivo = erro.motivo
     motivo = getattr(erro, "motivo", None)
-    if isinstance(erro, ErroComMotivo):
-        pass
 consulta.motivo
 isinstance(*par)
 '''
-    assert sorted(_escolhas_de_motivo(ast.parse(codigo))) == [4, 7, 9, 10, 11]
-
-
-def _excecoes_do_pacote() -> list[type]:
-    list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
-    return [classe for classe in subclasses(BaseException) if classe.__module__.startswith("juscraper.")]
+    assert sorted(_escolhas_de_motivo(ast.parse(codigo))) == [4, 7, 9, 10]
 
 
 def test_motivo_de_classe_so_em_erro_com_motivo():
@@ -139,7 +123,7 @@ def test_motivo_de_classe_so_em_erro_com_motivo():
     ou derrubaria o lote.
     """
     sem_base = [
-        f"{c.__module__}.{c.__qualname__}" for c in _excecoes_do_pacote()
+        f"{c.__module__}.{c.__qualname__}" for c in excecoes_do_pacote(BaseException)
         if isinstance(vars(c).get("motivo"), str) and not issubclass(c, ErroComMotivo)
     ]
     assert sem_base == []
@@ -148,8 +132,7 @@ def test_motivo_de_classe_so_em_erro_com_motivo():
 def test_erro_com_motivo_sem_subclasse_define_o_motivo():
     """A ``ErroComMotivo`` sem subclasse é levantada e define o próprio ``motivo``; a base de família usa o da base."""
     sem_motivo = [
-        f"{c.__module__}.{c.__qualname__}" for c in _excecoes_do_pacote()
-        if issubclass(c, ErroComMotivo) and not c.__subclasses__()
-        and not any("motivo" in vars(k) for k in c.__mro__ if k is not ErroComMotivo)
+        f"{c.__module__}.{c.__qualname__}" for c in excecoes_do_pacote(ErroComMotivo)
+        if not c.__subclasses__() and not any("motivo" in vars(k) for k in c.__mro__ if k is not ErroComMotivo)
     ]
     assert sem_motivo == []

@@ -22,8 +22,7 @@ import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import RetryExhaustedError
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVOS_FALHA, ErroComMotivo, motivo_falha
-from tests._helpers import subclasses
-from tests.schemas._registro import modulos
+from tests._helpers import excecoes_do_pacote
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "api-conventions.qmd"
 SECAO = "\n## Per-row failures\n"
@@ -89,13 +88,7 @@ def test_motivos_de_classe_das_excecoes_estao_documentados():
     gravação, o inteiro teor do TSE e o aviso de consultas simultâneas do TJSP
     também a herdam.
     """
-    list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
-    motivos = {
-        f"{classe.__module__}.{classe.__qualname__}": classe.motivo
-        for classe in subclasses(ErroComMotivo)
-        # ``issubclass`` só estreita o tipo: ``subclasses`` devolve ``list[type]``.
-        if issubclass(classe, ErroComMotivo) and classe.__module__.startswith("juscraper.")
-    }
+    motivos = {f"{c.__module__}.{c.__qualname__}": c.motivo for c in excecoes_do_pacote(ErroComMotivo)}
     assert "juscraper.core.download.ErroDeGravacaoError" in motivos
     assert {nome: m for nome, m in motivos.items() if not documentado(m)} == {}
 

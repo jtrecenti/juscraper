@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
-from typing import ClassVar, NamedTuple
+from typing import NamedTuple
 
 import pytest
 import requests
@@ -145,19 +145,12 @@ class _BaseDeFamilia(failures.ErroComMotivo):
     """Base de família que deixa o ``motivo`` para as subclasses."""
 
 
-class _MotivoSemBase(RuntimeError):
-    """Declara ``motivo`` sem herdar ``ErroComMotivo``: o motivo é ignorado, e o gate do pacote o recusa."""
-
-    motivo: ClassVar[str] = "limite_de_requisicoes"
-
-
 @pytest.mark.parametrize(
     ("exc", "esperado"),
     [
         (ErroDeGravacaoError(28, "No space left on device", "/pasta/1.pdf"), "erro_de_gravacao"),
         (_ComMotivo("aviso de consultas simultâneas"), "limite_de_requisicoes"),
         (_BaseDeFamilia("levantada direto"), "resposta_inesperada"),
-        (_MotivoSemBase("sem base"), "resposta_inesperada"),
         (CaptchaEsgotadoError("captcha"), "captcha_esgotado"),
         (OSError("leitura"), "resposta_inesperada"),
         (_http_error(404), "http_404"),

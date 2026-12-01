@@ -256,8 +256,7 @@ def motivo_falha_ou_inesperada(exc: BaseException) -> str:
     É o único lugar que escolhe o motivo pela exceção, e serve a quem converte
     qualquer erro de um item em linha de falha. Têm motivo próprio, nesta ordem:
 
-    - a :class:`ErroComMotivo`, como :class:`~juscraper.core.download.ErroDeGravacaoError`
-      e as exceções de domínio dos raspadores, pelo ``motivo`` da classe;
+    - a :class:`ErroComMotivo`, pelo ``motivo`` da classe;
     - :class:`CaptchaEsgotadoError`, que sai :data:`MOTIVO_CAPTCHA_ESGOTADO`;
     - as :data:`EXCECOES_DE_FALHA_POR_LINHA`, por :func:`motivo_falha`, menos as
       que ele recusa (``RetryExhaustedError`` sem status, ``HTTPError`` sem resposta).

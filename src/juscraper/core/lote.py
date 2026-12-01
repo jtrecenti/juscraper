@@ -42,12 +42,9 @@ from juscraper.core.failures import (
 _FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (
     *EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError, ErroComMotivo,
 )
-"""Exceções de ``baixar`` que viram linha de falha em todo lote.
+"""Exceções de ``baixar`` que viram linha de falha em todo lote, sem lista por lote.
 
-A :class:`~juscraper.core.failures.ErroComMotivo` cobre o
-:class:`~juscraper.core.download.ErroDeGravacaoError` e as exceções de domínio
-de cada raspador, sem lista por lote. O motivo de cada uma sai de
-:func:`~juscraper.core.failures.motivo_falha_ou_inesperada`.
+O motivo de cada uma sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`.
 """
 
 
@@ -106,9 +103,7 @@ def baixar_em_lote(
     Viram linha de falha as
     :data:`~juscraper.core.failures.EXCECOES_DE_FALHA_POR_LINHA`, a
     :class:`~juscraper.core.exceptions.PaginaInesperadaError` e a
-    :class:`~juscraper.core.failures.ErroComMotivo` (o
-    :class:`~juscraper.core.download.ErroDeGravacaoError` e as exceções de
-    domínio do raspador, com o ``motivo`` da classe); qualquer outra
+    :class:`~juscraper.core.failures.ErroComMotivo`; qualquer outra
     exceção de ``baixar`` propaga e encerra o lote. A página inesperada sai
     :data:`~juscraper.core.failures.MOTIVO_RESPOSTA_INESPERADA`, e o lote segue.
 
