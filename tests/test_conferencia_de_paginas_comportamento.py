@@ -30,12 +30,10 @@ from tests._conferencia import CasoDeConferencia
 RAIZ_TESTES = Path(__file__).resolve().parent
 RAIZ_PACOTE = RAIZ_TESTES.parent / "src" / "juscraper"
 
-_SESSAO_2 = "pendente: sessão 2/3 do #812 (portais HTML, JSF e de laço próprio)"
 _SEM_BUSCA_PAGINADA = "sem busca paginada: consulta por processo, listas de códigos ou documento"
 
 # Sigla (pasta em courts/ ou aggregators/) -> motivo de não ter casos.
 EXCECOES = {
-    "tjpe": _SESSAO_2,
     "pdpj": (
         "cursor searchAfter: confere a página repetida; o total da API não foi medido contra as páginas "
         "(ordem por dataHoraUltimoMovimento), e exigir itens até ele fica para depois da medição com credencial"
@@ -55,8 +53,7 @@ _SEM_DIVISAO = "não divide a contagem por um tamanho de página"
 
 # Sigla -> motivo de não ter caso ``pagina_cheia`` (CONTRIBUTING > Seleção de páginas > Limites conhecidos).
 EXCECOES_PAGINA_CHEIA = {
-    **{sigla: motivo for sigla, motivo in EXCECOES.items() if sigla not in ("tjpe", "stf")},
-    "tjpe": "pendente: #832 (conferência no TJPE); o cjsg fica fora até ele mesclar",
+    **EXCECOES,
     "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
     "tjap": f"{_SEM_DIVISAO}: o portal não informa o total, e a seleção é percorrida até a maior página pedida",
     "tjrr": f"{_SEM_DIVISAO}: o paginador de cada tabela publica o total de páginas, \"(1 of N)\"",

@@ -60,9 +60,10 @@ class CasoDeConferencia:
 
 
 class RespostaFalsa:
-    """O que os downloads leem de ``requests.Response``: corpo, codificação, ``json()``, cookies, status 200."""
+    """O que os downloads leem de ``requests.Response``: corpo, codificação e a detectada, ``json()``, cookies, 200."""
 
     status_code = 200
+    apparent_encoding = "utf-8"
 
     def __init__(self, corpo: str | bytes | dict | list) -> None:
         if isinstance(corpo, dict | list):
