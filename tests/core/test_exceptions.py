@@ -110,3 +110,36 @@ def test_pagina_inesperada_e_capturada_como_os_erros_que_substitui():
     assert isinstance(erro, ValueError)
     assert isinstance(erro, RuntimeError)
     assert (erro.tribunal, erro.etapa, erro.pagina, erro.url) == ("STM", "contagem", None, None)
+
+
+def test_bloqueio_guarda_a_referencia_do_bot_manager():
+    erro = BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br/consulta", "18.6f2e")
+
+    assert erro.reference == "18.6f2e"
+    assert str(erro).endswith(" Reference: 18.6f2e.")
+
+
+def test_json_invalido_junta_o_inicio_do_corpo_a_mensagem():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 3, "text/html", "<html>erro</html>")
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 3 tentativa(s) "
+        "(status 200, content-type 'text/html'). Início do corpo: '<html>erro</html>'"
+    )
+
+
+def test_json_invalido_sem_corpo_fica_so_com_o_contexto():
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 1)
+
+    assert str(erro) == (
+        "Resposta sem JSON válido em https://exemplo.test/api após 1 tentativa(s) (status 200, content-type None)."
+    )
+
+
+def test_estado_antigo_so_com_o_dicionario_restaura_os_atributos():
+    """Pickle de antes da causa encadeada guardava só ``__dict__`` como estado."""
+    erro = RetryExhaustedError.__new__(RetryExhaustedError)
+    erro.__setstate__({"status_code": 503, "attempts": 4})
+
+    assert (erro.status_code, erro.attempts) == (503, 4)
+    assert erro.__cause__ is None
