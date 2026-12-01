@@ -3407,7 +3407,7 @@
     "href": "index.html#installation",
     "title": "juscraper",
     "section": "Installation",
-    "text": "Installation\n\nFrom PyPI (recommended)\npip install juscraper\n\n\nWith uv\nuv add juscraper\n\n\nDevelopment version\nTo install the latest version from the repository:\npip install git+https://github.com/jtrecenti/juscraper.git",
+    "text": "Installation\n\nWith uv (recommended)\nuv installs juscraper and its dependencies in a few seconds, much faster than pip.\nuv add juscraper           # in a project managed by uv\nuv pip install juscraper   # in an existing virtual environment\n\n\nWith pip\npip install juscraper\n\n\nDevelopment version\nTo install the latest version from the repository:\npip install git+https://github.com/jtrecenti/juscraper.git",
     "crumbs": [
       "Home"
     ]

@@ -422,8 +422,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#installation" id="toc-installation" class="nav-link active" data-scroll-target="#installation">Installation</a>
   <ul class="collapse">
-  <li><a href="#from-pypi-recommended" id="toc-from-pypi-recommended" class="nav-link" data-scroll-target="#from-pypi-recommended">From PyPI (recommended)</a></li>
-  <li><a href="#with-uv" id="toc-with-uv" class="nav-link" data-scroll-target="#with-uv">With uv</a></li>
+  <li><a href="#with-uv-recommended" id="toc-with-uv-recommended" class="nav-link" data-scroll-target="#with-uv-recommended">With uv (recommended)</a></li>
+  <li><a href="#with-pip" id="toc-with-pip" class="nav-link" data-scroll-target="#with-pip">With pip</a></li>
   <li><a href="#development-version" id="toc-development-version" class="nav-link" data-scroll-target="#development-version">Development version</a></li>
   </ul></li>
   <li><a href="#usage" id="toc-usage" class="nav-link" data-scroll-target="#usage">Usage</a></li>
@@ -468,13 +468,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Scraper for Brazilian courts and other systems of the Brazilian judiciary.</p>
 <section id="installation" class="level2">
 <h2 class="anchored" data-anchor-id="installation">Installation</h2>
-<section id="from-pypi-recommended" class="level3">
-<h3 class="anchored" data-anchor-id="from-pypi-recommended">From PyPI (recommended)</h3>
-<div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install juscraper</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="with-uv-recommended" class="level3">
+<h3 class="anchored" data-anchor-id="with-uv-recommended">With uv (recommended)</h3>
+<p><a href="https://docs.astral.sh/uv/">uv</a> installs juscraper and its dependencies in a few seconds, much faster than <code>pip</code>.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> add juscraper           <span class="co"># in a project managed by uv</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> pip install juscraper   <span class="co"># in an existing virtual environment</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="with-uv" class="level3">
-<h3 class="anchored" data-anchor-id="with-uv">With uv</h3>
-<div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> add juscraper</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="with-pip" class="level3">
+<h3 class="anchored" data-anchor-id="with-pip">With pip</h3>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install juscraper</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="development-version" class="level3">
 <h3 class="anchored" data-anchor-id="development-version">Development version</h3>
