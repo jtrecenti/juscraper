@@ -48,7 +48,7 @@ class TJMTConfigError(ValueError):
 class TJMTResponseError(ValueError):
     """Indica que a API de jurisprudência retornou uma resposta inválida.
 
-    A mensagem traz a URL pedida, o status e o começo do corpo da resposta.
+    A mensagem traz a URL, o status e o começo do corpo da resposta.
     """
 
 
@@ -251,11 +251,13 @@ def _validate_response(data: dict, resp: requests.Response, resposta: RespostaJs
 
     Raises:
         TJMTResponseError: O envelope traz erro, ou faltam a lista ou a
-            contagem. A mensagem traz a URL, o status e o começo do corpo.
+            contagem. A mensagem traz a URL, o status, o ``errorMessage`` da
+            API, se houver, e o começo do corpo.
     """
+    mensagem = data.get("errorMessage")
     if data.get("success") is not True:
         problema = "API de jurisprudência do TJMT retornou erro."
-    elif data.get("errorMessage") is not None:
+    elif mensagem is not None:
         problema = "API de jurisprudência do TJMT retornou uma mensagem de erro."
     elif not resposta.tem_lista(data):
         problema = "Resposta da API do TJMT não contém value.resultados válido."
@@ -263,6 +265,9 @@ def _validate_response(data: dict, resp: requests.Response, resposta: RespostaJs
         problema = f"Resposta da API do TJMT não contém {resposta.total[-1]} válido."
     else:
         return data
+    if mensagem is not None:
+        # O corpo pode ser cortado antes de ``errorMessage``.
+        problema += f" errorMessage: {mensagem!r}."
     raise TJMTResponseError(
         f"{problema} URL: {resp.url} (status {resp.status_code}). "
         f"Início do corpo: {resp.text[:TRECHO_DO_CORPO]!r}"
@@ -530,8 +535,8 @@ def cjsg_download(
         TJMTResponseError: Quando a API responde com erro no envelope
             (``success`` diferente de ``True`` ou ``errorMessage``), ou sem
             ``value.resultados`` ou a contagem do tipo de consulta
-            (``_validate_response``). A mensagem traz a URL, o status e os
-            200 primeiros caracteres do corpo.
+            (``_validate_response``). A mensagem traz a URL, o status, o
+            ``errorMessage`` da API, se houver, e o começo do corpo.
         TJMTJSONInvalidoError: Subclasse de ``TJMTResponseError`` e de
             ``InvalidJSONResponseError`` (``json_invalido`` em
             ``motivo_falha``), quando o corpo não é JSON, também depois das

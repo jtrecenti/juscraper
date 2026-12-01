@@ -66,8 +66,9 @@ def test_envelope_de_erro_traz_url_e_corpo_na_mensagem(mocker):
     erro = info.value
     assert not isinstance(erro, InvalidJSONResponseError)
     assert API_URL in str(erro)
-    assert "Falha interna na consulta" in str(erro)
+    assert "errorMessage: 'Falha interna na consulta'" in str(erro)
     assert "status 200" in str(erro)
+    assert f"Início do corpo: {ENVELOPE_DE_ERRO!r}" in str(erro)
     # Envelope de erro da API não é corpo fora do JSON esperado: fica fora do
     # vocabulário, como os envelopes de erro do TJRS e do TJAP.
     with pytest.raises(TypeError):
