@@ -1,4 +1,5 @@
 """Offline contract tests for STF listar_decisoes."""
+import json
 from datetime import date
 
 import pandas as pd
@@ -6,8 +7,9 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError
 from juscraper.courts.stf.download import BASE_URL
+from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
 
 MIN_COLUMNS = {
@@ -121,24 +123,70 @@ def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker):
 
 
 @pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
-@pytest.mark.parametrize(
-    ("corpo", "content_type"),
-    [("<html><body>Manutenção</body></html>", "text/html"), ('{"message": "erro"}', "application/json")],
-    ids=["html", "json_sem_result"],
-)
 @responses.activate
-def test_resposta_que_nao_e_a_da_busca_levanta_com_a_url(stf, metodo, corpo, content_type):
-    """HTML (manutenção, proxy) ou JSON sem ``result`` levanta ``PaginaInesperadaError`` com a URL.
+def test_corpo_que_nao_e_json_retenta_e_levanta_com_a_url(stf, metodo, mocker):
+    """HTML (manutenção, proxy) ganha as novas tentativas do perfil e levanta ``InvalidJSONResponseError``.
 
-    Antes, o HTML subia como ``JSONDecodeError`` e o JSON sem ``result`` como ``KeyError``, sem a URL.
+    Antes, o perfil ``cjsg`` não exigia JSON, e o HTML levantava ``PaginaInesperadaError`` na primeira resposta.
     """
-    responses.add(responses.POST, BASE_URL, body=corpo, status=200, content_type=content_type)
+    mocker.patch("time.sleep")
+    html = "<html><body>Sistema em manutencao</body></html>"
+    responses.add(responses.POST, BASE_URL, body=html, status=200, content_type="text/html")
+
+    with pytest.raises(InvalidJSONResponseError, match="Sistema em manutencao") as info:
+        getattr(stf, metodo)("pejotização")
+
+    assert info.value.url == BASE_URL
+    assert len(responses.calls) == 3
+
+
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
+@responses.activate
+def test_json_sem_result_levanta_com_a_url(stf, metodo):
+    """O objeto JSON sem ``result`` levanta ``PaginaInesperadaError`` com a URL, sem nova tentativa."""
+    responses.add(responses.POST, BASE_URL, json={"message": "erro"}, status=200)
 
     with pytest.raises(PaginaInesperadaError, match="não é o objeto JSON da busca") as info:
         getattr(stf, metodo)("pejotização")
 
     assert info.value.url == BASE_URL
+    assert info.value.pagina is None  # a contagem não é página da busca
     assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_pagina_pedida_que_vem_sem_result_levanta_com_a_pagina(stf, mocker):
+    """A página explícita que volta sem ``result`` vai para ``PaginaInesperadaError.pagina``."""
+    mocker.patch("time.sleep")
+    contagem = json.loads(load_sample("stf", "listar_decisoes/results_normal_page_01.json"))
+    contagem["result"]["hits"]["total"]["value"] = 15
+    responses.add(responses.POST, BASE_URL, json=contagem)
+    responses.add(responses.POST, BASE_URL, json={"message": "erro"})
+
+    with pytest.raises(PaginaInesperadaError) as info:
+        stf.listar_decisoes("pejotização", paginas=[2], tamanho_pagina=5)
+
+    assert info.value.pagina == 2
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_desafio_no_corpo_sem_cabecalho_renova_o_token_e_repete(stf, mocker):
+    """O 202 com a página do desafio no corpo, sem ``x-amzn-waf-action``, não entra no ``expect_json``."""
+    mocker.patch("time.sleep")
+    obter = mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
+    responses.add(
+        responses.POST, BASE_URL, body="<html><script>window.gokuProps = {}</script></html>",
+        status=202, content_type="text/html",
+    )
+    _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
+
+    df = stf.listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
+
+    assert df.empty
+    obter.assert_called_once_with()
+    assert len(responses.calls) == 3  # desafio, contagem e página
+    assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
 
 
 @responses.activate

@@ -11,6 +11,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError
+from juscraper.courts.stf.download import BASE_URL as STF_URL
 from juscraper.courts.tjba.download import GRAPHQL_URL as TJBA_URL
 from juscraper.courts.tjdft.download import BASE_URL as TJDFT_URL
 from juscraper.courts.tjes.download import BASE_URL as TJES_BASE_URL
@@ -35,6 +36,10 @@ def _cjsg_tjpb(scraper):
     return _cjsg(scraper)
 
 
+def _listar_stf(scraper):
+    return scraper.listar_decisoes("dano moral", paginas=1)
+
+
 def _ementa(scraper):
     return scraper.cjsg_ementa("uuid-de-teste")
 
@@ -42,6 +47,7 @@ def _ementa(scraper):
 @pytest.mark.parametrize(
     ("sigla", "metodo", "url", "chamar"),
     [
+        ("stf", responses.POST, STF_URL, _listar_stf),
         ("tjba", responses.POST, TJBA_URL, _cjsg),
         ("tjdft", responses.POST, TJDFT_URL, _cjsg),
         ("tjpa", responses.POST, TJPA_URL, _cjsg),
@@ -65,6 +71,7 @@ def test_corpo_que_nao_e_json_retenta_e_levanta_com_a_url(mocker, sigla, metodo,
 
 
 _SEM_EXPECT_JSON = [
+    ("stf", responses.POST, STF_URL, _listar_stf),
     ("tjba", responses.POST, TJBA_URL, _cjsg),
     ("tjdft", responses.POST, TJDFT_URL, _cjsg),
     ("tjes", responses.GET, TJES_URL, _cjsg),
