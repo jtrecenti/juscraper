@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Literal
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -27,6 +27,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
+from ...utils.params import exigir_algum_criterio
 
 
 class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
@@ -99,7 +100,9 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     """Entrada aceita pelo ``cjpg`` do eSAJ (TJSP e TJMS); kwarg desconhecido falha por ``extra='forbid'``.
 
     Sobrescreve ``pesquisa`` com default vazio porque o eSAJ permite buscar
-    so por filtros (ex.: ``classe=[417]``) sem termo textual.
+    so por filtros (ex.: ``classe=[417]``) sem termo textual. Sem termo nem
+    filtro, levanta ``ValidationError`` antes da requisicao: o eSAJ recusa a
+    busca com "Preencha ao menos um campo de pesquisa.".
 
     ``classe``/``assunto``/``vara`` aceitam ``int``, ``str`` ou
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). Nomes canonicos
@@ -112,6 +115,24 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     assunto: IdFiltro = None
     vara: IdFiltro = None
     id_processo: str | None = None
+
+    @model_validator(mode="after")
+    def _exige_campo(self) -> InputCJPGEsaj:
+        # Sondagem de 30/11 e 01/12/2026 no TJSP e no TJMS: sem campo, o
+        # formulario volta com "Preencha ao menos um campo de pesquisa." em
+        # ``#mensagemRetorno``; so com a data ou so com a classe, a busca roda.
+        exigir_algum_criterio(
+            "eSAJ cjpg",
+            'Sem campo preenchido, o portal recusa a busca com "Preencha ao menos um campo de pesquisa."',
+            pesquisa=self.pesquisa,
+            classe=self.classe,
+            assunto=self.assunto,
+            vara=self.vara,
+            id_processo=self.id_processo,
+            data_julgamento_inicio=self.data_julgamento_inicio,
+            data_julgamento_fim=self.data_julgamento_fim,
+        )
+        return self
 
 
 class OutputCJPGEsaj(BaseModel):

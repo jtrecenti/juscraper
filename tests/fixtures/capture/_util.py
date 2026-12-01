@@ -24,8 +24,9 @@ import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
+from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
 # capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
@@ -256,6 +257,33 @@ def fetch_cjpg_page1(session: requests.Session, base_url: str, pesquisa: str) ->
     resposta = session.get(f"{base_url}cjpg/pesquisar.do", params=make_tjsp_cjpg_params(pesquisa), timeout=60)
     resposta.raise_for_status()
     return resposta
+
+
+def capture_cjpg_sem_campo(tribunal: str, session: requests.Session, base_url: str) -> None:
+    """Grava ``cjpg/sem_campo.html``: a recusa do eSAJ à busca do cjpg sem nenhum campo preenchido.
+
+    O formulário volta com "Preencha ao menos um campo de pesquisa." em
+    ``#mensagemRetorno`` (TJSP e TJMS, 30/11/2026). A página é conferida como
+    no raspador, por ``cjpg_n_results``, antes de ser gravada. Se a busca vier
+    com a contagem, o eSAJ passou a aceitá-la: avisa e o sample gravado fica
+    como está.
+
+    Raises:
+        RuntimeError: A resposta não é a recusa nem a página de resultados;
+            nada é gravado.
+    """
+    conteudo = fetch_cjpg_page1(session, base_url, "").content
+    try:
+        cjpg_n_results(conteudo, tribunal=tribunal.upper())
+    except BuscaRecusadaError as recusa:
+        dump(samples_dir_for(tribunal, "cjpg") / "sem_campo.html", conteudo)
+        logger.info("[%s] cjpg sem_campo (%r) → saved", tribunal, recusa.mensagem_do_portal)
+        return
+    except PaginaInesperadaError as erro:
+        raise RuntimeError(
+            f"[{tribunal}] cjpg sem campo: nem a recusa nem a contagem ({erro}); nada foi gravado"
+        ) from erro
+    logger.warning("[%s] o cjpg aceitou a busca sem campo; sem_campo.html fica como está", tribunal)
 
 
 def fetch_cjsg_pages(

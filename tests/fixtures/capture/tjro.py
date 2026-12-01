@@ -7,13 +7,20 @@ Run from repo root::
 Saves raw JSON responses (Elasticsearch) under
 ``tests/tjro/samples/cjsg/``. Paginates via ``from`` offset — each
 user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
+
+``python -m tests.fixtures.capture.tjro bloqueio`` grava só
+``bloqueio_robotizacao.html``, a página do WAF que o portal serve com HTTP 200
+ao User-Agent do raspador.
 """
 import json
 import logging
+import sys
 
 import requests
 
-from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
+import juscraper as jus
+from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload, conferir_bloqueio
 
 from ._util import dump, samples_dir_for
 
@@ -66,6 +73,40 @@ def main() -> None:
     _capture(session, dest, "usucapião tabular", 501, "alem_do_total.json")
 
 
+def capture_bloqueio() -> None:
+    """Grava ``bloqueio_robotizacao.html``, a página "STIC - Página Bloqueada" do WAF do TJRO.
+
+    Usa a sessão do raspador, com o User-Agent dele: de 30/11 a 01/12/2026, o
+    portal serviu esta página com HTTP 200 a todo pedido com esse UA. A
+    página é conferida como no raspador (``conferir_bloqueio``) antes de ser
+    gravada. Se vier o JSON da busca, o bloqueio acabou: avisa e o sample
+    gravado fica como está.
+
+    Raises:
+        RuntimeError: A resposta não é a página de bloqueio nem JSON; nada é
+            gravado.
+    """
+    resposta = jus.scraper("tjro").session.post(BASE_URL, json=build_cjsg_payload("dano moral"), timeout=30)
+    try:
+        conferir_bloqueio(resposta)
+    except BotChallengeBlockedError:
+        dump(samples_dir_for("tjro", "cjsg") / "bloqueio_robotizacao.html", resposta.content)
+        logger.info("[tjro] wrote bloqueio_robotizacao.html (bytes=%s)", len(resposta.content))
+        return
+    if "json" in resposta.headers.get("Content-Type", ""):
+        logger.warning(
+            "[tjro] o portal respondeu a busca com JSON, sem bloqueio; bloqueio_robotizacao.html fica como está"
+        )
+        return
+    raise RuntimeError(
+        f"[tjro] esperava a página de bloqueio ou JSON, veio HTTP {resposta.status_code} "
+        f"({resposta.headers.get('Content-Type')!r}); nada foi gravado"
+    )
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] == ["bloqueio"]:
+        capture_bloqueio()
+    else:
+        main()

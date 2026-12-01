@@ -22,9 +22,10 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 from tqdm import tqdm
 
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
+from .processo import mensagem_do_esaj
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -76,6 +77,11 @@ def _raise_page_error(soup: Tag) -> None:
 
 
 def _levantar_sem_contagem(soup: Tag, tribunal: str) -> NoReturn:
+    # A busca recusada volta ao formulário com o motivo em ``#mensagemRetorno``,
+    # como "Preencha ao menos um campo de pesquisa." no cjpg sem campo.
+    mensagem = mensagem_do_esaj(soup)
+    if mensagem:
+        raise BuscaRecusadaError(mensagem, tribunal=tribunal, etapa="contagem")
     if soup.find("form", id=_FORM_ID_RE):
         motivo = "ainda é a página de consulta; o formulário pode não ter sido submetido corretamente"
     else:

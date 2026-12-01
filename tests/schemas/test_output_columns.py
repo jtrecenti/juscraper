@@ -205,13 +205,17 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjsp", "cjsg"): _ESAJ_CJSG,
     ("tjsp", "cjpg"): Leitura(
         _caminho,
-        ignorar={"results_normal_expected.json": "colunas esperadas escritas à mão, não é resposta do portal"},
+        ignorar={
+            "results_normal_expected.json": "colunas esperadas escritas à mão, não é resposta do portal",
+            "sem_campo.html": "recusa do portal à busca sem critério, que o download levanta de propósito",
+        },
     ),
     ("tjms", "cjpg"): Leitura(
         _caminho,
         ignorar={
             "pasta_*.html": "pasta digital de um processo, lida por outro endpoint",
             "redirecionamentos.json": "links do documento de cada sentença, gravados pela captura",
+            "sem_campo.html": "recusa do portal à busca sem critério, que o download levanta de propósito",
         },
     ),
     ("tjsp", "cpopg"): Leitura(
@@ -232,6 +236,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjap", "cjsg"): Leitura(
         ignorar={
             "security_check_failed.json": "recusa do portal, que o parser levanta de propósito",
+            "parametros_insuficientes.json": (
+                "recusa do portal à busca sem critério, que o download levanta de propósito"
+            ),
         },
     ),
     ("tjba", "cjsg"): _PAGINAS,
@@ -265,6 +272,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         ignorar={
             "step_01_consulta.html": "formulário de busca, não chega ao parser",
             "step_02_escolha.html": "escolha de tipo de decisão, não chega ao parser",
+            "relator_invalido.html": "formulário com a recusa do portal, que o download levanta de propósito",
         },
     ),
     ("tjpi", "cjsg"): _PAGINAS,
@@ -288,7 +296,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("tjrn", "cjsg"): _PAGINAS,
-    ("tjro", "cjsg"): _PAGINAS,
+    ("tjro", "cjsg"): Leitura(
+        ignorar={"bloqueio_robotizacao.html": "página de bloqueio do WAF, que o download levanta de propósito"},
+    ),
     ("tjrr", "cjsg"): Leitura(
         ignorar={
             "step_01_consulta.html": "formulário de busca, não chega ao parser",

@@ -131,12 +131,34 @@ class TestInputCJPGEsaj:
         assert model.id_processo == "1000123-45.2023.8.26.0100"
 
     def test_defaults(self):
-        model = InputCJPGEsaj()
-        assert model.pesquisa == ""
+        assert InputCJPGEsaj.model_fields["pesquisa"].default == ""
+        model = InputCJPGEsaj(pesquisa="dano")
         assert model.classe is None
         assert model.assunto is None
         assert model.vara is None
         assert model.id_processo is None
+
+    @pytest.mark.parametrize("pesquisa", ["", "   "], ids=["vazia", "espacos"])
+    def test_exige_ao_menos_um_campo(self, pesquisa):
+        """Sem campo, o eSAJ recusa: "Preencha ao menos um campo de pesquisa." (TJSP e TJMS, 30/11/2026)."""
+        with pytest.raises(ValidationError, match="Preencha ao menos um campo de pesquisa"):
+            InputCJPGEsaj(pesquisa=pesquisa)
+
+    @pytest.mark.parametrize(
+        "campo",
+        [
+            {"classe": "8501"},
+            {"assunto": "10433"},
+            {"vara": "1"},
+            {"id_processo": "1000123-45.2023.8.26.0100"},
+            {"data_julgamento_inicio": "01/11/2025"},
+            {"data_julgamento_fim": "31/10/2025"},
+        ],
+        ids=lambda campo: next(iter(campo)),
+    )
+    def test_um_campo_sem_termo_basta(self, campo):
+        """Só com a classe ou só com a data, o eSAJ busca (01/12/2026); os demais campos são do mesmo formulário."""
+        InputCJPGEsaj(**campo)
 
     def test_rejects_cjsg_fields(self):
         """O cjpg nao tem ementa/comarca/orgao_julgador/baixar_sg.
