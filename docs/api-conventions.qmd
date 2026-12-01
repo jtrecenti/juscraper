@@ -99,14 +99,14 @@ only moves forward) up to the largest requested page, return only the
 requested pages and stop silently at the end of the results.
 
 Portals that serve only the first results of a search (10,000 in TJBA, TJMT,
-TJPB, TJRO and Falcão) raise `ValueError` before any request when a requested
+TJPA, TJPB, TJRO and Falcão) raise `ValueError` before any request when a requested
 page is beyond that cap. With `paginas=None`, the download stops at the cap with
 a `UserWarning`, except where `auto_chunk` splits the search by date (TJBA, TJMT,
-TJPB, TJRO, ComunicaCNJ and Falcão, see "Result caps" below). TJMG lists no
+TJPA, TJPB, TJRO, ComunicaCNJ and Falcão, see "Result caps" below). TJMG lists no
 page of a search above its cap (about 5,000): with `paginas=None` it is split
-by date as well, and with an explicit `paginas` it raises `ValueError`. ComunicaCNJ and Falcão also stop
+by date as well, and with an explicit `paginas` it raises `ValueError`. TJPA, ComunicaCNJ and Falcão also stop
 their count at 10,000, so a count of 10,000 does not tell the real total. When
-the count reaches it and the search is not split, both emit the same
+the count reaches it and the search is not split, the three emit the same
 `UserWarning`, suggesting a split by date: with `paginas=None` and, in
 ComunicaCNJ, with a requested page past the last page of those 10,000 results.
 `listar_comunicacoes` downloads only the pages within them; when no requested
@@ -523,15 +523,17 @@ semantics for `paginas` are ambiguous (each window? aggregated budget?)
 and the design prefers to fail explicitly. For short intervals where
 chunking is a no-op, `paginas` works as usual.
 
-### Result caps (TJBA, TJMG, TJMT, TJPB, TJRO, ComunicaCNJ, Falcão)
+### Result caps (TJBA, TJMG, TJMT, TJPA, TJPB, TJRO, ComunicaCNJ, Falcão)
 
 The `cjsg` of TJBA, TJMT, TJPB and TJRO has a different limit: the portal
 reports the full total of a search but only serves its first 10,000 results.
-ComunicaCNJ `listar_comunicacoes` and Falcão `listar_decisoes` stop their
+TJPA `cjsg`, ComunicaCNJ `listar_comunicacoes` and Falcão `listar_decisoes` stop their
 count at 10,000, so a window whose count reaches 10,000 may hold more and is
-split as well. With `paginas=None` and `auto_chunk=True` (default), a search
+split as well (TJPA also flags it in the response, with `excedeuLimiteTecnico`
+and `limiteMaximo`; a different `limiteMaximo` raises `PaginaInesperadaError`).
+With `paginas=None` and `auto_chunk=True` (default), a search
 above that cap is split by date (publication date in TJBA and TJMT, judgment
-date in TJRO, availability date in ComunicaCNJ, filing date, `data_juntada`,
+date in TJPA and TJRO, availability date in ComunicaCNJ, filing date, `data_juntada`,
 in Falcão) and every window is downloaded. In TJPB the split follows the date
 the backend filters in `data_julgamento_*`, an internal release date rather
 than the `dt_ementa` of each row, so a window can return rows whose
@@ -565,7 +567,7 @@ What to expect from a split search:
   (relevance in TJRO) holds inside each window, not across them.
 - The first split emits a `UserWarning` with the total and the approximate
   number of requests, so a long collection does not start unnoticed.
-- In ComunicaCNJ and Falcão the real total is unknown, so the first warning
+- In TJPA, ComunicaCNJ and Falcão the real total is unknown, so the first warning
   gives a minimum number of requests, and a broad term (one with 10,000 or
   more results per day) can take a very long collection. Pass
   `auto_chunk=False` to keep the first 10,000 results. Falcão blocks the IP
@@ -581,21 +583,25 @@ What to expect from a split search:
   and is not requested again. The split does not apply to the `precedentes`
   collection, which has no filing date.
 - A search without dates is split from 01/01/1990 (TJMG, TJMT, TJPB and TJRO),
-  01/02/1980 (TJBA), 01/01/2000 (ComunicaCNJ) or 01/01/1900 (Falcão, the same
-  start it sends when only `data_juntada_fim` is given) to today. Records without
+  01/02/1980 (TJBA), 01/01/2000 (ComunicaCNJ), 01/01/1900 (Falcão, the same
+  start it sends when only `data_juntada_fim` is given) or 01/01/0001 (TJPA, whose
+  index has judgment dates such as 0015 and 1015) to today. Records without
   the filter date, or dated outside that range, fall in no window: when the
   windows add up to less than the total the portal first reported, a
-  `UserWarning` at the end gives both numbers. In ComunicaCNJ and Falcão,
+  `UserWarning` at the end gives both numbers. In TJPA, ComunicaCNJ and Falcão,
   whose count stops at 10,000, the windows almost always add up to more, and
-  such records can be left out without that warning. In TJMT, older
+  such records can be left out without that warning: in TJPA, 20 decisions
+  dated after today (such as the year 8201) on 01/12/2026. In TJMT, older
   monocratic decisions come without a publication date (the API reports
   0001-01-01) and are left out this way.
 - A single day above the cap cannot be split: its first 10,000 results are
-  returned, with a `UserWarning`. In TJMG, which lists nothing above the cap,
+  returned, with a `UserWarning`. In TJPA, more than 10,000 decisions had the
+  judgment date 01/01/1970 on 01/12/2026, so a broad search split from the
+  start reaches that day and warns. In TJMG, which lists nothing above the cap,
   none of that day's results is returned, with a `UserWarning`, and the
   closing warning gives the difference.
 - A row the portal returns in two different windows is kept once (by
-  document id in TJMT, TJPB and TJRO; by the internal ruling id
+  document id in TJMT, TJPA, TJPB and TJRO; by the internal ruling id
   (`procAno` to `procSeqAcordao` in its link) in TJMG; by `hash`, case number, publication date and court
   body in TJBA, where `hash` alone repeats across distinct rows; by the whole
   document in Falcão). Repetitions
@@ -881,7 +887,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
-- `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
+- `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, nao_setado=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
 `pop_deprecated_alias` and `resolve_deprecated_alias` live in `juscraper.utils.deprecacao` (until 0.6.0, `juscraper.utils.params` also re-exported them). `warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
 
 ## Per-row failures
