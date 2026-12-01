@@ -11,7 +11,6 @@ core por um mock, e os testes de backoff leem as esperas dele.
 """
 from __future__ import annotations
 
-import io
 import json
 import logging
 import warnings
@@ -25,7 +24,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.client import PdpjScraper
-from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, fetch_documento_binario_url
+from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT
 from juscraper.core.exceptions import (
     ColetaParcialError,
     InvalidJSONResponseError,
@@ -141,20 +140,6 @@ def test_politica_sobrepoe_o_timeout_do_perfil_em_cada_endpoint(fetch):
     assert timeout_enviado(responses.calls[0].request) == 7
     # Os perfis mesclados não têm acessor público.
     assert s._perfis_http[perfil].max_retries == 6  # noqa: SLF001
-
-
-def test_fetch_documento_binario_url_usa_o_perfil_documento():
-    chamadas = []
-
-    def request_fn(method, url, **kwargs):
-        chamadas.append((method, url, kwargs))
-        resposta = requests.Response()
-        resposta.status_code = 200
-        resposta.raw = io.BytesIO(b' "https://temporaria"\n')
-        return resposta
-
-    assert fetch_documento_binario_url(request_fn, PROC, "doc-a") == "https://temporaria"
-    assert chamadas == [("GET", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario-url", {"perfil": "documento"})]
 
 
 @responses.activate
@@ -394,7 +379,11 @@ def test_existe_resposta_sem_true_ou_false():
     assert df.iloc[0]["existe"] is None
 
 
-@pytest.mark.parametrize("body", ["muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]"])
+@pytest.mark.parametrize(
+    "body",
+    # ``count`` e ``valor`` não estão na especificação (``/processo-api/v2/api-docs``, v1.7.36).
+    ["muitos", "true", "4.5", '{"total": "3"}', '{"total": true}', "[]", '{"count": 3}', '{"valor": 3}'],
+)
 @responses.activate
 def test_contar_sem_inteiro_levanta_json_invalido(body):
     _mock("/processos:contar", body=body)

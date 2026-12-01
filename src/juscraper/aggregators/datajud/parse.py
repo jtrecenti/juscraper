@@ -36,6 +36,15 @@ def contagem_da_resposta(api_response: object) -> tuple[int, str]:
     return value, relation
 
 
+def _lista_de_hits(api_response_json: dict[str, Any]) -> list[Any]:
+    """Devolve ``hits.hits``; ``hits`` que não é objeto também levanta ``TypeError``."""
+    envelope = api_response_json.get("hits")
+    hits = envelope.get("hits") if isinstance(envelope, dict) else None
+    if not isinstance(hits, list):
+        raise TypeError("Campo 'hits.hits' da resposta DataJud deve ser uma lista.")
+    return hits
+
+
 def parse_datajud_api_response(
     api_response_json: dict[str, Any] | None,
     *,
@@ -65,9 +74,7 @@ def parse_datajud_api_response(
         logger.warning("Received None for API response, cannot parse.")
         return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
 
-    hits = api_response_json.get("hits", {}).get("hits")
-    if not isinstance(hits, list):
-        raise TypeError("Campo 'hits.hits' da resposta DataJud deve ser uma lista.")
+    hits = _lista_de_hits(api_response_json)
     if not hits:
         logger.info("No 'hits' found in API response.")
         return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
