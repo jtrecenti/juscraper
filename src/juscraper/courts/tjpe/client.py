@@ -342,11 +342,18 @@ class TJPEScraper(HTTPScraper):
             data_julgamento_fim: Data final de julgamento (mesmos
                 formatos de ``data_julgamento_inicio``).
             relator: Nome do relator (deve bater exatamente com o valor
-                do dropdown do formulário).
+                do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
             classe: Código CNJ da classe.
             assunto: Código CNJ do assunto.
-            meio_tramitacao: Filtro de meio de tramitação
-                (ex.: ``"ELETRONICO"``).
+            meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``; sozinho, não
+                basta como critério. Sem ele (opção "Ambos" do portal), o
+                portal nem sempre junta os dois meios: em 01/12/2026, também
+                no navegador, "dano moral" e ``classe="202"`` trouxeram só
+                processos físicos (535 agravos, contra 1000 com
+                ``"ELETRONICO"``), enquanto buscas com data de julgamento
+                juntaram os dois. Para cobrir os dois meios, busque com cada
+                um. Na mesma data, as monocráticas de "dano moral" vieram só
+                sem o filtro ou com ``"FISICO"``.
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
                 ``"todos"``. Quando ``"todos"``, o backend marca os dois
                 checkboxes e o fluxo passa pela página de escolha
@@ -372,8 +379,10 @@ class TJPEScraper(HTTPScraper):
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado"; o resultado sai vazio. Com a pesquisa fora do ar,
-                o portal responde assim a qualquer termo, às vezes só num tipo
-                de decisão (as monocráticas, com os acórdãos respondendo).
+                o portal responde assim mesmo a buscas com documentos, às
+                vezes só num tipo de decisão (as monocráticas, com os acórdãos
+                respondendo) ou só nas buscas com data de julgamento (com a
+                busca só por termo respondendo); nos dois casos, de madrugada.
 
         Returns:
             Uma linha por decisão. Colunas canônicas:

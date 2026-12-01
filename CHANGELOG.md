@@ -16,7 +16,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | TJSP e TJMS `cjpg` | `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` ou data de julgamento | `PaginaInesperadaError` sobre a contagem ausente |
   | TJAP `cjsg` | `pesquisa`, número, relator, secretaria, classe, origem ou `votacao` diferente de `"0"` | `TJAPApiError` com a pilha do servidor |
   | TJMG `cjsg` | `pesquisa`, também com datas | `PaginaInesperadaError` depois do captcha, sugerindo captcha expirado |
-  | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto`, `meio_tramitacao` ou data de julgamento | DataFrame vazio com aviso de "Nenhum documento encontrado" |
+  | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` ou data de julgamento (`meio_tramitacao` não basta) | DataFrame vazio com aviso de "Nenhum documento encontrado" |
   | TJPI `cjsg` | `pesquisa`, também com filtros | `PaginaInesperadaError` sobre a contagem ausente |
   | TJRJ `cjsg` | `pesquisa` | `RuntimeError` "o form de busca nao redirecionou" |
   | ComunicaCNJ `listar_comunicacoes` | `pesquisa` ou `numero_processo` | `pesquisa` só com espaços ia à API como consulta sem filtro |

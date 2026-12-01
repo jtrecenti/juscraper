@@ -5,6 +5,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjpe              # todos os cenários
     python -m tests.fixtures.capture.tjpe monocraticas # só os cenários citados
     python -m tests.fixtures.capture.tjpe relator_invalido
+    python -m tests.fixtures.capture.tjpe data_julgamento
 
 Saves raw HTML/XML responses under ``tests/tjpe/samples/cjsg/``. TJPE's
 flow is JSF/RichFaces-based and spans **three different XHTML endpoints**
@@ -41,6 +42,11 @@ Scenarios (the first three per the umbrella issue, #197):
   validação do JSF. File: ``relator_invalido.html``, gravado só depois de
   conferido (:func:`capture_relator_invalido`).
 
+- **data_julgamento** — 2 chamadas (GET + POST consulta com termo e data de
+  julgamento). O portal devolve a página de resultados. File:
+  ``data_julgamento_resultado.html``, gravado só depois de conferido
+  (:func:`capture_data_julgamento`).
+
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by URL path + HTTP method + scenario. Samples are
 byte-identical to what the live backend served.
@@ -54,7 +60,14 @@ from urllib.parse import urlparse
 import requests
 
 import juscraper as jus
-from juscraper.courts.tjpe.download import mensagens_de_validacao, step1_get_session, step2_post_search
+from juscraper.courts.tjpe.download import (
+    extract_total_docs,
+    is_results_page,
+    mensagens_de_validacao,
+    step1_get_session,
+    step2_post_search,
+)
+from juscraper.courts.tjpe.parse import cjsg_parse
 
 from ._util import dump, request_fn_da_sessao, samples_dir_for
 
@@ -139,16 +152,55 @@ def capture_relator_invalido() -> None:
     logger.info("[tjpe/relator_invalido] -> relator_invalido.html (%r)", mensagem)
 
 
+#: Busca do cenário ``data_julgamento``: um dia com poucos acórdãos (27 em
+#: 01/12/2026, os mesmos no navegador), todos numa página só de resultados.
+DATA_JULGAMENTO = ("dano", "15/01/2025", "15/01/2025")
+_ARQUIVOS_ESPECIAIS = {"relator_invalido", "data_julgamento"}
+
+
+def capture_data_julgamento() -> None:
+    """Grava ``data_julgamento_resultado.html``: a busca com termo e data de julgamento.
+
+    A página é conferida antes de ser gravada: é a de resultados, traz
+    documentos, e cada decisão lida tem a data de julgamento do intervalo
+    pedido. De madrugada, a pesquisa do portal já respondeu "Nenhum documento
+    encontrado" a essa busca (01/12/2026).
+
+    Raises:
+        RuntimeError: A resposta não passa na conferência; nada é gravado.
+    """
+    pesquisa, inicio, fim = DATA_JULGAMENTO
+    request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
+    search_html, viewstate = step1_get_session(request_fn)
+    html, _ = step2_post_search(
+        request_fn,
+        viewstate,
+        pesquisa,
+        data_julgamento_inicio=inicio,
+        data_julgamento_fim=fim,
+        search_html=search_html,
+    )
+    if not is_results_page(html) or extract_total_docs(html) == 0:
+        raise RuntimeError("[tjpe] a busca com data não trouxe a página de resultados; nada foi gravado")
+    datas = {d.strftime("%d/%m/%Y") for d in cjsg_parse([html])["data_julgamento"]}
+    if datas != {inicio}:
+        raise RuntimeError(f"[tjpe] datas de julgamento fora do dia pedido: {sorted(datas)}; nada foi gravado")
+    dump(samples_dir_for("tjpe", "cjsg") / "data_julgamento_resultado.html", html.encode("utf-8"))
+    logger.info("[tjpe/data_julgamento] -> data_julgamento_resultado.html (%s documentos)", extract_total_docs(html))
+
+
 def main() -> None:
     """Capture cjsg HTML/XML samples for TJPE.
 
     Sem argumentos, roda todos os cenários; com argumentos, só os citados.
     """
     pedidos = set(sys.argv[1:])
-    if desconhecidos := pedidos - set(CENARIOS) - {"relator_invalido"}:
+    if desconhecidos := pedidos - set(CENARIOS) - _ARQUIVOS_ESPECIAIS:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
-    if pedidos == {"relator_invalido"}:
-        capture_relator_invalido()
+    especiais = {"relator_invalido": capture_relator_invalido, "data_julgamento": capture_data_julgamento}
+    if pedidos and pedidos <= _ARQUIVOS_ESPECIAIS:
+        for nome in sorted(pedidos):
+            especiais[nome]()
         return
     dest = samples_dir_for("tjpe", "cjsg")
     scraper = jus.scraper("tjpe")
@@ -197,11 +249,13 @@ def main() -> None:
         df = scraper.cjsg(pesquisa, **kwargs)
         logger.info("[tjpe/%s] DataFrame columns: %s", scenario, list(df.columns))
         logger.info("[tjpe/%s] rows: %s", scenario, len(df))
-    if not pedidos or "relator_invalido" in pedidos:
+    for nome, capturar in especiais.items():
+        if pedidos and nome not in pedidos:
+            continue
         try:
-            capture_relator_invalido()
+            capturar()
         except RuntimeError as exc:
-            logger.warning("[tjpe/relator_invalido] FAILED: %s", exc)
+            logger.warning("[tjpe/%s] FAILED: %s", nome, exc)
 
 
 if __name__ == "__main__":
