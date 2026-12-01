@@ -2,7 +2,7 @@
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
 
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRN
@@ -57,7 +57,6 @@ def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
 
 def cjsg_download_manager(
     inp: InputCJSGTJRN,
-    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
@@ -67,8 +66,8 @@ def cjsg_download_manager(
     Returns a list of raw JSON responses (one per page).
 
     Args:
-        inp: Busca validada, com o termo e os filtros (ver :func:`build_cjsg_payload`).
-        paginas: Pages to download (1-based).
+        inp: Busca validada, com o termo, os filtros (ver :func:`build_cjsg_payload`)
+            e as páginas pedidas (1-based; ``None`` busca todas).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJRNScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
@@ -90,7 +89,7 @@ def cjsg_download_manager(
         return _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
 
     return baixar_paginas_pedidas(
-        paginas,
+        inp.paginas_normalizadas,
         _get_page,
         _contagem,
         tribunal="TJRN",

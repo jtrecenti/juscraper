@@ -102,7 +102,7 @@ class TJRJScraper(HTTPScraper):
         )
 
         return _cjsg_download(
-            inp, inp.paginas_normalizadas, request_fn=self._request_with_retry, sleep_time=self.sleep_time,
+            inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time,
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:

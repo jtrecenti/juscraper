@@ -7,8 +7,8 @@ from tests._conferencia import casos_json, responder
 
 
 def _baixar(*respostas, paginas):
-    inp = InputCJSGTJRN(pesquisa="dano moral")
-    return cjsg_download_manager(inp, paginas, request_fn=responder(*respostas), sleep_time=0)
+    inp = InputCJSGTJRN(pesquisa="dano moral", paginas=paginas)
+    return cjsg_download_manager(inp, request_fn=responder(*respostas), sleep_time=0)
 
 
 CASOS = casos_json("tjrn", _RESPOSTA, _baixar)

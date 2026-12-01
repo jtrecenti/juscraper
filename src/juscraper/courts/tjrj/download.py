@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
-from juscraper.utils.pagination import PaginaEsperada, Paginas, RespostaJson, baixar_paginas_pedidas, exigir_pagina
+from juscraper.utils.pagination import PaginaEsperada, RespostaJson, baixar_paginas_pedidas, exigir_pagina
 
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJRJ
@@ -293,7 +293,6 @@ def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict
 
 def cjsg_download(
     inp: InputCJSGTJRJ,
-    paginas: Paginas | None,
     *,
     request_fn: RequestFn,
     sleep_time: float,
@@ -307,7 +306,7 @@ def cjsg_download(
             ``orgao_codigo`` vao em ``hfCodMags``/``hfCodOrgs``.
             ``ano_inicio``, ``ano_fim`` e ``competencia`` vazios ficam com o
             padrao do form da origem (ver :func:`_init_session`).
-        paginas: Paginas 1-based; ``None`` busca todas.
+            ``paginas`` sao as paginas pedidas; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJRJScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
@@ -319,7 +318,7 @@ def cjsg_download(
     # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
     first = _fetch_page(request_fn, 0, page_seq)
     return baixar_paginas_pedidas(
-        paginas,
+        inp.paginas_normalizadas,
         lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
         partial(_RESPOSTA.contagem, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRJ"),
         tribunal="TJRJ",

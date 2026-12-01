@@ -15,9 +15,6 @@ from .download import cjsg_download
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJPR
 
-#: Datas da assinatura pública, que ``cjsg``/``cjsg_download`` repassam a ``_baixar`` dentro de ``kwargs``.
-_DATAS_NOMINAIS = ("data_julgamento_inicio", "data_julgamento_fim", "data_publicacao_inicio", "data_publicacao_fim")
-
 
 def _validar_incluir_corte_idh(valor: object) -> None:
     # A opção só vale no parse, e o parser usa a verdade do Python: ``"false"``
@@ -100,13 +97,15 @@ class TJPRScraper(HTTPScraper):
                 "brutas sempre trazem as linhas da Corte IDH. Passe "
                 "incluir_corte_idh a cjsg_parse()."
             )
-        kwargs.update(
+        return self._baixar(
+            pesquisa,
+            paginas,
+            kwargs,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
         )
-        return self._baixar(pesquisa, paginas, kwargs)
 
     def _baixar(
         self,
@@ -115,23 +114,23 @@ class TJPRScraper(HTTPScraper):
         kwargs: dict[str, Any],
         *,
         incluir_corte_idh: bool = False,
+        **datas: Any,
     ) -> list:
         """Páginas brutas da busca.
 
         Args:
             pesquisa: Termo de busca, como o método público recebeu.
             paginas: Páginas pedidas, como o método público recebeu.
-            kwargs: Os kwargs do método público, mais as quatro datas
-                nominais pelo nome canônico (``None`` quando não informadas).
-                As datas saem daqui e vão ao pipeline como argumentos
-                nominais, como se viessem da assinatura.
+            kwargs: Os kwargs do método público.
             incluir_corte_idh: Lê o parcial mantendo as linhas da Corte IDH.
+            **datas: As quatro datas nominais da assinatura pública, pelo nome
+                canônico (``None`` quando não informadas), repassadas ao
+                pipeline como argumentos nominais.
 
         Raises:
             ColetaParcialError: Uma página falhou depois de outras baixadas;
                 ``resultado`` traz as baixadas, lidas com ``incluir_corte_idh``.
         """
-        datas = {campo: kwargs.pop(campo, None) for campo in _DATAS_NOMINAIS}
         inp = apply_input_pipeline_search(
             InputCJSGTJPR,
             "TJPRScraper.cjsg_download()",
@@ -143,7 +142,6 @@ class TJPRScraper(HTTPScraper):
         )
         brutos: list = cjsg_download(
             inp,
-            inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
             # Sem ``request_fn``: a leitura do parcial não faz requisição.
@@ -271,13 +269,16 @@ class TJPRScraper(HTTPScraper):
         """
         _validar_incluir_corte_idh(incluir_corte_idh)
         pesquisa_resolved = normalize_pesquisa(pesquisa)
-        kwargs.update(
+        brutos = self._baixar(
+            pesquisa_resolved,
+            paginas,
+            kwargs,
+            incluir_corte_idh=incluir_corte_idh,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
         )
-        brutos = self._baixar(pesquisa_resolved, paginas, kwargs, incluir_corte_idh=incluir_corte_idh)
         return self.cjsg_parse(brutos, pesquisa_resolved, incluir_corte_idh=incluir_corte_idh)
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:

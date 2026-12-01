@@ -11,7 +11,6 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
-    Paginas,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -244,7 +243,6 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
 
 def cjsg_download(
     inp: InputCJSGTJPR,
-    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     ler_parcial: Callable[[list[str]], pd.DataFrame],
@@ -256,9 +254,9 @@ def cjsg_download(
     :data:`BASE_URL` (:func:`populate_session`).
 
     Args:
-        inp: Busca validada, com o termo e as datas
-            (ver :func:`build_cjsg_form_body`).
-        paginas: Páginas 1-based; ``None`` busca todas.
+        inp: Busca validada, com o termo, as datas
+            (ver :func:`build_cjsg_form_body`) e as páginas pedidas
+            (``None`` busca todas).
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         ler_parcial: Lê as páginas já baixadas quando uma falha depois delas.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
@@ -286,6 +284,7 @@ def cjsg_download(
 
     # O total vem da menor página pedida, também com ``paginas`` explícito: a
     # pedida além do total vai para o log, sem requisição.
+    paginas = inp.paginas_normalizadas
     return baixar_paginas_pedidas(
         paginas,
         _fetch_page,

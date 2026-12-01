@@ -5,7 +5,6 @@ from unittest import mock
 
 from juscraper.courts.tjrj import download
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
-from juscraper.utils.pagination import selecao_de_paginas
 from tests._conferencia import CasoDeConferencia, json_do_sample, lista_vazia, responder, sem_chave, um_item_a_menos
 
 
@@ -13,8 +12,7 @@ def _baixar(*respostas, paginas):
     """O XHR de resultados com ``responder``; o formulário que registra a busca fica de fora."""
     with mock.patch.object(download, "_init_session", return_value="0"):
         return download.cjsg_download(
-            InputCJSGTJRJ(pesquisa="dano moral"),
-            selecao_de_paginas(paginas),
+            InputCJSGTJRJ(pesquisa="dano moral", paginas=paginas),
             request_fn=responder(*respostas),
             sleep_time=0,
         )

@@ -308,15 +308,18 @@ def step3_choose_tipo(
     return resp.text, extract_viewstate(resp.text)
 
 
-def step4_paginate(  # noqa: PLR0913 - passo AJAX do JSF: ViewState, form e datascroller vêm da página
+def step4_paginate(
     request_fn: RequestFn,
     viewstate: str,
-    form_id: str,
-    scroller_id: str,
+    ids_paginacao: tuple[str, str],
     pesquisa: str,
     page_number: int,
 ) -> str:
-    """AJAX POST to fetch a specific page; return HTML."""
+    """AJAX POST to fetch a specific page; return HTML.
+
+    ``ids_paginacao`` é o ``(form_id, scroller_id)`` de :func:`extract_pagination_ids`.
+    """
+    form_id, scroller_id = ids_paginacao
     data = {
         "AJAXREQUEST": "_viewRoot",
         form_id: form_id,
@@ -398,13 +401,11 @@ def cjsg_download(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: floa
     total_pages = math.ceil(total_docs / RESULTS_PER_PAGE)
     logger.info("TJPE: %d documents found (%d pages)", total_docs, total_pages)
 
-    form_id, scroller_id = extract_pagination_ids(results_html)
-
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
     # ``pagina_1``, e as demais saem de ``buscar``.
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,
-        functools.partial(step4_paginate, request_fn, vs, form_id, scroller_id, inp.pesquisa),
+        functools.partial(step4_paginate, request_fn, vs, extract_pagination_ids(results_html), inp.pesquisa),
         Contagem(n_pags=total_pages, n_resultados=total_docs),
         tribunal="TJPE",
         ler_parcial=cjsg_parse,

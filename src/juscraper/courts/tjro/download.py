@@ -156,9 +156,9 @@ def cjsg_download_manager(
             dentro do total vem sem a lista ``hits.hits``, sem decisão ou com
             as decisões de outra.
     """
-    def _get_page(pagina_1based: int, **datas: str) -> dict:
-        offset = (pagina_1based - 1) * RESULTS_PER_PAGE
-        payload = build_cjsg_payload(inp.model_copy(update=datas), offset=offset)
+    def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
+        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        payload = build_cjsg_payload(janela, offset=(pagina_1based - 1) * RESULTS_PER_PAGE)
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg", on_response=conferir_bloqueio)
         return exigir_json(resp, dict)
 
@@ -168,9 +168,7 @@ def cjsg_download_manager(
         teto=MAX_RESULTS,
         por_pagina=RESULTS_PER_PAGE,
         piso=PISO_DATA_JULGAMENTO,
-        buscar=lambda inicio, fim, pagina: _get_page(
-            pagina, data_julgamento_inicio=inicio or "", data_julgamento_fim=fim or ""
-        ),
+        buscar=_get_page,
         contar_resultados=_total,
         itens=_RESPOSTA.lista,
         chave=_RESPOSTA.chave_de,

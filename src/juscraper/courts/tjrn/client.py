@@ -229,7 +229,6 @@ class TJRNScraper(HTTPScraper):
         )
         return cjsg_download_manager(
             inp,
-            inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
         )
