@@ -5,7 +5,8 @@ TJPE e JSF/RichFaces: filtros viajam como campos form-urlencoded no corpo do
 a suite usa ``OrderedRegistry`` (mesmo padrao do
 :mod:`tests.tjpe.test_cjsg_contract`) e cada teste registra GET + POST em ordem.
 
-Cada teste responde o POST com ``no_results.html`` ("Nenhum documento
+Salvo o da data de julgamento, que usa a amostra dessa busca, cada teste
+responde o POST com ``no_results.html`` ("Nenhum documento
 encontrado"). O scraper reconhece a pagina por :func:`is_sem_resultados_page`
 e retorna lista vazia, com ``UserWarning``, antes de qualquer AJAX de
 paginacao — duas chamadas HTTP bastam para fechar o contrato dos campos do
@@ -23,6 +24,7 @@ from datetime import date, datetime, timezone
 import pandas as pd
 import pytest
 import responses
+from responses.matchers import urlencoded_params_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
@@ -51,11 +53,11 @@ def _add_get_consulta() -> None:
     )
 
 
-def _add_post_no_results(*, match=None) -> None:
+def _add_post_consulta(sample: str = "cjsg/no_results.html", *, match=None) -> None:
     responses.add(
         responses.POST,
         CONSULTA_URL,
-        body=load_sample("tjpe", "cjsg/no_results.html"),
+        body=load_sample("tjpe", sample),
         status=200,
         content_type="text/html; charset=UTF-8",
         match=match or [],
@@ -77,7 +79,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         f"{FORM}:tipoAcordao": "on",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     df = jus.scraper("tjpe").cjsg(
         "dano moral",
@@ -94,6 +96,62 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     assert df.empty
 
 
+#: Corpo do POST que o navegador mandou ao clicar em "Pesquisar" (Chrome,
+#: 01/12/2026): "dano", 15/01/2025 nas duas datas do calendário e só
+#: "Acórdãos" marcado. ViewState e id do botão trocados pelos da
+#: ``step_01_consulta.html``. O portal trouxe 27 acórdãos, os mesmos do raspador.
+CORPO_DO_NAVEGADOR = {
+    FORM: FORM,
+    f"{FORM}:inputBuscaSimples": "dano",
+    f"{FORM}:checkAtivarExplicacoes": "on",
+    "tipo_processo": "NPU",
+    f"{FORM}:j_id46": "",
+    f"{FORM}:j_id48": "",
+    f"{FORM}:numeroAntigoDigito": "",
+    f"{FORM}:numeroAntigoBarramento": "",
+    f"{FORM}:j_id59InputDate": "15/01/2025",
+    f"{FORM}:j_id59InputCurrentDate": "01/2025",
+    f"{FORM}:periodoFimInputDate": "15/01/2025",
+    f"{FORM}:periodoFimInputCurrentDate": "01/2025",
+    f"{FORM}:selectRelator": "",
+    f"{FORM}:selectClasseCNJ": "",
+    f"{FORM}:selectAssuntoCNJ": "",
+    f"{FORM}:selectMeioTramitacao": "",
+    f"{FORM}:tipoAcordao": "on",
+    "javax.faces.ViewState": "j_id1",
+    f"{FORM}:j_id101": f"{FORM}:j_id101",
+}
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_data_de_julgamento_vai_como_no_navegador(mocker):
+    """A busca com data manda o corpo do navegador, salvo dois campos que o portal ignora.
+
+    O raspador não manda a caixa "ativar explicações" (só muda a tela) e manda
+    o mês do calendário congelado: com ele, a busca trouxe os mesmos 27
+    acórdãos (01/12/2026). A resposta é a amostra dessa busca, conferida antes
+    de gravada, e cada linha sai com a data pedida.
+    """
+    mocker.patch("time.sleep")
+    esperado = {
+        **CORPO_DO_NAVEGADOR,
+        f"{FORM}:j_id59InputCurrentDate": "04/2026",
+        f"{FORM}:periodoFimInputCurrentDate": "04/2026",
+    }
+    del esperado[f"{FORM}:checkAtivarExplicacoes"]
+    _add_get_consulta()
+    _add_post_consulta(
+        "cjsg/data_julgamento_resultado.html", match=[urlencoded_params_matcher(esperado, allow_blank=True)]
+    )
+
+    df = jus.scraper("tjpe").cjsg(
+        "dano", paginas=1, data_julgamento_inicio="15/01/2025", data_julgamento_fim="15/01/2025"
+    )
+
+    assert len(df) == 5
+    assert set(df["data_julgamento"]) == {date(2025, 1, 15)}
+
+
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
@@ -104,7 +162,7 @@ def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
         f"{FORM}:periodoFimInputDate": "31/03/2024",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     resultado = getattr(jus.scraper("tjpe"), metodo)(
         "dano moral",
@@ -135,7 +193,7 @@ def test_cjsg_tipo_decisao_monocraticas_marks_only_monocratica_checkbox(mocker):
         return True, ""
 
     _add_get_consulta()
-    _add_post_no_results(match=[assert_only_monocratica])
+    _add_post_consulta(match=[assert_only_monocratica])
 
     df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="monocraticas")
     assert df.empty
@@ -151,7 +209,7 @@ def test_cjsg_tipo_decisao_todos_marks_all_three_checkboxes(mocker):
         f"{FORM}:tipoTodos": "on",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
     assert df.empty

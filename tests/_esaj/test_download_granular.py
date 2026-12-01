@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Literal
 
 import pytest
 import responses
@@ -20,23 +21,21 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.download import download_cjsg_pages
+from juscraper.courts._esaj.schemas import InputCJSGEsajPuro
 from tests._esaj.conferencia import sem_input_de_total
 from tests._helpers import load_sample, load_sample_bytes, params_enviados, timeout_enviado
 
 BASE = "https://esaj.tjac.jus.br/"
 
 
-def _baixar(tmp_path: Path, *, tipo_decisao: str, n_pags: int) -> Path:
+def _baixar(tmp_path: Path, *, tipo_decisao: Literal["acordao", "monocratica"], n_pags: int) -> Path:
     return Path(
         download_cjsg_pages(
-            scraper=jus.scraper("tjac"),
-            base_url=BASE,
-            download_path=str(tmp_path),
+            scraper=jus.scraper("tjac", sleep_time=0),
+            inp=InputCJSGEsajPuro(pesquisa="dano moral", tipo_decisao=tipo_decisao),
             body={},
-            tipo_decisao=tipo_decisao,
-            paginas=None,
+            download_path=str(tmp_path),
             get_n_pags_callback=lambda _html: n_pags,
-            sleep_time=0,
         )
     )
 

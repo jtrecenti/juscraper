@@ -3,10 +3,6 @@
 extend = "pyproject.toml"
 
 [lint.extend-per-file-ignores]
-"src/juscraper/core/http.py" = ["PLR0913"]
-"src/juscraper/courts/_esaj/base.py" = ["PLR0913"]
-"src/juscraper/courts/_esaj/download.py" = ["PLR0913"]
-"src/juscraper/courts/_esaj/forms.py" = ["PLR0913"]
 "src/juscraper/courts/stf/download.py" = ["PLR0913"]
 "src/juscraper/courts/tjap/download.py" = ["PLR0913"]
 "src/juscraper/courts/tjba/download.py" = ["PLR0913"]
@@ -27,10 +23,7 @@ extend = "pyproject.toml"
 "src/juscraper/courts/tjrr/download.py" = ["PLR0913"]
 "src/juscraper/courts/tjrs/download.py" = ["PLR0913"]
 "src/juscraper/courts/tjsc/download.py" = ["PLR0913"]
-"src/juscraper/courts/tjsp/cpopg_download.py" = ["PLR0913"]
-"src/juscraper/courts/tjsp/forms.py" = ["PLR0913"]
 "src/juscraper/courts/tjto/download.py" = ["PLR0913"]
-"src/juscraper/utils/params.py" = ["PLR0913"]
 "tests/_helpers.py" = ["D416"]
 "tests/comunica_cnj/test_listar_comunicacoes_contract.py" = ["D205", "D209"]
 "tests/comunica_cnj/test_listar_comunicacoes_filters_contract.py" = ["D205", "D209", "PT011"]
