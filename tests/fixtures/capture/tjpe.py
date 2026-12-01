@@ -69,15 +69,11 @@ import pandas as pd
 import requests
 
 import juscraper as jus
-from juscraper.core.http import RequestFn
 from juscraper.courts.tjpe.download import (
-    RESULTS_PER_PAGE,
-    extract_pagination_ids,
     extract_total_docs,
     is_results_page,
     step1_get_session,
     step2_post_search,
-    step4_paginate,
 )
 from juscraper.courts.tjpe.parse import cjsg_parse, mensagens_de_validacao
 
@@ -86,20 +82,16 @@ from ._util import dump, request_fn_da_sessao, samples_dir_for
 logger = logging.getLogger(__name__)
 
 # Cenário -> (pesquisa, kwargs do ``cjsg``), na ordem em que rodam.
-# Todos com ``meio_tramitacao="FISICO"``: sem meio, o raspador faria duas
-# buscas, e a classificação abaixo conta uma. As amostras gravadas antes de
-# 01/12/2026 vieram da opção "Ambos", que nessas buscas devolvia a mesma
-# página (byte a byte, em "dano moral") que ``"FISICO"``.
-_FISICO = {"meio_tramitacao": "FISICO"}
+# Todos rodam com ``meio_tramitacao="FISICO"`` (ver ``main``).
 CENARIOS: dict[str, tuple[str, dict]] = {
     # escolha: tipo_decisao="todos" forces the chooser page (4 calls).
-    "escolha": ("dano moral", {"paginas": range(1, 3), "tipo_decisao": "todos", **_FISICO}),
+    "escolha": ("dano moral", {"paginas": range(1, 3), "tipo_decisao": "todos"}),
     # simples: default tipo_decisao="acordaos" skips the chooser (3 calls).
-    "simples": ("dano moral", {"paginas": range(1, 3), **_FISICO}),
+    "simples": ("dano moral", {"paginas": range(1, 3)}),
     # no_results: improbable term yields 0 documents (2 calls; AJAX skipped).
-    "no_results": ("juscraperprobeztzeroxyz", {"paginas": 1, **_FISICO}),
+    "no_results": ("juscraperprobeztzeroxyz", {"paginas": 1}),
     # monocraticas: só a caixa das monocráticas, sem escolha (3 calls).
-    "monocraticas": ("dano moral", {"paginas": range(1, 3), "tipo_decisao": "monocraticas", **_FISICO}),
+    "monocraticas": ("dano moral", {"paginas": range(1, 3), "tipo_decisao": "monocraticas"}),
 }
 
 
@@ -147,17 +139,12 @@ def _classify(
     return None
 
 
-def _post_consulta_na_sessao(pesquisa: str, **filtros: str) -> tuple[str, str, RequestFn]:
-    """O POST de busca em ``consulta.xhtml``, numa sessão nova: (HTML, ViewState, ``request_fn`` da sessão)."""
-    request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
-    search_html, viewstate = step1_get_session(request_fn)
-    html, viewstate = step2_post_search(request_fn, viewstate, pesquisa, search_html=search_html, **filtros)
-    return html, viewstate, request_fn
-
-
 def _post_consulta(pesquisa: str, **filtros: str) -> str:
     """A resposta do POST de busca em ``consulta.xhtml``, numa sessão nova do raspador."""
-    return _post_consulta_na_sessao(pesquisa, **filtros)[0]
+    request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
+    search_html, viewstate = step1_get_session(request_fn)
+    html, _ = step2_post_search(request_fn, viewstate, pesquisa, search_html=search_html, **filtros)
+    return html
 
 
 def capture_relator_invalido() -> None:
@@ -178,6 +165,15 @@ def capture_relator_invalido() -> None:
         raise RuntimeError("[tjpe] o portal aceitou o relator inexistente, sem mensagem de validação; nada foi gravado")
     dump(samples_dir_for("tjpe", "cjsg") / "relator_invalido.html", html.encode("utf-8"))
     logger.info("[tjpe/relator_invalido] -> relator_invalido.html (%r)", mensagem)
+
+
+def _conferir_eletronico(html: str, onde: str) -> pd.DataFrame:
+    """As decisões lidas da página da busca eletrônica; levanta se alguma não é eletrônica ou se não há nenhuma."""
+    df = cjsg_parse([html])
+    if df.empty or set(df["meio_tramitacao"]) != {"ELETRONICO"}:
+        meios = set(df["meio_tramitacao"]) if "meio_tramitacao" in df else set()
+        raise RuntimeError(f"[tjpe] {onde}: {len(df)} decisões, meios {meios}; nada foi gravado")
+    return df
 
 
 #: Busca do cenário ``data_julgamento``: um dia com poucos acórdãos (27 em
@@ -207,23 +203,11 @@ def capture_data_julgamento() -> None:
     total = extract_total_docs(html) if is_results_page(html) else 0
     if total == 0:
         raise RuntimeError("[tjpe] a busca com data não trouxe a página de resultados; nada foi gravado")
-    df = cjsg_parse([html])
-    if set(df["data_julgamento"]) != {dia} or set(df["meio_tramitacao"]) != {"ELETRONICO"}:
-        raise RuntimeError(
-            f"[tjpe] datas ou meios fora do pedido: {set(df['data_julgamento'])}, {set(df['meio_tramitacao'])}; "
-            "nada foi gravado"
-        )
+    datas = set(_conferir_eletronico(html, "busca com data")["data_julgamento"])
+    if datas != {dia}:
+        raise RuntimeError(f"[tjpe] datas de julgamento fora do dia pedido: {datas}; nada foi gravado")
     dump(samples_dir_for("tjpe", "cjsg") / "data_julgamento_resultado.html", html.encode("utf-8"))
     logger.info("[tjpe/data_julgamento] -> data_julgamento_resultado.html (%s documentos)", total)
-
-
-def _conferir_eletronico(html: str, onde: str) -> pd.DataFrame:
-    """As decisões lidas da página da busca eletrônica; levanta se alguma não é eletrônica ou se não há nenhuma."""
-    df = cjsg_parse([html])
-    if df.empty or set(df["meio_tramitacao"]) != {"ELETRONICO"}:
-        meios = set(df["meio_tramitacao"]) if "meio_tramitacao" in df else set()
-        raise RuntimeError(f"[tjpe] {onde}: {len(df)} decisões, meios {meios}; nada foi gravado")
-    return df
 
 
 def capture_eletronico() -> None:
@@ -239,20 +223,18 @@ def capture_eletronico() -> None:
     Raises:
         RuntimeError: Uma página não passa na conferência; nada é gravado.
     """
-    html, viewstate, request_fn = _post_consulta_na_sessao("dano moral", meio_tramitacao="ELETRONICO")
-    total = extract_total_docs(html) if is_results_page(html) else 0
-    if total <= RESULTS_PER_PAGE:
-        raise RuntimeError(f"[tjpe] a busca eletrônica trouxe {total} documentos, sem página 2; nada foi gravado")
+    paginas = jus.scraper("tjpe").cjsg_download("dano moral", paginas=range(1, 3), meio_tramitacao="ELETRONICO")
+    if len(paginas) != 2:
+        raise RuntimeError(f"[tjpe] a busca eletrônica trouxe {len(paginas)} página(s), não 2; nada foi gravado")
+    html, pagina_2 = paginas
     primeira = _conferir_eletronico(html, "página 1")
-    form_id, scroller_id = extract_pagination_ids(html)
-    pagina_2 = step4_paginate(request_fn, viewstate, form_id, scroller_id, "dano moral", 2)
     segunda = _conferir_eletronico(pagina_2, "página 2")
     if set(primeira["processo"]) & set(segunda["processo"]):
         raise RuntimeError("[tjpe] a página 2 repete processos da página 1; nada foi gravado")
     pasta = samples_dir_for("tjpe", "cjsg")
     dump(pasta / "eletronico_resultado.html", html.encode("utf-8"))
     dump(pasta / "eletronico_pagina_02.xml", pagina_2.encode("utf-8"))
-    logger.info("[tjpe/eletronico] -> eletronico_resultado.html, eletronico_pagina_02.xml (%s documentos)", total)
+    logger.info("[tjpe/eletronico] -> eletronico_resultado.html, eletronico_pagina_02.xml")
 
 
 #: Cenários gravados fora do raspador, cada um com a sua conferência.
@@ -315,7 +297,11 @@ def main() -> None:
         primeiro = False
         state["scenario"] = scenario
         counters.clear()
-        df = scraper.cjsg(pesquisa, **kwargs)
+        # Sem meio, o raspador faria duas buscas, e a classificação conta uma.
+        # As amostras gravadas antes de 01/12/2026 vieram da opção "Ambos",
+        # que nessas buscas devolvia a mesma página (byte a byte, em "dano
+        # moral") que ``"FISICO"``.
+        df = scraper.cjsg(pesquisa, meio_tramitacao="FISICO", **kwargs)
         logger.info("[tjpe/%s] DataFrame columns: %s", scenario, list(df.columns))
         logger.info("[tjpe/%s] rows: %s", scenario, len(df))
     for nome, capturar in ESPECIAIS.items():

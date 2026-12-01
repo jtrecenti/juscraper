@@ -355,8 +355,8 @@ class TJPEScraper(HTTPScraper):
             classe: Código CNJ da classe, como no dropdown do formulário.
             assunto: Código CNJ do assunto, como no dropdown do formulário.
             meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``, que faz uma
-                busca só; sozinho, não basta como critério. Sem ele, o
-                raspador faz duas buscas, a dos processos físicos e depois a
+                busca só; sozinho, não basta como critério. Sem ele (ou em
+                branco), o raspador faz duas buscas, a dos processos físicos e depois a
                 dos eletrônicos, e junta as linhas; a coluna
                 ``meio_tramitacao`` diz de qual veio cada uma. A opção "Ambos"
                 do portal não serve: em 01/12/2026, também no navegador,
@@ -372,7 +372,10 @@ class TJPEScraper(HTTPScraper):
                 ``"todos"``. Quando ``"todos"``, o backend marca os dois
                 checkboxes e o fluxo passa pela página de escolha
                 (``escolhaResultado.xhtml``), que traz os acórdãos; se a
-                busca não tiver acórdão, traz as decisões monocráticas.
+                busca não tiver acórdão, traz as decisões monocráticas. Sem
+                ``meio_tramitacao``, essa escolha vale para cada meio: os
+                físicos podem vir como monocráticas e os eletrônicos como
+                acórdãos.
             **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
                 :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
                 outro nome levanta ``TypeError``.

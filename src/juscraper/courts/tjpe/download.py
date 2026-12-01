@@ -13,6 +13,7 @@ import logging
 import math
 import re
 import time
+from collections.abc import Callable
 
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
@@ -344,6 +345,20 @@ def step4_paginate(
     return resp.text
 
 
+#: Os meios de tramitação que a busca sem ``meio_tramitacao`` pede, nesta ordem.
+MEIOS_DE_TRAMITACAO: tuple[str, ...] = ("FISICO", "ELETRONICO")
+
+
+def _avisar_busca_vazia(pesquisa: str, onde: str = "") -> None:
+    """Avisa que o portal respondeu "Nenhum documento encontrado" e que o resultado sai vazio."""
+    avisar(
+        f"TJPE cjsg: o portal respondeu 'Nenhum documento encontrado' para a busca {pesquisa!r}{onde}, "
+        "e o resultado sai vazio. Se a busca deveria trazer resultados, confira no portal "
+        f"({CONSULTA_URL}): com a pesquisa fora do ar, ele responde assim mesmo a buscas com documentos, "
+        "às vezes só às que têm data de julgamento ou só às monocráticas."
+    )
+
+
 def cjsg_download(
     pesquisa: str,
     paginas: Paginas | None = None,
@@ -357,7 +372,7 @@ def cjsg_download(
     meio_tramitacao: str | None = None,
     tipo_decisao: str = "acordaos",
     sleep_time: float = 1.0,
-    avisar_se_vazio: bool = True,
+    ao_vazio: Callable[[str], None] = _avisar_busca_vazia,
 ) -> list[str]:
     """Download raw HTML pages from the TJPE jurisprudence search.
 
@@ -383,10 +398,10 @@ def cjsg_download(
             :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`.
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira; o client passa ``self.sleep_time``.
-        avisar_se_vazio: Se ``False``, a resposta "Nenhum documento
-            encontrado" volta vazia sem o aviso, que
-            :func:`cjsg_download_dos_meios` dá só quando os dois meios voltam
-            vazios.
+        ao_vazio: Chamada com ``pesquisa`` quando o portal responde "Nenhum
+            documento encontrado"; o padrão avisa.
+            :func:`cjsg_download_dos_meios` anota o meio vazio e avisa só
+            quando os dois voltam assim.
 
     Returns a list of HTML strings, one per page.
     """
@@ -414,8 +429,7 @@ def cjsg_download(
     time.sleep(sleep_time)
 
     if is_sem_resultados_page(response_html):
-        if avisar_se_vazio:
-            _avisar_busca_vazia(pesquisa)
+        ao_vazio(pesquisa)
         return []
 
     # Step 2 may return results directly (single type) or escolha page (multiple types)
@@ -458,20 +472,6 @@ def cjsg_download(
     )
 
 
-#: Os meios de tramitação que a busca sem ``meio_tramitacao`` pede, nesta ordem.
-MEIOS_DE_TRAMITACAO: tuple[str, ...] = ("FISICO", "ELETRONICO")
-
-
-def _avisar_busca_vazia(pesquisa: str, onde: str = "") -> None:
-    """Avisa que o portal respondeu "Nenhum documento encontrado" e que o resultado sai vazio."""
-    avisar(
-        f"TJPE cjsg: o portal respondeu 'Nenhum documento encontrado' para a busca {pesquisa!r}{onde}, "
-        "e o resultado sai vazio. Se a busca deveria trazer resultados, confira no portal "
-        f"({CONSULTA_URL}): com a pesquisa fora do ar, ele responde assim mesmo a buscas com documentos, "
-        "às vezes só às que têm data de julgamento ou só às monocráticas."
-    )
-
-
 def cjsg_download_dos_meios(
     pesquisa: str,
     paginas: Paginas | None = None,
@@ -484,22 +484,21 @@ def cjsg_download_dos_meios(
 ) -> list[str]:
     """Baixa a busca do meio de tramitação pedido ou, sem ele, a dos dois meios, uma depois da outra.
 
-    Sem ``meio_tramitacao`` (opção "Ambos" do formulário), o portal nem sempre
-    junta os processos físicos e os eletrônicos: em 01/12/2026, também no
-    navegador, "dano moral" e ``classe="202"`` trouxeram só os físicos. Por
-    isso a busca sem meio faz a de ``"FISICO"`` e depois a de
-    ``"ELETRONICO"``, cada uma com o fluxo inteiro de :func:`cjsg_download`
-    (o backend JSF guarda na sessão uma busca de cada vez), e junta as
-    páginas. ``paginas`` vale para cada meio. O aviso de "Nenhum documento
-    encontrado" sai só quando os dois voltam vazios: um meio vazio é comum
-    (as monocráticas eletrônicas; os processos físicos julgados em 2025).
+    Sem ``meio_tramitacao``, a opção "Ambos" do formulário nem sempre junta
+    os processos físicos e os eletrônicos (ver
+    :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`). Por isso a busca
+    sem meio faz a de ``"FISICO"`` e depois a de ``"ELETRONICO"``, cada uma
+    com o fluxo inteiro de :func:`cjsg_download` (o backend JSF guarda na
+    sessão uma busca de cada vez), e junta as páginas. ``paginas`` vale para
+    cada meio. O aviso de "Nenhum documento encontrado" sai só quando os dois
+    respondem assim: um meio vazio é comum.
 
     Args:
         pesquisa: Termo de busca livre.
         paginas: Páginas 1-based de cada meio; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"`` faz uma busca só;
-            ``None`` faz as duas.
+            ``None`` ou ``""`` faz as duas.
         tipo_decisao: ``"acordaos"``, ``"monocraticas"`` ou ``"todos"``.
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira, inclusive entre as duas buscas.
@@ -518,38 +517,44 @@ def cjsg_download_dos_meios(
             como veio (``BuscaRecusadaError``, ``requests.HTTPError``,
             ``ValueError`` etc.), como em :func:`cjsg_download`.
     """
-    meios = (meio_tramitacao,) if meio_tramitacao is not None else MEIOS_DE_TRAMITACAO
+
+    def baixar(meio: str, ao_vazio: Callable[[str], None] = _avisar_busca_vazia) -> list[str]:
+        return cjsg_download(
+            pesquisa,
+            paginas,
+            request_fn=request_fn,
+            meio_tramitacao=meio,
+            tipo_decisao=tipo_decisao,
+            sleep_time=sleep_time,
+            ao_vazio=ao_vazio,
+            **filtros,
+        )
+
+    if meio_tramitacao:  # "" seria a opção "Ambos", a que perde processos
+        return baixar(meio_tramitacao)
     baixadas: list[str] = []
-    for posicao, meio in enumerate(meios):
+    vazios: list[str] = []
+    for posicao, meio in enumerate(MEIOS_DE_TRAMITACAO):
         if posicao:
             time.sleep(sleep_time)
         try:
-            baixadas += cjsg_download(
-                pesquisa,
-                paginas,
-                request_fn=request_fn,
-                meio_tramitacao=meio,
-                tipo_decisao=tipo_decisao,
-                sleep_time=sleep_time,
-                avisar_se_vazio=len(meios) == 1,
-                **filtros,
-            )
+            baixadas += baixar(meio, vazios.append)
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
-            if len(meios) > 1:
-                _levantar_parcial_dos_meios(exc, baixadas, meios[posicao:], tipo_decisao)
+            seguinte = MEIOS_DE_TRAMITACAO[posicao + 1] if posicao + 1 < len(MEIOS_DE_TRAMITACAO) else None
+            _levantar_parcial_dos_meios(exc, baixadas, meio, seguinte, tipo_decisao)
             raise
-    if len(meios) > 1 and not baixadas:
+    if len(vazios) == len(MEIOS_DE_TRAMITACAO):
         _avisar_busca_vazia(pesquisa, " nos dois meios de tramitação")
     return baixadas
 
 
 def _levantar_parcial_dos_meios(
-    exc: Exception, baixadas: list[str], restantes: tuple[str, ...], tipo_decisao: TipoDecisao
+    exc: Exception, baixadas: list[str], meio: str, nao_buscado: str | None, tipo_decisao: TipoDecisao
 ) -> None:
-    """Levanta o ``ColetaParcialError`` da busca de ``restantes[0]``, se há páginas a guardar.
+    """Levanta o ``ColetaParcialError`` da busca do ``meio``, se há páginas a guardar.
 
-    ``baixadas`` são as páginas dos meios anteriores. Quando ``exc`` já é um
-    ``ColetaParcialError`` (falha no meio da paginação deste meio), o
+    ``baixadas`` são as páginas do meio anterior. Quando ``exc`` já é um
+    ``ColetaParcialError`` (falha no meio da paginação do ``meio``), o
     ``resultado`` dele entra depois delas. Sem nada a guardar, ou quando
     ``baixadas`` não pode ser lida, volta sem levantar, e quem chamou relança
     ``exc``, como no laço comum.
@@ -558,20 +563,20 @@ def _levantar_parcial_dos_meios(
         ColetaParcialError: Com as páginas lidas dos meios já buscados.
     """
     parcial = exc if isinstance(exc, ColetaParcialError) else None
-    partes = [parcial.resultado] if parcial is not None else []
+    if not baixadas and parcial is None:
+        return
+    partes: list[pd.DataFrame] = []
     if baixadas:
         try:
-            partes.insert(0, cjsg_parse(baixadas, tipo_decisao=tipo_decisao))
+            partes.append(cjsg_parse(baixadas, tipo_decisao=tipo_decisao))
         except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança exc
             exc.add_note(
-                f"As {len(baixadas)} página(s) do meio de tramitação anterior não puderam ser lidas "
-                f"({erro_de_leitura!r}); o resultado parcial delas se perdeu."
+                f"Essa é a busca com meio_tramitacao={meio!r}. As {len(baixadas)} página(s) do meio "
+                f"anterior não puderam ser lidas ({erro_de_leitura!r}); o resultado parcial delas se perdeu."
             )
             return
-    if not partes:
-        return
-    meio, *nao_buscados = restantes
     if parcial is not None:
+        partes.append(parcial.resultado)
         mensagem = f"{parcial} Essa é a busca com meio_tramitacao={meio!r}, que vale nas páginas a pedir de novo."
         falhas, causa = parcial.falhas, parcial.__cause__
     else:
@@ -582,7 +587,6 @@ def _levantar_parcial_dos_meios(
         falhas, causa = [(None, None, exc)], exc
     if baixadas:
         mensagem += f" As {len(baixadas)} página(s) do meio anterior estão, já lidas, no atributo .resultado do erro."
-    if nao_buscados:
-        mensagem += f" A busca com meio_tramitacao={nao_buscados[0]!r} não foi feita."
-    resultado = pd.concat(partes, ignore_index=True) if len(partes) > 1 else partes[0]
-    raise ColetaParcialError(mensagem, resultado=resultado, falhas=falhas) from causa
+    if nao_buscado:
+        mensagem += f" A busca com meio_tramitacao={nao_buscado!r} não foi feita."
+    raise ColetaParcialError(mensagem, resultado=pd.concat(partes, ignore_index=True), falhas=falhas) from causa

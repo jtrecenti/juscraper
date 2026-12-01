@@ -25,40 +25,18 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
-from tests.tjpe.test_cjsg_contract import CONSULTA_URL, RESULTADO_URL
+from tests.tjpe.test_cjsg_contract import CONSULTA_URL, RESULTADO_URL, _add_get_consulta, _add_post_ajax
+from tests.tjpe.test_cjsg_filters_contract import FORM, _add_post_consulta
 
-CAMPO_MEIO = "formPesquisaJurisprudencia:selectMeioTramitacao"
 
-
-def _add_busca(meio: str, resultado: str, *paginas_ajax: str, status_ajax: int = 200) -> None:
-    """GET da consulta, POST da busca do ``meio`` respondido com ``resultado`` e uma AJAX por amostra.
-
-    Com ``status_ajax`` diferente de 200, a última AJAX responde com esse
-    status, sem corpo.
-    """
-    responses.add(
-        responses.GET,
-        CONSULTA_URL,
-        body=load_sample("tjpe", "cjsg/step_01_consulta.html"),
-        content_type="text/html; charset=UTF-8",
+def _add_busca(meio: str, resultado: str, *paginas_ajax: str) -> None:
+    """GET da consulta, POST da busca do ``meio`` respondido com ``resultado`` e uma AJAX por amostra."""
+    _add_get_consulta()
+    _add_post_consulta(
+        f"cjsg/{resultado}", match=[urlencoded_body_subset_matcher({f"{FORM}:selectMeioTramitacao": meio})]
     )
-    responses.add(
-        responses.POST,
-        CONSULTA_URL,
-        body=load_sample("tjpe", f"cjsg/{resultado}"),
-        content_type="text/html; charset=UTF-8",
-        match=[urlencoded_body_subset_matcher({CAMPO_MEIO: meio})],
-    )
-    for posicao, amostra in enumerate(paginas_ajax, start=1):
-        if posicao == len(paginas_ajax) and status_ajax != 200:
-            responses.add(responses.POST, RESULTADO_URL, status=status_ajax)
-        else:
-            responses.add(
-                responses.POST,
-                RESULTADO_URL,
-                body=load_sample("tjpe", f"cjsg/{amostra}"),
-                content_type="text/xml; charset=UTF-8",
-            )
+    for amostra in paginas_ajax:
+        _add_post_ajax(f"cjsg/{amostra}")
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -75,6 +53,19 @@ def test_sem_meio_busca_os_fisicos_e_depois_os_eletronicos(mocker):
     assert len(responses.calls) == 6
     assert list(df["meio_tramitacao"]) == ["FISICO"] * 10 + ["ELETRONICO"] * 10
     assert df["processo"].nunique() == 20
+
+
+@pytest.mark.parametrize("meio", ["", "  "])
+@responses.activate(registry=OrderedRegistry)
+def test_meio_em_branco_tambem_busca_os_dois_meios(mocker, meio):
+    """O meio em branco (o "Ambos" do formulário, que perde processos) faz as duas buscas, como ``None``."""
+    mocker.patch("time.sleep")
+    _add_busca("FISICO", "simples_resultado.html")
+    _add_busca("ELETRONICO", "eletronico_resultado.html")
+
+    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao=meio)
+
+    assert list(df["meio_tramitacao"]) == ["FISICO"] * 5 + ["ELETRONICO"] * 5
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -133,6 +124,20 @@ def test_os_dois_meios_vazios_avisam_uma_vez(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
+def test_paginas_alem_do_total_nos_dois_meios_nao_avisam_busca_vazia(mocker):
+    """Os dois meios sem a página pedida não são "Nenhum documento encontrado": sem esse aviso."""
+    mocker.patch("time.sleep")
+    _add_busca("FISICO", "simples_resultado.html")
+    _add_busca("ELETRONICO", "eletronico_resultado.html")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[10**6])
+
+    assert brutos == []
+
+
+@responses.activate(registry=OrderedRegistry)
 def test_falha_da_busca_eletronica_guarda_os_fisicos(mocker):
     """A busca dos eletrônicos que falha depois da dos físicos vira ``ColetaParcialError`` com os físicos."""
     mocker.patch("time.sleep")
@@ -152,7 +157,8 @@ def test_falha_na_paginacao_eletronica_soma_os_dois_meios(mocker):
     """A página eletrônica que falha depois de outra traz no ``resultado`` os físicos e os eletrônicos já lidos."""
     mocker.patch("time.sleep")
     _add_busca("FISICO", "simples_resultado.html", "simples_pagina_02.xml")
-    _add_busca("ELETRONICO", "eletronico_resultado.html", "eletronico_pagina_02.xml", status_ajax=404)
+    _add_busca("ELETRONICO", "eletronico_resultado.html")
+    responses.add(responses.POST, RESULTADO_URL, status=404)
 
     with pytest.raises(ColetaParcialError, match="a página 2 falhou") as erro:
         jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3))
@@ -166,7 +172,8 @@ def test_falha_na_paginacao_eletronica_soma_os_dois_meios(mocker):
 def test_falha_na_paginacao_fisica_para_antes_dos_eletronicos(mocker):
     """A coleta parcial dos físicos sobe sem buscar os eletrônicos, e a mensagem diz isso."""
     mocker.patch("time.sleep")
-    _add_busca("FISICO", "simples_resultado.html", "simples_pagina_02.xml", status_ajax=404)
+    _add_busca("FISICO", "simples_resultado.html")
+    responses.add(responses.POST, RESULTADO_URL, status=404)
 
     with pytest.raises(ColetaParcialError, match="meio_tramitacao='ELETRONICO' não foi feita") as erro:
         jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3))
