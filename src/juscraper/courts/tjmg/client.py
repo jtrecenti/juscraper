@@ -12,7 +12,6 @@ from pydantic import ValidationError
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
-from juscraper.utils.deprecacao import resolve_deprecated_alias
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 
 from .cposg_download import PERFIL_CPOSG
@@ -95,27 +94,26 @@ class TJMGScraper(HTTPScraper):
         data_julgamento_fim: str | date | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> list:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa. Falhas: ver Raises de :meth:`cjsg` (``.resultado`` sai como
         DataFrame).
 
         Returns:
             HTML bruto de cada página baixada.
         """
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "linhas_por_pagina", "tamanho_pagina", tamanho_pagina, sentinel=10
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJMG,
             "TJMGScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
@@ -123,6 +121,7 @@ class TJMGScraper(HTTPScraper):
             pesquisar_por=pesquisar_por,
             order_by=order_by,
             tamanho_pagina=tamanho_pagina,
+            auto_chunk=auto_chunk,
         )
 
         return _cjsg_download(
@@ -138,13 +137,14 @@ class TJMGScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             request_fn=self._request_with_retry,
             session=self.session,
+            auto_chunk=inp.auto_chunk,
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
         """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         A página "muitos resultados" levanta ``ValueError``, como no
-        :meth:`cjsg`; a página com erro de busca ou com a busca categorizada
+        :meth:`cjsg` com ``paginas`` explícito; a página com erro de busca ou com a busca categorizada
         levanta :class:`~juscraper.courts.tjmg.parse.TJMGBuscaSemListaError`.
 
         Args:
@@ -155,13 +155,15 @@ class TJMGScraper(HTTPScraper):
         """
         return _cjsg_parse(raw_pages)
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         pesquisar_por: Literal["ementa", "acordao"] = "ementa",
         order_by: Literal[0, 1, 2, "0", "1", "2"] = 2,
         tamanho_pagina: Literal[10, 20, 50] = 10,
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJMG (acórdãos com captcha numérico).
@@ -169,17 +171,33 @@ class TJMGScraper(HTTPScraper):
         Args:
             pesquisa: Termo de busca livre.
             paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``. A busca comum com resultados demais
-                levanta ``ValueError`` ("muitos resultados").
-                Quando há acórdãos de repetitivos no resultado, o portal
-                responde com a busca categorizada, uma lista por categoria
-                (repetitivos e demais acórdãos), sem esse limite; o ``cjsg``
-                segue cada lista, e ``paginas`` vale para cada uma delas.
+                todas. Default ``None``. O portal não lista a busca comum com
+                mais de 5.000 resultados: responde "muitos resultados (N)", só
+                com a contagem. Com ``None``, essa busca é dividida por data de
+                julgamento (ver ``auto_chunk``); com ``paginas`` explícito, ela
+                levanta ``ValueError``. Quando há acórdãos de repetitivos no
+                resultado, o portal responde com a busca categorizada, uma
+                lista por categoria (repetitivos e demais acórdãos), sem esse
+                limite; o ``cjsg`` segue cada lista, e ``paginas`` vale para
+                cada uma delas.
             pesquisar_por: Campo onde buscar.
                 ``"acordao"`` busca no inteiro teor. Default ``"ementa"``.
             order_by: Ordenação: ``2`` data julgamento,
                 ``1`` data publicação, ``0`` precisão. Default ``2``.
             tamanho_pagina: Resultados por página (10, 20 ou 50).
+            auto_chunk: Default ``True``. Com ``paginas=None``, a busca que
+                o portal recusa ("muitos resultados") é dividida em janelas de
+                data de julgamento que cabem nos 5.000 resultados, da mais
+                recente para a mais antiga, e todas são baixadas: a ordem de
+                ``order_by`` vale dentro de cada janela, e a janela com
+                acórdãos de repetitivos segue a busca categorizada. A
+                primeira divisão emite ``UserWarning`` com o total e o número
+                aproximado de requisições (cada uma leva de alguns segundos a
+                mais de um minuto). A busca sem data é dividida de 01/01/1990
+                até hoje. O dia que sozinho passa de 5.000 resultados não é
+                baixado, com ``UserWarning``. Com ``False``, a busca recusada
+                levanta ``ValueError``. Sem efeito com ``paginas`` explícito
+                ou na busca que o portal lista.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJMG`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -193,23 +211,20 @@ class TJMGScraper(HTTPScraper):
                   ``dataPublicacaoInicial`` /
                   ``dataPublicacaoFinal``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``linhas_por_pagina`` -> ``tamanho_pagina``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: A busca comum teve resultados demais ("muitos
-                resultados"); restrinja as datas ou os termos.
+                resultados") com ``paginas`` explícito ou
+                ``auto_chunk=False``; passe ``paginas=None`` ou restrinja as
+                datas ou os termos.
             ColetaParcialError: Uma página falhou depois das tentativas do
                 perfil ``"cjsg"``, com outra já baixada antes dela. A busca
                 para nessa página; ``.resultado`` traz as anteriores, e a
                 mensagem lista as que faltam (e, na busca categorizada, a
-                lista da página e as seguintes). Sem página baixada antes, sobe
+                lista da página e as seguintes). Na busca dividida por data, a
+                falha depois da divisão também levanta, e a mensagem diz o
+                intervalo de datas que falta. Sem página baixada antes, sobe
                 a exceção original (``requests.ConnectionError``, por exemplo).
             TJMGBuscaSemListaError: O portal respondeu a página 1 com o erro
                 do banco (``ORA-20000 ... DRG-10599``), visto sem filtro de
@@ -242,6 +257,7 @@ class TJMGScraper(HTTPScraper):
             pesquisar_por=pesquisar_por,
             order_by=order_by,
             tamanho_pagina=tamanho_pagina,
+            auto_chunk=auto_chunk,
             **kwargs,
         ))
 

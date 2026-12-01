@@ -43,13 +43,8 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin):
     ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
     (``download → parse``).
 
-    Endpoint REST JSON (Elasticsearch). ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Datas de julgamento aceitam os aliases
-    ``data_inicio``/``data_fim`` via
-    :func:`juscraper.utils.params.normalize_datas` (``data_publicacao_*``
-    nao e suportado pelo backend e fica fora do schema). Filtro de data
+    Endpoint REST JSON (Elasticsearch). ``data_publicacao_*`` nao e
+    suportado pelo backend e fica fora do schema. Filtro de data
     de julgamento herdado de :class:`DataJulgamentoMixin`.
 
     ``BACKEND_DATE_FORMAT`` (``DD-MM-YYYY``, com hifens) e o formato que o

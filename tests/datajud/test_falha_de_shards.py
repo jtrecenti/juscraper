@@ -280,6 +280,8 @@ class TestContarProcessos:
 
         df = self._contar(monkeypatch, [self._contagem(), parcial])
 
+        assert df["tribunal"].tolist() == ["TJSP", "TJRS"]
+        assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
         assert df["count"].tolist() == [12345, pd.NA]
         assert df["relation"].tolist() == ["eq", None]
         assert df["error"].tolist() == [

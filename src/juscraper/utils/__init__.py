@@ -2,7 +2,7 @@
 
 import re
 
-_SAFE_PATH_COMPONENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_SAFE_PATH_COMPONENT_RE = re.compile(r"[A-Za-z0-9._-]+")
 
 
 def safe_path_component(value: object, *, field: str = "identificador") -> str:
@@ -29,11 +29,11 @@ def safe_path_component(value: object, *, field: str = "identificador") -> str:
         O ``value`` como ``str`` quando seguro.
 
     Raises:
-        ValueError: quando ``value`` não casa ``^[A-Za-z0-9._-]+$`` ou é
-            ``"."`` / ``".."``.
+        ValueError: quando ``value`` não é feito só de ``[A-Za-z0-9._-]`` (um ``\n`` no fim
+            também reprova) ou é ``"."`` / ``".."``.
     """
     s = str(value)
-    if not _SAFE_PATH_COMPONENT_RE.match(s) or s in (".", ".."):
+    if not _SAFE_PATH_COMPONENT_RE.fullmatch(s) or s in (".", ".."):
         raise ValueError(
             f"{field} inválido para uso em path: {value!r}. "
             "Esperado apenas caracteres alfanuméricos, '.', '-' e '_'."

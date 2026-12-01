@@ -29,6 +29,7 @@ from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesCo
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
+from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
@@ -142,9 +143,8 @@ class TestInputCJPGEsaj:
         """O cjpg nao tem ementa/comarca/orgao_julgador/baixar_sg.
 
         ``classe``/``assunto`` agora **sao** aceitos (singular canonico,
-        refs #232). Os plurais ``classes``/``assuntos``/``varas`` viraram
-        alias deprecados tratados na camada do client; no schema eles
-        ainda sao ``extra_forbidden``.
+        refs #232). Os plurais ``classes``/``assuntos``/``varas`` sairam
+        na 0.7.0 e sao ``extra_forbidden``.
         """
         for bad in ("ementa", "comarca", "orgao_julgador", "baixar_sg", "tipo_decisao"):
             with pytest.raises(ValidationError, match="extra_forbidden"):
@@ -172,13 +172,15 @@ class TestAutoChunkMixin:
     """
 
     #: eSAJ (cjsg e cjpg) e os portais que cortam a busca em 10.000 resultados
-    #: (TJBA, TJMT, TJPB, TJRO, ComunicaCNJ e Falcão), onde ``auto_chunk`` divide a busca por data.
+    #: (TJBA, TJMT, TJPB, TJRO, ComunicaCNJ e Falcão) e o TJMG, que recusa a busca acima de 5.000
+    #: ("muitos resultados"), onde ``auto_chunk`` divide a busca por data.
     ESPERADOS = frozenset(
         {
             InputCJSGEsajPuro,
             InputCJSGTJSP,
             InputCJPGEsaj,
             InputCJSGTJBA,
+            InputCJSGTJMG,
             InputCJSGTJMT,
             InputCJSGTJPB,
             InputCJSGTJRO,

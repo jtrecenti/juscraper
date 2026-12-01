@@ -104,8 +104,7 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     ``classe``/``assunto``/``vara`` aceitam ``int``, ``str`` ou
     ``list[int | str]`` via :data:`IdFiltro` (refs #232). Nomes canonicos
     seguem o singular do projeto; os plurais ``classes``/``assuntos``/``varas``
-    sao alias deprecados popados no client (:meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`)
-    com :class:`DeprecationWarning`.
+    falham por ``extra='forbid'``.
     """
 
     pesquisa: str = ""

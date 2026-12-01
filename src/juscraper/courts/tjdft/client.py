@@ -8,20 +8,11 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.deprecacao import (
-    buscar_em_de_inteiro_teor,
-    posicionais_deprecados,
-    resolve_buscar_em,
-    resolve_deprecated_alias,
-)
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
 from .parse import cjsg_tabela
 from .schemas import InputCJSGTJDFT
-
-#: ``buscar_em`` mais o ``bool`` de ``inteiro_teor`` (convertido, com aviso) e ``None`` (default do schema).
-BuscarEmAceito = BuscarEm | bool | None
 
 
 class TJDFTScraper(HTTPScraper):
@@ -59,7 +50,6 @@ class TJDFTScraper(HTTPScraper):
         """
         raise NotImplementedError("TJDFT does not implement cposg.")
 
-    @posicionais_deprecados
     def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
@@ -67,13 +57,13 @@ class TJDFTScraper(HTTPScraper):
         *,
         sinonimos: bool = True,
         espelho: bool = True,
-        buscar_em: BuscarEmAceito = None,
+        buscar_em: BuscarEm | None = None,
         tamanho_pagina: int | None = None,
         **kwargs: Any,
     ) -> list:
         """Baixa as respostas cruas da pesquisa de jurisprudência do TJDFT.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Args:
@@ -83,9 +73,7 @@ class TJDFTScraper(HTTPScraper):
             sinonimos: Inclui sinônimos do termo na busca.
             espelho: Pesquisa no espelho do acórdão.
             buscar_em: ``"ementa"`` (default; ``None`` também)
-                ou ``"inteiro_teor"``; ``True``/``False``, valores do alias
-                deprecado ``inteiro_teor`` passado por posição, são
-                convertidos com aviso. Ver :meth:`cjsg`.
+                ou ``"inteiro_teor"``. Ver :meth:`cjsg`.
             tamanho_pagina: Resultados por página, de 1 a 40
                 (acima disso a API responde HTTP 400). ``None`` usa 10.
             **kwargs: Filtros aceitos por :meth:`cjsg`; veja lá.
@@ -93,20 +81,18 @@ class TJDFTScraper(HTTPScraper):
         Returns:
             Os registros do JSON da API, um por acórdão.
         """
-        # Sentinela ``None``: ``tamanho_pagina=10`` com o alias tambem e conflito.
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "quantidade_por_pagina", "tamanho_pagina", tamanho_pagina
-        )
+        # ``None`` deixa valer o default do schema.
         if tamanho_pagina is not None:
             kwargs["tamanho_pagina"] = tamanho_pagina
-        resolve_buscar_em(kwargs, "inteiro_teor", buscar_em, buscar_em_de_inteiro_teor)
+        if buscar_em is not None:
+            kwargs["buscar_em"] = buscar_em
         inp = apply_input_pipeline_search(
             InputCJSGTJDFT,
             "TJDFTScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             sinonimos=sinonimos,
             espelho=espelho,
         )
@@ -178,28 +164,14 @@ class TJDFTScraper(HTTPScraper):
                   (str | date | None): Intervalo de publicação, nos mesmos
                   formatos. ``None`` não filtra. Backend: ``dataPublicacao``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``quantidade_por_pagina`` -> ``tamanho_pagina``
-            * ``inteiro_teor`` -> ``buscar_em``: ``inteiro_teor=True`` vira
-              ``buscar_em="inteiro_teor"`` e ``inteiro_teor=False``,
-              ``buscar_em="ementa"``. ``True``/``False`` em ``buscar_em``
-              (``inteiro_teor`` por posição em ``cjsg_download``) também são
-              convertidos, com aviso
-
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
                 vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando ``pesquisa`` falta ou quando todos os erros são
                 kwargs desconhecidos.
-            ValueError: Quando uma data é inválida, o início é posterior ao
-                fim, ou um parâmetro e seu alias deprecado são passados
-                juntos (uma data, ``tamanho_pagina`` com
-                ``quantidade_por_pagina`` ou ``buscar_em`` com ``inteiro_teor``).
+            ValueError: Quando uma data é inválida ou o início é posterior ao
+                fim.
             ValidationError: Para os demais erros de validação do schema,
                 como ``tamanho_pagina`` acima de 40.
 
@@ -207,7 +179,6 @@ class TJDFTScraper(HTTPScraper):
             ``UserWarning``: Quando um intervalo de datas vem só com o início
                 ou só com o fim. O fim que falta vira a data atual; o início
                 que falta vira 01/01/1990.
-            ``DeprecationWarning``: Quando um alias deprecado é usado.
 
         Returns:
             Uma linha por acórdão ou decisão monocrática, com ``processo``,

@@ -175,7 +175,6 @@ def test_cjsg_revalida_captcha_quando_sessao_expira(mock_txtcaptcha, mocker):
     assert sum("isCaptchaValid" in url for url in urls_enviadas()) == 2
 
 
-
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_retenta_falha_de_rede_na_paginacao(mock_txtcaptcha, mocker, falha):

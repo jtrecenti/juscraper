@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .._esaj.forms import campos_comuns_cjsg
+
 
 def build_tjsp_cjsg_body(
     *,
@@ -42,38 +44,17 @@ def build_tjsp_cjsg_body(
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
     origem = "T" if baixar_sg else "R"
     return {
-        "dados.buscaInteiroTeor": pesquisa,
-        "dados.pesquisarComSinonimos": "S",
-        "dados.buscaEmenta": ementa or "",
-        "dados.nuProcOrigem": numero_recurso or "",
-        "dados.nuRegistro": "",
-        "agenteSelectedEntitiesList": "",
-        "contadoragente": "0",
-        "contadorMaioragente": "0",
-        "codigoCr": "",
-        "codigoTr": "",
-        "nmAgente": "",
-        "juizProlatorSelectedEntitiesList": "",
-        "contadorjuizProlator": "0",
-        "contadorMaiorjuizProlator": "0",
-        "codigoJuizCr": "",
-        "codigoJuizTr": "",
-        "nmJuiz": "",
-        "classesTreeSelection.values": classe or "",
-        "classesTreeSelection.text": "",
-        "assuntosTreeSelection.values": assunto or "",
-        "assuntosTreeSelection.text": "",
-        "comarcaSelectedEntitiesList": "",
-        "contadorcomarca": "1",
-        "contadorMaiorcomarca": "1",
-        "cdComarca": comarca or "",
-        "nmComarca": "",
-        "secoesTreeSelection.values": orgao_julgador or "",
-        "secoesTreeSelection.text": "",
-        "dados.dtJulgamentoInicio": data_julgamento_inicio or "",
-        "dados.dtJulgamentoFim": data_julgamento_fim or "",
-        "dados.dtRegistroInicio": "",
-        "dados.dtRegistroFim": "",
+        **campos_comuns_cjsg(
+            pesquisa=pesquisa,
+            ementa=ementa,
+            numero_recurso=numero_recurso,
+            classe=classe,
+            assunto=assunto,
+            comarca=comarca,
+            orgao_julgador=orgao_julgador,
+            data_julgamento_inicio=data_julgamento_inicio,
+            data_julgamento_fim=data_julgamento_fim,
+        ),
         "dados.ordenacao": "dtPublicacao",
         "dados.origensSelecionadas": origem,
         "tipoDecisaoSelecionados": tipo_param,

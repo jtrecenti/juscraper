@@ -11,7 +11,7 @@ from pydantic import ConfigDict, ValidationError
 from juscraper.schemas.cjsg import SearchBase
 from juscraper.schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, validate_intervalo_datas
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
 class _SchemaSimples(SearchBase):
@@ -78,32 +78,6 @@ def test_apply_input_pipeline_multiple_unknown_kwargs_listed():
     assert_unknown_kwarg_raises(_pipeline_simples, ["foo", "bar"], rotulo=_ROTULO, exata=True)
 
 
-def test_apply_input_pipeline_data_inicio_alias_emits_deprecation_warning():
-    kwargs = {"data_inicio": "01/01/2024", "data_fim": "31/03/2024"}
-    with pytest.warns(DeprecationWarning) as wlist:
-        inp = apply_input_pipeline_search(
-            _SchemaComJulgamento, "Test.cjsg()",
-            pesquisa="x", paginas=1, kwargs=kwargs,
-        )
-
-    assert inp.data_julgamento_inicio == "01/01/2024"
-    assert inp.data_julgamento_fim == "31/03/2024"
-    messages = [str(w.message) for w in wlist]
-    assert any("data_inicio" in m for m in messages)
-    assert any("data_fim" in m for m in messages)
-
-
-def test_apply_input_pipeline_de_ate_alias_maps_to_canonical():
-    kwargs = {"data_publicacao_de": "01/01/2024", "data_publicacao_ate": "31/01/2024"}
-    with pytest.warns(DeprecationWarning):
-        inp = apply_input_pipeline_search(
-            _SchemaComAmbas, "Test.cjsg()",
-            pesquisa="x", paginas=1, kwargs=kwargs,
-        )
-    assert inp.data_publicacao_inicio == "01/01/2024"
-    assert inp.data_publicacao_fim == "31/01/2024"
-
-
 def test_apply_input_pipeline_invalid_date_interval_raises_valueerror_when_max_dias_set():
     kwargs = {
         "data_julgamento_inicio": "01/01/2024",
@@ -147,53 +121,26 @@ def test_apply_input_pipeline_data_filter_on_schema_without_mixin_raises_typeerr
 
 
 def test_apply_input_pipeline_kwargs_dict_is_consumed_in_place():
-    kwargs = {"data_inicio": "01/01/2024", "data_fim": "31/01/2024"}
-    with pytest.warns(DeprecationWarning):
-        apply_input_pipeline_search(
-            _SchemaComJulgamento, "Test.cjsg()",
-            pesquisa="x", paginas=1, kwargs=kwargs,
-        )
-    # pop_normalize_aliases mutates the caller's kwargs dict
-    assert "data_inicio" not in kwargs
-    assert "data_fim" not in kwargs
+    kwargs = {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": "31/01/2024"}
+    inp = apply_input_pipeline_search(
+        _SchemaComJulgamento, "Test.cjsg()",
+        pesquisa="x", paginas=1, kwargs=kwargs,
+    )
+    # pop_datas_canonicas tira as datas do kwargs de quem chama
+    assert inp.data_julgamento_inicio == "01/01/2024"
     assert "data_julgamento_inicio" not in kwargs
+    assert "data_julgamento_fim" not in kwargs
 
 
-def test_apply_input_pipeline_date_conflict_precedes_deprecation_warning():
-    kwargs = {
-        "data_julgamento_de": "01/01/2024",
-        "data_inicio": "02/01/2024",
-    }
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        with pytest.raises(ValueError, match=r"data_julgamento_de.*data_inicio"):
-            apply_input_pipeline_search(
-                _SchemaComJulgamento,
-                "Test.cjsg()",
-                pesquisa="x",
-                paginas=1,
-                kwargs=kwargs,
-            )
-
-    assert not any(issubclass(warning.category, DeprecationWarning) for warning in caught)
+def _pipeline_com_ambas(**kwargs):
+    return apply_input_pipeline_search(
+        _SchemaComAmbas, _ROTULO, pesquisa="x", paginas=1, kwargs=kwargs, conferir_pesquisa=True,
+    )
 
 
-def test_apply_input_pipeline_search_conflict_precedes_date_reinjection():
-    # A data em ``kwargs`` colide com a nominal: se a reinjeção rodasse antes
-    # da normalização de ``pesquisa``, o erro seria o da colisão de datas.
-    kwargs = {"query": "alias", "data_julgamento_inicio": "02/01/2024"}
-
-    with pytest.raises(ValueError, match=r"'pesquisa'.*'query'"):
-        apply_input_pipeline_search(
-            _SchemaComJulgamento,
-            "Test.cjsg()",
-            pesquisa="canonical",
-            paginas=1,
-            kwargs=kwargs,
-            data_julgamento_inicio="01/01/2024",
-            consume_pesquisa_aliases=True,
-        )
+def test_apply_input_pipeline_aliases_removidos_levantam_typeerror():
+    """Os aliases de busca e de data saíram na 0.7.0: chegam ao schema e levantam ``TypeError``."""
+    assert_unknown_kwarg_raises(_pipeline_com_ambas, ALIASES_REMOVIDOS, rotulo=_ROTULO)
 
 
 def test_apply_input_pipeline_validates_julgamento_before_publicacao():
@@ -245,6 +192,37 @@ def test_raise_on_extra_kwargs_raises_typeerror_for_pure_extra_forbidden():
     assert_unknown_kwarg_raises(
         lambda **_: raise_on_extra_kwargs(erro.value, "Test"), "extra", rotulo="Test", exata=True
     )
+
+
+class _SchemaSoPublicacaoIso(SearchBase, DataPublicacaoMixin):
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+
+
+def test_pipeline_trata_o_par_de_publicacao_sem_o_de_julgamento_no_formato_do_backend():
+    """Sem o par de julgamento no schema, o de publicação ainda é convertido e completado."""
+    with pytest.warns(UserWarning, match=r"'data_publicacao_inicio' não foi informada -- assumindo '1990-01-01'"):
+        modelo = apply_input_pipeline_search(
+            _SchemaSoPublicacaoIso, "Test.cjsg()", pesquisa="x", paginas=1, kwargs={"data_publicacao_fim": "01/03/2024"}
+        )
+
+    assert (modelo.data_publicacao_inicio, modelo.data_publicacao_fim) == ("1990-01-01", "2024-03-01")
+
+
+def test_pipeline_usa_o_fim_nominal_quando_o_inicio_nominal_e_none():
+    with pytest.warns(UserWarning, match="'data_julgamento_inicio' não foi informada"):
+        modelo = apply_input_pipeline_search(
+            _SchemaComJulgamento, "Test.cjsg()", pesquisa="x", paginas=1, kwargs={},
+            data_julgamento_inicio=None, data_julgamento_fim="31/12/2024",
+        )
+
+    assert modelo.data_julgamento_fim == "31/12/2024"
+
+
+def test_pipeline_sugere_o_filtro_de_nome_parecido():
+    """O nome digitado errado vem com o campo do schema mais parecido."""
+    with pytest.raises(TypeError, match=r"'data_juglamento_inicio' \(você quis dizer 'data_julgamento_inicio'\?\)"):
+        _pipeline_com_ambas(data_juglamento_inicio="01/01/2024")
 
 
 # --- Cobertura adicional pos-review do PR #135 ---------------------------
@@ -571,53 +549,36 @@ def test_apply_input_pipeline_data_nominal_none_nao_re_injeta():
     assert inp.data_julgamento_fim is None
 
 
-# --- Cobertura de consume_pesquisa_aliases / nullable_pesquisa ---------------
+# --- Cobertura de conferir_pesquisa / nullable_pesquisa ---------------
 
 
-def test_apply_input_pipeline_consume_pesquisa_aliases_pop_query():
-    """Com ``consume_pesquisa_aliases=True`` o helper resolve ``query`` em kwargs."""
-    with pytest.warns(DeprecationWarning, match="'query' está deprecado"):
-        inp = apply_input_pipeline_search(
-            _SchemaSimples, "Test.cjsg()",
-            pesquisa=None, paginas=1,
-            kwargs={"query": "dano moral"},
-            consume_pesquisa_aliases=True,
+def test_apply_input_pipeline_conferir_pesquisa_sem_termo_levanta():
+    """Com ``conferir_pesquisa=True``, ``pesquisa=None`` levanta ``TypeError`` antes do schema."""
+    with pytest.raises(TypeError, match="pesquisa"):
+        apply_input_pipeline_search(
+            _SchemaSimples, "Test.cjsg()", pesquisa=None, paginas=1, kwargs={}, conferir_pesquisa=True,
         )
-    assert inp.pesquisa == "dano moral"
 
 
-def test_apply_input_pipeline_consume_pesquisa_aliases_passthrough():
-    """Sem alias e com ``pesquisa`` definido, consume_pesquisa_aliases é noop."""
+def test_apply_input_pipeline_conferir_pesquisa_passthrough():
+    """Com ``pesquisa`` definido, conferir_pesquisa é noop."""
     inp = apply_input_pipeline_search(
         _SchemaSimples, "Test.cjsg()",
         pesquisa="direito", paginas=1, kwargs={},
-        consume_pesquisa_aliases=True,
+        conferir_pesquisa=True,
     )
     assert inp.pesquisa == "direito"
 
 
 def test_apply_input_pipeline_nullable_pesquisa_aceita_string_vazia():
-    """Com ``nullable_pesquisa=True``, ``pesquisa=""`` sem alias é aceito (caso TJSP cjpg)."""
+    """Com ``nullable_pesquisa=True``, ``pesquisa=""`` é aceito (caso TJSP cjpg)."""
     inp = apply_input_pipeline_search(
         _SchemaSimples, "Test.cjsg()",
         pesquisa="", paginas=1, kwargs={},
-        consume_pesquisa_aliases=True,
+        conferir_pesquisa=True,
         nullable_pesquisa=True,
     )
     assert inp.pesquisa == ""
-
-
-def test_apply_input_pipeline_nullable_pesquisa_resolve_alias():
-    """Com ``nullable_pesquisa=True`` e alias presente, alias é consumido normalmente."""
-    with pytest.warns(DeprecationWarning):
-        inp = apply_input_pipeline_search(
-            _SchemaSimples, "Test.cjsg()",
-            pesquisa="", paginas=1,
-            kwargs={"termo": "habeas corpus"},
-            consume_pesquisa_aliases=True,
-            nullable_pesquisa=True,
-        )
-    assert inp.pesquisa == "habeas corpus"
 
 
 @pytest.mark.parametrize("campo", ["data_julgamento_inicio", "data_julgamento_fim"])

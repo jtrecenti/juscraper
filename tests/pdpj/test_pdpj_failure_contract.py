@@ -66,7 +66,6 @@ def _mock_sample(path: str, sample: str) -> None:
     _mock(path, body=load_sample("pdpj", sample))
 
 
-
 # ---------------------------------------------------------------------
 # perfis HTTP
 # ---------------------------------------------------------------------
@@ -147,15 +146,15 @@ def test_politica_sobrepoe_o_timeout_do_perfil_em_cada_endpoint(fetch):
 def test_fetch_documento_binario_url_usa_o_perfil_documento():
     chamadas = []
 
-    def request_fn(_method, _url, **kwargs):
-        chamadas.append(kwargs)
+    def request_fn(method, url, **kwargs):
+        chamadas.append((method, url, kwargs))
         resposta = requests.Response()
         resposta.status_code = 200
-        resposta.raw = io.BytesIO(b'"https://temporaria"')
+        resposta.raw = io.BytesIO(b' "https://temporaria"\n')
         return resposta
 
     assert fetch_documento_binario_url(request_fn, PROC, "doc-a") == "https://temporaria"
-    assert chamadas == [{"perfil": "documento"}]
+    assert chamadas == [("GET", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario-url", {"perfil": "documento"})]
 
 
 @responses.activate

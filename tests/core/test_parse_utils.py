@@ -11,8 +11,10 @@ from juscraper.core.parse_utils import (
     clean_html,
     coerce_date_columns,
     html_para_texto,
+    juntar_tabelas,
     normalizar_colunas_texto,
     normalizar_texto,
+    tabela,
 )
 
 
@@ -236,3 +238,19 @@ class TestCleanDocumentText:
     @pytest.mark.parametrize("vazio", [None, "", "   ", "\n\t ", "\xa0\r\n", "\x00"])
     def test_sem_texto_aproveitavel_devolve_none(self, vazio):
         assert clean_document_text(vazio) is None
+
+
+def test_tabela_sem_linha_traz_as_colunas_da_busca_vazia():
+    vazia = tabela([], ("processo", "ementa"))
+
+    assert vazia.empty
+    assert list(vazia.columns) == ["processo", "ementa"]
+
+
+def test_juntar_tabelas_renumera_o_indice():
+    juntas = juntar_tabelas(
+        [pd.DataFrame({"processo": ["a", "b"]}), pd.DataFrame({"processo": ["c"]})], pd.DataFrame()
+    )
+
+    assert juntas.index.tolist() == [0, 1, 2]
+    assert juntas["processo"].tolist() == ["a", "b", "c"]

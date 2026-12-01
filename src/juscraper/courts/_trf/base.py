@@ -41,7 +41,6 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
-from ...utils.deprecacao import posicionais_deprecados
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
     BROWSER_HEADERS,
@@ -434,7 +433,6 @@ class TRFConsultaScraper(HTTPScraper):
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
         return _detalhe_em_dataframe(rows)
 
-    @posicionais_deprecados
     def cpopg(
         self,
         id_cnj: str | list[str],

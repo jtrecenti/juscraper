@@ -4,6 +4,7 @@ Run from repo root::
 
     pip install txtcaptcha    # required for live captcha decoding
     python -m tests.fixtures.capture.tjmg
+    python -m tests.fixtures.capture.tjmg teto   # only the two cap samples
 
 Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 
@@ -28,6 +29,10 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
   (``listaClasse=600``) that ``cjsg_download`` follows from that page.
 - ``categorizada_acordaos_page_NN.html`` — the other rulings
   (``excluirRepetitivos=true``), pages 1 and 2.
+- ``teto_listada.html`` and ``teto_recusada.html`` — the two sides of the
+  cap of the common search (``MAX_RESULTS`` in ``tjmg/download.py``): "dano
+  moral" from 04/02 to 27/02/2025 is listed (4,927 hits on 30/11/2026), and
+  from 03/02 to 27/02/2025 it is refused with "muitos resultados (5.090)".
 
 The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
@@ -40,6 +45,7 @@ need it unless they use TJMG.
 from __future__ import annotations
 
 import logging
+import sys
 
 import juscraper as jus
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
@@ -105,6 +111,16 @@ def main() -> None:
 
     scraper.session.hooks["response"].append(hook)
 
+    if sys.argv[1:] == ["teto"]:
+        # Only the two search pages: the session samples (form, captcha, DWR) stay as they are.
+        seen_files.update({"form_acordao.html", "captcha.png", "dwr_validate.txt"})
+    else:
+        _capture_searches(scraper, state, counters)
+    _capture_teto(scraper, state)
+
+
+def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
+    """The typical, single-page, empty, database-error, too-many and categorized searches."""
     # Typical: 2-page pagination, with date filter to avoid the
     # "muitos resultados" cap (see ``muitos_resultados`` below).
     state["scenario"] = "typical"
@@ -172,6 +188,24 @@ def main() -> None:
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/12/2025",
     )
+
+
+def _capture_teto(scraper, state: dict) -> None:
+    """Page 1 of a search just below the cap of the common search, and of one just above it."""
+    state["scenario"] = "teto_listada"
+    raw = scraper.cjsg_download(
+        "dano moral", paginas=1, data_julgamento_inicio="04/02/2025", data_julgamento_fim="27/02/2025"
+    )
+    logger.info("[tjmg/teto_listada] pages: %s", len(raw))
+    state["scenario"] = "teto_recusada"
+    try:
+        scraper.cjsg_download(
+            "dano moral", paginas=1, data_julgamento_inicio="03/02/2025", data_julgamento_fim="27/02/2025"
+        )
+    except ValueError as exc:
+        logger.info("[tjmg/teto_recusada] %s", exc)
+    else:
+        raise SystemExit("[tjmg/teto_recusada] the portal listed the hits; the cap moved")
 
 
 if __name__ == "__main__":

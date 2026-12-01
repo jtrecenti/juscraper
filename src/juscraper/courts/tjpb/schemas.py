@@ -18,13 +18,9 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin):
     sobre ``data_julgamento`` (refs #195: o backend filtra por
     disponibilizacao, nao por ``dt_ementa``).
 
-    Endpoint PJe-jurisprudencia (Laravel + Elasticsearch). ``pesquisa``
-    aceita os aliases deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Datas de julgamento aceitam os aliases
-    ``data_inicio``/``data_fim`` via
-    :func:`juscraper.utils.params.normalize_datas` (``data_publicacao_*``
-    nao e suportado pelo backend e fica fora do schema). Filtro de data
+    Endpoint PJe-jurisprudencia (Laravel + Elasticsearch).
+    ``data_publicacao_*`` nao e suportado pelo backend e fica fora do
+    schema. Filtro de data
     de julgamento herdado de :class:`DataJulgamentoMixin`. As datas ficam em
     ``YYYY-MM-DD``; ``build_cjsg_payload`` as envia em ``DD/MM/YYYY``, o
     formato que o backend aceita. ``auto_chunk`` (de :class:`AutoChunkMixin`)

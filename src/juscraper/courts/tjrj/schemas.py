@@ -16,9 +16,7 @@ Origem = Literal["1", "2", "3", "4", "5"]
 class InputCJSGTJRJ(SearchBase):
     """Accepted input for TJRJ ``cjsg`` / ``cjsg_download``.
 
-    Endpoint ASPX (ejuris). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. O TJRJ so expoe filtro por ano
+    Endpoint ASPX (ejuris). O TJRJ so expoe filtro por ano
     (``ano_inicio``/``ano_fim``); ``data_julgamento_*`` e
     ``data_publicacao_*`` nao sao aceitos — o backend ASPX nao expoe esses
     filtros, e este schema rejeita via ``extra="forbid"``.
