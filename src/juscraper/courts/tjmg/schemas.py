@@ -11,6 +11,7 @@ import datetime
 from typing import Literal
 
 from ...schemas import (
+    AutoChunkMixin,
     CnjInputBase,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -21,12 +22,14 @@ from ...schemas import (
 )
 
 
-class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin):
     """Accepted input for TJMG ``cjsg`` / ``cjsg_download``.
 
     Endpoint HTML com captcha numerico de 5 digitos decodificado via
     ``txtcaptcha``. Kwargs desconhecidos sao rejeitados por
     ``extra="forbid"`` herdado de :class:`SearchBase`. Filtros de data herdados dos mixins.
+    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento a busca que o
+    portal recusa por passar de 5.000 resultados ("muitos resultados").
     """
 
     pesquisar_por: Literal["ementa", "acordao"] = "ementa"

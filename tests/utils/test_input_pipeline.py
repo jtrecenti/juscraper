@@ -194,6 +194,37 @@ def test_raise_on_extra_kwargs_raises_typeerror_for_pure_extra_forbidden():
     )
 
 
+class _SchemaSoPublicacaoIso(SearchBase, DataPublicacaoMixin):
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+
+
+def test_pipeline_trata_o_par_de_publicacao_sem_o_de_julgamento_no_formato_do_backend():
+    """Sem o par de julgamento no schema, o de publicação ainda é convertido e completado."""
+    with pytest.warns(UserWarning, match=r"'data_publicacao_inicio' não foi informada -- assumindo '1990-01-01'"):
+        modelo = apply_input_pipeline_search(
+            _SchemaSoPublicacaoIso, "Test.cjsg()", pesquisa="x", paginas=1, kwargs={"data_publicacao_fim": "01/03/2024"}
+        )
+
+    assert (modelo.data_publicacao_inicio, modelo.data_publicacao_fim) == ("1990-01-01", "2024-03-01")
+
+
+def test_pipeline_usa_o_fim_nominal_quando_o_inicio_nominal_e_none():
+    with pytest.warns(UserWarning, match="'data_julgamento_inicio' não foi informada"):
+        modelo = apply_input_pipeline_search(
+            _SchemaComJulgamento, "Test.cjsg()", pesquisa="x", paginas=1, kwargs={},
+            data_julgamento_inicio=None, data_julgamento_fim="31/12/2024",
+        )
+
+    assert modelo.data_julgamento_fim == "31/12/2024"
+
+
+def test_pipeline_sugere_o_filtro_de_nome_parecido():
+    """O nome digitado errado vem com o campo do schema mais parecido."""
+    with pytest.raises(TypeError, match=r"'data_juglamento_inicio' \(você quis dizer 'data_julgamento_inicio'\?\)"):
+        _pipeline_com_ambas(data_juglamento_inicio="01/01/2024")
+
+
 # --- Cobertura adicional pos-review do PR #135 ---------------------------
 
 

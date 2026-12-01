@@ -56,7 +56,7 @@ def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
     pedidos: list[int] = []
     erro = PaginaInesperadaError("show.do devolveu a página de erro", tribunal="TJSP", etapa="show.do")
 
-    with pytest.warns(UserWarning, match=r"1 download\(s\) falharam.*2: resposta_inesperada"):
+    with pytest.warns(UserWarning, match=r"Raspador\.baixar: 1 download\(s\) falharam.*2: resposta_inesperada"):
         df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: erro}, pedidos), LOTE, "Raspador.baixar")
 
     assert df["caminho"].isna().tolist() == [False, True, False]
@@ -84,6 +84,14 @@ def test_gravar_arquivo_levanta_erro_de_gravacao_com_o_errno_original(tmp_path):
     assert str(info.value) == str(info.value.__cause__)
     assert info.value.errno == info.value.__cause__.errno
     assert not (tmp_path / "a.tmp").exists()
+
+
+def test_gravar_arquivo_cria_as_pastas_que_faltam(tmp_path):
+    destino = tmp_path / "processo" / "pecas" / "a.pdf"
+
+    assert gravar_arquivo(b"%PDF", destino) == destino
+    assert destino.read_bytes() == b"%PDF"
+    assert not destino.with_suffix(".tmp").exists()
 
 
 def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recwarn):

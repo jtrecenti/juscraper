@@ -219,6 +219,20 @@ def test_converter_intervalo_usuario_converte_e_nao_completa():
     assert datas == {"data_juntada_inicio": "2024-03-01", "outro": "x"}
 
 
+def test_converter_intervalo_usuario_so_com_o_fim_converte_e_devolve_os_limites():
+    datas = {"data_juntada_fim": "2024-03-01"}
+
+    assert converter_intervalo_usuario(datas, "data_juntada", "%d/%m/%Y") == (None, date(2024, 3, 1))
+    assert datas == {"data_juntada_fim": "01/03/2024"}
+
+
+def test_converter_intervalo_usuario_nomeia_o_par_na_ordem_invertida():
+    datas = {"data_juntada_inicio": "02/03/2024", "data_juntada_fim": "01/03/2024"}
+
+    with pytest.raises(ValueError, match=r"^'data_juntada_inicio' \(02/03/2024\) é posterior a 'data_juntada_fim'"):
+        converter_intervalo_usuario(datas, "data_juntada", "%d/%m/%Y")
+
+
 @pytest.mark.parametrize(
     ("datas", "erro"),
     [
