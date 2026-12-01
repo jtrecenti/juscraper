@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
-from ...utils.params import exigir_algum_criterio
+from ...utils.params import exigir_algum_criterio, informado
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPEScraper``.
 TipoDecisao = Literal["acordaos", "monocraticas", "todos"]
@@ -35,6 +35,13 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
     assunto: str | None = None
     meio_tramitacao: str | None = None
     tipo_decisao: TipoDecisao = "acordaos"
+
+    @field_validator("meio_tramitacao", mode="before")
+    @classmethod
+    def _meio_em_branco_e_sem_meio(cls, valor: object) -> object:
+        # Em branco iria ao portal como a opção "Ambos", que perde processos;
+        # sem meio, o raspador busca os físicos e depois os eletrônicos.
+        return valor if not isinstance(valor, str) or informado(valor) else None
 
     @model_validator(mode="after")
     def _exige_criterio(self) -> InputCJSGTJPE:
