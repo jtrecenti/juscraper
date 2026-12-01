@@ -204,7 +204,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.stf.client.STFScraper.contar_decisoes">contar_decisoes</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.stf.client.STFScraper.contar_decisoes(pesquisa<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.</p>
-<p>Uma requisição com <code>size=0</code>. Aceita os mesmos filtros e aliases deprecados de <a href="../reference/courts.stf.client.STFScraper.html#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code>listar_decisoes</code></a>, exceto <code>tamanho_pagina</code>, <code>checkpoint_dir</code> e <code>resume</code>.</p>
+<p>Uma requisição com <code>size=0</code>. Aceita os mesmos filtros de <a href="../reference/courts.stf.client.STFScraper.html#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code>listar_decisoes</code></a>, exceto <code>tamanho_pagina</code>, <code>checkpoint_dir</code> e <code>resume</code>.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -232,16 +232,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-<li><code>inteiro_teor</code> -&gt; <code>buscar_em</code>, como em <a href="../reference/courts.stf.client.STFScraper.html#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code>listar_decisoes</code></a></li>
-</ul>
-</section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
 <table class="caption-top table">
@@ -265,20 +255,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando <code>inteiro_teor</code> e <code>buscar_em</code> são passados juntos, ou quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
-</tr>
-<tr class="even">
-<td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>Quando a resposta da busca não é objeto JSON com <code>result</code> (página de manutenção ou do proxy, corpo de erro). Subclasse de <code>ValueError</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>RuntimeError</code></td>
 <td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ImportError</code></td>
 <td>Quando o WAF desafia e o Playwright não está instalado.</td>
@@ -354,16 +339,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados-1" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados-1">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-<li><code>inteiro_teor</code> -&gt; <code>buscar_em</code>: <code>inteiro_teor=True</code> vira <code>buscar_em="inteiro_teor"</code> e <code>inteiro_teor=False</code>, <code>buscar_em="ementa"</code></li>
-</ul>
-</section>
 <section id="raises-1" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
 <table class="caption-top table">
@@ -388,7 +363,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td><code>inteiro_teor</code> e <code>buscar_em</code> juntos, página além do teto, dia saturado, contagem inexata ou alterada, IDs inválidos ou checkpoint incompatível/corrompido.</td>
+<td>Página além do teto, dia saturado, contagem inexata ou alterada, IDs inválidos ou checkpoint incompatível/corrompido.</td>
 </tr>
 <tr class="even">
 <td></td>

@@ -674,7 +674,7 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
 <section id="using-filters" class="level2">
 <h2 class="anchored" data-anchor-id="using-filters">Using filters</h2>
 <p>Available filters: <code>tipo</code> (list), <code>numero_processo</code>, <code>relator</code>, <code>orgao_julgador</code>, <code>orgao_julgador_colegiado</code>, <code>classe</code>, <code>instancia</code>, <code>termo_exato</code> (bool), and the date range <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code>.</p>
-<p>The old names <code>nr_processo</code>, <code>magistrado</code>, <code>classe_judicial</code> and <code>data_inicio</code> / <code>data_fim</code> are still accepted as deprecated aliases and emit a <code>DeprecationWarning</code>.</p>
+<p>The old names <code>nr_processo</code>, <code>magistrado</code>, <code>classe_judicial</code> and <code>data_inicio</code> / <code>data_fim</code> were removed in 0.7.0 and raise <code>TypeError</code>.</p>
 <div id="cell-10" class="cell" data-execution_count="5">
 <div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>df_filtered <span class="op">=</span> tjro.cjsg(</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">'direito'</span>,</span>

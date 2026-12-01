@@ -253,13 +253,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>numero_processo</td>
 <td><code>str</code> | None</td>
-<td>Número CNJ do processo. Aceita o alias deprecado <code>nr_processo</code>.</td>
+<td>Número CNJ do processo.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>id_classe</td>
 <td><code>str</code> | None</td>
-<td>ID da classe judicial. Aceita o alias deprecado <code>id_classe_judicial</code> (refs #129).</td>
+<td>ID da classe judicial.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -301,16 +301,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>nr_processo</code> -&gt; <code>numero_processo</code></li>
-<li><code>id_classe_judicial</code> -&gt; <code>id_classe</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
-</section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
 <table class="caption-top table">
@@ -334,15 +324,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando um canônico e seu alias deprecado são passados simultaneamente.</td>
-</tr>
-<tr class="even">
-<td></td>
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando uma página falha depois de outra pedida já baixada, ou uma requisição falha depois de a busca ter sido dividida por data; <code>resultado</code> traz o que foi baixado, com o mesmo pós-filtro de <code>data_julgamento</code>, e a mensagem diz as páginas ou o intervalo que falta.</td>
@@ -397,7 +382,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as respostas JSON brutas da busca de jurisprudência do TJPB.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">

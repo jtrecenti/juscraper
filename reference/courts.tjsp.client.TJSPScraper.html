@@ -838,17 +838,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>classes</code> -&gt; <code>classe</code></li>
-<li><code>assuntos</code> -&gt; <code>assunto</code></li>
-<li><code>varas</code> -&gt; <code>vara</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
-</section>
 <section id="raises-3" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
 <table class="caption-top table">
@@ -876,11 +865,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>No TJSP, quando <code>pesquisa</code> excede 120 chars.</td>
 </tr>
 <tr class="even">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando <code>classe</code> e <code>classes</code> (ou par equivalente) são passados simultaneamente.</td>
-</tr>
-<tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando parte das páginas baixadas não pode ser lida; <code>.resultado</code> traz o DataFrame das páginas lidas. Ver <code>cjpg_parse_manager</code>.</td>
@@ -936,7 +920,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJPG (sem parsear).</p>
-<p>Delega a normalização de <code>pesquisa</code> ao pipeline (via <code>consume_pesquisa_aliases=True</code> + <code>nullable_pesquisa=True</code> — CJPG admite busca aberta com <code>pesquisa=""</code>). Roda o hook <code>_validate_pesquisa</code> sobre o valor já resolvido (após consumir <code>query</code>/<code>termo</code>), para que o <code>QueryTooLongError</code> do TJSP propague mesmo quando o alias trouxe a string longa. Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa.</p>
+<p>Delega a normalização de <code>pesquisa</code> ao pipeline (via <code>conferir_pesquisa=True</code> + <code>nullable_pesquisa=True</code> — CJPG admite busca aberta com <code>pesquisa=""</code>). Roda o hook <code>_validate_pesquisa</code> sobre o valor validado, para que o <code>QueryTooLongError</code> do TJSP propague. Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa.</p>
 <section id="parameters-7" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-7">Parameters</h4>
 <table class="caption-top table">
@@ -1000,12 +984,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>QueryTooLongError</code></td>
-<td>No TJSP, quando <code>pesquisa</code> (ou alias resolvido) excede 120 chars.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando o usuário passa um alias deprecado e o nome canônico simultaneamente (ex.: <code>classe</code> e <code>classes</code>; refs #232).</td>
+<td>No TJSP, quando <code>pesquisa</code> excede 120 chars.</td>
 </tr>
 </tbody>
 </table>
@@ -1115,14 +1094,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados-1" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados-1">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
-</section>
 <section id="raises-5" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
 <table class="caption-top table">
@@ -1195,7 +1166,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).</p>
-<p>Roda <code>validate_pesquisa_length</code> antes do pydantic para que <code>QueryTooLongError</code> propague limpo (em vez de virar <code>ValidationError</code>). Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Roda <code>validate_pesquisa_length</code> antes do pydantic para que <code>QueryTooLongError</code> propague limpo (em vez de virar <code>ValidationError</code>). Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="parameters-10" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-10">Parameters</h4>
 <table class="caption-top table">

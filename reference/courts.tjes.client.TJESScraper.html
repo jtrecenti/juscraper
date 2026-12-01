@@ -249,7 +249,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca. <code>query</code> e <code>termo</code> são aceitos como aliases deprecados.</td>
+<td>Termo de busca.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -261,7 +261,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>tamanho_pagina</td>
 <td><code>int</code></td>
-<td>Resultados por página (default 20). Aceita <code>per_page</code> como alias deprecado.</td>
+<td>Resultados por página (default 20).</td>
 <td><code>DEFAULT_PER_PAGE</code></td>
 </tr>
 <tr class="even">
@@ -272,17 +272,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>magistrado</code> -&gt; <code>relator</code></li>
-<li><code>classe_judicial</code> -&gt; <code>classe</code></li>
-<li><code>per_page</code> -&gt; <code>tamanho_pagina</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -304,11 +293,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td></td>
 <td><code>ValidationError</code></td>
 <td>Para os demais erros de validação do schema.</td>
-</tr>
-<tr class="odd">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
 </tr>
 </tbody>
 </table>
@@ -348,7 +332,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core <code>pje1g</code>).</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -450,7 +434,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca. <code>query</code> e <code>termo</code> são aceitos como aliases deprecados.</td>
+<td>Termo de busca.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -474,7 +458,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>relator</td>
 <td><code>str</code> | None</td>
-<td>Nome do magistrado (exato, em maiúsculas). Aceita o alias deprecado <code>magistrado</code>.</td>
+<td>Nome do magistrado (exato, em maiúsculas).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -486,7 +470,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>classe</td>
 <td><code>str</code> | None</td>
-<td>Classe judicial. Aceita o alias deprecado <code>classe_judicial</code>.</td>
+<td>Classe judicial.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -510,7 +494,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>tamanho_pagina</td>
 <td><code>int</code></td>
-<td>Resultados por página (default 20 — particularidade do backend Elasticsearch do TJES; demais tribunais usam 10). Aceita <code>per_page</code> como alias deprecado.</td>
+<td>Resultados por página (default 20 — particularidade do backend Elasticsearch do TJES; demais tribunais usam 10).</td>
 <td><code>DEFAULT_PER_PAGE</code></td>
 </tr>
 <tr class="even">
@@ -528,22 +512,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Aliases deprecados (ver abaixo).</td>
+<td>Nenhum nome extra é aceito; qualquer outro levanta <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados-1" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados-1">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>magistrado</code> -&gt; <code>relator</code></li>
-<li><code>classe_judicial</code> -&gt; <code>classe</code></li>
-<li><code>per_page</code> -&gt; <code>tamanho_pagina</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
 </section>
 <section id="raises-1" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
@@ -567,11 +540,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Para os demais erros de validação do schema.</td>
 </tr>
 <tr class="odd">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
-</tr>
-<tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
 <td>Quando <code>core</code> não é um dos cores de segundo grau (para <code>pje1g</code>, usar <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg"><code>cjpg</code></a>).</td>
@@ -626,7 +594,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-4" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-4">Returns</h4>
 <table class="caption-top table">

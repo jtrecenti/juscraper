@@ -529,7 +529,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>id_processo</code> (str, opcional): Número CNJ formatado para filtrar uma instância específica (ex: <code>"1000149-71.2024.8.26.0346"</code>)</li>
 <li><code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str, opcional): Intervalo de julgamento no formato <code>DD/MM/AAAA</code></li>
 </ul>
-<p>Filtros desconhecidos levantam <code>TypeError</code>. Aliases deprecados (<code>query</code>/<code>termo</code> para <code>pesquisa</code>, <code>data_inicio</code>/<code>data_fim</code> para as datas, <code>classes</code>/<code>assuntos</code>/<code>varas</code> para <code>classe</code>/<code>assunto</code>/<code>vara</code>) ainda funcionam mas emitem <code>DeprecationWarning</code>.</p>
+<p>Filtros desconhecidos levantam <code>TypeError</code>, inclusive os nomes antigos removidos na 0.7.0 (<code>query</code>/<code>termo</code>, <code>data_inicio</code>/<code>data_fim</code>, <code>classes</code>/<code>assuntos</code>/<code>varas</code>): use <code>pesquisa</code>, <code>data_julgamento_inicio</code>/<code>_fim</code> e <code>classe</code>/<code>assunto</code>/<code>vara</code>.</p>
 </section>
 <section id="retorno" class="level3">
 <h3 class="anchored" data-anchor-id="retorno">Retorno</h3>
@@ -560,7 +560,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>baixar_sg</code> (bool, opcional): Se <code>True</code> (padrão), busca em segundo grau. Se <code>False</code>, busca em colégio recursal</li>
 <li><code>tipo_decisao</code> (str, opcional): Tipo de decisão - <code>'acordao'</code> (padrão) ou <code>'monocratica'</code></li>
 </ul>
-<p>Filtros desconhecidos levantam <code>TypeError</code>. Aliases deprecados (<code>query</code>/<code>termo</code> para <code>pesquisa</code>, <code>data_inicio</code>/<code>data_fim</code> para <code>data_julgamento_inicio</code>/<code>_fim</code>) ainda funcionam mas emitem <code>DeprecationWarning</code>.</p>
+<p>Filtros desconhecidos levantam <code>TypeError</code>, inclusive os nomes antigos removidos na 0.7.0 (<code>query</code>/<code>termo</code>, <code>data_inicio</code>/<code>data_fim</code>): use <code>pesquisa</code> e <code>data_julgamento_inicio</code>/<code>_fim</code>.</p>
 </section>
 <section id="retorno-1" class="level3">
 <h3 class="anchored" data-anchor-id="retorno-1">Retorno</h3>

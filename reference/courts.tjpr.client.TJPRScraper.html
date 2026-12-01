@@ -224,6 +224,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.</p>
 <p>O portal mistura à tabela até 10 precedentes da Corte Interamericana de Direitos Humanos (Corte IDH) por página. Por padrão eles ficam de fora: uma página rende menos de 50 linhas e o total fica abaixo da contagem “registro(s) encontrado(s)” do portal, que soma as duas fontes.</p>
+<p><code>ementa</code> sai <code>None</code> em dois casos, ambos do portal: a decisão monocrática, que ele publica sem ementa, e a decisão cuja ementa ele ainda não liberou ao público, que mostra “Conteúdo pendente de análise e liberação para consulta pública.” no lugar do texto. Este segundo caso é comum nas decisões recentes (em 30/11/2026, 79 das 100 primeiras linhas de <code>cjsg('"apostas online"')</code>) e gera um <code>UserWarning</code> com a contagem.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -281,20 +282,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Só os aliases deprecados abaixo; os filtros aceitos são os parâmetros explícitos, campos de <code>InputCJSGTJPR</code>.</td>
+<td>Não há outros filtros: os aceitos são os parâmetros explícitos, campos de <code>InputCJSGTJPR</code>, e um nome desconhecido levanta <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-</ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -378,7 +370,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas brutas da busca de jurisprudência do TJPR.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">

@@ -313,19 +313,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Aliases deprecados (ver abaixo).</td>
+<td>Nenhum outro parâmetro é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -345,25 +337,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
-</tr>
-<tr class="odd">
-<td></td>
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
 <td>Quando o AWS WAF do portal desafia ou pede CAPTCHA antes de qualquer página.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando uma página falha depois de outra já baixada; <code>.resultado</code> traz as anteriores.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>Quando a resposta não é a lista de resultados, ou uma página dentro do total vem sem documentos ou repete outra; com outra página já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
@@ -416,7 +403,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas da busca de jurisprudência de primeiro grau do TJTO.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. É o download de segundo grau com <code>instancia='1'</code>.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. É o download de segundo grau com <code>instancia='1'</code>.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -566,14 +553,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados-1" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados-1">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
-</section>
 <section id="raises-1" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
 <table class="caption-top table">
@@ -592,25 +571,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando um canônico e seu alias deprecado são passados simultaneamente.</td>
-</tr>
-<tr class="odd">
-<td></td>
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
 <td>Quando o AWS WAF do portal desafia ou pede CAPTCHA, o que acontece depois de algumas buscas seguidas do mesmo IP, antes de qualquer página pedida.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Uma página falhou (o bloqueio do WAF, por exemplo) com outra já baixada antes dela. A busca para nessa página; <code>.resultado</code> traz as anteriores, e a mensagem lista as que faltam.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>A resposta não é a lista de resultados, ou uma página dentro do total vem sem documentos ou repete outra. Com outra página já baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>
@@ -664,7 +638,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas da busca de jurisprudência de segundo grau do TJTO.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjto.client.TJTOScraper.html#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-4" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-4">Returns</h4>
 <table class="caption-top table">

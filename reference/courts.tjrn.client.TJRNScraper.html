@@ -260,13 +260,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>numero_processo</td>
 <td><code>str</code> | None</td>
-<td>Número CNJ do processo. Aceita o alias deprecado <code>nr_processo</code>.</td>
+<td>Número CNJ do processo.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>id_classe</td>
 <td><code>str</code> | None</td>
-<td>ID da classe judicial. Aceita o alias deprecado <code>id_classe_judicial</code> (refs #129).</td>
+<td>ID da classe judicial.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -326,16 +326,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>nr_processo</code> -&gt; <code>numero_processo</code></li>
-<li><code>id_classe_judicial</code> -&gt; <code>id_classe</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-</ul>
-</section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
 <table class="caption-top table">
@@ -358,11 +348,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Quando um kwarg desconhecido é passado.</td>
 </tr>
 <tr class="odd">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando um canônico e seu alias deprecado são passados simultaneamente.</td>
-</tr>
-<tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido.</td>
@@ -418,7 +403,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as respostas JSON brutas da CJSG do TJRN.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjrn.client.TJRNScraper.html#juscraper.courts.tjrn.client.TJRNScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjrn.client.TJRNScraper.html#juscraper.courts.tjrn.client.TJRNScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">

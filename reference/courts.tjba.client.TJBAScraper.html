@@ -232,6 +232,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Pesquisa jurisprudência do TJBA (download + parse).</p>
 <p>Devolve um DataFrame pronto para análise.</p>
+<p>A coluna <code>ementa</code> traz o campo que a API chama de ementa, sem alteração, e ele costuma ser a decisão inteira: em 30/11/2026, nos 12 acórdãos de <code>cjsg('"apostas online"')</code>, a mediana foi de cerca de 8.300 caracteres, começando pelo cabeçalho do tribunal e pelas partes, e metade trazia o relatório. Trate a coluna como o texto da decisão e procure a ementa dentro dele se a análise precisar só dela.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -247,7 +248,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca. <code>query</code> e <code>termo</code> são aceitos como aliases deprecados.</td>
+<td>Termo de busca.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -277,7 +278,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>classe</td>
 <td><code>list</code> | None</td>
-<td>Lista de IDs de classe. <code>classes</code> (plural) é aceito como alias deprecado (emite <code>DeprecationWarning</code>). Refs #232.</td>
+<td>Lista de IDs de classe.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -325,7 +326,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>tamanho_pagina</td>
 <td><code>int</code></td>
-<td>Resultados por página (default 10). Aceita <code>items_per_page</code> como alias deprecado (emite <code>DeprecationWarning</code>).</td>
+<td>Resultados por página (default 10).</td>
 <td><code>10</code></td>
 </tr>
 <tr class="odd">
@@ -337,20 +338,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Aliases deprecados (ver abaixo).</td>
+<td>Nenhum nome extra é aceito; qualquer outro levanta <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>items_per_page</code> -&gt; <code>tamanho_pagina</code></li>
-<li><code>classes</code> -&gt; <code>classe</code> (refs #232)</li>
-<li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-</ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -381,14 +373,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos, inclusive <code>classe</code> e <code>classes</code>.</td>
-</tr>
-<tr class="odd">
-<td></td>
-<td><code>ValueError</code></td>
 <td>Quando uma página pedida passa do teto de 10.000 resultados do portal, ou quando a API GraphQL responde com erros.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando uma requisição falha depois da divisão por data de <code>auto_chunk</code>; <code>.resultado</code> traz o que foi baixado.</td>
@@ -445,7 +432,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjba.client.TJBAScraper.html#juscraper.courts.tjba.client.TJBAScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjba.client.TJBAScraper.html#juscraper.courts.tjba.client.TJBAScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">

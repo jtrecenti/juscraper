@@ -275,15 +275,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-</ul>
-</section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
 <table class="caption-top table">
@@ -364,7 +355,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -565,11 +556,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse">cpopg_parse</h3>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cpopg_parse(</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    brutos<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    id_cnj_list<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf3.client.TRF3Scraper.cpopg_parse(brutos, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Transforma a saída de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</p>
 <p>Sem a coluna <code>motivo_falha</code>: um <code>None</code> vindo de <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou consulta que falhou, e só <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code>cpopg</code></a> sabe qual. O bruto que o parser recusa vira linha só com <code>id_cnj</code> e entra num <code>UserWarning</code>.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
@@ -586,30 +573,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>brutos</td>
-<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | None</td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None]</td>
 <td>Lista devolvida por <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download"><code>cpopg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ. Entradas <code>None</code> viram linha só com <code>id_cnj</code>.</td>
-<td><code>None</code></td>
+<td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>id_cnj_list</td>
-<td><code>list</code>[<code>str</code>] | None</td>
+<td><code>list</code>[<code>str</code>]</td>
 <td>CNJs na mesma ordem de <code>brutos</code>.</td>
-<td><code>None</code></td>
-</tr>
-<tr class="odd">
-<td>**kwargs</td>
-<td><code>Any</code></td>
-<td>Só o alias deprecado <code>htmls</code>, descrito abaixo. Qualquer outro nome levanta <code>TypeError</code>.</td>
-<td><code>{}</code></td>
+<td><em>required</em></td>
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados-1" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados-1">Aliases deprecados</h4>
-<ul>
-<li><code>htmls</code> -&gt; <code>brutos</code> (DeprecationWarning). O nome vem da época em que o <code>cpopg_download</code> devolvia HTML; o conteúdo agora precisa ser o dicionário da API.</li>
-</ul>
 </section>
 <section id="raises-2" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
@@ -625,12 +600,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td><code>brutos</code> ou <code>id_cnj_list</code> ausentes, kwarg desconhecido, ou item de <code>brutos</code> que não é dicionário nem <code>None</code> (o HTML do portal antigo, por exemplo).</td>
+<td>Item de <code>brutos</code> que não é dicionário nem <code>None</code> (o HTML do portal antigo, por exemplo).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
-<td><code>brutos</code> e <code>id_cnj_list</code> de tamanhos diferentes, ou <code>brutos</code> e <code>htmls</code> passados juntos.</td>
+<td><code>brutos</code> e <code>id_cnj_list</code> de tamanhos diferentes.</td>
 </tr>
 </tbody>
 </table>

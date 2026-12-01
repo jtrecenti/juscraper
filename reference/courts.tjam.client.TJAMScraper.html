@@ -224,6 +224,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tjam.client.TJAMScraper.cjsg(pesquisa, paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Pesquisa jurisprudência de segundo grau do tribunal (CJSG).</p>
 <p>Delega para <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg_download"><code>cjsg_download</code></a> + <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg_parse"><code>cjsg_parse</code></a> e remove o diretório temporário antes de retornar.</p>
+<p>O filtro <code>data_julgamento_*</code> é aplicado pelo portal. No TJSP, parte dos acórdãos de 2019 e 2021 casa com ele no dia seguinte ao da <code>data_julgamento</code> mostrada (em 30/11/2026, a janela de 01/06/2021 trouxe 8 de 41 acórdãos com data 31/05/2021, que não saíram na janela de 31/05/2021). A janela pode trazer linhas da véspera do início e deixar de fora as do último dia; para recortar pela data mostrada, peça um dia a mais no fim e filtre <code>data_julgamento</code> localmente. Outros comportamentos do portal estão em “Portal behaviors that look like bugs”, na página API Conventions da documentação.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -239,7 +240,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code></td>
-<td>Termo livre buscado no acórdão/ementa.</td>
+<td>Termo da pesquisa livre do portal, procurado no texto da decisão, e não só na ementa; para exigir o termo na ementa, use <code>ementa</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -256,15 +257,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-</ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -333,7 +325,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJSG (sem parsear).</p>
-<p>Faz o GET inicial, extrai o número de páginas, paga o resto e salva todos os HTMLs em disco. Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Faz o GET inicial, extrai o número de páginas, paga o resto e salva todos os HTMLs em disco. Aceita os mesmos parâmetros de <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -367,7 +359,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Mesmos filtros aceitos por <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a> (validados por <code>INPUT_CJSG</code>). Veja a docstring de <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a> para a lista detalhada e os aliases deprecados.</td>
+<td>Mesmos filtros aceitos por <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a> (validados por <code>INPUT_CJSG</code>). Veja a docstring de <a href="../reference/courts.tjam.client.TJAMScraper.html#juscraper.courts.tjam.client.TJAMScraper.cjsg"><code>cjsg</code></a> para a lista detalhada.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>

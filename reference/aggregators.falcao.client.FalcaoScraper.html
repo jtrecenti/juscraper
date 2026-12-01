@@ -257,12 +257,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-</ul>
-</section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
 <table class="caption-top table">
@@ -369,7 +363,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas cruas (JSON) da busca para um diretório.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>; veja lá a lista completa. Cada chamada cria um subdiretório próprio <code>falcao_{colecao}_&lt;sufixo aleatorio&gt;</code>, então buscas diferentes no mesmo <code>diretorio</code> nunca se misturam. Cada página vira um arquivo <code>{colecao}_{pagina:04d}.json</code>; na busca dividida por data (<code>auto_chunk</code>), as páginas de todas as janelas são numeradas em sequência, com mais dígitos se passarem de 9999.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>; veja lá a lista completa. Cada chamada cria um subdiretório próprio <code>falcao_{colecao}_&lt;sufixo aleatorio&gt;</code>, então buscas diferentes no mesmo <code>diretorio</code> nunca se misturam. Cada página vira um arquivo <code>{colecao}_{pagina:04d}.json</code>; na busca dividida por data (<code>auto_chunk</code>), as páginas de todas as janelas são numeradas em sequência, com mais dígitos se passarem de 9999.</p>
 <p>Com <code>checkpoint_dir</code>, os arquivos vão direto para esse diretório, junto de um <code>manifest.json</code>, e <code>resume=True</code> continua a coleta interrompida sem requisitar as páginas já gravadas. Na busca dividida, as páginas ficam em <code>janelas/</code> até a divisão terminar e então vão para a raiz, numeradas em sequência.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>

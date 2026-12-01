@@ -262,7 +262,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>numero_processo</td>
 <td><code>str</code> | None</td>
-<td>Número único CNJ do processo. Aceita o alias deprecado <code>numero_cnj</code>.</td>
+<td>Número único CNJ do processo.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -303,8 +303,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>votacao</td>
-<td><code>VotacaoAceita</code></td>
-<td><code>"0"</code> para todas (default), <code>"Unânime"</code> ou <code>"Maioria"</code>. <code>"Unanime"</code> (sem acento) é alias deprecado de <code>"Unânime"</code>.</td>
+<td><code>Votacao</code></td>
+<td><code>"0"</code> para todas (default), <code>"Unânime"</code> ou <code>"Maioria"</code>.</td>
 <td><code>'0'</code></td>
 </tr>
 <tr class="even">
@@ -316,19 +316,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Aliases deprecados (ver abaixo).</td>
+<td>Nenhum nome extra é aceito; qualquer outro levanta <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>numero_cnj</code> -&gt; <code>numero_processo</code></li>
-<li><code>votacao="Unanime"</code> -&gt; <code>votacao="Unânime"</code></li>
-</ul>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -368,24 +360,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Para os demais erros de validação do schema.</td>
+<td>Para os demais erros de validação do schema, como <code>votacao</code> fora das opções.</td>
 </tr>
 <tr class="odd">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando um parâmetro canônico e seu alias deprecado são passados juntos.</td>
-</tr>
-<tr class="even">
 <td></td>
 <td><code>TJAPSecurityCheckError</code></td>
 <td>Quando o TJAP devolve “A verificação de segurança falhou” — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile, validado server-side, que o raspador HTTP não consegue produzir (issue #279).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>TJAPApiError</code></td>
 <td>Para qualquer outro envelope de erro (<code>status == "ERRO"</code>) do Tucujuris. Busca com zero resultados devolve DataFrame vazio.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>Quando a resposta não traz <code>dados</code> nem o envelope de busca vazia, ou quando uma página traz os mesmos itens de uma anterior (o portal ignorou o <code>offset</code>).</td>
@@ -419,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as respostas JSON brutas da CJSG do TJAP.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjap.client.TJAPScraper.html#juscraper.courts.tjap.client.TJAPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjap.client.TJAPScraper.html#juscraper.courts.tjap.client.TJAPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">

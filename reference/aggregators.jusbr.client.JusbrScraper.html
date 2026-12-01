@@ -548,15 +548,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td></td>
+<td><code>ValidationError</code></td>
+<td>Quando <code>id_cnj</code> não é texto nem lista de textos.</td>
+</tr>
+<tr class="odd">
+<td></td>
 <td><code>RuntimeError</code></td>
 <td>Quando <code>auth(token)</code> não foi chamado antes.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
 <td>Quando a API responde 401 (token ausente, expirado ou inválido). As linhas já obtidas se perdem, e as falhas anteriores vão numa nota do próprio erro (<code>__notes__</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
 <td>Quando o SSO do PJe recusa ou não consegue renovar o token no meio do lote. Propaga como o 401, com as falhas anteriores numa nota do erro.</td>

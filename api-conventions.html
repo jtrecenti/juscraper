@@ -163,9 +163,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#parameter-support-by-tribunal" id="toc-parameter-support-by-tribunal" class="nav-link" data-scroll-target="#parameter-support-by-tribunal">Parameter Support by Tribunal</a></li>
   <li><a href="#migration-guide" id="toc-migration-guide" class="nav-link" data-scroll-target="#migration-guide">Migration Guide</a>
   <ul class="collapse">
+  <li><a href="#deprecated-names-and-values-removed-in-0.7.0" id="toc-deprecated-names-and-values-removed-in-0.7.0" class="nav-link" data-scroll-target="#deprecated-names-and-values-removed-in-0.7.0">Deprecated names and values removed in 0.7.0</a></li>
   <li><a href="#from-query-termo-to-pesquisa" id="toc-from-query-termo-to-pesquisa" class="nav-link" data-scroll-target="#from-query-termo-to-pesquisa">From <code>query</code> / <code>termo</code> to <code>pesquisa</code></a></li>
-  <li><a href="#from-_de_ate-to-_inicio_fim" id="toc-from-_de_ate-to-_inicio_fim" class="nav-link" data-scroll-target="#from-_de_ate-to-_inicio_fim">From <code>_de/_ate</code> to <code>_inicio/_fim</code></a></li>
-  <li><a href="#from-data_iniciofim-to-data_julgamento_iniciofim-tjsp" id="toc-from-data_iniciofim-to-data_julgamento_iniciofim-tjsp" class="nav-link" data-scroll-target="#from-data_iniciofim-to-data_julgamento_iniciofim-tjsp">From <code>data_inicio/fim</code> to <code>data_julgamento_inicio/fim</code> (TJSP)</a></li>
+  <li><a href="#from-_de_ate-and-data_iniciofim-to-_inicio_fim" id="toc-from-_de_ate-and-data_iniciofim-to-_inicio_fim" class="nav-link" data-scroll-target="#from-_de_ate-and-data_iniciofim-to-_inicio_fim">From <code>_de/_ate</code> and <code>data_inicio/fim</code> to <code>_inicio/_fim</code></a></li>
+  <li><a href="#page-size-and-plural-filter-names" id="toc-page-size-and-plural-filter-names" class="nav-link" data-scroll-target="#page-size-and-plural-filter-names">Page size and plural filter names</a></li>
   <li><a href="#pagination-default-change" id="toc-pagination-default-change" class="nav-link" data-scroll-target="#pagination-default-change">Pagination default change</a></li>
   <li><a href="#trf3-cpopg_parse-from-htmls-to-brutos" id="toc-trf3-cpopg_parse-from-htmls-to-brutos" class="nav-link" data-scroll-target="#trf3-cpopg_parse-from-htmls-to-brutos">TRF3 <code>cpopg_parse</code>: from <code>htmls</code> to <code>brutos</code></a></li>
   <li><a href="#from-campo-query_scope-and-inteiro_teor-to-buscar_em" id="toc-from-campo-query_scope-and-inteiro_teor-to-buscar_em" class="nav-link" data-scroll-target="#from-campo-query_scope-and-inteiro_teor-to-buscar_em">From <code>campo</code>, <code>query_scope</code> and <code>inteiro_teor</code> to <code>buscar_em</code></a></li>
@@ -174,6 +175,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#tjgo-cjsg-id_instancia-takes-the-projudi-form-values" id="toc-tjgo-cjsg-id_instancia-takes-the-projudi-form-values" class="nav-link" data-scroll-target="#tjgo-cjsg-id_instancia-takes-the-projudi-form-values">TJGO <code>cjsg</code>: <code>id_instancia</code> takes the Projudi form values</a></li>
   <li><a href="#esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator" id="toc-esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator" class="nav-link" data-scroll-target="#esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator">eSAJ <code>cjsg</code>, eSAJ <code>cjpg</code> and TRF6 <code>cpopg</code>: from <code>relatora</code>/<code>magistrado</code> to <code>relator</code></a></li>
   <li><a href="#tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones" id="toc-tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones" class="nav-link" data-scroll-target="#tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones">TJDFT <code>cjsg</code>: from the API column names to the canonical ones</a></li>
+  <li><a href="#tjap-tjes-tjpb-tjpe-tjrn-and-tjro-renamed-filters-removed" id="toc-tjap-tjes-tjpb-tjpe-tjrn-and-tjro-renamed-filters-removed" class="nav-link" data-scroll-target="#tjap-tjes-tjpb-tjpe-tjrn-and-tjro-renamed-filters-removed">TJAP, TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed</a></li>
   <li><a href="#tjsp-cpopgcposg-methodapi-removed" id="toc-tjsp-cpopgcposg-methodapi-removed" class="nav-link" data-scroll-target="#tjsp-cpopgcposg-methodapi-removed">TJSP <code>cpopg</code>/<code>cposg</code>: <code>method="api"</code> removed</a></li>
   <li><a href="#tjsp-cjpgcpopgcposg-failures-stay-in-the-result" id="toc-tjsp-cjpgcpopgcposg-failures-stay-in-the-result" class="nav-link" data-scroll-target="#tjsp-cjpgcpopgcposg-failures-stay-in-the-result">TJSP <code>cjpg</code>/<code>cpopg</code>/<code>cposg</code>: failures stay in the result</a></li>
   <li><a href="#date-format-flexibility" id="toc-date-format-flexibility" class="nav-link" data-scroll-target="#date-format-flexibility">Date format flexibility</a></li>
@@ -191,6 +193,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#case-documents-of-the-first-instance-tjsp" id="toc-case-documents-of-the-first-instance-tjsp" class="nav-link" data-scroll-target="#case-documents-of-the-first-instance-tjsp">Case documents of the first instance (TJSP)</a></li>
   <li><a href="#normalization-utilities" id="toc-normalization-utilities" class="nav-link" data-scroll-target="#normalization-utilities">Normalization Utilities</a></li>
   <li><a href="#per-row-failures" id="toc-per-row-failures" class="nav-link" data-scroll-target="#per-row-failures">Per-row failures</a></li>
+  <li><a href="#portal-behaviors-that-look-like-bugs" id="toc-portal-behaviors-that-look-like-bugs" class="nav-link" data-scroll-target="#portal-behaviors-that-look-like-bugs">Portal behaviors that look like bugs</a>
+  <ul class="collapse">
+  <li><a href="#esaj-cjsg-tjsp-and-the-other-esaj-courts" id="toc-esaj-cjsg-tjsp-and-the-other-esaj-courts" class="nav-link" data-scroll-target="#esaj-cjsg-tjsp-and-the-other-esaj-courts">eSAJ <code>cjsg</code> (TJSP and the other eSAJ courts)</a></li>
+  <li><a href="#tjba-cjsg" id="toc-tjba-cjsg" class="nav-link" data-scroll-target="#tjba-cjsg">TJBA <code>cjsg</code></a></li>
+  <li><a href="#tjpr-cjsg" id="toc-tjpr-cjsg" class="nav-link" data-scroll-target="#tjpr-cjsg">TJPR <code>cjsg</code></a></li>
+  <li><a href="#tjgo-cjsg" id="toc-tjgo-cjsg" class="nav-link" data-scroll-target="#tjgo-cjsg">TJGO <code>cjsg</code></a></li>
+  <li><a href="#tjpe-cjsg" id="toc-tjpe-cjsg" class="nav-link" data-scroll-target="#tjpe-cjsg">TJPE <code>cjsg</code></a></li>
+  <li><a href="#tjdft-cjsg" id="toc-tjdft-cjsg" class="nav-link" data-scroll-target="#tjdft-cjsg">TJDFT <code>cjsg</code></a></li>
+  </ul></li>
   <li><a href="#rate-limiting-and-retry-behaviour" id="toc-rate-limiting-and-retry-behaviour" class="nav-link" data-scroll-target="#rate-limiting-and-retry-behaviour">Rate limiting and retry behaviour</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/jtrecenti/juscraper/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li><li><a href="https://github.com/jtrecenti/juscraper/edit/main/docs/api-conventions.qmd" class="toc-action"><i class="bi empty"></i>Editar essa página</a></li></ul></div></nav>
@@ -245,10 +256,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p><strong>Deprecated aliases:</strong> <code>query</code>, <code>termo</code> — accepted with <code>DeprecationWarning</code>, will be removed in v1.0.</p>
+<p>The old aliases <code>query</code> and <code>termo</code> were removed in 0.7.0 and raise <code>TypeError</code>.</p>
 <p><code>buscar_em</code> takes <code>"ementa"</code> (only the headnote) or <code>"inteiro_teor"</code> (the full text of the decision, which includes the headnote). A value only one portal offers stays in that tribunal alone. Each scraper accepts only the values its portal has, and its default is the field the portal searches by default, so <code>pesquisa</code> alone keeps working as before. Use it to search terms in decisions without an ementa, such as single-judge decisions and sentenças:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>tjrn.cjsg(<span class="st">"dano moral"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>, decisoes<span class="op">=</span><span class="st">"Sentença"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Every scraper that lets you pick the field uses <code>buscar_em</code>: STM, TJSC, TJPA, TJRN and TJDFT <code>cjsg</code>, and STF <code>listar_decisoes</code>/<code>contar_decisoes</code>. STM also takes <code>"numero"</code> (the case number), which only its portal offers. In STF and TJDFT, <code>"inteiro_teor"</code> adds the full text to the fields of the default search, as the portal option does, and that default search already goes beyond the headnote (in STF, the decision text, indexing and parties; in TJDFT, the <em>espelho</em> of the acórdão). TJPA sends the choice to its API, which ignored it on 26 Nov 2026, as did the portal’s own website: both values searched the headnote and the full text. The older names (STM and TJSC <code>campo</code>, TJPA <code>query_scope</code>, STF and TJDFT <code>inteiro_teor</code>) are deprecated aliases; see the Migration Guide. In the eSAJ family, TJSP and TRF3, <code>pesquisa</code> already searches the whole document and <code>ementa</code> is a separate text filter that combines with it.</p>
+<p>Every scraper that lets you pick the field uses <code>buscar_em</code>: STM, TJSC, TJPA, TJRN and TJDFT <code>cjsg</code>, and STF <code>listar_decisoes</code>/<code>contar_decisoes</code>. STM also takes <code>"numero"</code> (the case number), which only its portal offers. In STF and TJDFT, <code>"inteiro_teor"</code> adds the full text to the fields of the default search, as the portal option does, and that default search already goes beyond the headnote (in STF, the decision text, indexing and parties; in TJDFT, the <em>espelho</em> of the acórdão). TJPA sends the choice to its API, which ignored it on 26 Nov 2026, as did the portal’s own website: both values searched the headnote and the full text. The older names (STM and TJSC <code>campo</code>, TJPA <code>query_scope</code>, STF and TJDFT <code>inteiro_teor</code>) were removed in 0.7.0; see the Migration Guide. In the eSAJ family, TJSP and TRF3, <code>pesquisa</code> already searches the whole document and <code>ementa</code> is a separate text filter that combines with it.</p>
 </section>
 <section id="date-filters" class="level3">
 <h3 class="anchored" data-anchor-id="date-filters">Date Filters</h3>
@@ -278,9 +289,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p><strong>Generic aliases:</strong> <code>data_inicio</code> / <code>data_fim</code> map to <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code>. Cannot be used together with the specific names — raises <code>ValueError</code>. They do not apply to DataJud <code>listar_processos</code>, which filters by filing date: use <code>data_ajuizamento_inicio</code> / <code>data_ajuizamento_fim</code>.</p>
+<p>DataJud <code>listar_processos</code> filters by filing date: use <code>data_ajuizamento_inicio</code> / <code>data_ajuizamento_fim</code>.</p>
 <p>The date filters above (and the other <code>data_*_inicio</code>/<code>data_*_fim</code> date filters) are inclusive and cover whole days: <code>data_julgamento_fim="2024-03-15"</code> includes everything dated March 15. Where a scraper builds the time of a boundary itself (TJMT, STM, TJBA, STF, DataJud), the backend’s precision and time zone were measured live and recorded next to the code. STM splits days in UTC, as its own search form does. PDPJ’s <code>data_atualizacao_*</code> and <code>data_primeiro_ajuizamento_*</code> are timestamps (<code>yyyy-MM-dd'T'HH:mm:ss.SSS</code>) sent as given, so a whole day needs the end time spelled out.</p>
-<p><strong>Deprecated aliases:</strong> <code>data_julgamento_de</code> / <code>data_julgamento_ate</code>, <code>data_publicacao_de</code> / <code>data_publicacao_ate</code> — accepted with <code>DeprecationWarning</code>.</p>
+<p>The old date aliases <code>data_inicio</code> / <code>data_fim</code>, <code>data_julgamento_de</code> / <code>data_julgamento_ate</code> and <code>data_publicacao_de</code> / <code>data_publicacao_ate</code> were removed in 0.7.0 and raise <code>TypeError</code>.</p>
 <section id="accepted-input-formats" class="level4">
 <h4 class="anchored" data-anchor-id="accepted-input-formats">Accepted input formats</h4>
 <p>Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters. See <code>CONTRIBUTING.md</code> &gt; <strong>Schemas pydantic</strong> &gt; <strong>Pipeline canônico (wiring)</strong> for the implementation:</p>
@@ -351,12 +362,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p><code>tamanho_pagina</code> is the canonical name across all tribunals that expose page-size control. Each tribunal accepts exactly one deprecated alias — the historical name from its specific backend — emitting <code>DeprecationWarning</code>:</p>
+<p><code>tamanho_pagina</code> is the canonical name across all tribunals that expose page-size control. The historical name each tribunal accepted until 0.5.0 was removed in 0.7.0 and raises <code>TypeError</code>:</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
 <th>Tribunal</th>
-<th>Deprecated alias</th>
+<th>Removed name</th>
 </tr>
 </thead>
 <tbody>
@@ -386,7 +397,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Passing both the canonical name and the alias in the same call raises <code>ValueError</code>. Cross-tribunal aliases (e.g.&nbsp;passing <code>linhas_por_pagina</code> to the TJBA scraper) are rejected with <code>TypeError</code> via <code>extra="forbid"</code>. So is a date alias whose canonical filter the court lacks (e.g. <code>data_inicio</code>, which maps to <code>data_julgamento_inicio</code>, in TJGO): the alias emits its <code>DeprecationWarning</code>, then the schema raises <code>TypeError</code>.</p>
 </section>
 </section>
 <section id="parameter-support-by-tribunal" class="level2">
@@ -442,6 +452,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="migration-guide" class="level2">
 <h2 class="anchored" data-anchor-id="migration-guide">Migration Guide</h2>
+<section id="deprecated-names-and-values-removed-in-0.7.0" class="level3">
+<h3 class="anchored" data-anchor-id="deprecated-names-and-values-removed-in-0.7.0">Deprecated names and values removed in 0.7.0</h3>
+<p>Release 0.7.0 removed every deprecated alias, value and positional shortcut at once, including those whose announced target was 1.0. Old names raise <code>TypeError</code> (the message lists the unknown name), old values raise <code>ValidationError</code>, and a parameter that became keyword-only raises <code>TypeError</code> when passed by position. Nothing is silently ignored. The sections below show the replacement for each one; the full list is in the changelog.</p>
+</section>
 <section id="from-query-termo-to-pesquisa" class="level3">
 <h3 class="anchored" data-anchor-id="from-query-termo-to-pesquisa">From <code>query</code> / <code>termo</code> to <code>pesquisa</code></h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
@@ -452,50 +466,44 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"direito civil"</span>)</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>scraper.cjsg_download(pesquisa<span class="op">=</span><span class="st">"direito civil"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="from-_de_ate-to-_inicio_fim" class="level3">
-<h3 class="anchored" data-anchor-id="from-_de_ate-to-_inicio_fim">From <code>_de/_ate</code> to <code>_inicio/_fim</code></h3>
+<section id="from-_de_ate-and-data_iniciofim-to-_inicio_fim" class="level3">
+<h3 class="anchored" data-anchor-id="from-_de_ate-and-data_iniciofim-to-_inicio_fim">From <code>_de/_ate</code> and <code>data_inicio/fim</code> to <code>_inicio/_fim</code></h3>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(query<span class="op">=</span><span class="st">"teste"</span>, data_julgamento_de<span class="op">=</span><span class="st">"01/01/2023"</span>, data_julgamento_ate<span class="op">=</span><span class="st">"31/12/2023"</span>)</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>, data_julgamento_inicio<span class="op">=</span><span class="st">"01/01/2023"</span>, data_julgamento_fim<span class="op">=</span><span class="st">"31/12/2023"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(<span class="st">"teste"</span>, data_julgamento_de<span class="op">=</span><span class="st">"01/01/2023"</span>, data_julgamento_ate<span class="op">=</span><span class="st">"31/12/2023"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(<span class="st">"teste"</span>, data_inicio<span class="op">=</span><span class="st">"01/01/2023"</span>, data_fim<span class="op">=</span><span class="st">"31/12/2023"</span>)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(<span class="st">"teste"</span>, data_julgamento_inicio<span class="op">=</span><span class="st">"01/01/2023"</span>, data_julgamento_fim<span class="op">=</span><span class="st">"31/12/2023"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="from-data_iniciofim-to-data_julgamento_iniciofim-tjsp" class="level3">
-<h3 class="anchored" data-anchor-id="from-data_iniciofim-to-data_julgamento_iniciofim-tjsp">From <code>data_inicio/fim</code> to <code>data_julgamento_inicio/fim</code> (TJSP)</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(<span class="st">"teste"</span>, data_inicio<span class="op">=</span><span class="st">"01/01/2023"</span>, data_fim<span class="op">=</span><span class="st">"31/12/2023"</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After (canonical)</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(<span class="st">"teste"</span>, data_julgamento_inicio<span class="op">=</span><span class="st">"01/01/2023"</span>, data_julgamento_fim<span class="op">=</span><span class="st">"31/12/2023"</span>)</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Or (generic alias still works with DeprecationWarning)</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(<span class="st">"teste"</span>, data_inicio<span class="op">=</span><span class="st">"01/01/2023"</span>, data_fim<span class="op">=</span><span class="st">"31/12/2023"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="page-size-and-plural-filter-names" class="level3">
+<h3 class="anchored" data-anchor-id="page-size-and-plural-filter-names">Page size and plural filter names</h3>
+<p>Use <code>tamanho_pagina</code> instead of the tribunal-specific names listed in <strong>Page Size</strong>, and the singular <code>classe</code> / <code>assunto</code> / <code>vara</code> instead of <code>classes</code> / <code>assuntos</code> / <code>varas</code> (eSAJ <code>cjpg</code> in TJSP and TJMS, TJBA <code>cjsg</code>, DataJud <code>listar_processos</code> / <code>contar_processos</code>).</p>
 </section>
 <section id="pagination-default-change" class="level3">
 <h3 class="anchored" data-anchor-id="pagination-default-change">Pagination default change</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before: default was paginas=1 (only first page)</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>)           <span class="co"># downloaded 1 page</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>, paginas<span class="op">=</span><span class="dv">3</span>) <span class="co"># downloaded pages 1-3</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After: default is paginas=None (all pages)</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>)            <span class="co"># downloads ALL pages</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>, paginas<span class="op">=</span><span class="dv">1</span>) <span class="co"># downloads page 1 only</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>, paginas<span class="op">=</span><span class="dv">3</span>) <span class="co"># downloads pages 1-3</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before: default was paginas=1 (only first page)</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>)           <span class="co"># downloaded 1 page</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>, paginas<span class="op">=</span><span class="dv">3</span>) <span class="co"># downloaded pages 1-3</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After: default is paginas=None (all pages)</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>)            <span class="co"># downloads ALL pages</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>, paginas<span class="op">=</span><span class="dv">1</span>) <span class="co"># downloads page 1 only</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>scraper.cjsg(pesquisa<span class="op">=</span><span class="st">"teste"</span>, paginas<span class="op">=</span><span class="dv">3</span>) <span class="co"># downloads pages 1-3</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="trf3-cpopg_parse-from-htmls-to-brutos" class="level3">
 <h3 class="anchored" data-anchor-id="trf3-cpopg_parse-from-htmls-to-brutos">TRF3 <code>cpopg_parse</code>: from <code>htmls</code> to <code>brutos</code></h3>
-<p>The TRF3 public portal stopped serving the JSF detail page, so <code>cpopg_download</code> now returns one dict of JSON API envelopes per CNJ instead of HTML. <code>cpopg_parse</code> takes those dicts as <code>brutos</code>; <code>htmls=</code> still works with a <code>DeprecationWarning</code>, but HTML saved from the old portal raises <code>TypeError</code> and must be downloaded again.</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>htmls <span class="op">=</span> trf3.cpopg_download(cnjs)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> trf3.cpopg_parse(htmls<span class="op">=</span>htmls, id_cnj_list<span class="op">=</span>cnjs)</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>brutos <span class="op">=</span> trf3.cpopg_download(cnjs)</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> trf3.cpopg_parse(brutos, cnjs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The TRF3 public portal stopped serving the JSF detail page, so <code>cpopg_download</code> now returns one dict of JSON API envelopes per CNJ instead of HTML. <code>cpopg_parse</code> takes those dicts as <code>brutos</code>; <code>htmls=</code> raises <code>TypeError</code>, and HTML saved from the old portal must be downloaded again.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>htmls <span class="op">=</span> trf3.cpopg_download(cnjs)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> trf3.cpopg_parse(htmls<span class="op">=</span>htmls, id_cnj_list<span class="op">=</span>cnjs)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>brutos <span class="op">=</span> trf3.cpopg_download(cnjs)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> trf3.cpopg_parse(brutos, cnjs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="from-campo-query_scope-and-inteiro_teor-to-buscar_em" class="level3">
 <h3 class="anchored" data-anchor-id="from-campo-query_scope-and-inteiro_teor-to-buscar_em">From <code>campo</code>, <code>query_scope</code> and <code>inteiro_teor</code> to <code>buscar_em</code></h3>
-<p>STM, TJSC, TJPA, STF and TJDFT used their own names and values to pick where to look for <code>pesquisa</code>. They now take <code>buscar_em</code>, with <code>"ementa"</code> or <code>"inteiro_teor"</code>. The old names still work with a <code>DeprecationWarning</code>, which names the new value, and will be removed in 0.7.0. Passing an old name together with <code>buscar_em</code> raises <code>ValueError</code>. Where the old name was an explicit parameter (TJSC, TJPA and TJDFT <code>cjsg_download</code>), an old value given to <code>buscar_em</code>, which is where the old parameter lands when passed by position (<code>tjsc.cjsg("dano moral", 1, "I")</code>), is converted with a warning too.</p>
+<p>STM, TJSC, TJPA, STF and TJDFT used their own names and values to pick where to look for <code>pesquisa</code>. They now take <code>buscar_em</code>, with <code>"ementa"</code> or <code>"inteiro_teor"</code>. The old names raise <code>TypeError</code>, and an old value given to <code>buscar_em</code> (<code>"I"</code>, <code>"inteiroTeor"</code>, <code>True</code>), which is where the old parameter lands when passed by position (<code>tjsc.cjsg("dano moral", 1, "I")</code>), raises <code>ValidationError</code>.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 40%">
@@ -532,70 +540,125 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>tjsc.cjsg(<span class="st">"dano moral"</span>, campo<span class="op">=</span><span class="st">"I"</span>)</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>stf.listar_decisoes(<span class="st">"pejotização"</span>, inteiro_teor<span class="op">=</span><span class="va">True</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>tjsc.cjsg(<span class="st">"dano moral"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>)</span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>stf.listar_decisoes(<span class="st">"pejotização"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>tjsc.cjsg(<span class="st">"dano moral"</span>, campo<span class="op">=</span><span class="st">"I"</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>stf.listar_decisoes(<span class="st">"pejotização"</span>, inteiro_teor<span class="op">=</span><span class="va">True</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>tjsc.cjsg(<span class="st">"dano moral"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>stf.listar_decisoes(<span class="st">"pejotização"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>, paginas<span class="op">=</span><span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="tjap-cjsg-from-votacaounanime-to-votacaounânime" class="level3">
 <h3 class="anchored" data-anchor-id="tjap-cjsg-from-votacaounanime-to-votacaounânime">TJAP <code>cjsg</code>: from <code>votacao="Unanime"</code> to <code>votacao="Unânime"</code></h3>
-<p>The Tucujuris portal only recognizes <code>"Unânime"</code>, with the accent. On 15 Nov 2026, <code>votacao="Unanime"</code>, the spelling the docstring suggested up to 0.5.0, returned the same decisions as <code>"Maioria"</code>. It is now sent as <code>"Unânime"</code> with a <code>DeprecationWarning</code>, and will be removed in 0.7.0.</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>tjap.cjsg(<span class="st">"dano"</span>, votacao<span class="op">=</span><span class="st">"Unanime"</span>)</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>tjap.cjsg(<span class="st">"dano"</span>, votacao<span class="op">=</span><span class="st">"Unânime"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The Tucujuris portal only recognizes <code>"Unânime"</code>, with the accent. On 15 Nov 2026, <code>votacao="Unanime"</code>, the spelling the docstring suggested up to 0.5.0, returned the same decisions as <code>"Maioria"</code>. <code>"Unanime"</code> now raises <code>ValidationError</code> before any request.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>tjap.cjsg(<span class="st">"dano"</span>, votacao<span class="op">=</span><span class="st">"Unanime"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>tjap.cjsg(<span class="st">"dano"</span>, votacao<span class="op">=</span><span class="st">"Unânime"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="boolean-filters-are-keyword-only" class="level3">
 <h3 class="anchored" data-anchor-id="boolean-filters-are-keyword-only">Boolean filters are keyword-only</h3>
-<p>Boolean parameters of <code>cjsg</code>/<code>cjsg_download</code> in TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also <code>cjpg</code>/<code>cjpg_download</code> in TJTO), of <code>cpopg</code> in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position still works with a <code>DeprecationWarning</code>, and will raise <code>TypeError</code> from 0.7.0.</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>trf1.cpopg(<span class="st">"0000000-00.0000.4.01.0000"</span>, <span class="va">True</span>)</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>trf1.cpopg(<span class="st">"0000000-00.0000.4.01.0000"</span>, download_pecas<span class="op">=</span><span class="va">True</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Boolean parameters of <code>cjsg</code>/<code>cjsg_download</code> in TJAP, TJBA, TJDFT, TJES, TJMT, TJPB, TJRJ, TJRO and TJTO (also <code>cjpg</code>/<code>cjpg_download</code> in TJTO), of <code>cpopg</code> in TJPE, TRF1 and TRF5, and the parameters after them in the signature, are now keyword-only. Passing them by position raises <code>TypeError</code>.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>trf1.cpopg(<span class="st">"0000000-00.0000.4.01.0000"</span>, <span class="va">True</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>trf1.cpopg(<span class="st">"0000000-00.0000.4.01.0000"</span>, download_pecas<span class="op">=</span><span class="va">True</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="tjgo-cjsg-id_instancia-takes-the-projudi-form-values" class="level3">
 <h3 class="anchored" data-anchor-id="tjgo-cjsg-id_instancia-takes-the-projudi-form-values">TJGO <code>cjsg</code>: <code>id_instancia</code> takes the Projudi form values</h3>
-<p>The “Instância” dropdown of the Projudi search form offers <code>0</code> (all), <code>15</code> (Tribunal) and <code>151</code> (Turma de Uniformização / Turmas Recursais). The docstring suggested <code>1</code>, <code>2</code> and <code>3</code>, which the form never offered. <code>2</code> and <code>3</code> are now sent as <code>151</code> and <code>15</code> with a <code>DeprecationWarning</code>, and will be removed in 0.7.0. <code>1</code> (first degree) has no replacement, because the current form has no first-degree option: it is still sent as is, with a <code>DeprecationWarning</code>, until 0.7.0.</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>tjgo.cjsg(<span class="st">"dano moral"</span>, id_instancia<span class="op">=</span><span class="dv">3</span>)</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>tjgo.cjsg(<span class="st">"dano moral"</span>, id_instancia<span class="op">=</span><span class="dv">15</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The “Instância” dropdown of the Projudi search form offers <code>0</code> (all), <code>15</code> (Tribunal) and <code>151</code> (Turma de Uniformização / Turmas Recursais). The docstring suggested <code>1</code>, <code>2</code> and <code>3</code>, which the form never offered. They now raise <code>ValidationError</code> before any request: use <code>151</code> for <code>2</code> and <code>15</code> for <code>3</code>. <code>1</code> (first degree) has no replacement, because the current form has no first-degree option.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>tjgo.cjsg(<span class="st">"dano moral"</span>, id_instancia<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>tjgo.cjsg(<span class="st">"dano moral"</span>, id_instancia<span class="op">=</span><span class="dv">15</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator" class="level3">
 <h3 class="anchored" data-anchor-id="esaj-cjsg-esaj-cjpg-and-trf6-cpopg-from-relatoramagistrado-to-relator">eSAJ <code>cjsg</code>, eSAJ <code>cjpg</code> and TRF6 <code>cpopg</code>: from <code>relatora</code>/<code>magistrado</code> to <code>relator</code></h3>
 <p>The parsers used to turn the portal label into the column name. The eSAJ portals (TJAC, TJAL, TJAM, TJCE, TJMS and TJSP) label the rapporteur as “Relator(a):”, which became a <code>relatora</code> column in <code>cjsg</code>; the eSAJ first-instance search (<code>cjpg</code>, in TJSP and TJMS) labels the judge as “Magistrado:”, which became <code>magistrado</code>; the TRF6 <code>cpopg</code> (eproc) did the same for the judge on the case cover. All of them now deliver <code>relator</code>, the name used by the other courts, also for first-instance decisions. In TJSP, <code>cjsg</code> rows labelled “Relator:” already came out as <code>relator</code>, so a search with both labels split the rapporteur across two columns; it is now a single column. There is no deprecation cycle: a DataFrame cannot keep both names without duplicating the data.</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"relatora"</span>]    <span class="co"># eSAJ cjsg</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"magistrado"</span>]  <span class="co"># eSAJ cjpg, TRF6 cpopg</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"relator"</span>]</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrames saved before the change</span></span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> df.rename(columns<span class="op">=</span>{<span class="st">"relatora"</span>: <span class="st">"relator"</span>, <span class="st">"magistrado"</span>: <span class="st">"relator"</span>})</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"relatora"</span>]    <span class="co"># eSAJ cjsg</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"magistrado"</span>]  <span class="co"># eSAJ cjpg, TRF6 cpopg</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"relator"</span>]</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrames saved before the change</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> df.rename(columns<span class="op">=</span>{<span class="st">"relatora"</span>: <span class="st">"relator"</span>, <span class="st">"magistrado"</span>: <span class="st">"relator"</span>})</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones" class="level3">
 <h3 class="anchored" data-anchor-id="tjdft-cjsg-from-the-api-column-names-to-the-canonical-ones">TJDFT <code>cjsg</code>: from the API column names to the canonical ones</h3>
 <p>The TJDFT parser used to pass the API records through untouched, so the DataFrame carried the API’s camelCase keys and lacked the columns every other court returns. Four of them now take the canonical names: <code>nomeRelator</code> becomes <code>relator</code>, <code>descricaoOrgaoJulgador</code> becomes <code>orgao_julgador</code>, <code>dataJulgamento</code> becomes <code>data_julgamento</code> and <code>dataPublicacao</code> becomes <code>data_publicacao</code>. The other API keys (<code>decisao</code>, <code>codigoClasseCnj</code>, <code>turmaRecursal</code>…) keep their names, since they have no canonical counterpart. There is no deprecation cycle: a DataFrame cannot keep both names without duplicating the data.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>df[[<span class="st">"nomeRelator"</span>, <span class="st">"descricaoOrgaoJulgador"</span>, <span class="st">"dataJulgamento"</span>, <span class="st">"dataPublicacao"</span>]]</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>df[[<span class="st">"relator"</span>, <span class="st">"orgao_julgador"</span>, <span class="st">"data_julgamento"</span>, <span class="st">"data_publicacao"</span>]]</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrames saved before the change</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> df.rename(columns<span class="op">=</span>{</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"nomeRelator"</span>: <span class="st">"relator"</span>,</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"descricaoOrgaoJulgador"</span>: <span class="st">"orgao_julgador"</span>,</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"dataJulgamento"</span>: <span class="st">"data_julgamento"</span>,</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"dataPublicacao"</span>: <span class="st">"data_publicacao"</span>,</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>})</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="tjap-tjes-tjpb-tjpe-tjrn-and-tjro-renamed-filters-removed" class="level3">
+<h3 class="anchored" data-anchor-id="tjap-tjes-tjpb-tjpe-tjrn-and-tjro-renamed-filters-removed">TJAP, TJES, TJPB, TJPE, TJRN and TJRO: renamed filters removed</h3>
+<p>The filter names renamed in 0.3.0 were deprecated for one release cycle and are gone in 0.7.0. Passing an old name raises <code>TypeError</code>, listing the name. The canonical name sends the same value to the portal.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Court</th>
+<th>Old name</th>
+<th>Canonical name</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TJPB, TJRN, TJRO</td>
+<td><code>nr_processo</code></td>
+<td><code>numero_processo</code></td>
+</tr>
+<tr class="even">
+<td>TJAP</td>
+<td><code>numero_cnj</code></td>
+<td><code>numero_processo</code></td>
+</tr>
+<tr class="odd">
+<td>TJES, TJRO</td>
+<td><code>magistrado</code></td>
+<td><code>relator</code></td>
+</tr>
+<tr class="even">
+<td>TJES, TJRO</td>
+<td><code>classe_judicial</code></td>
+<td><code>classe</code></td>
+</tr>
+<tr class="odd">
+<td>TJPE</td>
+<td><code>classe_cnj</code></td>
+<td><code>classe</code></td>
+</tr>
+<tr class="even">
+<td>TJPE</td>
+<td><code>assunto_cnj</code></td>
+<td><code>assunto</code></td>
+</tr>
+<tr class="odd">
+<td>TJPB, TJRN</td>
+<td><code>id_classe_judicial</code></td>
+<td><code>id_classe</code></td>
+</tr>
+</tbody>
+</table>
 <div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Before</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>df[[<span class="st">"nomeRelator"</span>, <span class="st">"descricaoOrgaoJulgador"</span>, <span class="st">"dataJulgamento"</span>, <span class="st">"dataPublicacao"</span>]]</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>tjro.cjsg(<span class="st">"dano moral"</span>, nr_processo<span class="op">=</span><span class="st">"0000000-00.0000.8.22.0000"</span>, magistrado<span class="op">=</span><span class="st">"FULANO"</span>)</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co"># After</span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>df[[<span class="st">"relator"</span>, <span class="st">"orgao_julgador"</span>, <span class="st">"data_julgamento"</span>, <span class="st">"data_publicacao"</span>]]</span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="co"># DataFrames saved before the change</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> df.rename(columns<span class="op">=</span>{</span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"nomeRelator"</span>: <span class="st">"relator"</span>,</span>
-<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"descricaoOrgaoJulgador"</span>: <span class="st">"orgao_julgador"</span>,</span>
-<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"dataJulgamento"</span>: <span class="st">"data_julgamento"</span>,</span>
-<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"dataPublicacao"</span>: <span class="st">"data_publicacao"</span>,</span>
-<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>})</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>tjro.cjsg(<span class="st">"dano moral"</span>, numero_processo<span class="op">=</span><span class="st">"0000000-00.0000.8.22.0000"</span>, relator<span class="op">=</span><span class="st">"FULANO"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 <section id="tjsp-cpopgcposg-methodapi-removed" class="level3">
 <h3 class="anchored" data-anchor-id="tjsp-cpopgcposg-methodapi-removed">TJSP <code>cpopg</code>/<code>cposg</code>: <code>method="api"</code> removed</h3>
@@ -786,17 +849,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The <code>juscraper.utils.params</code> module provides normalization functions used internally by all scrapers:</p>
 <ul>
 <li><code>normalize_paginas(paginas)</code> — normalizes <code>int | np.integer | list | range | None</code></li>
-<li><code>normalize_pesquisa(pesquisa, **kwargs)</code> — handles deprecated aliases</li>
-<li><code>normalize_datas(**kwargs)</code> — handles deprecated and generic date aliases</li>
+<li><code>normalize_pesquisa(pesquisa)</code> — returns <code>pesquisa</code>, or raises <code>TypeError</code> when it is <code>None</code></li>
+<li><code>normalize_datas(**kwargs)</code> — reads the four canonical date filters</li>
 <li><code>coerce_brazilian_date(value, backend_format)</code> — coerces any of the four supported string formats (or <code>date</code> / <code>datetime</code>) into the backend’s expected format</li>
 <li><code>ler_data_usuario(value)</code> — reads a user-supplied date (the same values <code>coerce_brazilian_date</code> accepts) as a <code>date</code>, or <code>None</code> for anything else</li>
-<li><code>apply_input_pipeline_search(schema_cls, method_name, *, ...)</code> — runs the canonical input pipeline (alias resolution → date coercion → interval validation → pydantic schema) for <code>cjsg</code>/<code>cjpg</code> endpoints</li>
+<li><code>apply_input_pipeline_search(schema_cls, method_name, *, ...)</code> — runs the canonical input pipeline (date coercion → interval validation → pydantic schema) for <code>cjsg</code>/<code>cjpg</code> endpoints</li>
 <li><code>iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)</code> — splits a date range into non-overlapping windows for auto-chunking; <code>max_anos</code> switches to calendar-year windows</li>
 <li><code>run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)</code> — drives a search across windows, concatenates and deduplicates</li>
-<li><code>pop_deprecated_alias(kwargs, old, new)</code> and <code>resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)</code> — accept the old name of a renamed parameter with a <code>DeprecationWarning</code></li>
-<li><code>warn_unsupported(param_name, tribunal)</code> — <strong>deprecated</strong> since 0.6.0 (removal in 0.7.0), no replacement: an unsupported parameter raises <code>TypeError</code> via the schema’s <code>extra="forbid"</code></li>
+<li><code>pop_deprecated_alias(kwargs, old, new)</code> and <code>resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)</code> — accept the old name of a renamed parameter with a <code>DeprecationWarning</code> <code>pop_deprecated_alias</code> and <code>resolve_deprecated_alias</code> live in <code>juscraper.utils.deprecacao</code> (until 0.6.0, <code>juscraper.utils.params</code> also re-exported them). <code>warn_unsupported</code> was removed in 0.7.0: an unsupported parameter raises <code>TypeError</code> via the schema’s <code>extra="forbid"</code>.</li>
 </ul>
-<p><code>pop_deprecated_alias</code>, <code>resolve_deprecated_alias</code> and <code>warn_unsupported</code> live in <code>juscraper.utils.deprecacao</code>; <code>juscraper.utils.params</code> re-exports them.</p>
 </section>
 <section id="per-row-failures" class="level2">
 <h2 class="anchored" data-anchor-id="per-row-failures">Per-row failures</h2>
@@ -874,6 +935,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>An anti-bot block holds for the whole session. In the PJe <code>cpopg</code>/<code>cposg</code> (TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ <code>baixar_acordaos</code>, <code>baixar_acordaos_por_processo</code> and <code>baixar_sentencas</code>, the first <code>bloqueio_anti_bot</code> ends the batch: the following rows get the same reason without a request, and the rows already read stay in the result. In <code>baixar_acordaos</code>, <code>baixar_acordaos_por_processo</code>, <code>baixar_sentencas</code> and TSE <code>baixar_inteiros_teores</code>, an <code>erro_de_gravacao</code> ends the batch the same way, because a disk error tends to repeat on the next file: fix the folder and ask again only for the failed rows. The JusBR and PDPJ batch methods go on with the next item. Whenever a row has <code>bloqueio_anti_bot</code>, the warning comes as <code>juscraper.core.exceptions.BloqueioAntiBotWarning</code>, a <code>UserWarning</code> subclass. Wait a few minutes or switch networks, and ask again only for the failed rows. The values live in <code>juscraper.core.failures.MOTIVOS_FALHA</code>.</p>
 <p>TRF1, TRF3, TRF5 and TJPE <code>cpopg(..., download_pecas=True)</code>, and TRF3 <code>cposg(..., download_pecas=True)</code>, also add <code>pecas_falhas</code>, a list per process of <code>{"id": ..., "motivo_falha": ...}</code> for the documents that failed; a failed document does not change the process’s <code>motivo_falha</code>. In TRF1, TRF5 and TJPE, an error writing a document to disk (disk full, no permission) stops that process’s documents: it and the ones not yet requested go to <code>pecas_falhas</code>, the row keeps the detail with <code>motivo_falha</code> <code>resposta_inesperada</code>, and the batch goes on. When the PJe session expires in the middle of a process’s documents, the session is renewed once per process and the remaining documents are requested in the new one. In the TRF1, TRF5 and TJPE <code>cpopg</code> and <code>cpopg_download</code>, renewed sessions that come back expired <code>max_renovacoes_falhas_seguidas</code> times in a row (constructor argument, default 2, <code>None</code> turns it off) end the batch: the following rows get <code>resposta_inesperada</code> (<code>None</code> in <code>cpopg_download</code>) without a request.</p>
 <p>Methods whose unit of work has no row to carry the reason (a page, a date window, an alias) raise <code>juscraper.core.exceptions.ColetaParcialError</code> instead of returning a partial result as if it were complete: the eSAJ auto-chunk, TJSP and TJMS <code>cjpg</code>, the paginated <code>cjsg</code> and <code>cjpg</code> of the other courts (see <strong>Pagination</strong>), ComunicaCNJ <code>listar_comunicacoes</code>, PDPJ <code>pesquisa</code> and DataJud <code>listar_processos</code>. <code>erro.resultado</code> has what was collected, always as a DataFrame of the parsed pages, rows or windows (also when a <code>*_download</code> method, which returns raw pages, raises it), and <code>erro.falhas</code> the failed units with their exceptions (see the <code>cjpg</code> example in the migration guide above).</p>
+</section>
+<section id="portal-behaviors-that-look-like-bugs" class="level2">
+<h2 class="anchored" data-anchor-id="portal-behaviors-that-look-like-bugs">Portal behaviors that look like bugs</h2>
+<p>Some results look wrong but come from the court’s portal, and juscraper passes them on as the portal serves them. This section lists the ones met in real collections, so that people and the language models that use the library can recognize them and handle them in the analysis instead of collecting again. Each entry gives the measurement date; the portals change without notice.</p>
+<section id="esaj-cjsg-tjsp-and-the-other-esaj-courts" class="level3">
+<h3 class="anchored" data-anchor-id="esaj-cjsg-tjsp-and-the-other-esaj-courts">eSAJ <code>cjsg</code> (TJSP and the other eSAJ courts)</h3>
+<ul>
+<li><strong>Requested date window versus <code>data_julgamento</code>.</strong> The portal applies the <code>data_julgamento_*</code> filter, and juscraper sends the dates as given. In the TJSP, part of the acórdãos judged in 2019 and 2021 match the filter on the day <em>after</em> the <code>data_julgamento</code> the portal shows. Measured on 30/11/2026 with one-day windows: the window <code>01/06/2021</code>–<code>01/06/2021</code> returned 8 of 41 acórdãos dated <code>31/05/2021</code>, and none of them came in the window <code>31/05/2021</code>–<code>31/05/2021</code>. The same happened on six of the twelve first days of the month tested in 2019 and 2021, and on none of the six tested in
+<ol start="2023" type="1">
+<li>A window can therefore bring rows dated the day before its start and miss rows dated its last day, while a collection of contiguous windows still gets each acórdão once. To select by the date shown, request one more day at the end and filter the <code>data_julgamento</code> column locally.</li>
+</ol></li>
+<li><strong><code>pesquisa</code> versus <code>ementa</code>.</strong> <code>pesquisa</code> is the portal’s free search and matches the term in the text of the decision, not only in the ementa. For a phrase that must appear in the ementa, pass it in <code>ementa=</code> (in the TJSP, <code>cjsg("", ementa='"apostas online"')</code>); the free search with common words brings many unrelated decisions.</li>
+<li><strong>HTTP 403 after a few dozen requests in a row.</strong> It is the portal’s rate limit, not a juscraper error; see <a href="#rate-limiting-and-retry-behaviour">Rate limiting and retry behaviour</a>. A broad term repeated over many pages hits it first.</li>
+</ul>
+</section>
+<section id="tjba-cjsg" class="level3">
+<h3 class="anchored" data-anchor-id="tjba-cjsg">TJBA <code>cjsg</code></h3>
+<ul>
+<li><strong><code>ementa</code> holds the text the API calls ementa, which is often the whole decision.</strong> juscraper copies the API field unchanged. Measured on 30/11/2026 (<code>cjsg('"apostas online"')</code>, 12 acórdãos): median of about 8,300 characters, starting with the court header, the parties and their lawyers, and half of them with the relatório. Treat the column as the decision text, and look for the ementa inside it if the analysis needs only that part. The date filters are on publication (<code>data_publicacao_*</code>).</li>
+</ul>
+</section>
+<section id="tjpr-cjsg" class="level3">
+<h3 class="anchored" data-anchor-id="tjpr-cjsg">TJPR <code>cjsg</code></h3>
+<ul>
+<li><strong><code>ementa</code> is <code>None</code> in two cases.</strong> Monocratic decisions have no ementa on the portal. Decisions whose ementa the portal has not released yet show the notice “Conteúdo pendente de análise e liberação para consulta pública.” instead of the text; this is common in recent decisions (79 of the first 100 rows of <code>cjsg('"apostas online"')</code> on 30/11/2026). juscraper returns <code>None</code> in both cases and a <code>UserWarning</code> with the count of the second.</li>
+<li><strong>Corte IDH precedents.</strong> The portal mixes Inter-American Court of Human Rights precedents into the table, outside the date filter. They are left out by default; <code>incluir_corte_idh=True</code> keeps them, with the <code>fonte</code> column.</li>
+</ul>
+</section>
+<section id="tjgo-cjsg" class="level3">
+<h3 class="anchored" data-anchor-id="tjgo-cjsg">TJGO <code>cjsg</code></h3>
+<ul>
+<li><strong>Every search returns empty.</strong> Since 12/11/2026 (Projudi 3.194.1) the portal requires a Cloudflare Turnstile token, which juscraper does not send. Without it the portal answers every search with an empty page and HTTP 200; <code>cjsg</code> returns the empty DataFrame with a <code>UserWarning</code> that says so. An empty result from the TJGO does not mean that nothing matches.</li>
+</ul>
+</section>
+<section id="tjpe-cjsg" class="level3">
+<h3 class="anchored" data-anchor-id="tjpe-cjsg">TJPE <code>cjsg</code></h3>
+<ul>
+<li><strong>“Nenhum documento encontrado” for any term.</strong> When the portal’s search is down, it answers every term this way, sometimes for one decision type only (monocratic decisions down, acórdãos working, in November 2026). <code>cjsg</code> returns the empty DataFrame with a <code>UserWarning</code>; compare with a term that surely has results before taking the empty result as an answer.</li>
+</ul>
+</section>
+<section id="tjdft-cjsg" class="level3">
+<h3 class="anchored" data-anchor-id="tjdft-cjsg">TJDFT <code>cjsg</code></h3>
+<ul>
+<li><strong>HTTP 503 for days.</strong> The project’s weekly integration tests of the TJDFT failed from 28/10 to 04/11/2026 and passed again on 11/11/2026, with the same endpoint. juscraper retries <code>503</code> as in <a href="#rate-limiting-and-retry-behaviour">Rate limiting and retry behaviour</a>; <code>politica={"cjsg": {"max_retries": 6}}</code> waits longer, but a persistent <code>RetryExhaustedError(status_code=503)</code> means the API is down, not that the search is wrong.</li>
+</ul>
+</section>
 </section>
 <section id="rate-limiting-and-retry-behaviour" class="level2">
 <h2 class="anchored" data-anchor-id="rate-limiting-and-retry-behaviour">Rate limiting and retry behaviour</h2>

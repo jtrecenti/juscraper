@@ -251,7 +251,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>buscar_em</td>
-<td><code>BuscarEmAceito</code></td>
+<td><code>BuscarEm</code> | None</td>
 <td>Onde procurar <code>pesquisa</code>: <code>"ementa"</code> (default; <code>None</code> também) ou <code>"inteiro_teor"</code> (texto integral da decisão, que inclui a ementa). Outro valor levanta <code>ValidationError</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -269,16 +269,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-</section>
-<section id="aliases-deprecados" class="level4 doc-section doc-section-aliases-deprecados">
-<h4 class="doc-section doc-section-aliases-deprecados anchored" data-anchor-id="aliases-deprecados">Aliases deprecados</h4>
-<ul>
-<li><code>query</code> / <code>termo</code> -&gt; <code>pesquisa</code></li>
-<li><code>data_inicio</code> / <code>data_fim</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_julgamento_de</code> / <code>data_julgamento_ate</code> -&gt; <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code></li>
-<li><code>data_publicacao_de</code> / <code>data_publicacao_ate</code> -&gt; <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code></li>
-<li><code>campo</code> -&gt; <code>buscar_em</code>: <code>campo="E"</code> vira <code>buscar_em="ementa"</code> e <code>campo="I"</code>, <code>buscar_em="inteiro_teor"</code>. <code>"E"</code> e <code>"I"</code> em <code>buscar_em</code> (<code>campo</code> por posição) também são convertidos, com aviso</li>
-</ul>
 </section>
 <section id="raises" class="level4 doc-section doc-section-raises">
 <h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h4>
@@ -304,7 +294,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando <code>campo</code> e <code>buscar_em</code> são passados juntos, ou quando a página lida não traz “N documentos encontrados”, por exemplo depois de uma mudança de markup do portal, também com <code>paginas=1</code>.</td>
+<td>Quando a página lida não traz “N documentos encontrados”, por exemplo depois de uma mudança de markup do portal, também com <code>paginas=1</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -364,7 +354,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do TJSC.</p>
-<p>Aceita os mesmos parâmetros e aliases deprecados de <a href="../reference/courts.tjsc.client.TJSCScraper.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjsc.client.TJSCScraper.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
