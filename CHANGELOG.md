@@ -23,10 +23,6 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
 
-### Fixed
-
-- `cjpg` do TJSP e do TJMS: o arquivo baixado com marcação que o parser não lê (o `AttributeError` de um elemento ausente) passa a ser uma página perdida, como o arquivo que não decodifica: a leitura do diretório levanta `ColetaParcialError` com as demais páginas em `.resultado`, e, se nenhum arquivo for lido, `ValueError` com o primeiro erro. Antes, o `AttributeError` subia e descartava as páginas lidas.
-
 ### Deprecated
 
 - `juscraper.utils.sanitize_filename`: deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto: nenhuma parte do juscraper a usa. Passa a emitir `DeprecationWarning`; o resultado não muda.
@@ -97,6 +93,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`, e o argumento `sentinel` de `resolve_deprecated_alias` passa a se chamar `nao_setado` (`sentinel` é nome embutido no Python 3.15).
 
 ### Fixed
+
+- `cjpg` do TJSP e do TJMS: o arquivo baixado com marcação que o parser não lê (o `AttributeError` de um elemento ausente) passa a ser uma página perdida, como o arquivo que não decodifica: a leitura do diretório levanta `ColetaParcialError` com as demais páginas em `.resultado`, e, se nenhum arquivo for lido, `ValueError` com o primeiro erro. Antes, o `AttributeError` subia e descartava as páginas lidas.
 
 - TJMT `cjsg` e `cjsg_download`: o erro de resposta da API diz o que o portal respondeu. A mensagem do `TJMTResponseError` traz a URL, o status, o `errorMessage` da API, quando houver, e os 200 primeiros caracteres do corpo; antes, esses dados só apareciam na causa encadeada, ou em lugar nenhum (envelope com `success` falso ou `errorMessage`, resposta sem `value.resultados` ou sem a contagem). O corpo que não é JSON, também depois das novas tentativas, e o JSON que não é objeto (lista no topo) saem como `TJMTJSONInvalidoError` (em `juscraper.courts.tjmt.download`), subclasse de `TJMTResponseError` e de `InvalidJSONResponseError`, como nos demais portais JSON: `motivo_falha` o classifica como `json_invalido`, e o `except TJMTResponseError`, `except InvalidJSONResponseError` e `except ValueError` continuam pegando o erro. Antes, a lista no topo saía como `TJMTResponseError` sem motivo no vocabulário, e o HTML com HTTP 200 que persistia nas tentativas saía como `InvalidJSONResponseError`, que o `except TJMTResponseError` não pegava.
 - PDPJ `contar`: o corpo `-1`, `+3` ou `1_000`, e `{"total": -2}`, levanta `InvalidJSONResponseError` em vez de virar contagem. O total embrulhado em `{"count": N}` ou `{"valor": N}` também deixa de ser aceito: nenhuma das duas chaves está na especificação da API (`processo-api/v2/api-docs`, v1.7.36), e a resposta real é o inteiro puro; `{"total": N}` continua aceito.
