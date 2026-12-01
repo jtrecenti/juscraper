@@ -7,7 +7,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.stf.download import BASE_URL
 from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
@@ -107,37 +107,28 @@ def test_limite_da_api_vira_value_error_sem_retry(stf, mocker):
     assert len(responses.calls) == 1
 
 
+@pytest.mark.parametrize(
+    "desafio",
+    [
+        {"body": "", "headers": {"x-amzn-waf-action": "challenge"}},
+        {"body": "<html><script>window.gokuProps = {}</script></html>", "content_type": "text/html"},
+    ],
+    ids=["cabecalho", "corpo"],
+)
 @responses.activate
-def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker):
-    """HTTP 202 com challenge renova o cookie uma vez e repete a mesma busca."""
+def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
+    """HTTP 202 com challenge renova o cookie uma vez e repete a mesma busca, sem entrar no ``expect_json``."""
     mocker.patch("time.sleep")
     obter = mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
-    responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
+    responses.add(responses.POST, BASE_URL, status=202, **desafio)
     _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
 
     df = stf.listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
 
     assert df.empty
     obter.assert_called_once_with()
+    assert len(responses.calls) == 3  # desafio, contagem e página
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
-
-
-@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
-@responses.activate
-def test_corpo_que_nao_e_json_retenta_e_levanta_com_a_url(stf, metodo, mocker):
-    """HTML (manutenção, proxy) ganha as novas tentativas do perfil e levanta ``InvalidJSONResponseError``.
-
-    Antes, o perfil ``cjsg`` não exigia JSON, e o HTML levantava ``PaginaInesperadaError`` na primeira resposta.
-    """
-    mocker.patch("time.sleep")
-    html = "<html><body>Sistema em manutencao</body></html>"
-    responses.add(responses.POST, BASE_URL, body=html, status=200, content_type="text/html")
-
-    with pytest.raises(InvalidJSONResponseError, match="Sistema em manutencao") as info:
-        getattr(stf, metodo)("pejotização")
-
-    assert info.value.url == BASE_URL
-    assert len(responses.calls) == 3
 
 
 @pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
@@ -168,25 +159,6 @@ def test_pagina_pedida_que_vem_sem_result_levanta_com_a_pagina(stf, mocker):
 
     assert info.value.pagina == 2
     assert len(responses.calls) == 2
-
-
-@responses.activate
-def test_desafio_no_corpo_sem_cabecalho_renova_o_token_e_repete(stf, mocker):
-    """O 202 com a página do desafio no corpo, sem ``x-amzn-waf-action``, não entra no ``expect_json``."""
-    mocker.patch("time.sleep")
-    obter = mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
-    responses.add(
-        responses.POST, BASE_URL, body="<html><script>window.gokuProps = {}</script></html>",
-        status=202, content_type="text/html",
-    )
-    _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
-
-    df = stf.listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
-
-    assert df.empty
-    obter.assert_called_once_with()
-    assert len(responses.calls) == 3  # desafio, contagem e página
-    assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
 
 
 @responses.activate

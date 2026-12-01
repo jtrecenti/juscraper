@@ -40,6 +40,10 @@ def _listar_stf(scraper):
     return scraper.listar_decisoes("dano moral", paginas=1)
 
 
+def _contar_stf(scraper):
+    return scraper.contar_decisoes("dano moral")
+
+
 def _ementa(scraper):
     return scraper.cjsg_ementa("uuid-de-teste")
 
@@ -48,6 +52,7 @@ def _ementa(scraper):
     ("sigla", "metodo", "url", "chamar"),
     [
         ("stf", responses.POST, STF_URL, _listar_stf),
+        ("stf", responses.POST, STF_URL, _contar_stf),
         ("tjba", responses.POST, TJBA_URL, _cjsg),
         ("tjdft", responses.POST, TJDFT_URL, _cjsg),
         ("tjpa", responses.POST, TJPA_URL, _cjsg),

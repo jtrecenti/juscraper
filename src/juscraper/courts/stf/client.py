@@ -23,9 +23,9 @@ from .parse import parse_contagem, validate_search_response
 from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
-    "STF", "busca", lambda dados: isinstance(dados.get("result"), dict),
+    "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
     "o objeto JSON da busca",
-    "o portal respondeu outra coisa (manutenção, página do proxy); tente de novo mais tarde",
+    "o portal respondeu um corpo de erro; tente de novo mais tarde",
 )
 
 
@@ -118,17 +118,17 @@ class STFScraper(HTTPScraper):
     def _buscar(self, payload: dict, pagina: int | None = None) -> dict:
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal
         # responde sem desafio e nao emite mais o aws-waf-token.
-        try:
-            resp = self._post(payload)
-        except _DesafioWAF:
-            self._renovar_token()
+        for tentativa in (1, 2):
             try:
                 resp = self._post(payload)
+                break
             except _DesafioWAF:
-                raise RuntimeError(
-                    "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
-                    "Aguarde alguns minutos antes de tentar outra vez."
-                ) from None
+                if tentativa == 2:
+                    raise RuntimeError(
+                        "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
+                        "Aguarde alguns minutos antes de tentar outra vez."
+                    ) from None
+                self._renovar_token()
         dados = exigir_pagina(
             exigir_json(resp, dict, url=BASE_URL), _RESPOSTA_DA_BUSCA, pagina=pagina, url=BASE_URL
         )
@@ -188,10 +188,11 @@ class STFScraper(HTTPScraper):
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Página além do teto, dia saturado, contagem inexata ou
                 alterada, IDs inválidos ou checkpoint incompatível/corrompido.
-            InvalidJSONResponseError: Quando a resposta da busca continua sem
-                corpo JSON em objeto (página de manutenção ou do proxy) depois
-                das novas tentativas do perfil ``cjsg``, com a URL, o status e o
-                começo do corpo. Subclasse de ``ValueError``.
+            InvalidJSONResponseError: Quando o corpo da busca não é JSON
+                (página de manutenção ou do proxy) depois das novas tentativas
+                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
+                tentativa), com a URL, o status e o começo do corpo. Subclasse
+                de ``ValueError``.
             PaginaInesperadaError: Quando o objeto JSON da busca vem sem
                 ``result`` (corpo de erro), com a página pedida. Subclasse de
                 ``ValueError``.
@@ -250,10 +251,11 @@ class STFScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            InvalidJSONResponseError: Quando a resposta da busca continua sem
-                corpo JSON em objeto (página de manutenção ou do proxy) depois
-                das novas tentativas do perfil ``cjsg``, com a URL, o status e o
-                começo do corpo. Subclasse de ``ValueError``.
+            InvalidJSONResponseError: Quando o corpo da busca não é JSON
+                (página de manutenção ou do proxy) depois das novas tentativas
+                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
+                tentativa), com a URL, o status e o começo do corpo. Subclasse
+                de ``ValueError``.
             PaginaInesperadaError: Quando o objeto JSON da busca vem sem
                 ``result`` (corpo de erro). Subclasse de ``ValueError``.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
