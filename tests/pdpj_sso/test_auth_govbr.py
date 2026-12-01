@@ -58,7 +58,7 @@ def test_access_vencido_vindo_do_login_e_recusado(mocker, scraper):
 def test_kwarg_desconhecido_levanta_type_error(mocker, scraper):
     login = mocker.patch(_LOGIN)
 
-    with pytest.raises(TypeError, match="parametro_inexistente"):
+    with pytest.raises(TypeError, match=rf"{type(scraper).__name__}\.auth_govbr\(\).*parametro_inexistente"):
         scraper.auth_govbr(parametro_inexistente=1)
 
     login.assert_not_called()
@@ -114,3 +114,39 @@ def test_login_com_falha_ao_gravar_nao_le_cache_antigo(mocker, scraper):
     scraper.auth_govbr()
 
     assert scraper.session.auth.ler_cache is None
+
+
+def test_kwarg_com_erro_de_digitacao_sugere_o_nome_certo(mocker, scraper):
+    mocker.patch(_LOGIN)
+
+    with pytest.raises(TypeError, match=r"timout.*timeout"):
+        scraper.auth_govbr(timout=60)
+
+
+def test_defaults_chegam_ao_login(mocker, scraper):
+    """``timeout`` de 300 s e navegador procurado na maquina, como documentado."""
+    login = mocker.patch(_LOGIN, return_value=CredencialPdpj(token(), token(7200)))
+
+    scraper.auth_govbr()
+
+    login.assert_called_once_with(timeout=300.0, navegador=None)
+
+
+def test_navegador_informado_chega_ao_login(mocker, scraper):
+    login = mocker.patch(_LOGIN, return_value=CredencialPdpj(token(), token(7200)))
+
+    scraper.auth_govbr(navegador="/opt/chromium/chrome")
+
+    login.assert_called_once_with(timeout=300.0, navegador="/opt/chromium/chrome")
+
+
+def test_login_salvo_renova_pelo_cache_e_grava_as_renovacoes(mocker, scraper):
+    mocker.patch(_LOGIN, return_value=CredencialPdpj(token(), token(7200)))
+    scraper.auth_govbr()
+
+    assert scraper.session.auth.ler_cache is carregar_credencial_cache
+    renovada = CredencialPdpj(token(sub="renovado"), token(7200))
+    scraper.session.auth.ao_renovar(renovada)
+
+    assert carregar_credencial_cache() == renovada
+    assert scraper.token == renovada.access_token

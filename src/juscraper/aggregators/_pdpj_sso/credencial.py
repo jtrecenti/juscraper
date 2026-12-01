@@ -32,11 +32,9 @@ def ler_exp(token: str) -> float | None:
     Raises:
         jwt.InvalidTokenError: Quando ``token`` nao e um JWT estrutural.
     """
-    claims = jwt.decode(
-        token,
-        options={"verify_signature": False, "verify_aud": False, "verify_exp": False},
-        algorithms=["RS256", "HS256", "ES256", "none"],
-    )
+    # Sem conferir a assinatura, o PyJWT (>= 2.10.1) ignora ``algorithms`` e
+    # desliga as conferencias de ``exp`` e ``aud``: o token vencido ainda e lido.
+    claims = jwt.decode(token, options={"verify_signature": False})
     exp = claims.get("exp")
     return float(exp) if isinstance(exp, (int, float)) else None
 
