@@ -145,6 +145,10 @@ def test_download_documents_baixa_texto_e_binario(mocker):
     assert len(df.iloc[0]["texto"]) > 0
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
     assert len(df.iloc[0]["_raw_binary_api"]) > 0
+    # O ``AuthPdpj`` em ``session.auth`` põe o token nas duas requisições.
+    assert [chamada.request.headers["Authorization"] for chamada in responses.calls] == [
+        f"Bearer {_fake_jwt()}"
+    ] * 2
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -197,6 +201,8 @@ def test_download_documents_sem_href_texto_baixa_so_binario(mocker):
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.iloc[0]["texto"] is None
+    # Sem pedido de texto, o bruto também fica ``None``, não ``""``.
+    assert df.iloc[0]["_raw_text_api"] is None
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
     assert len(df.iloc[0]["_raw_binary_api"]) > 0
 
@@ -223,6 +229,8 @@ def test_download_documents_href_texto_malformado_baixa_so_binario(mocker):
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.iloc[0]["texto"] is None
+    # Sem pedido de texto, o bruto também fica ``None``, não ``""``.
+    assert df.iloc[0]["_raw_text_api"] is None
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
 
 
@@ -368,6 +376,10 @@ def test_download_documents_limite_zero_nao_baixa_nem_pausa(mocker):
         ("tramitacao_ndarray", "tramitacao", UUID_BIN_1),
         ("dados_basicos_invalido", "documentos", UUID_TEXT_2),
         ("documentos_invalido", "tramitacao", UUID_BIN_1),
+        # ``dadosBasicos`` ausente não derruba a leitura dos outros caminhos.
+        ("sem_dados_basicos", "documentos", UUID_TEXT_2),
+        # Lista só com itens que não são objeto conta como vazia e passa ao próximo caminho.
+        ("dados_basicos_sem_objeto", "documentos", UUID_TEXT_2),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
@@ -408,6 +420,10 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
     elif metadata_location == "documentos_invalido":
         detalhes["dadosBasicos"]["documentos"] = []
         detalhes["documentos"] = {"container": "malformado"}
+    elif metadata_location == "sem_dados_basicos":
+        del detalhes["dadosBasicos"]
+    elif metadata_location == "dados_basicos_sem_objeto":
+        detalhes["dadosBasicos"]["documentos"] = ["item-que-nao-e-objeto"]
 
     responses.add(
         responses.GET,
@@ -490,6 +506,8 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
     ]
     assert df.loc[0, "alphaExtra"] == 1
     assert df.loc[0, "zetaExtra"] == 2
+    # A coluna preferida ausente do metadado entra vazia, como ``None``.
+    assert df.loc[0, "idCodex"] is None
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -528,6 +546,29 @@ def test_download_documents_sem_auth_levanta_runtime_error():
     base_df = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=_href_binario(UUID_BIN_1))])
     with pytest.raises(RuntimeError, match=r"[Aa]utentica"):
         scraper.download_documents(base_df)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_download_documents_linha_sem_numero_processo_e_pulada(mocker):
+    """Linha sem ``numeroProcesso`` (``None`` do ``cpopg`` que falhou) não derruba o lote."""
+    mocker.patch("time.sleep")
+    scraper = _authenticated_scraper()
+    sem_numero = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_2), href_binario=None)])
+    sem_numero["numeroProcesso"] = None
+    base_df = pd.concat(
+        [sem_numero, _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=None)])],
+        ignore_index=True,
+    )
+    responses.add(
+        responses.GET,
+        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        body=load_sample("jusbr", "documents/text_typical.txt"),
+        status=200,
+    )
+
+    df = scraper.download_documents(base_df)
+
+    assert df["hrefTexto"].tolist() == [_href_texto(UUID_TEXT_1)]
 
 
 def test_download_documents_kwarg_desconhecido_levanta_type_error():
