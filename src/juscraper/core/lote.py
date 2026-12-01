@@ -39,7 +39,13 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
 )
 
-_FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (*EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError)
+_FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (
+    *EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError, ErroDeGravacaoError,
+)
+"""Exceções de ``baixar`` que viram linha de falha em todo lote, além de ``DownloadEmLote.erros_com_motivo``.
+
+O motivo de cada uma sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`.
+"""
 
 
 @dataclass(frozen=True)
@@ -51,7 +57,8 @@ class DownloadEmLote:
             mensagem da coluna que falta.
         colunas: Colunas que o download de uma linha lê.
         erros_com_motivo: Exceções do download com o atributo de classe
-            ``motivo``, que vira o motivo da linha.
+            ``motivo``, que vira o motivo da linha por
+            :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`.
         coluna_caminho: Coluna com o caminho do arquivo (``None`` na falha).
         descricao: O que falhou, no plural, para o aviso agregado.
         logger: Logger do módulo do download, que registra a falha de cada linha.
@@ -122,16 +129,13 @@ def baixar_em_lote(
     if faltando and tabela.shape != (0, 0):
         raise ValueError(f"{lote.origem} sem as colunas {sorted(faltando)}.")
 
+    capturadas = (*lote.erros_com_motivo, *_FALHAS_DA_LINHA)
+
     def baixar_linha(linha: object) -> _Download:
         try:
             return _Download(baixar(linha), None)
-        except lote.erros_com_motivo as erro:
-            # As exceções de ``erros_com_motivo`` não têm base comum: cada uma declara o atributo de classe ``motivo``.
-            motivo, mensagem = erro.motivo, str(erro)  # type: ignore[attr-defined]
-        except _FALHAS_DA_LINHA as erro:
+        except capturadas as erro:
             motivo, mensagem = motivo_falha_ou_inesperada(erro), str(erro)
-        except ErroDeGravacaoError as erro:
-            motivo, mensagem = MOTIVO_ERRO_DE_GRAVACAO, str(erro)
         if motivo in (MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ERRO_DE_GRAVACAO):
             lote.logger.warning("%s: %s em %s; o lote para aqui: %s", metodo, motivo, lote.rotulo(linha), mensagem)
         else:

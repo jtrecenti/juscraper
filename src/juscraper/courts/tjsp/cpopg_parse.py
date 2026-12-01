@@ -12,8 +12,9 @@ from tqdm import tqdm
 from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
 from ...utils.cnj import CNJ_FORMATADO_RE
+from .._esaj.parse import FALHAS_DE_LEITURA
 from .._esaj.pasta import documento_vinculado
-from ._falhas import FALHAS_DE_LEITURA, arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
+from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
 from .cpopg_download import caminho_do_documento, links_da_busca
 
 # Mapping from normalized dt/dd labels to canonical dados keys
