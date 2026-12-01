@@ -178,7 +178,7 @@ class TJMTScraper(HTTPScraper):
                 (``"João da Silva"`` vai como ``"JOAO DA SILVA"``). A API
                 atual não aceita mais o identificador numérico, que é
                 rejeitado antes da rede. Nome com vírgula levanta
-                ``ValueError``, porque a API a lê como separador e somaria
+                ``ValidationError``, porque a API a lê como separador e somaria
                 os resultados de cada parte. ``None`` não filtra.
             orgao_julgador: Nome do órgão julgador, como
                 aparece na coluna ``orgao_julgador`` (ex.:
@@ -186,7 +186,8 @@ class TJMTScraper(HTTPScraper):
                 normalização de ``relator`` e a mesma recusa de vírgula.
                 ``None`` não filtra.
             tipo_processo: ``"Civel"``, ``"Cível"`` ou
-                ``"Criminal"``. ``None`` não filtra.
+                ``"Criminal"``; outro valor levanta ``ValidationError``.
+                ``None`` não filtra.
             thesaurus: Se ``True``, a API amplia a busca com
                 sinônimos. Default ``False``.
             tamanho_pagina: Documentos por página, de 1 a 10.000.
@@ -208,12 +209,12 @@ class TJMTScraper(HTTPScraper):
                 lista soma as classes
                 (``["Apelação Cível", "Agravo de Instrumento"]``); nela, o
                 nome que não existe é ignorado, sem aviso. Texto com vírgula
-                levanta ``ValueError``: a classe com vírgula no nome vai
+                levanta ``ValidationError``: a classe com vírgula no nome vai
                 dentro de uma lista
                 (``["Exceção de Incompetência, Suspeição e Impedimento"]``),
                 e chega à API com a vírgula trocada por U+FF0C, a forma que
                 filtrou essas classes em 16/11/2026. Lista sem nomes levanta
-                ``ValueError``. ``None`` não filtra.
+                ``ValidationError``. ``None`` não filtra.
             auto_chunk: Default ``True``. Com ``paginas=None``, a busca
                 com mais de 10.000 resultados é dividida em janelas de data de
                 publicação que cabem no teto da API, da mais recente para a
@@ -236,16 +237,15 @@ class TJMTScraper(HTTPScraper):
         Raises:
             TypeError: Kwarg desconhecido ou sem suporte na API
                 (``data_julgamento_*``).
-            ValidationError: Para os demais erros de validação do schema,
-                como ``relator``, ``orgao_julgador`` ou ``classe`` passados
-                como número, ``tipo_consulta`` desconhecido e
-                ``tamanho_pagina`` menor que 1 ou booleano.
-            ValueError: Data inválida ou início depois do fim; ``relator``,
-                ``orgao_julgador`` ou ``classe`` só com dígitos; ``relator``,
-                ``orgao_julgador`` ou ``classe`` em texto com vírgula;
-                ``classe`` em lista sem nomes; ``tipo_processo`` desconhecido;
-                ``tamanho_pagina`` acima de 10.000; página além do teto de
-                10.000 resultados.
+            ValidationError: Para os demais erros de validação do schema
+                (subclasse de ``ValueError``): ``relator``,
+                ``orgao_julgador`` ou ``classe`` passados como número ou só
+                com dígitos; ``relator``, ``orgao_julgador`` ou ``classe``
+                em texto com vírgula; ``classe`` em lista sem nomes;
+                ``tipo_consulta`` ou ``tipo_processo`` desconhecido;
+                ``tamanho_pagina`` menor que 1, acima de 10.000 ou booleano.
+            ValueError: Data inválida ou início depois do fim; página além do
+                teto de 10.000 resultados.
             TJMTConfigError: A configuração pública do portal não foi
                 encontrada ou aponta para outra API.
             TJMTResponseError: A API respondeu com erro no envelope ou sem a

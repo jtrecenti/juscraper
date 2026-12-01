@@ -268,9 +268,9 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
     Raises:
         RuntimeError: A aba não trouxe o dropdown (layout mudado); o ID
             numérico continua aceito.
-        ValueError: O trecho não tem letra nem número, não aparece em nenhuma
-            opção ou aparece em mais de uma. A mensagem lista as opções
-            candidatas com o ID.
+        ValueError: O trecho não aparece em nenhuma opção ou aparece em mais
+            de uma. A mensagem lista as opções candidatas com o ID. O trecho
+            sem letra nem número o schema já recusou.
     """
     if not opcoes:
         raise RuntimeError(
@@ -279,12 +279,6 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
             "numérico da opção."
         )
     chave = _chave_caso(nome)
-    if not chave:
-        # Trecho vazio estaria em toda opção e escolheria uma sem casar nada.
-        raise ValueError(
-            f"TRF3 cjsg: o caso {nome!r} não tem letra nem número para buscar no "
-            "dropdown \"Sistema Interamericano\". Passe o ID ou um trecho do nome."
-        )
     exatas = [op for op in opcoes if _chave_caso(op[0]) == chave]
     casadas = exatas or [op for op in opcoes if chave in _chave_caso(op[0])]
     if len(casadas) == 1:

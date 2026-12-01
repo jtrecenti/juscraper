@@ -185,8 +185,6 @@ def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker
     [
         ("Peru", "ambíguo", ["10:", "12:", "13:"]),
         ("caso que não existe", "não aparece em nenhuma", ["1:", "2:", "13:"]),
-        # Sem letra nem número: o trecho vazio estaria em toda opção.
-        ("☃", "não tem letra nem número", []),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
@@ -201,6 +199,16 @@ def test_cjsg_sistema_interamericano_nome_sem_opcao_unica_levanta_sem_buscar(moc
     for candidata in candidatas:
         assert candidata in str(exc_info.value)
     assert len(responses.calls) == 1
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_sistema_interamericano_sem_letra_nem_numero_levanta_sem_rede(metodo):
+    """O trecho vazio em ASCII estaria em toda opção: o schema o recusa antes de qualquer requisição."""
+    with pytest.raises(ValidationError, match="não tem letra nem número"):
+        getattr(jus.scraper("trf3"), metodo)(paginas=1, sistema_interamericano="☃")
+
+    assert len(responses.calls) == 0
 
 
 @responses.activate(registry=OrderedRegistry)
