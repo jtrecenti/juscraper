@@ -12,7 +12,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.waf import USER_AGENT
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import TYPE_MINUTA_MAP, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
+from .download import _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
 from .parse import cjsg_parse_manager
 from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
@@ -106,20 +106,8 @@ class TJTOScraper(HTTPScraper):
         between cjsg (``"2"``) and cjpg (``"1"``); it does not live in
         the schema because it is set by the calling method, not the user.
         """
-        type_minuta = TYPE_MINUTA_MAP.get(inp.tipo_documento, "1")
-
         return cjsg_download_manager(
-            termo=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            type_minuta=type_minuta,
-            tip_criterio_inst=instancia,
-            tip_criterio_data=inp.ordenacao,
-            numero_processo=inp.numero_processo or "",
-            dat_jul_ini=inp.data_julgamento_inicio or "",
-            dat_jul_fim=inp.data_julgamento_fim or "",
-            soementa=inp.soementa,
+            inp, instancia=instancia, request_fn=self._request_with_retry, sleep_time=self.sleep_time
         )
 
     # --- cjsg (2o grau) ---

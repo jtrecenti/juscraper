@@ -18,6 +18,7 @@ from typing import Any
 
 from juscraper.courts.tjpa.client import TJPAScraper
 from juscraper.courts.tjpa.download import build_cjsg_payload, post_cjsg
+from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 
 from ._util import dump, samples_dir_for
 
@@ -53,7 +54,7 @@ def _minify(raw: bytes) -> bytes:
 
 
 def _capture(scraper: TJPAScraper, dest, pesquisa: str, pagina_1based: int, filename: str, **filtros: Any) -> None:
-    payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **filtros)
+    payload = build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa, **filtros), pagina_0based=pagina_1based - 1)
     response = post_cjsg(scraper._request_with_retry, payload)
     response.encoding = "utf-8"
     dump(dest / filename, _minify(response.content))

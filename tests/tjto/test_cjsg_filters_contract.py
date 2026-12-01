@@ -11,6 +11,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjto.schemas import InputCJSGTJTO
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
 
 
@@ -30,15 +31,17 @@ def test_cjsg_all_filters_land_in_body(mocker):
     """Every TJTO public filter must reach the form body."""
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
-        "dano moral",
+        InputCJSGTJTO(
+            pesquisa="dano moral",
+            tipo_documento="decisoes",
+            ordenacao="ASC",
+            numero_processo="0000000-00.0000.0.00.0000",
+            data_julgamento_inicio="01/01/2024",
+            data_julgamento_fim="31/03/2024",
+            soementa=True,
+        ),
         start=0,
-        type_minuta="2",
-        tip_criterio_inst="2",
-        tip_criterio_data="ASC",
-        numero_processo="0000000-00.0000.0.00.0000",
-        dat_jul_ini="01/01/2024",
-        dat_jul_fim="31/03/2024",
-        soementa=True,
+        instancia="2",
     ))
 
     df = jus.scraper("tjto").cjsg(
@@ -77,7 +80,7 @@ def test_cjsg_tipo_documento_decisoes_le_a_pagina_de_decisoes(mocker):
     """
     mocker.patch("time.sleep")
     _add_post(
-        build_cjsg_payload("direito", start=0, type_minuta="2", tip_criterio_inst="2"),
+        build_cjsg_payload(InputCJSGTJTO(pesquisa="direito", tipo_documento="decisoes"), start=0, instancia="2"),
         sample="cjsg/decisoes_single_page.html",
     )
 
