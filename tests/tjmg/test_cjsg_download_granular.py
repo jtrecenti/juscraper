@@ -264,6 +264,7 @@ class TestSolveCaptcha:
         mocker.patch.dict(sys.modules, {"txtcaptcha": None})
         request_fn = MagicMock()
         session = MagicMock(spec=requests.Session)
+        session.cookies = requests.cookies.RequestsCookieJar()
         with pytest.raises(RuntimeError, match="TJMG requires txtcaptcha"):
             _solve_captcha(request_fn, session)
         # O import e a primeira coisa: nenhum request foi disparado.

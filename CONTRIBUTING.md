@@ -568,6 +568,18 @@ Regra: **a recusa e o bloqueio do portal chegam a quem usa a biblioteca com a me
 - **Sample.** Cada página de recusa ou de bloqueio é gravada pelo script de captura do tribunal, que a confere como o raspador antes de gravar, e entra em `Leitura.ignorar` de `tests/schemas/test_output_columns.py`. Quando o schema recusa a busca, a captura chama a função de download do módulo.
 - **Guarda.** `tests/test_busca_sem_criterio.py` chama cada endpoint de busca com `pesquisa` (os `Input*` de `tests/schemas/_registro.py`) só com espaços, sem outro critério e com a rede bloqueada, e exige `ValueError` sem requisição. Ficam de fora os endpoints de `ACEITA_SEM_CRITERIO`, com a sondagem que mostrou o portal buscando sem critério, e os de `SEM_SONDAGEM`, com o motivo. Endpoint novo que vai à rede reprova até ser classificado.
 
+### Sessão validada por captcha ou token
+
+Regra: **o endpoint que depende de sessão validada trata a expiração no próprio pedido.** Sem isso, a expiração no meio do lote vira falha de cada linha seguinte ou página perdida, e o raspador parece quebrado só em parte do dia.
+
+- **TJMG.** Os dois portais validam o mesmo captcha (`captcha.svl` e a ação DWR `ValidacaoCaptchaAction.isCaptchaValid`) e respondem HTTP 401 quando a validação expirou ou ainda não foi feita. O pedido passa por `tjmg/captcha.py::repetir_revalidando`, que no 401 resolve o captcha de novo e repete, até duas vezes; depois, o 401 propaga como o erro HTTP que é. O que muda entre os portais fica em `PortalCaptcha`: o `cjsg` (`www5`, DWR 2, `httpSessionId` no corpo) e o `cposg` (`www4`, DWR 3, `instanceId` no corpo, captcha só em parte do dia). No `cposg`, o captcha recusado nas três tentativas (`CaptchaEsgotadoError`) é falha do número, como as de transporte. Confere: `test_cjsg_revalida_captcha_quando_sessao_expira` e os testes de captcha de `tests/tjmg/test_cposg_contract.py`.
+- **Endpoint novo com sessão de captcha do TJMG** usa `repetir_revalidando` com o seu `PortalCaptcha` e ganha contrato com 401 seguido de sucesso, captcha recusado e 401 que persiste.
+- **Limites conhecidos** (levantamento de 01/12/2026). O helper fica no pacote do TJMG porque nenhum outro tribunal repete "revalidar no 401":
+  - TRF6 `cpopg` resolve o captcha a cada CNJ, numa busca nova, e não reaproveita sessão: não há o que expirar.
+  - PDPJ renova o token pelo SSO antes de vencer (`_pdpj_sso/renovacao.py`), e JusBR não tem como renová-lo: nos dois, o 401 é token inválido e interrompe o lote (**Falha por linha**).
+  - TJGO (Turnstile), TSE (token de captcha) e os portais com reCAPTCHA desligado no servidor (TJRJ, TJPE, TRF5) não têm sessão de captcha que o raspador valide.
+  - A página do 401 do `cposg` não tem sample: o portal só pede o captcha em parte do dia (o 401 foi às 10h40 de 01/12/2026, e às 20h30 a consulta respondia sem captcha). `tests/fixtures/capture/tjmg_cposg.py` a grava em `resultado_nao_validado.html` quando roda nesse horário; o raspador lê só o status.
+
 ### Download cpopg e cposg do TJSP
 
 Área fechada em 30/11/2026, depois de #835, #846, #849, #870, #880 e #883. Mudança nela confere a lista abaixo, e cada item diz o que o confere. O que não está na lista nem em **Limites conhecidos do download cpopg e cposg** não é pendência da área, e a revisão não abre sessão nova por item que já está lá.

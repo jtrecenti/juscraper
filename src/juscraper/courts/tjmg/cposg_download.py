@@ -1,7 +1,7 @@
 """HTTP-level helpers for the TJMG second-degree case lookup (``cposg``).
 
 A consulta processual de 2a instancia (``www4.tjmg.jus.br/juridico/sf``)
-nao tem captcha. O fluxo usa duas paginas:
+usa duas paginas:
 
 1. ``proc_resultado2.jsp?listaProcessos=<numero>`` — aceita CNJ (20 digitos)
    ou numero TJMG (17 digitos) e lista todos os recursos daquele numero
@@ -9,6 +9,12 @@ nao tem captcha. O fluxo usa duas paginas:
 2. ``proc_partes_advogados2.jsp?listaProcessos=<numero TJMG>`` — partes e
    advogados (com OAB) de um recurso. So aceita o numero TJMG; com CNJ o
    backend responde HTTP 500.
+
+Em parte do dia, o portal pede o captcha numerico do TJMG antes da consulta: o
+JavaScript pergunta a ``ValidacaoCaptchaAction.exibirCaptcha`` e, sem sessao
+validada, as duas paginas respondem HTTP 401 (medido em 01/12/2026: 401 as
+10h40, 200 sem captcha as 20h30, horario de Brasilia). O 401 leva a resolver o
+captcha na mesma sessao e repetir a pagina (:mod:`.captcha`), como no ``cjsg``.
 """
 from __future__ import annotations
 
@@ -19,8 +25,11 @@ from collections.abc import Callable
 from tqdm.auto import tqdm
 
 from juscraper.core.avisos import avisar
+from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import FALHAS_DE_TRANSPORTE
 from juscraper.core.http import RequestFn
+
+from .captcha import PortalCaptcha, exigir_captcha, repetir_revalidando
 
 logger = logging.getLogger("juscraper.tjmg")
 
@@ -33,12 +42,43 @@ ENCODING = "iso-8859-1"
 
 
 PERFIL_CPOSG = "cposg"
-"""Perfil HTTP das paginas de resultado e de partes do ``cposg``."""
+"""Perfil HTTP das paginas de resultado e de partes do ``cposg`` e do captcha delas."""
+
+
+def _corpo_dwr_cposg(code: str, _jsessionid: str) -> str:
+    """Corpo DWR 3 da validacao do captcha; o DWR 3 recusa o corpo sem ``instanceId``."""
+    return (
+        "callCount=1\n"
+        "nextReverseAjaxIndex=0\n"
+        "c0-scriptName=ValidacaoCaptchaAction\n"
+        "c0-methodName=isCaptchaValid\n"
+        "c0-id=0\n"
+        f"c0-param0=string:{code}\n"
+        "batchId=0\n"
+        "instanceId=0\n"
+        "page=%2Fjuridico%2Fsf%2Fproc_massiva2.jsp\n"
+        "scriptSessionId=\n"
+        "windowName=\n"
+    )
+
+
+CAPTCHA_CPOSG = PortalCaptcha(BASE, _corpo_dwr_cposg, PERFIL_CPOSG, "cposg")
+"""Captcha da consulta de 2a instancia (``www4``), validado por DWR 3."""
+
+FALHAS_DA_CONSULTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, CaptchaEsgotadoError)
+"""Falhas de uma pagina que viram "sem dados" para o numero, sem abortar o lote."""
 
 
 def _get(request_fn: RequestFn, url: str, numero: str) -> str:
-    """GET de uma pagina da consulta, com o retry do perfil :data:`PERFIL_CPOSG`."""
-    resp = request_fn("GET", url, params={"listaProcessos": numero}, perfil=PERFIL_CPOSG)
+    """GET de uma pagina da consulta, com o retry do perfil e a revalidacao do captcha no 401.
+
+    Raises:
+        CaptchaEsgotadoError: O portal recusou o captcha em todas as tentativas.
+    """
+    resp = repetir_revalidando(
+        lambda: request_fn("GET", url, params={"listaProcessos": numero}, perfil=PERFIL_CPOSG),
+        lambda: exigir_captcha(request_fn, CAPTCHA_CPOSG),
+    )
     return resp.content.decode(ENCODING)
 
 
@@ -51,11 +91,12 @@ def fetch_partes(request_fn: RequestFn, numero_tjmg: str) -> str | None:
     """Baixa a pagina de partes/advogados de um recurso (numero TJMG, 17 digitos).
 
     Retorna ``None`` quando a consulta falha apos os retries (status
-    retryable esgotado, timeout, erro de conexao ou outro 4xx).
+    retryable esgotado, timeout, erro de conexao ou outro 4xx) ou quando o
+    portal recusa o captcha em todas as tentativas.
     """
     try:
         return _get(request_fn, PARTES_URL, numero_tjmg)
-    except FALHAS_DE_TRANSPORTE as exc:
+    except FALHAS_DA_CONSULTA as exc:
         logger.warning("TJMG cposg: falha ao baixar partes de %s: %s", numero_tjmg, exc)
         return None
 
@@ -84,9 +125,10 @@ def cposg_download(
         try:
             resultado = fetch_resultado(request_fn, numero)
         # Falha de transporte vira "sem dados" para o numero, sem abortar o
-        # lote; inclui 403/429/5xx esgotados. Efeito colateral: um bloqueio de
-        # IP via 403/429 nao interrompe o lote, que so avisa no fim.
-        except FALHAS_DE_TRANSPORTE as exc:
+        # lote; inclui 403/429/5xx esgotados e o captcha recusado. Efeito
+        # colateral: um bloqueio de IP via 403/429 nao interrompe o lote, que
+        # so avisa no fim.
+        except FALHAS_DA_CONSULTA as exc:
             logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, exc)
             falhas.append(numero)
             out.append(item)
