@@ -92,7 +92,7 @@ def resolver_captcha(
     except ImportError as exc:  # pragma: no cover - dependency check
         raise RuntimeError(
             "TJMG requires txtcaptcha to decode its image captcha. "
-            "Install it with `pip install txtcaptcha`."
+            "Install it with `pip install juscraper[tjmg]`."
         ) from exc
 
     for attempt in range(1, max_attempts + 1):

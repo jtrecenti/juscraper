@@ -578,7 +578,8 @@ Regra: **o endpoint que depende de sessão validada trata a expiração no próp
   - TRF6 `cpopg` resolve o captcha a cada CNJ, numa busca nova, e não reaproveita sessão: não há o que expirar.
   - PDPJ renova o token pelo SSO antes de vencer (`_pdpj_sso/renovacao.py`), e JusBR não tem como renová-lo: nos dois, o 401 é token inválido e interrompe o lote (**Falha por linha**).
   - TJGO (Turnstile), TSE (token de captcha) e os portais com reCAPTCHA desligado no servidor (TJRJ, TJPE, TRF5) não têm sessão de captcha que o raspador valide.
-  - A página do 401 do `cposg` não tem sample: o portal só pede o captcha em parte do dia (o 401 foi às 10h40 de 01/12/2026, e às 20h30 a consulta respondia sem captcha). `tests/fixtures/capture/tjmg_cposg.py` a grava em `resultado_nao_validado.html` quando roda nesse horário; o raspador lê só o status.
+  - A página do 401 do `cposg` não tem sample: o portal só pede o captcha em parte do dia (o 401 foi às 10h40 de 01/12/2026, e às 20h30 a consulta respondia sem captcha). `tests/fixtures/capture/tjmg_cposg.py` a grava em `resultado_nao_validado.html` quando roda nesse horário (e o arquivo entra então em `Leitura.ignorar`); o raspador lê só o status.
+  - Sem o `txtcaptcha`, o `RuntimeError` do `cposg` interrompe o lote quando o portal passa a pedir o captcha, e as linhas já baixadas se perdem, como no `ImportError` do TRF6 e no 401 do PDPJ: nenhum número seguinte passaria, e o erro diz o que instalar.
 
 ### Download cpopg e cposg do TJSP
 

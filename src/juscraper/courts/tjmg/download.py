@@ -8,10 +8,11 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import NamedTuple
+from urllib.parse import urlparse
 
 import requests
 
-from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
@@ -26,7 +27,7 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 
-from .captcha import PortalCaptcha, repetir_revalidando, resolver_captcha
+from .captcha import PortalCaptcha, exigir_captcha, repetir_revalidando
 from .parse import (
     INICIO_DO_ACORDAO,
     cjsg_parse,
@@ -45,6 +46,7 @@ logger = logging.getLogger("juscraper.tjmg")
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
+_DOMINIO = urlparse(BASE).hostname
 
 PERFIL_CJSG = "cjsg"
 """Perfil HTTP de todas as requisicoes do ``cjsg`` (formulario, captcha e busca)."""
@@ -127,18 +129,14 @@ CAPTCHA_CJSG = PortalCaptcha(BASE, _corpo_dwr_cjsg, PERFIL_CJSG, "cjsg")
 """Captcha da jurisprudência (``www5``), validado por DWR 2."""
 
 
-def _solve_captcha(
-    request_fn: RequestFn,
-    session: requests.Session,
-    max_attempts: int = 3,
-) -> bool:
-    """Resolve o captcha da jurisprudência na sessão de ``session`` (:func:`resolver_captcha`).
+def _jsessionid(session: requests.Session) -> str:
+    """``JSESSIONID`` da jurisprudência, que o DWR 2 do ``www5`` exige no corpo.
 
-    O DWR 2 do ``www5`` exige o ``JSESSIONID`` no corpo, lido do cookie jar.
+    Lido pelo domínio: depois de um ``cposg``, a sessão guarda também o
+    ``JSESSIONID`` do ``www4``, e a leitura só pelo nome levantaria
+    ``CookieConflictError``.
     """
-    return resolver_captcha(
-        request_fn, CAPTCHA_CJSG, jsessionid=session.cookies.get("JSESSIONID") or "", max_attempts=max_attempts
-    )
+    return session.cookies.get("JSESSIONID", domain=_DOMINIO) or ""
 
 
 def _build_params(inp: InputCJSGTJMG, pagina: int, total: int) -> dict:
@@ -204,10 +202,7 @@ def _validate_session(
             tentativas (motivo ``captcha_esgotado``).
     """
     exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
-    if not _solve_captcha(request_fn, session, max_attempts=max_attempts):
-        raise CaptchaEsgotadoError(
-            f"TJMG captcha validation failed after {max_attempts} attempts."
-        )
+    exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=_jsessionid(session), max_attempts=max_attempts)
 
 
 def _fetch_page_revalidating(
