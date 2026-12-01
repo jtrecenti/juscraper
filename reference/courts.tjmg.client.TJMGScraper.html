@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-512bcec74111e8715135e0dc993a0cd7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -338,29 +338,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Quando um filtro tem formato inválido, ou <code>pesquisa</code> está vazia: o formulário exige as palavras, e as datas não bastam.</td>
 </tr>
 <tr class="odd">
+<td></td>
+<td><code>BuscaRecusadaError</code></td>
+<td>Quando o formulário volta com a recusa do portal (“Informe o(a) …”); a mensagem do portal vai no erro.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
 <td>A busca comum teve resultados demais (“muitos resultados”) com <code>paginas</code> explícito ou <code>auto_chunk=False</code>; passe <code>paginas=None</code> ou restrinja as datas ou os termos.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Uma página falhou depois das tentativas do perfil <code>"cjsg"</code>, com outra já baixada antes dela. A busca para nessa página; <code>.resultado</code> traz as anteriores, e a mensagem lista as que faltam (e, na busca categorizada, a lista da página e as seguintes). Na busca dividida por data, a falha depois da divisão também levanta, e a mensagem diz o intervalo de datas que falta. Sem página baixada antes, sobe a exceção original (<code>requests.ConnectionError</code>, por exemplo).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>TJMGBuscaSemListaError</code></td>
 <td>O portal respondeu a página 1 com o erro do banco (<code>ORA-20000 ... DRG-10599</code>), visto sem filtro de data e em faixas longas.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>CaptchaEsgotadoError</code></td>
 <td>O portal recusou o captcha em todas as tentativas.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>O formulário que abre a sessão do captcha não veio; a página 1 não é a lista de acórdãos nem o aviso de nenhum resultado, ou traz acórdãos sem o total; ou uma página seguinte não é a lista, vem sem acórdãos dentro do total ou repete outra. Com outra página já baixada, vem dentro do <code>ColetaParcialError</code>, como a falha HTTP.</td>

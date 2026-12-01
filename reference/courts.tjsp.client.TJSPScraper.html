@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-512bcec74111e8715135e0dc993a0cd7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -880,14 +880,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Quando um filtro tem formato inválido, ou sem termo nem filtro: o eSAJ recusa a busca com “Preencha ao menos um campo de pesquisa.”.</td>
 </tr>
 <tr class="odd">
+<td></td>
+<td><code>BuscaRecusadaError</code></td>
+<td>Quando o eSAJ recusa a busca mesmo assim; a mensagem do portal vai no erro.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>QueryTooLongError</code></td>
 <td>No TJSP, quando <code>pesquisa</code> excede 120 chars.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando parte das páginas baixadas não pode ser lida; <code>.resultado</code> traz o DataFrame das páginas lidas. Ver <code>cjpg_parse_manager</code>.</td>
@@ -1002,9 +1007,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
+<td>Quando um filtro tem formato inválido, ou sem termo nem filtro, como em <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>.</td>
 </tr>
 <tr class="odd">
+<td></td>
+<td><code>BuscaRecusadaError</code></td>
+<td>Quando o eSAJ recusa a busca mesmo assim.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>QueryTooLongError</code></td>
 <td>No TJSP, quando <code>pesquisa</code> excede 120 chars.</td>

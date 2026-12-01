@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-512bcec74111e8715135e0dc993a0cd7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -261,6 +261,57 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>buscar_em</code> takes <code>"ementa"</code> (only the headnote) or <code>"inteiro_teor"</code> (the full text of the decision, which includes the headnote). A value only one portal offers stays in that tribunal alone. Each scraper accepts only the values its portal has, and its default is the field the portal searches by default, so <code>pesquisa</code> alone keeps working as before. Use it to search terms in decisions without an ementa, such as single-judge decisions and sentenças:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>tjrn.cjsg(<span class="st">"dano moral"</span>, buscar_em<span class="op">=</span><span class="st">"inteiro_teor"</span>, decisoes<span class="op">=</span><span class="st">"Sentença"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Every scraper that lets you pick the field uses <code>buscar_em</code>: STM, TJSC, TJPA, TJRN and TJDFT <code>cjsg</code>, and STF <code>listar_decisoes</code>/<code>contar_decisoes</code>. STM also takes <code>"numero"</code> (the case number), which only its portal offers. In STF and TJDFT, <code>"inteiro_teor"</code> adds the full text to the fields of the default search, as the portal option does, and that default search already goes beyond the headnote (in STF, the decision text, indexing and parties; in TJDFT, the <em>espelho</em> of the acórdão). TJPA sends the choice to its API, which ignored it on 26 Nov 2026, as did the portal’s own website: both values searched the headnote and the full text. The older names (STM and TJSC <code>campo</code>, TJPA <code>query_scope</code>, STF and TJDFT <code>inteiro_teor</code>) were removed in 0.7.0; see the Migration Guide. In the eSAJ family, TJSP and TRF3, <code>pesquisa</code> already searches the whole document and <code>ementa</code> is a separate text filter that combines with it.</p>
+<section id="searches-the-portal-refuses" class="level4">
+<h4 class="anchored" data-anchor-id="searches-the-portal-refuses">Searches the portal refuses</h4>
+<p>Some portals refuse a search without a term or without any field filled in. juscraper checks those requirements before any request and raises <code>ValueError</code> naming the parameters that would satisfy the portal: a <code>ValidationError</code> (a subclass of <code>ValueError</code>) where the schema checks them, a plain <code>ValueError</code> in TRF3 and ComunicaCNJ. A <code>pesquisa</code> with only spaces counts as missing.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tribunal and method</th>
+<th>What the portal requires</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TJSP and TJMS <code>cjpg</code></td>
+<td>one of <code>pesquisa</code>, <code>classe</code>, <code>assunto</code>, <code>vara</code>, <code>id_processo</code> or a judgment date</td>
+</tr>
+<tr class="even">
+<td>TJAP <code>cjsg</code></td>
+<td><code>pesquisa</code>, <code>numero_processo</code>, <code>numero_acordao</code>, <code>numero_ano</code>, <code>relator</code>, <code>secretaria</code>, <code>classe</code>, <code>origem</code> or a <code>votacao</code> other than <code>"0"</code></td>
+</tr>
+<tr class="odd">
+<td>TJMG <code>cjsg</code></td>
+<td><code>pesquisa</code> (dates are not enough)</td>
+</tr>
+<tr class="even">
+<td>TJPE <code>cjsg</code></td>
+<td><code>pesquisa</code>, <code>relator</code>, <code>classe</code>, <code>assunto</code>, <code>meio_tramitacao</code> or a judgment date</td>
+</tr>
+<tr class="odd">
+<td>TJPI <code>cjsg</code></td>
+<td><code>pesquisa</code> (the filters are not enough)</td>
+</tr>
+<tr class="even">
+<td>TJRJ <code>cjsg</code></td>
+<td><code>pesquisa</code></td>
+</tr>
+<tr class="odd">
+<td>TRF3 <code>cjsg</code></td>
+<td><code>pesquisa</code> or a filter</td>
+</tr>
+<tr class="even">
+<td>ComunicaCNJ <code>listar_comunicacoes</code></td>
+<td><code>pesquisa</code> or <code>numero_processo</code></td>
+</tr>
+</tbody>
+</table>
+<p>When a portal refuses a search anyway, the error carries the portal’s own message: <code>juscraper.core.exceptions.BuscaRecusadaError</code>, a subclass of <code>PaginaInesperadaError</code>, with the text in <code>mensagem_do_portal</code> (eSAJ <code>cjpg</code>, TJMG and TJPE). Other messages the eSAJ shows in place of the results, such as “Tente novamente mais tarde”, come in the text of the <code>PaginaInesperadaError</code>. A block page served with HTTP 200 raises <code>BotChallengeBlockedError</code> on the first response, without retrying; in TJRO, the message quotes the portal’s page, which asks for a support ticket by e-mail and shows a support ID.</p>
+</section>
 </section>
 <section id="date-filters" class="level3">
 <h3 class="anchored" data-anchor-id="date-filters">Date Filters</h3>
