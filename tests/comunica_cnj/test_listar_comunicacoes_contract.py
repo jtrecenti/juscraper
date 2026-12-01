@@ -285,6 +285,10 @@ def test_resposta_de_erro_com_200_levanta(mocker):
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao")
 
     assert erro.value.pagina == 1
+    # O endereço da resposta recusada vai no erro e na mensagem.
+    assert erro.value.url is not None
+    assert erro.value.url.startswith(BASE_URL)
+    assert erro.value.url in str(erro.value)
 
 
 @responses.activate
@@ -304,8 +308,10 @@ def test_contagem_ausente_levanta(mocker):
     del sample["count"]
     _add_corpo(json.dumps(sample), pesquisa="embargos infringentes", pagina=1, itens_por_pagina=100)
 
-    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+    with pytest.raises(PaginaInesperadaError, match=r"^ComunicaCNJ: .*não traz a contagem") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="embargos infringentes")
+
+    assert erro.value.tribunal == "ComunicaCNJ"
 
 
 @responses.activate
