@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-512bcec74111e8715135e0dc993a0cd7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -311,25 +311,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>relator</td>
 <td><code>str</code> | None</td>
-<td>Nome do relator (deve bater exatamente com o valor do dropdown do formulário).</td>
+<td>Nome do relator (deve bater exatamente com o valor do dropdown do formulário; fora dele, <code>BuscaRecusadaError</code>).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>classe</td>
 <td><code>str</code> | None</td>
-<td>Código CNJ da classe.</td>
+<td>Código CNJ da classe, como no dropdown do formulário.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>assunto</td>
 <td><code>str</code> | None</td>
-<td>Código CNJ do assunto.</td>
+<td>Código CNJ do assunto, como no dropdown do formulário.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>meio_tramitacao</td>
 <td><code>str</code> | None</td>
-<td>Filtro de meio de tramitação (ex.: <code>"ELETRONICO"</code>).</td>
+<td><code>"FISICO"</code> ou <code>"ELETRONICO"</code>; sozinho, não basta como critério. Sem ele (opção “Ambos” do portal), o portal nem sempre junta os dois meios: em 01/12/2026, também no navegador, “dano moral” e <code>classe="202"</code> trouxeram só processos físicos (535 agravos, contra 1000 com <code>"ELETRONICO"</code>), enquanto buscas com data de julgamento juntaram os dois. Para cobrir os dois meios, busque com cada um. Na mesma data, as monocráticas de “dano moral” vieram só sem o filtro ou com <code>"FISICO"</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -371,7 +371,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>BuscaRecusadaError</code></td>
-<td>Quando o portal devolve o formulário com a mensagem de validação (ex.: <code>relator</code> fora da lista); a mensagem do portal vai no erro.</td>
+<td>Quando o portal devolve o formulário com a mensagem de validação (<code>relator</code>, <code>classe</code>, <code>assunto</code> ou <code>meio_tramitacao</code> fora das opções do formulário); a mensagem do portal vai no erro.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -383,7 +383,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: Quando o portal responde “Nenhum documento encontrado”; o resultado sai vazio. Com a pesquisa fora do ar, o portal responde assim a qualquer termo, às vezes só num tipo de decisão (as monocráticas, com os acórdãos respondendo).</p>
+<p><code>UserWarning</code>: Quando o portal responde “Nenhum documento encontrado”; o resultado sai vazio. Com a pesquisa fora do ar, o portal responde assim mesmo a buscas com documentos, às vezes só num tipo de decisão (as monocráticas, com os acórdãos respondendo) ou só nas buscas com data de julgamento (com a busca só por termo respondendo); nos dois casos, de madrugada.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
