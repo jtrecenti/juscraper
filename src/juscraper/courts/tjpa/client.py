@@ -65,6 +65,8 @@ class TJPAScraper(HTTPScraper):
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
         buscar_em: BuscarEm | None = None,
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> list:
         """Baixa resultados crus da busca de jurisprudência do TJPA (várias páginas).
@@ -97,6 +99,7 @@ class TJPAScraper(HTTPScraper):
             sort_by=sort_by,
             sort_order=sort_order,
             query_type=query_type,
+            auto_chunk=auto_chunk,
         )
 
         return cjsg_download_manager(
@@ -118,6 +121,7 @@ class TJPAScraper(HTTPScraper):
             sort_order=inp.sort_order,
             query_type=inp.query_type,
             buscar_em=inp.buscar_em,
+            auto_chunk=inp.auto_chunk,
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
@@ -145,6 +149,8 @@ class TJPAScraper(HTTPScraper):
         sort_order: Literal["asc", "desc"] = "desc",
         query_type: QueryType = "free",
         buscar_em: BuscarEm | None = None,
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPA (download + parse).
@@ -153,7 +159,11 @@ class TJPAScraper(HTTPScraper):
             pesquisa: Termo de busca livre, procurado no campo indicado
                 por ``buscar_em``.
             paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``.
+                todas. Default ``None``. O portal só entrega os 10.000
+                primeiros resultados de uma busca (400 páginas de 25): página
+                pedida além da 400 levanta ``ValueError`` antes de qualquer
+                requisição, e ``None`` numa busca que chega a esse teto divide
+                a busca por data de julgamento (ver ``auto_chunk``).
             relator: Nome do relator.
             orgao_julgador_colegiado: Órgão colegiado.
             classe: Classe processual.
@@ -178,6 +188,28 @@ class TJPAScraper(HTTPScraper):
                 26/11/2026, a API ignorava a escolha, também no site: as duas
                 procuravam o termo na ementa e no inteiro teor e traziam o
                 mesmo resultado.
+            auto_chunk: Default ``True``. Acima de 10.000 resultados, o portal
+                informa 10.000 (com ``excedeuLimiteTecnico``) e não diz o total
+                real. Com ``paginas=None``, a busca que chega a esse número é
+                dividida em janelas de data de julgamento que cabem no teto, da
+                mais recente para a mais antiga, e todas são baixadas; a busca
+                sem data começa no ano 1, porque o índice tem datas como 0015.
+                A ordem pedida em ``sort_by`` vale dentro de cada janela, não
+                entre elas. A primeira divisão emite ``UserWarning`` com o
+                mínimo de requisições, e a coleta de um termo amplo pode ser
+                muito longa. O dia que sozinho fica no teto vem até 10.000
+                decisões, com ``UserWarning``: em 01/12/2026, mais de 10.000
+                decisões do índice tinham data de julgamento 01/01/1970. Ficam
+                fora de toda janela a decisão sem data de julgamento e a
+                datada depois de hoje (20 em 01/12/2026, como o ano 8201), sem
+                aviso, porque a contagem no teto não permite conferir a soma
+                das janelas. A decisão que reaparece em outra janela sai uma
+                vez só. Se uma requisição falha depois da divisão, levanta
+                ``ColetaParcialError``: ``.resultado`` traz o DataFrame do que
+                foi baixado (também em ``cjsg_download``), e a mensagem diz o
+                intervalo que falta. Com ``False``, ``None`` baixa as 400
+                primeiras páginas e emite ``UserWarning`` quando a contagem
+                chega ao teto. Sem efeito com ``paginas`` explícito.
             **kwargs: Filtros aceitos pelo schema :class:`InputCJSGTJPA`.
                 Listados abaixo (todos opcionais; ``None`` = sem filtro):
 
@@ -193,6 +225,14 @@ class TJPAScraper(HTTPScraper):
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
+            ValueError: Quando uma página pedida passa da 400, a última do
+                teto de 10.000 resultados do portal.
+            PaginaInesperadaError: Quando a resposta não traz a contagem ou a
+                lista de decisões, ou quando o portal sinaliza um teto
+                diferente de 10.000 resultados. Subclasse de ``ValueError``.
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, ou depois da divisão por data de
+                ``auto_chunk``; ``.resultado`` traz o que foi baixado.
 
         Returns:
             DataFrame com as decisões. ``ementa`` e ``None`` na decisão
@@ -221,5 +261,6 @@ class TJPAScraper(HTTPScraper):
             sort_order=sort_order,
             query_type=query_type,
             buscar_em=buscar_em,
+            auto_chunk=auto_chunk,
             **kwargs,
         ))

@@ -531,12 +531,49 @@ def test_baixar_com_teto_divide_dentro_dos_limites_de_quem_chamou():
     assert sorted(_ids(paginas)) == list(range(4, 20))
 
 
-def test_baixar_com_teto_recusa_a_contagem_que_para_no_teto():
-    portal = _Portal(_um_por_dia(3), teto=10)
+def _portal_com_contagem_no_teto(n: int) -> _Portal:
+    """Como o TJPA: a contagem para no teto de 10, e a página além dele é recusada."""
+    portal = _Portal(_um_por_dia(n), teto=10)
     portal.contagem_para_no_teto = True
+    return portal
 
-    with pytest.raises(TypeError, match="laço próprio"):
-        baixar_com_teto(_busca(portal), None, None, None, auto_chunk=True)
+
+def test_baixar_com_teto_divide_a_contagem_que_para_no_teto():
+    portal = _portal_com_contagem_no_teto(30)
+
+    with pytest.warns(UserWarning, match="pelo menos 10 resultados"):
+        paginas = baixar_com_teto(_busca(portal), None, None, None, auto_chunk=True)
+
+    assert sorted(_ids(paginas)) == list(range(30))
+
+
+def test_baixar_com_teto_sem_auto_chunk_avisa_a_contagem_no_teto():
+    portal = _portal_com_contagem_no_teto(30)
+
+    with pytest.warns(UserWarning, match="a contagem parou no teto de 10 resultados") as avisos:
+        paginas = baixar_com_teto(_busca(portal), None, None, None, auto_chunk=False)
+
+    assert len(avisos) == 1
+    assert "janelas de data_julgamento_inicio/data_julgamento_fim" in str(avisos[0].message)
+    assert _ids(paginas) == list(reversed(range(20, 30)))
+
+
+@pytest.mark.parametrize(("n", "paginas"), [(9, None), (30, [1, 5])])
+def test_baixar_com_teto_sem_aviso_abaixo_do_teto_ou_com_paginas_ao_alcance(recwarn, n, paginas):
+    portal = _portal_com_contagem_no_teto(n)
+
+    baixar_com_teto(
+        _busca(portal), None if paginas is None else selecao_de_paginas(paginas), None, None, auto_chunk=False
+    )
+
+    assert not recwarn.list
+
+
+def test_baixar_com_teto_recusa_a_pagina_alem_do_teto_da_contagem():
+    portal = _portal_com_contagem_no_teto(30)
+
+    with pytest.raises(ValueError, match="só entrega as 5 primeiras páginas"):
+        baixar_com_teto(_busca(portal), selecao_de_paginas([6]), None, None, auto_chunk=True)
     assert portal.pedidos == []
 
 

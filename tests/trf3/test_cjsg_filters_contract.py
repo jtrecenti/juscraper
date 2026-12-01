@@ -158,6 +158,8 @@ def test_cjsg_sistema_interamericano_por_nome_vira_id_da_opcao(mocker, nome, tem
     [
         ("Peru", "ambíguo", ["10:", "12:", "13:"]),
         ("caso que não existe", "não aparece em nenhuma", ["1:", "2:", "13:"]),
+        # Sem letra nem número: o trecho vazio estaria em toda opção.
+        ("☃", "não tem letra nem número", []),
     ],
 )
 @responses.activate(registry=OrderedRegistry)

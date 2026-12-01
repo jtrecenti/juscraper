@@ -20,7 +20,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.parse_utils import tabela
+from ...core.parse_utils import ler_data_iso, tabela
 from ...utils.cnj import clean_cnj
 from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
 from ...utils.pagination import (
@@ -283,10 +283,7 @@ class ComunicaCNJScraper(HTTPScraper):
 
 def _data_disponibilizacao(item: dict) -> date | None:
     """O ``data_disponibilizacao`` (ISO) de uma comunicação; ``None`` sem ele ou em outro formato."""
-    try:
-        return date.fromisoformat(item.get("data_disponibilizacao") or "")
-    except ValueError:
-        return None
+    return ler_data_iso(item.get("data_disponibilizacao"))
 
 
 def _datas(inp: InputListarComunicacoesComunicaCNJ) -> tuple[str | None, str | None]:

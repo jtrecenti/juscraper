@@ -1,6 +1,3 @@
-# pylint: disable=unused-import
-# astroid injeta IntEnum/StrEnum/namedtuple via brain_http.py para o stdlib `http`;
-# pylint aplica o stub a este modulo por causa do nome (falso positivo).
 """HTTPScraper — base com session compartilhada e retry exponencial.
 
 Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
