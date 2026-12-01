@@ -43,6 +43,32 @@ values searched the headnote and the full text. The older names (STM and TJSC
 `pesquisa` already searches the whole document and `ementa` is a separate
 text filter that combines with it.
 
+#### Searches the portal refuses
+
+Some portals refuse a search without a term or without any field filled
+in. juscraper checks those requirements before any request and raises
+`ValidationError` (a `ValueError`) that names the parameters that would
+satisfy the portal. A `pesquisa` with only spaces counts as missing.
+
+| Tribunal and method | What the portal requires |
+|---|---|
+| TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` or a judgment date |
+| TJAP `cjsg` | `pesquisa`, `numero_processo`, `numero_acordao`, `numero_ano`, `relator`, `secretaria`, `classe`, `origem` or a `votacao` other than `"0"` |
+| TJMG `cjsg` | `pesquisa` (dates are not enough) |
+| TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto`, `meio_tramitacao` or a judgment date |
+| TJPI `cjsg` | `pesquisa` (the filters are not enough) |
+| TJRJ `cjsg` | `pesquisa` |
+| TRF3 `cjsg` | `pesquisa` or a filter |
+| ComunicaCNJ `listar_comunicacoes` | `pesquisa` or `numero_processo` |
+
+When a portal refuses a search anyway, the error carries the portal's own
+message: `juscraper.core.exceptions.BuscaRecusadaError`, a subclass of
+`PaginaInesperadaError`, with the text in `mensagem_do_portal` (eSAJ `cjpg`,
+TJMG and TJPE). A block page served with HTTP 200 raises
+`BotChallengeBlockedError` on the first response, without retrying; in
+TJRO, the message quotes the portal's page, which asks for a support ticket
+by e-mail and shows a support ID.
+
 ### Date Filters
 
 | Parameter | Description |

@@ -7,6 +7,26 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- A busca sem critério que o portal recusa levanta `ValidationError` antes de qualquer requisição, com os parâmetros que bastam ao portal. `pesquisa` só com espaços conta como ausente. Antes, a busca ia ao portal e o erro não dizia o motivo, ou o resultado saía vazio. Ver [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#searches-the-portal-refuses).
+
+  | Tribunal e método | O que o portal exige | Antes |
+  | --- | --- | --- |
+  | TJSP e TJMS `cjpg` | `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` ou data de julgamento | `PaginaInesperadaError` sobre a contagem ausente |
+  | TJAP `cjsg` | `pesquisa`, número, relator, secretaria, classe, origem ou `votacao` diferente de `"0"` | `TJAPApiError` com a pilha do servidor |
+  | TJMG `cjsg` | `pesquisa`, também com datas | `PaginaInesperadaError` depois do captcha, sugerindo captcha expirado |
+  | TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto`, `meio_tramitacao` ou data de julgamento | DataFrame vazio com aviso de "Nenhum documento encontrado" |
+  | TJPI `cjsg` | `pesquisa`, também com filtros | `PaginaInesperadaError` sobre a contagem ausente |
+  | TJRJ `cjsg` | `pesquisa` | `RuntimeError` "o form de busca nao redirecionou" |
+  | ComunicaCNJ `listar_comunicacoes` | `pesquisa` ou `numero_processo` | `pesquisa` só com espaços ia à API como consulta sem filtro |
+
+### Fixed
+
+- A recusa que o portal manda mesmo assim sai com a mensagem dele: `BuscaRecusadaError` (subclasse de `PaginaInesperadaError`, em `juscraper.core.exceptions`), com o texto em `mensagem_do_portal`, no `cjpg` do eSAJ ("Preencha ao menos um campo de pesquisa."), no TJMG (os campos obrigatórios do formulário) e no TJPE (a mensagem de validação do formulário, como a do relator fora da lista, que antes saía como "página fora dos formatos conhecidos").
+- TJAP `cjsg`: a mensagem do `TJAPApiError` deixa de trazer a pilha de chamadas interna do servidor, que continua no atributo `detalhe`.
+- TJRO `cjsg`: a página "Página Bloqueada" do WAF (HTTP 200, "suspeita de robotização") levanta `BotChallengeBlockedError` na primeira resposta, com o texto da página e o support ID. Antes, a busca repetia o pedido 3 vezes, com espera, e levantava `InvalidJSONResponseError`.
+
 ### Removed
 
 - **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos. Os deprecados na 0.6.0 saem na versão anunciada; os demais, inclusive os que tinham a 1.0 como alvo, saem antes do prazo, por decisão do mantenedor. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.7.0).
