@@ -23,12 +23,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
 
-### Fixed
+### Deprecated
 
-- O eSAJ (`cjsg` e `cjpg`) que responde com uma mensagem em `#mensagemRetorno` no lugar dos resultados, como "Tente novamente mais tarde", levanta `PaginaInesperadaError` com essa mensagem, em vez de dizer só que a página não traz a contagem.
-- A recusa que o portal manda mesmo assim sai com a mensagem dele: `BuscaRecusadaError` (subclasse de `PaginaInesperadaError`, em `juscraper.core.exceptions`), com o texto em `mensagem_do_portal`, no `cjpg` do eSAJ ("Preencha ao menos um campo de pesquisa."), no TJMG (os campos obrigatórios do formulário) e no TJPE (a mensagem de validação do formulário, como a do relator fora da lista, que antes saía como "página fora dos formatos conhecidos").
-- TJAP `cjsg`: a mensagem do `TJAPApiError` deixa de trazer a pilha de chamadas interna do servidor, que continua no atributo `detalhe`.
-- TJRO `cjsg`: a página "Página Bloqueada" do WAF (HTTP 200, "suspeita de robotização") levanta `BotChallengeBlockedError` na primeira resposta, com o texto da página e o support ID. Antes, a busca repetia o pedido 3 vezes, com espera, e levantava `InvalidJSONResponseError`.
+- `juscraper.utils.sanitize_filename`: deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto: nenhuma parte do juscraper a usa. Passa a emitir `DeprecationWarning`; o resultado não muda.
 
 ### Removed
 
@@ -100,6 +97,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TJRS `cjsg`/`cjsg_download`: `secao` só com símbolos sem letra (como `"☃"`) levanta `ValidationError`; antes virava `""` e a busca seguia sem filtro de seção.
 - TRF3 `cjsg`: `sistema_interamericano` com nome sem letra nem número levanta `ValueError` explicando o problema; antes o trecho vazio casava com toda opção do dropdown, e com uma opção só ela era escolhida sem aviso.
 - TJPA `cjsg` e `cjsg_download`: a busca com mais de 10.000 resultados deixa de vir cortada em silêncio. Acima disso, o portal informa 10.000 (`totalElements`, com `excedeuLimiteTecnico` e `limiteMaximo` na resposta) e só entrega os 10.000 primeiros; o juscraper tratava esse número como o total e, com `paginas=None`, devolvia 10.000 decisões sem aviso. Agora, com `paginas=None`, a busca que chega ao teto é dividida por data de julgamento e baixada inteira (novo parâmetro `auto_chunk`, default `True`, como no TJBA, TJMT, TJPB e TJRO), com `UserWarning` na primeira divisão e `ColetaParcialError` se uma requisição falha depois dela. A busca sem data é dividida do ano 1 até hoje, porque o índice tem datas de julgamento como 0015; ficam de fora a decisão sem data de julgamento e a datada depois de hoje (20 em 01/12/2026), e o dia que sozinho passa do teto (01/01/1970 tinha mais de 10.000 decisões) vem até 10.000, com `UserWarning`. Com `auto_chunk=False`, a coleta para nas 400 páginas do teto e emite `UserWarning`. A página pedida além da 400 levanta `ValueError` antes de qualquer requisição, como nos demais portais com teto; antes, a busca vinha vazia. Se o portal sinalizar outro teto em `limiteMaximo`, a busca levanta `PaginaInesperadaError` em vez de vir truncada.
+- O eSAJ (`cjsg` e `cjpg`) que responde com uma mensagem em `#mensagemRetorno` no lugar dos resultados, como "Tente novamente mais tarde", levanta `PaginaInesperadaError` com essa mensagem, em vez de dizer só que a página não traz a contagem.
+- A recusa que o portal manda mesmo assim sai com a mensagem dele: `BuscaRecusadaError` (subclasse de `PaginaInesperadaError`, em `juscraper.core.exceptions`), com o texto em `mensagem_do_portal`, no `cjpg` do eSAJ ("Preencha ao menos um campo de pesquisa."), no TJMG (os campos obrigatórios do formulário) e no TJPE (a mensagem de validação do formulário, como a do relator fora da lista, que antes saía como "página fora dos formatos conhecidos").
+- TJAP `cjsg`: a mensagem do `TJAPApiError` deixa de trazer a pilha de chamadas interna do servidor, que continua no atributo `detalhe`.
+- TJRO `cjsg`: a página "Página Bloqueada" do WAF (HTTP 200, "suspeita de robotização") levanta `BotChallengeBlockedError` na primeira resposta, com o texto da página e o support ID. Antes, a busca repetia o pedido 3 vezes, com espera, e levantava `InvalidJSONResponseError`.
 
 ## [0.6.0] - 2026-11-30
 
