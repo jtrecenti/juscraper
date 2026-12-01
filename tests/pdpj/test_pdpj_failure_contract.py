@@ -593,7 +593,7 @@ def test_download_de_documentos_que_so_falharam_devolve_vazio(caplog):
 def test_pesquisa_forma_errada_levanta():
     _mock("/processos", body="[]")
 
-    with pytest.raises(InvalidJSONResponseError, match="^Resposta JSON fora da forma esperada em "):
+    with pytest.raises(InvalidJSONResponseError, match=r"^Resposta JSON fora da forma esperada em "):
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=1)
 
 

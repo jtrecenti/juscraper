@@ -78,8 +78,9 @@ def test_desafio_f5_passa_a_propria_mensagem():
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
         BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
     ],
-    ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry", "esaj-processo", "esaj-acordao",
-         "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada", "busca-recusada"],
+    ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
+         "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada",
+         "busca-recusada"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):

@@ -366,7 +366,7 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     # Default de classe: o pickle de antes do atributo não o traz no estado.
     forma_errada: bool = False
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - construtor publicado: os cinco posicionais ficam, forma_errada só por nome
         self,
         url: str,
         status_code: int,
