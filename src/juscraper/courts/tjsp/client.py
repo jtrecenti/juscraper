@@ -17,7 +17,7 @@ from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from ._falhas import avisar_falhas_de_processo
 from .cpopg_download import cpopg_download_html, validar_download_pecas
-from .cpopg_parse import cpopg_parse_manager, links_da_busca, tabelas_vazias
+from .cpopg_parse import cpopg_parse_manager, tabelas_vazias
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager
 from .exceptions import QueryTooLongError, validate_pesquisa_length
@@ -532,7 +532,6 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             u_base=self.u_base,
             download_path=pasta,
             sleep_time=self.sleep_time,
-            get_links_callback=links_da_busca,
             baixar_movimentacoes=baixar_movimentacoes,
             download_pecas=download_pecas,
         )
