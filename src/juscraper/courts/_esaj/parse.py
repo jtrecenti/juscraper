@@ -30,11 +30,10 @@ from .processo import mensagem_do_esaj
 FALHAS_DE_LEITURA: tuple[type[Exception], ...] = (OSError, ValueError, AttributeError)
 """Exceções da leitura de um arquivo baixado que perdem só aquele arquivo, e não encerram a leitura do diretório.
 
-A mesma em todo parse por arquivo da família eSAJ. O que se faz com o arquivo
-perdido muda: no ``cjpg`` (:mod:`~juscraper.courts._esaj.cjpg_parse`), ele vai
-para o ``ColetaParcialError``; no ``cpopg`` e no ``cposg`` do TJSP, vira linha
-``resposta_inesperada``; no ``cjsg``, só sai no log. ``ValueError`` inclui o ``UnicodeDecodeError`` do arquivo que não é
-UTF-8 e a página de erro que o parser recusa; o ``AttributeError`` é o sinal
+A mesma em todo parse por arquivo da família eSAJ (``cjsg``, ``cjpg`` e o
+``cpopg`` e o ``cposg`` do TJSP); cada um diz o que faz com o arquivo perdido.
+``ValueError`` inclui o ``UnicodeDecodeError`` do arquivo que não é UTF-8 e a
+página de erro que o parser recusa; o ``AttributeError`` é o sinal
 usual da marcação que o parser não lê (um ``find`` que volta ``None``).
 ``KeyError`` e ``TypeError`` propagam: ver **Limites conhecidos do download
 cpopg e cposg** em ``CONTRIBUTING.md``.

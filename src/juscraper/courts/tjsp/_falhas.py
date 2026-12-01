@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
-from contextlib import suppress
 from pathlib import Path
 
 import pandas as pd
@@ -26,7 +25,6 @@ from ...core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
-    MOTIVO_RESPOSTA_INESPERADA,
     motivo_falha_ou_inesperada,
     resumir_falhas,
 )
@@ -55,21 +53,14 @@ def cnj_invalido(id_cnj: object) -> bool:
 
 
 def motivo_do_processo(erro: BaseException) -> str:
-    """Motivo de falha do processo, ou do documento, cujo download falhou.
+    """Motivo de falha do processo cujo download falhou.
 
-    O :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
-    ``__cause__``, e é dele que sai o motivo, por
-    :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`: o bloqueio por
-    consultas simultâneas sai ``limite_de_requisicoes``, e o erro ao gravar o
-    processo (``ErroDeGravacaoError``), ``erro_de_gravacao``. Erro sem motivo no
-    vocabulário (página fora do formato, código de processo inválido,
-    ``TooManyRedirects``, a leitura de um arquivo já salvo) vira
-    ``resposta_inesperada``.
+    Sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`. O
+    :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
+    ``__cause__``, e é dele que sai o motivo.
     """
     causa = erro.__cause__ if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None else erro
-    with suppress(TypeError):
-        return motivo_falha_ou_inesperada(causa)
-    return MOTIVO_RESPOSTA_INESPERADA
+    return motivo_falha_ou_inesperada(causa)
 
 
 def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:

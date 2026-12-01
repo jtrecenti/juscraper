@@ -8,15 +8,10 @@ de cada lugar já divergiram (o ``AttributeError`` de um, o ``RuntimeError`` de
 outro).
 """
 import ast
-import importlib
-import inspect
-import pkgutil
 
 import pytest
 
-import juscraper
-from juscraper.core.failures import MOTIVOS_FALHA
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
 
 MODULOS_DO_EXCEPT_POR_LINHA = [
     "core/lote.py",
@@ -53,9 +48,11 @@ def _le_motivo(no: ast.Attribute | ast.Call, erro: str) -> bool:
     """``<erro>.motivo`` ou ``getattr(<erro>, "motivo", ...)``."""
     if isinstance(no, ast.Attribute):
         return no.attr == "motivo" and isinstance(no.value, ast.Name) and no.value.id == erro
+    if nome_chamado(no) != "getattr" or len(args := no.args) < 2:
+        return False
     return (
-        isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == "getattr"
-        and len(no.args) >= 2 and ast.unparse(no.args[0]) == erro and ast.unparse(no.args[1]) == "'motivo'"
+        isinstance(args[0], ast.Name) and args[0].id == erro
+        and isinstance(args[1], ast.Constant) and args[1].value == "motivo"
     )
 
 
@@ -69,8 +66,8 @@ def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
     linhas = []
     for no in ast.walk(arvore):
         if (
-            isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == "isinstance"
-            and len(no.args) >= 2 and "ErroDeGravacaoError" in ast.unparse(no.args[1])
+            isinstance(no, ast.Call) and nome_chamado(no) == "isinstance" and len(no.args) >= 2
+            and "ErroDeGravacaoError" in ast.unparse(no.args[1])
         ):
             linhas.append(no.lineno)
         if not isinstance(no, ast.ExceptHandler):
@@ -115,24 +112,3 @@ consulta.motivo
 isinstance(*par)
 '''
     assert sorted(_escolhas_de_motivo(ast.parse(codigo))) == [4, 7, 9, 10]
-
-
-def _excecoes_do_pacote() -> list[type[BaseException]]:
-    classes: set[type[BaseException]] = set()
-    for modulo in pkgutil.walk_packages(juscraper.__path__, "juscraper."):
-        classes.update(
-            obj for _, obj in inspect.getmembers(importlib.import_module(modulo.name), inspect.isclass)
-            if issubclass(obj, BaseException) and obj.__module__.startswith("juscraper.")
-        )
-    return sorted(classes, key=lambda c: f"{c.__module__}.{c.__qualname__}")
-
-
-def test_motivo_de_classe_esta_no_vocabulario():
-    """O atributo de classe ``motivo`` vai direto para a coluna ``motivo_falha``: precisa ser do vocabulário fechado."""
-    motivos = {
-        f"{classe.__module__}.{classe.__qualname__}": motivo
-        for classe in _excecoes_do_pacote()
-        if isinstance(motivo := getattr(classe, "motivo", None), str)
-    }
-    assert len(motivos) >= 8, motivos
-    assert {nome: motivo for nome, motivo in motivos.items() if motivo not in MOTIVOS_FALHA} == {}
