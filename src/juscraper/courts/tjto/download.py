@@ -80,6 +80,14 @@ def _get_total_results(html: str, type_minuta: str) -> int | None:
     return extract_count_with_cascade(html, regex_patterns=(_N_RESULTADOS_RE,), fallback_html=True)
 
 
+def _type_minuta(inp: InputCJSGTJTO | InputCJPGTJTO) -> str:
+    """O ``type_minuta_selected`` do ``tipo_documento`` pedido; acórdãos (``"1"``) quando não mapeado.
+
+    Fonte única para o corpo da busca e para a leitura da contagem da aba.
+    """
+    return TYPE_MINUTA_MAP.get(inp.tipo_documento, "1")
+
+
 def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, instancia: str) -> dict:
     """Build the form-encoded body for the TJTO jurisprudence search.
 
@@ -107,7 +115,7 @@ def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, in
     payload: dict[str, str] = {
         "start": str(start),
         "rows": str(RESULTS_PER_PAGE),
-        "type_minuta_selected": TYPE_MINUTA_MAP.get(inp.tipo_documento, "1"),
+        "type_minuta_selected": _type_minuta(inp),
         "q": inp.pesquisa,
         "tip_criterio_inst": instancia,
         "tip_criterio_data": inp.ordenacao,
@@ -164,7 +172,7 @@ def cjsg_download_manager(
             ``tipo_documento`` pedido nem o "(N resultados)"; ver
             :func:`~juscraper.utils.pagination.resolve_total_pages`.
     """
-    type_minuta = TYPE_MINUTA_MAP.get(inp.tipo_documento, "1")
+    type_minuta = _type_minuta(inp)
 
     def _get_page(pagina: int) -> str:
         payload = build_cjsg_payload(inp, start=(pagina - 1) * RESULTS_PER_PAGE, instancia=instancia)

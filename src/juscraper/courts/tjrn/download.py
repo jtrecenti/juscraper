@@ -16,13 +16,13 @@ _RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
 
 
 def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
-    """Build the JSON payload for the TJRN CJSG search API.
+    """Monta o corpo JSON da busca de jurisprudência do TJRN.
 
-    The public parameter ``id_classe`` is the canonical name; the backend
-    PJe field is ``id_classe_judicial`` and stays unchanged. ``pesquisa``
-    goes in the field named by ``buscar_em`` (``"ementa"`` or
-    ``"inteiro_teor"``); the other one is sent empty. ``id_juiz``,
-    ``id_vara`` and ``origem`` have no public filter and go empty.
+    O parâmetro público ``id_classe`` é o nome canônico; o campo do PJe no
+    backend continua ``id_classe_judicial``. ``pesquisa`` vai no campo que
+    ``buscar_em`` indica (``"ementa"`` ou ``"inteiro_teor"``), e o outro vai
+    vazio. ``id_juiz``, ``id_vara`` e ``origem`` não têm filtro público e vão
+    vazios.
 
     Args:
         inp: Busca validada; as datas de julgamento já no

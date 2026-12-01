@@ -131,7 +131,7 @@ class TJPRScraper(HTTPScraper):
             ColetaParcialError: Uma página falhou depois de outras baixadas;
                 ``resultado`` traz as baixadas, lidas com ``incluir_corte_idh``.
         """
-        datas = {campo: kwargs.pop(campo) for campo in _DATAS_NOMINAIS}
+        datas = {campo: kwargs.pop(campo, None) for campo in _DATAS_NOMINAIS}
         inp = apply_input_pipeline_search(
             InputCJSGTJPR,
             "TJPRScraper.cjsg_download()",
