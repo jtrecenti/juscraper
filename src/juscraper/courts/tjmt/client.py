@@ -248,8 +248,13 @@ class TJMTScraper(HTTPScraper):
                 10.000 resultados.
             TJMTConfigError: A configuração pública do portal não foi
                 encontrada ou aponta para outra API.
-            TJMTResponseError: A API respondeu com erro ou num formato
-                inesperado.
+            TJMTResponseError: A API respondeu com erro no envelope ou sem a
+                lista ou a contagem de resultados. A mensagem traz a URL, o
+                status e o começo do corpo.
+            TJMTJSONInvalidoError: Subclasse de ``TJMTResponseError`` e de
+                ``InvalidJSONResponseError`` (``json_invalido`` em
+                ``motivo_falha``), quando o corpo não é JSON, também depois
+                das novas tentativas, ou é JSON que não é objeto.
             ColetaParcialError: Quando uma requisição falha depois de a busca
                 ter sido dividida por data. ``.resultado`` traz o DataFrame
                 do que foi baixado, também em ``cjsg_download``, e a mensagem
