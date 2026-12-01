@@ -928,6 +928,91 @@ pages, rows or windows (also when a `*_download` method, which returns raw
 pages, raises it), and `erro.falhas` the failed units with their exceptions (see the
 `cjpg` example in the migration guide above).
 
+## Portal behaviors that look like bugs
+
+Some results look wrong but come from the court's portal, and juscraper passes
+them on as the portal serves them. This section lists the ones met in real
+collections, so that people and the language models that use the library can
+recognize them and handle them in the analysis instead of collecting again.
+Each entry gives the measurement date; the portals change without notice.
+
+### eSAJ `cjsg` (TJSP and the other eSAJ courts)
+
+- **Requested date window versus `data_julgamento`.** The portal applies the
+  `data_julgamento_*` filter, and juscraper sends the dates as given. In the
+  TJSP, part of the acórdãos judged in 2019 and 2021 match the filter on the
+  day *after* the `data_julgamento` the portal shows. Measured on 30/11/2026
+  with one-day windows: the window `01/06/2021`–`01/06/2021` returned 8 of 41
+  acórdãos dated `31/05/2021`, and none of them came in the window
+  `31/05/2021`–`31/05/2021`. The same happened on six of the twelve first
+  days of the month tested in 2019 and 2021, and on none of the six tested in
+  2023. A window can therefore bring rows dated the day before its start and
+  miss rows dated its last day, while a collection of contiguous windows
+  still gets each acórdão once. The rows come as the portal returns them, and
+  `cjsg` emits a `UserWarning` with the number of rows whose `data_julgamento`
+  falls outside the requested interval (checked against the whole interval,
+  also when `auto_chunk` splits it). To select by the date shown, request one
+  more day at the end and filter the `data_julgamento` column locally.
+- **`pesquisa` versus `ementa`.** `pesquisa` is the portal's free search and
+  matches the term in the text of the decision, not only in the ementa. For
+  a phrase that must appear in the ementa, pass it in `ementa=` (in the TJSP,
+  `cjsg("", ementa='"apostas online"')`); the free search with common words
+  brings many unrelated decisions.
+- **HTTP 403 after a few dozen requests in a row.** It is the portal's
+  rate limit, not a juscraper error; see
+  [Rate limiting and retry behaviour](#rate-limiting-and-retry-behaviour).
+  A broad term repeated over many pages hits it first.
+
+### TJBA `cjsg`
+
+- **`ementa` holds the text the API calls ementa, which is often the whole
+  decision.** juscraper copies the API field unchanged. Measured on
+  30/11/2026 (`cjsg('"apostas online"')`, 12 acórdãos): median of about
+  8,300 characters, starting with the court header, the parties and their
+  lawyers, and half of them with the relatório. Treat the column as the
+  decision text, and look for the ementa inside it if the analysis needs
+  only that part. The date filters are on publication
+  (`data_publicacao_*`).
+
+### TJPR `cjsg`
+
+- **`ementa` is `None` in two cases.** Monocratic decisions have no ementa on
+  the portal. Decisions whose ementa the portal has not released yet show the
+  notice "Conteúdo pendente de análise e liberação para consulta pública."
+  instead of the text; this is common in recent decisions (79 of the first
+  100 rows of `cjsg('"apostas online"')` on 30/11/2026). juscraper returns
+  `None` in both cases and a `UserWarning` with the count of the second.
+- **Corte IDH precedents.** The portal mixes Inter-American Court of Human
+  Rights precedents into the table, outside the date filter. They are left
+  out by default; `incluir_corte_idh=True` keeps them, with the `fonte`
+  column.
+
+### TJGO `cjsg`
+
+- **Every search returns empty.** Since 12/11/2026 (Projudi 3.194.1) the
+  portal requires a Cloudflare Turnstile token, which juscraper does not
+  send. Without it the portal answers every search with an empty page and
+  HTTP 200; `cjsg` returns the empty DataFrame with a `UserWarning` that says
+  so. An empty result from the TJGO does not mean that nothing matches.
+
+### TJPE `cjsg`
+
+- **"Nenhum documento encontrado" for any term.** When the portal's search is
+  down, it answers every term this way, sometimes for one decision type only
+  (monocratic decisions down, acórdãos working, in November 2026). `cjsg`
+  returns the empty DataFrame with a `UserWarning`; compare with a term that
+  surely has results before taking the empty result as an answer.
+
+### TJDFT `cjsg`
+
+- **HTTP 503 for days.** The project's weekly integration tests of the TJDFT
+  failed from 28/10 to 04/11/2026 and passed again on 11/11/2026, with the
+  same endpoint. juscraper retries `503` as in
+  [Rate limiting and retry behaviour](#rate-limiting-and-retry-behaviour);
+  `politica={"cjsg": {"max_retries": 6}}` waits longer, but a persistent
+  `RetryExhaustedError(status_code=503)` means the API is down, not that the
+  search is wrong.
+
 ## Rate limiting and retry behaviour
 
 All HTTP scrapers that inherit from `juscraper.core.http.HTTPScraper`
