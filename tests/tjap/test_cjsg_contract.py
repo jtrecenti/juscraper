@@ -238,3 +238,25 @@ def test_recusa_sem_criterio_traz_a_mensagem_sem_a_pilha_do_servidor():
     assert str(erro.value) == "TJAP (Tucujuris) devolveu erro: 'Parametros insuficientes para a consulta.'."
     assert erro.value.detalhe
     assert "Application.run" in erro.value.detalhe
+
+
+@pytest.mark.parametrize(
+    ("sample", "erro", "mensagem"),
+    [
+        ("cjsg/parametros_insuficientes.json", TJAPApiError, "Parametros insuficientes para a consulta."),
+        ("cjsg/security_check_failed.json", TJAPSecurityCheckError, "A verificação de segurança falhou"),
+    ],
+)
+def test_cjsg_parse_do_envelope_de_erro_levanta_como_o_download(sample, erro, mensagem):
+    """O ``cjsg_parse`` sobre o envelope de erro salvo levanta o erro do download, e não devolve busca vazia."""
+    with pytest.raises(erro) as levantado:
+        jus.scraper("tjap").cjsg_parse([json.loads(load_sample("tjap", sample))])
+
+    assert levantado.value.mensagem == mensagem
+
+
+def test_cjsg_parse_da_busca_vazia_continua_vazio():
+    """O envelope ``ERRO`` de "Nenhum resultado encontrado." é busca vazia, e não erro."""
+    df = jus.scraper("tjap").cjsg_parse([json.loads(load_sample("tjap", "cjsg/no_results.json"))])
+
+    assert df.empty

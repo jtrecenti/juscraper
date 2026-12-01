@@ -61,3 +61,15 @@ def test_mensagem_passageira_nao_vira_recusa(tribunal):
         cjpg_n_results(pagina, tribunal=tribunal.upper())
 
     assert not isinstance(erro.value, BuscaRecusadaError)
+
+
+@pytest.mark.parametrize("tribunal", sorted(BASES))
+def test_parse_da_recusa_levanta_como_o_download(tribunal, tmp_path):
+    """O ``cjpg_parse`` sobre a recusa salva levanta, com a mensagem do portal, em vez de devolver busca vazia."""
+    pagina = tmp_path / "sem_campo.html"
+    pagina.write_bytes(load_sample_bytes(tribunal, "cjpg/sem_campo.html"))
+
+    with pytest.raises(BuscaRecusadaError) as erro:
+        jus.scraper(tribunal).cjpg_parse(str(pagina))
+
+    assert erro.value.mensagem_do_portal == MENSAGEM

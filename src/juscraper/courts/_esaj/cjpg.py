@@ -372,5 +372,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
         Returns:
             Uma linha por processo; vazio quando o diretório não tem arquivo
                 HTML ou nenhuma página traz resultados.
+
+        Raises:
+            BuscaRecusadaError: O arquivo é a recusa do eSAJ, com a mensagem
+                do portal; num diretório, a falha da página vai para o
+                ``ColetaParcialError`` ou o ``ValueError`` de
+                :func:`cjpg_parse_manager`.
         """
         return cjpg_parse_manager(path)
