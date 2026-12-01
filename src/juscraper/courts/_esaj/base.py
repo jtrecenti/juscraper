@@ -20,6 +20,7 @@ import shutil
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import date
+from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
@@ -758,7 +759,7 @@ class EsajSearchScraper(HTTPScraper):
             ),
         )
 
-    def cjsg_parse(self, path: str) -> pd.DataFrame:
+    def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjsg_download`.
 
         Página que falha num diretório levanta ``ColetaParcialError``, com o
@@ -777,6 +778,7 @@ class EsajSearchScraper(HTTPScraper):
             ColetaParcialError: Quando parte dos arquivos de um diretório não
                 pode ser lida; ``.resultado`` traz o DataFrame das páginas lidas.
             ValueError: Quando nenhum arquivo de um diretório pode ser lido.
+            FileNotFoundError: Quando ``path`` não existe.
         """
         return cjsg_parse_manager(path)
 

@@ -680,10 +680,12 @@ class TestCJSGParseManager:
         (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
         (tmp_path / "janela_2").mkdir()
         (tmp_path / "janela_2" / "cjsg_00002.htm").write_text(html, encoding="utf-8")
-        (tmp_path / "ruim.html").write_text(html, encoding="utf-8")
+        (tmp_path / "janela_2" / "ruim.html").write_text(html, encoding="utf-8")
         self._falhar_em(monkeypatch, "ruim.html")
 
-        with pytest.raises(ColetaParcialError, match=r"cjsg: 1 de 3 página\(s\) falharam: ruim\.html\.") as excecao:
+        # O caminho relativo distingue a página perdida entre as pastas das janelas.
+        perdida = re.escape(str(Path("janela_2", "ruim.html")))
+        with pytest.raises(ColetaParcialError, match=rf"cjsg: 1 de 3 página\(s\) falharam: {perdida}\.") as excecao:
             cjsg_parse_manager(str(tmp_path))
 
         uma_pagina = _parse_single_page(tmp_path / "cjsg_00001.html")
@@ -715,6 +717,11 @@ class TestCJSGParseManager:
 
         with pytest.raises(AttributeError):
             cjsg_parse_manager(str(arquivo))
+
+    def test_caminho_inexistente_levanta_file_not_found(self, tmp_path):
+        """Pasta que não existe não é busca vazia, como no cjpg."""
+        with pytest.raises(FileNotFoundError):
+            cjsg_parse_manager(str(tmp_path / "nao_existe"))
 
     def test_parse_directory_reads_nested_folders(self, tmp_path):
         """O auto-chunk grava uma pasta por janela; o parse desce nelas."""

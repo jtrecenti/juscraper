@@ -499,19 +499,22 @@ def ler_diretorio(
     resultado = juntar_tabelas(resultados, vazio)
     if not falhas:
         return resultado
-    arquivo, erro = falhas[0]
+    # O caminho relativo, e não só o nome: o auto-chunk grava uma pasta por
+    # janela, com os mesmos nomes de arquivo em cada uma.
+    perdidas = [str(arquivo.relative_to(diretorio)) for arquivo, _ in falhas]
+    erro = falhas[0][1]
     # Com falha total, devolver vazio confundiria "o layout mudou e nada foi
     # lido" com "a busca não trouxe resultados".
     if not resultados:
         raise ValueError(
             f"Nenhum dos {len(arquivos)} arquivo(s) em {diretorio} pôde ser "
-            f"processado. Primeiro erro, em {arquivo.name}: {erro}"
+            f"processado. Primeiro erro, em {perdidas[0]}: {erro}"
         ) from erro
     # Todas as páginas perdidas vão na mensagem, e não só os exemplos de
     # resumir_falhas: é por ela que se sabe quais baixar de novo.
     raise ColetaParcialError(
         f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) falharam: "
-        f"{', '.join(arquivo.name for arquivo, _ in falhas)}. Primeiro erro, em {arquivo.name}: {erro}. "
+        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {erro}. "
         f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
         ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",
         resultado=resultado,
@@ -535,9 +538,12 @@ def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
             ser lida; ``.resultado`` traz o DataFrame das páginas lidas (ver
             :func:`ler_diretorio`).
         ValueError: Quando todos os arquivos de um diretório falham.
+        FileNotFoundError: Quando ``path`` não existe ou não é arquivo nem
+            diretório acessível.
     """
-    if Path(path).is_file():
-        return _parse_single_page(path)
-    return ler_diretorio(
-        Path(path), _parse_single_page, pd.DataFrame(columns=_COLUNAS_CJSG), endpoint="cjsg",
-    )
+    caminho = Path(path)
+    if caminho.is_file():
+        return _parse_single_page(caminho)
+    if caminho.is_dir():
+        return ler_diretorio(caminho, _parse_single_page, pd.DataFrame(columns=_COLUNAS_CJSG), endpoint="cjsg")
+    raise FileNotFoundError(f"Caminho não encontrado ou inacessível: {caminho}")
