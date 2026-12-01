@@ -196,10 +196,10 @@ def cjsg_parse(
     """
     resultados = []
     n_pendentes = 0
-    for pagina, html in enumerate(htmls, start=1):
+    for html in htmls:
         # A página da intranet ou de erro no lugar dos resultados, que o
         # download também levanta, não é busca sem resultado.
-        exigir_pagina(html, _RESULTADOS, pagina=pagina)
+        exigir_pagina(html, _RESULTADOS)
         soup = BeautifulSoup(html, "html.parser")
         tabela = soup.select_one("table.resultTable.jurisprudencia")
         if not tabela:

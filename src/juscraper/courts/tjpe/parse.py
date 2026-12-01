@@ -111,14 +111,19 @@ _COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
 }
 
 
+# O cabeçalho de cada decisão ("Documento 1"), na página de resultados e no XML da paginação.
+_CABECALHO_DO_DOCUMENTO = re.compile(r"Documento\s+\d+", re.IGNORECASE)
+
+
 def _linhas_da_pagina(html: str) -> list[dict]:
     """As decisões de uma página de resultados (HTML ou XML da paginação)."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
         soup = BeautifulSoup(html, "html.parser")
     # O formulário de volta com a mensagem de validação, que o download
-    # também levanta, não é página sem resultado.
-    if mensagem := mensagens_de_validacao(soup):
+    # também levanta, não é página sem resultado. Na página com decisões, a
+    # mensagem não é recusa: o download só a lê fora da página de resultados.
+    if not _CABECALHO_DO_DOCUMENTO.search(html) and (mensagem := mensagens_de_validacao(soup)):
         raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg")
 
     inteiro_teor_urls = _extract_inteiro_teor_urls(soup)

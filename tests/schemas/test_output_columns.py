@@ -659,8 +659,10 @@ def test_excecoes_ainda_sao_necessarias():
     )
 
 
-# Erro que a página de erro provoca no código, e não a recusa deliberada do parser.
-_ERROS_DE_PROGRAMACAO = (AttributeError, IndexError, KeyError, NameError, TypeError)
+# Erro que a página de erro provoca no código ou na leitura, e não a recusa deliberada do parser.
+_ERROS_DE_PROGRAMACAO = (
+    AttributeError, IndexError, KeyError, NameError, TypeError, json.JSONDecodeError, OSError, UnicodeDecodeError,
+)
 _MOTIVOS_NA_LINHA = tuple(motivo.split("<", 1)[0] for motivo in MOTIVOS_FALHA)
 
 PAGINAS_DE_ERRO = [

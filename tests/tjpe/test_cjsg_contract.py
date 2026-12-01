@@ -353,3 +353,13 @@ def test_cjsg_parse_da_recusa_do_formulario_levanta_como_o_download():
     """O ``cjsg_parse`` sobre o formulário com a mensagem de validação levanta, e não lê o formulário como linha."""
     with pytest.raises(BuscaRecusadaError, match="Erro de validação: informação inválida"):
         cjsg_parse([load_sample("tjpe", "cjsg/relator_invalido.html")])
+
+
+def test_cjsg_parse_mensagem_do_jsf_na_pagina_de_resultados_nao_e_recusa():
+    """Uma mensagem do JSF ao lado das decisões não é recusa: o download só a lê fora da página de resultados."""
+    pagina = load_sample("tjpe", "cjsg/simples_resultado.html").replace(
+        "</body>", '<span class="rich-messages-label">Aviso do portal.</span></body>', 1
+    )
+    assert "rich-messages-label" in pagina
+
+    assert len(cjsg_parse([pagina])) == len(cjsg_parse([load_sample("tjpe", "cjsg/simples_resultado.html")])) > 0
