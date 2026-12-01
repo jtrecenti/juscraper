@@ -163,6 +163,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#parameter-support-by-tribunal" id="toc-parameter-support-by-tribunal" class="nav-link" data-scroll-target="#parameter-support-by-tribunal">Parameter Support by Tribunal</a></li>
   <li><a href="#migration-guide" id="toc-migration-guide" class="nav-link" data-scroll-target="#migration-guide">Migration Guide</a>
   <ul class="collapse">
+  <li><a href="#juscraper.utils.sanitize_filename-deprecated-no-replacement" id="toc-juscraper.utils.sanitize_filename-deprecated-no-replacement" class="nav-link" data-scroll-target="#juscraper.utils.sanitize_filename-deprecated-no-replacement"><code>juscraper.utils.sanitize_filename</code>: deprecated, no replacement</a></li>
   <li><a href="#deprecated-names-and-values-removed-in-0.7.0" id="toc-deprecated-names-and-values-removed-in-0.7.0" class="nav-link" data-scroll-target="#deprecated-names-and-values-removed-in-0.7.0">Deprecated names and values removed in 0.7.0</a></li>
   <li><a href="#from-query-termo-to-pesquisa" id="toc-from-query-termo-to-pesquisa" class="nav-link" data-scroll-target="#from-query-termo-to-pesquisa">From <code>query</code> / <code>termo</code> to <code>pesquisa</code></a></li>
   <li><a href="#from-_de_ate-and-data_iniciofim-to-_inicio_fim" id="toc-from-_de_ate-and-data_iniciofim-to-_inicio_fim" class="nav-link" data-scroll-target="#from-_de_ate-and-data_iniciofim-to-_inicio_fim">From <code>_de/_ate</code> and <code>data_inicio/fim</code> to <code>_inicio/_fim</code></a></li>
@@ -452,6 +453,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="migration-guide" class="level2">
 <h2 class="anchored" data-anchor-id="migration-guide">Migration Guide</h2>
+<section id="juscraper.utils.sanitize_filename-deprecated-no-replacement" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.utils.sanitize_filename-deprecated-no-replacement"><code>juscraper.utils.sanitize_filename</code>: deprecated, no replacement</h3>
+<p><code>juscraper.utils.sanitize_filename</code> is deprecated since 0.7.0 and will be removed in 0.8.0. No part of juscraper uses it, and there is no replacement. Until then it still returns the same file name and emits a <code>DeprecationWarning</code>. If your code needs it, copy the function into your own project.</p>
+</section>
 <section id="deprecated-names-and-values-removed-in-0.7.0" class="level3">
 <h3 class="anchored" data-anchor-id="deprecated-names-and-values-removed-in-0.7.0">Deprecated names and values removed in 0.7.0</h3>
 <p>Release 0.7.0 removed every deprecated alias, value and positional shortcut at once, including those whose announced target was 1.0. Old names raise <code>TypeError</code> (the message lists the unknown name), old values raise <code>ValidationError</code>, and a parameter that became keyword-only raises <code>TypeError</code> when passed by position. Nothing is silently ignored. The sections below show the replacement for each one; the full list is in the changelog.</p>
