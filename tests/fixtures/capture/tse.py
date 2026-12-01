@@ -23,6 +23,7 @@ from juscraper.courts.tse.download import (
     EXCESSO_DE_REQUISICOES,
     INTERVALO_INTEIRO_TEOR,
     catalogo_url,
+    extrair_pdf,
     inteiro_teor_url,
 )
 
@@ -35,11 +36,12 @@ logger = logging.getLogger("tests.fixtures.capture.tse")
 TRE = "tre-ac"
 CATALOGOS_TRE = ("classes", "relatorias", "eleicoes")
 
-# (cenario, codigoDecisao). Códigos citados em páginas públicas dos TREs.
+# (cenario, codigoDecisao, se a resposta traz o PDF). Códigos citados em
+# páginas públicas dos TREs.
 INTEIRO_TEOR = (
-    ("pdf_puro.bin", "2972172"),
-    ("envelope_multipart.bin", "3522031"),
-    ("codigo_inexistente.txt", "1"),
+    ("pdf_puro.bin", "2972172", True),
+    ("envelope_multipart.bin", "3522031", True),
+    ("codigo_inexistente.txt", "1", False),
 )
 
 
@@ -54,11 +56,19 @@ def capturar_catalogos(session: requests.Session) -> None:
 
 
 def capturar_inteiro_teor(session: requests.Session) -> None:
-    """Capture the full-text response formats."""
+    """Capture the full-text response formats.
+
+    Cada resposta é conferida antes de gravar: com PDF nos dois primeiros
+    cenários, sem PDF e sem "Excesso de requisições" no do código que não
+    existe. Senão, o script para e o sample fica como está.
+    """
     dest = samples_dir_for("tse", "inteiro_teor")
-    for filename, codigo in INTEIRO_TEOR:
+    for filename, codigo, com_pdf in INTEIRO_TEOR:
         response = session.get(inteiro_teor_url(codigo), timeout=120)
         response.raise_for_status()
+        inicio = response.content[:300].decode("utf-8", "replace")
+        if (extrair_pdf(response.content) is not None) != com_pdf or EXCESSO_DE_REQUISICOES in inicio:
+            raise SystemExit(f"[tse] {filename}: resposta inesperada ({inicio[:80]!r}); {filename} não foi regravado.")
         dump(dest / filename, response.content)
         logger.info("wrote inteiro_teor/%s (%s)", filename, response.headers.get("Content-Type"))
         time.sleep(INTERVALO_INTEIRO_TEOR + 2)

@@ -288,19 +288,7 @@ class TJPEScraper(HTTPScraper):
             meio_tramitacao=meio_tramitacao,
             tipo_decisao=tipo_decisao,
         )
-        return cjsg_download_dos_meios(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            relator=inp.relator,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            meio_tramitacao=inp.meio_tramitacao,
-            tipo_decisao=inp.tipo_decisao,
-        )
+        return cjsg_download_dos_meios(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, raw_pages: list, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.

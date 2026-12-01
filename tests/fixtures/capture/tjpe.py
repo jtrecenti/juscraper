@@ -76,6 +76,7 @@ from juscraper.courts.tjpe.download import (
     step2_post_search,
 )
 from juscraper.courts.tjpe.parse import cjsg_parse, mensagens_de_validacao
+from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 
 from ._util import dump, request_fn_da_sessao, samples_dir_for
 
@@ -143,7 +144,8 @@ def _post_consulta(pesquisa: str, **filtros: str) -> str:
     """A resposta do POST de busca em ``consulta.xhtml``, numa sessão nova do raspador."""
     request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
     search_html, viewstate = step1_get_session(request_fn)
-    html, _ = step2_post_search(request_fn, viewstate, pesquisa, search_html=search_html, **filtros)
+    inp = InputCJSGTJPE.model_validate({"pesquisa": pesquisa, **filtros})
+    html, _ = step2_post_search(request_fn, viewstate, inp, search_html=search_html)
     return html
 
 

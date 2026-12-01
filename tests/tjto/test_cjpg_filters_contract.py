@@ -12,6 +12,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjto.schemas import InputCJPGTJTO
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample
 
 
@@ -31,15 +32,17 @@ def test_cjpg_all_filters_land_in_body(mocker):
     """Every TJTO public filter must reach the form body for cjpg too."""
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
-        '"dano moral"',
+        InputCJPGTJTO(
+            pesquisa='"dano moral"',
+            tipo_documento="sentencas",
+            ordenacao="ASC",
+            numero_processo="0000000-00.0000.0.00.0000",
+            data_julgamento_inicio="01/01/2024",
+            data_julgamento_fim="31/03/2024",
+            soementa=True,
+        ),
         start=0,
-        type_minuta="3",
-        tip_criterio_inst="1",
-        tip_criterio_data="ASC",
-        numero_processo="0000000-00.0000.0.00.0000",
-        dat_jul_ini="01/01/2024",
-        dat_jul_fim="31/03/2024",
-        soementa=True,
+        instancia="1",
     ))
 
     df = jus.scraper("tjto").cjpg(
@@ -82,8 +85,9 @@ def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
     mocker.patch("time.sleep")
     hoje_br = date.today().strftime("%d/%m/%Y")
     _add_post(build_cjsg_payload(
-        '"dano moral"', start=0, tip_criterio_inst="1",
-        dat_jul_ini="01/01/2024", dat_jul_fim=hoje_br,
+        InputCJPGTJTO(pesquisa='"dano moral"', data_julgamento_inicio="01/01/2024", data_julgamento_fim=hoje_br),
+        start=0,
+        instancia="1",
     ))
 
     with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
@@ -100,8 +104,9 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
     """Só ``data_julgamento_fim`` → backend recebe ``dat_jul_ini=01/01/1990``."""
     mocker.patch("time.sleep")
     _add_post(build_cjsg_payload(
-        '"dano moral"', start=0, tip_criterio_inst="1",
-        dat_jul_ini="01/01/1990", dat_jul_fim="31/12/2024",
+        InputCJPGTJTO(pesquisa='"dano moral"', data_julgamento_inicio="01/01/1990", data_julgamento_fim="31/12/2024"),
+        start=0,
+        instancia="1",
     ))
 
     with pytest.warns(UserWarning, match=r"01/01/1990"):

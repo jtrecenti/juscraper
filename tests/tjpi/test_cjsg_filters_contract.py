@@ -11,6 +11,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
+from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, params_enviados
 
 
@@ -31,14 +32,16 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
         status=200,
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher(build_cjsg_params(
-            "dano moral",
+            InputCJSGTJPI(
+                pesquisa="dano moral",
+                tipo="Acordao",
+                relator="FULANO DE TAL",
+                classe="Apelacao",
+                orgao="1a Camara Civel",
+                data_julgamento_inicio="2024-01-01",
+                data_julgamento_fim="2024-03-31",
+            ),
             page=1,
-            tipo="Acordao",
-            relator="FULANO DE TAL",
-            classe="Apelacao",
-            orgao="1a Camara Civel",
-            data_min="2024-01-01",
-            data_max="2024-03-31",
         ))],
     )
 
@@ -119,10 +122,10 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
         status=200,
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher(build_cjsg_params(
-            "dano moral",
+            InputCJSGTJPI(
+                pesquisa="dano moral", data_julgamento_inicio="2024-01-01", data_julgamento_fim="2024-03-31"
+            ),
             page=1,
-            data_min="2024-01-01",
-            data_max="2024-03-31",
         ))],
     )
 

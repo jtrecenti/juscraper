@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from juscraper.courts.tjsc.download import _contagem, cjsg_download_manager
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar, trocar_o_ultimo
 
 _PAGINA_1 = "cjsg/results_normal_page_01.html"
@@ -20,8 +20,7 @@ CASOS = (
         bytes_do_sample("tjsc", "cjsg/results_normal_page_02.html"),
         trocar(b"resultadoItem", b"outroItem"),
         lambda pagina_2: cjsg_download_manager(
-            "dano moral",
-            selecao_de_paginas([1, 2]),
+            InputCJSGTJSC(pesquisa="dano moral", paginas=[1, 2]),
             request_fn=responder(bytes_do_sample("tjsc", _PAGINA_1)(), pagina_2),
             sleep_time=0,
         ),
@@ -31,14 +30,16 @@ CASOS = (
         "página única com \"9 documentos encontrados\" e sem documentos",
         bytes_do_sample("tjsc", "cjsg/single_page.html"),
         trocar(b"resultadoItem", b"outroItem"),
-        lambda html: cjsg_download_manager("dano moral", None, request_fn=responder(html), sleep_time=0),
+        lambda html: cjsg_download_manager(
+            InputCJSGTJSC(pesquisa="dano moral"), request_fn=responder(html), sleep_time=0
+        ),
     ),
     CasoDeConferencia(
         "página 1 com um documento a menos que os 10 por página",
         bytes_do_sample("tjsc", _PAGINA_1),
         trocar_o_ultimo(b"resultadoItem", b"outroItem"),
         lambda pagina_1: cjsg_download_manager(
-            "dano moral", selecao_de_paginas([1]), request_fn=responder(pagina_1), sleep_time=0
+            InputCJSGTJSC(pesquisa="dano moral", paginas=[1]), request_fn=responder(pagina_1), sleep_time=0
         ),
         pagina_cheia=True,
     ),

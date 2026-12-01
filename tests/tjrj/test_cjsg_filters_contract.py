@@ -15,6 +15,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payload, extract_viewstate_fields
+from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from tests._helpers import (
     ALIASES_REMOVIDOS,
     assert_unknown_kwarg_raises,
@@ -37,7 +38,8 @@ def _xhr_no_results() -> dict:
 
 def _expected_body_subset(pesquisa: str, **overrides) -> dict:
     hidden = extract_viewstate_fields(_form_html())
-    body: dict = build_cjsg_payload(hidden=hidden, pesquisa=pesquisa, **overrides)
+    anos = {campo: overrides.pop(campo) for campo in ("ano_inicio", "ano_fim", "competencia") if campo in overrides}
+    body: dict = build_cjsg_payload(hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **anos)
     body.pop("__VIEWSTATE", None)
     body.pop("__VIEWSTATEGENERATOR", None)
     body.pop("__EVENTVALIDATION", None)

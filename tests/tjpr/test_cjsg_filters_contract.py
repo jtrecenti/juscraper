@@ -14,6 +14,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpr.download import build_cjsg_form_body
+from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import (
     ALIASES_REMOVIDOS,
     assert_unknown_kwarg_raises,
@@ -34,7 +35,7 @@ def _add_search(pesquisa: str, page: int = 1, **filtros: str) -> None:
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
             urlencoded_params_matcher(
-                build_cjsg_form_body(pesquisa, page=page, **filtros),
+                build_cjsg_form_body(InputCJSGTJPR.model_validate({"pesquisa": pesquisa, **filtros}), page=page),
                 allow_blank=True,
             ),
         ],

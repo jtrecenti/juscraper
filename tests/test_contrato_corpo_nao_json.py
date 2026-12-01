@@ -20,6 +20,8 @@ from juscraper.courts.tjrn.download import BASE_URL as TJRN_URL
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
 from juscraper.courts.tjto.download import EMENTA_URL as TJTO_EMENTA_URL
 from tests._helpers import chamadas_para
+from tests.tjmt.test_cjsg_contract import API_URL as TJMT_URL
+from tests.tjmt.test_cjsg_contract import _add_config as add_config_tjmt
 from tests.tjpb._helpers import add_get_classes
 
 HTML = "<html><body>Sistema indisponivel</body></html>"
@@ -35,6 +37,11 @@ def _cjsg_tjpb(scraper):
     return _cjsg(scraper)
 
 
+def _cjsg_tjmt(scraper):
+    add_config_tjmt()  # a URL da API e o token vêm dos scripts do portal
+    return _cjsg(scraper)
+
+
 def _ementa(scraper):
     return scraper.cjsg_ementa("uuid-de-teste")
 
@@ -44,6 +51,7 @@ def _ementa(scraper):
     [
         ("tjba", responses.POST, TJBA_URL, _cjsg),
         ("tjdft", responses.POST, TJDFT_URL, _cjsg),
+        ("tjmt", responses.GET, TJMT_URL, _cjsg_tjmt),
         ("tjpa", responses.POST, TJPA_URL, _cjsg),
         ("tjpb", responses.POST, TJPB_URL, _cjsg_tjpb),
         ("tjrn", responses.POST, TJRN_URL, _cjsg),
@@ -68,6 +76,7 @@ _SEM_EXPECT_JSON = [
     ("tjba", responses.POST, TJBA_URL, _cjsg),
     ("tjdft", responses.POST, TJDFT_URL, _cjsg),
     ("tjes", responses.GET, TJES_URL, _cjsg),
+    ("tjmt", responses.GET, TJMT_URL, _cjsg_tjmt),
     ("tjpa", responses.POST, TJPA_URL, _cjsg),
     ("tjpb", responses.POST, TJPB_URL, _cjsg_tjpb),
     ("tjrn", responses.POST, TJRN_URL, _cjsg),
@@ -82,7 +91,7 @@ def test_sem_expect_json_levanta_com_a_url_na_primeira(sigla, metodo, url, chama
     """Com ``expect_json`` desligado, o corpo é lido por ``exigir_json``, sem ``JSONDecodeError`` cru."""
     responses.add(metodo, url, body=HTML, status=200, content_type="text/html")
 
-    perfil = "ementa" if chamar is _ementa else "cjsg"
+    perfil = {"tjmt": "busca", "tjto": "ementa"}.get(sigla, "cjsg")
     scraper = jus.scraper(sigla, politica={perfil: {"expect_json": False}})
 
     with pytest.raises(InvalidJSONResponseError, match="Sistema indisponivel") as info:

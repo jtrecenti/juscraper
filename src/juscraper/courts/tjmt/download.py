@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
-from juscraper.core.exceptions import InvalidJSONResponseError
+from juscraper.core.exceptions import TRECHO_DO_CORPO, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
@@ -46,7 +46,23 @@ class TJMTConfigError(ValueError):
 
 
 class TJMTResponseError(ValueError):
-    """Indica que a API de jurisprudência retornou uma resposta inválida."""
+    """Indica que a API de jurisprudência retornou uma resposta inválida.
+
+    A mensagem traz a URL, o status, o ``errorMessage`` da API, se houver,
+    e o começo do corpo da resposta.
+    """
+
+
+class TJMTJSONInvalidoError(TJMTResponseError, InvalidJSONResponseError):
+    """O corpo da API do TJMT não é JSON, ou é JSON que não é objeto.
+
+    É ao mesmo tempo o ``TJMTResponseError`` publicado pelo raspador e o
+    ``InvalidJSONResponseError`` dos demais portais JSON: o ``except`` de
+    qualquer um dos dois, ou de ``ValueError``, o captura, e ``motivo_falha``
+    o classifica como ``json_invalido``. Construção, atributos (``url``,
+    ``status_code``, ``attempts``, ``content_type``, ``snippet``), mensagem e
+    pickle vêm de ``InvalidJSONResponseError``.
+    """
 
 
 class _TJMTConfigRejected(Exception):
@@ -228,23 +244,34 @@ def _build_params(
     return params
 
 
-def _validate_response(data: object, resposta: RespostaJson) -> dict:
+def _validate_response(data: dict, resp: requests.Response, resposta: RespostaJson) -> dict:
     """Valida o envelope da API e a lista e a contagem nos caminhos de ``resposta`` (:data:`_RESPOSTAS`).
 
     Returns:
         A página, como veio.
+
+    Raises:
+        TJMTResponseError: O envelope traz erro, ou faltam a lista ou a
+            contagem.
     """
-    if not isinstance(data, dict):
-        raise TJMTResponseError("Resposta da API do TJMT não é um objeto JSON.")
+    mensagem = data.get("errorMessage")
     if data.get("success") is not True:
-        raise TJMTResponseError("API de jurisprudência do TJMT retornou erro.")
-    if data.get("errorMessage") is not None:
-        raise TJMTResponseError("API de jurisprudência do TJMT retornou uma mensagem de erro.")
-    if not resposta.tem_lista(data):
-        raise TJMTResponseError("Resposta da API do TJMT não contém value.resultados válido.")
-    if resposta.n_resultados(data) is None:
-        raise TJMTResponseError(f"Resposta da API do TJMT não contém {resposta.total[-1]} válido.")
-    return data
+        problema = "API de jurisprudência do TJMT retornou erro."
+    elif mensagem is not None:
+        problema = "API de jurisprudência do TJMT retornou uma mensagem de erro."
+    elif not resposta.tem_lista(data):
+        problema = "Resposta da API do TJMT não contém value.resultados válido."
+    elif resposta.n_resultados(data) is None:
+        problema = f"Resposta da API do TJMT não contém {resposta.total[-1]} válido."
+    else:
+        return data
+    if mensagem is not None:
+        # O corpo pode ser cortado antes de ``errorMessage``.
+        problema += f" errorMessage: {mensagem!r}."
+    raise TJMTResponseError(
+        f"{problema} URL: {resp.url} (status {resp.status_code}). "
+        f"Início do corpo: {resp.text[:TRECHO_DO_CORPO]!r}"
+    )
 
 
 def _normalize_text_filter(value: str | int | None, name: str) -> str | None:
@@ -505,8 +532,12 @@ def cjsg_download(
         Lista de dicionários JSON brutos, um por página.
 
     Raises:
-        TJMTResponseError: Quando uma resposta não traz ``value.resultados``
-            nem a contagem do tipo de consulta (``_validate_response``).
+        TJMTResponseError: Quando a API responde com erro no envelope
+            (``success`` diferente de ``True`` ou ``errorMessage``), ou sem
+            ``value.resultados`` ou a contagem do tipo de consulta
+            (``_validate_response``).
+        TJMTJSONInvalidoError: Quando o corpo não é JSON, também depois das
+            novas tentativas do perfil ``busca``, ou é JSON que não é objeto.
         PaginaInesperadaError: Quando uma página dentro do total vem sem
             resultado ou com os resultados de outra, ou quando a primeira
             traz mais resultados que a contagem.
@@ -545,12 +576,16 @@ def cjsg_download(
             tipo_processo=tipo_processo,
             classe=classe,
         )
-        resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
         try:
-            data = exigir_json(resp)
+            # O perfil ``expect_json`` levanta o 200 sem JSON que persiste nas
+            # tentativas; ``exigir_json``, o mesmo sem ele e o JSON que não é objeto.
+            resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
+            data = exigir_json(resp, dict)
         except InvalidJSONResponseError as exc:
-            raise TJMTResponseError("Resposta da API do TJMT não contém JSON válido.") from exc
-        return _validate_response(data, resposta)
+            raise TJMTJSONInvalidoError(
+                exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet
+            ) from exc
+        return _validate_response(data, resp, resposta)
 
     busca: BuscaComTeto[dict] = BuscaComTeto(
         tribunal="TJMT",

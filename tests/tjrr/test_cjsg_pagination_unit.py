@@ -17,7 +17,7 @@ from juscraper.courts.tjrr.download import (
     _paginate,
     _pagination_form,
 )
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjrr.schemas import InputCJSGTJRR
 from tests._helpers import load_sample
 from tests.tjrr._helpers import get_datatable_id
 
@@ -261,6 +261,11 @@ def _no_request(*args, **kwargs):
     raise AssertionError("request_fn não deveria ser chamado")
 
 
+def _baixar(paginas):
+    """``cjsg_download_manager`` da busca "x" com as ``paginas`` pedidas e ``request_fn`` que não pode ser chamado."""
+    return download.cjsg_download_manager(InputCJSGTJRR(pesquisa="x", paginas=paginas), request_fn=_no_request)
+
+
 @pytest.fixture
 def paginate_calls(mocker) -> list:
     """Troca ``_paginate`` e ``time.sleep`` por dublês; devolve as chamadas
@@ -297,7 +302,7 @@ def test_manager_pagina_alem_das_duas_tabelas_vai_para_o_log(mocker, paginate_ca
     mocker.patch.object(download, "_datatables_with_pages", return_value=[("a", 5), ("a2", 3)])
     mocker.patch.object(download, "_pagination_form", return_value={})
     with caplog.at_level("WARNING", logger="juscraper.tjrr"):
-        out = download.cjsg_download_manager("x", selecao_de_paginas([4, 9]), request_fn=_no_request)
+        out = _baixar([4, 9])
     assert out == [_pagina_falsa("a", 4)]
     assert paginate_calls == [(4, "a")]
     assert "TJRR: página 9 fora do intervalo 1-5" in caplog.text
@@ -317,7 +322,7 @@ def test_manager_paginas_none(mocker, paginate_calls, tables, esperado, chamadas
     mocker.patch.object(download, "_search", return_value=_P1)
     mocker.patch.object(download, "_datatables_with_pages", return_value=tables)
     mocker.patch.object(download, "_pagination_form", return_value={})
-    out = download.cjsg_download_manager("x", None, request_fn=_no_request)
+    out = _baixar(None)
     assert out == esperado
     assert paginate_calls == chamadas
 
@@ -329,7 +334,7 @@ def test_manager_paginas_1_nao_conta_paginas(mocker, paginate_calls):
     contagem = mocker.patch.object(download, "_datatables_with_pages")
     form = mocker.patch.object(download, "_pagination_form")
     parse = mocker.spy(download, "BeautifulSoup")
-    assert download.cjsg_download_manager("x", selecao_de_paginas([1]), request_fn=_no_request) == [_P1]
+    assert _baixar([1]) == [_P1]
     parse.assert_not_called()
     contagem.assert_not_called()
     form.assert_not_called()
@@ -352,7 +357,7 @@ def test_manager_le_o_form_da_pagina_1_uma_vez(mocker):
         return _pagina_falsa(datatable_id, page)
 
     mocker.patch.object(download, "_paginate", fake)
-    download.cjsg_download_manager("x", selecao_de_paginas(range(1, 4)), request_fn=_no_request)
+    _baixar(range(1, 4))
     assert form.call_count == 1
     assert len(recebidos) == 4
     assert all(r is form.spy_return for r in recebidos)
@@ -373,7 +378,7 @@ def test_manager_parseia_o_html_da_pagina_1_uma_vez(mocker, paginas):
     mocker.patch.object(download, "_paginate", side_effect=lambda _r, _f, page, dtid: _pagina_falsa(dtid, page))
     parse = mocker.spy(download, "BeautifulSoup")
     form = mocker.spy(download, "_pagination_form")
-    out = download.cjsg_download_manager("x", selecao_de_paginas(paginas), request_fn=_no_request)
+    out = _baixar(paginas)
     assert len(out) == 3
     assert parse.call_count == 1
     assert form.call_count == 1
@@ -387,7 +392,7 @@ def test_manager_sem_tabela_levanta_erro_da_tabela(mocker, paginas):
     mocker.patch.object(download, "_get_form_fields", return_value={})
     mocker.patch.object(download, "_search", return_value='<form id="formPesquisa"></form>')
     with pytest.raises(PaginaInesperadaError, match="nenhuma tabela de resultados"):
-        download.cjsg_download_manager("x", selecao_de_paginas(paginas), request_fn=_no_request)
+        _baixar(paginas)
 
 
 @pytest.mark.parametrize("paginas", [None, [1]])
@@ -399,7 +404,7 @@ def test_manager_resposta_que_nao_e_a_pagina_de_resultados_levanta(mocker, pagin
     mocker.patch.object(download, "_get_form_fields", return_value={})
     mocker.patch.object(download, "_search", return_value=_sample("step_01_consulta.html"))
     with pytest.raises(PaginaInesperadaError, match="não é a página de resultados") as exc_info:
-        download.cjsg_download_manager("x", selecao_de_paginas(paginas), request_fn=_no_request)
+        _baixar(paginas)
     assert exc_info.value.pagina == 1
 
 
@@ -421,7 +426,7 @@ def test_manager_pagina_que_repete_a_1_levanta(mocker):
     """
     _manager_com_paginas(mocker, lambda _r, _f, _page, dtid: _pagina_falsa(dtid, 0))
     with pytest.raises(ColetaParcialError) as exc_info:
-        download.cjsg_download_manager("x", selecao_de_paginas([1, 2]), request_fn=_no_request)
+        _baixar([1, 2])
     assert "repete os itens da página 1" in str(exc_info.value.__cause__)
 
 
@@ -429,7 +434,7 @@ def test_manager_pagina_dentro_do_total_sem_linhas_levanta(mocker):
     """A resposta parcial da página 2 traz a tabela sem linhas, dentro do total."""
     _manager_com_paginas(mocker, lambda *_args: "")
     with pytest.raises(ColetaParcialError) as exc_info:
-        download.cjsg_download_manager("x", None, request_fn=_no_request)
+        _baixar(None)
     assert "deveria trazer resultados" in str(exc_info.value.__cause__)
 
 
@@ -465,4 +470,4 @@ def test_manager_pagina_2_sozinha_que_repete_a_1_levanta(mocker):
     """Com ``paginas=[2]``, a página 1 da busca não é pedida, mas as linhas dela contam na conferência."""
     _manager_com_paginas(mocker, lambda _r, _f, _page, dtid: _pagina_falsa(dtid, 0))
     with pytest.raises(PaginaInesperadaError, match="página 2 da busca repete os itens da página 1"):
-        download.cjsg_download_manager("x", selecao_de_paginas([2]), request_fn=_no_request)
+        _baixar([2])

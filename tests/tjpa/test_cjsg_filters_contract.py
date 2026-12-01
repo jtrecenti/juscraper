@@ -8,6 +8,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 
 
@@ -22,22 +23,24 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         status=200,
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
+            InputCJSGTJPA(
+                pesquisa="dano moral",
+                relator="FULANO DE TAL",
+                orgao_julgador_colegiado="1a Turma",
+                classe="Apelacao",
+                assunto="Dano moral",
+                origem=["tribunal de justica"],
+                tipo=["acordao"],
+                data_julgamento_inicio="2024-01-01",
+                data_julgamento_fim="2024-03-31",
+                data_publicacao_inicio="2024-02-01",
+                data_publicacao_fim="2024-04-30",
+                sort_by="datapublicacao",
+                sort_order="asc",
+                query_type="anywords",
+                buscar_em="inteiro_teor",
+            ),
             pagina_0based=0,
-            relator="FULANO DE TAL",
-            orgao_julgador_colegiado="1a Turma",
-            classe="Apelacao",
-            assunto="Dano moral",
-            origem=["tribunal de justica"],
-            tipo=["acordao"],
-            data_julgamento_inicio="2024-01-01",
-            data_julgamento_fim="2024-03-31",
-            data_publicacao_inicio="2024-02-01",
-            data_publicacao_fim="2024-04-30",
-            sort_by="datapublicacao",
-            sort_order="asc",
-            query_type="anywords",
-            buscar_em="inteiro_teor",
         ))],
     )
 
@@ -126,12 +129,14 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
         status=200,
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
+            InputCJSGTJPA(
+                pesquisa="dano moral",
+                data_julgamento_inicio="2024-01-01",
+                data_julgamento_fim="2024-03-31",
+                data_publicacao_inicio="2024-02-01",
+                data_publicacao_fim="2024-04-30",
+            ),
             pagina_0based=0,
-            data_julgamento_inicio="2024-01-01",
-            data_julgamento_fim="2024-03-31",
-            data_publicacao_inicio="2024-02-01",
-            data_publicacao_fim="2024-04-30",
         ))],
     )
 
@@ -159,7 +164,9 @@ def test_cjsg_buscar_em_vai_ao_corpo_como_query_scope(mocker, metodo, buscar_em,
         body=load_sample("tjpa", "cjsg/no_results.json"),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", pagina_0based=0, buscar_em=buscar_em))],
+        match=[json_params_matcher(
+            build_cjsg_payload(InputCJSGTJPA(pesquisa="dano moral", buscar_em=buscar_em), pagina_0based=0)
+        )],
     )
 
     getattr(jus.scraper("tjpa"), metodo)("dano moral", paginas=1, buscar_em=buscar_em)

@@ -13,6 +13,7 @@ import responses
 from responses.matchers import urlencoded_params_matcher
 
 from juscraper.courts.tjpr.download import BASE_URL, SEARCH_URL, VISUALIZAR_URL, build_cjsg_form_body
+from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, query_param_subset_matcher
 
 __all__ = ["SEARCH_URL", "add_ementa_completa", "add_home", "add_search_page"]
@@ -38,7 +39,7 @@ def add_search_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
             urlencoded_params_matcher(
-                build_cjsg_form_body(pesquisa, page=pagina),
+                build_cjsg_form_body(InputCJSGTJPR(pesquisa=pesquisa), page=pagina),
                 allow_blank=True,
             ),
         ],

@@ -167,18 +167,7 @@ class TJPIScraper(HTTPScraper):
             classe=classe,
             orgao=orgao,
         )
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            tipo=inp.tipo or "",
-            relator=inp.relator or "",
-            classe=inp.classe or "",
-            orgao=inp.orgao or "",
-            data_min=inp.data_julgamento_inicio or "",
-            data_max=inp.data_julgamento_fim or "",
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.

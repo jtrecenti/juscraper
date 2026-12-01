@@ -228,22 +228,9 @@ class TJRNScraper(HTTPScraper):
             buscar_em=buscar_em,
         )
         return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            buscar_em=inp.buscar_em,
-            paginas=inp.paginas_normalizadas,
+            inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
-            nr_processo=inp.numero_processo or "",
-            id_classe=inp.id_classe or "",
-            id_orgao_julgador=inp.id_orgao_julgador or "",
-            id_relator=inp.id_relator or "",
-            id_colegiado=inp.id_colegiado or "",
-            dt_inicio=inp.data_julgamento_inicio or "",
-            dt_fim=inp.data_julgamento_fim or "",
-            sistema=inp.sistema or "",
-            decisoes=inp.decisoes or "",
-            jurisdicoes=inp.jurisdicoes or "",
-            grau=inp.grau or "",
         )
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
