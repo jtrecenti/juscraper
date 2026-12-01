@@ -124,17 +124,10 @@ class _PecasPublicas:
                 conteudo = pdf_pela_pasta(get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
             except _FALHAS_DE_DOCUMENTO as erro:
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)
-                self.falhas[chave] = _motivo_do_documento(erro)
+                self.falhas[chave] = motivo_do_processo(erro)
                 continue
             gravar_pdf(conteudo, destino)
             self.falhas.pop(chave, None)
-
-
-def _motivo_do_documento(erro: BaseException) -> str:
-    """Motivo de falha de um documento; erro de requests fora do vocabulário vira ``resposta_inesperada``."""
-    if isinstance(erro, DocumentoIndisponivelError):
-        return erro.motivo
-    return motivo_do_processo(erro)
 
 
 def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador

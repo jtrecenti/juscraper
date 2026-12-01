@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
-from typing import NamedTuple
+from typing import ClassVar, NamedTuple
 
 import pytest
 import requests
 
 from juscraper.core import failures
+from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
@@ -140,6 +141,31 @@ def test_motivo_falha_ou_inesperada():
     assert motivo_falha_ou_inesperada(_http_error(404)) == "http_404"
     assert motivo_falha_ou_inesperada(requests.TooManyRedirects()) == "resposta_inesperada"
     assert motivo_falha_ou_inesperada(ValueError("layout")) == "resposta_inesperada"
+
+
+class _ComMotivo(RuntimeError):
+    motivo: ClassVar[str] = "limite_de_requisicoes"
+
+
+class _BaseSemMotivo(Exception):
+    """Base abstrata de exceções com motivo: só anota o atributo."""
+
+    motivo: ClassVar[str]
+
+
+@pytest.mark.parametrize(
+    ("exc", "esperado"),
+    [
+        (ErroDeGravacaoError(28, "No space left on device", "/pasta/1.pdf"), "erro_de_gravacao"),
+        (_ComMotivo("aviso de consultas simultâneas"), "limite_de_requisicoes"),
+        (_BaseSemMotivo("sem motivo"), "resposta_inesperada"),
+        (CaptchaEsgotadoError("captcha"), "captcha_esgotado"),
+        (OSError("leitura"), "resposta_inesperada"),
+    ],
+)
+def test_motivo_falha_ou_inesperada_e_a_fonte_unica(exc, esperado):
+    """O erro de gravação e o atributo de classe ``motivo`` saem daqui, e não de cada lote."""
+    assert motivo_falha_ou_inesperada(exc) == esperado
 
 
 def test_pagina_inesperada_tem_motivo_resposta_inesperada():

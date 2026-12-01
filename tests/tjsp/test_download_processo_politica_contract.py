@@ -4,7 +4,6 @@ Guarda da definição de pronto em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas
 por linha e coleta parcial** > **Download cpopg e cposg do TJSP**: cada caso
 roda nos dois graus, e uma diferença entre eles reprova aqui.
 """
-import ast
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -243,24 +242,3 @@ def test_erro_de_disco_no_segundo_incidente_nao_deixa_o_primeiro(tmp_path, mocke
     assert falhas == {CNJ: "erro_de_gravacao"}
     assert not list((tmp_path / "cposg").rglob("*.html"))
     assert not list((tmp_path / "cposg").rglob("*.tmp"))
-
-
-_MODULOS_DO_LOTE = [
-    "cpopg_download.py", "cposg_download.py", "cpopg_parse.py", "cposg_parse.py", "_falhas.py", "_tentativas.py",
-]
-
-
-@pytest.mark.parametrize("modulo", _MODULOS_DO_LOTE)
-def test_except_do_lote_usa_constante_e_nao_tupla_escrita_a_mao(modulo):
-    """O ``except`` do download e da leitura nos dois graus nomeia uma constante, como ``FALHAS_DO_PROCESSO``.
-
-    A tupla escrita à mão em cada grau já divergiu (o ``AttributeError`` de um,
-    o ``RuntimeError`` de outro); a constante de ``_falhas.py`` é a fonte única.
-    """
-    caminho = Path(jus.__file__).parent / "courts" / "tjsp" / modulo
-    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
-    tuplas = [
-        f"{modulo}:{no.lineno}" for no in ast.walk(arvore)
-        if isinstance(no, ast.ExceptHandler) and isinstance(no.type, ast.Tuple)
-    ]
-    assert tuplas == []

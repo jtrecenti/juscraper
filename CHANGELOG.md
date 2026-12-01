@@ -23,6 +23,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
 
+### Fixed
+
+- `cjpg` do TJSP e do TJMS: o arquivo baixado com marcação que o parser não lê (o `AttributeError` de um elemento ausente) passa a ser uma página perdida, como no `cjsg` e no `cpopg`: a leitura do diretório levanta `ColetaParcialError` com as demais páginas em `.resultado`. Antes, o `AttributeError` subia e descartava as páginas lidas.
+
 ### Deprecated
 
 - `juscraper.utils.sanitize_filename`: deprecada a partir da 0.7.0, com remoção prevista na 0.8.0, sem substituto: nenhuma parte do juscraper a usa. Passa a emitir `DeprecationWarning`; o resultado não muda.
