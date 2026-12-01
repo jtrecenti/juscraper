@@ -351,14 +351,20 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     sucesso de forma persistente (ex.: o backend Solr do TJES devolve
     esporadicamente HTTP 200 com corpo vazio — ver #275), e por
     :func:`juscraper.core.parse_utils.exigir_json`, que lê o corpo sem nova
-    tentativa. Os raspadores também a usam para o JSON válido na forma que o
-    endpoint não usa (lista no lugar de objeto). Substitui o
-    ``json.JSONDecodeError`` opaco por um erro com contexto da requisição.
+    tentativa. Também cobre o JSON válido na forma que o endpoint não usa
+    (lista no lugar de objeto, objeto sem a chave esperada): então
+    ``forma_errada`` vale ``True`` e a mensagem diz que o corpo é JSON, mas
+    fora da forma esperada, para quem lê procurar a mudança de contrato da API
+    e não um corpo quebrado. Substitui o ``json.JSONDecodeError`` opaco por um
+    erro com contexto da requisição.
 
     Herda de ``ValueError``, como o ``requests.JSONDecodeError`` que esses
     caminhos levantavam antes dela, para que o ``except ValueError`` de quem já
     o capturava continue valendo.
     """
+
+    # Default de classe: o pickle de antes do atributo não o traz no estado.
+    forma_errada: bool = False
 
     def __init__(
         self,
@@ -367,6 +373,8 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
         attempts: int,
         content_type: str | None = None,
         snippet: str | None = None,
+        *,
+        forma_errada: bool = False,
     ) -> None:
         """Guarda o contexto da requisição e monta a mensagem.
 
@@ -376,14 +384,18 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
             attempts: Número de tentativas feitas.
             content_type: Cabeçalho ``Content-Type`` da resposta.
             snippet: Início do corpo da resposta, para a mensagem.
+            forma_errada: ``True`` quando o corpo é JSON, mas fora da forma
+                que o endpoint usa; muda o começo da mensagem.
         """
         self.url = url
         self.status_code = status_code
         self.attempts = attempts
         self.content_type = content_type
         self.snippet = snippet
+        self.forma_errada = forma_errada
+        problema = "Resposta JSON fora da forma esperada" if forma_errada else "Resposta sem JSON válido"
         msg = (
-            f"Resposta sem JSON válido em {url} após {attempts} tentativa(s) "
+            f"{problema} em {url} após {attempts} tentativa(s) "
             f"(status {status_code}, content-type {content_type!r})."
         )
         if snippet and snippet.strip():
@@ -392,7 +404,12 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
 
     @classmethod
     def da_resposta(
-        cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
+        cls,
+        response: requests.Response,
+        *,
+        url: str | None = None,
+        attempts: int = 1,
+        forma_errada: bool = False,
     ) -> InvalidJSONResponseError:
         """O erro de ``response``, com status, ``Content-Type`` e o começo do corpo (:data:`TRECHO_DO_CORPO`).
 
@@ -403,6 +420,10 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
                 trazer o endereço pedido mesmo depois de um redirecionamento.
             attempts: Quantas vezes o corpo foi lido. ``1`` quando não há nova
                 tentativa.
+            forma_errada: ``True`` para o corpo já decodificado como JSON que
+                não tem a forma do endpoint. Fora do núcleo, o corpo é lido por
+                ``exigir_json``, que cuida do que não é JSON, e o raspador só
+                chama este construtor com ``forma_errada=True``.
         """
         return cls(
             url if url is not None else response.url,
@@ -410,4 +431,5 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
             attempts,
             response.headers.get("Content-Type"),
             response.text[:TRECHO_DO_CORPO],
+            forma_errada=forma_errada,
         )

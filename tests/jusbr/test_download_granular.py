@@ -104,8 +104,9 @@ def test_fetch_process_list_404_e_lista_vazia():
 )
 def test_fetch_process_list_forma_errada_levanta_json_invalido(payload):
     request_fn = MagicMock(return_value=_json_response(payload))
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError, match="^Resposta JSON fora da forma esperada em ") as info:
         fetch_process_list(request_fn, CNJ, BASE_API_URL_V2)
+    assert info.value.forma_errada
 
 
 def test_fetch_process_list_happy_path_returns_json():
@@ -154,13 +155,15 @@ def test_fetch_process_details_sem_json_cita_o_endereco_pedido():
         fetch_process_details(request_fn, CNJ, BASE_API_URL_V2)
 
     assert capturado.value.url == f"{BASE_API_URL_V2}{CNJ}"
+    assert not capturado.value.forma_errada
 
 
 @pytest.mark.parametrize("payload", [[], ["texto"], "texto", 3], ids=["vazia", "lista-escalar", "str", "int"])
 def test_fetch_process_details_forma_errada_levanta_json_invalido(payload):
     request_fn = MagicMock(return_value=_json_response(payload))
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError, match="^Resposta JSON fora da forma esperada em ") as info:
         fetch_process_details(request_fn, CNJ, BASE_API_URL_V2)
+    assert info.value.forma_errada
 
 
 # ---------------------------------------------------------------------------

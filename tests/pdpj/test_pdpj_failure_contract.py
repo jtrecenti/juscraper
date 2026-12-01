@@ -366,12 +366,21 @@ def test_lista_no_lugar_do_objeto_vira_json_invalido(metodo):
     assert df.to_dict("records") == [esperado]
 
 
+@pytest.mark.parametrize(
+    ("body", "inicio"),
+    [
+        ('{"existe": true}', "Resposta JSON fora da forma esperada em "),
+        ("null", "Resposta JSON fora da forma esperada em "),
+        ("<html>manutenção</html>", "Resposta sem JSON válido em "),
+    ],
+    ids=["objeto", "null", "html"],
+)
 @responses.activate
-def test_existe_resposta_sem_true_ou_false():
-    _mock(f"/processos/{PROC}/existe", body='{"existe": true}')
+def test_existe_resposta_sem_true_ou_false(body, inicio):
+    _mock(f"/processos/{PROC}/existe", body=body)
     s = _mk_scraper()
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError, match=f"^{inicio}"):
         s.existe(PROC)
     with pytest.warns(UserWarning, match="json_invalido"):
         df = s.existe([PROC])
@@ -392,7 +401,10 @@ def test_existe_resposta_sem_true_ou_false():
 def test_contar_sem_inteiro_levanta_json_invalido(body):
     _mock("/processos:contar", body=body)
 
-    with pytest.raises(InvalidJSONResponseError):
+    # ``muitos``, ``+3`` e ``1_000`` não são JSON; os demais são JSON fora da forma.
+    sem_json = body in {"muitos", "+3", "1_000"}
+    inicio = "Resposta sem JSON válido" if sem_json else "Resposta JSON fora da forma esperada"
+    with pytest.raises(InvalidJSONResponseError, match=f"^{inicio} em "):
         _mk_scraper().contar(tribunal="TRF1")
 
 
@@ -581,7 +593,7 @@ def test_download_de_documentos_que_so_falharam_devolve_vazio(caplog):
 def test_pesquisa_forma_errada_levanta():
     _mock("/processos", body="[]")
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError, match="^Resposta JSON fora da forma esperada em "):
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=1)
 
 

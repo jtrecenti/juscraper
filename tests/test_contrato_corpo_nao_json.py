@@ -6,6 +6,8 @@ persistindo, levanta ``InvalidJSONResponseError`` com a URL, o status e o
 início do corpo.
 """
 
+import re
+
 import pytest
 import responses
 
@@ -25,6 +27,9 @@ from tests.tjmt.test_cjsg_contract import _add_config as add_config_tjmt
 from tests.tjpb._helpers import add_get_classes
 
 HTML = "<html><body>Sistema indisponivel</body></html>"
+# Começo da mensagem de cada falha: o corpo que não é JSON e o JSON fora da forma.
+SEM_JSON = "^Resposta sem JSON válido em "
+FORA_DA_FORMA = "^Resposta JSON fora da forma esperada em "
 TJES_URL = f"{TJES_BASE_URL}/search"
 
 
@@ -70,6 +75,7 @@ def test_corpo_que_nao_e_json_retenta_e_levanta_com_a_url(mocker, sigla, metodo,
 
     assert info.value.url.startswith(url)
     assert len(chamadas_para(url)) == 3
+    assert re.match(SEM_JSON, str(info.value))
 
 
 _SEM_EXPECT_JSON = [
@@ -99,18 +105,20 @@ def test_sem_expect_json_levanta_com_a_url_na_primeira(sigla, metodo, url, chama
 
     assert info.value.url.startswith(url)
     assert len(chamadas_para(url)) == 1
+    assert re.match(SEM_JSON, str(info.value))
 
 
 @pytest.mark.parametrize(("sigla", "metodo", "url", "chamar"), _SEM_EXPECT_JSON)
 @responses.activate
 def test_json_que_nao_e_objeto_levanta_com_a_url(sigla, metodo, url, chamar):
-    """Uma lista no lugar do objeto também é "corpo que não é o JSON esperado"."""
+    """Uma lista no lugar do objeto sai o mesmo erro, com a mensagem de JSON fora da forma."""
     responses.add(metodo, url, json=[], status=200)
 
-    with pytest.raises(InvalidJSONResponseError) as info:
+    with pytest.raises(InvalidJSONResponseError, match=FORA_DA_FORMA) as info:
         chamar(jus.scraper(sigla))
 
     assert info.value.url.startswith(url)
+    assert info.value.forma_errada
 
 
 @pytest.mark.parametrize("corpo", [{"response": []}, {"response": {"docs": {}}}, {"response": {"docs": [1]}}])
@@ -119,7 +127,7 @@ def test_tjto_ementa_fora_da_forma_levanta_com_a_url(corpo):
     """O objeto sem ``response.docs`` em lista de objetos levantava ``AttributeError`` sem contexto."""
     responses.add(responses.GET, TJTO_EMENTA_URL, json=corpo, status=200)
 
-    with pytest.raises(InvalidJSONResponseError) as info:
+    with pytest.raises(InvalidJSONResponseError, match=FORA_DA_FORMA) as info:
         _ementa(jus.scraper("tjto"))
 
     assert info.value.url.startswith(TJTO_EMENTA_URL)

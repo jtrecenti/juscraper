@@ -135,7 +135,7 @@ def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
     resposta = exigir_json(resp, dict).get("response", {})
     docs = resposta.get("docs", []) if isinstance(resposta, dict) else None
     if not isinstance(docs, list) or not all(isinstance(doc, dict) for doc in docs):
-        raise InvalidJSONResponseError.da_resposta(resp)
+        raise InvalidJSONResponseError.da_resposta(resp, forma_errada=True)
     doc: dict[Any, Any] = docs[0] if docs else {}
     return doc
 
