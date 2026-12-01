@@ -116,6 +116,8 @@ AREAS: dict[str, dict[str, list[str]]] = {
         "fora": [
             # Lê o fonte do pacote.
             "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+            # Lista os métodos das classes, e o mutmut põe nelas os métodos-mutante.
+            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
         ],
     },
 }

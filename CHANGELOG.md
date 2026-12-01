@@ -101,6 +101,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - A recusa que o portal manda mesmo assim sai com a mensagem dele: `BuscaRecusadaError` (subclasse de `PaginaInesperadaError`, em `juscraper.core.exceptions`), com o texto em `mensagem_do_portal`, no `cjpg` do eSAJ ("Preencha ao menos um campo de pesquisa."), no TJMG (os campos obrigatórios do formulário) e no TJPE (a mensagem de validação do formulário, como a do relator fora da lista, que antes saía como "página fora dos formatos conhecidos").
 - TJAP `cjsg`: a mensagem do `TJAPApiError` deixa de trazer a pilha de chamadas interna do servidor, que continua no atributo `detalhe`.
 - TJRO `cjsg`: a página "Página Bloqueada" do WAF (HTTP 200, "suspeita de robotização") levanta `BotChallengeBlockedError` na primeira resposta, com o texto da página e o support ID. Antes, a busca repetia o pedido 3 vezes, com espera, e levantava `InvalidJSONResponseError`.
+- TJSP `cpopg_parse`: no nome da coluna de um campo dinâmico de `basicos`, toda letra acentuada vira a letra sem acento. Antes, só os acentos do português eram trocados, e letras como `è`, `î`, `û` e `ï` sumiam do nome (`Crèche` virava `crche`). `º` e `ª` continuam fora do nome.
 
 ## [0.6.0] - 2026-11-30
 

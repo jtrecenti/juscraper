@@ -1,5 +1,6 @@
 """Parses downloaded files from the first-degree procedural query."""
 import re
+import unicodedata
 from pathlib import Path
 
 import pandas as pd
@@ -50,19 +51,10 @@ _BARE_LAWYER_LABEL = re.compile(r'Advogad[oa]:')
 
 def _normalize_field_name(label: str) -> str:
     """Convert a Portuguese label like 'Processo principal' to 'processo_principal'."""
-    text = label.strip().rstrip(":")
-    text = text.lower()
-    # remove accents (simple approach for common Portuguese chars)
-    replacements = {
-        'á': 'a', 'à': 'a', 'ã': 'a', 'â': 'a',
-        'é': 'e', 'ê': 'e',
-        'í': 'i',
-        'ó': 'o', 'ô': 'o', 'õ': 'o',
-        'ú': 'u', 'ü': 'u',
-        'ç': 'c',
-    }
-    for src, dst in replacements.items():
-        text = text.replace(src, dst)
+    text = label.strip().rstrip(":").lower()
+    # Tira só os acentos (NFD separa a letra da marca); "º" e "ª" não são
+    # acento e saem com o resto dos símbolos, sem virar "o" e "a".
+    text = ''.join(char for char in unicodedata.normalize('NFD', text) if not unicodedata.combining(char))
     text = re.sub(r'[^a-z0-9\s]', '', text)
     return re.sub(r'\s+', '_', text.strip())
 
