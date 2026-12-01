@@ -22,7 +22,7 @@ CNJ_LIMPO_TJAC = "00033258820148010001"
 def captured_payloads(monkeypatch):
     payloads = []
 
-    def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+    def fake_call(*, scraper, alias, query_payload):
         payloads.append(query_payload)
         return {"hits": {"total": {"value": 0, "relation": "eq"}, "hits": []}}
 
@@ -32,9 +32,7 @@ def captured_payloads(monkeypatch):
 
 def _payload(inp: InputListarProcessosDataJud, *, tamanho_pagina: int) -> dict:
     """O body do builder de produção para ``inp`` já validado, com os filtros como vieram."""
-    return build_listar_processos_payload(
-        inp, numero_processo=inp.numero_processo, movimentos_codigo=inp.movimentos_codigo, tamanho_pagina=tamanho_pagina
-    )
+    return build_listar_processos_payload(inp, numero_processo=inp.numero_processo, tamanho_pagina=tamanho_pagina)
 
 
 def _numero_processo_no_payload(payload):

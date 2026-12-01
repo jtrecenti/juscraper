@@ -8,7 +8,6 @@ com espera pelo perfil ``"busca"``, e a falha que sobra chega ao
 """
 from __future__ import annotations
 
-import functools
 import logging
 from typing import Any
 
@@ -63,17 +62,10 @@ def _scraper() -> DatajudScraper:
     return DatajudScraper(verbose=0, sleep_time=0.0)
 
 
-def _requisitar(**politica: Any):
-    scraper = DatajudScraper(verbose=0, politica={"busca": politica} if politica else None)
-    return functools.partial(scraper._request_with_retry, perfil="busca")  # noqa: SLF001
-
-
 def _buscar(payload: dict[str, Any] | None = None, **politica: Any) -> dict[str, Any]:
     return call_datajud_api(
-        base_url=DatajudScraper.BASE_API_URL,
+        scraper=DatajudScraper(verbose=0, api_key="dummy", politica={"busca": politica} if politica else None),
         alias="api_publica_tjac",
-        api_key="dummy",
-        requisitar=_requisitar(**politica),
         query_payload=payload if payload is not None else {"query": {"match_all": {}}, "size": 100},
     )
 
@@ -215,12 +207,9 @@ def test_verbose_registra_url_e_status_sem_a_chave(caplog):
 
     with caplog.at_level(logging.DEBUG, logger="juscraper.aggregators.datajud.download"):
         call_datajud_api(
-            base_url=DatajudScraper.BASE_API_URL,
+            scraper=DatajudScraper(verbose=2, api_key="segredo"),
             alias="api_publica_tjac",
-            api_key="segredo",
-            requisitar=_requisitar(),
             query_payload={"size": 10},
-            verbose=True,
         )
 
     assert URL_TJAC in caplog.text

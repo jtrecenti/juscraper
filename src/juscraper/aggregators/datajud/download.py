@@ -7,12 +7,13 @@ from typing import TYPE_CHECKING, Any
 import requests
 
 from ...core.avisos import avisar
-from ...core.http import RequestFn
 from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
+from .mappings import TIPOS_MOVIMENTACAO
 
 if TYPE_CHECKING:
+    from .client import DatajudScraper
     from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,6 @@ def build_listar_processos_payload(
     inp: InputListarProcessosDataJud,
     *,
     numero_processo: str | list[str] | None,
-    movimentos_codigo: list[int] | None,
     tamanho_pagina: int,
     search_after: list[Any] | None = None,
 ) -> dict[str, Any]:
@@ -75,24 +75,22 @@ def build_listar_processos_payload(
        e defensivo: ignora silenciosamente qualquer filtro amigavel quando
        ``inp.query`` e fornecido.
 
-    Em ambos os caminhos, ``inp.mostrar_movs`` controla ``_source``,
-    ``tamanho_pagina`` -> ``size`` e ``search_after`` -> deep pagination.
+    Em ambos os caminhos, ``inp.mostrar_movs`` controla ``_source``.
 
     Args:
         inp: Filtros validados da busca; os amigaveis entram na query, salvo
-            ``numero_processo`` e ``movimentos_codigo``, que vem resolvidos.
+            ``numero_processo``. ``movimentos_codigo`` soma os codigos TPU das
+            categorias de ``inp.tipos_movimentacao`` aos de
+            ``inp.movimentos_codigo``.
         numero_processo: CNJs do alias consultado (``inp.numero_processo``
             pode cruzar tribunais).
-        movimentos_codigo: Codigos TPU de ``inp.movimentos_codigo`` somados
-            aos das categorias de ``inp.tipos_movimentacao``.
         tamanho_pagina: ``size`` desta busca: ``inp.tamanho_pagina`` ou o
             pedaco menor depois do fallback de 504/timeout.
         search_after: Cursor do ultimo hit da busca anterior; ``None`` na
             primeira.
     """
-    query_values = _build_query(inp, numero_processo=numero_processo, movimentos_codigo=movimentos_codigo)
     payload: dict[str, Any] = {
-        "query": query_values,
+        "query": _build_query(inp, numero_processo),
         "size": tamanho_pagina,
         "track_total_hits": True,
         "sort": [{"id.keyword": "asc"}],
@@ -107,40 +105,44 @@ def build_listar_processos_payload(
 
 
 def _build_query(
-    inp: InputListarProcessosDataJud | InputContarProcessosDataJud,
-    *,
-    numero_processo: str | list[str] | None,
-    movimentos_codigo: list[int] | None,
+    inp: InputListarProcessosDataJud | InputContarProcessosDataJud, numero_processo: str | list[str] | None
 ) -> dict[str, Any]:
     """A chave ``query`` do payload: ``inp.query`` literal ou a montada pelos filtros amigaveis."""
     if inp.query is not None:
         return inp.query
-    return _build_query_amigavel(inp, numero_processo=numero_processo, movimentos_codigo=movimentos_codigo)
+    return _build_query_amigavel(inp, numero_processo)
+
+
+def _resolve_movimentos_codigo(inp: InputListarProcessosDataJud | InputContarProcessosDataJud) -> list[int] | None:
+    """Combina categorias amigáveis e códigos TPU preservando a ordem."""
+    if not inp.tipos_movimentacao and not inp.movimentos_codigo:
+        return None
+    codigos = [
+        codigo
+        for tipo in inp.tipos_movimentacao or []
+        for codigo in TIPOS_MOVIMENTACAO[tipo]
+    ]
+    codigos.extend(inp.movimentos_codigo or [])
+    return list(dict.fromkeys(codigos))
 
 
 def _build_query_amigavel(
-    inp: InputListarProcessosDataJud | InputContarProcessosDataJud,
-    *,
-    numero_processo: str | list[str] | None,
-    movimentos_codigo: list[int] | None,
+    inp: InputListarProcessosDataJud | InputContarProcessosDataJud, numero_processo: str | list[str] | None
 ) -> dict[str, Any]:
-    """Monta ``query.bool.must`` a partir dos filtros amigaveis."""
-    ano_ajuizamento = inp.ano_ajuizamento
-    data_ajuizamento_inicio = inp.data_ajuizamento_inicio
-    data_ajuizamento_fim = inp.data_ajuizamento_fim
+    """Monta ``query.bool.must`` a partir dos filtros amigaveis; ``numero_processo`` traz os CNJs do alias."""
     must_conditions: list[dict[str, Any]] = []
     if numero_processo:
         nproc = [numero_processo] if isinstance(numero_processo, str) else list(numero_processo)
         nproc = [clean_cnj(n) for n in nproc]
         must_conditions.append({"terms": {"numeroProcesso": nproc}})
-    if ano_ajuizamento:
+    if inp.ano_ajuizamento:
         date_range_iso = {
-            "gte": f"{ano_ajuizamento}-01-01",
-            "lte": f"{ano_ajuizamento}-12-31",
+            "gte": f"{inp.ano_ajuizamento}-01-01",
+            "lte": f"{inp.ano_ajuizamento}-12-31",
         }
         date_range_compact = {
-            "gte": f"{ano_ajuizamento}0101000000",
-            "lte": f"{ano_ajuizamento}1231235959",
+            "gte": f"{inp.ano_ajuizamento}0101000000",
+            "lte": f"{inp.ano_ajuizamento}1231235959",
         }
         must_conditions.append({
             "bool": {
@@ -151,7 +153,7 @@ def _build_query_amigavel(
                 "minimum_should_match": 1,
             }
         })
-    elif data_ajuizamento_inicio is not None or data_ajuizamento_fim is not None:
+    elif inp.data_ajuizamento_inicio is not None or inp.data_ajuizamento_fim is not None:
         # Mesmo padrao dual-format do ``ano_ajuizamento`` (refs #51): TRF3/TRF4
         # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
         # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
@@ -166,15 +168,15 @@ def _build_query_amigavel(
         # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
         range_iso: dict[str, str] = {}
         range_compact: dict[str, str] = {}
-        if data_ajuizamento_inicio is not None:
-            range_iso["gte"] = data_ajuizamento_inicio
+        if inp.data_ajuizamento_inicio is not None:
+            range_iso["gte"] = inp.data_ajuizamento_inicio
             range_compact["gte"] = (
-                data_ajuizamento_inicio.replace("-", "") + "000000"
+                inp.data_ajuizamento_inicio.replace("-", "") + "000000"
             )
-        if data_ajuizamento_fim is not None:
-            range_iso["lte"] = data_ajuizamento_fim
+        if inp.data_ajuizamento_fim is not None:
+            range_iso["lte"] = inp.data_ajuizamento_fim
             range_compact["lte"] = (
-                data_ajuizamento_fim.replace("-", "") + "235959"
+                inp.data_ajuizamento_fim.replace("-", "") + "235959"
             )
         must_conditions.append({
             "bool": {
@@ -191,8 +193,8 @@ def _build_query_amigavel(
         # ``assuntos.codigo`` e a chave do payload Elasticsearch (campo do
         # backend). O parametro Python e ``assunto`` (singular, refs #232).
         must_conditions.append({"terms": {"assuntos.codigo": inp.assunto}})
-    if movimentos_codigo:
-        must_conditions.append({"terms": {"movimentos.codigo": list(movimentos_codigo)}})
+    if movimentos_codigo := _resolve_movimentos_codigo(inp):
+        must_conditions.append({"terms": {"movimentos.codigo": movimentos_codigo}})
     if inp.orgao_julgador:
         must_conditions.append({"match": {"orgaoJulgador.nome": inp.orgao_julgador}})
 
@@ -202,10 +204,7 @@ def _build_query_amigavel(
 
 
 def build_contar_processos_payload(
-    inp: InputContarProcessosDataJud,
-    *,
-    numero_processo: str | list[str] | None,
-    movimentos_codigo: list[int] | None,
+    inp: InputContarProcessosDataJud, *, numero_processo: str | list[str] | None
 ) -> dict[str, Any]:
     """Body Elasticsearch para ``DatajudScraper.contar_processos``.
 
@@ -215,47 +214,33 @@ def build_contar_processos_payload(
     ``hits.total`` (``value`` + ``relation``). Sem ``sort`` nem
     ``_source`` (nao ha paginacao).
 
-    Aceita os mesmos filtros amigaveis de ``listar_processos``
-    (``data_ajuizamento_*``, ``movimentos_codigo``, ``orgao_julgador``)
-    e o escape-hatch ``query`` (override total da query Elasticsearch,
-    mutuamente exclusivo com os filtros amigaveis pelo schema). Os
-    filtros sao construidos pelo mesmo helper interno
-    :func:`_build_query_amigavel` usado por ``listar_processos`` —
-    capture e producao falham juntos quando o body real muda.
-
-    ``numero_processo`` e ``movimentos_codigo`` vem resolvidos, como em
-    :func:`build_listar_processos_payload`.
+    A query sai de ``inp`` como em ``listar_processos``: os filtros
+    amigaveis ou o escape-hatch ``inp.query`` (override total, mutuamente
+    exclusivo com os filtros amigaveis pelo schema), com ``numero_processo``
+    trazendo os CNJs do alias consultado. Capture e producao falham juntos
+    quando o body real muda.
     """
     return {
-        "query": _build_query(inp, numero_processo=numero_processo, movimentos_codigo=movimentos_codigo),
+        "query": _build_query(inp, numero_processo),
         "size": 0,
         "track_total_hits": True,
     }
 
 
-def call_datajud_api(  # noqa: PLR0913 - endereço (base e alias), chave, transporte, corpo e log da busca
-    base_url: str,
-    alias: str,
-    api_key: str,
-    requisitar: RequestFn,
-    query_payload: dict[str, Any],
-    *,
-    verbose: bool = False,
-) -> dict[str, Any]:
+def call_datajud_api(*, scraper: DatajudScraper, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
     """Faz a busca ``_search`` de um alias do DataJud e devolve o JSON da resposta.
 
     Args:
-        base_url: URL base da API (por exemplo, https://api-publica.datajud.cnj.jus.br).
-        alias: Alias do índice do tribunal (por exemplo, api_publica_tjsp).
-        api_key: Chave da API.
-        requisitar: ``HTTPScraper._request_with_retry`` já ligado ao perfil
-            ``"busca"``. Dele vêm o ``timeout`` e as novas tentativas em
+        scraper: Raspador que provê a URL base (``BASE_API_URL``), a chave
+            (``api_key``) e o ``_request_with_retry``, chamado no perfil
+            ``"busca"``: dele vêm o ``timeout`` e as novas tentativas em
             :data:`STATUS_REPETIVEIS`, com espera pelo ``Retry-After``
-            numérico ou pelo backoff exponencial do perfil.
-        query_payload: Body Elasticsearch.
-        verbose: Se ``True``, registra URL, payload e status no log. O corpo
+            numérico ou pelo backoff exponencial do perfil. Com
+            ``scraper.verbose > 1``, URL, payload e status vão ao log; o corpo
             de toda resposta com status de erro vai ao log em ``WARNING``,
             com ou sem ``verbose``.
+        alias: Alias do índice do tribunal (por exemplo, api_publica_tjsp).
+        query_payload: Body Elasticsearch.
 
     Returns:
         O JSON da resposta.
@@ -280,11 +265,12 @@ def call_datajud_api(  # noqa: PLR0913 - endereço (base e alias), chave, transp
         Se ``size`` já está no mínimo ou a nova busca também falha, a exceção
         sobe para o caller.
     """
-    api_url = f"{base_url}/{alias}/_search"
+    api_url = f"{scraper.BASE_API_URL}/{alias}/_search"
     headers = {
-        "Authorization": f"APIKey {api_key}",
+        "Authorization": f"APIKey {scraper.api_key}",
         "Content-Type": "application/json"
     }
+    verbose = scraper.verbose > 1
 
     if verbose:
         logger.info("Calling Datajud API: %s", api_url)
@@ -303,7 +289,9 @@ def call_datajud_api(  # noqa: PLR0913 - endereço (base e alias), chave, transp
             )
 
     def _do_post() -> dict[str, Any]:
-        response = requisitar("POST", api_url, json=query_payload, headers=headers, on_response=_registrar)
+        response = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)  # pylint: disable=protected-access
+            "POST", api_url, perfil="busca", json=query_payload, headers=headers, on_response=_registrar,
+        )
         # O corpo não é relido; as tentativas por status do perfil e o fallback de 504 ficam no log.
         return exigir_json(response, dict, url=api_url)
 

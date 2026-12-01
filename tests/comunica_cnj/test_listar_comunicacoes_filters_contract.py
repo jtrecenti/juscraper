@@ -26,7 +26,7 @@ import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _params
+from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 
 @responses.activate

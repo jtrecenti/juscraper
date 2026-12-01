@@ -28,11 +28,11 @@ from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
-from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
+from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
     "numero_processo",
@@ -41,11 +41,6 @@ LISTAR_COMUNICACOES_MIN_COLUMNS = {
     "link",
     "data_disponibilizacao",
 }
-
-
-def _params(pagina: int, **filtros: Any) -> dict[str, Any]:
-    """A querystring do builder de produção para a ``pagina`` da busca com ``filtros``."""
-    return build_listar_comunicacoes_params(InputListarComunicacoesComunicaCNJ(**filtros), pagina)
 
 
 def _add_page(sample_path: str, status: int = 200, **builder_kwargs) -> None:

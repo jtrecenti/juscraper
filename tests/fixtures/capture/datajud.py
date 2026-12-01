@@ -49,14 +49,10 @@ BASE_API_URL = DatajudScraper.BASE_API_URL
 
 
 def build_payload(*, tamanho_pagina: int, search_after: list[Any] | None = None, **filtros: Any) -> dict[str, Any]:
-    """O body do builder de produção para a busca com ``filtros``, já com os CNJs e códigos TPU resolvidos."""
+    """O body do builder de produção para a busca com ``filtros``, com os CNJs de ``numero_processo``."""
     inp = InputListarProcessosDataJud(**filtros)
     return build_listar_processos_payload(
-        inp,
-        numero_processo=inp.numero_processo,
-        movimentos_codigo=inp.movimentos_codigo,
-        tamanho_pagina=tamanho_pagina,
-        search_after=search_after,
+        inp, numero_processo=inp.numero_processo, tamanho_pagina=tamanho_pagina, search_after=search_after
     )
 
 

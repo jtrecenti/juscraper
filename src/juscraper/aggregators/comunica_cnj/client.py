@@ -9,6 +9,7 @@ resultado e devolve um ``pandas.DataFrame``.
 """
 from __future__ import annotations
 
+import functools
 import logging
 from collections.abc import Mapping
 from datetime import date
@@ -245,8 +246,7 @@ class ComunicaCNJScraper(HTTPScraper):
 
     def _baixar_paginas(self, inp: InputListarComunicacoesComunicaCNJ) -> list[object]:
         """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``."""
-        def _buscar(pagina: int) -> object:
-            return self._buscar(inp, pagina)
+        _buscar = functools.partial(self._buscar, inp)
 
         def _contagem(dados: object) -> Contagem[int]:
             contagem = RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
