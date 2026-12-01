@@ -1,15 +1,14 @@
-"""
-Scraper for the Tribunal de Justica do Estado da Bahia (TJBA).
-"""
+"""Scraper for the Tribunal de Justica do Estado da Bahia (TJBA)."""
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, pop_deprecated_alias, resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
 from .parse import cjsg_parse
@@ -22,13 +21,22 @@ class TJBAScraper(HTTPScraper):
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=60),
+        "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJBA.
 
         Raises:
@@ -36,7 +44,7 @@ class TJBAScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJBA.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJBA.
 
         Raises:
@@ -44,16 +52,17 @@ class TJBAScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJBA.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_recurso: str | None = None,
         orgaos: list | None = None,
         relatores: list | None = None,
         classe: list | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
+        *,
         segundo_grau: bool = True,
         turmas_recursais: bool = True,
         tipo_acordaos: bool = True,
@@ -61,37 +70,23 @@ class TJBAScraper(HTTPScraper):
         ordenado_por: OrdenadoPor = "dataPublicacao",
         tamanho_pagina: int = 10,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
             Lista dos dicionários brutos da resposta GraphQL, um por página.
         """
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "items_per_page", "tamanho_pagina", tamanho_pagina, sentinel=10
-        )
-        # Popa alias plural antes do pydantic — sem isso o schema canonico
-        # (que so declara o singular ``classe``) trataria ``classes`` como
-        # ``extra_forbidden``. Usa ``classe is not None`` (nao ``in kwargs``)
-        # para nao tratar ``classe=None`` explicito como conflito. Refs #232.
-        if "classes" in kwargs:
-            if classe is not None:
-                kwargs.pop("classes")
-                raise ValueError(
-                    "Nao e possivel passar 'classe' e 'classes' simultaneamente."
-                )
-            classe = pop_deprecated_alias(kwargs, "classes", "classe")
         inp = apply_input_pipeline_search(
             InputCJSGTJBA,
             "TJBAScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
             numero_recurso=numero_recurso,
@@ -138,16 +133,17 @@ class TJBAScraper(HTTPScraper):
         """
         return cjsg_parse(resultados_brutos)
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_recurso: str | None = None,
         orgaos: list | None = None,
         relatores: list | None = None,
         classe: list | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
+        *,
         segundo_grau: bool = True,
         turmas_recursais: bool = True,
         tipo_acordaos: bool = True,
@@ -155,15 +151,21 @@ class TJBAScraper(HTTPScraper):
         ordenado_por: OrdenadoPor = "dataPublicacao",
         tamanho_pagina: int = 10,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJBA (download + parse).
 
         Devolve um DataFrame pronto para análise.
 
+        A coluna ``ementa`` traz o campo que a API chama de ementa, sem
+        alteração, e ele costuma ser a decisão inteira: em 30/11/2026, nos 12
+        acórdãos de ``cjsg('"apostas online"')``, a mediana foi de cerca de
+        8.300 caracteres, começando pelo cabeçalho do tribunal e pelas partes,
+        e metade trazia o relatório. Trate a coluna como o texto da decisão e
+        procure a ementa dentro dele se a análise precisar só dela.
+
         Args:
-            pesquisa: Termo de busca. ``query`` e ``termo`` são aceitos como
-                aliases deprecados.
+            pesquisa: Termo de busca.
             paginas: Páginas a baixar (1-based). ``int``: ``paginas=3`` baixa as
                 páginas 1 a 3. ``range``: ``range(1, 4)`` baixa as páginas 1 a 3.
                 ``None``: baixa todas.
@@ -174,8 +176,7 @@ class TJBAScraper(HTTPScraper):
             numero_recurso: Número do processo/recurso.
             orgaos: Lista de IDs de órgão julgador.
             relatores: Lista de IDs de relator.
-            classe: Lista de IDs de classe. ``classes`` (plural) é aceito como
-                alias deprecado (emite :class:`DeprecationWarning`). Refs #232.
+            classe: Lista de IDs de classe.
             data_publicacao_inicio: Data inicial de publicação: ``DD/MM/AAAA``,
                 ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
                 ``datetime``.
@@ -187,9 +188,7 @@ class TJBAScraper(HTTPScraper):
             tipo_decisoes_monocraticas: Inclui decisões monocráticas (default
                 ``True``).
             ordenado_por: ``"dataPublicacao"`` (default) ou ``"relevancia"``.
-            tamanho_pagina: Resultados por página (default 10). Aceita
-                ``items_per_page`` como alias deprecado (emite
-                ``DeprecationWarning``).
+            tamanho_pagina: Resultados por página (default 10).
             auto_chunk: Default ``True``. Com ``paginas=None``, a busca com mais de
                 10.000 resultados é dividida em janelas de data de publicação que
                 cabem no teto do portal, da mais recente para a mais antiga, e todas
@@ -203,19 +202,14 @@ class TJBAScraper(HTTPScraper):
                 intervalo que falta. Com ``False``, ``None`` baixa as páginas até
                 o teto e emite ``UserWarning``. Sem efeito com ``paginas``
                 explícito.
-            **kwargs: Aliases deprecados (ver abaixo).
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``items_per_page`` -> ``tamanho_pagina``
-            * ``classes`` -> ``classe`` (refs #232)
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+            **kwargs: Nenhum nome extra é aceito; qualquer outro levanta ``TypeError``.
 
         Raises:
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros de validação do schema.
-            ValueError: Quando um parâmetro canônico e seu alias deprecado são
-                passados juntos, inclusive ``classe`` e ``classes``.
             ValueError: Quando uma página pedida passa do teto de 10.000 resultados
                 do portal, ou quando a API GraphQL responde com erros.
             ColetaParcialError: Quando uma requisição falha depois da divisão por

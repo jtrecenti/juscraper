@@ -149,3 +149,6 @@ dmypy.json
 drafts/
 docs/_site
 docs/reference
+
+# Teste de mutação (mutmut, scripts/mutacao.py)
+mutants/

@@ -22,7 +22,7 @@ from typing import ClassVar
 
 from pydantic import ConfigDict, field_validator
 
-from ...schemas import InteiroSemBool, OutputCJSGBase, SearchBase
+from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, SearchBase
 
 COLECOES: tuple[str, ...] = (
     "acordaos",
@@ -44,7 +44,7 @@ TAMANHOS_PERMITIDOS: tuple[int, ...] = (5, 10)
 """Tamanhos de pagina que o backend libera para usuario nao autenticado."""
 
 
-class InputListarDecisoesFalcao(SearchBase):
+class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
     """Filtros aceitos por :meth:`FalcaoScraper.listar_decisoes`.
 
     Herda ``pesquisa`` (obrigatorio) e ``paginas`` de :class:`SearchBase`
@@ -72,7 +72,9 @@ class InputListarDecisoesFalcao(SearchBase):
         somente_ementa: Busca ``texto`` apenas nas ementas. Backend:
             ``pesquisaSomenteNasEmentas``.
         ordenacao: Ordem dos resultados. Um de :data:`ORDENACOES`. Backend:
-            ``ordenacao``. Default ``None`` (relevancia).
+            ``ordenacao``. Default ``None``, que o client resolve: ``menos_recente``
+            na coleta de todas as paginas e com ``checkpoint_dir``, salvo em
+            ``precedentes``; relevancia do backend nos demais casos.
         data_juntada_inicio: Limite inferior de ``dataJuntada`` (ISO
             ``AAAA-MM-DD``). Backend: ``dataInicio``. Opcional.
         data_juntada_fim: Limite superior de ``dataJuntada`` (ISO
@@ -82,12 +84,14 @@ class InputListarDecisoesFalcao(SearchBase):
             Nao vai ao backend. Default ``None`` (sem checkpoint).
         resume: Retoma o checkpoint da mesma busca, sem requisitar as paginas
             ja gravadas. Exige ``checkpoint_dir``. Default ``False``.
+        auto_chunk: Com ``paginas=None``, divide por ``data_juntada`` a busca
+            cuja contagem para no teto de 10000 (:class:`AutoChunkMixin`).
+            Nao vai ao backend. Default ``True``.
 
     Os nomes ``data_juntada_*`` sao explicitos de proposito: o backend filtra
     por data de juntada do documento (nao julgamento nem publicacao), entao
-    reusar ``data_julgamento_*``/``data_publicacao_*`` ou o alias generico
-    ``data_inicio/fim`` (que ``normalize_datas`` mapeia para julgamento)
-    induziria o usuario a erro. Mesmo racional da excecao do
+    reusar ``data_julgamento_*``/``data_publicacao_*`` induziria o usuario a
+    erro. Mesmo racional da excecao do
     ``DatajudScraper`` (``data_ajuizamento_*``).
     """
 

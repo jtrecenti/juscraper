@@ -1,8 +1,9 @@
 """Scraper for the Tribunal de Justiça do Rio Grande do Sul (TJRS)."""
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -48,7 +49,7 @@ class TJRSScraper(HTTPScraper):
         ),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
         """Cria o raspador.
 
         Args:
@@ -60,7 +61,7 @@ class TJRSScraper(HTTPScraper):
         """
         super().__init__("TJRS", sleep_time=sleep_time, politica=politica)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJRS.
 
         Raises:
@@ -68,7 +69,7 @@ class TJRSScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJRS.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJRS.
 
         Raises:
@@ -76,10 +77,10 @@ class TJRSScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2º grau não implementada para TJRS.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         classe: int | str | None = None,
         assunto: int | str | None = None,
         orgao_julgador: int | str | None = None,
@@ -90,11 +91,11 @@ class TJRSScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         tipo_processo: str | None = None,
         secao: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas brutas da pesquisa de jurisprudência do TJRS.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Raises:
@@ -112,7 +113,7 @@ class TJRSScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
@@ -157,10 +158,10 @@ class TJRSScraper(HTTPScraper):
         """
         return cjsg_parse_manager(resultados_brutos)
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         classe: int | str | None = None,
         assunto: int | str | None = None,
         orgao_julgador: int | str | None = None,
@@ -171,7 +172,7 @@ class TJRSScraper(HTTPScraper):
         data_publicacao_fim: str | date | None = None,
         tipo_processo: str | None = None,
         secao: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> 'pd.DataFrame':
         """Pesquisa jurisprudência do TJRS (download + parse).
 
@@ -202,20 +203,14 @@ class TJRSScraper(HTTPScraper):
             secao: ``"civel"``, ``"crime"`` ou ``None`` (as
                 duas), sem distinção de caixa nem de acento (``"Cível"``
                 vale). Outro valor levanta ``ValidationError``.
-            **kwargs: Só os aliases deprecados abaixo; os filtros aceitos são
+            **kwargs: Nenhum outro parâmetro é aceito; os filtros aceitos são
                 os parâmetros explícitos, campos de :class:`InputCJSGTJRS`.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
 
         Raises:
             TypeError: Quando ``pesquisa`` falta ou quando todos os erros são
                 kwargs desconhecidos.
-            ValueError: Quando uma data é inválida, o início é posterior ao
-                fim, ou um parâmetro e seu alias deprecado são passados juntos.
+            ValueError: Quando uma data é inválida ou o início é posterior ao
+                fim.
             ValidationError: Para os demais erros de validação do schema.
             TJRSBuscaError: Quando o portal responde com erro do Solr no lugar
                 dos resultados, como em ``pesquisa`` com aspas sem fechar
@@ -231,7 +226,6 @@ class TJRSScraper(HTTPScraper):
             ``UserWarning``: Quando um intervalo de datas vem só com o início
                 ou só com o fim. O fim que falta vira a data atual; o início
                 que falta vira 01/01/1990.
-            ``DeprecationWarning``: Quando um alias deprecado é usado.
 
         Returns:
             Uma linha por decisão, com ``processo``, ``relator``,

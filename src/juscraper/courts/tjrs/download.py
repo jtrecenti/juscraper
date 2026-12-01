@@ -1,8 +1,10 @@
 """Downloads raw files from the TJRS jurisprudence search."""
+from typing import Any
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import Paginas, RespostaJson, baixar_paginas_pedidas
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
 
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 
@@ -42,7 +44,7 @@ def build_cjsg_inner_payload(
     data_publicacao_fim: str | None = None,
     tipo_processo: str | None = None,
     secao: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> dict:
     """Build the inner Solr params sent to the TJRS jurisprudence AJAX endpoint.
 
@@ -109,22 +111,37 @@ def cjsg_download_manager(
     tipo_processo: str | None = None,
     secao: str | None = None,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
-    """
-    Downloads raw files from the TJRS jurisprudence search (multiple pages).
+    """Downloads raw files from the TJRS jurisprudence search (multiple pages).
+
     Returns a list of raw files (JSON).
 
     Args:
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        termo: Termo de busca livre (``q_palavra_chave``).
         paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJRSScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx. Recebe ``perfil=PERFIL_CJSG`` em toda requisição.
+        classe: Classe CNJ (``filtroClasseCnj``); ``None`` não filtra.
+        assunto: Assunto CNJ (``assuntoCnj``); ``None`` não filtra.
+        orgao_julgador: Órgão julgador (``filtroOrgaoJulgador``); ``None``
+            não filtra.
+        relator: Relator (``filtroRelator``); ``None`` não filtra.
+        data_julgamento_inicio: Início do julgamento (``data_julgamento_de``).
+        data_julgamento_fim: Fim do julgamento (``data_julgamento_ate``).
+        data_publicacao_inicio: Início da publicação (``data_publicacao_de``).
+        data_publicacao_fim: Fim da publicação (``data_publicacao_ate``).
+        tipo_processo: Tipo de processo (``filtroTipoProcesso``); ``None``
+            não filtra.
         secao: 'civel', 'crime', or None.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
+        **kwargs: Campos avulsos do Solr repassados a
+            :func:`build_cjsg_inner_payload` (``conteudo_busca``, ``ordem``,
+            ``filtroNumeroProcesso`` e afins).
 
     Raises:
         TJRSBuscaError: Erro do Solr na primeira página pedida.
@@ -136,7 +153,7 @@ def cjsg_download_manager(
             outra); ``.resultado`` traz as páginas anteriores, já lidas, em
             DataFrame.
     """
-    def _fetch_page(pagina_1based):
+    def _fetch_page(pagina_1based: int) -> dict:
         payload = build_cjsg_inner_payload(
             termo,
             pagina_1based,
@@ -159,22 +176,20 @@ def cjsg_download_manager(
             'parametros': parametros_str,
         }
         resp = request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG)
-        return exigir_resultados(resp.json())
+        return exigir_resultados(exigir_json(resp))
 
-    def _n_pags(data: dict) -> int:
-        return _RESPOSTA.n_pags(data, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
+    def _contagem(data: dict) -> Contagem:
+        return _RESPOSTA.contagem(data, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRS")
 
     # Vale para toda falha da página: rede depois das tentativas, corpo que não
     # é JSON e o erro do Solr.
     return baixar_paginas_pedidas(
         paginas,
         _fetch_page,
-        _n_pags,
+        _contagem,
         tribunal="TJRS",
         sleep_time=sleep_time,
         ler_parcial=cjsg_parse_manager,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="ementas",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

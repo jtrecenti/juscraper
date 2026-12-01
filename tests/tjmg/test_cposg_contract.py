@@ -187,7 +187,7 @@ def test_cposg_rejects_unknown_kwarg(scraper):
 def test_cposg_kwarg_desconhecido_texto_canonico(scraper):
     """A mensagem segue o formato canônico, com o rótulo do método e nada depois dos nomes."""
     assert_unknown_kwarg_raises(
-        scraper.cposg, ["foo", "bar"], "0000359-79.2020.8.13.0205", rotulo="TJMGScraper.cposg", exata=True
+        scraper.cposg, ["foo", "bar"], "0000359-79.2020.8.13.0205", rotulo="TJMGScraper.cposg", sugestao=False
     )
 
 
@@ -433,3 +433,13 @@ def test_parse_partes_linhas_de_advogado_incompletas(substituto, esperado):
     )
 
     assert parse_partes(html)[0]["advogados"] == esperado
+
+
+def test_parse_partes_baixa_dentro_de_tag():
+    """Data de baixa numa tag depois do rótulo sai em ``baixa``, e não colada ao nome."""
+    original = load_sample_bytes("tjmg", "cposg/partes_baixado.html")
+    baixa = b"04/05/2012 - REMETIDOS \xe0 COMARCA DE ORIGEM"
+    com_tag = original.replace(b"<b>Baixa: </b>" + baixa, b"<b>Baixa: </b><span>" + baixa + b"</span>")
+    assert com_tag != original
+
+    assert parse_partes(com_tag.decode("iso-8859-1")) == parse_partes(original.decode("iso-8859-1"))

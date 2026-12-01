@@ -1,12 +1,13 @@
 """Scraper for the Tribunal de Justica de Rondonia (TJRO)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias, to_iso_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -22,7 +23,7 @@ class TJROScraper(HTTPScraper):
     BASE_URL = "https://juris.tjro.jus.br"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=30),
+        "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
     def __init__(
@@ -31,7 +32,18 @@ class TJROScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             "TJRO",
             verbose=verbose,
@@ -40,7 +52,7 @@ class TJROScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJRO.
 
         Raises:
@@ -48,7 +60,7 @@ class TJROScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRO.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJRO.
 
         Raises:
@@ -56,10 +68,10 @@ class TJROScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJRO.")
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo: list | None = None,
         numero_processo: str | None = None,
         relator: str | None = None,
@@ -67,9 +79,10 @@ class TJROScraper(HTTPScraper):
         orgao_julgador_colegiado: int | str | None = None,
         classe: str | None = None,
         instancia: list | None = None,
+        *,
         termo_exato: bool = False,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJRO.
 
@@ -86,14 +99,11 @@ class TJROScraper(HTTPScraper):
                 e em maiúsculas: ``"EMENTA"``, ``"ACÓRDÃO"``, ``"DECISÃO"``,
                 ``"SENTENÇA"`` e ``"VOTO"``. ``"ACORDAO"`` ou ``"ementa"``
                 devolvem zero resultados.
-            numero_processo: Número CNJ. Aceita o alias deprecado
-                ``nr_processo``.
-            relator: Nome do relator. Aceita o alias deprecado
-                ``magistrado`` (refs #129).
+            numero_processo: Número CNJ.
+            relator: Nome do relator.
             orgao_julgador: ID do órgão julgador.
             orgao_julgador_colegiado: ID do órgão colegiado.
-            classe: Nome da classe judicial. Aceita o alias deprecado
-                ``classe_judicial`` (refs #129).
+            classe: Nome da classe judicial.
             instancia: Instâncias (ex.: ``[1]``, ``[2]``, ``[1, 2]``).
             termo_exato: Busca por termo exato.
             auto_chunk: Default ``True``. Com ``paginas=None``, a busca
@@ -115,18 +125,15 @@ class TJROScraper(HTTPScraper):
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``nr_processo`` -> ``numero_processo``
-            * ``magistrado`` -> ``relator``
-            * ``classe_judicial`` -> ``classe``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
+            BotChallengeBlockedError: Quando o WAF do portal serve a página
+                "Página Bloqueada" ("suspeita de robotização") no lugar do
+                JSON; sai na primeira resposta, sem nova tentativa, com o texto
+                da página.
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido.
             ColetaParcialError: Quando uma requisição falha depois de a busca
                 ter sido dividida por data. ``.resultado`` traz o DataFrame
@@ -165,10 +172,10 @@ class TJROScraper(HTTPScraper):
             **kwargs,
         ))
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo: list | None = None,
         numero_processo: str | None = None,
         relator: str | None = None,
@@ -176,34 +183,26 @@ class TJROScraper(HTTPScraper):
         orgao_julgador_colegiado: int | str | None = None,
         classe: str | None = None,
         instancia: list | None = None,
+        *,
         termo_exato: bool = False,
         auto_chunk: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJRO.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
             Lista das respostas JSON brutas, uma por página.
         """
-        numero_processo = resolve_deprecated_alias(
-            kwargs, "nr_processo", "numero_processo", numero_processo
-        )
-        relator = resolve_deprecated_alias(
-            kwargs, "magistrado", "relator", relator
-        )
-        classe = resolve_deprecated_alias(
-            kwargs, "classe_judicial", "classe", classe
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJRO,
             "TJROScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             tipo=tipo,
             numero_processo=numero_processo,
             relator=relator,
@@ -228,8 +227,8 @@ class TJROScraper(HTTPScraper):
                 inp.orgao_julgador_colegiado if inp.orgao_julgador_colegiado is not None else ""
             ),
             classe=inp.classe or "",
-            data_julgamento_inicio=to_iso_date(inp.data_julgamento_inicio) or "",
-            data_julgamento_fim=to_iso_date(inp.data_julgamento_fim) or "",
+            data_julgamento_inicio=inp.data_julgamento_inicio or "",
+            data_julgamento_fim=inp.data_julgamento_fim or "",
             instancia=inp.instancia,
             termo_exato=inp.termo_exato,
         )

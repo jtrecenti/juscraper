@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from juscraper.courts.tjpe.download import cjsg_download
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar
+from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
 
 _FORMULARIO = texto_do_sample("tjpe", "cjsg/step_01_consulta.html")
 _PAGINA_1 = texto_do_sample("tjpe", "cjsg/simples_resultado.html")
@@ -35,5 +35,12 @@ CASOS = (
         texto_do_sample("tjpe", "cjsg/simples_pagina_02.xml"),
         trocar(":resultadoDataTable", ":outraTabela"),
         lambda pagina_2: _baixar(_PAGINA_1(), pagina_2, paginas=[1, 2]),
+    ),
+    CasoDeConferencia(
+        "página 1 com um documento a menos que os 5 da página",
+        _PAGINA_1,
+        trocar_o_ultimo('class="resultadoIndexHid"', 'class="outro"'),
+        lambda pagina_1: _baixar(pagina_1, paginas=[1]),
+        pagina_cheia=True,
     ),
 )

@@ -5,18 +5,19 @@ import logging
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
+from typing import Any, ClassVar, Literal, cast, overload
 
+import numpy as np
 import pandas as pd
-from pydantic import BaseModel
 
-from ...utils.params import SEARCH_ALIASES, normalize_pesquisa
+from ...utils.params import normalize_pesquisa
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.schemas import InputCJSGEsajBase
 from ._falhas import avisar_falhas_de_processo
 from .cpopg_download import cpopg_download_html, validar_download_pecas
-from .cpopg_parse import cpopg_parse_manager, get_cpopg_download_links, tabelas_vazias
+from .cpopg_parse import cpopg_parse_manager, tabelas_vazias
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager
 from .exceptions import QueryTooLongError, validate_pesquisa_length
@@ -24,29 +25,6 @@ from .forms import build_tjsp_cjsg_body
 from .schemas import InputCJSGTJSP
 
 logger = logging.getLogger("juscraper.tjsp")
-
-
-def _resolve_cjsg_pesquisa(pesquisa: str | None, kwargs: dict) -> str:
-    """Resolve ``pesquisa`` contra ``query``/``termo`` e popa os aliases de ``kwargs``.
-
-    O ``cjsg`` do TJSP tem ``pesquisa=""`` como default (busca aberta,
-    issue #229). Passado direto a :func:`normalize_pesquisa`, esse ``""``
-    conta como valor informado, e ``cjsg(query="x")`` cairia no erro de
-    conflito entre ``pesquisa`` e ``query``. Com alias presente, ``""`` vale
-    como ausente, a mesma regra que :func:`run_auto_chunk` aplica no
-    caminho multi-janela. ``pesquisa`` nao vazia junto de alias continua
-    sendo conflito.
-
-    Os aliases saem de ``kwargs`` aqui porque :func:`normalize_pesquisa`
-    so popa da propria copia; os aliases de data ficam para a base, que
-    emite o ``DeprecationWarning`` deles.
-    """
-    if any(alias in kwargs for alias in SEARCH_ALIASES):
-        pesquisa = pesquisa or None
-    resolvida = normalize_pesquisa(pesquisa, **kwargs)
-    for alias in SEARCH_ALIASES:
-        kwargs.pop(alias, None)
-    return resolvida
 
 
 def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str) -> pd.DataFrame:
@@ -63,7 +41,10 @@ def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str) ->
         shutil.move(caminho, novo)
         novos[caminho] = str(novo)
     # ``dict.get`` e não ``Series.map``: a linha sem PDF continua ``None``, e não ``NaN``.
-    return movimentacoes.assign(caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]])
+    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
+    return movimentacoes.assign(
+        caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]]  # type: ignore[misc]
+    )
 
 
 def _lista_de_cnjs(id_cnj: str | Iterable) -> list:
@@ -96,7 +77,18 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         download_path: str | None = None,
         sleep_time: float = 0.5,
         **kwargs: Any,
-    ):
+    ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 0,5.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             verbose=verbose,
             download_path=download_path,
@@ -152,7 +144,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[True],
         **kwargs: Any,
@@ -162,7 +154,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: Literal[False],
         **kwargs: Any,
@@ -172,7 +164,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         *,
         count_only: bool,
         **kwargs: Any,
@@ -182,14 +174,14 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame: ...
 
     def cjsg(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de segundo grau do TJSP (CJSG).
@@ -244,11 +236,6 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                   estimar wall-clock antes de coleta longa (issue #92).
                   Soma bruta cross-janela em ``auto_chunk=True``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
@@ -277,12 +264,14 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             auto-chunking (issue #130) para janelas
             ``data_julgamento_*`` > 1 ano.
         """
-        return super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
+        # Com ``**kwargs``, o mypy não escolhe a sobrecarga e o retorno viraria ``Any``.
+        resultado: pd.DataFrame | int = super().cjsg(pesquisa=pesquisa, paginas=paginas, **kwargs)
+        return resultado
 
     def _cjsg_count_only(
         self,
         pesquisa: str,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         **kwargs: Any,
     ) -> int:
         """Override TJSP — valida limite de 120 chars antes do probe (#92).
@@ -292,11 +281,9 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         delegar para a base. Com ``count_only=True``, o ramo na base desvia
         direto para :meth:`_cjsg_count_only` e pula esse check — entao
         replicamos a validacao aqui antes de delegar para
-        :meth:`EsajSearchScraper._cjsg_count_only`. Resolve ``query``/``termo``
-        com :func:`_resolve_cjsg_pesquisa`, como :meth:`cjsg_download`, para
-        validar o termo que de fato vai ao backend.
+        :meth:`EsajSearchScraper._cjsg_count_only`.
         """
-        pesquisa = _resolve_cjsg_pesquisa(pesquisa, kwargs)
+        pesquisa = normalize_pesquisa(pesquisa)
         validate_pesquisa_length(pesquisa, endpoint="CJSG")
         return super()._cjsg_count_only(
             pesquisa=pesquisa, paginas=paginas, **kwargs,
@@ -305,7 +292,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
     def cjsg_download(
         self,
         pesquisa: str = "",
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         diretorio: str | None = None,
         **kwargs: Any,
     ) -> str:
@@ -313,8 +300,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
 
         Roda :func:`validate_pesquisa_length` antes do pydantic para que
         ``QueryTooLongError`` propague limpo (em vez de virar ``ValidationError``).
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
-        lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Args:
             pesquisa: Termo livre. Default ``""`` (sem termo).
@@ -334,7 +320,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         Returns:
             Caminho do diretório onde os HTMLs foram salvos.
         """
-        pesquisa = _resolve_cjsg_pesquisa(pesquisa, kwargs)
+        pesquisa = normalize_pesquisa(pesquisa)
         validate_pesquisa_length(pesquisa, endpoint="CJSG")
         return super().cjsg_download(
             pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs,
@@ -344,22 +330,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         """Aplica o limite de 120 chars antes de o auto-chunk dividir a busca em janelas."""
         validate_pesquisa_length(pesquisa, endpoint=endpoint.upper())
 
-    def _build_cjsg_body(self, inp: BaseModel) -> dict:
-        data = inp.model_dump()
-        body: dict = build_tjsp_cjsg_body(
-            pesquisa=data["pesquisa"],
-            ementa=data.get("ementa"),
-            numero_recurso=data.get("numero_recurso"),
-            classe=data.get("classe"),
-            assunto=data.get("assunto"),
-            comarca=data.get("comarca"),
-            orgao_julgador=data.get("orgao_julgador"),
-            data_julgamento_inicio=data.get("data_julgamento_inicio"),
-            data_julgamento_fim=data.get("data_julgamento_fim"),
-            baixar_sg=data.get("baixar_sg", True),
-            tipo_decisao=data.get("tipo_decisao", "acordao"),
-        )
-        return body
+    def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
+        return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
 
     # --- cpopg ----------------------------------------------------------
     # Kept as-is — unique to TJSP, not eSAJ-search-shaped.
@@ -421,7 +393,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 e ``None`` no processo lido; o CNJ que não foi baixado ganha uma
                 linha só com ``id_processo`` e o motivo (``nao_encontrado`` quando
                 a consulta diz não ter o número, ``entrada_invalida``,
-                ``http_<status>``, ``conexao``, ``timeout`` ou
+                ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
                 ``resposta_inesperada``), e o arquivo baixado que não pode ser
                 lido sai ``resposta_inesperada``. As falhas de download e as de
                 leitura saem juntas num único ``UserWarning``.
@@ -433,7 +405,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             >>> partes = tabelas["partes"]
         """
         self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes, download_pecas)
+        validar_download_pecas(baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas)
         if download_pecas != (diretorio is not None):
             raise ValueError(
                 "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
@@ -494,7 +466,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                 devolve em ``basicos``, como o :meth:`cpopg`.
         """
         self.set_method(method)
-        validar_download_pecas(baixar_movimentacoes, download_pecas)
+        validar_download_pecas(baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas)
         falhas = self._baixar_cpopg(
             _lista_de_cnjs(id_cnj), diretorio or self.download_path,
             baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
@@ -515,7 +487,6 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             u_base=self.u_base,
             download_path=pasta,
             sleep_time=self.sleep_time,
-            get_links_callback=get_cpopg_download_links,
             baixar_movimentacoes=baixar_movimentacoes,
             download_pecas=download_pecas,
         )
@@ -555,7 +526,7 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         ``None`` no processo lido; o CNJ que não foi baixado ganha uma linha
         só com ``processo`` e o motivo (``nao_encontrado`` quando a consulta
         de 2º grau não mostra o número, ``entrada_invalida``,
-        ``http_<status>``, ``conexao``, ``timeout`` ou
+        ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
         ``resposta_inesperada``), e o arquivo baixado que não pode ser lido
         sai ``resposta_inesperada``. As falhas de download e as de leitura
         saem juntas num único ``UserWarning``.

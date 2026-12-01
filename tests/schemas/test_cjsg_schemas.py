@@ -25,8 +25,14 @@ from __future__ import annotations
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
+from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
+from juscraper.courts.tjmg.schemas import InputCJSGTJMG
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT
+from juscraper.courts.tjpa.schemas import InputCJSGTJPA
+from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.courts.tjsp.schemas import InputCJSGTJSP
 from juscraper.schemas.mixins import AutoChunkMixin
@@ -65,15 +71,15 @@ class TestInputCJSGEsajPuro:
 
     def test_typo_on_known_param_rejected(self):
         with pytest.raises(ValidationError, match="extra_forbidden"):
-            InputCJSGEsajPuro(pesquisa="x", data_inicio="01/01/2024")
+            InputCJSGEsajPuro.model_validate({"pesquisa": "x", "data_inicio": "01/01/2024"})
 
     def test_origem_only_accepts_T_or_R(self):
         with pytest.raises(ValidationError):
-            InputCJSGEsajPuro(pesquisa="x", origem="X")
+            InputCJSGEsajPuro.model_validate({"pesquisa": "x", "origem": "X"})
 
     def test_tipo_decisao_literal(self):
         with pytest.raises(ValidationError):
-            InputCJSGEsajPuro(pesquisa="x", tipo_decisao="liminar")
+            InputCJSGEsajPuro.model_validate({"pesquisa": "x", "tipo_decisao": "liminar"})
 
 
 class TestInputCJSGTJSP:
@@ -105,52 +111,80 @@ class TestInputCJSGTJSP:
     def test_rejects_esaj_puro_fields_that_tjsp_doesnt_have(self):
         """TJSP doesn't expose data_publicacao_* / origem — must reject."""
         with pytest.raises(ValidationError, match="extra_forbidden"):
-            InputCJSGTJSP(pesquisa="x", data_publicacao_inicio="01/01/2024")
+            InputCJSGTJSP.model_validate({"pesquisa": "x", "data_publicacao_inicio": "01/01/2024"})
         with pytest.raises(ValidationError, match="extra_forbidden"):
-            InputCJSGTJSP(pesquisa="x", origem="T")
+            InputCJSGTJSP.model_validate({"pesquisa": "x", "origem": "T"})
 
 
 class TestInputCJPGEsaj:
     def test_all_documented_params_accepted(self):
-        model = InputCJPGEsaj(
-            pesquisa="dano",
-            paginas=range(1, 2),
-            classe=["Ação Civil Pública"],
-            assunto=["Direito do Consumidor"],
-            vara=["1ª Vara Cível"],
-            id_processo="1000123-45.2023.8.26.0100",
-            data_julgamento_inicio="01/01/2024",
-            data_julgamento_fim="31/12/2024",
-        )
+        model = InputCJPGEsaj.model_validate({
+            "pesquisa": "dano",
+            "paginas": range(1, 2),
+            "classe": ["Ação Civil Pública"],
+            "assunto": ["Direito do Consumidor"],
+            "vara": ["1ª Vara Cível"],
+            "id_processo": "1000123-45.2023.8.26.0100",
+            "data_julgamento_inicio": "01/01/2024",
+            "data_julgamento_fim": "31/12/2024",
+        })
         # IdFiltro colapsa lista para CSV; refs #232.
         assert model.classe == "Ação Civil Pública"
         assert model.id_processo == "1000123-45.2023.8.26.0100"
 
     def test_defaults(self):
-        model = InputCJPGEsaj()
-        assert model.pesquisa == ""
+        assert InputCJPGEsaj.model_fields["pesquisa"].default == ""
+        model = InputCJPGEsaj(pesquisa="dano")
         assert model.classe is None
         assert model.assunto is None
         assert model.vara is None
         assert model.id_processo is None
 
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"pesquisa": ""}, {"pesquisa": "   "}, {"id_processo": "abc"}],
+        ids=["vazia", "espacos", "id-sem-digitos"],
+    )
+    def test_exige_ao_menos_um_campo(self, kwargs):
+        """Sem campo, o eSAJ recusa: "Preencha ao menos um campo de pesquisa." (TJSP e TJMS, 30/11/2026).
+
+        ``id_processo`` sem dígitos vai vazio ao portal (o download manda só os dígitos).
+        """
+        with pytest.raises(ValidationError, match="Preencha ao menos um campo de pesquisa"):
+            InputCJPGEsaj(**kwargs)
+
+    @pytest.mark.parametrize(
+        "campo",
+        [
+            {"classe": "8501"},
+            {"assunto": "10433"},
+            {"vara": "1"},
+            {"id_processo": "1000123-45.2023.8.26.0100"},
+            {"data_julgamento_inicio": "01/11/2025"},
+            {"data_julgamento_fim": "31/10/2025"},
+        ],
+        ids=lambda campo: next(iter(campo)),
+    )
+    def test_um_campo_sem_termo_basta(self, campo):
+        """Só com a classe ou só com a data, o eSAJ busca (01/12/2026); os demais campos são do mesmo formulário."""
+        InputCJPGEsaj(**campo)
+
     def test_rejects_cjsg_fields(self):
         """O cjpg nao tem ementa/comarca/orgao_julgador/baixar_sg.
 
         ``classe``/``assunto`` agora **sao** aceitos (singular canonico,
-        refs #232). Os plurais ``classes``/``assuntos``/``varas`` viraram
-        alias deprecados tratados na camada do client; no schema eles
-        ainda sao ``extra_forbidden``.
+        refs #232). Os plurais ``classes``/``assuntos``/``varas`` sairam
+        na 0.7.0 e sao ``extra_forbidden``.
         """
         for bad in ("ementa", "comarca", "orgao_julgador", "baixar_sg", "tipo_decisao"):
             with pytest.raises(ValidationError, match="extra_forbidden"):
-                InputCJPGEsaj(**{bad: "x"})
+                InputCJPGEsaj.model_validate({bad: "x"})
 
     def test_rejects_plural_aliases_at_schema(self):
         """Plurais sao tratados no client (deprecation); no schema sao extra_forbidden."""
         for plural in ("classes", "assuntos", "varas"):
             with pytest.raises(ValidationError, match="extra_forbidden"):
-                InputCJPGEsaj(**{plural: ["x"]})
+                InputCJPGEsaj.model_validate({plural: ["x"]})
 
 
 #: Classes ``Input*`` de ``INPUT_SCHEMAS``, sem repetir as compartilhadas.
@@ -168,8 +202,23 @@ class TestAutoChunkMixin:
     """
 
     #: eSAJ (cjsg e cjpg) e os portais que cortam a busca em 10.000 resultados
-    #: (TJBA e TJRO), onde ``auto_chunk`` divide a busca por data.
-    ESPERADOS = frozenset({InputCJSGEsajPuro, InputCJSGTJSP, InputCJPGEsaj, InputCJSGTJBA, InputCJSGTJRO})
+    #: (TJBA, TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcão) e o TJMG, que recusa a busca acima de 5.000
+    #: ("muitos resultados"), onde ``auto_chunk`` divide a busca por data.
+    ESPERADOS = frozenset(
+        {
+            InputCJSGEsajPuro,
+            InputCJSGTJSP,
+            InputCJPGEsaj,
+            InputCJSGTJBA,
+            InputCJSGTJMG,
+            InputCJSGTJMT,
+            InputCJSGTJPA,
+            InputCJSGTJPB,
+            InputCJSGTJRO,
+            InputListarComunicacoesComunicaCNJ,
+            InputListarDecisoesFalcao,
+        }
+    )
 
     def test_so_os_schemas_com_teto_herdam_o_mixin(self):
         """Herdar ``AutoChunkMixin`` e decisao por tribunal: entrada nova passa por aqui."""

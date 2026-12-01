@@ -1,14 +1,12 @@
-"""
-Downloads raw results from the TJBA jurisprudence search (GraphQL API).
-"""
+"""Downloads raw results from the TJBA jurisprudence search (GraphQL API)."""
 
 from datetime import date
 from functools import partial
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
-from juscraper.utils.params import to_iso_date
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import Paginas, RespostaJson, paginas_declaradas_json
 
 from .parse import cjsg_parse
 
@@ -65,6 +63,7 @@ def _build_filter(
     classes: list | None = None,
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
+    *,
     segundo_grau: bool = True,
     turmas_recursais: bool = True,
     tipo_acordaos: bool = True,
@@ -92,13 +91,17 @@ def _build_filter(
 
 
 def _to_iso(date_str: str | None) -> str | None:
-    """Convert ``DD/MM/YYYY`` or ``YYYY-MM-DD`` to ISO 8601 with timezone offset."""
+    """O instante ISO 8601 da data ``AAAA-MM-DD`` (o ``BACKEND_DATE_FORMAT`` do schema), com o fuso."""
     if not date_str:
         return None
     if "T" in date_str:
         return date_str
-    iso = to_iso_date(date_str)
-    return f"{iso}T03:00:00.000Z"
+    # ``T03:00:00.000Z`` é a meia-noite de Brasília, como o portal envia, e
+    # o fim nesse instante não perde o dia final: a API guarda só a data.
+    # Medido em 29/11/2026: ``dataPublicacao`` vem sempre em ``T03:00:00Z``, e
+    # de 14/03/2024 a 14/03/2024 deu 1.020 decisões, de 15/03 a 15/03, 753, e
+    # de 14/03 a 15/03, 1.773 (a soma, sem perder nem repetir dia).
+    return f"{date_str}T03:00:00.000Z"
 
 
 def _chave_da_decisao(decisao: dict) -> tuple:
@@ -123,13 +126,14 @@ _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "de
 
 def cjsg_download(
     pesquisa: str = "",
-    paginas=None,
+    paginas: Paginas | None = None,
     numero_recurso: str | None = None,
     orgaos: list | None = None,
     relatores: list | None = None,
     classes: list | None = None,
     data_publicacao_inicio: str | None = None,
     data_publicacao_fim: str | None = None,
+    *,
     segundo_grau: bool = True,
     turmas_recursais: bool = True,
     tipo_acordaos: bool = True,
@@ -137,7 +141,6 @@ def cjsg_download(
     ordenado_por: str = "dataPublicacao",
     items_per_page: int = 10,
     auto_chunk: bool = True,
-    *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
 ) -> list:
@@ -147,14 +150,15 @@ def cjsg_download(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
         pesquisa: Termo de busca.
-        paginas (list | range | None): Páginas a baixar (1-based). ``None``
+        paginas: Páginas a baixar (1-based). ``None``
             baixa todas as páginas disponíveis.
         numero_recurso: Número do processo/recurso.
         orgaos: Lista de IDs de órgão julgador.
         relatores: Lista de IDs de relator.
         classes: Lista de IDs de classe.
-        data_publicacao_inicio: Data inicial de publicação.
-        data_publicacao_fim: Data final de publicação.
+        data_publicacao_inicio: Data inicial de publicação, em ``AAAA-MM-DD``
+            (o ``BACKEND_DATE_FORMAT`` de :class:`InputCJSGTJBA`).
+        data_publicacao_fim: Data final de publicação, no mesmo formato.
         segundo_grau: Inclui resultados do segundo grau.
         turmas_recursais: Inclui resultados das turmas recursais.
         tipo_acordaos: Inclui acórdãos.
@@ -202,47 +206,22 @@ def cjsg_download(
             "query": FILTER_QUERY,
         }
         resp = request_fn("POST", GRAPHQL_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
+        data: dict = exigir_json(resp, dict)
         if "errors" in data:
             raise ValueError(f"GraphQL errors: {data['errors']}")
         return data
 
-    if paginas is None and auto_chunk:
-        busca: BuscaComTeto[dict] = BuscaComTeto(
-            tribunal="TJBA",
-            rotulo="data_publicacao",
-            teto=MAX_RESULTS,
-            por_pagina=items_per_page,
-            piso=PISO_DATA_PUBLICACAO,
-            buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
-            contar_resultados=_RESPOSTA.n_resultados,
-            itens=_RESPOSTA.lista,
-            chave=_chave_da_decisao,
-            parse=cjsg_parse,
-            sleep_time=sleep_time,
-        )
-        return baixar_dividindo_por_data(
-            busca, to_iso_date(data_publicacao_inicio) or None, to_iso_date(data_publicacao_fim) or None
-        )
-
-    def _n_pags(first: dict) -> int:
-        return _RESPOSTA.n_pags(
-            first,
-            resultados_por_pagina=items_per_page,
-            totais_links=paginas_declaradas_json(first, "data", "filter", "pageCount"),
-            tribunal="TJBA",
-        )
-
-    return baixar_paginas_pedidas(
-        paginas,
-        lambda pagina: _fetch_page(pagina - 1, data_publicacao_inicio, data_publicacao_fim),
-        _n_pags,
+    busca: BuscaComTeto[dict] = BuscaComTeto(
+        **leitores_json(_RESPOSTA),
         tribunal="TJBA",
-        ler_parcial=cjsg_parse,
+        rotulo="data_publicacao",
+        teto=MAX_RESULTS,
+        por_pagina=items_per_page,
+        piso=PISO_DATA_PUBLICACAO,
+        buscar=lambda inicio, fim, pagina: _fetch_page(pagina - 1, inicio, fim),
+        parse=cjsg_parse,
         sleep_time=sleep_time,
-        teto=MAX_RESULTS // items_per_page,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
-        itens="decisões",
-        contar_resultados=_RESPOSTA.n_resultados,
+        nome_dos_itens="decisões",
+        paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "filter", "pageCount"),
     )
+    return baixar_com_teto(busca, paginas, data_publicacao_inicio, data_publicacao_fim, auto_chunk=auto_chunk)

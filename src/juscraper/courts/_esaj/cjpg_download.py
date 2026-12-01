@@ -16,13 +16,14 @@ import requests
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
 from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_chaves, cjpg_n_itens, cjpg_n_pags
 from .parse import _raise_page_error
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
+from .prazos import falha_de_transporte_passageira
 
 __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
 
@@ -46,6 +47,8 @@ def _save_debug_html(response: requests.Response, download_path: str, error: Exc
 def _extract_page_count(response: requests.Response, download_path: str, tribunal: str) -> int:
     try:
         return cjpg_n_pags(response.content, tribunal=tribunal)
+    except BuscaRecusadaError:
+        raise  # a recusa traz a mensagem do portal; não é a página que o código deixou de ler
     except Exception as error:
         debug_file = _save_debug_html(response, download_path, error)
         mensagem = f"Erro ao extrair número de páginas: {error}. HTML salvo em: {debug_file}"
@@ -102,7 +105,10 @@ def _baixar_pagina(session: requests.Session, url: str, page: int, sleep_time: f
     """HTML da página ``page``, com até ``_TENTATIVAS`` pedidos, como no ``cpopg``.
 
     Status de erro conta como falha: a página de erro do eSAJ, gravada,
-    seria lida como página sem resultados. Esgotadas as tentativas, devolve
+    seria lida como página sem resultados. Só a falha passageira
+    (:func:`~juscraper.courts._esaj.prazos.falha_de_transporte_passageira`)
+    pede de novo; a outra (404, ``TooManyRedirects``) desiste na hora, como
+    no cpopg e no cposg. Esgotadas as tentativas, ou na falha que não passa, devolve
     uma página com a marca :data:`MARCA_PAGINA_NAO_BAIXADA` e o último erro,
     que :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_single` recusa:
     as demais páginas seguem, e a perdida sobe no ``ColetaParcialError`` do
@@ -118,9 +124,11 @@ def _baixar_pagina(session: requests.Session, url: str, page: int, sleep_time: f
         except requests.RequestException as erro:
             ultimo_erro = erro
             logger.warning("cjpg: página %s, tentativa %s de %s: %s", page, tentativa + 1, _TENTATIVAS, erro)
+            if not falha_de_transporte_passageira(erro):
+                break
         else:
             return resposta.text
-    mensagem = f"página {page} não baixada após {_TENTATIVAS} tentativas; último erro: {ultimo_erro}"
+    mensagem = f"página {page} não baixada após {tentativa + 1} tentativa(s); último erro: {ultimo_erro}"
     logger.error("cjpg: %s", mensagem)
     return _marca_nao_baixada(mensagem)
 

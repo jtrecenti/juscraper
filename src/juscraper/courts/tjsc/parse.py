@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 
 from juscraper.core.avisos import avisar
-from juscraper.core.parse_utils import html_para_texto
+from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto
 from juscraper.utils.cnj import format_cnj
 
 _FIELD_MAP = {
@@ -50,13 +50,13 @@ def _valor_do_rotulo(rotulo: Tag) -> Tag | None:
     """
     valores: list[Tag] = []
     for irmao in rotulo.find_next_siblings("div"):
-        classes = irmao.get("class") or []
+        classes = irmao.get_attribute_list("class")
         if "resLabel" in classes:
             break
         if "resValue" in classes:
             valores.append(irmao)
-    completos = [valor for valor in valores if "completo" in (valor.get("class") or [])]
-    return (completos or valores or [None])[0]
+    completos = [valor for valor in valores if "completo" in valor.get_attribute_list("class")]
+    return next(iter(completos or valores), None)
 
 
 def _resolve_field(label: str) -> str | None:
@@ -89,7 +89,7 @@ def _extract_class(value: Tag) -> str | None:
     return texto.partition(" - ")[2] or texto or None
 
 
-def _raw_process_number(value) -> str | None:
+def _raw_process_number(value: Tag) -> str | None:
     """Return the process number without the ``/TJSC`` or ``/SC`` suffix, or ``None``.
 
     O número costuma vir no link ``a.numero-processo``, com o sufixo ``/TJSC``
@@ -107,7 +107,7 @@ def _raw_process_number(value) -> str | None:
     return None
 
 
-def _extract_process_fields(value) -> dict[str, str]:
+def _extract_process_fields(value: Tag) -> dict[str, str]:
     """Extract the linked process number and the adjacent class description."""
     fields = {}
     raw_process = _raw_process_number(value)
@@ -119,7 +119,7 @@ def _extract_process_fields(value) -> dict[str, str]:
     return fields
 
 
-def _parse_result_item(item) -> dict:
+def _parse_result_item(item: Tag) -> dict:
     """Parse a single resultadoItem div from the TJSC search page."""
     result = {}
     for label in item.find_all("div", class_="resLabel"):
@@ -163,6 +163,14 @@ def _avisar_campos_vazios(registros: list[dict]) -> None:
             )
 
 
+# Colunas da busca sem resultado, as mesmas da busca com resultados. Com
+# resultados, as colunas saem dos rótulos que cada decisão traz.
+_COLUNAS = [
+    "processo", "classe", "orgao_julgador", "relator", "data_julgamento",
+    "data_publicacao", "ementa", "uf", "decisao",
+]
+
+
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Extract relevant data from the raw TJSC HTML responses.
 
@@ -179,13 +187,11 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     _avisar_campos_vazios(registros)
 
+    if not registros:
+        return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
-    if df.empty:
-        return df
 
-    for col in ["data_julgamento", "data_publicacao"]:
-        if col in df.columns:
-            df[col] = pd.to_datetime(df[col], format="%d/%m/%Y", errors="coerce").dt.date
+    coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
     principais = [
         "processo", "classe", "orgao_julgador", "relator",

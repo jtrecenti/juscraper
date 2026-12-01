@@ -1,8 +1,9 @@
 """Casos de TJSC no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-from juscraper.courts.tjsc.download import _get_total_pages, cjsg_download_manager
-from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar
+from juscraper.courts.tjsc.download import _contagem, cjsg_download_manager
+from juscraper.utils.pagination import selecao_de_paginas
+from tests._conferencia import CasoDeConferencia, bytes_do_sample, responder, trocar, trocar_o_ultimo
 
 _PAGINA_1 = "cjsg/results_normal_page_01.html"
 
@@ -12,14 +13,33 @@ CASOS = (
         "sem \"N documentos encontrados\"",
         bytes_do_sample("tjsc", _PAGINA_1),
         trocar(b"documentos encontrados", b"documentos"),
-        lambda html: _get_total_pages(html.decode("latin-1")),
+        lambda html: _contagem(html.decode("latin-1")),
     ),
     CasoDeConferencia(
         "página 2 sem documentos",
         bytes_do_sample("tjsc", "cjsg/results_normal_page_02.html"),
         trocar(b"resultadoItem", b"outroItem"),
         lambda pagina_2: cjsg_download_manager(
-            "dano moral", [1, 2], request_fn=responder(bytes_do_sample("tjsc", _PAGINA_1)(), pagina_2), sleep_time=0
+            "dano moral",
+            selecao_de_paginas([1, 2]),
+            request_fn=responder(bytes_do_sample("tjsc", _PAGINA_1)(), pagina_2),
+            sleep_time=0,
         ),
+    ),
+    # A página única com a contagem positiva e sem itens (resposta de erro, markup novo) não vira busca vazia.
+    CasoDeConferencia(
+        "página única com \"9 documentos encontrados\" e sem documentos",
+        bytes_do_sample("tjsc", "cjsg/single_page.html"),
+        trocar(b"resultadoItem", b"outroItem"),
+        lambda html: cjsg_download_manager("dano moral", None, request_fn=responder(html), sleep_time=0),
+    ),
+    CasoDeConferencia(
+        "página 1 com um documento a menos que os 10 por página",
+        bytes_do_sample("tjsc", _PAGINA_1),
+        trocar_o_ultimo(b"resultadoItem", b"outroItem"),
+        lambda pagina_1: cjsg_download_manager(
+            "dano moral", selecao_de_paginas([1]), request_fn=responder(pagina_1), sleep_time=0
+        ),
+        pagina_cheia=True,
     ),
 )

@@ -23,7 +23,7 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
-from ...core.parse_utils import clean_document_text
+from ...core.parse_utils import clean_document_text, corpo_json
 from ...utils.cnj import clean_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
@@ -134,22 +134,17 @@ def _extract_document_uuid(href: object) -> str | None:
 def _build_documents_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """Monta o DataFrame preservando a ordem pública e os campos auxiliares."""
     if not rows:
+        # Segue adiante: o laço abaixo dá ao DataFrame vazio as colunas fixas.
         logger.info("Nenhum documento foi baixado ou processado.")
-        return pd.DataFrame()
 
     dataframe = pd.DataFrame(rows)
-    final_columns = []
-    remaining_columns = set(dataframe.columns)
-    for column in _PREFERRED_DOCUMENT_COLUMNS:
-        if column in remaining_columns:
-            final_columns.append(column)
-            remaining_columns.remove(column)
-    final_columns.extend(sorted(remaining_columns))
-    dataframe = dataframe[final_columns]
-
     for column in _PREFERRED_DOCUMENT_COLUMNS:
         if column not in dataframe.columns:
             dataframe[column] = None
+    # Ordem fixa, com ou sem linhas: as colunas preferidas na ordem declarada,
+    # depois as do metadado da peça em ordem alfabética.
+    extras = sorted(set(dataframe.columns).difference(_PREFERRED_DOCUMENT_COLUMNS))
+    dataframe = dataframe[[*_PREFERRED_DOCUMENT_COLUMNS, *extras]]
 
     logger.info(
         "Download de documentos finalizado. Total de linhas de documentos: %d.",
@@ -338,7 +333,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         """
         # Import tardio: o browser_cookie3 é dependência opcional, do extra ``firefox``.
         try:
-            import browser_cookie3  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+            import browser_cookie3  # noqa: PLC0415
         except ImportError as exc:
             raise ImportError(
                 "`auth_firefox()` precisa do browser_cookie3 para ler os cookies do Firefox. "
@@ -380,10 +375,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             )
         }
         resp = session.post(token_url, data=data, timeout=timeout)
-        try:
-            payload = resp.json()
-        except ValueError:
-            payload = None
+        payload = corpo_json(resp)
         token = payload.get("access_token") if isinstance(payload, dict) else None
         if not isinstance(token, str) or not token:
             raise RuntimeError(
@@ -417,11 +409,13 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             Uma linha por processo encontrado (ou por CNJ, quando a consulta
                 falha ou não acha o processo), com ``processo_pesquisado`` na
                 primeira coluna, ``status_consulta``, ``motivo_falha`` e os
-                detalhes do processo. Sem nenhuma linha, um DataFrame vazio.
+                detalhes do processo. Sem nenhuma linha, um DataFrame vazio com
+                ``processo`` e ``motivo_falha``, as colunas que toda linha traz.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (schema
                 :class:`InputCPOPGJusBR`, ``extra="forbid"``).
+            ValidationError: Quando ``id_cnj`` não é texto nem lista de textos.
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as
@@ -465,7 +459,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
 
         if not all_process_data:
-            return pd.DataFrame()
+            # As colunas que toda linha traz, de sucesso ou de fallback.
+            return pd.DataFrame(columns=['processo', COLUNA_MOTIVO_FALHA])
         df_resultados = pd.DataFrame(all_process_data)
         if 'processo_pesquisado' in df_resultados.columns:
             cols1 = [col for col in df_resultados.columns if col != 'processo_pesquisado']
@@ -542,7 +537,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         numero_processo: str,
         text_uuid: str | None,
         binary_uuid: str | None,
-        authorization: str,
         falhas: list[str],
     ) -> _Conteudos:
         """Baixa texto e binário de forma independente para um documento.
@@ -568,7 +562,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                     numero_processo_clean,
                     text_uuid,
                     self.BASE_API_URL_V1_DOCS,
-                    authorization=authorization,
                 ),
                 f"{descricao}, documento {text_uuid}, texto", falhas,
             )
@@ -616,10 +609,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             # há o que baixar, e a requisição só produziria uma falha falsa.
             logger.debug("Documento sem arquivo no processo %s; sem download.", numero_processo)
             return _linha_documento(document_metadata, numero_processo, _SEM_CONTEUDO)
-        authorization = self.session.headers.get('authorization', '')
-        if isinstance(authorization, bytes):
-            authorization = authorization.decode('latin-1')
-        conteudos = self._fetch_document_contents(numero_processo, text_uuid, binary_uuid, authorization, falhas)
+        conteudos = self._fetch_document_contents(numero_processo, text_uuid, binary_uuid, falhas)
         raw_text, cleaned_text, _raw_binary, _motivo = conteudos
         if text_uuid and cleaned_text:
             logger.debug(
@@ -743,7 +733,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com metadados, texto limpo,
-                respostas brutas disponíveis e ``motivo_falha``.
+                respostas brutas disponíveis e ``motivo_falha``. Sem
+                documento a baixar, sai vazio com as colunas fixas da saída.
 
         Examples: Exemplo
             >>> import juscraper as jus

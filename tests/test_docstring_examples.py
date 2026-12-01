@@ -130,17 +130,13 @@ def test_griffe_le_a_forma_canonica_como_secao_de_exemplos_com_titulo_em_portugu
 
 
 def test_griffe_nao_deixa_exemplo_fora_de_secao_de_exemplos_no_pacote():
-    """Confere no parser real o que o teste por ``ast`` aproxima.
-
-    O griffe não carrega subpacotes sem ``__init__.py``, como
-    ``juscraper.core``; esses ficam cobertos só pelo teste por ``ast``.
-    """
+    """Confere no parser real o que o teste por ``ast`` aproxima."""
     pacote = carregar_pacote()
     violacoes = []
-    pendentes = [pacote]
+    pendentes: list[griffe.Object] = [pacote]
     while pendentes:
         objeto = pendentes.pop()
-        pendentes.extend(membro for membro in objeto.members.values() if not membro.is_alias)
+        pendentes.extend(membro for membro in objeto.members.values() if not isinstance(membro, griffe.Alias))
         if objeto.docstring is None:
             continue
         for secao in objeto.docstring.parsed:

@@ -14,17 +14,18 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import NoReturn, cast
+from typing import NoReturn
 
 import pandas as pd
-import unidecode
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 from tqdm import tqdm
 
-from ...core.exceptions import PaginaInesperadaError
-from ...core.parse_utils import normalizar_texto
-from ...utils.pagination import AvisoVazio, extract_count_with_cascade, resolve_total_pages
+from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
+from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
+from ...utils.texto import para_ascii
+from .processo import mensagem_do_esaj
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -75,8 +76,21 @@ def _raise_page_error(soup: Tag) -> None:
         raise ValueError(f"Erro detectado na página: {error_msg[:200]}")
 
 
-def _levantar_sem_contagem(soup: BeautifulSoup, tribunal: str) -> NoReturn:
-    if soup.find("form", id=_FORM_ID_RE):
+# Mensagens de ``#mensagemRetorno`` com que o eSAJ recusa a busca em si (30/11/2026).
+_RECUSAS_DA_BUSCA = ("Preencha ao menos um campo de pesquisa",)
+
+
+def _levantar_sem_contagem(soup: Tag, tribunal: str) -> NoReturn:
+    # O eSAJ põe em ``#mensagemRetorno`` tanto a recusa da busca ("Preencha ao
+    # menos um campo de pesquisa." no cjpg sem campo) quanto erros passageiros
+    # ("Tente novamente mais tarde", consultas simultâneas). Só a recusa vira
+    # ``BuscaRecusadaError``; o texto das demais vai na mensagem do erro.
+    mensagem = mensagem_do_esaj(soup)
+    if mensagem and any(recusa in mensagem for recusa in _RECUSAS_DA_BUSCA):
+        raise BuscaRecusadaError(mensagem, tribunal=tribunal, etapa="contagem")
+    if mensagem:
+        motivo = f'traz no lugar dos resultados a mensagem do eSAJ "{mensagem}"'
+    elif soup.find("form", id=_FORM_ID_RE):
         motivo = "ainda é a página de consulta; o formulário pode não ter sido submetido corretamente"
     else:
         motivo = "não traz a contagem de resultados nem o aviso de busca vazia"
@@ -87,7 +101,7 @@ def _levantar_sem_contagem(soup: BeautifulSoup, tribunal: str) -> NoReturn:
     )
 
 
-def _total_do_resumo(soup: BeautifulSoup) -> int | None:
+def _total_do_resumo(soup: Tag) -> int | None:
     # A célula tem de ser só o resumo: a de layout, que envolve a página
     # inteira, também contém "Resultados ..." e termina nos links de
     # paginação, de onde um ``\d+$`` tiraria o "1" de uma página só.
@@ -98,7 +112,7 @@ def _total_do_resumo(soup: BeautifulSoup) -> int | None:
     return None
 
 
-def contar_pelo_texto(soup: BeautifulSoup, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
+def contar_pelo_texto(soup: Tag, *, seletor_linhas: str, aviso: AvisoVazio, tribunal: str) -> int:
     """Total de resultados lido do texto da página, comum ao ``cjsg`` e ao ``cjpg``.
 
     As ementas e sentenças ficam nas linhas de ``seletor_linhas`` e citam
@@ -123,7 +137,7 @@ def contar_pelo_texto(soup: BeautifulSoup, *, seletor_linhas: str, aviso: AvisoV
     _levantar_sem_contagem(soup, tribunal)
 
 
-def _total_declarado(soup: BeautifulSoup) -> int | None:
+def _total_declarado(soup: Tag) -> int | None:
     # A página de ``trocaDePagina.do`` traz um único input, o da aba pedida
     # em ``tipoDeDecisao``: ``-A`` (acórdãos) ou ``-D`` (monocráticas).
     inputs = soup.select("input[id^=totalResultadoAbaRetornoFiltro-]")
@@ -199,31 +213,21 @@ def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pag
     ``n_linhas`` é ``None`` quando a página não é de resultados.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página não é de resultados,
-            vem sem linhas, traz mais linhas que a contagem ou, numa busca de
-            várias páginas, não vem cheia: aí o tamanho de página do portal
-            não é ``resultados_por_pagina``, e a conta pediria páginas a mais
-            (vazias) ou a menos (resultados perdidos).
+        PaginaInesperadaError: Quando a primeira página não é de resultados
+            ou vem sem linhas (:class:`~juscraper.utils.pagination.ConferenciaDePaginas`),
+            traz mais linhas que a contagem ou, numa busca de várias páginas,
+            não vem cheia (:func:`~juscraper.utils.pagination.exigir_pagina_cheia`).
     """
     if n_results == 0:
         return 0
     n_pags = resolve_total_pages(
         n_results, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal, n_linhas=n_linhas
     )
-    if n_linhas is None:
-        problema = "não é a página de resultados"
-    elif n_linhas == 0 or (n_pags > 1 and n_linhas != resultados_por_pagina):
-        problema = (
-            f"traz {n_linhas} linha(s), e o raspador conta {resultados_por_pagina} por página; "
-            "o portal mudou o tamanho da página ou a página veio incompleta"
-        )
-    else:
-        return n_pags
-    raise PaginaInesperadaError(
-        f"{tribunal}: a contagem diz {n_results} resultado(s), mas a primeira página {problema}.",
-        tribunal=tribunal,
-        etapa="contagem",
+    conferencia = ConferenciaDePaginas(
+        tribunal, n_pags=n_pags, n_resultados=n_results, resultados_por_pagina=resultados_por_pagina
     )
+    conferencia.conferir(1, n_linhas)
+    return n_pags
 
 
 def _sopa(pagina: str | bytes | Tag) -> Tag:
@@ -255,7 +259,7 @@ def cjsg_chaves(pagina: str | bytes | Tag) -> list[str]:
 def _normalize_key(label: str) -> str:
     key = label.replace(":", "").strip().lower()
     key = _GENDER_MARKER_RE.sub("", key)
-    key = unidecode.unidecode(key)
+    key = para_ascii(key)
     key = key.replace(" ", "_").replace("(", "").replace(")", "").replace("/", "_")
     key = key.replace("_de_", "_").replace("_do_", "_")
     key = re.sub(r"_+", "_", key).strip("_")
@@ -296,7 +300,7 @@ def _extract_ementa(detail_row: Tag) -> str:
     divs = detail_row.find_all("div", align="justify")
     ocultas = [div for div in divs if "display: none" in str(div.get("style", ""))]
     fonte = ocultas[0] if ocultas else divs[0] if divs else detail_row
-    text = normalizar_texto(cast(str, fonte.get_text(" ", strip=True)))
+    text = normalizar_texto(fonte.get_text(" ", strip=True))
     return text.removeprefix("Ementa:").strip()
 
 
@@ -343,7 +347,17 @@ def _parse_result_row(result_row: Tag) -> dict | None:
     return data
 
 
+# Colunas da busca sem resultado, as mesmas que a página com resultados traz
+# nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
+_COLUNAS_CJSG = [
+    "processo", "cd_acordao", "cd_foro", "classe_assunto", "relator", "comarca",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "ementa",
+]
+
+
 def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
+    if not processes:
+        return pd.DataFrame(columns=_COLUNAS_CJSG)
     dataframe = pd.DataFrame(processes)
     if "ementa" not in dataframe.columns:
         return dataframe
@@ -397,7 +411,7 @@ def parse_arvore(html: str) -> pd.DataFrame:
 
     for span in soup.select("span.node"):
         node_id = span.get("value") or span.get("searchid") or ""
-        classes = span.get("class") or []
+        classes = span.get_attribute_list("class")
         # ``find_parents("li")`` devolve do mais proximo (o <li> do proprio no)
         # ao mais distante (raiz); cada nivel da arvore e exatamente um <li>.
         lis = span.find_parents("li")
@@ -449,11 +463,8 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
         try:
             single = _parse_single_page(file)
         except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
-            logger.error("Erro ao processar %s: %s", file, exc)
+            logger.error("Erro ao processar %s: %s", file, exc)  # noqa: TRY400 - falha por item, sem traceback
             continue
-        if single is not None and not single.empty:
-            result.append(single)
+        result.append(single)
 
-    if not result:
-        return pd.DataFrame()
-    return pd.concat(result, ignore_index=True)
+    return juntar_tabelas(result, pd.DataFrame(columns=_COLUNAS_CJSG))

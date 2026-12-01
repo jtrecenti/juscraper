@@ -5,12 +5,14 @@ faz com o resultado ou o erro de cada arquivo, e não a extração dos campos,
 coberta em ``test_cjpg_single_granular.py``.
 """
 import logging
+import shutil
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts._esaj.cjpg_parse import cjpg_parse_manager
+from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_manager
 
 _COM_RESULTADO = (
     '<div id="divDadosResultado"><tr class="fundocinza1"><table>'
@@ -74,7 +76,7 @@ def test_diretorio_sem_html_devolve_dataframe_vazio(tmp_path):
     _gravar(tmp_path / "notas.txt", "nada a processar")
     (tmp_path / "lote.html").mkdir()
 
-    pd.testing.assert_frame_equal(cjpg_parse_manager(tmp_path), pd.DataFrame())
+    pd.testing.assert_frame_equal(cjpg_parse_manager(tmp_path), pd.DataFrame(columns=_COLUNAS))
 
 
 def test_diretorio_so_com_paginas_sem_resultado_devolve_vazio(tmp_path):
@@ -82,6 +84,17 @@ def test_diretorio_so_com_paginas_sem_resultado_devolve_vazio(tmp_path):
     _gravar(tmp_path / "pagina_1.html", _SEM_RESULTADO)
 
     assert cjpg_parse_manager(tmp_path).empty
+
+
+def test_pagina_sem_resultado_nao_muda_as_colunas_das_demais(tmp_path):
+    """As colunas da página vazia não entram na junção: a tabela sai como a da página com resultados."""
+    amostras = Path(__file__).parent / "samples" / "cjpg"
+    shutil.copy(amostras / "no_results.html", tmp_path / "pagina_1.html")
+    shutil.copy(amostras / "results_normal_page_01.html", tmp_path / "pagina_2.html")
+
+    pd.testing.assert_frame_equal(
+        cjpg_parse_manager(tmp_path), cjpg_parse_manager(amostras / "results_normal_page_01.html")
+    )
 
 
 def test_diretorio_so_com_pagina_vazia_e_arquivo_com_erro_levanta_coleta_parcial(tmp_path):

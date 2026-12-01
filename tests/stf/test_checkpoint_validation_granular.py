@@ -1,5 +1,8 @@
 """Caracteriza as invariantes de retomada antes de qualquer coleta."""
 
+import json
+from datetime import date
+
 import pytest
 
 from juscraper.courts.stf._checkpoint import Attempt, Checkpoint, Window
@@ -39,11 +42,9 @@ def tentativa(checkpoint, identificadores=("a", "b"), *, concluida=True):
 @pytest.mark.parametrize(
     ("campos", "mensagem"),
     [
-        ({"lower": "inválida"}, "Invalid isoformat"),
-        ({"upper": "inválida"}, "Invalid isoformat"),
-        ({"lower": "2020-02-01", "upper": "2020-01-01"}, "invertido"),
-        ({"missing": True, "lower": "2020-01-01"}, "Residual"),
-        ({"missing": True, "upper": "2020-01-01"}, "Residual"),
+        ({"lower": date(2020, 2, 1), "upper": date(2020, 1, 1)}, "invertido"),
+        ({"missing": True, "lower": date(2020, 1, 1)}, "Residual"),
+        ({"missing": True, "upper": date(2020, 1, 1)}, "Residual"),
         ({"missing": True, "children": [Window()]}, "Residual"),
         ({"completed_at": "fim"}, "Janela concluída com contagens diferentes"),
         ({"completed_at": "fim", "total_before": 1, "total_after": 2}, "Janela concluída com contagens diferentes"),
@@ -53,6 +54,32 @@ def tentativa(checkpoint, identificadores=("a", "b"), *, concluida=True):
 def test_rejeita_janela_invalida(checkpoint, campos, mensagem):
     with pytest.raises(ValueError, match=mensagem):
         validar_na_retomada(checkpoint, Window(**campos))
+
+
+@pytest.mark.parametrize("campo", ["lower", "upper"])
+@pytest.mark.parametrize("valor", ["inválida", "31/01/2020", "2020-02-30", "2020-01-31T00:00:00", 1580428800])
+def test_rejeita_limite_gravado_fora_de_iso(checkpoint, campo, valor):
+    # O limite volta do manifesto como ``date`` só se estiver em AAAA-MM-DD, como a coleta o grava.
+    checkpoint.save()
+    caminho = checkpoint.directory / "manifest.json"
+    manifesto = json.loads(caminho.read_text(encoding="utf-8"))
+    manifesto["root"][campo] = valor
+    caminho.write_text(json.dumps(manifesto), encoding="utf-8")
+    checkpoint.close()
+    with pytest.raises(ValueError, match=f"(?s)Checkpoint incompatível ou corrompido.*root.{campo}"):
+        Checkpoint(checkpoint.directory, resume=True, identity=checkpoint.manifest.identity).close()
+
+
+def test_limites_gravados_em_iso_voltam_como_date(checkpoint):
+    # O formato do manifesto não muda: as janelas gravadas antes, em texto AAAA-MM-DD, são retomadas.
+    checkpoint.manifest.root = Window(lower=date(2020, 1, 1), upper=date(2020, 1, 31))
+    checkpoint.save()
+    manifesto = json.loads((checkpoint.directory / "manifest.json").read_text(encoding="utf-8"))
+    assert (manifesto["root"]["lower"], manifesto["root"]["upper"]) == ("2020-01-01", "2020-01-31")
+    checkpoint.close()
+    retomado = Checkpoint(checkpoint.directory, resume=True, identity=checkpoint.manifest.identity)
+    retomado.close()
+    assert (retomado.manifest.root.lower, retomado.manifest.root.upper) == (date(2020, 1, 1), date(2020, 1, 31))
 
 
 @pytest.mark.parametrize("concluida", [False, True])
@@ -127,11 +154,11 @@ def test_contagem_de_identidades_completa_so_para_todas_as_paginas(checkpoint, p
 @pytest.mark.parametrize("problema", [None, "incompleto", "contagem", "descendente", "lacuna"])
 def test_valida_particao_concluida_e_descendentes(checkpoint, problema):
     esquerda = Window(
-        lower="2020-01-01", upper="2020-01-01", completed_at="fim",
+        lower=date(2020, 1, 1), upper=date(2020, 1, 1), completed_at="fim",
         total_before=1, total_after=1, attempts=[tentativa(checkpoint, ("a",))],
     )
     direita = Window(
-        lower="2020-01-02", upper="2020-01-02", completed_at="fim",
+        lower=date(2020, 1, 2), upper=date(2020, 1, 2), completed_at="fim",
         total_before=1, total_after=1, attempts=[tentativa(checkpoint, ("b",))],
     )
     janela = Window(total_before=2, total_after=2, completed_at="fim", children=[esquerda, direita])
@@ -144,9 +171,9 @@ def test_valida_particao_concluida_e_descendentes(checkpoint, problema):
     elif problema == "contagem":
         janela.total_before = janela.total_after = 3
     elif problema == "descendente":
-        direita.upper = "2020-01-01"
+        direita.upper = date(2020, 1, 1)
     elif problema == "lacuna":
-        direita.lower = direita.upper = "2020-01-03"
+        direita.lower = direita.upper = date(2020, 1, 3)
     if problema:
         with pytest.raises(ValueError, match=mensagens[problema]):
             validar_na_retomada(checkpoint, janela)
@@ -160,11 +187,11 @@ def test_valida_particao_concluida_e_descendentes(checkpoint, problema):
 def test_violacoes_simultaneas_seguem_a_ordem_das_conferencias(checkpoint, par):
     # Cada janela viola mais de uma invariante, e vale a mensagem da conferência que roda primeiro.
     esquerda = Window(
-        lower="2020-01-01", upper="2020-01-01", completed_at="fim",
+        lower=date(2020, 1, 1), upper=date(2020, 1, 1), completed_at="fim",
         total_before=1, total_after=1, attempts=[tentativa(checkpoint, ("a",))],
     )
     invertida = Window(
-        lower="2020-01-02", upper="2020-01-01", completed_at="fim",
+        lower=date(2020, 1, 2), upper=date(2020, 1, 1), completed_at="fim",
         total_before=1, total_after=1, attempts=[tentativa(checkpoint, ("b",))],
     )
     mensagens = {

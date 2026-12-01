@@ -519,7 +519,7 @@ def test_request_policy_aceita_escalares_do_numpy():
     politica = RequestPolicy(max_retries=np.int64(5), base_backoff=np.float64(2.5))
     assert (politica.max_retries, politica.base_backoff) == (5, 2.5)
     with pytest.raises(ValueError, match="max_retries deve ser"):
-        RequestPolicy(max_retries=np.True_)
+        RequestPolicy(max_retries=np.True_)  # type: ignore[arg-type]  # entrada inválida de propósito
 
 
 @pytest.mark.parametrize(
@@ -921,3 +921,13 @@ def test_expect_json_da_chamada_vence_o_perfil():
 
     assert resp.text == "<html></html>"
     assert DEFAULT_POLICY.expect_json is False
+
+
+@responses.activate
+def test_http_400_levanta_http_error_sem_nova_tentativa(probe):
+    """400 é o primeiro status de erro: não volta como resposta nem é retentado."""
+    responses.add(responses.GET, URL, status=400)
+
+    with pytest.raises(requests.HTTPError):
+        probe._request_with_retry("GET", URL)
+    assert len(responses.calls) == 1

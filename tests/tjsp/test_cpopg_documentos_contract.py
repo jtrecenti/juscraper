@@ -115,7 +115,7 @@ def test_download_pecas_baixa_so_os_publicos_e_move_para_diretorio(tmp_path, moc
     assert movimentacoes.loc[SOB_SENHA, "documento_publico"] is False
     assert movimentacoes.loc[SOB_SENHA, "caminho_documento"] is None
     for cd in PUBLICOS:
-        caminho = Path(movimentacoes.loc[cd, "caminho_documento"])
+        caminho = Path(movimentacoes["caminho_documento"].loc[cd])
         assert movimentacoes.loc[cd, "documento_publico"] is True
         assert caminho.is_relative_to(diretorio)
         assert caminho.parts[-2:] == ("documentos", f"{cd}.pdf")
@@ -314,11 +314,8 @@ def _show_antigo(codigo, cd_documento):
     )
 
 
-@responses.activate
-def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_path, mocker):
-    """Com a busca em lista, o PDF de cada incidente sai antes de a sessão abrir o incidente seguinte."""
-    mocker.patch("time.sleep")
-    incidentes = {"1W001AAAA0000": PUBLICOS[0], "1W001BBBB0000": PUBLICOS[1]}
+def _registrar_listagem(incidentes):
+    """Busca em lista, com um link de ``show.do`` por incidente."""
     listagem = "".join(f'<a href="/cpopg/show.do?processo.codigo={codigo}">x</a>' for codigo in incidentes)
     responses.add(
         responses.GET,
@@ -326,13 +323,20 @@ def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_
         body=f'<div id="listagemDeProcessos">{listagem}</div>',
         content_type=_HTML,
     )
+
+
+def _url_show(codigo):
+    return re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$")
+
+
+@responses.activate
+def test_varios_incidentes_baixam_os_pdfs_de_cada_um_antes_do_show_seguinte(tmp_path, mocker):
+    """Com a busca em lista, o PDF de cada incidente sai antes de a sessão abrir o incidente seguinte."""
+    mocker.patch("time.sleep")
+    incidentes = {"1W001AAAA0000": PUBLICOS[0], "1W001BBBB0000": PUBLICOS[1]}
+    _registrar_listagem(incidentes)
     for codigo, cd_documento in incidentes.items():
-        responses.add(
-            responses.GET,
-            re.compile(rf"{re.escape(ESAJ)}/+cpopg/show\.do\?processo\.codigo={codigo}$"),
-            body=_show_antigo(codigo, cd_documento),
-            content_type=_HTML,
-        )
+        responses.add(responses.GET, _url_show(codigo), body=_show_antigo(codigo, cd_documento), content_type=_HTML)
         responses.add(
             responses.GET,
             f"{ESAJ}/cpopg/{ROTA_DOCUMENTO}",
@@ -396,27 +400,23 @@ def test_todo_pedido_do_cpopg_tem_timeout(tmp_path, mocker):
     assert sem_timeout == []
 
 
-def _gravacao_falha_uma_vez(mocker):
-    """O primeiro ``.tmp`` do processo falha por disco cheio: o processo é refeito depois dos documentos."""
-    gravar = Path.write_text
-    falhou: list[Path] = []
-
-    def gravar_falhando_uma_vez(caminho, *args, **kwargs):
-        if caminho.suffix == ".tmp" and not falhou:
-            falhou.append(caminho)
-            raise OSError(28, "No space left on device")
-        return gravar(caminho, *args, **kwargs)
-
-    mocker.patch.object(Path, "write_text", gravar_falhando_uma_vez)
-
-
-@pytest.mark.parametrize("segunda_vez_falha", [True, False])
 @responses.activate
-def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_path, mocker, segunda_vez_falha):
-    """Documento que estoura o prazo antes de o processo ser refeito por outro erro conta só a última tentativa."""
+def test_processo_refeito_nao_pede_de_novo_o_documento_do_incidente_ja_baixado(tmp_path, mocker):
+    """O incidente já completo não é refeito quando outro erro refaz a busca; a falha do documento sai uma vez.
+
+    A busca lista dois incidentes; o documento do primeiro estoura o prazo, e
+    o ``show.do`` do segundo cai uma vez. A nova tentativa refaz a busca e só o
+    segundo incidente: o primeiro, com as movimentações e a falha do
+    documento, fica como estava. O documento que falhou é pedido de novo no
+    próximo download com ``download_pecas`` na mesma pasta.
+    """
     mocker.patch("time.sleep")
-    _gravacao_falha_uma_vez(mocker)
-    _registrar_processo()
+    incidentes = {"1W001AAAA0000": PUBLICOS[1], "1W001BBBB0000": PUBLICOS[0]}
+    _registrar_listagem(incidentes)
+    for indice, (codigo, cd_documento) in enumerate(incidentes.items()):
+        if indice == 1:
+            responses.add(responses.GET, _url_show(codigo), body=requests.ConnectionError("rede"))
+        responses.add(responses.GET, _url_show(codigo), body=_show_antigo(codigo, cd_documento), content_type=_HTML)
     _registrar_documento(PUBLICOS[0])
     responses.add(
         responses.GET,
@@ -424,20 +424,17 @@ def test_documento_pedido_de_novo_no_processo_refeito_sai_uma_vez_no_aviso(tmp_p
         body=requests.ReadTimeout("prazo"),
         match=[query_param_matcher({"cdDocumento": PUBLICOS[1]}, strict_match=False)],
     )
-    if not segunda_vez_falha:
-        _registrar_documento(PUBLICOS[1])
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE, download_pecas=True)
 
     assert len(chamadas_para("search.do")) == 2
-    assert _documentos_pedidos() == [*PUBLICOS, PUBLICOS[1]]
+    assert [dict(parse_qsl(urlsplit(str(c.url)).query))["processo.codigo"] for c in chamadas_para("show.do")] == [
+        "1W001AAAA0000", "1W001BBBB0000", "1W001BBBB0000",
+    ]
+    assert _documentos_pedidos() == [PUBLICOS[1], PUBLICOS[0]]
     mensagens = [str(a.message) for a in avisos if "documento público" in str(a.message)]
-    if segunda_vez_falha:
-        assert len(mensagens) == 1
-        assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
-        assert "1 download(s) de documento público falharam" in mensagens[0]
-    else:
-        assert mensagens == []
-        assert sorted(p.stem for p in tmp_path.rglob("*.pdf")) == sorted(PUBLICOS)
+    assert len(mensagens) == 1
+    assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
+    assert "1 download(s) de documento público falharam" in mensagens[0]

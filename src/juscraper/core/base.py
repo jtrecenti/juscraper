@@ -1,6 +1,4 @@
-"""
-Base scraper class for court data extraction.
-"""
+"""Base scraper class for court data extraction."""
 import datetime
 import functools
 import inspect
@@ -10,6 +8,7 @@ import threading
 from abc import ABC
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
+from numbers import Integral
 from pathlib import Path
 from typing import Any, ClassVar, ParamSpec, TypeVar, cast
 
@@ -32,7 +31,7 @@ def _coluna_com_ausente_a_trocar(coluna: pd.Series) -> bool:
     tipo = coluna.dtype
     if isinstance(tipo, pd.StringDtype):
         return tipo.na_value is not pd.NA
-    if tipo == object:
+    if pd.api.types.is_object_dtype(tipo):
         ausentes = coluna.isna()
         if not ausentes.any() or all(valor is None for valor in coluna[ausentes]):
             return False
@@ -67,7 +66,8 @@ def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:
     tabela = tabela.copy()
     for posicao in posicoes:
         coluna = tabela.iloc[:, posicao].astype(object)
-        tabela.isetitem(posicao, coluna.where(coluna.notna(), None))
+        # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita.
+        tabela.isetitem(posicao, coluna.where(coluna.notna(), None))  # type: ignore[arg-type]
     return tabela
 
 
@@ -115,8 +115,8 @@ def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
         try:
             return cast("_R", _normalizar_saida(metodo(*args, **kwargs)))
         except ColetaParcialError as erro:
-            # O parcial que sobe no erro sai no mesmo formato do retorno completo.
-            erro.resultado = _normalizar_saida(erro.resultado)
+            # O parcial que sobe no erro sai normalizado como o retorno tabular.
+            erro.resultado = _texto_ausente_como_none(erro.resultado)
             raise
         finally:
             if token is not None:
@@ -151,6 +151,20 @@ def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], di
     if kwargs:
         nomes = ", ".join(repr(nome) for nome in kwargs)
         raise TypeError(f"{classe.__name__}() não aceita o(s) argumento(s) {nomes}.{dica}")
+
+
+def exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
+    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
+
+    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
+    """
+    if aceita_none and valor is None:
+        return
+    esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
+    if isinstance(valor, bool) or not isinstance(valor, Integral):
+        raise TypeError(esperado)
+    if valor < 1:
+        raise ValueError(esperado)
 
 
 def mensagem_de_kwargs_inesperados(metodo: str, nomes: list[str]) -> str:
@@ -219,7 +233,12 @@ class BaseScraper(ABC):
             if embrulhado is not None:
                 setattr(dono, nome, embrulhado)
 
-    def __init__(self, tribunal_name: str):
+    def __init__(self, tribunal_name: str) -> None:
+        """Guarda o nome do tribunal; o nível de log começa em ``0`` e a pasta de download, vazia.
+
+        Args:
+            tribunal_name: Sigla do tribunal ou nome do agregador.
+        """
         self.tribunal_name = tribunal_name
         self.verbose = 0
         self._download_path = None
@@ -271,11 +290,16 @@ class BaseScraper(ABC):
         Path(pasta).mkdir(parents=True, exist_ok=True)
         return pasta
 
-    def set_verbose(self, verbose: int):
+    def set_verbose(self, verbose: int) -> None:
         """Define o nível de detalhe das mensagens do raspador.
 
         Args:
             verbose: Nível de detalhe; ``0`` não registra nada.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_verbose(1)
         """
         self.verbose = verbose
 
@@ -285,6 +309,11 @@ class BaseScraper(ABC):
         Args:
             path: Pasta onde os ``*_download`` gravam os arquivos; com ``None``,
                 uma pasta temporária é criada no primeiro uso.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjrs = jus.scraper("tjrs")
+            >>> tjrs.set_download_path("dados/tjrs")
         """
         if path is None:
             self._download_path = None

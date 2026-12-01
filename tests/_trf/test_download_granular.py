@@ -14,19 +14,23 @@ import pytest
 
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts._trf.download import (
+    DOCUMENTOS,
+    MOVIMENTACOES,
+    MovsPagination,
+    TabelaPaginada,
     _check_bot_challenge,
-    _extract_docs_rows,
-    extract_docs_pagination,
     extract_documento_urls,
-    extract_movs_pagination,
-    merge_docs_pages,
-    merge_movs_pages,
+    paginacao_da_tabela,
 )
-from tests._helpers import load_sample_bytes
+from tests._helpers import AKAMAI_ACCESS_DENIED
+from tests._trf._samples import cpopg_html
 
 
-def _detail(nome: str) -> str:
-    return load_sample_bytes("_trf", f"cpopg/{nome}").decode("latin-1")
+def _paginador(detail: str, tabela: TabelaPaginada) -> MovsPagination | None:
+    """O slider que :func:`paginacao_da_tabela` acha para ``tabela``, o caminho de produção."""
+    paginacao = paginacao_da_tabela(detail, tabela, "TRF3")
+    assert paginacao is not None
+    return paginacao.paginador
 
 
 class _FakeResp:
@@ -38,11 +42,7 @@ class _FakeResp:
 
 def test_akamai_block_raises_dedicated_exception() -> None:
     """403 ``Access Denied`` (Akamai) vira ``BotChallengeBlockedError`` com a referência."""
-    resp = _FakeResp(
-        403,
-        b"<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>"
-        b" Reference&#32;&#35;18&#46;27f62917&#46;1779623119&#46;a59b1f4c</BODY></HTML>",
-    )
+    resp = _FakeResp(403, AKAMAI_ACCESS_DENIED)
     with pytest.raises(BotChallengeBlockedError) as exc_info:
         _check_bot_challenge(resp, "TRF1")  # type: ignore[arg-type]
     err = exc_info.value
@@ -63,9 +63,9 @@ def test_check_bot_challenge_ignores_non_403() -> None:
     _check_bot_challenge(_FakeResp(500, b"Access Denied"))  # type: ignore[arg-type]
 
 
-def test_extract_movs_pagination_picks_movs_slider_not_documentos() -> None:
-    """Com dois sliders na página, o extrator de movimentações pega o das movimentações."""
-    info = extract_movs_pagination(_detail("detail_paginated.html"))
+def test_paginador_das_movimentacoes_e_o_das_movimentacoes_nao_o_dos_documentos() -> None:
+    """Com dois sliders na página, a tabela das movimentações pega o das movimentações."""
+    info = _paginador(cpopg_html("_trf", "detail_paginated.html"), MOVIMENTACOES)
     assert info is not None
     assert info.max_pages > 1
     assert info.container_id != info.form_id
@@ -74,17 +74,18 @@ def test_extract_movs_pagination_picks_movs_slider_not_documentos() -> None:
     assert info.view_state
 
 
-def test_merge_movs_pages_noop_when_extras_empty() -> None:
+@pytest.mark.parametrize("tabela", [MOVIMENTACOES, DOCUMENTOS], ids=["movimentacoes", "documentos"])
+def test_mesclar_sem_paginas_extras_devolve_o_detalhe(tabela: TabelaPaginada) -> None:
     """Sem páginas extras, o HTML volta idêntico."""
-    detail = _detail("detail_paginated.html")
-    assert merge_movs_pages(detail, []) is detail
+    detail = cpopg_html("_trf", "detail_paginated.html")
+    assert tabela.mesclar(detail, []) is detail
 
 
-def test_extract_docs_pagination_detects_its_own_slider() -> None:
+def test_paginador_dos_documentos_e_proprio() -> None:
     """Mais de 15 documentos expõem um slider próprio, distinto do das movimentações."""
-    detail = _detail("detail_paginated.html")
-    movs_info = extract_movs_pagination(detail)
-    docs_info = extract_docs_pagination(detail)
+    detail = cpopg_html("_trf", "detail_paginated.html")
+    movs_info = _paginador(detail, MOVIMENTACOES)
+    docs_info = _paginador(detail, DOCUMENTOS)
     assert movs_info is not None
     assert docs_info is not None
     assert docs_info.max_pages > 1
@@ -92,14 +93,14 @@ def test_extract_docs_pagination_detects_its_own_slider() -> None:
     assert movs_info.slider_input_name != docs_info.slider_input_name
 
 
-def test_extract_docs_pagination_returns_none_when_no_slider() -> None:
+def test_documentos_sem_slider_ate_15() -> None:
     """Até 15 documentos, o PJe não renderiza o slider."""
-    assert extract_docs_pagination(_detail("detail_normal.html")) is None
+    assert _paginador(cpopg_html("_trf", "detail_normal.html"), DOCUMENTOS) is None
 
 
-def test_merge_docs_pages_splices_into_docs_tbody() -> None:
-    """``merge_docs_pages`` acrescenta as linhas no tbody dos documentos."""
-    detail = _detail("detail_paginated.html")
+def test_mesclar_documentos_acrescenta_no_tbody_dos_documentos() -> None:
+    """``DOCUMENTOS.mesclar`` acrescenta as linhas no tbody dos documentos."""
+    detail = cpopg_html("_trf", "detail_paginated.html")
     page1_urls = extract_documento_urls(detail)
     m = re.search(
         r'<tbody[^>]*\bid="[^"]*:processoDocumentoGridTab:tb"[^>]*>.*?</tbody>',
@@ -108,8 +109,7 @@ def test_merge_docs_pages_splices_into_docs_tbody() -> None:
     )
     assert m is not None
     fake_page2 = m.group()
-    assert _extract_docs_rows(fake_page2)
-    merged = merge_docs_pages(detail, [fake_page2])
+    merged = DOCUMENTOS.mesclar(detail, [fake_page2])
     assert len(merged) > len(detail)
     # Os ids repetidos da página forjada são deduplicados pelo extrator.
     assert len(extract_documento_urls(merged)) == len(page1_urls)

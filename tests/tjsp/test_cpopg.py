@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import juscraper
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
 from tests._helpers import load_sample
 
@@ -17,21 +17,24 @@ from .test_utils import create_mock_response
 _SAMPLES = Path(__file__).parent / 'samples' / 'cpopg'
 
 
+@pytest.fixture(scope="module")
+def cpopg_um_processo(tjsp: TJSPScraper):
+    """``cpopg`` de um processo, lido pelos testes de processo único e de estrutura."""
+    return tjsp.cpopg('1000149-71.2024.8.26.0346', method='html')
+
+
 @pytest.mark.integration
 class TestCPOPGIntegration:
     """Integration tests for CPOPG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
+        self.scraper = tjsp
 
-    def test_cpopg_single_process(self):
+    def test_cpopg_single_process(self, cpopg_um_processo):
         """Test downloading a single process from CPOPG."""
-        # Use a known process ID from the notebook example
-        process_id = '1000149-71.2024.8.26.0346'
-        results = self.scraper.cpopg(process_id, method='html')
+        results = cpopg_um_processo
 
         assert isinstance(results, dict)
         assert 'basicos' in results
@@ -53,10 +56,9 @@ class TestCPOPGIntegration:
         assert 'basicos' in results
         assert isinstance(results['basicos'], pd.DataFrame)
 
-    def test_cpopg_result_structure(self):
+    def test_cpopg_result_structure(self, cpopg_um_processo):
         """Test that CPOPG results have expected structure."""
-        process_id = '1000149-71.2024.8.26.0346'
-        results = self.scraper.cpopg(process_id, method='html')
+        results = cpopg_um_processo
 
         assert isinstance(results, dict)
 
@@ -226,6 +228,7 @@ class TestCPOPGUnit:
             assert isinstance(result, dict)
             assert 'basicos' in result
             assert len(result['basicos']) == 2
+            assert result['basicos'].index.tolist() == [0, 1]  # numeração única entre os arquivos
 
             single_result = cpopg_parse_manager(str(file1))
             assert len(single_result['basicos']) == 1
@@ -272,6 +275,7 @@ class TestCPOPGUnit:
             {'file_path': str(quebrado), 'id_processo': '1009367-76.2017.8.26.0344',
              'motivo_falha': 'resposta_inesperada'},
         ]
+        assert basicos.index.tolist() == [0, 1]  # a linha de falha continua a numeração, sem índice repetido
         assert basicos.iloc[1].drop(['file_path', 'id_processo', 'motivo_falha']).isna().all()
 
     def test_cpopg_parse_empty_file(self):
@@ -304,7 +308,6 @@ class TestCPOPGUnit:
             assert list(result['peticoes_diversas'].columns) == ['file_path', 'data', 'tipo']
         finally:
             Path(temp_path).unlink()
-
 
     def test_parse_alternative_template(self):
         """Test parsing incidente template (unj-larger with CNJ, no id=numeroProcesso)."""
@@ -701,6 +704,57 @@ class TestCPOPGUnit:
         assert partes['advogados'].tolist() == [['Advogado do Banco'], ['PROCURADORIA DO MUNICÍPIO DE TANABI']]
         assert result['movimentacoes'].empty
 
+    @pytest.mark.parametrize(
+        ('rotulo', 'chave'),
+        [
+            ('Crèche Maître Flûte Naïf', 'creche_maitre_flute_naif'),
+            ('Nº de controle', 'n_de_controle'),
+            ('1ª Vara:', '1_vara'),
+        ],
+        ids=['acento_fora_do_portugues', 'ordinal_masculino_sai', 'ordinal_feminino_sai'],
+    )
+    def test_cpopg_parse_campo_dinamico_tira_qualquer_acento_e_so_o_acento(self, tmp_path, rotulo, chave):
+        """Qualquer letra acentuada vira a letra sem acento; "º" e "ª" não são acento e saem da chave."""
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('class="unj-label">Controle<') == 1
+        arquivo = tmp_path / 'processo.html'
+        html = html.replace('class="unj-label">Controle<', f'class="unj-label">{rotulo}<')
+        arquivo.write_text(html, encoding='utf-8')
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        assert basicos[chave] == '2017/006364'
+
+    def test_cpopg_parse_rotulo_dinamico_preenche_campo_que_o_id_nao_achou(self, tmp_path):
+        """O rótulo "Valor da ação" preenche ``valor_acao`` quando a div do valor vem sem o id ``valorAcaoProcesso``.
+
+        Os campos que o seletor por id já preencheu ficam com o valor do seletor.
+        """
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('<div id="valorAcaoProcesso">') == 1
+        arquivo = tmp_path / 'processo.html'
+        arquivo.write_text(html.replace('<div id="valorAcaoProcesso">', '<div>'), encoding='utf-8')
+
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        assert basicos['valor_acao'] == 'R$         10.000,00'
+        assert basicos['data_distribuicao'] == '06/06/2017 às 09:08 - Livre'
+
+    def test_cpopg_parse_campo_dinamico_tira_acentos_do_rotulo(self, tmp_path):
+        """O rótulo de um campo dinâmico vira a chave sem acento, para todas as vogais acentuadas do português.
+
+        O sample traz só "Área", "Distribuição" e "Valor da ação"; o rótulo aqui
+        troca o texto de "Controle" para exercitar as demais letras.
+        """
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('class="unj-label">Controle<') == 1
+        rotulo = 'Remessa à Câmara Competência até Juízo Órgão Cônjuge Observações Último Freqüência'
+        arquivo = tmp_path / 'processo.html'
+        html = html.replace('class="unj-label">Controle<', f'class="unj-label">{rotulo}<')
+        arquivo.write_text(html, encoding='utf-8')
+
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        chave = 'remessa_a_camara_competencia_ate_juizo_orgao_conjuge_observacoes_ultimo_frequencia'
+        assert basicos[chave] == '2017/006364'
+        assert 'controle' not in basicos.index

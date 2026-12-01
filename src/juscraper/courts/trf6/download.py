@@ -28,11 +28,13 @@ import re
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import requests
 
 from juscraper import __version__
 
 from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
+from ...utils.pagination import PaginaEsperada
 
 logger = logging.getLogger("juscraper.trf6.download")
 
@@ -127,7 +129,7 @@ def solve_captcha(captcha_b64: str) -> str:
     don't need the package installed).
     """
     try:
-        import txtcaptcha
+        import txtcaptcha  # noqa: PLC0415 - extra opcional
     except ImportError as exc:
         raise ImportError(
             "TRF6 requires the optional `txtcaptcha` package "
@@ -208,6 +210,16 @@ def is_detail_page(response_html: str) -> bool:
     )
 
 
+DETALHE = PaginaEsperada(
+    "TRF6",
+    "cpopg",
+    is_detail_page,
+    "o detalhe do processo",
+    "o portal devolveu outra página, como o formulário, o captcha recusado ou o desafio do F5",
+)
+"""O detalhe do processo, como :func:`is_detail_page` o reconhece; o ``cpopg_parse`` o confere."""
+
+
 def is_search_form(response_html: str) -> bool:
     """``True`` when the response is the search form re-served (CNJ not matched).
 
@@ -221,7 +233,7 @@ def fetch_detail(
     session: requests.Session,
     numero_processo: str,
     *,
-    max_captcha_attempts: int = 3,
+    max_captcha_attempts: int | np.integer = 3,
     timeout: float | tuple[float, float] = 30.0,
 ) -> str | None:
     """Run the full captcha-solving lookup for one CNJ.

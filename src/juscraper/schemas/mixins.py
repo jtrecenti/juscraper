@@ -141,18 +141,24 @@ class AutoChunkMixin(BaseModel):
     mixin — ``extra='forbid'`` da classe concreta rejeita o flag e o usuario
     entende que a busca nao tem teto a contornar. Usam a familia eSAJ
     (cjsg em TJSP/TJAC/TJAL/TJAM/TJCE/TJMS, cjpg em TJSP e TJMS) e, com outro
-    teto, o cjsg do TJBA e do TJRO: la o portal corta a busca em 10.000
+    teto, o cjsg do TJBA, TJMT, TJPA, TJPB e TJRO, o listar_comunicacoes do
+    ComunicaCNJ e o listar_decisoes do Falcao: la o
+    portal corta a busca (ou a contagem) em 10.000
     resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
     busca que passa disso (``juscraper.utils.divisao_por_data``);
-    ``auto_chunk=False`` baixa ate o teto e avisa.
+    ``auto_chunk=False`` baixa ate o teto e avisa. O cjsg do TJMG tambem: o
+    portal recusa a busca com mais de cerca de 5.000 resultados ("muitos
+    resultados"), que e dividida por data de julgamento; com
+    ``auto_chunk=False``, ela levanta ``ValueError``.
 
     Nota: na familia eSAJ o flag ``auto_chunk`` e popado pelos metodos
     publicos (``cjsg``/``cjpg``) **antes** da validacao do schema, entao em
     runtime o mixin nao bloqueia nada — ele serve como **documentacao
     executavel** (cobertura via
     ``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``) e como rede de
-    seguranca caso algum chamador interno bypassem o pop. No TJBA e no TJRO o
-    flag passa pelo schema e e lido dele.
+    seguranca caso algum chamador interno bypassem o pop. No TJBA, TJMG,
+    TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcao o flag passa pelo schema e e
+    lido dele.
     """
 
     auto_chunk: bool = True

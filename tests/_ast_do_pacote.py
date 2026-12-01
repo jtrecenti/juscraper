@@ -1,15 +1,18 @@
 """Andaime dos testes estruturais que leem o código de ``src/juscraper`` pela AST.
 
 Os testes que varrem o pacote (``test_notimplemented_so_em_stub.py``,
-``test_docs_interlinks.py``) precisam das mesmas duas coisas: os arquivos do
+``test_docs_interlinks.py``, ``core/test_leitura_json.py``) precisam das mesmas duas coisas: os arquivos do
 pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
 qualificado do escopo em que está.
 """
 
 import ast
+import functools
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TypeGuard
+
+from juscraper.core.parse_utils import FORMATO_DATA_BR
 
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 
@@ -21,6 +24,12 @@ def arquivos_do_pacote() -> Iterator[tuple[Path, str]]:
     """``(arquivo, caminho relativo a src/juscraper)`` de cada ``.py`` do pacote, em ordem."""
     for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
         yield arquivo, arquivo.relative_to(RAIZ_PACOTE).as_posix()
+
+
+@functools.cache
+def arvores_do_pacote() -> dict[str, ast.Module]:
+    """``{caminho relativo: árvore}`` de cada ``.py`` do pacote, lidas uma vez por processo; só para leitura."""
+    return {rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos_do_pacote()}
 
 
 def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
@@ -44,6 +53,37 @@ def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | Non
                 yield from visitar(filho, nomes, funcao)
 
     yield from visitar(arvore, (), None)
+
+
+def nomes_publicos(arvore: ast.Module) -> set[str]:
+    """Funções, classes e constantes públicas definidas no nível de módulo de ``arvore``."""
+    nomes: set[str] = set()
+    for no in arvore.body:
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            nomes.add(no.name)
+        elif isinstance(no, ast.Assign):
+            nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
+        elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
+            nomes.add(no.target.id)
+    return {nome for nome in nomes if not nome.startswith("_")}
+
+
+def nome_chamado(no: ast.AST) -> str | None:
+    """O nome da função chamada em ``no`` (``f(...)`` ou ``x.f(...)``); ``None`` quando não é chamada."""
+    if not isinstance(no, ast.Call):
+        return None
+    return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+
+
+# Conversores da data do usuário em ``utils/params.py``.
+CONVERSORES_DA_DATA_DO_USUARIO = frozenset({"coerce_brazilian_date", "to_br_date"})
+
+
+def e_formato_br(no: ast.AST) -> bool:
+    """``"%d/%m/%Y..."`` escrito no literal ou ``FORMATO_DATA_BR``."""
+    if isinstance(no, ast.Constant) and isinstance(no.value, str):
+        return no.value.startswith(FORMATO_DATA_BR)
+    return isinstance(no, ast.Name) and no.id == "FORMATO_DATA_BR"
 
 
 def nome_qualificado(escopo: str, definicao: Funcao | ast.ClassDef) -> str:

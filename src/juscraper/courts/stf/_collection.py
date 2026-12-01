@@ -5,14 +5,18 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 
 import pandas as pd
 
+from ...core.parse_utils import tabela
+from ...utils.divisao_por_data import partir_ao_meio
 from ...utils.pagination import maior_pagina, paginas_no_intervalo, paginas_unicas
 from ._checkpoint import Attempt, Checkpoint, Window, document_ids, utc_now
+from ._input import LimitesDatas
 from .download import MAX_REGISTROS, build_payload
-from .parse import parse_decisoes
+from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
+from .schemas import InputListarDecisoesSTF
 
 FILTERS = {
     "base",
@@ -31,11 +35,12 @@ def exact_total(response: dict) -> int:
         result = response["result"]
         total = result["hits"]["total"]
         valor = total["value"]
-        if total["relation"] != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
-            raise ValueError("A coleta STF exige total exato, com relation='eq'.")
-        return valor
+        relacao = total["relation"]
     except (KeyError, TypeError) as exc:
         raise ValueError("Resposta STF sem contagem exata válida.") from exc
+    if relacao != "eq" or not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
+        raise ValueError("A coleta STF exige total exato, com relation='eq'.")
+    return valor
 
 
 def bounds_payload(payload: dict, field: str) -> dict:
@@ -57,7 +62,7 @@ def _bound(value: dict) -> date:
     try:
         if "value_as_string" in value:
             return date.fromisoformat(value["value_as_string"])
-        return datetime.fromtimestamp(value["value"] / 1000, tz=timezone.utc).date()
+        return datetime.fromtimestamp(value["value"] / 1000, tz=UTC).date()
     except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
         raise ValueError("Limite de data inválido na agregação STF.") from exc
 
@@ -65,7 +70,13 @@ def _bound(value: dict) -> date:
 class Collection:
     """Exige integridade por janela antes de devolver a coleta completa."""
 
-    def __init__(self, buscar: Callable[[dict], dict], intervalo: float, entrada):
+    def __init__(
+        self,
+        buscar: Callable[[dict], dict],
+        intervalo: float,
+        entrada: InputListarDecisoesSTF,
+        limites: LimitesDatas,
+    ) -> None:
         self.buscar = buscar
         self.intervalo = intervalo
         self.inp = entrada
@@ -73,8 +84,9 @@ class Collection:
         if self.filters["classe"]:
             classes = self.filters["classe"]
             self.filters["classe"] = sorted(set([classes] if isinstance(classes, str) else classes))
-        tem_publicacao = any(self.filters[f"data_publicacao_{limite}"] for limite in ("inicio", "fim"))
-        self.axis = "publicacao" if tem_publicacao else "julgamento"
+        # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` por ``search_input``.
+        self.axis = "publicacao" if any(limites["publicacao"]) else "julgamento"
+        self.inicio, self.fim = limites[self.axis]
         self.selecao = entrada.paginas_normalizadas
         if self.selecao is not None:  # A maior página valida as demais, sem percorrer o ``range``.
             build_payload(pagina=maior_pagina(self.selecao), tamanho_pagina=entrada.tamanho_pagina)
@@ -88,7 +100,7 @@ class Collection:
             "payload": build_payload(entrada.pesquisa, tamanho_pagina=0, **self.filters),
             "contract": "exact-counts-disjoint-days-id-order-v2",
         }
-        self.store = Checkpoint(entrada.checkpoint_dir, entrada.resume, identidade)
+        self.store = Checkpoint(entrada.checkpoint_dir, resume=entrada.resume, identity=identidade)
         self.requested = False
 
     def payload(self, window: Window, page: int = 1, size: int = 0) -> dict:
@@ -96,7 +108,7 @@ class Collection:
         filters = dict(self.filters)
         for end, value in (("inicio", window.lower), ("fim", window.upper)):
             if value is not None:
-                filters[f"data_{self.axis}_{end}"] = date.fromisoformat(value).strftime("%d%m%Y")
+                filters[f"data_{self.axis}_{end}"] = value.strftime(self.inp.BACKEND_DATE_FORMAT)
         payload = build_payload(
             self.inp.pesquisa,
             pagina=page,
@@ -138,7 +150,7 @@ class Collection:
             self.collect(self.store.manifest.root)
             rows = list(self.store.rows(self.store.manifest.root))
             document_ids(rows, self.inp.base)
-            return pd.DataFrame(rows)
+            return tabela(rows, COLUNAS_BUSCA_VAZIA)
         finally:
             self.store.close()
 
@@ -175,22 +187,13 @@ class Collection:
         """Separa dias sem sobreposição e recusa o residual acima do teto."""
         if window.missing:
             raise ValueError("Residual STF sem data excede o limite de registros; não pode ser fatiado.")
-        lower = window.lower or self._input_date("inicio")
-        upper = window.upper or self._input_date("fim")
-        if lower is None or upper is None:
+        start = window.lower or self.inicio
+        end = window.upper or self.fim
+        if start is None or end is None:
             return self.discover(window, total)
-        start, end = date.fromisoformat(lower), date.fromisoformat(upper)
         if start >= end:
-            raise ValueError(f"Dia STF saturado ({lower}): mais de {MAX_REGISTROS} documentos.")
-        middle = start + (end - start) // 2
-        return [
-            Window(lower=start.isoformat(), upper=middle.isoformat()),
-            Window(lower=(middle + timedelta(days=1)).isoformat(), upper=end.isoformat()),
-        ]
-
-    def _input_date(self, end: str) -> str | None:
-        value = self.filters[f"data_{self.axis}_{end}"]
-        return datetime.strptime(value, "%d%m%Y").date().isoformat() if value else None
+            raise ValueError(f"Dia STF saturado ({start}): mais de {MAX_REGISTROS} documentos.")
+        return [Window(lower=lower, upper=upper) for lower, upper in partir_ao_meio(start, end)]
 
     def discover(self, window: Window, total: int) -> list[Window]:
         """Descobre limites na fonte sem omitir o residual sem data."""
@@ -212,12 +215,12 @@ class Collection:
                 lower, upper = _bound(bounds["lower"]), _bound(bounds["upper"])
                 if lower > upper:
                     raise ValueError("Limites STF invertidos.")
-                children.append(Window(lower=lower.isoformat(), upper=upper.isoformat()))
+                children.append(Window(lower=lower, upper=upper))
             # Também observa o residual vazio: mudanças posteriores não ficam ocultas.
             children.append(Window(missing=True))
-            return children
         except (KeyError, TypeError) as exc:
             raise ValueError("Resposta STF sem agregação de limites/missing válida.") from exc
+        return children
 
     def collect_pages(self, window: Window, total: int) -> None:
         """Persiste páginas e confirma a janela após reconciliar contagens."""

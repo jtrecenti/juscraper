@@ -2,8 +2,9 @@
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 from requests.cookies import remove_cookie_by_name
 
@@ -34,7 +35,18 @@ class TJRRScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             "TJRR",
             verbose=verbose,
@@ -43,7 +55,7 @@ class TJRRScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJRR.
 
         Raises:
@@ -51,7 +63,7 @@ class TJRRScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRR.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJRR.
 
         Raises:
@@ -62,11 +74,11 @@ class TJRRScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: list | None = None,
         orgao_julgador: list | None = None,
         especie: list | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJRR.
 
@@ -101,11 +113,6 @@ class TJRRScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                   Backend: ``menuinicial:datainicial_input``
                   / ``menuinicial:datafinal_input``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -145,20 +152,20 @@ class TJRRScraper(HTTPScraper):
             **kwargs,
         ))
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         relator: list | None = None,
         orgao_julgador: list | None = None,
         especie: list | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas HTML brutas do TJRR.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -170,7 +177,7 @@ class TJRRScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             relator=relator,

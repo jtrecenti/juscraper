@@ -83,7 +83,7 @@ def serializar(notebook: dict[str, Any]) -> str:
     return json.dumps(notebook, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def processar(caminho: Path, check: bool) -> bool:
+def processar(caminho: Path, *, check: bool) -> bool:
     """Limpa um notebook; devolve ``True`` se ele tinha ruído."""
     notebook = json.loads(caminho.read_text(encoding="utf-8"))
     limpo = limpar_notebook(notebook)
@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     caminhos = args.notebooks or sorted(NOTEBOOKS.glob("*.ipynb"))
-    com_ruido = [caminho for caminho in caminhos if processar(caminho, args.check)]
+    com_ruido = [caminho for caminho in caminhos if processar(caminho, check=args.check)]
     verbo = "tem ruído de execução" if args.check else "limpo"
     for caminho in com_ruido:
         print(f"{caminho}: {verbo}", file=sys.stderr)

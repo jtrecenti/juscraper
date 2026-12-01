@@ -32,14 +32,19 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
-from juscraper.courts._esaj.acordao import paginas_movimentacoes
+
+# Mesmos headers que o raspador do TJSP manda. O TJSP usa o UA de Chrome
+# (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que não são de
+# navegador, e os matchers de payload dos contratos dependem disso.
+from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
+from juscraper.courts._esaj.processo import paginas_movimentacoes
 from juscraper.courts.tjsp.cpopg_parse import _split_party_cell
 from tests.tjsp.test_arvore_contract import NO_ESPERADO
 
 from ._util import (
-    TJSP_CHROME_HEADERS,
     build_session,
     capture_acordao_samples,
+    capture_cjpg_sem_campo,
     capture_cjsg_samples,
     dump,
     fetch_cjpg_page1,
@@ -203,17 +208,17 @@ def capture_cjpg() -> None:
         r2 = _fetch_cjpg_page_n(session, 2)
         dump(dest / "results_normal_page_02.html", r2.content)
         logger.info("[tjsp] cjpg typical ('dano moral') → 2 pages saved")
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg typical FAILED: %s", exc)
 
     try:
         capture_cjpg_single_page()
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg single_page FAILED: %s", exc)
 
     try:
         capture_cjpg_sentenca_sem_bens()
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg sentenca_nao_foram_encontrados FAILED: %s", exc)
 
     try:
@@ -221,8 +226,13 @@ def capture_cjpg() -> None:
         r_none = fetch_cjpg_page1(session, ESAJ_BASE, "juscraper_probe_zero_hits_xyzqwe")
         dump(dest / "no_results.html", r_none.content)
         logger.info("[tjsp] cjpg no_results → saved")
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         logger.warning("[tjsp] cjpg no_results FAILED: %s", exc)
+
+    try:
+        capture_cjpg_sem_campo("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE)
+    except Exception as exc:
+        logger.warning("[tjsp] cjpg sem_campo FAILED: %s", exc)
 
 
 # ---------- cpopg html ---------------------------------------------------
@@ -283,6 +293,36 @@ def capture_cpopg_html(cnj: str) -> None:
     r_show.raise_for_status()
     dump(dest / "show_real.html", r_show.content)
     logger.info("[tjsp] cpopg html show for codigo=%s → saved", cd)
+
+
+def capture_cpopg_busca_com_erro() -> None:
+    """``search.do`` do cpopg que responde HTTP 200 com a página de erro do eSAJ (``#mensagemRetorno``).
+
+    A página de erro que passa ao refazer a busca ("Não foi possível executar
+    esta operação") não se provoca. A de tipo de pesquisa inválido tem a mesma
+    marcação (o formulário com ``#mensagemRetorno``, sem listagem nem
+    processo) e sai sempre que ``dadosConsulta.tipoNuProcesso`` não é um tipo
+    do eSAJ (30/11/2026: "O tipo de pesquisa informado é inválido.").
+    """
+    dest = samples_dir_for("tjsp", "cpopg")
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    session.get(f"{ESAJ_BASE}cpopg/open.do", timeout=60)
+    num, dv_ano = DEFAULT_CNJ.split("-")
+    params = {
+        "conversationId": "",
+        "cbPesquisa": "NUMPROC",
+        "numeroDigitoAnoUnificado": f"{num}-{dv_ano[:7]}",
+        "foroNumeroUnificado": DEFAULT_CNJ[-4:],
+        "dadosConsulta.valorConsultaNuUnificado": DEFAULT_CNJ,
+        "dadosConsulta.valorConsulta": "",
+        "dadosConsulta.tipoNuProcesso": "INVALIDO",
+    }
+    resposta = session.get(f"{ESAJ_BASE}cpopg/search.do", params=params, timeout=60)
+    resposta.raise_for_status()
+    if "mensagemRetorno" not in resposta.text:
+        raise RuntimeError("cpopg search.do com tipo inválido não trouxe #mensagemRetorno")
+    dump(dest / "search_mensagem_de_erro.html", resposta.content)
+    logger.info("[tjsp] cpopg html search com erro → saved")
 
 
 # Processo com "Outros assuntos" no bloco maisDetalhes, que vira a coluna
@@ -402,7 +442,7 @@ def capture_cposg_html(cnj: str) -> None:
     if cd_movimentacoes:
         paginas = paginas_movimentacoes(
             lambda url, **kw: session.get(url, timeout=60, **kw),
-            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cnj, cd_movimentacoes.group(1),
+            f"{ESAJ_BASE}cposg/carregarMovimentacoesAjax.do", cd_movimentacoes.group(1), "TJSP",
         )
         for numero, pagina in enumerate(paginas, start=1):
             dump(dest / f"movimentacoes_pagina_{numero}.html", pagina.encode("utf-8"))
@@ -421,14 +461,15 @@ def capture_cposg_html(cnj: str) -> None:
 
 # ---------- acordao (movimentacao) --------------------------------------
 
-# Apelação julgada em 21/09/2026 com dois embargos (incidentes 50000 e 50001,
-# cada um com cdProcesso próprio no modal). O cjsg dá 28/10/2026 para o
-# acórdão dos embargos 50000, registrado em 30/10; 22/09/2026 passa pelas
-# certidões antes de chegar a ele.
+# modal_incidentes: apelação com dois embargos, o 50000 já unificado ao principal.
+# embargos_no_incidente: acórdão dos embargos ainda no incidente; trocar de
+# processo quando o eSAJ o unificar. Detalhes na docstring de
+# tests/tjsp/test_acordao_contract.py.
 ACORDAO_CASOS = [
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "21/09/2026"),
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "22/09/2026"),
     ("modal_incidentes", "1502870-48.2020.8.26.0161", "28/10/2026"),
+    ("embargos_no_incidente", "1041967-28.2025.8.26.0100", "25/11/2026"),
 ]
 
 
@@ -626,7 +667,8 @@ def main() -> None:
         nargs="*",
         default=[],
         choices=[
-            "cjsg", "cjpg", "cpopg_html", "cpopg_outros_assuntos", "cposg_html", "acordao", "documentos", "arvores",
+            "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos", "cposg_html",
+            "acordao", "documentos", "arvores",
         ],
         help="Flows to skip",
     )
@@ -636,6 +678,7 @@ def main() -> None:
         ("cjsg", lambda: capture_cjsg()),
         ("cjpg", lambda: capture_cjpg()),
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
+        ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
@@ -648,7 +691,7 @@ def main() -> None:
             continue
         try:
             fn()
-        except Exception as exc:  # pylint: disable=broad-except
+        except Exception as exc:
             logger.warning("[tjsp] %s FAILED: %s", name, exc)
 
     root: Path = samples_dir_for("tjsp", "cjsg").parent

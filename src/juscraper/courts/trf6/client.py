@@ -10,16 +10,16 @@ the session's ``PHPSESSID``.
 from __future__ import annotations
 
 import logging
-import numbers
 from typing import Any, NamedTuple
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.base import BaseScraper, recusar_argumentos_desconhecidos
+from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
@@ -31,8 +31,9 @@ from ...core.failures import (
 )
 from ...core.http import timeout_em_tupla, timeout_valido
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination import exigir_pagina
 from ...utils.params import raise_on_extra_kwargs
-from .download import HEADERS, fetch_detail
+from .download import DETALHE, HEADERS, fetch_detail
 from .parse import COLUNAS_DETALHE, parse_detail
 from .schemas import InputCpopgTRF6
 
@@ -48,25 +49,22 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     return pd.DataFrame([{**dict.fromkeys(COLUNAS_DETALHE), **row} for row in rows])
 
 
+def _detalhe_conferido(html: str) -> dict[str, Any]:
+    """:func:`parse_detail` do HTML conferido como :data:`~juscraper.courts.trf6.download.DETALHE`.
+
+    O formulário, o captcha recusado e o desafio do F5 no lugar do detalhe,
+    que o download não devolve, levantam
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError` em vez de virar
+    processo sem dados.
+    """
+    return parse_detail(exigir_pagina(html, DETALHE))
+
+
 class _Consulta(NamedTuple):
     """Resultado da consulta de um CNJ."""
 
     html: str | None
     motivo: str | None
-
-
-def _exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
-    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
-
-    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
-    """
-    if aceita_none and valor is None:
-        return
-    esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
-    if isinstance(valor, bool) or not isinstance(valor, numbers.Integral):
-        raise TypeError(esperado)
-    if valor < 1:
-        raise ValueError(esperado)
 
 
 class TRF6Scraper(BaseScraper):
@@ -79,8 +77,8 @@ class TRF6Scraper(BaseScraper):
         verbose: int = 0,
         download_path: str | None = None,
         sleep_time: float = 1.0,
-        max_captcha_attempts: int = 3,
-        max_captcha_esgotado_seguidos: int | None = 3,
+        max_captcha_attempts: int | np.integer = 3,
+        max_captcha_esgotado_seguidos: int | np.integer | None = 3,
         timeout: float | tuple[float, float] | list[float] = 30.0,
         **kwargs: Any,
     ) -> None:
@@ -110,8 +108,8 @@ class TRF6Scraper(BaseScraper):
                 número positivo e finito nem um par deles; ``None`` não vale,
                 porque deixaria a consulta sem prazo.
         """
-        _exigir_inteiro_positivo("max_captcha_attempts", max_captcha_attempts)
-        _exigir_inteiro_positivo("max_captcha_esgotado_seguidos", max_captcha_esgotado_seguidos, aceita_none=True)
+        exigir_inteiro_positivo("max_captcha_attempts", max_captcha_attempts)
+        exigir_inteiro_positivo("max_captcha_esgotado_seguidos", max_captcha_esgotado_seguidos, aceita_none=True)
         if "politica" in kwargs:
             raise TypeError(
                 "TRF6Scraper não tem perfis HTTP e não aceita politica=; "
@@ -232,9 +230,10 @@ class TRF6Scraper(BaseScraper):
 
         A entrada ``None`` vira linha com ``id_cnj`` e ``None`` nas demais
         colunas, para separar "consultado, mas ausente" de "nunca consultado".
-        Um HTML que o parser recusa vira linha só com ``id_cnj`` preenchido,
-        com ``UserWarning``, e o lote continua. As colunas do detalhe existem
-        mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
+        Um HTML que o parser recusa, ou que não é o detalhe do processo (o
+        formulário, o captcha recusado, o desafio do F5), vira linha só com
+        ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua. As
+        colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
         ``None`` vindo de :meth:`cpopg_download` pode ser processo ausente ou
         consulta que falhou, e só :meth:`cpopg` sabe qual.
 
@@ -256,7 +255,9 @@ class TRF6Scraper(BaseScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        rows = linhas_de_processos(id_cnj_list, htmls, [None] * len(htmls), parse=parse_detail, logger=logger)
+        rows = linhas_de_processos(
+            id_cnj_list, htmls, [None] * len(htmls), parse=_detalhe_conferido, logger=logger
+        )
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
         _avisar_sem_polos(rows, "cpopg_parse")
         return _detalhe_em_dataframe(rows)

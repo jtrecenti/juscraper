@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
-from ...utils.params import validate_intervalo_datas
+from ...utils.params import exigir_algum_criterio, validate_intervalo_datas
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
@@ -16,12 +16,14 @@ Origem = Literal["1", "2", "3", "4", "5"]
 class InputCJSGTJRJ(SearchBase):
     """Accepted input for TJRJ ``cjsg`` / ``cjsg_download``.
 
-    Endpoint ASPX (ejuris). ``pesquisa`` aceita os aliases deprecados
-    ``query`` / ``termo`` via :func:`juscraper.utils.params.normalize_pesquisa`,
-    que roda *antes* deste modelo. O TJRJ so expoe filtro por ano
+    Endpoint ASPX (ejuris). O TJRJ so expoe filtro por ano
     (``ano_inicio``/``ano_fim``); ``data_julgamento_*`` e
     ``data_publicacao_*`` nao sao aceitos — o backend ASPX nao expoe esses
     filtros, e este schema rejeita via ``extra="forbid"``.
+
+    ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
+    da requisicao: o formulario exige "Pesquisa Livre" ou o numero do
+    processo, que a biblioteca nao envia.
     """
 
     ano_inicio: str | int | None = None
@@ -40,7 +42,7 @@ class InputCJSGTJRJ(SearchBase):
 
     @field_validator("competencia", "origem", mode="before")
     @classmethod
-    def _coerce_int(cls, value):
+    def _coerce_int(cls, value: object) -> object:
         # O backend ASPX espera string no body, mas o usuario tipicamente
         # pensa em valores discretos pequenos (1/2/3) — aceitar ``int`` evita
         # surpresa do tipo `competencia=2 -> ValidationError`. Coerce so para
@@ -50,6 +52,20 @@ class InputCJSGTJRJ(SearchBase):
         if isinstance(value, int):
             return str(value)
         return value
+
+    @model_validator(mode="after")
+    def _exige_termo(self) -> InputCJSGTJRJ:
+        # O JS do formulario (``ValidarPreenchimento``) nao deixa submeter sem
+        # "Pesquisa Livre" nem numero; enviado mesmo assim, o servidor devolve
+        # o formulario sem registrar a busca e sem mensagem (sondagem de
+        # 30/11/2026, com e sem filtro de ano).
+        exigir_algum_criterio(
+            "TJRJ cjsg",
+            'O formulário do portal exige "Pesquisa Livre", "Num. Única" ou "Num. Antiga" (o número '
+            "não é enviado pela biblioteca); sem eles, o servidor devolve o formulário sem registrar a busca.",
+            pesquisa=self.pesquisa,
+        )
+        return self
 
     @model_validator(mode="after")
     def _anos_em_ordem(self) -> InputCJSGTJRJ:

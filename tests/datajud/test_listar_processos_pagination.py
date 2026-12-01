@@ -78,9 +78,9 @@ def test_range_com_passo_retorna_apenas_paginas_pedidas(monkeypatch):
     parsed_pages: list[int] = []
     parse_response = datajud_client.parse_datajud_api_response
 
-    def tracked_parse(response, mostrar_movs):
+    def tracked_parse(response, *, mostrar_movs):
         parsed_pages.append(response["hits"]["hits"][0]["_source"]["pagina_fisica"])
-        return parse_response(response, mostrar_movs)
+        return parse_response(response, mostrar_movs=mostrar_movs)
 
     monkeypatch.setattr(datajud_client, "parse_datajud_api_response", tracked_parse)
 
@@ -152,7 +152,7 @@ def test_pagina_que_repete_a_anterior_levanta_com_as_anteriores(monkeypatch):
     processos_sample = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
     calls = _install_pages(monkeypatch, [sample, sample])
 
-    with pytest.raises(ColetaParcialError, match=r"página 2.*repete os itens da página 1") as exc_info:
+    with pytest.raises(ColetaParcialError, match=r"página 2 da busca devolveu o mesmo cursor") as exc_info:
         jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", paginas=[1, 2], tamanho_pagina=10)
 
     assert isinstance(exc_info.value.__cause__, PaginaInesperadaError)

@@ -11,8 +11,8 @@ O gate procura em ``src/juscraper/courts/`` e ``aggregators/`` as frases de busc
 literais de string ou bytes fora de ``AvisoVazio(...)``, e o acesso a ``.marcadores``,
 que levaria a frase para um check feito à mão. Não contam docstrings (também
 as de atributo, a string solta depois da atribuição), nem as mensagens de
-``raise``, ``avisar``, ``PaginaEsperada`` e dos métodos de ``logger``,
-``logging`` e ``warnings``.
+``raise``, ``avisar``, ``PaginaEsperada``, ``exigir_algum_criterio`` (que
+levanta com ela) e dos métodos de ``logger``, ``logging`` e ``warnings``.
 """
 
 import ast
@@ -32,7 +32,7 @@ _FRASE_DE_BUSCA_VAZIA = re.compile(
     r"|sem\s+resultados?\s+para",
     re.IGNORECASE,
 )
-# Mensagens: ``avisar(...)`` e os métodos de ``logger``, ``logging`` e ``warnings``.
+# Mensagens: ``avisar(...)``, ``exigir_algum_criterio(...)`` e os métodos de ``logger``, ``logging`` e ``warnings``.
 _MODULOS_DE_MENSAGEM = frozenset({"logger", "logging", "warnings"})
 
 # Caminho relativo a ``src/juscraper`` -> motivo. Cada entrada precisa
@@ -52,7 +52,7 @@ EXCECOES = {
 def _e_aviso_vazio_ou_mensagem(no: ast.Call) -> bool:
     funcao = no.func
     if isinstance(funcao, ast.Name):
-        return funcao.id in {"AvisoVazio", "PaginaEsperada", "avisar"}
+        return funcao.id in {"AvisoVazio", "PaginaEsperada", "avisar", "exigir_algum_criterio"}
     return (
         isinstance(funcao, ast.Attribute)
         and isinstance(funcao.value, ast.Name)
@@ -139,6 +139,7 @@ def test_excecoes_ainda_tem_achado():
         ('def f():\n    """Nenhum documento encontrado."""\n', []),
         ('raise ValueError(f"nenhum documento encontrado em {url}")\n', []),
         ('avisar("O portal respondeu Nenhum documento encontrado")\n', []),
+        ('exigir_algum_criterio("T", "Sem critério, o portal responde Nenhum documento encontrado.", x=1)\n', []),
         ('logger.info("Nenhum resultado encontrado para a busca.")\n', []),
     ],
 )

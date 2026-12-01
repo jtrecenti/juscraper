@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, WafChallengeError
@@ -217,7 +218,14 @@ def test_data_de_julgamento_aceita_date_e_formatos_canonicos(tjac, data):
 @pytest.mark.parametrize(
     ("rota", "corpo", "mensagem"),
     [
-        ("cposg5/search.do", "<html><body></body></html>", "não devolveu processo"),
+        ("cposg5/search.do", "<html><body></body></html>", "não é a página do processo"),
+        # A pasta digital traz o mesmo input[name=cdProcesso], sem ser a página do
+        # processo: lida, daria processo sem movimentações e sairia sem_acordao.
+        (
+            "cposg5/search.do",
+            load_sample("tjac", f"acordao/dois_acordaos/pasta_{CD_PROCESSO}_8.html"),
+            "não é a página do processo",
+        ),
         ("pastadigital/abrirDocumentoEdt.do", "<html><body>pasta</body></html>", "não traz 'parametros'"),
     ],
 )
@@ -262,6 +270,78 @@ def test_baixar_acordaos_por_processo_registra_falha_de_rede_e_segue(tjac):
         saida = tjac.baixar_acordaos_por_processo(cjsg)
 
     assert saida["motivo_falha"].tolist() == ["conexao", None]
+
+
+@responses.activate
+def test_baixar_acordaos_por_processo_registra_pagina_de_erro_e_segue(tjac):
+    """A página de erro com HTTP 200 no lugar do processo vira linha ``resposta_inesperada``, sem encerrar o lote."""
+    responses.add(
+        responses.GET, f"{BASE}cposg5/search.do",
+        body=load_sample("tjsp", "cposg/show.html"), content_type="text/html;charset=UTF-8",
+    )
+    responses.add(
+        responses.GET, f"{BASE}cposg5/search.do",
+        body=load_sample("tjac", "acordao/dois_acordaos/search.html"), content_type="text/html;charset=UTF-8",
+    )
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+    cjsg = pd.DataFrame({"processo": [CNJ, CNJ], "data_julgamento": ["13/04/2026", "13/04/2026"]})
+
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        saida = tjac.baixar_acordaos_por_processo(cjsg)
+
+    assert saida["motivo_falha"].tolist() == ["resposta_inesperada", None]
+
+
+def _sem_celula_de_data(html: str) -> str:
+    """A primeira movimentação (documento 35) sem o ``td.dataMovimentacaoProcesso``."""
+    soup = BeautifulSoup(html, "html.parser")
+    celula = soup.select_one("#tabelaTodasMovimentacoes td.dataMovimentacaoProcesso")
+    assert celula is not None
+    celula.decompose()
+    return str(soup)
+
+
+@pytest.mark.parametrize(
+    ("estragar", "mensagem"),
+    [
+        (_sem_celula_de_data, "sem célula de data"),
+        (lambda html: html.replace("29/10/2026", "29/13/2026"), "data fora de DD/MM/AAAA ('29/13/2026')"),
+        # Lida como ano 26, tiraria o acórdão da busca sem erro.
+        (lambda html: html.replace("29/10/2026", "29/10/26"), "data fora de DD/MM/AAAA ('29/10/26')"),
+    ],
+    ids=["sem_celula_de_data", "data_impossivel", "ano_com_dois_digitos"],
+)
+@responses.activate
+def test_baixar_acordaos_por_processo_registra_movimentacao_fora_do_formato_e_segue(tjac, caplog, estragar, mensagem):
+    """Linha de movimentação sem data legível vira ``resposta_inesperada`` naquela linha; o lote segue."""
+    responses.add(
+        responses.GET, f"{BASE}cposg5/search.do",
+        body=estragar(load_sample("tjac", "acordao/dois_acordaos/search.html")),
+        content_type="text/html;charset=UTF-8",
+    )
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+    cjsg = pd.DataFrame({"processo": [CNJ, CNJ], "data_julgamento": ["13/04/2026", "13/04/2026"]})
+
+    with caplog.at_level(logging.INFO, logger="juscraper._esaj.acordao"), pytest.warns(
+        UserWarning, match=f"{CNJ}: resposta_inesperada"
+    ):
+        saida = tjac.baixar_acordaos_por_processo(cjsg)
+
+    assert saida["motivo_falha"].tolist() == ["resposta_inesperada", None]
+    assert saida["caminho_acordao"].isna().tolist() == [True, False]
+    assert mensagem in caplog.text
+
+
+@responses.activate
+def test_link_de_documento_sem_cddocumento_levanta_resposta_inesperada(tjac):
+    html = load_sample("tjac", "acordao/dois_acordaos/search.html").replace('cdDocumento="35"', "")
+    responses.add(responses.GET, f"{BASE}cposg5/search.do", body=html, content_type="text/html;charset=UTF-8")
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+
+    with pytest.raises(RespostaInesperadaError, match="link de documento sem cddocumento"):
+        tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+
+    assert not chamadas_para("verificarAcessoMovimentacao.do")
 
 
 @responses.activate

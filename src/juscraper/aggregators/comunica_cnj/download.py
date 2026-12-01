@@ -49,7 +49,7 @@ def build_listar_comunicacoes_params(
         numero_processo: CNJ para o parametro ``numeroProcesso``, enviado so
             com os digitos. ``None`` omite o parametro.
         pagina: Numero da pagina (1-based).
-        itens_por_pagina: Resultados por pagina (1-100).
+        itens_por_pagina: Resultados por pagina (5-100).
         data_disponibilizacao_inicio: ISO ``YYYY-MM-DD`` para o param
             ``dataDisponibilizacaoInicio`` da API.
         data_disponibilizacao_fim: ISO ``YYYY-MM-DD`` para o param

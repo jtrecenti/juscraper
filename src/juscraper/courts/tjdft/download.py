@@ -1,8 +1,7 @@
-"""
-Functions for downloading specific to TJDFT
-"""
+"""Functions for downloading specific to TJDFT."""
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
 
 from .parse import cjsg_tabela
 
@@ -51,30 +50,51 @@ def build_cjsg_payload(
 
 
 def cjsg_download(
-    query,
-    paginas=None,
+    query: str,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
-    sinonimos=True,
-    espelho=True,
-    buscar_em="ementa",
-    quantidade_por_pagina=10,
-    base_url=BASE_URL,
-    data_julgamento_inicio=None,
-    data_julgamento_fim=None,
-    data_publicacao_inicio=None,
-    data_publicacao_fim=None,
-):
-    """
-    Downloads raw results from the TJDFT jurisprudence search.
+    sleep_time: float,
+    sinonimos: bool = True,
+    espelho: bool = True,
+    buscar_em: str = "ementa",
+    quantidade_por_pagina: int = 10,
+    base_url: str = BASE_URL,
+    data_julgamento_inicio: str | None = None,
+    data_julgamento_fim: str | None = None,
+    data_publicacao_inicio: str | None = None,
+    data_publicacao_fim: str | None = None,
+) -> list[dict]:
+    """Downloads raw results from the TJDFT jurisprudence search.
+
     Returns a list of raw results (JSON).
 
     Args:
-        paginas (list, range, or None): Pages to download (1-based).
+        query: Termo de busca livre (campo ``query`` da API).
+        paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJDFTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        sleep_time: Pausa, em segundos, antes de cada página depois da
+            primeira; o client passa ``self.sleep_time``.
+        sinonimos: Inclui sinônimos do termo na busca (campo ``sinonimos``).
+        espelho: Pesquisa no espelho do acórdão (campo ``espelho``).
+        buscar_em: ``"ementa"`` ou ``"inteiro_teor"``; o segundo liga
+            ``inteiroTeor`` (ver :func:`build_cjsg_payload`).
+        quantidade_por_pagina: Resultados por página (campo ``tamanho``),
+            até :data:`MAX_TAMANHO_PAGINA`.
+        base_url: URL do endpoint de pesquisa.
+        data_julgamento_inicio: Início do intervalo de julgamento, em
+            ``%Y-%m-%d``. Só vale com ``data_julgamento_fim``: o par vira o
+            termo acessório ``dataJulgamento``.
+        data_julgamento_fim: Fim do intervalo de julgamento, em ``%Y-%m-%d``.
+            Só vale com ``data_julgamento_inicio``.
+        data_publicacao_inicio: Início do intervalo de publicação, em
+            ``%Y-%m-%d``. Só vale com ``data_publicacao_fim``: o par vira o
+            termo acessório ``dataPublicacao``.
+        data_publicacao_fim: Fim do intervalo de publicação, em ``%Y-%m-%d``.
+            Só vale com ``data_publicacao_inicio``.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida não traz
@@ -95,7 +115,7 @@ def cjsg_download(
             {"campo": "dataPublicacao", "valor": f"entre {data_publicacao_inicio} e {data_publicacao_fim}"}
         )
 
-    def _fetch_page(pagina):
+    def _fetch_page(pagina: int) -> dict:
         payload = build_cjsg_payload(
             query,
             pagina - 1,
@@ -106,25 +126,24 @@ def cjsg_download(
             termos_acessorios=termos_acessorios,
         )
         resp = request_fn("POST", base_url, json=payload, headers=headers, perfil="cjsg")
-        return resp.json()
+        return exigir_json(resp, dict)
 
-    def _n_pags(data: dict) -> int:
-        return _RESPOSTA.n_pags(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
+    def _contagem(data: dict) -> Contagem:
+        return _RESPOSTA.contagem(data, resultados_por_pagina=quantidade_por_pagina, tribunal="TJDFT")
 
     pages = baixar_paginas_pedidas(
         paginas,
         _fetch_page,
-        _n_pags,
+        _contagem,
         tribunal="TJDFT",
         ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        sleep_time=sleep_time,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="registros",
-        contar_resultados=_RESPOSTA.n_resultados,
     )
     return _registros(pages)
 
 
-def _registros(pages: list[dict]) -> list:
+def _registros(pages: list[dict]) -> list[dict]:
     """Os registros das respostas da API, na ordem das páginas."""
     return [registro for data in pages for registro in data.get("registros", [])]

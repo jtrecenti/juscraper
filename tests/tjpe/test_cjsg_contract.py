@@ -32,8 +32,9 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpe.download import BASE_URL
+from juscraper.courts.tjpe.parse import cjsg_parse
 from tests._helpers import load_sample, urlencoded_body_subset_matcher, urls_enviadas
 from tests.tjpe.test_cjsg_pagination_unit import resultado_sem_cabecalho_com_aviso_na_ementa
 
@@ -220,6 +221,29 @@ def test_cjsg_no_results(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
+
+
+@responses.activate(registry=OrderedRegistry)
+@pytest.mark.parametrize(
+    ("tipo_decisao", "com_resultados"),
+    [
+        ("acordaos", ["cjsg/simples_resultado.html"]),
+        ("monocraticas", ["cjsg/monocraticas_resultado.html"]),
+        ("todos", ["cjsg/simples_resultado.html", "cjsg/monocraticas_resultado.html"]),
+    ],
+)
+def test_cjsg_busca_vazia_traz_as_colunas_do_tipo_pedido(mocker, tipo_decisao, com_resultados):
+    """A página vazia não diz o tipo pedido: as colunas vêm do ``tipo_decisao`` da chamada."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/no_results.html")
+
+    with pytest.warns(UserWarning, match="Nenhum documento encontrado"):
+        df = jus.scraper("tjpe").cjsg("juscraperprobeztzeroxyz", paginas=1, tipo_decisao=tipo_decisao)
+
+    cheia = cjsg_parse([load_sample("tjpe", caminho) for caminho in com_resultados])
+    assert df.empty
+    assert list(df.columns) == list(cheia.columns)
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -423,3 +447,34 @@ def test_cjsg_todos_com_linha_de_acordaos_fora_do_formato_levanta_erro(mocker):
 
     with pytest.raises(PaginaInesperadaError, match="não traz o link de documentos de 'Acórdãos'"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_recusa_do_formulario_traz_a_mensagem_do_portal(mocker):
+    """Relator fora do dropdown: o POST devolve o formulário com a mensagem de validação do JSF (01/12/2026)."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/relator_invalido.html")
+
+    with pytest.raises(BuscaRecusadaError) as erro:
+        jus.scraper("tjpe").cjsg("", relator="Relator Inexistente", paginas=1)
+
+    assert erro.value.mensagem_do_portal == (
+        "formPesquisaJurisprudencia:selectRelator: Erro de validação: informação inválida."
+    )
+    assert erro.value.mensagem_do_portal in str(erro.value)
+    assert len(responses.calls) == 2
+
+
+def test_cjsg_parse_da_recusa_do_formulario_levanta_como_o_download():
+    """O ``cjsg_parse`` sobre o formulário com a mensagem de validação levanta, e não lê o formulário como linha."""
+    with pytest.raises(BuscaRecusadaError, match="Erro de validação: informação inválida"):
+        cjsg_parse([load_sample("tjpe", "cjsg/relator_invalido.html")])
+
+
+def test_cjsg_parse_mensagem_do_jsf_na_pagina_de_resultados_nao_e_recusa():
+    """Uma mensagem do JSF ao lado das decisões não é recusa: o download só a lê fora da página de resultados."""
+    base = load_sample("tjpe", "cjsg/simples_resultado.html")
+    pagina = base.replace("</body>", '<span class="rich-messages-label">Aviso do portal.</span></body>', 1)
+
+    assert len(cjsg_parse([pagina])) == len(cjsg_parse([base])) > 0

@@ -143,6 +143,7 @@ def test_checkpoint_from_score_order_contract_is_rejected_before_http(stf, tmp_p
         stf.listar_decisoes(checkpoint_dir=tmp_path, resume=True)
     assert not source.payloads
 
+
 @responses.activate
 def test_identity_preserves_query_and_normalizes_filters(stf, tmp_path):
     source = Source(make_rows(2)).install()
@@ -395,7 +396,7 @@ def test_checkpoint_schema_is_forbid_and_accepts_path(tmp_path):
     inp = InputListarDecisoesSTF(pesquisa="*", checkpoint_dir=tmp_path, resume=True)
     assert inp.checkpoint_dir == tmp_path
     with pytest.raises(ValidationError):
-        InputListarDecisoesSTF(pesquisa="*", checkpoint=tmp_path)
+        InputListarDecisoesSTF.model_validate({"pesquisa": "*", "checkpoint": tmp_path})
 
 
 def test_bounds_payload_applies_post_filter_and_exact_format():

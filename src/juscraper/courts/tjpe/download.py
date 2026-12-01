@@ -1,5 +1,4 @@
-"""
-Downloads raw results from the TJPE jurisprudence search.
+"""Downloads raw results from the TJPE jurisprudence search.
 
 The TJPE website is a stateful JSF/RichFaces application.  The search flow is:
 
@@ -17,19 +16,19 @@ import time
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
-    resolve_total_pages,
 )
 
-from .parse import cjsg_parse
+from .parse import cjsg_parse, mensagens_de_validacao
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,9 @@ RESULTS_PER_PAGE = 5
 
 # Hint do calendario RichFaces (mes/ano corrente exibido pelo widget). O
 # backend nao filtra por esses campos — sao echo do estado UI. Congelados
-# para permitir matching byte-a-byte nos contratos offline.
+# para permitir matching byte-a-byte nos contratos offline. O navegador manda
+# o mes da data escolhida; com "04/2026" no lugar, a busca com data traz os
+# mesmos documentos (01/12/2026).
 _CURRENT_DATE_HINT = "04/2026"
 
 # Submit button ID padrao quando o regex de extracao nao casa em `search_html`.
@@ -159,9 +160,15 @@ _ESCOLHA = PaginaEsperada(
 _PAGINA = _ESCOLHA._replace(etapa="paginação")
 
 
-def _n_documentos(html: str) -> int:
-    """Documentos da lista (um ``input.resultadoIndexHid`` por documento)."""
-    return len(_INDICE_DO_DOCUMENTO.findall(html))
+def _documentos(html: str) -> tuple[int, list[str]]:
+    """Documentos da lista e o índice de cada um na busca, a chave contra a página repetida.
+
+    Um ``input.resultadoIndexHid`` por documento.
+    Toda página que chega ao laço já passou por :func:`exigir_pagina` (a 1 no
+    passo 2 ou 3, as demais em :func:`step4_paginate`): é sempre a lista.
+    """
+    indices = _INDICE_DO_DOCUMENTO.findall(html)
+    return len(indices), indices
 
 
 def _link_corresponde_tipo(link: Tag, tipo: str) -> bool:
@@ -341,7 +348,14 @@ def step2_post_search(
     )
     resp = request_fn("POST", CONSULTA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    html = exigir_pagina(resp.text, _BUSCA, url=CONSULTA_URL)
+    try:
+        html = exigir_pagina(resp.text, _BUSCA, url=CONSULTA_URL)
+    except PaginaInesperadaError:
+        # Fora das páginas da busca, o formulário com a mensagem de validação
+        # do JSF é a recusa, e a mensagem do portal vai no erro.
+        if mensagem := mensagens_de_validacao(resp.text):
+            raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg", url=CONSULTA_URL) from None
+        raise
     return html, extract_viewstate(html)
 
 
@@ -405,25 +419,40 @@ def cjsg_download(
     tipo_decisao: str = "acordaos",
     sleep_time: float = 1.0,
 ) -> list[str]:
-    """
-    Download raw HTML pages from the TJPE jurisprudence search.
+    """Download raw HTML pages from the TJPE jurisprudence search.
 
     Args:
+        pesquisa: Termo de busca livre.
+        paginas: Paginas 1-based; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPEScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        data_julgamento_inicio: Data inicial de julgamento, ja no formato
+            do formulario.
+        data_julgamento_fim: Data final de julgamento, ja no formato do
+            formulario.
+        relator: Nome do relator, igual ao valor do dropdown do formulario.
+        classe: Codigo CNJ da classe.
+        assunto: Codigo CNJ do assunto.
+        meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``; ver
+            :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`.
+        tipo_decisao: ``"acordaos"``, ``"monocraticas"`` ou ``"todos"``; ver
+            :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`.
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira; o client passa ``self.sleep_time``.
 
     Returns a list of HTML strings, one per page.
 
     Raises:
+        BuscaRecusadaError: A busca devolve o formulário com a mensagem de
+            validação do portal (:func:`~.parse.mensagens_de_validacao`).
         PaginaInesperadaError: Uma etapa do fluxo devolve outra página (o
             formulário, a resposta da busca, a escolha do tipo ou uma página
             da paginação); a página de resultados vem sem a contagem
-            "Documentos encontrados: N" ou com mais documentos que ela; ou
-            uma página dentro do total vem sem documentos ou repete outra.
-            Herda de ``ValueError``, o erro levantado antes dela.
+            "Documentos encontrados: N" ou com mais documentos que ela; a
+            página 1 de uma busca de várias não traz ``RESULTS_PER_PAGE``
+            documentos; ou uma página dentro do total vem sem documentos ou
+            repete outra. Herda de ``ValueError``, o erro levantado antes dela.
         ColetaParcialError: Uma página falha depois de outra pedida já baixada.
     """
     tipo_label = {
@@ -452,7 +481,8 @@ def cjsg_download(
         avisar(
             f"TJPE cjsg: o portal respondeu 'Nenhum documento encontrado' para a busca {pesquisa!r}, "
             "e o resultado sai vazio. Se a busca deveria trazer resultados, confira no portal "
-            f"({CONSULTA_URL}): com a pesquisa fora do ar, ele responde assim a qualquer termo."
+            f"({CONSULTA_URL}): com a pesquisa fora do ar, ele responde assim mesmo a buscas com documentos, "
+            "às vezes só às que têm data de julgamento ou só às monocráticas."
         )
         return []
 
@@ -466,17 +496,16 @@ def cjsg_download(
             tipo_label = "Decisões Monocráticas"
         results_html, vs = step3_choose_tipo(request_fn, vs, response_html, tipo_label)
 
-    total_docs = extract_total_docs(results_html)
-    total_pages = resolve_total_pages(
-        total_docs,
+    contagem = contagem_pelos_resultados(
+        extract_total_docs(results_html),
         resultados_por_pagina=RESULTS_PER_PAGE,
         tribunal="TJPE cjsg",
-        n_linhas=_n_documentos(results_html),
+        n_linhas=_documentos(results_html)[0],
     )
-    if total_docs == 0:
+    if contagem.n_resultados == 0:
         logger.info("TJPE: no documents found for '%s'", pesquisa)
         return []
-    logger.info("TJPE: %d documents found (%d pages)", total_docs, total_pages)
+    logger.info("TJPE: %d documents found (%d pages)", contagem.n_resultados, contagem.n_pags)
 
     form_id, scroller_id = extract_pagination_ids(results_html)
 
@@ -485,13 +514,11 @@ def cjsg_download(
     return baixar_paginas_pedidas(
         paginas,
         functools.partial(step4_paginate, request_fn, vs, form_id, scroller_id, pesquisa),
-        lambda _primeira: total_pages,
+        contagem,
         tribunal="TJPE",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=results_html,
-        n_itens=_n_documentos,
-        chaves=_INDICE_DO_DOCUMENTO.findall,
+        itens_da_pagina=_documentos,
         itens="documentos",
-        contar_resultados=lambda _primeira: total_docs,
     )

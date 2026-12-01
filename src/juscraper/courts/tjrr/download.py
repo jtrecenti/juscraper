@@ -2,12 +2,14 @@
 import re
 import time
 import unicodedata
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
@@ -85,9 +87,9 @@ def _collect_form_defaults(soup: BeautifulSoup, form_id: str = "menuinicial") ->
     form = soup.find("form", {"id": form_id}) or soup
     for tag in form.find_all(["input", "select", "textarea"]):
         name = tag.get("name")
-        if not name or not name.startswith(form_id):
+        if not isinstance(name, str) or not name.startswith(form_id):
             continue
-        ttype = (tag.get("type") or "").lower()
+        ttype = str(tag.get("type") or "").lower()
         if ttype in ("submit", "button", "image", "reset"):
             continue
         if ttype in ("checkbox", "radio"):
@@ -124,7 +126,7 @@ def _collect_relator_map(soup: BeautifulSoup) -> dict[str, str]:
     """
     mapping: dict[str, str] = {}
     for tag in soup.find_all("input", {"name": "menuinicial:relatorList"}):
-        value = tag.get("value") or ""
+        value = str(tag.get("value") or "")
         match = _RELATOR_NOME_RE.search(value)
         if match:
             mapping[match.group(1).strip()] = value
@@ -150,7 +152,7 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
         raise RuntimeError("Could not find TJRR pesquisa input (id=consultaAtual).")
     submit_name = None
     for btn in soup.find_all("button"):
-        name = btn.get("name", "") or ""
+        name = str(btn.get("name") or "")
         if name.startswith("menuinicial:j_idt") and not name.startswith("menuinicial:btn_"):
             submit_name = name
             break
@@ -453,14 +455,9 @@ _LINHA_RE = re.compile(rf'id="formPesquisa:[\w-]+:({_ACORDAOS}|{_MONOCRATICAS}):
 _RESULTADO_RE = re.compile(r'<div id="resultados')
 
 
-def _n_resultados(html: str) -> int:
-    """Os resultados (``div#resultadosN``) de uma página, das duas tabelas."""
-    return len(_RESULTADO_RE.findall(html))
-
-
-def _linhas(html: str) -> set[tuple[str, str]]:
-    """``(tabela, índice da linha)`` de cada resultado da página."""
-    return set(_LINHA_RE.findall(html))
+def _resultados(html: str) -> tuple[int, set[tuple[str, str]]]:
+    """Os resultados (``div#resultadosN``) de uma página, das duas tabelas, e o ``(tabela, índice da linha)`` deles."""
+    return len(_RESULTADO_RE.findall(html)), set(_LINHA_RE.findall(html))
 
 
 def _download_page(
@@ -489,7 +486,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw HTML results from the TJRR jurisprudence search.
 
@@ -549,13 +546,16 @@ def cjsg_download_manager(
         return _download_page(request_fn, form, pagina, tables, sleep_time)
 
     # A pausa vai antes de cada requisição de tabela, em ``_download_page``.
+    # Sem total de resultados: o paginador de cada tabela publica só o de
+    # páginas, "(1 of N)", e a busca vazia também traz "(1 of 1)"; por isso a
+    # página única sem linhas não se distingue dela.
     return baixar_paginas_pedidas(
         paginas,
         buscar,
-        lambda _primeira: n_pags,
+        Contagem(n_pags=n_pags, n_resultados=None),
         tribunal="TJRR",
+        sleep_time=0,
         ler_parcial=cjsg_parse_manager,
         pagina_1=first_html,
-        n_itens=_n_resultados,
-        chaves=_linhas,
+        itens_da_pagina=_resultados,
     )

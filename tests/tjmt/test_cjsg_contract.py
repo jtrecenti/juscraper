@@ -13,6 +13,9 @@ from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import chamadas_para, corpo_da_pagina, load_sample, params_enviados, url_enviada
 
 HOME_URL = "https://jurisprudencia.tjmt.jus.br/"
+# Os samples da busca foram capturados com quantidade=1 (tests/fixtures/capture/tjmt.py): a página 1 de
+# uma busca de várias páginas tem de trazer o tamanho pedido, e por isso os testes pedem 1 por página.
+TAMANHO_DOS_SAMPLES = 1
 CHUNK_URL = "https://jurisprudencia.tjmt.jus.br/assets/chunk-contract.js"
 API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia/consulta"
 TEST_TOKEN = "synthetic-tjmt-token"
@@ -100,16 +103,17 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
         ],
     )
 
+
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_typical_com_paginacao(mocker):
     """Typical multi-page query fetches config.json and then API pages."""
     mocker.patch("time.sleep")
     _add_config()
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
     # Outra resposta real: a conferência recusa a página que repete os resultados de outra.
-    _add_page("dano moral", 2, "cjsg/single_page.json")
+    _add_page("dano moral", 2, "cjsg/single_page.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
-    df = jus.scraper("tjmt").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjmt").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJSG_MIN_COLUMNS
@@ -129,18 +133,45 @@ def test_cjsg_single_page(mocker):
         "mandado de seguranca",
         1,
         "cjsg/single_page.json",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
         tipo_consulta="DecisaoMonocratica",
     )
 
     df = jus.scraper("tjmt").cjsg(
         "mandado de seguranca",
         paginas=1,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
         tipo_consulta="DecisaoMonocratica",
     )
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJSG_MIN_COLUMNS
     assert len(df) > 0
+
+
+@pytest.mark.parametrize(
+    ("pesquisa", "sample"),
+    [
+        ("dano moral", "cjsg/results_normal_page_01.json"),
+        ("juscraper_probe_zero_hits_xyzqwe", "cjsg/no_results.json"),
+    ],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_parse_devolve_o_dataframe_do_cjsg(mocker, pesquisa, sample):
+    """``cjsg_parse`` sobre o bruto de ``cjsg_download`` dá o mesmo DataFrame do ``cjsg``.
+
+    Com as colunas de ``CJSG_COLUMNS`` e as datas em ``date``, também na busca vazia.
+    """
+    mocker.patch("time.sleep")
+    _add_config()
+    _add_page(pesquisa, 1, sample, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    _add_page(pesquisa, 1, sample, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    scraper = jus.scraper("tjmt")
+
+    df = scraper.cjsg_parse(scraper.cjsg_download(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES))
+
+    assert isinstance(df, pd.DataFrame)
+    pd.testing.assert_frame_equal(df, scraper.cjsg(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES))
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -249,11 +280,18 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
     """O parcial sai como o ``cjsg``: as colunas de ``CJSG_COLUMNS``, com as datas convertidas."""
     mocker.patch("time.sleep")
     _add_config()
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    responses.add(responses.GET, API_URL, status=500, match=[query_param_matcher(_params("dano moral", 2))])
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    responses.add(
+        responses.GET,
+        API_URL,
+        status=500,
+        match=[query_param_matcher(_params("dano moral", 2, tamanho_pagina=TAMANHO_DOS_SAMPLES))],
+    )
     scraper = jus.scraper("tjmt")
 
     with pytest.raises(ColetaParcialError, match=r"^TJMT: a página 2 falhou") as erro:
-        scraper.cjsg("dano moral", paginas=[1, 2])
+        scraper.cjsg("dano moral", paginas=[1, 2], tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
-    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))
+    pd.testing.assert_frame_equal(
+        erro.value.resultado, scraper.cjsg("dano moral", paginas=[1], tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    )

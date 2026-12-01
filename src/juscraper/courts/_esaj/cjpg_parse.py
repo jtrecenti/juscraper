@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pandas as pd
 from bs4 import BeautifulSoup
-from bs4.element import Tag
+from bs4.element import AttributeValueList, Tag
 from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
-from ...core.parse_utils import normalizar_texto
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
-from .parse import _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
+from .parse import _levantar_sem_contagem, _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
 
 logger = logging.getLogger("juscraper.cjpg_parse")
 
@@ -30,6 +30,13 @@ _CHAVES_CANONICAS = {
     'data_de_disponibilização': 'data_disponibilizacao',
     'magistrado': 'relator',
 }
+
+# Colunas da busca sem resultado, as mesmas que a página com resultados traz
+# no TJSP e no TJMS. Com resultados, as colunas saem dos rótulos do HTML.
+_COLUNAS = [
+    'cd_processo', 'cd_foro', 'nm_alias', 'cd_documento', 'id_processo', 'classe', 'assunto',
+    'relator', 'comarca', 'foro', 'vara', 'data_disponibilizacao', 'decisao',
+]
 
 
 def cjpg_n_results(page_source: str | bytes | Tag, *, tribunal: str = "eSAJ") -> int:
@@ -94,7 +101,7 @@ def cjpg_chaves(page_source: str | bytes | Tag) -> list[str]:
     return [str(link["name"]) for link in links if link is not None]
 
 
-def _codigos_inteiro_teor(nome: str | None) -> dict:
+def _codigos_inteiro_teor(nome: str | AttributeValueList | None) -> dict:
     """Os códigos do ``name`` do link de inteiro teor, ``cdProcesso-cdForo-nmAlias-cdDocumento``.
 
     São as colunas que :meth:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper.baixar_sentencas`
@@ -153,6 +160,13 @@ def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
             tabela_dados = tr_processo.find('table')
             if tabela_dados is not None:
                 processos.append(_extrair_dados_processo(tabela_dados))
+    if not processos:
+        if cjpg_n_itens(soup) is None:
+            # Nem resultados nem o aviso de busca vazia: a recusa ("Preencha ao
+            # menos um campo de pesquisa."), o formulário ou outra página de
+            # erro, que o download também levanta.
+            _levantar_sem_contagem(soup, tribunal="eSAJ")
+        return pd.DataFrame(columns=_COLUNAS)
     return pd.DataFrame(processos)
 
 
@@ -161,8 +175,8 @@ def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
 
     Uma página do CJPG traz até 10 decisões, e a perdida não tem linha onde
     ser marcada. Por isso a falha parcial levanta
-    :class:`~juscraper.core.exceptions.ColetaParcialError`, com as páginas
-    lidas em ``.resultado``, como no auto-chunk do eSAJ (#459).
+    :class:`~juscraper.core.exceptions.ColetaParcialError`, com o DataFrame
+    das páginas lidas em ``.resultado``, como no auto-chunk do eSAJ (#459).
     """
     arquivos = [f for f in diretorio.rglob("*.ht*") if f.is_file()]
     resultados = []
@@ -174,7 +188,7 @@ def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error('Error processing %s: %s', arquivo_falho, erro_falho)
-    resultado = pd.concat(resultados, ignore_index=True) if resultados else pd.DataFrame()
+    resultado = juntar_tabelas(resultados, pd.DataFrame(columns=_COLUNAS))
     if not falhas:
         return resultado
     arquivo, erro = falhas[0]
@@ -213,8 +227,14 @@ def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
         ValueError: Quando o HTML de um arquivo passado diretamente não pôde
             ser interpretado, ou quando todos os arquivos de um diretório
             falharam.
+        BuscaRecusadaError: Quando um arquivo passado diretamente é a recusa
+            do eSAJ ("Preencha ao menos um campo de pesquisa."), com a
+            mensagem do portal, como no download.
+        PaginaInesperadaError: Quando um arquivo passado diretamente não é
+            página de resultados nem de busca vazia (formulário, outra
+            mensagem do eSAJ).
         ColetaParcialError: Quando parte dos arquivos de um diretório falha;
-            ``.resultado`` traz as páginas lidas e ``.falhas`` uma tupla
+            ``.resultado`` traz o DataFrame das páginas lidas e ``.falhas`` uma tupla
             ``(None, None, excecao)`` por página perdida, nomeada na mensagem.
         OSError: Quando um arquivo passado diretamente não pôde ser lido.
     """

@@ -29,7 +29,6 @@ Akamai na frente do portal segura sem resposta as requisições sem TLS de
 navegador, por isso a sessão usa :data:`API_HEADERS` e o transporte de
 :mod:`._tls`.
 """
-# pylint: disable=protected-access
 from __future__ import annotations
 
 import json
@@ -42,7 +41,8 @@ import requests
 
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
-from ...utils.pagination import ConferenciaDePaginas, contagem_json, resolve_total_pages
+from ...core.parse_utils import exigir_json
+from ...utils.pagination import ConferenciaDePaginas, RespostaJson, contagem_json
 from .._trf.download import BROWSER_HEADERS, _check_bot_challenge
 
 logger = logging.getLogger("juscraper.trf3")
@@ -172,7 +172,7 @@ def _get_json(
         perfil="api",
         on_response=guarda_akamai,
     )
-    data: dict[str, Any] = resp.json()
+    data: dict[str, Any] = exigir_json(resp, dict)
     if data.get("status") != "ok":
         raise ValueError(f"{TRIBUNAL}: resposta da API com status {data.get('status')!r} em {url}: {data}")
     return data
@@ -223,18 +223,16 @@ def baixar_recurso_paginado(
     return paginas
 
 
-def _itens(envelope: dict[str, Any]) -> list[Any] | None:
-    """O ``result`` do envelope, ou ``None`` quando ele não é uma lista."""
-    itens = envelope.get("result")
-    return itens if isinstance(itens, list) else None
+# Onde o envelope traz o total (``pageInfo.count``) e os itens (``result``). O item inteiro identifica a
+# linha: os recursos não têm um id comum.
+_RESPOSTA = RespostaJson(
+    ("pageInfo", "count"), ("result",), lambda item: json.dumps(item, sort_keys=True, ensure_ascii=False)
+)
 
 
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, envelope: dict[str, Any], url: str) -> None:
     """Confere a página (1-based) do recurso: lista de itens, ao menos um dentro do total, sem repetir outra."""
-    itens = _itens(envelope)
-    # O item inteiro identifica a linha: os recursos não têm um id comum.
-    chaves = [json.dumps(item, sort_keys=True, ensure_ascii=False) for item in itens or ()]
-    conferencia.conferir(pagina, None if itens is None else len(itens), chaves=chaves, url=url)
+    conferencia.conferir_itens(pagina, _RESPOSTA.itens_da_pagina(envelope), url=url)
 
 
 def _paginacao(primeira: dict[str, Any], recurso: str, url: str) -> tuple[int, ConferenciaDePaginas]:
@@ -246,10 +244,10 @@ def _paginacao(primeira: dict[str, Any], recurso: str, url: str) -> tuple[int, C
 
     Raises:
         PaginaInesperadaError: ``count``, ``size`` ou ``last`` ausente (ou
-            ``size`` 0), ``last`` diferente do total da conta, ou primeira
-            página sem itens com ``count`` positivo.
+            ``size`` 0), ``last`` diferente do total da conta, primeira
+            página sem itens com ``count`` positivo ou, com mais de uma
+            página, sem ``size`` itens.
     """
-    n_resultados = contagem_json(primeira, "pageInfo", "count")
     tamanho = contagem_json(primeira, "pageInfo", "size")
     ultima = contagem_json(primeira, "pageInfo", "last")
     if not tamanho or ultima is None:
@@ -259,17 +257,21 @@ def _paginacao(primeira: dict[str, Any], recurso: str, url: str) -> tuple[int, C
             etapa="contagem",
             url=url,
         )
-    itens = _itens(primeira)
-    n_pags = resolve_total_pages(
-        n_resultados,
+    contagem = _RESPOSTA.contagem(
+        primeira,
         resultados_por_pagina=tamanho,
-        totais_links=() if ultima == 0 == n_resultados else (ultima,),
+        totais_links=() if ultima == 0 == _RESPOSTA.n_resultados(primeira) else (ultima,),
         tribunal=TRIBUNAL,
-        n_linhas=None if itens is None else len(itens),
     )
-    conferencia = ConferenciaDePaginas(TRIBUNAL, n_pags=n_pags, n_resultados=n_resultados, itens=recurso)
+    conferencia = ConferenciaDePaginas(
+        TRIBUNAL,
+        n_pags=contagem.n_pags,
+        n_resultados=contagem.n_resultados,
+        itens=recurso,
+        resultados_por_pagina=contagem.resultados_por_pagina,
+    )
     _conferir(conferencia, 1, primeira, url)
-    return n_pags, conferencia
+    return contagem.n_pags, conferencia
 
 
 def _escolher_processo(busca: dict[str, Any], numero_processo: str) -> dict[str, Any] | None:
@@ -286,7 +288,7 @@ def _escolher_processo(busca: dict[str, Any], numero_processo: str) -> dict[str,
         PaginaInesperadaError: Envelope sem a lista ``result``, que não pode
             ser lido como busca sem resultado.
     """
-    resultados = _itens(busca)
+    resultados = _RESPOSTA.lista(busca)
     if resultados is None:
         raise PaginaInesperadaError(
             f"{TRIBUNAL}: a busca de {numero_processo} veio sem a lista de processos: {busca!r}",

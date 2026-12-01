@@ -8,11 +8,17 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import juscraper
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager, cposg_parse_single_html
 from tests._helpers import load_sample
 
 _SAMPLES = Path(__file__).parent / 'samples' / 'cposg'
+
+
+@pytest.fixture(scope="module")
+def cposg_um_processo(tjsp: TJSPScraper) -> pd.DataFrame:
+    """``cposg`` de um processo, lido pelos testes de processo único e de estrutura."""
+    return tjsp.cposg('00221752420038260344', method='html')
 
 
 @pytest.mark.integration
@@ -20,16 +26,13 @@ class TestCPOSGIntegration:
     """Integration tests for CPOSG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
+        self.scraper = tjsp
 
-    def test_cposg_single_process(self):
+    def test_cposg_single_process(self, cposg_um_processo):
         """Test downloading a single process from CPOSG."""
-        # Use a known process ID from the notebook example
-        process_id = '00221752420038260344'
-        results = self.scraper.cposg(process_id, method='html')
+        results = cposg_um_processo
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -42,10 +45,9 @@ class TestCPOSGIntegration:
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
 
-    def test_cposg_result_structure(self):
+    def test_cposg_result_structure(self, cposg_um_processo):
         """Test that CPOSG results have expected structure."""
-        process_id = '00221752420038260344'
-        results = self.scraper.cposg(process_id, method='html')
+        results = cposg_um_processo
 
         assert isinstance(results, pd.DataFrame)
 
@@ -635,7 +637,3 @@ class TestCPOSGUnit:
             assert isinstance(row['decisoes'], list)
         finally:
             Path(temp_path).unlink()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

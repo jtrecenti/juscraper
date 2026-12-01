@@ -1,19 +1,18 @@
-"""
-Scraper do Tribunal de Justiça do Estado de Mato Grosso (TJMT).
-"""
+"""Scraper do Tribunal de Justiça do Estado de Mato Grosso (TJMT)."""
 
 from collections.abc import Mapping
 from datetime import date
 from functools import partial
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
-from .parse import cjsg_parse, cjsg_tabela
+from .parse import cjsg_tabela
 from .schemas import InputCJSGTJMT, TipoConsulta
 
 
@@ -27,7 +26,16 @@ class TJMTScraper(HTTPScraper):
         "busca": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJMT", sleep_time=sleep_time, politica=politica)
         self._api_config: dict[str, str] | None = None
 
@@ -42,7 +50,7 @@ class TJMTScraper(HTTPScraper):
             self._api_config = _get_api_config(partial(self._request_with_retry, headers=sem_token))
         return self._api_config
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJMT.
 
         Raises:
@@ -50,7 +58,7 @@ class TJMTScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1 grau nao implementada para TJMT.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJMT.
 
         Raises:
@@ -58,40 +66,39 @@ class TJMTScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau nao implementada para TJMT.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
         tipo_processo: str | None = None,
+        *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
-        **kwargs,
+        auto_chunk: bool = True,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa. Levanta nos mesmos casos de :meth:`cjsg`. Cada página
         baixada é uma resposta da API, sem parsear.
 
         Returns:
             Resposta JSON de cada página, na ordem pedida.
         """
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "quantidade_por_pagina", "tamanho_pagina", tamanho_pagina, sentinel=10
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJMT,
             "TJMTScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
             tipo_consulta=tipo_consulta,
@@ -101,6 +108,7 @@ class TJMTScraper(HTTPScraper):
             classe=classe,
             thesaurus=thesaurus,
             tamanho_pagina=tamanho_pagina,
+            auto_chunk=auto_chunk,
         )
         return cjsg_download(
             pesquisa=inp.pesquisa,
@@ -118,10 +126,11 @@ class TJMTScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             session=self.session,
             api_config_provider=self._get_cached_api_config,
+            auto_chunk=inp.auto_chunk,
         )
 
-    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> list[dict]:
-        """Converte as respostas de :meth:`cjsg_download` em registros planos.
+    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+        """Converte as respostas de :meth:`cjsg_download` no DataFrame de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Respostas JSON brutas, uma por
@@ -131,30 +140,32 @@ class TJMTScraper(HTTPScraper):
                 tipo de cada documento.
 
         Returns:
-            Um dicionário por documento, com as colunas descritas
-                em :meth:`cjsg`.
+            O mesmo DataFrame de :meth:`cjsg`, uma linha por documento, com
+                as colunas de ``CJSG_COLUMNS`` e as datas descritas lá. Sem
+                resultados, sai vazio com as mesmas colunas.
         """
-        return cjsg_parse(resultados_brutos, tipo_consulta=tipo_consulta)
+        return cjsg_tabela(resultados_brutos, tipo_consulta=tipo_consulta)
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
         tipo_processo: str | None = None,
+        *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         classe: str | list[str] | None = None,
-        **kwargs,
+        auto_chunk: bool = True,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
 
-        Delega para :meth:`cjsg_download` e
-        :func:`~juscraper.courts.tjmt.parse.cjsg_tabela`. Na primeira
+        Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Na primeira
         busca de cada instância, lê a configuração pública do portal (URL da
         API e token) nos scripts de ``jurisprudencia.tjmt.jus.br`` e a
         reutiliza nas buscas seguintes. Se a API recusar o token (HTTP 401 ou
@@ -162,13 +173,15 @@ class TJMTScraper(HTTPScraper):
         persistir, propaga ``requests.HTTPError`` ou ``RetryExhaustedError``.
 
         A API devolve no máximo os 10.000 primeiros resultados de uma
-        consulta; páginas além desse teto respondem HTTP 500.
+        consulta; páginas além desse teto respondem HTTP 500. Com
+        ``paginas=None``, a busca maior é dividida por data de publicação e
+        vem inteira (ver ``auto_chunk``).
 
         Args:
             pesquisa: Termo livre buscado no documento.
             paginas: Páginas 1-based; ``None``
-                baixa todas, até o teto de 10.000 resultados. Página pedida
-                além do teto levanta ``ValueError``.
+                baixa todas (ver ``auto_chunk``). Página pedida além do teto
+                de 10.000 resultados levanta ``ValueError``.
             tipo_consulta: ``"Acordao"`` (default) ou
                 ``"DecisaoMonocratica"``.
             relator: Nome do relator. A API casa só o nome
@@ -212,16 +225,24 @@ class TJMTScraper(HTTPScraper):
                 e chega à API com a vírgula trocada por U+FF0C, a forma que
                 filtrou essas classes em 16/11/2026. Lista sem nomes levanta
                 ``ValueError``. ``None`` não filtra.
-            **kwargs: Só os aliases deprecados abaixo. Qualquer outro nome,
+            auto_chunk: Default ``True``. Com ``paginas=None``, a busca
+                com mais de 10.000 resultados é dividida em janelas de data de
+                publicação que cabem no teto da API, da mais recente para a
+                mais antiga, e todas são baixadas: a ordem por relevância vale
+                dentro de cada janela, não entre elas, e a soma pode diferir
+                do total inicial, porque o portal segue indexando. A primeira
+                divisão emite ``UserWarning`` com o total e o número
+                aproximado de requisições (~1 s cada, ``tamanho_pagina``
+                resultados por página). A busca sem data é dividida de
+                01/01/1990 até hoje; a decisão monocrática sem data de
+                publicação fica de fora, e um ``UserWarning`` ao fim diz
+                quantos resultados as janelas não alcançaram. O dia que
+                sozinho passa do teto vem até o teto, com ``UserWarning``.
+                Com ``False``, ``None`` baixa até o teto e emite
+                ``UserWarning``. Sem efeito com ``paginas`` explícito.
+            **kwargs: Nenhum nome extra é aceito. Qualquer nome,
                 inclusive ``data_julgamento_inicio``/``data_julgamento_fim``,
                 que a API não filtra, levanta ``TypeError``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``quantidade_por_pagina`` -> ``tamanho_pagina``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``,
-              que o TJMT não aceita: depois do aviso, levanta ``TypeError``.
 
         Raises:
             TypeError: Kwarg desconhecido ou sem suporte na API
@@ -240,12 +261,16 @@ class TJMTScraper(HTTPScraper):
                 encontrada ou aponta para outra API.
             TJMTResponseError: A API respondeu com erro ou num formato
                 inesperado.
+            ColetaParcialError: Quando uma requisição falha depois de a busca
+                ter sido dividida por data. ``.resultado`` traz o DataFrame
+                do que foi baixado, também em ``cjsg_download``, e a mensagem
+                diz o intervalo que falta.
 
         Avisos:
             ``UserWarning``: com ``paginas=None``, quando a consulta tem mais
-            de 10.000 resultados; baixa só os que cabem no teto, e a
-            mensagem traz o total de páginas da busca e quantas a API
-            entrega. Também quando só um dos
+            de 10.000 resultados: na primeira divisão por data ou, com
+            ``auto_chunk=False``, ao parar no teto, com o total de páginas
+            da busca e quantas a API entrega. Também quando só um dos
             lados do intervalo de publicação é informado.
 
         Returns:
@@ -284,6 +309,7 @@ class TJMTScraper(HTTPScraper):
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
             classe=classe,
+            auto_chunk=auto_chunk,
             **kwargs,
         )
-        return cjsg_tabela(brutos, tipo_consulta=tipo_consulta)
+        return self.cjsg_parse(brutos, tipo_consulta=tipo_consulta)

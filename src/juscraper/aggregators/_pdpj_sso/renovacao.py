@@ -7,6 +7,7 @@ import jwt
 import requests
 
 from ...core.failures import resumir_falhas
+from ...core.parse_utils import corpo_json
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
 # URL do endpoint de token do SSO, nao uma senha.
@@ -78,11 +79,10 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
         raise SsoPdpjIndisponivelError(
             f"O SSO do PJe respondeu HTTP {resposta.status_code} ao renovar o token; tente de novo."
         )
-    try:
-        dados = resposta.json()
-    except ValueError:
+    dados = corpo_json(resposta)
+    if not isinstance(dados, dict):
         dados = {}
-    access = dados.get("access_token") if isinstance(dados, dict) else None
+    access = dados.get("access_token")
     if not isinstance(access, str) or not access:
         raise RenovacaoPdpjError(f"{_MENSAGEM_RECUSA} (resposta sem access_token)")
     # O Keycloak pode rotacionar o refresh token; sem um novo, o antigo segue valendo.
@@ -94,9 +94,9 @@ class AuthPdpj(requests.auth.AuthBase):
 
     Fica em ``session.auth``. O ``requests`` aplica o ``auth`` depois de mesclar
     os cabecalhos da sessao e da chamada, entao o valor posto aqui vence o
-    cabecalho fixo da sessao e o ``authorization`` explicito que o JusBR passa
-    ao baixar texto de documento. Isso cobre todo HTTP dos scrapers, inclusive
-    os lacos longos de download, sem checagem de validade em cada metodo.
+    cabecalho fixo da sessao e o de qualquer chamada. Isso cobre todo HTTP dos
+    scrapers, inclusive os lacos longos de download, sem checagem de validade
+    em cada metodo.
     """
 
     def __init__(

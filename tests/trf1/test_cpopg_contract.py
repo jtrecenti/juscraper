@@ -25,25 +25,19 @@ DETAIL_URL = (
 )
 
 
-def test_extract_movs_pagination_returns_none_when_no_slider() -> None:
-    """Sem slider no painel, ``extract_movs_pagination`` devolve ``None``.
+def test_paginacao_das_movimentacoes_traz_o_slider() -> None:
+    """Detail HTML with > 15 movs surfaces the slider coordinates we need.
 
-    Este detalhe tem 106 movimentações e veio sem o slider; quem confere o
-    total pela contagem do painel, e recusa o detalhe, é
-    ``paginacao_da_tabela`` (``tests/_trf/test_conferencia_granular.py``).
+    O detalhe sem slider e com 106 movimentações (``detail_normal.html``) é
+    recusado por ``paginacao_da_tabela``
+    (``tests/_trf/test_conferencia_granular.py``).
     """
-    from juscraper.courts._trf.download import extract_movs_pagination
-
-    detail = load_sample_bytes("trf1", "cpopg/detail_normal.html").decode("latin-1")
-    assert extract_movs_pagination(detail) is None
-
-
-def test_extract_movs_pagination_picks_movs_slider() -> None:
-    """Detail HTML with > 15 movs surfaces the slider coordinates we need."""
-    from juscraper.courts._trf.download import extract_movs_pagination
+    from juscraper.courts._trf.download import MOVIMENTACOES, paginacao_da_tabela
 
     detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
-    info = extract_movs_pagination(detail)
+    paginacao = paginacao_da_tabela(detail, MOVIMENTACOES, "TRF1")
+    assert paginacao is not None
+    info = paginacao.paginador
     assert info is not None
     assert info.max_pages > 1
     assert info.container_id != info.form_id
@@ -52,9 +46,9 @@ def test_extract_movs_pagination_picks_movs_slider() -> None:
     assert info.view_state
 
 
-def test_merge_movs_pages_appends_rows_into_movs_tbody() -> None:
+def test_mesclar_movimentacoes_acrescenta_no_tbody() -> None:
     """Splicing page-2 rows into page-1 tbody yields a single contiguous list."""
-    from juscraper.courts._trf.download import merge_movs_pages
+    from juscraper.courts._trf.download import MOVIMENTACOES
     from juscraper.courts._trf.parse import parse_detail
 
     # Page 1 (detail page) is latin-1; the AJAX page-2 fragment is UTF-8 — the
@@ -63,7 +57,7 @@ def test_merge_movs_pages_appends_rows_into_movs_tbody() -> None:
     detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
     page_2 = load_sample_bytes("trf1", "cpopg/movs_page_2.html").decode("utf-8")
     page1_movs = parse_detail(detail)["movimentacoes"]
-    merged_movs = parse_detail(merge_movs_pages(detail, [page_2]))["movimentacoes"]
+    merged_movs = parse_detail(MOVIMENTACOES.mesclar(detail, [page_2]))["movimentacoes"]
     assert len(page1_movs) == 15
     assert len(merged_movs) == 30
     assert merged_movs[:15] == page1_movs
@@ -72,38 +66,6 @@ def test_merge_movs_pages_appends_rows_into_movs_tbody() -> None:
     page2_text = " ".join(m["descricao"] for m in merged_movs[15:])
     assert "Ã§" not in page2_text and "Ã£" not in page2_text, (
         "mojibake nas movs paginadas — fragmento UTF-8 decodificado como latin-1"
-    )
-
-
-@responses.activate
-def test_fetch_movs_page_decodes_fragment_as_utf8() -> None:
-    """The Richfaces AJAX fragment is UTF-8; ``fetch_movs_page`` must not latin-1 it.
-
-    Regression for the double-encoding bug where accented movimentação text came
-    back mojibaked (``petição`` -> ``petiÃ§Ã£o``) because the UTF-8 partial
-    response was decoded as latin-1. Serves the *raw bytes* of the captured
-    fragment and asserts the decoded text carries clean accents.
-    """
-    from juscraper.courts._trf.download import DETAIL_PATH, extract_movs_pagination, fetch_movs_page
-
-    detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
-    info = extract_movs_pagination(detail)
-    assert info is not None
-
-    scraper = jus.scraper("trf1", sleep_time=0)
-    responses.add(
-        responses.POST,
-        scraper.BASE_URL + DETAIL_PATH,
-        body=load_sample_bytes("trf1", "cpopg/movs_page_2.html"),  # raw UTF-8 bytes
-        status=200,
-        content_type="text/xml; charset=UTF-8",
-    )
-
-    fragment = fetch_movs_page(scraper, scraper.BASE_URL, info, 2, "ca-token")
-
-    assert "ç" in fragment, "fragmento sem acento — decode suspeito"
-    assert "Ã§" not in fragment and "Ã£" not in fragment, (
-        "mojibake: fragmento UTF-8 decodificado como latin-1"
     )
 
 

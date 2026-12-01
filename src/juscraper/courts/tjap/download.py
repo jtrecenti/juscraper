@@ -2,11 +2,13 @@
 import logging
 import time
 from types import MappingProxyType
+from typing import Any, cast
 
 from tqdm import tqdm
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, paginas_unicas
+from juscraper.core.parse_utils import corpo_json
+from juscraper.utils.pagination import ConferenciaDePaginas, PaginaEsperada, Paginas, exigir_pagina, paginas_unicas
 
 from .exceptions import TJAPApiError, TJAPSecurityCheckError
 
@@ -52,6 +54,7 @@ def _build_payload(
     numero_cnj: str | None = None,
     numero_acordao: str | None = None,
     numero_ano: str | None = None,
+    *,
     palavras_exatas: bool = False,
     relator: str | None = None,
     secretaria: str | None = None,
@@ -123,11 +126,11 @@ _HEADERS = MappingProxyType({
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJAP jurisprudence search (multiple pages).
 
@@ -137,7 +140,7 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, depois de cada requisição; o client
             passa ``self.sleep_time``.
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
             None: downloads all available pages.
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJAPScraper._request_with_retry`` (via
@@ -157,21 +160,18 @@ def cjsg_download_manager(
     # só reprova a resposta que não é de resultados e a página repetida.
     conferencia = ConferenciaDePaginas("TJAP", itens="itens")
 
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         offset = (pagina_1based - 1) * RESULTS_PER_PAGE
         payload = _build_payload(pesquisa, offset=offset, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, headers=_HEADERS, perfil="cjsg")
         resp.encoding = "utf-8"
-        try:
-            data = resp.json()
-        except ValueError:  # HTML no lugar do JSON (manutenção, página de erro)
-            data = None
+        data = corpo_json(resp)
         if isinstance(data, dict):
             _raise_for_error_envelope(data)
-        exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL)
-        conferencia.conferir(pagina_1based, _n_itens(data), chaves=_ids(data), url=BASE_URL)
+        pagina = cast(dict, exigir_pagina(data, _RESULTADOS, pagina=pagina_1based, url=BASE_URL))
+        conferencia.conferir(pagina_1based, _n_itens(pagina), chaves=_ids(pagina), url=BASE_URL)
         time.sleep(sleep_time)
-        return data
+        return pagina
 
     if paginas is None:
         first = _get_page(1)

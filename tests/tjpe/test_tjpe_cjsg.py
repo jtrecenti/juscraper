@@ -1,52 +1,47 @@
 """Integration tests for the TJPE scraper."""
+from datetime import date
 
 import pandas as pd
 import pytest
 
-import juscraper as jus
+from juscraper.courts.tjpe.client import TJPEScraper
+from tests._cjsg_integracao import CJSGComum
 
 
 @pytest.mark.integration
-class TestCJSGTJPE:
+class TestCJSGTJPE(CJSGComum):
     """Tests for cjsg of TJPE."""
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
-        self.scraper = jus.scraper("tjpe")
+    raspador = TJPEScraper
+    colunas_minimas = ("processo", "relator", "ementa", "data_julgamento")
 
-    def test_busca_simples(self):
-        """Simple search returns results."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0
+    def test_monocraticas_tem_coluna_ementa(self, scraper: TJPEScraper):
+        """Monocráticas saem com a coluna ``ementa``, ausente (o bloco não tem ementa).
 
-    def test_colunas_esperadas(self):
-        """Result contains minimum expected columns."""
-        df = self.scraper.cjsg("direito", paginas=1)
-        colunas_minimas = {"processo", "relator", "ementa", "data_julgamento"}
-        assert colunas_minimas.issubset(set(df.columns))
-
-    def test_monocraticas_tem_coluna_ementa(self):
-        """Monocráticas saem com a coluna ``ementa``, ausente (o bloco não tem ementa)."""
-        df = self.scraper.cjsg("dano moral", paginas=1, tipo_decisao="monocraticas")
+        "dano moral" tem monocráticas. Se este teste cai no ``UserWarning`` de
+        "Nenhum documento encontrado" e os de acórdãos passam, a pesquisa de
+        monocráticas está fora do ar no portal (madrugada de 29/11/2026):
+        confira no portal e rode de novo.
+        """
+        df = scraper.cjsg("dano moral", paginas=1, tipo_decisao="monocraticas")
         assert len(df) > 0
         assert df["ementa"].map(pd.isna).all()
 
-    def test_paginacao(self):
-        """Pagination brings results from multiple pages."""
-        df = self.scraper.cjsg("dano moral", paginas=range(1, 3))
-        df_p1 = self.scraper.cjsg("dano moral", paginas=1)
-        assert len(df) > len(df_p1)
+    def test_data_de_julgamento_filtra(self, scraper: TJPEScraper):
+        """Cada decisão sai com a data pedida (27 acórdãos em 01/12/2026, os mesmos do navegador).
 
-    def test_download_e_parse(self):
-        """Download + parse produces same result as cjsg."""
-        raw = self.scraper.cjsg_download("direito", paginas=1)
-        df = self.scraper.cjsg_parse(raw)
-        assert isinstance(df, pd.DataFrame)
+        De madrugada (01/12/2026), a pesquisa do portal respondeu "Nenhum
+        documento encontrado" a esta busca, com a busca só por termo
+        respondendo: se o teste cai nesse ``UserWarning``, confira no portal e
+        rode de novo.
+        """
+        df = scraper.cjsg("dano", paginas=1, data_julgamento_inicio="15/01/2025", data_julgamento_fim="15/01/2025")
         assert len(df) > 0
+        assert set(df["data_julgamento"]) == {date(2025, 1, 15)}
 
-    def test_paginas_int(self):
-        """paginas=2 is equivalent to range(1, 3)."""
-        df_int = self.scraper.cjsg("direito", paginas=2)
-        df_range = self.scraper.cjsg("direito", paginas=range(1, 3))
-        assert len(df_int) == len(df_range)
+    @pytest.mark.parametrize("meio", ["FISICO", "ELETRONICO"])
+    def test_meio_tramitacao_filtra(self, scraper: TJPEScraper, meio: str):
+        """Com o meio de tramitação, cada decisão sai com o meio pedido."""
+        df = scraper.cjsg("", paginas=1, classe="202", meio_tramitacao=meio)
+        assert len(df) > 0
+        assert set(df["meio_tramitacao"]) == {meio}

@@ -1,5 +1,7 @@
 """Caracteriza a cobertura das partições antes de retomar um checkpoint."""
 
+from datetime import date
+
 import pytest
 
 from juscraper.courts.stf._checkpoint import Attempt, Checkpoint, Window
@@ -8,22 +10,22 @@ from juscraper.courts.stf._checkpoint import Attempt, Checkpoint, Window
 @pytest.fixture
 def particao():
     return Window(
-        lower="2026-01-01",
-        upper="2026-01-04",
+        lower=date(2026, 1, 1),
+        upper=date(2026, 1, 4),
         total_before=4,
         children=[
-            Window(lower="2026-01-01", upper="2026-01-02"),
-            Window(lower="2026-01-03", upper="2026-01-04"),
+            Window(lower=date(2026, 1, 1), upper=date(2026, 1, 2)),
+            Window(lower=date(2026, 1, 3), upper=date(2026, 1, 4)),
         ],
     )
 
 
 @pytest.fixture
 def checkpoint():
-    return Checkpoint(None, False, {})
+    return Checkpoint(None, resume=False, identity={})
 
 
-@pytest.mark.parametrize("limites", [(None, None), ("2026-01-01", None), (None, "2026-01-04")])
+@pytest.mark.parametrize("limites", [(None, None), (date(2026, 1, 1), None), (None, date(2026, 1, 4))])
 def test_aceita_cobertura_contigua_com_limites_parciais(checkpoint, particao, limites):
     particao.lower, particao.upper = limites
     checkpoint._validate_partition(particao)
@@ -64,14 +66,14 @@ def test_recusa_residual_no_filho_esquerdo(checkpoint, particao):
         checkpoint._validate_partition(particao)
 
 
-@pytest.mark.parametrize("inicio_direita", ["2026-01-02", "2026-01-04"])
+@pytest.mark.parametrize("inicio_direita", [date(2026, 1, 2), date(2026, 1, 4)])
 def test_recusa_sobreposicao_ou_lacuna(checkpoint, particao, inicio_direita):
     particao.children[1].lower = inicio_direita
     with pytest.raises(ValueError, match=r"^Partição com lacuna ou sobreposição\.$"):
         checkpoint._validate_partition(particao)
 
 
-@pytest.mark.parametrize("campo,valor", [("lower", "2025-12-31"), ("upper", "2026-01-05")])
+@pytest.mark.parametrize("campo,valor", [("lower", date(2025, 12, 31)), ("upper", date(2026, 1, 5))])
 def test_recusa_limite_da_janela_nao_coberto(checkpoint, particao, campo, valor):
     setattr(particao, campo, valor)
     with pytest.raises(ValueError, match=r"^Partição não cobre os limites da janela\.$"):
@@ -83,7 +85,7 @@ def test_residual_direito_hoje_nao_confere_limites_da_janela(checkpoint, partica
     # com residual, porque as demais já nascem com as duas datas e são divididas ao meio.
     # O caso fixa o comportamento atual do validador durante a refatoração, não um contrato.
     particao.children[1] = Window(missing=True)
-    particao.lower = "2025-12-31"
+    particao.lower = date(2025, 12, 31)
     checkpoint._validate_partition(particao)
 
 
@@ -95,8 +97,8 @@ def test_residual_direito_ainda_exige_limites_esquerdos(checkpoint, particao):
 
 
 def test_falha_de_contiguidade_precede_falha_de_cobertura(checkpoint, particao):
-    particao.lower = "2025-12-31"
-    particao.children[1].lower = "2026-01-04"
+    particao.lower = date(2025, 12, 31)
+    particao.children[1].lower = date(2026, 1, 4)
     with pytest.raises(ValueError, match=r"^Partição com lacuna ou sobreposição\.$"):
         checkpoint._validate_partition(particao)
 

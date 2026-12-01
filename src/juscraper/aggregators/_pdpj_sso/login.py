@@ -55,6 +55,8 @@ TIMEOUT_NAVEGACAO = 30.0
 _JANELA_FECHADA = "A janela do navegador foi fechada antes de o login terminar."
 # Prazo para o navegador recem-aberto publicar a porta de depuracao.
 ESPERA_PELA_PORTA = 30.0
+# Intervalo entre as leituras do arquivo da porta, no disco local; não é requisição ao portal.
+_INTERVALO_LEITURA_DA_PORTA = 0.2
 
 _NOMES_NAVEGADOR = (
     "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
@@ -133,7 +135,7 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
         try:
             resultado["credencial"] = _obter_credencial(timeout, navegador, sessao)
         # Tudo, inclusive ``SystemExit``: o erro e levantado de novo na thread do chamador.
-        except BaseException as exc:  # pylint: disable=broad-except  # noqa: BLE001
+        except BaseException as exc:  # noqa: BLE001
             resultado["erro"] = exc
 
     worker = threading.Thread(target=trabalhar, name="juscraper-govbr", daemon=True)
@@ -238,7 +240,7 @@ def abrir_navegador(
         linhas = arquivo_porta.read_text(encoding="utf-8").split() if arquivo_porta.exists() else []
         if linhas and linhas[0].isdigit():
             return processo, int(linhas[0])
-        time.sleep(0.2)
+        time.sleep(_INTERVALO_LEITURA_DA_PORTA)
     _encerrar(processo)
     raise RuntimeError(f"O navegador {executavel} nao abriu a porta de depuracao em {ESPERA_PELA_PORTA:.0f}s.")
 
@@ -257,13 +259,9 @@ def _encerrar(processo: subprocess.Popen[bytes]) -> None:
 def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogin) -> CredencialPdpj:
     # Import tardio: o Playwright e dependencia opcional, do extra ``govbr``.
     try:
-        from playwright.sync_api import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
-            Error as ErroPlaywright,
-        )
-        from playwright.sync_api import (  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
-            TimeoutError as TimeoutPlaywright,
-        )
-        from playwright.sync_api import sync_playwright  # pylint: disable=import-outside-toplevel  # noqa: PLC0415
+        from playwright.sync_api import Error as ErroPlaywright  # noqa: PLC0415
+        from playwright.sync_api import TimeoutError as TimeoutPlaywright  # noqa: PLC0415
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415
     except ImportError as exc:
         raise ImportError(
             "O login pelo gov.br precisa do Playwright. Instale com "
@@ -447,7 +445,7 @@ def _conferir_janela(page: Page, cancelar: threading.Event | None) -> None:
 def _aguardar(page: Page) -> None:
     try:
         page.wait_for_timeout(500)
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         if page.is_closed():
             raise RuntimeError(_JANELA_FECHADA) from exc
         raise

@@ -107,7 +107,7 @@ BUSCAS = {
 }
 MODULOS_COM_TETO = {"tjba": tjba_download, "tjpb": tjpb_download, "tjro": tjro_download}
 # TJBA e TJRO dividem por data a busca acima do teto; sem a divisão, param nele, como o TJPB.
-SEM_DIVISAO_POR_DATA = {"tjba": {"auto_chunk": False}, "tjro": {"auto_chunk": False}}
+SEM_DIVISAO_POR_DATA = {"tjba": {"auto_chunk": False}, "tjpb": {"auto_chunk": False}, "tjro": {"auto_chunk": False}}
 
 
 def _sample(tribunal: str, nome: str) -> str:
@@ -134,8 +134,6 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
     )
 
 
-
-
 def _registrar_alem_do_total(tribunal: str) -> None:
     """A busca do ``alem_do_total`` (total dentro do teto) com as decisões da página 2 em toda página pedida.
 
@@ -153,11 +151,12 @@ def _registrar_alem_do_total(tribunal: str) -> None:
 
 
 # Por portal: registro das respostas, leitura da página pedida e uma página
-# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do ``alem_do_total``).
+# além do total da busca do sample (no TJBA, no TJPB e no TJRO, a do ``alem_do_total``;
+# no TJPA, a de um dia com 175 decisões, 7 páginas, porque a página além da 400 levanta).
 PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = {
     "tjba": (partial(_registrar_alem_do_total, "tjba"), _pagina_tjba, 901),
     "tjes": (partial(_registrar_busca, "tjes"), _pagina_da_query, 10**6),
-    "tjpa": (partial(_registrar_busca, "tjpa"), _pagina_tjpa, 10**6),
+    "tjpa": (partial(_registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
     "tjpb": (partial(_registrar_alem_do_total, "tjpb"), _pagina_tjpb, 901),
     "tjpi": (partial(_registrar_busca, "tjpi"), _pagina_da_query, 10**6),
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),
@@ -254,16 +253,21 @@ def _registrar_com_falha(tribunal: str, pagina_que_falha: int) -> None:
         REGISTRO_NORMAL[tribunal]()
 
 
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize("tribunal", list(PORTAIS))
 @responses.activate
-def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribunal, mocker):
-    """Antes, a falha da página 3 descartava a página 2 já baixada; só TJMG, TJPR, TJRS e TJTO a guardavam."""
+def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribunal, metodo, mocker):
+    """Antes, a falha da página 3 descartava a página 2 já baixada; só TJMG, TJPR, TJRS e TJTO a guardavam.
+
+    O ``cjsg_download`` devolve as páginas brutas, mas o ``resultado`` do erro
+    é o mesmo DataFrame do ``cjsg``: é o tipo anotado em ``ColetaParcialError``.
+    """
     mocker.patch("time.sleep")
     _registrar_com_falha(tribunal, 3)
     scraper = jus.scraper(tribunal)
 
     with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
-        scraper.cjsg("dano moral", paginas=[2, 3, 4])
+        getattr(scraper, metodo)("dano moral", paginas=[2, 3, 4])
 
     assert erro.value.__cause__ is not None
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]

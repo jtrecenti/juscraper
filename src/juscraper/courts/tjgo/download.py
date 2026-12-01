@@ -7,15 +7,16 @@ import re
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
-    resolve_total_pages,
 )
 
-from .parse import cjsg_parse, ids_dos_arquivos, n_resultados
+from .parse import cjsg_parse, n_resultados, resultados_da_pagina
 
 SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
 RESULTS_PER_PAGE = 10
@@ -141,9 +142,22 @@ def cjsg_download(
     """Run a TJGO search and return the raw HTML of each page.
 
     Args:
+        pesquisa: Termo de busca livre (campo ``Texto`` do formulario).
+        paginas: Paginas 1-based; ``None`` busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJGOScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
+        id_instancia: Valor de ``Id_Instancia`` no formulario.
+        id_area: Valor de ``Id_Area`` no formulario.
+        id_serventia_subtipo: Valor de ``Id_ServentiaSubTipo`` no formulario.
+        data_publicacao_inicio: ``DataInicial`` do formulario, ja no formato
+            do backend; vazio nao filtra.
+        data_publicacao_fim: ``DataFinal`` do formulario, ja no formato do
+            backend; vazio nao filtra.
+        numero_processo: ``ProcessoNumero`` do formulario; vazio nao filtra.
+        qtde_itens_pagina: Resultados por pagina (``qtdeItensPagina``).
+        sleep_time: Pausa, em segundos, antes de cada pagina depois da
+            primeira.
 
     Raises:
         PaginaInesperadaError: Uma resposta não é a página da busca; a página
@@ -176,20 +190,19 @@ def cjsg_download(
         # busca bloqueada; por isso o aviso sai em toda busca vazia. Esse HTML
         # nao traz marcador proprio: a falta de resultados e o unico sinal.
         avisar(AVISO_TURNSTILE)
-        n_pags = 1
+        contagem: Contagem = Contagem(n_pags=1, n_resultados=total)
     else:
-        n_pags = resolve_total_pages(
+        contagem = contagem_pelos_resultados(
             total, resultados_por_pagina=qtde_itens_pagina, tribunal="TJGO", n_linhas=n_linhas
         )
 
     return baixar_paginas_pedidas(
         paginas,
         lambda pagina: buscar_pagina(page=pagina),
-        lambda _primeira: n_pags,
+        contagem,
         tribunal="TJGO",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
         pagina_1=first,
-        n_itens=n_resultados,
-        chaves=ids_dos_arquivos,
+        itens_da_pagina=resultados_da_pagina,
     )

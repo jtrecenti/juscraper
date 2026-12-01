@@ -13,7 +13,14 @@ import pytest
 import juscraper
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_download import _TIMEOUT, _normalize_pages, cjpg_download
-from juscraper.courts._esaj.cjpg_parse import cjpg_n_pags, cjpg_n_results, cjpg_parse_manager, cjpg_parse_single
+from juscraper.courts._esaj.cjpg_parse import (
+    cjpg_n_itens,
+    cjpg_n_pags,
+    cjpg_n_results,
+    cjpg_parse_manager,
+    cjpg_parse_single,
+)
+from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample, load_sample_bytes
 
@@ -47,6 +54,14 @@ _SEM_CONTAGEM = {
     "conteiner_vazio": '<div id="divDadosResultado"></div>',
     "resumo_sem_numero": "<table><tr><td>Resultados temporariamente indisponíveis</td></tr></table>",
 }
+# Das páginas sem contagem, as que não são página de resultados (sem ``#divDadosResultado``).
+_FORA_DE_RESULTADOS = {nome: corpo for nome, corpo in _SEM_CONTAGEM.items() if "divDadosResultado" not in corpo}
+
+
+@pytest.fixture(scope="module")
+def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``'direito'`` no cjpg, lidas pela busca simples, pela paginação e pela estrutura."""
+    return tjsp.cjpg('direito', paginas=range(1, 3))
 
 
 @pytest.mark.integration
@@ -54,14 +69,13 @@ class TestCJPGIntegration:
     """Integration tests for CJPG that hit the real website."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, tjsp: TJSPScraper):
         """Set up test fixtures."""
-        self.scraper = juscraper.scraper('tjsp')
-        yield
+        self.scraper = tjsp
 
-    def test_cjpg_basic_search(self):
+    def test_cjpg_basic_search(self, cjpg_direito):
         """Test basic CJPG search functionality."""
-        results = self.scraper.cjpg('golpe do pix', paginas=range(1, 2))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -76,9 +90,9 @@ class TestCJPGIntegration:
 
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_pagination(self):
+    def test_cjpg_pagination(self, cjpg_direito):
         """Test CJPG pagination."""
-        results = self.scraper.cjpg('direito', paginas=range(1, 3))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0
@@ -93,9 +107,9 @@ class TestCJPGIntegration:
         )
         assert isinstance(results, pd.DataFrame)
 
-    def test_cjpg_result_structure(self):
+    def test_cjpg_result_structure(self, cjpg_direito):
         """Test that CJPG results have expected structure."""
-        results = self.scraper.cjpg('direito', paginas=range(1, 2))
+        results = cjpg_direito
 
         assert isinstance(results, pd.DataFrame)
 
@@ -214,6 +228,18 @@ class TestCJPGNResults:
     def test_pagina_sem_contagem_levanta_em_vez_de_estimar(self, corpo):
         with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
             cjpg_n_results(_pagina(corpo))
+
+    @pytest.mark.parametrize("corpo", _FORA_DE_RESULTADOS.values(), ids=_FORA_DE_RESULTADOS.keys())
+    def test_cjpg_n_itens_de_pagina_que_nao_e_de_resultados_e_none(self, corpo):
+        """Sem ``#divDadosResultado`` e sem o aviso de busca vazia, a página não conta linhas.
+
+        ``None``, e não ``0``: a conferência do download distingue a página que
+        não é de resultados (formulário, erro) da página de resultados vazia.
+        """
+        assert cjpg_n_itens(_pagina(corpo)) is None
+
+    def test_cjpg_n_itens_da_busca_vazia_e_zero(self):
+        assert cjpg_n_itens(load_sample("tjsp", "cjpg/no_results.html")) == 0
 
     @pytest.mark.parametrize("sigla", ["tjsp", "tjms"])
     def test_aviso_de_busca_vazia_so_no_conteiner(self, sigla):
@@ -472,7 +498,6 @@ class TestCJPGDownload1Based:
             for record in caplog.records
         )
 
-
     def test_pagina_sem_contagem_mantem_o_tipo_do_erro(self, tmp_path):
         """O formulário (sample real sem o aviso) no lugar da 1a página sobe como ``PaginaInesperadaError``."""
         zero_notice = "Não foi encontrado nenhum resultado correspondente à busca realizada."
@@ -561,7 +586,7 @@ def test_cjpg_download_usa_diretorio_sem_alterar_download_path(tmp_path, mocker)
         return_value=str(alternativo),
     )
 
-    resultado = scraper.cjpg_download(paginas=1, diretorio=str(alternativo))
+    resultado = scraper.cjpg_download("dano", paginas=1, diretorio=str(alternativo))
 
     assert resultado == str(alternativo)
     assert scraper.download_path == str(tmp_path / "padrao")
@@ -577,7 +602,7 @@ def test_cjpg_download_sem_diretorio_usa_download_path(tmp_path, mocker):
         return_value=str(caminho),
     )
 
-    scraper.cjpg_download(paginas=1)
+    scraper.cjpg_download("dano", paginas=1)
 
     assert scraper.download_path == str(caminho)
     assert download.call_args.kwargs["download_path"] == str(caminho)
@@ -589,10 +614,6 @@ def test_cjpg_download_passa_a_sigla_do_tribunal_ao_download(tmp_path, mocker, t
         "juscraper.courts._esaj.cjpg.cjpg_download_mod", return_value=str(tmp_path),
     )
 
-    juscraper.scraper(tribunal, download_path=str(tmp_path)).cjpg_download(paginas=1)
+    juscraper.scraper(tribunal, download_path=str(tmp_path)).cjpg_download("dano", paginas=1)
 
     assert download.call_args.kwargs["tribunal"] == tribunal.upper()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

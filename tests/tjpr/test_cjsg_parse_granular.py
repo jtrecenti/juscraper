@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.courts.tjpr.download import VISUALIZAR_URL
-from juscraper.courts.tjpr.parse import cjsg_parse
+from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, cjsg_parse
 from tests._helpers import load_sample
 
 EXPECTED_COLUMNS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
@@ -23,8 +23,10 @@ TRUNCATED_WITHOUT_VALUE = "Resumo com id sem valor. Leia mais..."
 # gravadas não reproduzem: metadados em ``<div>`` ou em texto irmão do
 # ``<span>``, linha sem metadados, ementa truncada ("Leia mais...") com id,
 # sem ``<input>`` e com ``<input>`` sem valor, e linha sem a célula da ementa.
+# O ``#navigator`` marca a página de resultados, que o parser confere.
 # Não é resposta do portal; por isso fica aqui e não em ``samples/``.
 PAGINA_COM_BORDAS = """\
+<div id="navigator"></div>
 <table class="resultTable jurisprudencia">
     <tr>
         <th>Tipo</th>
@@ -108,8 +110,8 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
         "data_julgamento": date(2024, 4, 3),
         "ementa": TRUNCATED_WITH_ID,
     }
-    assert result.loc[2, ["processo", "orgao_julgador", "relator"]].tolist() == ["", "", ""]
-    assert pd.isna(result.loc[2, "data_julgamento"])
+    assert [result[coluna].loc[2] for coluna in ("processo", "orgao_julgador", "relator")] == ["", "", ""]
+    assert pd.isna(result["data_julgamento"].loc[2])
     assert result.loc[2, "ementa"] == "Ementa sem metadados."
     assert result.loc[3].to_dict() == {
         "processo": "0000003-33.2024.8.16.0003",
@@ -195,10 +197,10 @@ def test_cjsg_parse_recusa_resposta_que_nao_e_a_ementa(mocker, corpo):
         request_fn=request_fn,
     )
 
-    assert result.loc[1, "ementa"].startswith(f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: ")
-    assert "não trouxe o texto da ementa" in result.loc[1, "ementa"]
-    assert "Intranet" not in result.loc[1, "ementa"]
-    assert "ServletException" not in result.loc[1, "ementa"]
+    assert result["ementa"].loc[1].startswith(f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: ")
+    assert "não trouxe o texto da ementa" in result["ementa"].loc[1]
+    assert "Intranet" not in result["ementa"].loc[1]
+    assert "ServletException" not in result["ementa"].loc[1]
 
 
 def test_cjsg_parse_keeps_truncated_ementa_after_row_request_error(mocker):
@@ -234,24 +236,32 @@ def test_cjsg_parse_propagates_programming_errors_from_full_ementa_fetch(mocker)
 def test_decisao_sem_ementa_sai_ausente():
     """Monocrática com o ``div#ementa<id>`` vazio sai com ementa ausente, não ``""``.
 
-    Sample real da busca sem termo: 33 das 40 linhas do TJ vêm sem ementa.
+    Sample real da busca sem termo: 33 das 40 linhas do TJ vêm sem ementa, e
+    uma traz o aviso do portal de ementa ainda não liberada, que também sai
+    ausente, com ``UserWarning``.
     """
     html = load_sample("tjpr", "cjsg/results_sem_termo.html")
     tabela = BeautifulSoup(html, "html.parser").select_one("table.resultTable.jurisprudencia")
+    assert tabela is not None
     # Linhas do TJ (as da Corte IDH ficam de fora no default): células de dados e de ementa.
     celulas = [
         linha.find_all("td")[:2] for linha in tabela.find_all("tr")[1:]
         if not linha.find("input", {"name": "idsSelecionadosCidh"})
     ]
 
-    df = cjsg_parse([html])
+    with pytest.warns(UserWarning, match=r"1 de 40 decisão\(ões\) sem ementa liberada"):
+        df = cjsg_parse([html])
 
     assert len(df) == len(celulas)
     for ementa, (dados_td, ementa_td) in zip(df["ementa"], celulas, strict=True):
-        if ementa_td.get_text(strip=True):
+        texto = ementa_td.get_text(strip=True)
+        if texto == EMENTA_PENDENTE:
+            assert pd.isna(ementa)
+        elif texto:
             assert isinstance(ementa, str)
             assert ementa
         else:
             assert pd.isna(ementa)
             assert "Decisão monocrática" in dados_td.get_text()
-    assert df["ementa"].isna().sum() == 33
+    assert df["ementa"].isna().sum() == 34
+    assert not df["ementa"].str.contains("pendente de análise", na=False).any()

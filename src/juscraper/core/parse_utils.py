@@ -6,6 +6,12 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   linha só, com a mesma leitura de tags de ``html_para_texto``.
 * ``coerce_date_columns`` extrai o loop ``pd.to_datetime(..., errors="coerce").dt.date``
   repetido em ~13 tribunais.
+* ``ler_data_br`` lê ``DD/MM/AAAA`` (com hora opcional) de forma estrita, e
+  ``coerce_br_date_columns`` aplica a mesma regra às colunas do DataFrame. São
+  o único leitor de data brasileira vinda dos portais; ``strptime`` e
+  ``pd.to_datetime`` com ``"%d/%m/%Y"``, tupla de formatos com ele e
+  ``dayfirst=True`` fora deles não são aceitos em ``src/`` (ver
+  ``tests/core/test_datas_br.py``).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
@@ -14,6 +20,15 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
 * ``html_para_texto`` converte HTML de texto longo (ementa, inteiro teor) em
   texto com um parágrafo por linha, para os campos em que ``clean_html``, que
   põe tudo numa linha só, perderia a estrutura.
+* ``corpo_json`` decodifica o corpo JSON de uma resposta, com ``None`` no
+  lugar do que não é JSON, para a conferência do tipo da página
+  (``exigir_pagina``) levantar com página e URL; ``exigir_json`` decodifica
+  e levanta ``InvalidJSONResponseError`` com a URL e o começo do corpo.
+  Fora deles, ``.json()`` cru não é aceito em ``src/`` (ver
+  ``tests/core/test_leitura_json.py``).
+* ``tabela`` monta o DataFrame das linhas e, sem linha, a busca vazia com as
+  colunas dadas; ``juntar_tabelas`` junta as tabelas de várias páginas ou
+  janelas de data, deixando de fora as da busca vazia.
 
 Uso (a partir das Fases 1-4 do refactor #194)::
 
@@ -26,9 +41,17 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from typing import overload
+from datetime import date, time
+from typing import TYPE_CHECKING, TypeVar, overload
 
 import pandas as pd
+
+from juscraper.core.exceptions import InvalidJSONResponseError
+
+if TYPE_CHECKING:
+    import requests
+
+_Forma = TypeVar("_Forma")
 
 # Caracteres invisíveis que separam letras de uma mesma palavra: ``"MANDADO\u200c
 # \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
@@ -62,7 +85,7 @@ _FIM_DE_LINHA_RE = re.compile(r"\r\n?|\n")
 _SEPARADOR_DE_LINHA = "\x00"
 
 
-def clean_html(text: str | None, decode_entities: bool = True) -> str | None:
+def clean_html(text: str | None, *, decode_entities: bool = True) -> str | None:
     r"""Converte HTML de campo curto (nome, classe, relator) em texto numa linha só.
 
     Lê o HTML como :func:`html_para_texto` (a tag inline some sem deixar
@@ -157,9 +180,9 @@ def coerce_date_columns(
         df: DataFrame alvo.
         cols: Nomes de coluna candidatas a normalizar.
         date_format: Formato strptime explícito repassado a ``pd.to_datetime``
-            (keyword-only). Use para tribunais que serializam datas em formato
-            ambíguo como ``DD/MM/AAAA`` — sem isso, o pandas pode interpretar o
-            valor no formato americano. Default ``None`` preserva o
+            (keyword-only), como ``"ISO8601"`` ou ``"%Y-%m-%d"``. Para
+            ``DD/MM/AAAA`` use :func:`coerce_br_date_columns`, que aplica a
+            regra estrita de :func:`ler_data_br`. Default ``None`` preserva o
             comportamento de inferência do pandas (ISO e similares).
 
     Returns:
@@ -168,8 +191,8 @@ def coerce_date_columns(
     Examples: Exemplo
         >>> # Default: inferência do pandas (ISO e similares).
         >>> coerce_date_columns(df, ["data_julgamento"])
-        >>> # Formato ambíguo DD/MM/AAAA — usar ``date_format`` explícito.
-        >>> coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
+        >>> # Formato explícito; DD/MM/AAAA vai por ``coerce_br_date_columns``.
+        >>> coerce_date_columns(df, ["data_julgamento"], date_format="%Y-%m-%d")
     """
     if df.empty:
         return df
@@ -177,6 +200,100 @@ def coerce_date_columns(
         if col in df.columns:
             df[col] = pd.to_datetime(df[col], format=date_format, errors="coerce").dt.date
     return df
+
+
+FORMATO_DATA_BR = "%d/%m/%Y"
+"""Formato ``strftime`` de ``DD/MM/AAAA``: o que os portais exibem e o que os backends eSAJ esperam."""
+
+_DATA_BR_RE = re.compile(
+    r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})"
+    r"(?:\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?)?",
+    re.ASCII,  # ``\d`` só de 0 a 9: "２４/０９/２０２５" fica de fora
+)
+
+
+def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
+    """``date`` de ``DD/MM/AAAA`` estrito; ``None`` fora do formato ou em data impossível.
+
+    Dia e mês com dois dígitos e ano com quatro: ``"1/2/2024"`` e
+    ``"01/02/24"`` saem ``None``, assim como ``"31/02/2024"``. Espaço nas
+    pontas é ignorado. É a regra única para a data que vem de um portal; o
+    ``strptime`` aceitaria dia e mês com um dígito, e o ``split("/")``, ano
+    com dois.
+
+    Args:
+        valor: Texto da data; o que não for ``str`` sai ``None``.
+        com_hora: Aceita também ``DD/MM/AAAA HH:MM`` e ``DD/MM/AAAA HH:MM:SS``,
+            com a hora conferida e descartada.
+
+    Returns:
+        A data, ou ``None``.
+
+    Examples: Exemplo
+        >>> ler_data_br("24/09/2025")
+        datetime.date(2025, 9, 24)
+        >>> ler_data_br("24/09/2025 15:10:17", com_hora=True)
+        datetime.date(2025, 9, 24)
+        >>> ler_data_br("1/2/24") is None
+        True
+    """
+    if not isinstance(valor, str):
+        return None
+    achado = _DATA_BR_RE.fullmatch(valor.strip())
+    if achado is None or (achado["hora"] is not None and not com_hora):
+        return None
+    try:
+        if achado["hora"] is not None:
+            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
+        return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+    except ValueError:
+        return None
+
+
+_DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
+
+
+def ler_data_iso(valor: object) -> date | None:
+    """``date`` de ``AAAA-MM-DD`` estrito; ``None`` fora do formato ou em data impossível.
+
+    É a regra única para a data ISO que vem de um portal (a data do item que a
+    divisão por data confere com a janela). O ``date.fromisoformat`` aceitaria
+    também ``20240305`` e ``2024-W10-2``.
+
+    Examples: Exemplo
+        >>> ler_data_iso("2024-03-05")
+        datetime.date(2024, 3, 5)
+        >>> ler_data_iso("20240305") is None
+        True
+    """
+    achado = _DATA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None:
+        return None
+    try:
+        return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+    except ValueError:
+        return None
+
+
+def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Coage colunas ``DD/MM/AAAA`` para ``date`` com a regra estrita de :func:`ler_data_br`.
+
+    Como :func:`coerce_date_columns` com ``date_format="%d/%m/%Y"``, mas o
+    texto fora do formato estrito (``"1/2/2024"``) vira ``NaT``, e não uma
+    data. Célula vazia segue ``NaT``. Mutação in-place + retorno; colunas
+    ausentes são ignoradas.
+
+    Args:
+        df: DataFrame alvo.
+        cols: Nomes de coluna candidatas a normalizar.
+
+    Returns:
+        O próprio ``df``.
+    """
+    for col in cols:
+        if col in df.columns:
+            df[col] = df[col].map(ler_data_br)
+    return coerce_date_columns(df, cols)
 
 
 @overload
@@ -251,3 +368,75 @@ def clean_document_text(text: str | None) -> str | None:
     cleaned = normalizar_texto(text.replace("\x00", "").replace("\x1a", ""))
     cleaned = cleaned.replace("\u2028", "\n").replace("\u2029", "\n")
     return cleaned.strip() or None
+
+
+def tabela(linhas: list[dict], colunas: Iterable[str]) -> pd.DataFrame:
+    """DataFrame das linhas; sem linha, vazio com ``colunas``.
+
+    Para o parser cujas colunas saem das chaves de cada linha (as do backend ou
+    dos rótulos do portal): sem linha, não há de onde lê-las, e ``colunas`` são
+    as que a busca vazia traz.
+    """
+    return pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=list(colunas))
+
+
+def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.DataFrame:
+    """Junta as tabelas com linhas; sem nenhuma, devolve ``vazia``.
+
+    A tabela sem linhas, a da busca vazia, fica de fora: as colunas dela, todas
+    ``object`` e numa ordem fixa, mudariam o tipo e a ordem das colunas das demais.
+    """
+    cheias = [tabela for tabela in tabelas if not tabela.empty]
+    return pd.concat(cheias, ignore_index=True) if cheias else vazia
+
+
+def corpo_json(resposta: requests.Response) -> object:
+    """O corpo JSON decodificado da ``resposta``; ``None`` quando ele não é JSON.
+
+    Para ler a resposta uma vez só e passá-la a
+    :func:`~juscraper.utils.pagination.exigir_pagina`: o corpo que não é JSON
+    (página de manutenção, HTML do proxy ou do CloudFront) chega como ``None``,
+    que o reconhecedor da página recusa, e o erro sai com tribunal, página e
+    URL em vez do ``JSONDecodeError`` sem contexto.
+    """
+    try:
+        return resposta.json()
+    except ValueError:  # ``json.JSONDecodeError`` herda de ``ValueError``
+        return None
+
+
+@overload
+def exigir_json(resposta: requests.Response, *, url: str | None = None) -> object: ...
+
+
+@overload
+def exigir_json(resposta: requests.Response, forma: type[_Forma], *, url: str | None = None) -> _Forma: ...
+
+
+def exigir_json(resposta: requests.Response, forma: type = object, *, url: str | None = None) -> object:
+    """O corpo JSON decodificado da ``resposta``; o que não é JSON levanta com contexto.
+
+    Para o corpo que precisa ser JSON e não ganha nova tentativa: a resposta
+    de um perfil com ``expect_json`` (já conferida, e lida aqui pela segunda
+    vez, do corpo em memória) ou a de um endpoint em que um 200 sem JSON não
+    é transitório. No lugar do ``requests.JSONDecodeError`` sem contexto, sai
+    ``InvalidJSONResponseError`` com a URL, o status, o ``Content-Type`` e o
+    começo do corpo.
+
+    Args:
+        resposta: A resposta a ler.
+        forma: Tipo exigido do topo do JSON (``dict``, ``list``). O JSON de
+            outro tipo levanta o mesmo erro: para quem consome, os dois são "o
+            corpo não é o JSON esperado". Sem ele, qualquer JSON passa.
+        url: Endereço que vai no erro. ``None`` usa ``resposta.url``.
+
+    Raises:
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou não é ``forma``.
+    """
+    try:
+        dados = resposta.json()
+    except ValueError as exc:  # ``json.JSONDecodeError`` herda de ``ValueError``
+        raise InvalidJSONResponseError.da_resposta(resposta, url=url) from exc
+    if not isinstance(dados, forma):
+        raise InvalidJSONResponseError.da_resposta(resposta, url=url)
+    return dados

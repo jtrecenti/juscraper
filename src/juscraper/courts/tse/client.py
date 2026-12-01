@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.download import gravar_arquivo
@@ -15,6 +16,7 @@ from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.parse_utils import exigir_json
 
 from .download import (
     CATALOGO_BODY,
@@ -112,7 +114,7 @@ class TSEScraper(HTTPScraper):
 
     def _catalogo(self, catalogo: str, tribunal: str) -> object:
         url = catalogo_url(catalogo, normalizar_tribunal(tribunal))
-        return self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo").json()
+        return exigir_json(self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo"))
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista as classes processuais do formulário de jurisprudência do TSE ou dos Três.
@@ -189,7 +191,7 @@ class TSEScraper(HTTPScraper):
         """
         return parse_registros(self._catalogo("normas", tribunal), "normas", COLUNAS_NORMAS)
 
-    def baixar_inteiro_teor(self, codigo_decisao: int | str, diretorio: str | None = None) -> str:
+    def baixar_inteiro_teor(self, codigo_decisao: int | np.integer | float | str, diretorio: str | None = None) -> str:
         """Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.
 
         Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o
@@ -232,7 +234,7 @@ class TSEScraper(HTTPScraper):
         return str(gravar_arquivo(pdf_da_resposta(resposta, codigo), destino))
 
     def baixar_inteiros_teores(
-        self, codigos_decisao: Iterable[int | str], diretorio: str | None = None
+        self, codigos_decisao: Iterable[int | np.integer | float | str], diretorio: str | None = None
     ) -> pd.DataFrame:
         """Baixa o PDF do inteiro teor de várias decisões, uma linha por código.
 

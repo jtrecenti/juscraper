@@ -1,7 +1,10 @@
 """Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
 
+from typing import Any
+
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas
 
 from ...schemas import BuscarEm
 from .parse import cjsg_parse_manager
@@ -66,11 +69,11 @@ def build_cjsg_payload(
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw results from the TJRN jurisprudence search.
 
@@ -78,7 +81,7 @@ def cjsg_download_manager(
 
     Args:
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJRNScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
@@ -92,24 +95,21 @@ def cjsg_download_manager(
             ``hits.total``, ou quando uma página dentro do total vem sem a
             lista ``hits.hits``, sem decisão ou com as decisões de outra.
     """
-    def _get_page(pagina_1based):
+    def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(pesquisa, page=pagina_1based, **kwargs)
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
-        data: dict = resp.json()
-        return data
+        return exigir_json(resp, dict)
 
-    def _n_pags(first: dict) -> int:
-        return _RESPOSTA.n_pags(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
 
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJRN",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="decisões",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

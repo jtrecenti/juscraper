@@ -8,9 +8,11 @@ categorizada é seguida nas listas de cada categoria. Samples capturados ao vivo
 ``python -m tests.fixtures.capture.tjmg``.
 
 A busca comum com resultados demais também volta sem lista, com o aviso
-"muitos resultados" (11.170 no sample; 1.905 ainda são listados). Esse é um
-limite do portal à consulta, não um erro disfarçado, e o download o checa
-à parte, com ``ValueError``.
+"muitos resultados" (11.170 no sample; a busca comum só é listada até 5.000).
+Esse é um limite do portal à consulta, não um erro disfarçado: com
+``paginas=None`` o ``cjsg`` divide a busca por data
+(``test_cjsg_auto_chunk_contract.py``), e com ``paginas`` explícito ou
+``auto_chunk=False`` o download levanta ``ValueError``.
 """
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import ColetaParcialError, HTTPSemanticError
+from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, HTTPSemanticError
 from juscraper.courts.tjmg import TJMGScraper
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError, cjsg_parse
 from tests._helpers import load_sample, load_sample_bytes, query_param_subset_matcher, urls_enviadas
@@ -78,18 +80,33 @@ def test_erro_ora_levanta_logo_depois_da_pagina_1(mocker, metodo):
     assert len(_consultas_da_busca()) == 1
 
 
+_MUITOS_RESULTADOS = (
+    'TJMG: a busca tem 11170 resultados, mais do que o portal lista ("muitos resultados"). Com paginas=None e '
+    "auto_chunk=True (o padrão), o cjsg divide a busca por data de julgamento e a baixa inteira; ou restrinja a "
+    "busca por data_julgamento_inicio/data_julgamento_fim ou pelos termos."
+)
+
+
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize(
+    "selecao",
+    [{"paginas": range(1, 4)}, {"paginas": None, "auto_chunk": False}],
+    ids=["paginas-explicito", "auto_chunk-false"],
+)
 @pytest.mark.usefixtures("mock_txtcaptcha")
 @responses.activate(registry=OrderedRegistry)
-def test_muitos_resultados_levanta_value_error_logo_depois_da_pagina_1(mocker, metodo):
-    """O aviso "muitos resultados" da busca comum levanta ``ValueError`` sem pedir outras páginas."""
+def test_muitos_resultados_levanta_value_error_logo_depois_da_pagina_1(mocker, metodo, selecao):
+    """Sem a divisão por data, o aviso "muitos resultados" levanta ``ValueError`` sem pedir outras páginas.
+
+    A mensagem traz o total e sugere ``paginas=None``, que divide a busca
+    (``test_cjsg_auto_chunk_contract.py``).
+    """
     mocker.patch("time.sleep")
     _add_sessao()
     _add_busca("muitos_resultados.html")
 
-    mensagem = "TJMG returned 'muitos resultados' — refine the search (add date range or narrower terms)."
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
-        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 4), **_DATAS)
+    with pytest.raises(ValueError, match=f"^{re.escape(_MUITOS_RESULTADOS)}$"):
+        getattr(jus.scraper("tjmg"), metodo)("dano moral", **selecao, **_DATAS)
 
     assert len(_consultas_da_busca()) == 1
 
@@ -240,11 +257,45 @@ def test_cjsg_parse_da_pagina_muitos_resultados_levanta_o_mesmo_value_error():
     Antes, devolvia um DataFrame vazio, como se a busca não tivesse resultados.
     A busca sem resultados continua vazia, e a categorizada, ``TJMGBuscaSemListaError``.
     """
-    mensagem = "TJMG returned 'muitos resultados' — refine the search (add date range or narrower terms)."
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$") as exc:
+    with pytest.raises(ValueError, match=f"^{re.escape(_MUITOS_RESULTADOS)}$") as exc:
         cjsg_parse([_pagina("muitos_resultados.html")])
 
     assert not isinstance(exc.value, TJMGBuscaSemListaError)
     assert cjsg_parse([_pagina("no_results.html")]).empty
     with pytest.raises(TJMGBuscaSemListaError):
         cjsg_parse([_pagina("categorizada.html")])
+
+
+_RECUSA_DO_FORMULARIO = (
+    'Informe o(a) Critério de pesquisa "palavras". Informe o(a) Órgão Julgador. Informe o(a) Relator. '
+    "Informe o(a) Sigla Legislativa. Informe o(a) Número da Referência Legislativa. "
+    "Informe o(a) Referência Legislativa. * pelo menos um dos campos é obrigatório."
+)
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_recusa_do_formulario_levanta_com_a_mensagem_do_portal(mocker, metodo):
+    """O formulário de volta com ``p.erro`` (sem palavras, 01/12/2026) sai com o texto do portal.
+
+    A busca sem palavras é recusada antes, no schema; aqui o portal recusa
+    uma busca que passou por ele. Antes, o erro dizia que o captcha podia ter
+    expirado ou o layout mudado.
+    """
+    mocker.patch("time.sleep")
+    _add_sessao()
+    _add_busca("sem_palavras.html")
+
+    with pytest.raises(BuscaRecusadaError) as exc:
+        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 4), **_DATAS)
+
+    assert exc.value.mensagem_do_portal == _RECUSA_DO_FORMULARIO
+    assert "captcha" not in str(exc.value)
+    assert len(_consultas_da_busca()) == 1
+
+
+def test_parse_da_recusa_do_formulario_levanta():
+    """A página da recusa não vira busca vazia no parse."""
+    with pytest.raises(BuscaRecusadaError, match="pelo menos um dos campos"):
+        cjsg_parse([_pagina("sem_palavras.html")])

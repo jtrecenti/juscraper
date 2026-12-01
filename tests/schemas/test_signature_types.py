@@ -20,6 +20,7 @@ import typing
 from collections.abc import Callable, Iterable
 from datetime import date
 
+import numpy as np
 import pytest
 from pydantic.fields import FieldInfo
 
@@ -38,9 +39,11 @@ class Caso(typing.NamedTuple):
 
 
 #: Anotacao canonica de ``paginas`` nas assinaturas. ``normalize_paginas`` roda
-#: antes do pydantic e aceita qualquer ``list``; o pydantic coage os itens
-#: (``np.int64(2)``, ``"3"``). ``list[int]`` recusaria ``list[np.int64]`` no mypy.
-PAGINAS_ASSINATURA = int | list | range | None
+#: antes do pydantic, aceita inteiro do numpy e qualquer ``list``; o pydantic
+#: coage os itens (``np.int64(2)``, ``"3"``). ``list[int]`` recusaria
+#: ``list[np.int64]`` no mypy.
+PAGINAS_ASSINATURA = int | np.integer | list | range | None
+
 
 def _regra_data_canonica(caso: Caso) -> object:
     """Data canonica aceita ``date``, que o pipeline converte antes do pydantic.
@@ -61,20 +64,18 @@ def _regra_paginas(caso: Caso) -> object:
 
 def _regra_none_usa_o_padrao(caso: Caso) -> object:
     """``None`` como "usa o padrao do schema": o metodo nao repassa o ``None`` ao pydantic."""
-    info = caso.info
-    if caso.parametro.default is None and not info.is_required() and not _aceita_none(info.annotation):
-        return info.annotation | None
+    anotacao = caso.info.annotation
+    if caso.parametro.default is None and not caso.info.is_required() and not _aceita_none(anotacao):
+        assert anotacao is not None  # _aceita_none(None) é True
+        return anotacao | None
     return None
 
 
-def _regra_none_via_alias(caso: Caso) -> object:
-    """``pesquisa`` obrigatorio tem default ``None`` para o termo vir por alias deprecado.
-
-    Os aliases sao os de :data:`juscraper.utils.params.SEARCH_ALIASES`, resolvidos
-    antes do pydantic; sem termo nenhum, o pipeline levanta ``TypeError``.
-    """
-    if caso.campo == "pesquisa" and caso.info.is_required() and caso.parametro.default is None:
-        return caso.info.annotation | None
+def _regra_pesquisa_none(caso: Caso) -> object:
+    """``pesquisa`` obrigatorio pode ter default ``None``: sem termo, o pipeline levanta ``TypeError``."""
+    anotacao = caso.info.annotation
+    if caso.campo == "pesquisa" and caso.info.is_required() and caso.parametro.default is None and anotacao is not None:
+        return anotacao | None
     return None
 
 
@@ -84,34 +85,24 @@ REGRAS: dict[str, Callable[[Caso], object]] = {
     "data_canonica": _regra_data_canonica,
     "paginas": _regra_paginas,
     "none_usa_o_padrao": _regra_none_usa_o_padrao,
-    "none_via_alias": _regra_none_via_alias,
+    "pesquisa_none": _regra_pesquisa_none,
 }
 
 #: Assinatura mais larga que um ``Literal`` do schema: aceita, alem dos valores
 #: dele, o que o pipeline converte antes do pydantic. Precisa continuar restrita
 #: a ``Literal`` (mais ``None``/``bool``), nunca ``str`` ou ``int`` livres.
 AMPLIADOS: dict[tuple[str, str], str] = {
-    ("tjap", "votacao"): '"Unanime", deprecado, vira "Unânime" antes do schema',
-    ("tjdft", "buscar_em"): "bool do alias deprecado inteiro_teor (por posicao) e None (default do schema)",
-    ("tjgo", "id_instancia"): "2 e 3, deprecados, viram 151 e 15 antes do schema",
     ("tjgo", "id_serventia_subtipo"): "int, que o BeforeValidator do schema converte em str",
-    ("tjpa", "buscar_em"): 'valores do alias deprecado query_scope ("inteiroTeor") e None (default do schema)',
     ("tjrj", "competencia"): "int, que o field_validator do schema converte em str",
     ("tjrj", "origem"): "int, que o field_validator do schema converte em str",
-    ("tjsc", "buscar_em"): 'valores do alias deprecado campo ("E"/"I", por posicao) e None (default do schema)',
 }
 
 #: Anotacao propria de um campo, fora das regras: ``(sigla, campo) -> (anotacao, motivo)``.
 ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
-    ("pdpj", "paginas"): (
-        int | list[int] | range | None,
-        "PdpjScraper.pesquisa anota list[int], mais estreito que PAGINAS_ASSINATURA; "
-        "apareceu quando o endpoint entrou no mapa de schemas. Alinhar a assinatura "
-        "fica para um PR proprio, porque muda a API publica",
-    ),
     ("tse", "codigos_decisao"): (
-        Iterable[int | str],
-        "a assinatura anota os códigos válidos; o schema guarda a coleção como lista e não confere os "
+        Iterable[int | np.integer | float | str],
+        "a assinatura anota os códigos válidos (o float de valor inteiro é o código lido de CSV com "
+        "célula vazia); o schema guarda a coleção como lista e não confere os "
         "itens, porque o código inválido (célula vazia) vira linha entrada_invalida, sem erro",
     ),
     ("tjrs", "secao"): (

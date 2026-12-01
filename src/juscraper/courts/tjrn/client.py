@@ -1,30 +1,18 @@
 """Scraper for the Tribunal de Justica do Rio Grande do Norte (TJRN)."""
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias, to_br_date
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import Decisoes, Grau, InputCJSGTJRN, Jurisdicoes, Sistema
-
-
-def _to_tjrn_date(date_str):
-    """Convert BR or ISO dates to TJRN's DD-MM-YYYY format.
-
-    The UI at jurisprudencia.tjrn.jus.br sends ``dt_inicio``/``dt_fim`` as
-    ``DD-MM-YYYY`` (dashes, not slashes); slashes are silently ignored and
-    the backend returns unfiltered results.
-    """
-    if not date_str:
-        return ""
-    br = to_br_date(date_str)
-    return br.replace("/", "-") if br else ""
 
 
 class TJRNScraper(HTTPScraper):
@@ -36,7 +24,7 @@ class TJRNScraper(HTTPScraper):
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=30),
+        "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
     def __init__(
@@ -45,7 +33,18 @@ class TJRNScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             "TJRN",
             verbose=verbose,
@@ -54,7 +53,7 @@ class TJRNScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJRN.
 
         Raises:
@@ -62,7 +61,7 @@ class TJRNScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJRN.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJRN.
 
         Raises:
@@ -70,10 +69,10 @@ class TJRNScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2o grau nao implementada para TJRN.")
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_processo: str | None = None,
         id_classe: str | None = None,
         id_orgao_julgador: str | None = None,
@@ -84,7 +83,7 @@ class TJRNScraper(HTTPScraper):
         jurisdicoes: Jurisdicoes | None = None,
         grau: Grau | None = None,
         buscar_em: BuscarEm = "ementa",
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJRN.
 
@@ -93,10 +92,8 @@ class TJRNScraper(HTTPScraper):
                 ``buscar_em`` (por padrão, a ementa).
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
-            numero_processo: Número CNJ do processo. Aceita o alias
-                deprecado ``nr_processo``.
-            id_classe: ID da classe judicial. Aceita o alias deprecado
-                ``id_classe_judicial`` (refs #129).
+            numero_processo: Número CNJ do processo.
+            id_classe: ID da classe judicial.
             id_orgao_julgador: ID do órgão julgador.
             id_relator: ID do relator.
             id_colegiado: ID do colegiado.
@@ -153,17 +150,11 @@ class TJRNScraper(HTTPScraper):
                   Convertido para ``DD-MM-YYYY`` antes do
                   envio ao backend.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``nr_processo`` -> ``numero_processo``
-            * ``id_classe_judicial`` -> ``id_classe``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-
         Raises:
+            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
+                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
+                traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido.
 
         Returns:
@@ -194,10 +185,10 @@ class TJRNScraper(HTTPScraper):
             **kwargs,
         ))
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         numero_processo: str | None = None,
         id_classe: str | None = None,
         id_orgao_julgador: str | None = None,
@@ -208,29 +199,23 @@ class TJRNScraper(HTTPScraper):
         jurisdicoes: Jurisdicoes | None = None,
         grau: Grau | None = None,
         buscar_em: BuscarEm = "ementa",
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as respostas JSON brutas da CJSG do TJRN.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
             Lista das respostas JSON brutas, uma por página.
         """
-        numero_processo = resolve_deprecated_alias(
-            kwargs, "nr_processo", "numero_processo", numero_processo
-        )
-        id_classe = resolve_deprecated_alias(
-            kwargs, "id_classe_judicial", "id_classe", id_classe
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJRN,
             "TJRNScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             numero_processo=numero_processo,
             id_classe=id_classe,
             id_orgao_julgador=id_orgao_julgador,
@@ -253,8 +238,8 @@ class TJRNScraper(HTTPScraper):
             id_orgao_julgador=inp.id_orgao_julgador or "",
             id_relator=inp.id_relator or "",
             id_colegiado=inp.id_colegiado or "",
-            dt_inicio=_to_tjrn_date(inp.data_julgamento_inicio),
-            dt_fim=_to_tjrn_date(inp.data_julgamento_fim),
+            dt_inicio=inp.data_julgamento_inicio or "",
+            dt_fim=inp.data_julgamento_fim or "",
             sistema=inp.sistema or "",
             decisoes=inp.decisoes or "",
             jurisdicoes=inp.jurisdicoes or "",

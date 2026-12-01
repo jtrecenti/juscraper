@@ -4,24 +4,21 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
-from juscraper.core.avisos import avisar
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.deprecacao import resolve_deprecated_value
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
-from .schemas import IdServentiaSubtipo, InputCJSGTJGO
+from .schemas import IdInstancia, IdServentiaSubtipo, InputCJSGTJGO
 
 logger = logging.getLogger("juscraper.tjgo")
 
-# Opcoes do seletor "Instancia" e, ate a 0.7.0, os valores deprecados 1, 2 e 3.
-IdInstancia = Literal[0, 15, 151, 1, 2, 3, "0", "15", "151", "1", "2", "3"]
 # Codigos do seletor "Orgao", tambem em ``int``, que o schema converte para ``str``.
 IdServentiaSubtipoAceito = IdServentiaSubtipo | Literal[
     0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 14, 20, 21, 22,
@@ -51,16 +48,25 @@ class TJGOScraper(HTTPScraper):
         "formulario": RequestPolicy(timeout=60),
     }
 
-    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJGO", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         id_instancia: IdInstancia = 0,
         id_area: Literal[0, 1, 2, "0", "1", "2"] = 0,
         id_serventia_subtipo: IdServentiaSubtipoAceito = 0,
@@ -68,29 +74,26 @@ class TJGOScraper(HTTPScraper):
         tamanho_pagina: int = 10,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Executa a busca no TJGO e devolve o HTML bruto de cada página.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
             HTML bruto de cada página baixada.
         """
-        tamanho_pagina = resolve_deprecated_alias(
-            kwargs, "qtde_itens_pagina", "tamanho_pagina", tamanho_pagina, sentinel=10
-        )
         inp = apply_input_pipeline_search(
             InputCJSGTJGO,
             "TJGOScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_publicacao_inicio=data_publicacao_inicio,
             data_publicacao_fim=data_publicacao_fim,
-            id_instancia=_resolver_id_instancia(id_instancia),
+            id_instancia=id_instancia,
             id_area=id_area,
             id_serventia_subtipo=id_serventia_subtipo,
             numero_processo=numero_processo,
@@ -104,8 +107,8 @@ class TJGOScraper(HTTPScraper):
             id_instancia=str(inp.id_instancia),
             id_area=str(inp.id_area),
             id_serventia_subtipo=str(inp.id_serventia_subtipo),
-            data_publicacao_inicio=_br_date(inp.data_publicacao_inicio),
-            data_publicacao_fim=_br_date(inp.data_publicacao_fim),
+            data_publicacao_inicio=inp.data_publicacao_inicio or "",
+            data_publicacao_fim=inp.data_publicacao_fim or "",
             numero_processo=inp.numero_processo or "",
             qtde_itens_pagina=inp.tamanho_pagina,
             sleep_time=self.sleep_time,
@@ -122,16 +125,16 @@ class TJGOScraper(HTTPScraper):
         """
         return _cjsg_parse(raw_pages)
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         id_instancia: IdInstancia = 0,
         id_area: Literal[0, 1, 2, "0", "1", "2"] = 0,
         id_serventia_subtipo: IdServentiaSubtipoAceito = 0,
         numero_processo: str | None = None,
         tamanho_pagina: int = 10,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJGO (Projudi).
 
@@ -141,9 +144,8 @@ class TJGOScraper(HTTPScraper):
                 todas. Default ``None``.
             id_instancia: ``0`` todas / ``15`` Tribunal / ``151``
                 Turma de Uniformização e Turmas Recursais, as opções do
-                seletor "Instancia" do site. ``1``, ``2`` e ``3`` são
-                deprecados (ver abaixo); o 1o grau não está no seletor, e
-                ``1`` vai ao portal como está.
+                seletor "Instancia" do site. Outro valor levanta
+                ``ValidationError``; o 1o grau não está no seletor.
             id_area: ``0`` todas / ``1`` cível / ``2`` criminal.
                 Com ``id_instancia=151``, só ``0``, como no formulário do site.
             id_serventia_subtipo: Código do seletor "Orgao" do
@@ -162,19 +164,13 @@ class TJGOScraper(HTTPScraper):
                   Backend Projudi mapeia
                   para ``DataInicial`` / ``DataFinal`` no form body.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``qtde_itens_pagina`` -> ``tamanho_pagina``
-            * ``id_instancia=2`` -> ``id_instancia=151``; ``id_instancia=3`` ->
-              ``id_instancia=15``; ``id_instancia=1`` sem substituto
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, **incluindo**
                 ``data_julgamento_inicio`` / ``data_julgamento_fim`` — o backend
                 Projudi não expõe filtro de data de julgamento; use
                 ``data_publicacao_*`` (canônico para o TJGO).
-            ValidationError: Quando um filtro tem formato inválido ou a
+            ValidationError: Quando um filtro tem formato inválido,
+                ``id_instancia`` não é ``0``, ``15`` nem ``151``, ou a
                 combinação de ``id_instancia``, ``id_area`` e
                 ``id_serventia_subtipo`` não existe no formulário do Projudi.
             PaginaInesperadaError: Quando a página 1 traz resultados sem o
@@ -211,7 +207,7 @@ class TJGOScraper(HTTPScraper):
             **kwargs,
         ))
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJGO.
 
         Raises:
@@ -219,52 +215,10 @@ class TJGOScraper(HTTPScraper):
         """
         raise NotImplementedError("TJGO does not implement cpopg.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJGO.
 
         Raises:
             NotImplementedError: Sempre; o endpoint ainda não existe neste raspador.
         """
         raise NotImplementedError("TJGO does not implement cposg.")
-
-
-# Valores que a docstring indicava ate a 0.5.0 ("1 1o grau", "2 recursal",
-# "3 tribunal"), fora das opcoes do seletor "Instancia" do Projudi, e a opcao
-# equivalente. O formulario atual nao tem o 1o grau: ``1`` vai como esta.
-_ID_INSTANCIA_DEPRECADO: dict[str, int | str] = {"2": 151, "3": 15}
-_SO_OPCOES_DO_FORM = (
-    "o formulario do Projudi so oferece 0 (todas), 15 (Tribunal) e 151 (Turmas Recursais)."
-)
-
-
-def _resolver_id_instancia(id_instancia: int | str) -> int | str:
-    """Troca ``2``/``3`` pela opcao do formulario e avisa de ``1``, com ``DeprecationWarning``."""
-    if str(id_instancia) == "1":
-        avisar(
-            f"id_instancia={id_instancia!r} esta deprecado: {_SO_OPCOES_DO_FORM} "
-            "O valor (1o grau) vai ao portal como esta, sem garantia de filtro.",
-            DeprecationWarning,
-        )
-        return id_instancia
-    return resolve_deprecated_value(
-        id_instancia,
-        _ID_INSTANCIA_DEPRECADO,
-        "id_instancia={antigo!r} esta deprecado: " + _SO_OPCOES_DO_FORM
-        + " O juscraper passa a enviar {novo}; use id_instancia={novo}.",
-    )
-
-
-def _br_date(value) -> str:
-    """Normalize a date-like value to TJGO's ``dd/mm/yyyy`` format."""
-    if value is None:
-        return ""
-    if hasattr(value, "strftime"):
-        formatted: str = value.strftime("%d/%m/%Y")
-        return formatted
-    text = str(value).strip()
-    if not text:
-        return ""
-    # yyyy-mm-dd → dd/mm/yyyy
-    if len(text) == 10 and text[4] == "-" and text[7] == "-":
-        return f"{text[8:10]}/{text[5:7]}/{text[0:4]}"
-    return text

@@ -214,6 +214,11 @@ CURSOR_PAGINA_3 = (
     "-P67GCMeMTLX-HZTDWpeIXCZboP_NcGh0DigPh9ITLFHb-k4m9J7GtfS3ENX_xjdtriApOPL6TUKA4OYJWVULf64xhjw9AI"
 )
 URL_MOVIMENTACOES = f"{ESAJ}/cpopg/carregarMovimentacoesAjax.do"
+# Resposta do eSAJ quando recusa uma página de movimentações.
+RECUSA_MOVIMENTACOES = (
+    '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
+    "requisitada, tente novamente mais tarde.\n</div>\n"
+)
 
 
 def _registrar_busca_incidente():
@@ -280,15 +285,47 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
 
 
 @responses.activate
+def test_cpopg_html_primeira_pagina_de_movimentacoes_de_outro_tipo_nao_vira_processo(tmp_path, mocker):
+    """A página de erro no lugar da primeira página de movimentações sai como falha depois das tentativas."""
+    mocker.patch("time.sleep")
+    _registrar_busca_incidente()
+    _registrar_pagina_movimentacoes(1, body=load_sample_bytes("tjsp", "cposg/show.html"))
+
+    with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
+        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE)
+
+    assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
+    assert len(chamadas_para("search.do")) > 1
+    assert not list(tmp_path.rglob("*.html"))
+
+
+@responses.activate
 def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_as_movimentacoes(tmp_path, mocker):
     """A recusa do eSAJ (div mensagemErroMovimentacoes) refaz a busca, que abre a sessão de novo."""
     mocker.patch("time.sleep")
-    recusa = (
-        '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
-        "requisitada, tente novamente mais tarde.\n</div>\n"
-    )
     _registrar_busca_incidente()
-    _registrar_pagina_movimentacoes(1, body=recusa)
+    _registrar_pagina_movimentacoes(1, body=RECUSA_MOVIMENTACOES)
+    _registrar_pagina_movimentacoes(1)
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
+    _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
+
+    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE, method="html")
+
+    assert len(chamadas_para("search.do")) == 2
+    assert len(result["movimentacoes"]) == 14
+
+
+@responses.activate
+def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_uma_pagina_seguinte(tmp_path, mocker):
+    """A recusa no meio da paginação também refaz a busca, em vez de virar falha do processo.
+
+    Sem a checagem da div ``mensagemErroMovimentacoes``, a recusa da página 2
+    seria lida como página sem linhas, e o processo sairia como falha.
+    """
+    mocker.patch("time.sleep")
+    _registrar_busca_incidente()
+    _registrar_pagina_movimentacoes(1)
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=RECUSA_MOVIMENTACOES)
     _registrar_pagina_movimentacoes(1)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
@@ -344,6 +381,24 @@ def test_cpopg_html_para_quando_a_pagina_se_repete_com_cursor_novo(tmp_path, moc
     assert len(chamadas_para("carregarMovimentacoesAjax.do")) == 3
     assert "repetiu a página anterior" in str(erro.call_args.args[-1])
     assert not list((tmp_path / "cpopg").rglob("*.html"))
+
+
+@responses.activate
+def test_cpopg_html_para_quando_a_segunda_pagina_repete_a_primeira(tmp_path, mocker):
+    """A página do cursor igual à primeira, que vem no bloco inicial, também não avança a paginação."""
+    mocker.patch("time.sleep")
+    _registrar_busca_incidente()
+    _registrar_pagina_movimentacoes(1)
+    primeira = load_sample_bytes("tjsp", "cpopg/movimentacoes_pagina_1.html")
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=primeira)
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    erro = mocker.patch("juscraper.courts.tjsp.cpopg_download.logger.error")
+
+    with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
+        falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
+
+    assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
+    assert f"o cursor {CURSOR_PAGINA_2!r} repetiu a página anterior" in str(erro.call_args.args[-1])
 
 
 @responses.activate

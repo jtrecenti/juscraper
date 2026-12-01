@@ -75,7 +75,7 @@ def test_cjsg_preserva_colunas_converte_datas_e_nulos(mocker):
     assert dataframe.loc[0, "id"] == 123
     assert pd.api.types.is_integer_dtype(dataframe["id"])
     assert dataframe.loc[0, "data_julgamento"] == date(2024, 1, 2)
-    assert pd.isna(dataframe.loc[0, "data_publicacao"])
+    assert pd.isna(dataframe["data_publicacao"].loc[0])
     assert pd.isna(dataframe.loc[0, "observacao"])
 
 
@@ -100,7 +100,7 @@ def test_cjsg_converte_datas_com_fusos_mistos_sem_alterar_o_dia_civil(mocker):
 
     assert dataframe["data_julgamento"].tolist()[:2] == [date(2024, 1, 2), date(2024, 1, 4)]
     assert dataframe["data_publicacao"].tolist()[:2] == [date(2024, 1, 3), date(2024, 1, 5)]
-    assert pd.isna(dataframe.loc[2, "data_julgamento"])
+    assert pd.isna(dataframe["data_julgamento"].loc[2])
     assert pd.isna(dataframe.loc[2, "data_publicacao"])
 
 

@@ -1,22 +1,17 @@
 """Scraper for the Tribunal de Justica de Santa Catarina (TJSC)."""
 from collections.abc import Mapping
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.deprecacao import resolve_buscar_em
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import PERFIL_CJSG, RDO_CAMPO, cjsg_download_manager
+from .download import PERFIL_CJSG, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJSC
-
-#: Valores do alias deprecado ``campo`` -> ``buscar_em``.
-_CAMPO_PARA_BUSCAR_EM = {campo: buscar_em for buscar_em, campo in RDO_CAMPO.items()}
-#: ``buscar_em`` mais os valores de ``campo`` (convertidos, com aviso) e ``None`` (default do schema).
-BuscarEmAceito = BuscarEm | Literal["E", "I"] | None
 
 
 class TJSCScraper(HTTPScraper):
@@ -38,7 +33,18 @@ class TJSCScraper(HTTPScraper):
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
-    ):
+    ) -> None:
+        """Cria o raspador.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
+                como ``politica``; nome desconhecido levanta ``TypeError``.
+        """
         super().__init__(
             "TJSC",
             verbose=verbose,
@@ -47,7 +53,7 @@ class TJSCScraper(HTTPScraper):
             **kwargs,
         )
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJSC.
 
         Raises:
@@ -55,7 +61,7 @@ class TJSCScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1o grau nao implementada para TJSC.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJSC.
 
         Raises:
@@ -66,10 +72,10 @@ class TJSCScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        buscar_em: BuscarEmAceito = None,
+        paginas: int | np.integer | list | range | None = None,
+        buscar_em: BuscarEm | None = None,
         processo: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJSC.
 
@@ -94,21 +100,10 @@ class TJSCScraper(HTTPScraper):
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): nos mesmos formatos.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-            * ``campo`` -> ``buscar_em``: ``campo="E"`` vira
-              ``buscar_em="ementa"`` e ``campo="I"``, ``buscar_em="inteiro_teor"``.
-              ``"E"`` e ``"I"`` em ``buscar_em`` (``campo`` por posição)
-              também são convertidos, com aviso
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ValueError: Quando ``campo`` e ``buscar_em`` são passados juntos,
-                ou quando a página lida não traz "N documentos encontrados",
+            ValueError: Quando a página lida não traz "N documentos encontrados",
                 por exemplo depois de uma mudança de markup do portal, também
                 com ``paginas=1``.
             RuntimeError: Quando o portal redireciona a busca (mudança de endereço).
@@ -145,27 +140,27 @@ class TJSCScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        buscar_em: BuscarEmAceito = None,
+        paginas: int | np.integer | list | range | None = None,
+        buscar_em: BuscarEm | None = None,
         processo: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas HTML brutas do TJSC.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
-        lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
             Lista do HTML bruto, uma string por página.
         """
-        resolve_buscar_em(kwargs, "campo", buscar_em, _CAMPO_PARA_BUSCAR_EM)
+        if buscar_em is not None:  # ``None`` fica com o default do schema (``"ementa"``)
+            kwargs["buscar_em"] = buscar_em
         inp = apply_input_pipeline_search(
             InputCJSGTJSC,
             "TJSCScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             processo=processo,
         )
         return cjsg_download_manager(

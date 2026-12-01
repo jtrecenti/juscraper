@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from functools import partial
-from typing import Any, TypeVar
+from typing import Any
 
 import pandas as pd
 import requests
@@ -27,11 +27,9 @@ import requests
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
-from ...utils.pagination import ConferenciaDePaginas
+from ...core.parse_utils import corpo_json, exigir_json
 
 logger = logging.getLogger(__name__)
-
-_Forma = TypeVar("_Forma", list[Any], dict[str, Any])
 
 # Base URL completa da API DATALAKE - API Processos.
 BASE_URL = "https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/api/v1"
@@ -67,40 +65,9 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     """
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
-    try:
-        corpo = exc.response.json()
-    except ValueError:
-        return False
+    corpo = corpo_json(exc.response)
     mensagem = corpo.get("message") if isinstance(corpo, dict) else None
     return isinstance(mensagem, str) and _MENSAGEM_SEM_REGISTRO in mensagem.lower()
-
-
-def _forma_invalida(response: requests.Response) -> InvalidJSONResponseError:
-    """Erro para um 200 cujo corpo não tem a forma que o endpoint documenta."""
-    return InvalidJSONResponseError(
-        response.url,
-        response.status_code,
-        1,
-        response.headers.get("Content-Type"),
-        response.text[:200],
-    )
-
-
-def _json(response: requests.Response, forma: type[_Forma]) -> _Forma:
-    """Lê o corpo JSON e confere o tipo do topo.
-
-    Corpo que não é JSON e JSON de outro tipo levantam o mesmo
-    ``InvalidJSONResponseError``: para quem consome, os dois são "o corpo não é
-    o JSON esperado". A leitura não é retentada: um corpo errado num 200 não é
-    status transitório, e retentar só atrasaria a mesma falha.
-    """
-    try:
-        data = response.json()
-    except ValueError as exc:
-        raise _forma_invalida(response) from exc
-    if not isinstance(data, forma):
-        raise _forma_invalida(response)
-    return data
 
 
 def fetch_processo_existe(
@@ -118,7 +85,7 @@ def fetch_processo_existe(
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     body = response.text.strip().lower()
     if body not in ("true", "false"):
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return body == "true"
 
 
@@ -136,16 +103,15 @@ def fetch_processo_detalhes(
     """
     url = f"{base_url}/processos/{numero_processo}"
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
-    detalhes: list[dict[str, Any]] = _json(response, list)
+    detalhes: list[dict[str, Any]] = exigir_json(response, list)
     if not all(isinstance(item, dict) for item in detalhes):
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return detalhes
 
 
 def _fetch_objeto(request_fn: RequestFn, url: str) -> dict[str, Any]:
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
-    data: dict[str, Any] = _json(response, dict)
-    return data
+    return exigir_json(response, dict)
 
 
 def fetch_processo_documentos(
@@ -211,19 +177,6 @@ def fetch_documento_binario(
     return response.content
 
 
-def fetch_documento_binario_url(
-    request_fn: RequestFn,
-    numero_processo: str,
-    id_documento: str,
-    *,
-    base_url: str = BASE_URL,
-) -> str:
-    """Retorna uma URL temporaria com TTL para o binario do documento."""
-    url = f"{base_url}/processos/{numero_processo}/documentos/{id_documento}/binario-url"
-    response = request_fn("GET", url, perfil=PERFIL_DOCUMENTO)
-    return response.text.strip().strip('"')
-
-
 def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
     """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
 
@@ -272,7 +225,7 @@ def fetch_pesquisa(
         if _e_sem_registro(exc):
             return None
         raise
-    data: dict[str, Any] = _json(response, dict)
+    data: dict[str, Any] = exigir_json(response, dict)
     content = data.get("content")
     elementos = data.get("numberOfElements")
     # ``false`` e ``0.0`` também são ``== 0``, e ``bool`` herda de ``int``; a
@@ -281,7 +234,7 @@ def fetch_pesquisa(
     if "content" in data and content is None and zero:
         return {**data, "content": []}
     if not isinstance(content, list):
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return data
 
 
@@ -345,23 +298,13 @@ def confirmador_de_ausencia(
 
 
 def _contagem(response: requests.Response) -> int | None:
-    """Extrai o total das formas aceitas: ``42``, JSON ``42`` ou ``{"total": 42}``."""
-    try:
-        return int(response.text.strip())
-    except ValueError:
-        pass
-    try:
-        data = response.json()
-    except ValueError:
-        return None
-    # ``bool`` herda de ``int``: ``true`` não é contagem.
-    if isinstance(data, int) and not isinstance(data, bool):
-        return data
+    """Extrai o total das formas aceitas, ``42`` ou ``{"total": 42}``, inteiro não negativo."""
+    data = corpo_json(response)
     if isinstance(data, dict):
-        for key in ("total", "count", "valor"):
-            value = data.get(key)
-            if isinstance(value, int) and not isinstance(value, bool):
-                return value
+        data = data.get("total")
+    # ``bool`` herda de ``int``: ``true`` não é contagem.
+    if isinstance(data, int) and not isinstance(data, bool) and data >= 0:
+        return data
     return None
 
 
@@ -379,7 +322,7 @@ def fetch_contar(
     response = request_fn("GET", f"{base_url}/processos:contar", params=params, perfil=PERFIL_LISTAGEM)
     total = _contagem(response)
     if total is None:
-        raise _forma_invalida(response)
+        raise InvalidJSONResponseError.da_resposta(response)
     return total
 
 
@@ -401,17 +344,3 @@ def buscar_conteudo(
         if e_token_invalido(exc):
             raise
         return None, motivo_falha(exc)
-
-
-def conferir_pagina_da_pesquisa(
-    conferencia: ConferenciaDePaginas, pagina: int, lida: tuple[list[dict[str, Any]], Any] | None
-) -> None:
-    """Confere a página ``lida`` da ``pesquisa``: a com os mesmos ``id`` de uma anterior levanta.
-
-    Raises:
-        PaginaInesperadaError: Quando as linhas repetem as de uma página
-            anterior (o cursor ``searchAfter`` não avançou).
-    """
-    if lida is not None:
-        ids = [linha["id"] for linha in lida[0] if linha["id"] is not None]
-        conferencia.conferir(pagina, len(lida[0]), chaves=ids)

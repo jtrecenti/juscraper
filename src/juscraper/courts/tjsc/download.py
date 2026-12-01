@@ -1,8 +1,15 @@
 """Downloads raw results from the TJSC jurisprudence search (eproc PHP)."""
 import re
+from typing import Any
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import baixar_paginas_pedidas, extract_count_with_cascade, resolve_total_pages
+from juscraper.utils.pagination import (
+    Contagem,
+    Paginas,
+    baixar_paginas_pedidas,
+    contagem_pelos_resultados,
+    extract_count_with_cascade,
+)
 
 from .parse import cjsg_parse_manager
 
@@ -51,12 +58,9 @@ def cjsg_url_for_page(page: int) -> str:
     return AJAX_URL if page > 1 else SEARCH_URL
 
 
-# Sem o ``h2`` (``fallback_html``), a regex roda no HTML da página: o rótulo
-# "N documentos encontrados" inteiro é o que ela exige.
-_PAGINATION_CSS_SELECTORS: tuple[str, ...] = ("h2.mb-0",)
-_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    re.compile(r"(\d+)\s*documentos?\s*encontrados?", re.IGNORECASE),
-)
+# A contagem do ``h2`` acima dos resultados, lida no HTML bruto: o rótulo
+# "N documentos encontrados" inteiro é o que a regex exige.
+_CONTAGEM_RE = re.compile(r"(\d+)\s*documentos?\s*encontrados?", re.IGNORECASE)
 
 
 # Cada documento é um ``div.resultadoItem`` (o seletor do parser) com
@@ -64,47 +68,39 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
 _DOCUMENTO_ID = re.compile(r'<div\b(?=[^>]*\bclass="[^"]*\bresultadoItem\b)[^>]*\bid="resultado(\d+)"')
 
 
-def _ids_dos_documentos(html: str) -> list[str]:
-    """Os ids dos documentos da página, na ordem."""
-    return _DOCUMENTO_ID.findall(html)
-
-
-def _n_documentos(html: str) -> int | None:
-    """Documentos da página; ``None`` quando ela não traz "N documentos encontrados".
+def _documentos(html: str) -> tuple[int, list[str]] | None:
+    """Documentos da página e os ids deles, na ordem; ``None`` quando ela não traz "N documentos encontrados".
 
     Toda página de resultados traz a contagem, inclusive a busca vazia ("0
     documentos encontrados"); sem ela, a resposta é de outro tipo. A regex
-    roda no HTML bruto, como no ``fallback_html`` de :func:`_get_total_pages`:
-    a página passa de 900 KB, e parseá-la de novo só para conferir custaria
-    mais que a requisição.
+    roda no HTML bruto, como em :func:`_contagem`: a página passa de 900 KB,
+    e parseá-la só para conferir custaria mais que a requisição.
     """
-    if not any(regex.search(html) for regex in _PAGINATION_REGEXES):
+    if _CONTAGEM_RE.search(html) is None:
         return None
-    return len(_ids_dos_documentos(html))
+    ids = _DOCUMENTO_ID.findall(html)
+    return len(ids), ids
 
 
-def _get_total_pages(html: str) -> int:
-    """Total de páginas pela contagem "N documentos encontrados".
+def _contagem(html: str) -> Contagem:
+    """Totais de documentos e de páginas pela contagem "N documentos encontrados".
 
-    A busca vazia traz "0 documentos encontrados" e dá 1 página; sem a
-    contagem (markup novo, página de erro), :func:`resolve_total_pages` levanta.
+    A regex roda no HTML bruto, sem parsear a página: a primeira ocorrência é
+    a do ``h2`` acima dos resultados. A busca vazia traz "0 documentos
+    encontrados" e dá 1 página; sem a contagem (markup novo, página de erro),
+    :func:`resolve_total_pages` levanta.
     """
-    total = extract_count_with_cascade(
-        html,
-        css_selectors=_PAGINATION_CSS_SELECTORS,
-        regex_patterns=_PAGINATION_REGEXES,
-        fallback_html=True,
-    )
-    return resolve_total_pages(total, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
+    n_documentos = extract_count_with_cascade(html, regex_patterns=(_CONTAGEM_RE,), fallback_html=True)
+    return contagem_pelos_resultados(n_documentos, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
 
 
 def cjsg_download_manager(
     pesquisa: str,
-    paginas=None,
+    paginas: Paginas | None = None,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs,
+    **kwargs: Any,
 ) -> list:
     """Download raw HTML results from the TJSC jurisprudence search.
 
@@ -112,7 +108,7 @@ def cjsg_download_manager(
 
     Args:
         pesquisa: Search term.
-        paginas (list, range, or None): Pages to download (1-based).
+        paginas: Pages to download (1-based).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJSCScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
@@ -150,11 +146,10 @@ def cjsg_download_manager(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _get_total_pages,
+        _contagem,
         tribunal="TJSC",
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
-        n_itens=_n_documentos,
-        chaves=_ids_dos_documentos,
+        itens_da_pagina=_documentos,
         itens="documentos",
     )

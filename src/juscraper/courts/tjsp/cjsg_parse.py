@@ -1,5 +1,4 @@
-"""Backwards-compat shim. Real cjsg parsing moved to
-``juscraper.courts._esaj.parse`` (refs #84).
+"""Backwards-compat shim: real cjsg parsing moved to ``juscraper.courts._esaj.parse`` (refs #84).
 
 Re-exports the names the parser tests import
 (``tests/_esaj/test_parse_granular.py``).

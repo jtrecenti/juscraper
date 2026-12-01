@@ -15,10 +15,7 @@ from ...schemas import DataJulgamentoMixin, DataPublicacaoMixin, OutputCJSGBase,
 class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     """Accepted input for TJPR ``cjsg`` / ``cjsg_download``.
 
-    Endpoint JSP custom do portal do TJPR. ``pesquisa`` aceita os aliases
-    deprecados ``query`` / ``termo`` via
-    :func:`juscraper.utils.params.normalize_pesquisa`, que roda *antes*
-    deste modelo. Apos a normalizacao, os kwargs que sobram caem aqui e
+    Endpoint JSP custom do portal do TJPR. Kwargs desconhecidos caem aqui e
     sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
     Filtros de data herdados dos mixins.
 

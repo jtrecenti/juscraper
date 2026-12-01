@@ -1,19 +1,25 @@
-"""
-Parse raw results from the TJPA jurisprudence search.
-"""
+"""Parse raw results from the TJPA jurisprudence search."""
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns
 
+# Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
+_COLUNAS = [
+    "processo", "tipo", "classe", "assunto", "relator", "orgao_julgador_colegiado",
+    "data_julgamento", "data_publicacao", "ementa", "id", "area", "origem",
+    "id_classe", "id_assunto", "orgao_julgador", "competencia", "data_documento",
+    "sentido_decisao", "especie", "sistema_origem", "hash_storage",
+]
 
-def _extract_nested(value, key="nome"):
+
+def _extract_nested(value: object, key: str = "nome") -> object:
     """Extract a value from a nested dict, or return the value as-is."""
     if isinstance(value, dict):
         return value.get(key)
     return value
 
 
-def _extract_assuntos(assuntos):
+def _extract_assuntos(assuntos: object) -> object:
     """Extract assunto names from the list of assunto dicts."""
     if not assuntos:
         return None
@@ -30,8 +36,8 @@ def _ementa(item: dict) -> str | None:
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """
-    Extracts relevant data from the raw TJPA API responses.
+    """Extracts relevant data from the raw TJPA API responses.
+
     Returns a DataFrame with the decisions.
 
     Args:
@@ -66,24 +72,10 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             }
             registros.append(registro)
 
-    df = pd.DataFrame(registros)
-    if df.empty:
-        return df
-
+    df = pd.DataFrame(registros, columns=_COLUNAS)
     coerce_date_columns(
         df,
         ["data_julgamento", "data_documento", "data_publicacao"],
         date_format="%Y-%m-%d",
     )
-
-    # Order columns: main fields first
-    principais = [
-        "processo", "tipo", "classe", "assunto", "relator",
-        "orgao_julgador_colegiado", "data_julgamento", "data_publicacao",
-        "ementa",
-    ]
-    cols_principais = [c for c in principais if c in df.columns]
-    cols_restantes = [c for c in df.columns if c not in principais]
-    df = df[cols_principais + cols_restantes]
-
     return df

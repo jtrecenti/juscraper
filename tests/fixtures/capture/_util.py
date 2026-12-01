@@ -17,22 +17,39 @@ import warnings
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
+from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
-# capturados continuem batendo com o que ele recebe se o cliente mudar. O TJSP
-# usa o UA de Chrome (``CJSG_CHROME_UA``): o eSAJ responde diferente a UAs que
-# não são de navegador, e os matchers de payload dos contratos dependem disso.
-from juscraper.courts._esaj.download import _CHROME_HEADERS as TJSP_CHROME_HEADERS
+# capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
+# TJSP (UA de Chrome) são importados direto em ``tjsp.py``.
 from juscraper.courts._esaj.download import _ESAJ_HEADERS as ESAJ_HEADERS
 from juscraper.courts._esaj.parse import _total_declarado
+from juscraper.courts._trf.base import TRFConsultaScraper
+from juscraper.courts._trf.download import (
+    DETAIL_PATH,
+    LISTVIEW_PATH,
+    MOVIMENTACOES,
+    MovsPagination,
+    SessaoExpiradaError,
+    TabelaPaginada,
+    conferir,
+    extract_documento_urls,
+    fetch_detail,
+    fetch_documento,
+    fetch_movs_page,
+    paginacao_da_tabela,
+    submit_search,
+)
+from tests._helpers import corpo_form_enviado
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +259,33 @@ def fetch_cjpg_page1(session: requests.Session, base_url: str, pesquisa: str) ->
     return resposta
 
 
+def capture_cjpg_sem_campo(tribunal: str, session: requests.Session, base_url: str) -> None:
+    """Grava ``cjpg/sem_campo.html``: a recusa do eSAJ à busca do cjpg sem nenhum campo preenchido.
+
+    O formulário volta com "Preencha ao menos um campo de pesquisa." em
+    ``#mensagemRetorno`` (TJSP e TJMS, 30/11/2026). A página é conferida como
+    no raspador, por ``cjpg_n_results``, antes de ser gravada. Se a busca vier
+    com a contagem, o eSAJ passou a aceitá-la: avisa e o sample gravado fica
+    como está.
+
+    Raises:
+        RuntimeError: A resposta não é a recusa nem a página de resultados;
+            nada é gravado.
+    """
+    conteudo = fetch_cjpg_page1(session, base_url, "").content
+    try:
+        cjpg_n_results(conteudo, tribunal=tribunal.upper())
+    except BuscaRecusadaError as recusa:
+        dump(samples_dir_for(tribunal, "cjpg") / "sem_campo.html", conteudo)
+        logger.info("[%s] cjpg sem_campo (%r) → saved", tribunal, recusa.mensagem_do_portal)
+        return
+    except PaginaInesperadaError as erro:
+        raise RuntimeError(
+            f"[{tribunal}] cjpg sem campo: nem a recusa nem a contagem ({erro}); nada foi gravado"
+        ) from erro
+    logger.warning("[%s] o cjpg aceitou a busca sem campo; sem_campo.html fica como está", tribunal)
+
+
 def fetch_cjsg_pages(
     session: requests.Session,
     base_url: str,
@@ -315,7 +359,7 @@ def capture_cjsg_samples(
     Defaults are hand-picked to yield ≤20 hits across the five eSAJ courts
     in scope (TJAC/TJAL/TJAM/TJCE/TJMS). Override per-script if a layout
     refresh breaks the default. TJSP passes ``body_builder=make_tjsp_cjsg_body``
-    and ``headers=TJSP_CHROME_HEADERS`` because its scraper sends a different
+    and its Chrome-UA ``headers`` (see ``tjsp.py``) because its scraper sends a different
     body/UA.
     """
     dest = samples_dir_for(tribunal, "cjsg")
@@ -391,8 +435,14 @@ def capture_acordao_samples(
     URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)``. The PDF
     itself is not saved: the tests only need a body starting with ``%PDF``.
     Expected failures (``AcordaoIndisponivelError``) are printed, since some
-    cases exist to capture the error pages.
+    cases exist to capture the error pages. Each scenario folder is emptied
+    before its first case: a document or page the portal renumbered would
+    otherwise stay registered in the contracts next to the new capture.
     """
+    casos = list(casos)
+    for cenario in dict.fromkeys(c for c, _, _ in casos):
+        for antigo in samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"):
+            antigo.unlink()
     for cenario, cnj, data_julgamento in casos:
         dest = samples_dir_for(tribunal, f"acordao/{cenario}")
         paginas: dict[str, int] = {}
@@ -446,6 +496,22 @@ class _ComCpopg(Protocol):
         """HTML do detalhe de cada CNJ."""
 
 
+def request_fn_da_sessao(session: requests.Session, timeout: float = 60) -> Callable[..., requests.Response]:
+    """``request_fn`` que manda o pedido direto pela ``session``, para as funções de download do raspador.
+
+    Descarta o ``perfil=`` da política do raspador: a captura pede sem retry e
+    levanta no status de erro, como o ``raise_for_status`` do ``request_fn`` dele.
+    """
+
+    def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
+        kwargs.pop("perfil", None)
+        resposta = session.request(method, url, timeout=timeout, **kwargs)
+        resposta.raise_for_status()
+        return resposta
+
+    return request_fn
+
+
 @contextmanager
 def respostas_da_sessao(session: requests.Session) -> Iterator[list[requests.Response]]:
     """Guarda, por um hook na sessão, cada resposta que ela receber dentro do bloco."""
@@ -479,6 +545,166 @@ def respostas_do_cpopg(
     return html, [r for r in respostas if r.ok and not r.is_redirect and not descartar(r)]
 
 
+def resposta_recusada(
+    session: requests.Session,
+    rotulo: str,
+    chamar: Callable[[], object],
+    erro: type[PaginaInesperadaError] = PaginaInesperadaError,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> bytes:
+    """Os bytes da resposta HTTP 200 que ``chamar`` recebe na ``session``, que o raspador precisa recusar com ``erro``.
+
+    ``rotulo`` (``"[trf5] busca sem sessão"``) abre a mensagem quando o
+    raspador aceita a resposta ou quando ela não é uma só com HTTP 200; o que
+    ``descartar`` apontar (o desafio do WAF, no TJPE) fica de fora da conta.
+    """
+    with respostas_da_sessao(session) as respostas:
+        try:
+            chamar()
+        except erro:
+            pass
+        else:
+            raise RuntimeError(f"{rotulo}: o raspador aceitou a resposta, que devia ser recusada")
+    respostas = [r for r in respostas if not descartar(r)]
+    if len(respostas) != 1 or respostas[0].status_code != 200:
+        raise RuntimeError(f"{rotulo}: esperava uma resposta HTTP 200, veio {[r.status_code for r in respostas]}")
+    return respostas[0].content
+
+
 def rotas(respostas: list[requests.Response]) -> list[str]:
     """``MÉTODO url`` de cada resposta, sem a query string."""
     return [f"{r.request.method} {(r.request.url or '').split('?')[0]}" for r in respostas]
+
+
+# Token ``ca`` no formato dos verdadeiros (48 dígitos hexadecimais) que não
+# vem de nenhuma busca: o detalhe do PJe responde "Acesso negado!", como com o
+# token vencido.
+CA_INEXISTENTE = "0" * 48
+
+
+def capturar_busca_sem_resultado(
+    scraper: TRFConsultaScraper,
+    cnj: str,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> tuple[bytes, dict[str, str]]:
+    """``search_no_results.html`` de um CNJ do PJe que não existe, e o formulário que a busca enviou.
+
+    O ``scraper`` precisa já ter feito uma consulta, que deixa o formulário na
+    sessão: sem token ``ca``, o ``cpopg_download`` faz então só o POST da
+    busca. O formulário devolvido serve para repetir a mesma busca numa sessão
+    sem o cookie dele, sem consultar o portal de novo.
+    """
+    listview = scraper.BASE_URL + LISTVIEW_PATH
+    _, respostas = respostas_do_cpopg(scraper, cnj, descartar)
+    obtidas = rotas(respostas)
+    if obtidas != [f"POST {listview}"]:
+        raise RuntimeError(
+            f"[{scraper.TRIBUNAL_NAME.lower()}] {cnj}: esperava só o POST de uma busca sem resultado, "
+            f"numa sessão que já tem o formulário; veio {obtidas}"
+        )
+    return respostas[0].content, corpo_form_enviado(respostas[0].request)
+
+
+def capturar_paginado(
+    scraper: TRFConsultaScraper,
+    cnj: str,
+    contagens: Iterable[tuple[TabelaPaginada, int]],
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> tuple[dict[str, bytes], MovsPagination]:
+    """``detail_paginated.html`` e ``movs_page_2.html`` de um CNJ do PJe, e o paginador das movimentações.
+
+    O CNJ precisa de uma página extra de movimentações e documentos numa
+    página só: o ``cpopg_download`` faz busca, detalhe e um POST do paginador
+    do Richfaces. ``contagens`` traz o total de cada tabela com que os
+    contratos contam; o processo que mudou levanta antes de gravar.
+    """
+    rotulo = f"[{scraper.TRIBUNAL_NAME.lower()}] {cnj}"
+    listview, detalhe = scraper.BASE_URL + LISTVIEW_PATH, scraper.BASE_URL + DETAIL_PATH
+    _, respostas = respostas_do_cpopg(scraper, cnj, descartar)
+    obtidas = rotas(respostas)
+    if obtidas != [f"POST {listview}", f"GET {detalhe}", f"POST {detalhe}"]:
+        raise RuntimeError(
+            f"{rotulo}: esperava busca, detalhe e uma página extra de movimentações, "
+            f"veio {obtidas} (o processo ganhou movimentações ou documentos?)"
+        )
+    html = respostas[1].content.decode("latin-1")
+    for tabela, esperado in contagens:
+        paginacao = paginacao_da_tabela(html, tabela, scraper.TRIBUNAL_NAME)
+        obtido = paginacao.conferencia.n_resultados if paginacao else 0
+        if obtido != esperado:
+            raise RuntimeError(
+                f"{rotulo}: esperava {esperado} {tabela.itens}, veio {obtido} (os contratos contam com o número antigo)"
+            )
+    paginacao = paginacao_da_tabela(html, MOVIMENTACOES, scraper.TRIBUNAL_NAME)
+    if paginacao is None or paginacao.paginador is None:
+        raise RuntimeError(f"{rotulo}: o detalhe veio sem o paginador das movimentações")
+    arquivos = {"detail_paginated.html": respostas[1].content, "movs_page_2.html": respostas[2].content}
+    return arquivos, paginacao.paginador
+
+
+def pagina_2_sem_sessao(
+    sem_sessao: TRFConsultaScraper,
+    paginador: MovsPagination,
+    ca: str,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> bytes:
+    """A página 2 das movimentações pedida numa sessão sem o cookie do formulário: o redirecionamento para o login."""
+    sigla = sem_sessao.TRIBUNAL_NAME
+    return resposta_recusada(
+        sem_sessao.session,
+        f"[{sigla.lower()}] página 2 sem sessão",
+        lambda: conferir(
+            fetch_movs_page(sem_sessao, sem_sessao.BASE_URL, paginador, 2, ca), MOVIMENTACOES.pagina, sigla
+        ),
+        SessaoExpiradaError,
+        descartar,
+    )
+
+
+def capturar_paginas_de_erro(
+    com_sessao: TRFConsultaScraper,
+    busca: dict[str, str],
+    detalhe: str,
+    paginador: MovsPagination,
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> dict[str, bytes]:
+    """O que o PJe responde com HTTP 200 no lugar da busca, do detalhe, da página 2 das movimentações e da peça.
+
+    ``com_sessao`` é o raspador da consulta, e ``busca``, o formulário que na
+    sessão dele volta sem resultado (de :func:`capturar_busca_sem_resultado`)
+    e aqui é repetido sem a sessão. A peça pedida é a primeira de ``detalhe``,
+    e a página 2, a de ``paginador``. O que ``descartar`` apontar (o desafio
+    do WAF, no TJPE) fica de fora de cada resposta.
+    """
+    rotulo = f"[{com_sessao.TRIBUNAL_NAME.lower()}]"
+    # Uma sessão que não pediu o formulário é, para o PJe, uma sessão expirada.
+    sem_sessao = type(com_sessao)(sleep_time=0.5)
+    pecas = extract_documento_urls(detalhe)
+    if not pecas:
+        raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
+    id_peca = pecas[0][1]
+    return {
+        "search_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            f"{rotulo} busca sem sessão",
+            lambda: submit_search(sem_sessao, sem_sessao.BASE_URL, busca),
+            SessaoExpiradaError,
+            descartar,
+        ),
+        "detail_acesso_negado.html": resposta_recusada(
+            com_sessao.session,
+            f"{rotulo} detalhe com ca inexistente",
+            lambda: fetch_detail(com_sessao, com_sessao.BASE_URL, CA_INEXISTENTE),
+            descartar=descartar,
+        ),
+        "movs_page_sessao_expirada.html": pagina_2_sem_sessao(sem_sessao, paginador, CA_INEXISTENTE, descartar),
+        # A peça segue os redirecionamentos HTTP (documentoSemLoginHTML.seam →
+        # login.seam?cid=... → listView.seam); grava-se a página final.
+        "peca_sessao_expirada.html": resposta_recusada(
+            sem_sessao.session,
+            f"{rotulo} peça sem sessão",
+            lambda: fetch_documento(sem_sessao, sem_sessao.BASE_URL, CA_INEXISTENTE, id_peca),
+            SessaoExpiradaError,
+            descartar=lambda resp: resp.is_redirect or descartar(resp),
+        ),
+    }

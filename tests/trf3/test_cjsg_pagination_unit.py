@@ -26,7 +26,7 @@ from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.utils import pagination
 from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample
-from tests.trf3._cjsg_mock import pagina_distinta
+from tests.trf3._cjsg_mock import pagina_com_documentos, pagina_distinta
 
 
 def _sample(nome: str) -> str:
@@ -73,7 +73,7 @@ def test_cjsg_n_results_fallback_parseia_html_uma_vez(mocker):
         return BeautifulSoup(html, parser)
 
     mocker.patch.object(cjsg_download, "BeautifulSoup", side_effect=contar_parse)
-    mocker.patch.object(pagination, "BeautifulSoup", side_effect=contar_parse)
+    mocker.patch.object(pagination.contagem, "BeautifulSoup", side_effect=contar_parse)
 
     assert cjsg_n_results(_sem_resumo(_sample("results_normal_page_01.html"))) == 591
     assert len(chamadas) == 1
@@ -332,7 +332,8 @@ def test_manager_arredonda_paginas_para_cima(tamanho_pagina, n_paginas):
     Requests: the tab GET, the POST (whose redirect is page 1) and one GET per
     page from 2 on.
     """
-    brutos, chamadas = _baixar(_sample("results_normal_page_01.html"), None, tamanho_pagina=tamanho_pagina)
+    pagina_1 = pagina_com_documentos(_sample("results_normal_page_01.html"), tamanho_pagina)
+    brutos, chamadas = _baixar(pagina_1, None, tamanho_pagina=tamanho_pagina)
 
     assert len(brutos) == n_paginas
     assert len(chamadas) == 2 + (n_paginas - 1)

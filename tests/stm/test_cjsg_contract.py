@@ -12,7 +12,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_n_resultados
+from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_documentos, cjsg_n_resultados
 from juscraper.courts.stm.parse import COLUNAS
 from tests._helpers import load_sample, params_enviados
 
@@ -152,6 +152,14 @@ def test_cjsg_bloqueio_do_waf_levanta():
     assert erro.value.reference == "14748640621862346384"
 
 
+def test_cjsg_parse_do_bloqueio_do_waf_levanta_como_o_download():
+    """O ``cjsg_parse`` sobre a página "Request Rejected" salva levanta como o download, sem devolver busca vazia."""
+    with pytest.raises(BotChallengeBlockedError, match="Request Rejected") as erro:
+        jus.scraper("stm").cjsg_parse([load_sample("stm", "cjsg/waf_rejected.html")])
+
+    assert erro.value.reference == "14748640621862346384"
+
+
 @responses.activate
 def test_cjsg_pagina_sem_contador_levanta():
     """Página do portal sem contador nem aviso de busca vazia não vira DataFrame vazio."""
@@ -172,4 +180,24 @@ def test_cjsg_n_resultados_ementa_com_o_aviso_sem_contador_nao_zera():
     html = html.replace(contador, '<div class="row">')
     html = html.replace(ementa, f"{ementa}Nenhum documento encontrado nos autos. ")
     assert cjsg_n_resultados(html) is None
+    assert cjsg_documentos(html) is None
     assert cjsg_n_resultados(load_sample("stm", "cjsg/no_results.html")) == 0
+
+
+def test_cjsg_documentos_le_contagem_e_ids_da_pagina():
+    """O gancho da conferência: documentos e ids da página, ``(0, [])`` no aviso, ``None`` sem contador nem aviso."""
+    lidos = cjsg_documentos(load_sample("stm", "cjsg/results_normal_page_02.html"))
+    assert lidos is not None
+    n_itens, ids = lidos
+    assert n_itens == len(ids) == 100
+    assert len(set(ids)) == 100
+    assert cjsg_documentos(load_sample("stm", "cjsg/no_results.html")) == (0, [])
+    sem_aviso = load_sample("stm", "cjsg/no_results.html").replace("Nenhum documento encontrado", "")
+    assert cjsg_documentos(sem_aviso) is None
+
+
+def test_cjsg_n_resultados_le_o_aviso_maiusculo_no_trecho():
+    """O aviso lido no trecho do ``div.alert-danger`` não diferencia maiúsculas, como o ``AvisoVazio``."""
+    aviso = "Nenhum documento encontrado"
+    html = load_sample("stm", "cjsg/no_results.html").replace(aviso, aviso.upper())
+    assert cjsg_n_resultados(html) == 0

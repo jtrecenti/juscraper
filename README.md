@@ -10,16 +10,19 @@ Raspador de tribunais e outros sistemas relacionados ao poder judiciário brasil
 
 ## 📦 Instalação
 
-### Via PyPI (Recomendado)
+### Com uv (recomendado)
+
+O [uv](https://docs.astral.sh/uv/) instala o juscraper e as dependências em poucos segundos, bem mais rápido que o `pip`.
+
+```bash
+uv add juscraper           # em um projeto gerenciado pelo uv
+uv pip install juscraper   # em um ambiente virtual já existente
+```
+
+### Com pip
 
 ```bash
 pip install juscraper
-```
-
-### Com uv
-
-```bash
-uv add juscraper
 ```
 
 ### Versão de Desenvolvimento

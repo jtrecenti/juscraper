@@ -211,6 +211,7 @@ def _call_cjsg_with_fallback(scraper, kwargs: dict) -> pd.DataFrame:
     (an unsupported date kwarg under ``extra="forbid"``) is *not* swallowed: it
     propagates so the caller can try the next date-filter set.
     """
+    df: pd.DataFrame | None
     try:
         df = scraper.cjsg("", **kwargs)
     except ValueError:

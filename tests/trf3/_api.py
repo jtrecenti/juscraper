@@ -40,6 +40,30 @@ def id_processo_do_cenario(endpoint: str, cenario: str) -> str:
     return id_processo
 
 
+def _arquivos_das_paginas(endpoint: str, cenario: str, recurso: str) -> list[Path]:
+    """Samples das páginas de um recurso do cenário, em ordem numérica (``page_10`` depois de ``page_9``)."""
+    return sorted(
+        (SAMPLES / endpoint).glob(f"{cenario}_{recurso}_page_*.json"),
+        key=lambda p: int(p.stem.rsplit("_", 1)[1]),
+    )
+
+
+def paginas_do_cenario(endpoint: str, cenario: str, recurso: str) -> list[dict[str, Any]]:
+    """Os envelopes de todas as páginas de um recurso do cenário, na ordem da API."""
+    return [json.loads(a.read_text(encoding="utf-8")) for a in _arquivos_das_paginas(endpoint, cenario, recurso)]
+
+
+def bruto_do_cenario(cenario: str, endpoint: str = "cpopg") -> dict[str, Any]:
+    """O bruto que o download montaria para o cenário: busca, ``/dados`` e as páginas de cada recurso."""
+    bruto: dict[str, Any] = {
+        "busca": carregar(endpoint, f"{cenario}_busca.json")["result"][0],
+        "dados": carregar(endpoint, f"{cenario}_dados.json"),
+    }
+    for recurso in RECURSOS_PAGINADOS:
+        bruto[recurso] = paginas_do_cenario(endpoint, cenario, recurso)
+    return bruto
+
+
 def registrar_busca(base_url: str, endpoint: str, cenario: str, numero_processo: str) -> None:
     """Registra a busca do cenário, conferindo ``page=0``, o número e a origem."""
     responses.add(
@@ -93,10 +117,7 @@ def registrar_processo(
                 )
                 paginas += 1
             continue
-        arquivos = sorted(
-            (SAMPLES / endpoint).glob(f"{cenario}_{recurso}_page_*.json"),
-            key=lambda p: int(p.stem.rsplit("_", 1)[1]),
-        )
+        arquivos = _arquivos_das_paginas(endpoint, cenario, recurso)
         if not arquivos:
             responses.add(
                 responses.GET,
@@ -119,10 +140,7 @@ def registrar_processo(
 
 def itens_do_cenario(endpoint: str, cenario: str, recurso: str) -> list[dict[str, Any]]:
     """Concatena o ``result`` de todas as páginas de um recurso do cenário."""
-    itens: list[dict[str, Any]] = []
-    for arquivo in sorted((SAMPLES / endpoint).glob(f"{cenario}_{recurso}_page_*.json")):
-        itens.extend(json.loads(arquivo.read_text(encoding="utf-8"))["result"])
-    return itens
+    return [item for pagina in paginas_do_cenario(endpoint, cenario, recurso) for item in pagina["result"]]
 
 
 def envelope_paginado(itens: list[dict[str, Any]], tamanho: int = 15) -> list[dict[str, Any]]:

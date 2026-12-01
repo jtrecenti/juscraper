@@ -1,16 +1,15 @@
-"""
-Scraper for the Tribunal de Justica de Pernambuco (TJPE).
-"""
+"""Scraper for the Tribunal de Justica de Pernambuco (TJPE)."""
 
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import apply_input_pipeline_search, resolve_deprecated_alias
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
@@ -31,19 +30,77 @@ class TJPEScraper(HTTPScraper):
         "cpopg": TJPEConsultaPublicaScraper.perfis_http["cpopg"],
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None):
-        super().__init__("TJPE", sleep_time=sleep_time, politica=politica)
-        self._consulta_publica: TJPEConsultaPublicaScraper | None = None
-        self._politica_cpopg = (
-            {"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None
-        )
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        download_path: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+        max_renovacoes_falhas_seguidas: int | np.integer | None = 2,
+    ) -> None:
+        """Configura o raspador.
 
-    def _consulta(self) -> TJPEConsultaPublicaScraper:
-        # Sessão própria e criada na primeira consulta: o cjsg roda em outro
-        # host, sem WAF, e não precisa dos cabeçalhos de navegador do PJe.
-        if self._consulta_publica is None:
-            self._consulta_publica = TJPEConsultaPublicaScraper(politica=self._politica_cpopg)
-        return self._consulta_publica
+        Args:
+            sleep_time: Pausa entre requisições, em segundos, no ``cjsg`` e no
+                ``cpopg``.
+            download_path: Diretório das peças do ``cpopg`` quando
+                ``diretorio`` é omitido. Default ``None`` (diretório
+                temporário).
+            politica: Ajustes dos perfis HTTP ``cjsg`` e ``cpopg``.
+            max_renovacoes_falhas_seguidas: No ``cpopg``, renovações seguidas
+                da sessão do PJe que voltam expiradas e encerram o lote
+                (default 2; ``None`` não encerra). Ver
+                :class:`juscraper.courts._trf.base.TRFConsultaScraper`.
+
+        Raises:
+            TypeError: ``max_renovacoes_falhas_seguidas`` não é ``int`` nem ``None``.
+            ValueError: ``max_renovacoes_falhas_seguidas`` menor que 1.
+        """
+        # Criada antes do ``super().__init__``, que já grava ``sleep_time`` e a
+        # pasta de download nas propriedades abaixo. Sessão própria: o cjsg roda
+        # em outro host, sem WAF, e não precisa dos cabeçalhos de navegador do PJe.
+        self._consulta_publica = TJPEConsultaPublicaScraper(
+            sleep_time=sleep_time,
+            politica={"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None,
+            max_renovacoes_falhas_seguidas=max_renovacoes_falhas_seguidas,
+        )
+        super().__init__("TJPE", sleep_time=sleep_time, download_path=download_path, politica=politica)
+
+    # ``sleep_time`` e a pasta de download ficam só na consulta pública: mudados
+    # depois da construção (``tjpe.sleep_time = 0``, ``set_download_path``),
+    # valem no cjsg e no cpopg, como num raspador sem delegação.
+    @property
+    def sleep_time(self) -> float:
+        """Pausa entre requisições, em segundos, no ``cjsg`` e no ``cpopg``."""
+        return self._consulta_publica.sleep_time
+
+    @sleep_time.setter
+    def sleep_time(self, valor: float) -> None:
+        self._consulta_publica.sleep_time = valor
+
+    @property
+    def download_path(self) -> str:
+        """Pasta das peças do ``cpopg`` quando ``diretorio`` é omitido, criada no primeiro uso se não foi dada."""
+        return self._consulta_publica.download_path
+
+    @download_path.setter
+    def download_path(self, path: str) -> None:
+        self._consulta_publica.download_path = path
+
+    def set_download_path(self, path: str | None) -> None:
+        """Define a pasta das peças do ``cpopg``.
+
+        Args:
+            path: Pasta onde o ``cpopg`` grava as peças quando ``diretorio`` é
+                omitido; com ``None``, uma pasta temporária é criada no
+                primeiro uso.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpe = jus.scraper("tjpe")
+            >>> tjpe.set_download_path("dados/tjpe")
+        """
+        self._consulta_publica.set_download_path(path)
 
     def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None]:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
@@ -56,6 +113,8 @@ class TJPEScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
+            **kwargs: Nenhum outro parâmetro é aceito: ``download_pecas=True``,
+                ``diretorio`` ou nome desconhecido levantam ``TypeError``.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
@@ -82,7 +141,7 @@ class TJPEScraper(HTTPScraper):
             :class:`InputCpopgTRF` — schema pydantic e a fonte da verdade dos
             parâmetros aceitos.
         """
-        return self._consulta().cpopg_download(id_cnj, **kwargs)
+        return self._consulta_publica.cpopg_download(id_cnj, **kwargs)
 
     def cpopg_parse(self, htmls: list[str | None], id_cnj_list: list[str]) -> pd.DataFrame:
         """Parseia os HTMLs de :meth:`cpopg_download` em DataFrame, uma linha por processo.
@@ -106,14 +165,15 @@ class TJPEScraper(HTTPScraper):
         Raises:
             ValueError: ``htmls`` e ``id_cnj_list`` com tamanhos diferentes.
         """
-        return self._consulta().cpopg_parse(htmls, id_cnj_list)
+        return self._consulta_publica.cpopg_parse(htmls, id_cnj_list)
 
     def cpopg(
         self,
         id_cnj: str | list[str],
+        *,
         download_pecas: bool = False,
         diretorio: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau na consulta pública do PJe do TJPE.
 
@@ -132,8 +192,9 @@ class TJPEScraper(HTTPScraper):
             download_pecas: Se ``True``, baixa também as peças públicas
                 (HTML do visualizador do PJe). Default ``False``.
             diretorio: Onde gravar as peças, em
-                ``<diretorio>/<cnj>/<id>.html``. Default ``None`` (diretório
-                temporário). Só tem efeito com ``download_pecas=True``.
+                ``<diretorio>/<cnj>/<id>.html``. Default ``None``: usa o
+                ``download_path`` do construtor ou, sem ele, um diretório
+                temporário. Só tem efeito com ``download_pecas=True``.
             **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
                 levanta ``TypeError``.
 
@@ -174,11 +235,11 @@ class TJPEScraper(HTTPScraper):
             :class:`InputCpopgTRF` — schema pydantic e a fonte da verdade dos
             parâmetros aceitos.
         """
-        return self._consulta().cpopg(
+        return self._consulta_publica.cpopg(
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPE.
 
         Raises:
@@ -186,10 +247,10 @@ class TJPEScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 2 grau não implementada para TJPE.")
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         relator: str | None = None,
@@ -197,25 +258,23 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas brutas do cjsg do TJPE.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa. Levanta e avisa nos mesmos casos.
 
         Returns:
             Lista de strings HTML brutas, uma por página.
         """
-        classe = resolve_deprecated_alias(kwargs, "classe_cnj", "classe", classe)
-        assunto = resolve_deprecated_alias(kwargs, "assunto_cnj", "assunto", assunto)
         inp = apply_input_pipeline_search(
             InputCJSGTJPE,
             "TJPEScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             relator=relator,
@@ -238,21 +297,28 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=inp.tipo_decisao,
         )
 
-    def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
 
         Args:
             raw_pages: Lista devolvida por :meth:`cjsg_download`.
+            tipo_decisao: O pedido em :meth:`cjsg_download`. A página sem
+                resultado não diz o tipo, e a busca vazia traz as colunas da
+                busca com resultados desse tipo (em ``"todos"``, as dos dois).
 
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
-        """
-        return cjsg_parse(raw_pages)
 
-    def cjsg(
+        Raises:
+            BuscaRecusadaError: Quando uma página é o formulário com a
+                mensagem de validação do portal, como em :meth:`cjsg`.
+        """
+        return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
+
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         relator: str | None = None,
@@ -260,7 +326,7 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPE.
 
@@ -271,8 +337,7 @@ class TJPEScraper(HTTPScraper):
         ``<![CDATA[HTML]]>``.
 
         Args:
-            pesquisa: Termo de busca livre (ementa). Aceita os aliases
-                deprecados ``query`` / ``termo``.
+            pesquisa: Termo de busca livre (ementa).
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Default ``None``.
             data_julgamento_inicio: Data inicial de julgamento
@@ -281,50 +346,56 @@ class TJPEScraper(HTTPScraper):
             data_julgamento_fim: Data final de julgamento (mesmos
                 formatos de ``data_julgamento_inicio``).
             relator: Nome do relator (deve bater exatamente com o valor
-                do dropdown do formulário).
-            classe: Código CNJ da classe. Aceita o alias deprecado
-                ``classe_cnj``.
-            assunto: Código CNJ do assunto. Aceita o alias deprecado
-                ``assunto_cnj``.
-            meio_tramitacao: Filtro de meio de tramitação
-                (ex.: ``"ELETRONICO"``).
+                do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
+            classe: Código CNJ da classe, como no dropdown do formulário.
+            assunto: Código CNJ do assunto, como no dropdown do formulário.
+            meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``; sozinho, não
+                basta como critério. Sem ele (opção "Ambos" do portal), o
+                portal nem sempre junta os dois meios: em 01/12/2026, também
+                no navegador, "dano moral" e ``classe="202"`` trouxeram só
+                processos físicos (535 agravos, contra 1000 com
+                ``"ELETRONICO"``), enquanto buscas com data de julgamento
+                juntaram os dois. Para cobrir os dois meios, busque com cada
+                um. Na mesma data, as monocráticas de "dano moral" vieram só
+                sem o filtro ou com ``"FISICO"``.
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
                 ``"todos"``. Quando ``"todos"``, o backend marca os dois
                 checkboxes e o fluxo passa pela página de escolha
                 (``escolhaResultado.xhtml``), que traz os acórdãos; se a
                 busca não tiver acórdão, traz as decisões monocráticas.
-            **kwargs: Só os aliases deprecados listados abaixo: todos os
-                filtros de :class:`InputCJSGTJPE` são parâmetros nomeados, e
-                qualquer outro nome levanta ``TypeError``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``classe_cnj`` -> ``classe``
-            * ``assunto_cnj`` -> ``assunto``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
+            **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
+                :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
+                outro nome levanta ``TypeError``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um canônico e seu alias deprecado são passados
-                simultaneamente.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
-                fora dos formatos aceitos, ``tipo_decisao`` fora do enum).
+                fora dos formatos aceitos, ``tipo_decisao`` fora do enum), ou
+                sem ``pesquisa`` nem filtro, busca que o portal responde com
+                "Nenhum documento encontrado".
+            BuscaRecusadaError: Quando o portal devolve o formulário com a
+                mensagem de validação (``relator``, ``classe``, ``assunto`` ou
+                ``meio_tramitacao`` fora das opções do formulário); a mensagem
+                do portal vai no erro.
             PaginaInesperadaError: Quando uma etapa do fluxo devolve outra
                 página: o formulário de busca, a resposta da busca (nem
                 resultados, nem escolha do tipo, nem "Nenhum documento
-                encontrado"), a escolha do tipo ou uma página da paginação
-                sem a lista de resultados (sessão JSF expirada); quando a
-                página de resultados vem sem o cabeçalho "Documentos
-                encontrados: N"; ou quando uma página dentro do total vem
-                sem documentos ou repete outra. Subclasse de ``ValueError``;
-                com outra página pedida já baixada, vem dentro do
-                ``ColetaParcialError``.
+                encontrado", nem a recusa), a escolha do tipo ou uma página
+                da paginação sem a lista de resultados (sessão JSF expirada);
+                quando a página de resultados vem sem o cabeçalho "Documentos
+                encontrados: N" ou com mais documentos que ele; quando a
+                primeira página de uma busca de várias não vem cheia; ou
+                quando uma página dentro do total vem sem documentos ou
+                repete outra. Subclasse de ``ValueError``; com outra página
+                pedida já baixada, vem dentro do ``ColetaParcialError``.
 
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado"; o resultado sai vazio. Com a pesquisa fora do ar,
-                o portal responde assim a qualquer termo.
+                o portal responde assim mesmo a buscas com documentos, às
+                vezes só num tipo de decisão (as monocráticas, com os acórdãos
+                respondendo) ou só nas buscas com data de julgamento (com a
+                busca só por termo respondendo); nos dois casos, de madrugada.
 
         Returns:
             Uma linha por decisão. Colunas canônicas:
@@ -360,4 +431,4 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=tipo_decisao,
             **kwargs,
         )
-        return self.cjsg_parse(raw)
+        return self.cjsg_parse(raw, tipo_decisao=tipo_decisao)

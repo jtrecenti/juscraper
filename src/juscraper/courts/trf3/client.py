@@ -26,12 +26,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
-from ...core.base import mensagem_de_kwargs_inesperados, recusar_kwargs_sem_efeito
+from ...core.base import recusar_kwargs_sem_efeito
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -47,7 +48,7 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
-from ...utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, resolve_deprecated_alias
+from ...utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 from ._tls import montar_tls_navegador
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
 from .cjsg_parse import cjsg_parse_manager
@@ -277,7 +278,8 @@ class TRF3Scraper(HTTPScraper):
         df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
         if download_pecas:
             df["pecas"] = [c.pecas for c in consultas]
-            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]
+            # Os stubs do pandas não aceitam coluna de listas.
+            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
             self._avisar_pecas(cnjs, consultas, endpoint)
         return df
 
@@ -409,9 +411,8 @@ class TRF3Scraper(HTTPScraper):
 
     def cpopg_parse(
         self,
-        brutos: list[dict[str, Any] | None] | None = None,
-        id_cnj_list: list[str] | None = None,
-        **kwargs: Any,
+        brutos: list[dict[str, Any] | None],
+        id_cnj_list: list[str],
     ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
@@ -425,31 +426,16 @@ class TRF3Scraper(HTTPScraper):
                 dicionário de envelopes JSON ou ``None`` por CNJ. Entradas
                 ``None`` viram linha só com ``id_cnj``.
             id_cnj_list: CNJs na mesma ordem de ``brutos``.
-            **kwargs: Só o alias deprecado ``htmls``, descrito abaixo. Qualquer
-                outro nome levanta ``TypeError``.
-
-        Aliases deprecados:
-            * ``htmls`` -> ``brutos`` (DeprecationWarning). O nome vem da
-              época em que o ``cpopg_download`` devolvia HTML; o conteúdo
-              agora precisa ser o dicionário da API.
 
         Raises:
-            TypeError: ``brutos`` ou ``id_cnj_list`` ausentes, kwarg
-                desconhecido, ou item de ``brutos`` que não é dicionário nem
-                ``None`` (o HTML do portal antigo, por exemplo).
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes,
-                ou ``brutos`` e ``htmls`` passados juntos.
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``
+                (o HTML do portal antigo, por exemplo).
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
 
         Returns:
             Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
                 ``motivo_falha``.
         """
-        brutos = resolve_deprecated_alias(kwargs, "htmls", "brutos", brutos)
-        if kwargs:
-            nomes = [repr(k) for k in kwargs]
-            raise TypeError(mensagem_de_kwargs_inesperados(f"{type(self).__name__}.cpopg_parse", nomes))
-        if brutos is None or id_cnj_list is None:
-            raise TypeError(f"{type(self).__name__}.cpopg_parse exige brutos e id_cnj_list")
         return self._parse(brutos, id_cnj_list, "cpopg_parse")
 
     def cpopg(
@@ -624,7 +610,7 @@ class TRF3Scraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência no portal do TRF3 (``web.trf3.jus.br/jurisprudencia``).
@@ -715,12 +701,6 @@ class TRF3Scraper(HTTPScraper):
                 * ``tamanho_pagina`` (Literal[10, 30, 50]): 10 (default), 30 ou 50 documentos
                   por página.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
-
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros do schema (base ou
@@ -774,13 +754,12 @@ class TRF3Scraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> list[str]:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
-        lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
             HTML de cada página baixada, na ordem pedida.
@@ -791,7 +770,7 @@ class TRF3Scraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
         validar_combinacoes(inp)

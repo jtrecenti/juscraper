@@ -2,13 +2,14 @@
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.params import SEARCH_ALIASES, apply_input_pipeline_search, normalize_pesquisa
+from juscraper.utils.params import apply_input_pipeline_search, normalize_pesquisa
 
 from .download import BASE_URL, cjsg_download
 from .parse import cjsg_parse
@@ -56,17 +57,16 @@ class TJPRScraper(HTTPScraper):
     def cjsg_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas brutas da busca de jurisprudência do TJPR.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
-        lista completa.
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
             Os HTMLs das páginas baixadas, um por página, que
@@ -77,8 +77,9 @@ class TJPRScraper(HTTPScraper):
                 páginas brutas sempre trazem as linhas da Corte IDH. Para
                 mantê-las, passe ``incluir_corte_idh=True`` a :meth:`cjsg_parse`.
             ValueError: Quando a primeira página baixada (a menor pedida) não
-                permite fixar o total de páginas; os casos estão em
-                :func:`juscraper.courts.tjpr.download.extract_total_pages`. O
+                permite fixar o total de páginas: sem a contagem "N registro(s)
+                encontrado(s)", ou com o link "Última Página" divergente dela
+                (:func:`juscraper.utils.pagination.resolve_total_pages`). O
                 scraper levanta depois da primeira página, em vez de estimar.
             PaginaInesperadaError: A resposta não é a página de resultados
                 (a da intranet, uma página de erro), ou uma página dentro do
@@ -104,7 +105,7 @@ class TJPRScraper(HTTPScraper):
     def _baixar(
         self,
         pesquisa: str | None,
-        paginas: int | list | range | None,
+        paginas: int | np.integer | list | range | None,
         data_julgamento_inicio: str | date | None,
         data_julgamento_fim: str | date | None,
         data_publicacao_inicio: str | date | None,
@@ -125,7 +126,7 @@ class TJPRScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             data_julgamento_inicio=data_julgamento_inicio,
             data_julgamento_fim=data_julgamento_fim,
             data_publicacao_inicio=data_publicacao_inicio,
@@ -169,6 +170,8 @@ class TJPRScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando ``incluir_corte_idh`` não é ``bool``.
+            PaginaInesperadaError: Quando um HTML não é página de resultados
+                (a da intranet, uma página de erro), como no download.
         """
         _validar_incluir_corte_idh(incluir_corte_idh)
         return cjsg_parse(
@@ -181,14 +184,14 @@ class TJPRScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         *,
         incluir_corte_idh: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.
 
@@ -196,6 +199,14 @@ class TJPRScraper(HTTPScraper):
         Direitos Humanos (Corte IDH) por página. Por padrão eles ficam de fora:
         uma página rende menos de 50 linhas e o total fica abaixo da contagem
         "registro(s) encontrado(s)" do portal, que soma as duas fontes.
+
+        ``ementa`` sai ``None`` em dois casos, ambos do portal: a decisão
+        monocrática, que ele publica sem ementa, e a decisão cuja ementa ele
+        ainda não liberou ao público, que mostra "Conteúdo pendente de análise e
+        liberação para consulta pública." no lugar do texto. Este segundo caso
+        é comum nas decisões recentes (em 30/11/2026, 79 das 100 primeiras
+        linhas de ``cjsg('"apostas online"')``) e gera um ``UserWarning`` com
+        a contagem.
 
         Args:
             pesquisa: Termo de busca livre.
@@ -218,14 +229,9 @@ class TJPRScraper(HTTPScraper):
                 não os tem. O portal não aplica a esses casos os filtros de
                 data: eles vêm com a própria ``data_julgamento``, fora do
                 intervalo pedido.
-            **kwargs: Só os aliases deprecados abaixo; os filtros aceitos são
-                os parâmetros explícitos, campos de :class:`InputCJSGTJPR`.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-            * ``data_inicio`` / ``data_fim`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_julgamento_de`` / ``data_julgamento_ate`` -> ``data_julgamento_inicio`` / ``data_julgamento_fim``
-            * ``data_publicacao_de`` / ``data_publicacao_ate`` -> ``data_publicacao_inicio`` / ``data_publicacao_fim``
+            **kwargs: Não há outros filtros: os aceitos são os parâmetros
+                explícitos, campos de :class:`InputCJSGTJPR`, e um nome
+                desconhecido levanta ``TypeError``.
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos, ou
@@ -261,15 +267,8 @@ class TJPRScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJPR`: fonte dos filtros aceitos.
         """
-        # Resolve search alias here so cjsg_parse receives the actual term
-        # for inteiro-teor lookups. Strip apenas SEARCH_ALIASES (query/termo)
-        # para evitar re-pass duplicado; date aliases (data_inicio/data_fim,
-        # *_de/*_ate) seguem em kwargs e sao normalizados pelo pipeline em
-        # cjsg_download via normalize_datas.
         _validar_incluir_corte_idh(incluir_corte_idh)
-        pesquisa_resolved = normalize_pesquisa(pesquisa, **kwargs)
-        for alias in SEARCH_ALIASES:
-            kwargs.pop(alias, None)
+        pesquisa_resolved = normalize_pesquisa(pesquisa)
         brutos = self._baixar(
             pesquisa_resolved, paginas, data_julgamento_inicio, data_julgamento_fim,
             data_publicacao_inicio, data_publicacao_fim, kwargs,
@@ -277,7 +276,7 @@ class TJPRScraper(HTTPScraper):
         )
         return self.cjsg_parse(brutos, pesquisa_resolved, incluir_corte_idh=incluir_corte_idh)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJPR.
 
         Raises:
@@ -285,7 +284,7 @@ class TJPRScraper(HTTPScraper):
         """
         raise NotImplementedError("Consulta de processos de 1º grau não implementada para TJPR.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJPR.
 
         Raises:

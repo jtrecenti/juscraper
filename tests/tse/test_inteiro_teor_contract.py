@@ -161,8 +161,10 @@ def test_lote_devolve_uma_linha_por_codigo_com_o_motivo_da_falha(tmp_path):
     responses.add(responses.GET, f"{INTEIRO_TEOR_URL}/7", status=404)
     _registrar("8", ENVELOPE)
 
+    # O ``np.int64`` é o código lido de um DataFrame.
+    codigos: list[int | np.integer | str] = [2972172, "1", np.int64(3522031), 7, 8]
     with pytest.warns(UserWarning, match=r"3 download\(s\) de inteiro teor falharam.*1: nao_pdf") as avisos:
-        df = jus.scraper("tse").baixar_inteiros_teores([2972172, "1", np.int64(3522031), 7, 8], diretorio=str(tmp_path))
+        df = jus.scraper("tse").baixar_inteiros_teores(codigos, diretorio=str(tmp_path))
 
     assert len(avisos) == 1
     assert list(df.columns) == ["codigo_decisao", "caminho_inteiro_teor", "motivo_falha"]

@@ -76,15 +76,14 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJBA, "ordenado_por", ["dataPublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJMT, "tipo_consulta", ["Acordao", "DecisaoMonocratica"], ["Decisao", "acordao"]),
     _literal(InputCJSGTJAP, "orgao", ["0", "tj", "recursal"], ["1", "turma"]),
-    # "Unanime" sai do schema: o client o converte em "Unânime" com DeprecationWarning.
+    # "Unanime" sem acento era aceito até a 0.5.0; o portal o trata como "Maioria".
     _literal(InputCJSGTJAP, "votacao", ["0", "Unânime", "Maioria"], ["Unanime", "unanime", "Empate"]),
     _literal(InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9]),
     _literal(InputCJSGTJRJ, "origem", ["1", "5", 4], ["6", 0]),
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJPA, "query_type", ["free", "anywords"], ["any", "anyWords"]),
-    # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os nomes e
-    # valores antigos (``query_scope="inteiroTeor"``, ``campo="I"``,
-    # ``inteiro_teor=True``) o client converte com DeprecationWarning.
+    # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores
+    # antigos (``"inteiroTeor"``, ``"I"``, ``True``) saíram na 0.7.0.
     _literal(InputCJSGTJPA, "buscar_em", ["ementa", "inteiro_teor"], ["inteiroTeor", "inteiroteor", "numero"]),
     _literal(InputCJSGTJSC, "buscar_em", ["ementa", "inteiro_teor"], ["E", "I", "numero"]),
     _literal(InputCJSGSTM, "buscar_em", ["ementa", "inteiro_teor", "numero"], ["inteiroTeor", "tudo"]),
@@ -114,8 +113,8 @@ _LITERAL_CASES = [
     _literal(
         InputCJSGTJRN, "buscar_em", ["ementa", "inteiro_teor"], ["inteiroTeor", "I", "numero", ""], _TJRN_SEM_TERMO
     ),
-    # 2 e 3 saem do schema: o client os converte em 151 e 15 com DeprecationWarning.
-    _literal(InputCJSGTJGO, "id_instancia", [0, 15, 151, "0", "151", 1], [2, "3", 16, 99]),
+    # Opções do seletor "Instância" do Projudi; 1, 2 e 3 eram aceitos até a 0.5.0.
+    _literal(InputCJSGTJGO, "id_instancia", [0, 15, 151, "0", "151"], [1, 2, "3", 16, 99]),
     _literal(InputCJSGTJGO, "id_serventia_subtipo", ["0", "14", "83", 0, 14], ["4", 99, True]),
     _literal(
         InputCJPGTJES,
@@ -156,7 +155,7 @@ class TestNumericFieldRejection:
 
 # (Schema, campo, kwargs obrigatórios, valor válido) — todo campo de tamanho de
 # página tipado como ``TamanhoPagina`` ou ``InteiroSemBool`` (Falcão). O valor válido respeita o domínio
-# próprio do endpoint (DataJud: 10 a 10000; Falcão: 5 ou 10).
+# próprio do endpoint (DataJud: 10 a 10000; Falcão: 5 ou 10; ComunicaCNJ: 5 a 100).
 _TAMANHO_PAGINA_CASES = [
     (InputCJSGTJBA, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJDFT, "tamanho_pagina", {"pesquisa": "x"}, 2),
@@ -167,7 +166,7 @@ _TAMANHO_PAGINA_CASES = [
     (InputListarDecisoesSTF, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputListarDecisoesFalcao, "tamanho_pagina", {"pesquisa": "x"}, 5),
     (InputListarProcessosDataJud, "tamanho_pagina", {}, 20),
-    (InputListarComunicacoesComunicaCNJ, "itens_por_pagina", {"pesquisa": "x"}, 2),
+    (InputListarComunicacoesComunicaCNJ, "itens_por_pagina", {"pesquisa": "x"}, 5),
     (InputPesquisaPdpj, "itens_por_pagina", {}, 2),
 ]
 

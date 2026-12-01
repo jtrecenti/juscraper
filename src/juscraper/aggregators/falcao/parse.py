@@ -12,10 +12,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from datetime import date
 from typing import Any
 
-from ...core.parse_utils import html_para_texto, normalizar_texto
-from ...utils.pagination import contagem_json
+from ...core.parse_utils import html_para_texto, ler_data_br, normalizar_texto
+from ...utils.pagination import RespostaJson
 
 logger = logging.getLogger(__name__)
 
@@ -64,24 +65,8 @@ _ORGAOS_OJ: dict[str, str] = {
 }
 
 
-def parse_total(data: dict[str, Any]) -> int | None:
-    """Le ``quantidadeTotal`` do envelope JSON.
-
-    Devolve ``None`` quando a chave falta ou nao e inteiro >= 0
-    (:func:`~juscraper.utils.pagination.contagem_json`): o client o passa a
-    :func:`~juscraper.utils.pagination.resolve_total_pages`, que levanta
-    ``PaginaInesperadaError`` em vez de estimar o total.
-    """
-    return contagem_json(data, "quantidadeTotal")
-
-
-def eh_pagina_de_documentos(data: object) -> bool:
-    """Diz se a resposta é uma página da busca: objeto JSON com a lista ``documentos``."""
-    return isinstance(data, dict) and isinstance(data.get("documentos"), list)
-
-
-def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
-    """Um resumo (``blake2b``) de cada documento da página, para conferir que ela não repete outra.
+def chave_do_documento(doc: dict[str, Any]) -> str:
+    """Um resumo (``blake2b``) do documento serializado, para conferir que a página não repete outra.
 
     As coleções não têm um identificador comum (``idDocumentoAcordao``,
     ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro,
@@ -89,10 +74,22 @@ def chaves_dos_documentos(data: dict[str, Any]) -> list[str]:
     documentos, campo a campo. O resumo, e não o texto, fica na conferência
     durante a coleta inteira.
     """
-    return [
-        hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
-        for doc in data["documentos"]
-    ]
+    return hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
+
+
+#: Onde a resposta da busca traz o total (``quantidadeTotal``), os documentos e a chave de cada um. A contagem
+#: ausente ou que não é inteiro >= 0 vale ``None``, e :func:`~juscraper.utils.pagination.contagem_pelos_resultados`
+#: levanta ``PaginaInesperadaError`` em vez de estimar o total.
+RESPOSTA = RespostaJson(("quantidadeTotal",), ("documentos",), chave_do_documento)
+
+
+def data_juntada(doc: dict[str, Any]) -> date | None:
+    """O ``dataJuntada`` (``DD/MM/AAAA``, ver :func:`~juscraper.core.parse_utils.ler_data_br`) de um documento.
+
+    ``None`` sem ele ou fora do formato estrito. Os ``precedentes`` não têm
+    data de juntada.
+    """
+    return ler_data_br(doc.get("dataJuntada")) if isinstance(doc, dict) else None
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:
@@ -123,14 +120,14 @@ def _chave_precedente(doc: dict[str, Any]) -> str | None:
     return "-".join(partes)
 
 
-def _texto_limpo(html: Any) -> str | None:
+def _texto_limpo(html: object) -> str | None:
     """Converte a ementa HTML em texto, um parágrafo por linha; vazia vira ``None``."""
     if not isinstance(html, str):
         return None
     return html_para_texto(html) or None
 
 
-def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> Any:
+def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> object:
     for chave in chaves:
         valor = doc.get(chave)
         if valor not in (None, ""):
@@ -185,6 +182,11 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
             doc[campo] = normalizar_texto(doc[campo])
 
     return doc
+
+
+#: Colunas que :func:`parse_documentos` garante em toda linha, as da busca sem
+#: resultado. Com resultados, entram também os campos brutos de cada coleção.
+COLUNAS_GARANTIDAS = ["processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"]
 
 
 def parse_documentos(data: dict[str, Any], colecao: str) -> list[dict[str, Any]]:

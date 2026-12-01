@@ -9,6 +9,8 @@ alias do ``listar_processos``, apenas trocando o payload por
 
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import pytest
 import requests
@@ -16,7 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import RetryExhaustedError
+from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 
 CNJ_TJSP = "0000001-02.2024.8.26.0100"
 CNJ_TJRS = "0000001-02.2024.8.21.0001"
@@ -125,6 +127,8 @@ class TestReturnShape:
 
         assert len(df) == 1
         row = df.iloc[0]
+        assert row["tribunal"] == "TJSP"
+        assert row["alias"] == "api_publica_tjsp"
         assert row["count"] is pd.NA
         assert row["error"] == "http_404"
         assert row["relation"] is None
@@ -136,9 +140,8 @@ class TestReturnShape:
             (requests.ReadTimeout("lento"), "timeout"),
             (requests.ConnectTimeout("sem rota"), "conexao"),
             (requests.ConnectionError("recusada"), "conexao"),
-            # ``response.json()`` de um 200 que não é JSON; antes saía
-            # ``"JSONDecodeError: Expecting value: ..."``.
-            (requests.JSONDecodeError("Expecting value", "<html>", 0), "json_invalido"),
+            # Um 200 que não é JSON; antes saía ``"JSONDecodeError: Expecting value: ..."``.
+            (InvalidJSONResponseError("https://api/_search", 200, 1, "text/html", "<html>"), "json_invalido"),
             # Fora do vocabulário de ``motivo_falha``: classe e mensagem.
             (requests.TooManyRedirects("laço"), "TooManyRedirects: laço"),
         ],
@@ -226,17 +229,21 @@ class TestReturnShape:
         ],
     )
     def test_resposta_200_fora_do_formato_vira_json_invalido_na_linha(self, corpo):
-        """Antes levantava ``AttributeError`` (ou contava 0) e perdia a contagem do TJSP (#511)."""
+        """Antes levantava ``AttributeError`` (ou contava 0) e perdia a contagem do TJSP (#511).
+
+        O tribunal com a resposta fora do formato vem antes: a contagem segue para o seguinte.
+        """
         total_tjsp = {"hits": {"total": {"value": 12345, "relation": "eq"}}}
-        responses.add(responses.POST, f"{URL_API}/api_publica_tjsp/_search", json=total_tjsp)
         responses.add(responses.POST, f"{URL_API}/api_publica_tjrs/_search", json=corpo)
+        responses.add(responses.POST, f"{URL_API}/api_publica_tjsp/_search", json=total_tjsp)
 
-        df = jus.scraper("datajud").contar_processos(numero_processo=[CNJ_TJSP, CNJ_TJRS])
+        df = jus.scraper("datajud").contar_processos(numero_processo=[CNJ_TJRS, CNJ_TJSP])
 
-        assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
-        assert df["count"].tolist() == [12345, pd.NA]
-        assert df["relation"].tolist() == ["eq", None]
-        assert df["error"].tolist() == [None, "json_invalido"]
+        assert df["tribunal"].tolist() == ["TJRS", "TJSP"]
+        assert df["alias"].tolist() == ["api_publica_tjrs", "api_publica_tjsp"]
+        assert df["count"].tolist() == [pd.NA, 12345]
+        assert df["relation"].tolist() == [None, "eq"]
+        assert df["error"].tolist() == ["json_invalido", None]
 
     def test_relation_gte_quando_truncado(self, monkeypatch):
         def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
@@ -320,6 +327,24 @@ class TestFiltrosNovos176:
                 ano_ajuizamento=2024,
             )
 
+    def test_data_ajuizamento_aceita_data_br_e_date(self, captured_payloads):
+        """O mesmo caminho do ``listar``: ``DD/MM/AAAA`` e ``date`` vão em ISO ao ``range``."""
+        jus.scraper("datajud").contar_processos(
+            tribunal="TJSP",
+            data_ajuizamento_inicio="01/01/2024",
+            data_ajuizamento_fim=date(2024, 3, 31),
+        )
+
+        shoulds = captured_payloads[0]["payload"]["query"]["bool"]["must"][0]["bool"]["should"]
+        intervalos = [s["range"]["dataAjuizamento"] for s in shoulds]
+        assert {i["gte"] for i in intervalos} == {"2024-01-01", "20240101000000"}
+        assert any(i["lte"].startswith("2024-03-31") for i in intervalos)
+
+    def test_data_ajuizamento_fim_sozinho_ilegivel_levanta(self, captured_payloads):
+        with pytest.raises(ValueError, match="'data_ajuizamento_fim' inválida"):
+            jus.scraper("datajud").contar_processos(tribunal="TJSP", data_ajuizamento_fim="31/02/2024")
+        assert captured_payloads == []
+
     def test_data_e_ano_excluem(self):
         scraper = jus.scraper("datajud")
         with pytest.raises(Exception, match="mutuamente exclusivos"):
@@ -383,7 +408,7 @@ class TestMultiplosTribunais:
         chamadas = []
 
         def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
-            chamadas.append(alias)
+            chamadas.append((alias, query_payload["query"]))
             return {
                 "hits": {"total": {"value": len(alias), "relation": "eq"}, "hits": []}
             }
@@ -394,12 +419,17 @@ class TestMultiplosTribunais:
         # 1 CNJ TJAC + 1 CNJ TJSP — devem virar 2 chamadas, 2 linhas no df
         cnj_tjac = "00033258820148010001"  # id_justica=8, id_tribunal=01 → TJAC
         cnj_tjsp = "01234567820238260001"  # id_justica=8, id_tribunal=26 → TJSP
-        df = scraper.contar_processos(numero_processo=[cnj_tjac, cnj_tjsp])
+        # Um CNJ inválido no meio não interrompe os seguintes.
+        with pytest.warns(UserWarning, match="CNJ inválido"):
+            df = scraper.contar_processos(numero_processo=[cnj_tjac, "123", cnj_tjsp])
 
-        assert len(chamadas) == 2
-        assert len(df) == 2
-        # Cada linha deve referir-se ao tribunal certo
-        assert set(df["alias"].tolist()) == {"api_publica_tjac", "api_publica_tjsp"}
+        # Cada tribunal conta só os seus CNJs.
+        assert chamadas == [
+            ("api_publica_tjac", {"bool": {"must": [{"terms": {"numeroProcesso": [cnj_tjac]}}]}}),
+            ("api_publica_tjsp", {"bool": {"must": [{"terms": {"numeroProcesso": [cnj_tjsp]}}]}}),
+        ]
+        assert df["tribunal"].tolist() == ["TJAC", "TJSP"]
+        assert df["alias"].tolist() == ["api_publica_tjac", "api_publica_tjsp"]
 
     def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch):
         eventos: list[str] = []

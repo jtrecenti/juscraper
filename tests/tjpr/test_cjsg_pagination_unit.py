@@ -13,7 +13,8 @@ import re
 
 import pytest
 
-from juscraper.courts.tjpr.download import extract_total_pages
+from juscraper.courts.tjpr.download import _contagem
+from juscraper.utils.pagination import Contagem
 from tests._helpers import load_sample
 
 _LINK_ULTIMA_RE = re.compile(r'<a class="arrowLastOn"[^>]*>.*?</a>')
@@ -64,32 +65,32 @@ def _sem_contagem(html: str) -> str:
         ("no_results.html", 1),
     ],
 )
-def test_extract_total_pages(sample_name: str, expected: int):
-    assert extract_total_pages(_sample(sample_name)) == expected
+def test_contagem(sample_name: str, expected: int):
+    assert _contagem(_sample(sample_name)).n_pags == expected
 
 
-def test_extract_total_pages_pagina_unica_real_devolve_um():
+def test_contagem_pagina_unica_real_devolve_um():
     """Busca real com 6 resultados: os dois paginadores trazem "Última" desativada, sem href."""
     html = _sample("single_page.html")
     assert "arrowLastOn" not in html
     assert html.count('class="arrowLastOff"') == 2
-    assert extract_total_pages(html) == 1
+    assert _contagem(html) == Contagem(n_pags=1, n_resultados=6, resultados_por_pagina=50)
 
 
-def test_extract_total_pages_na_ultima_pagina_ignora_ultima_desativada():
+def test_contagem_na_ultima_pagina_ignora_ultima_desativada():
     """Com ``paginas`` explícito, a menor pedida pode ser a última, onde "Última" vem desativada."""
     html = _LINK_ULTIMA_RE.sub(lambda _m: _ancora("arrowLastOff"), _sample("results_normal_page_02.html"))
     assert "arrowLastOn" not in html
-    assert extract_total_pages(html, pagina=_TOTAL) == _TOTAL
+    assert _contagem(html, pagina=_TOTAL).n_pags == _TOTAL
     # Na página 1, a mesma âncora desativada quer dizer total 1 e diverge da contagem.
     with pytest.raises(ValueError, match=r"aponta \[1\]"):
-        extract_total_pages(html)
+        _contagem(html)
 
 
-def test_extract_total_pages_dois_links_ultima_iguais_no_mesmo_paginador():
+def test_contagem_dois_links_ultima_iguais_no_mesmo_paginador():
     html = _acrescenta_depois_da_ultima(_pagina_1(), lambda link: link)
     assert html.count(_PAGE_NUMBER_ULTIMA) == 4
-    assert extract_total_pages(html) == _TOTAL
+    assert _contagem(html).n_pags == _TOTAL
 
 
 @pytest.mark.parametrize(
@@ -112,17 +113,17 @@ def test_extract_total_pages_dois_links_ultima_iguais_no_mesmo_paginador():
         ),
     ],
 )
-def test_extract_total_pages_markup_alterado_continua_lendo_a_contagem(variante):
+def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
     """Contêiner renomeado ou link sumido nao pode virar 1: a contagem continua na pagina."""
-    assert extract_total_pages(variante(_pagina_1())) == _TOTAL
+    assert _contagem(variante(_pagina_1())).n_pags == _TOTAL
 
 
-def test_extract_total_pages_link_ultima_fora_do_navigator_ainda_e_conferido():
+def test_contagem_link_ultima_fora_do_navigator_ainda_e_conferido():
     """Com o contêiner renomeado, um link "Última" divergente continua pego."""
     html = _pagina_1().replace('id="navigator"', 'id="navegador"')
     html = html.replace(_PAGE_NUMBER_ULTIMA, "['pageNumber'].value='7'")
     with pytest.raises(ValueError, match=r"aponta \[7\]"):
-        extract_total_pages(html)
+        _contagem(html)
 
 
 @pytest.mark.parametrize(
@@ -189,21 +190,21 @@ def test_extract_total_pages_link_ultima_fora_do_navigator_ainda_e_conferido():
         ),
     ],
 )
-def test_extract_total_pages_levanta_quando_nao_fixa_o_total(variante, mensagem: str):
+def test_contagem_levanta_quando_nao_fixa_o_total(variante, mensagem: str):
     """Sem contagem, ou com link que nao bate com ela: levanta em vez de estimar."""
     with pytest.raises(ValueError, match=mensagem):
-        extract_total_pages(variante(_pagina_1()))
+        _contagem(variante(_pagina_1()))
 
 
-def test_extract_total_pages_html_sem_contagem_nem_paginador_levanta():
+def test_contagem_html_sem_contagem_nem_paginador_levanta():
     """Pagina de erro ou markup novo: antes virava 1 pagina em silencio."""
     with pytest.raises(ValueError, match="não traz a contagem"):
-        extract_total_pages("<div>HTML totalmente diferente sem informacao de paginacao</div>")
+        _contagem("<div>HTML totalmente diferente sem informacao de paginacao</div>")
 
 
-def test_extract_total_pages_pagina_unica_com_contagem_de_varias_paginas_levanta():
+def test_contagem_pagina_unica_com_contagem_de_varias_paginas_levanta():
     """Com "Última" e "Próxima" desativadas, uma contagem acima de 50 é contraditória."""
     html = _sample("single_page.html").replace("6 registro(s) encontrado(s)", "60 registro(s) encontrado(s)")
     assert _LINK_PROXIMA_RE.search(html) is None
     with pytest.raises(ValueError, match=r"aponta \[1\]"):
-        extract_total_pages(html)
+        _contagem(html)

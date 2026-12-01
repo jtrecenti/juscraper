@@ -1,6 +1,4 @@
-"""
-Functions for downloading specific data from the Datajud API.
-"""
+"""Functions for downloading specific data from the Datajud API."""
 import logging
 from typing import Any
 
@@ -8,6 +6,7 @@ import requests
 
 from ...core.avisos import avisar
 from ...core.http import RequestFn
+from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
 
@@ -150,6 +149,14 @@ def _build_query_amigavel(
         # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
         # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
         # dois universos.
+        # Os dois lados cobrem o dia final inteiro: medido em 29/11/2026, o
+        # ``lte`` só com a data é arredondado pelo Elasticsearch para o fim do
+        # dia (no TJAC, ``2024-03-14`` a ``2024-03-14`` achou os mesmos 257
+        # processos ISO que ``T23:59:59.999``, com horas como
+        # ``2024-03-14T07:37:30.000Z``), e a forma compacta vai em segundos
+        # inteiros (``20240314083658``). Com a consulta inteira, 14/03/2024 e
+        # 15/03/2024 somam o intervalo dos dois dias: TJAC, 385 + 276 = 661
+        # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
         range_iso: dict[str, str] = {}
         range_compact: dict[str, str] = {}
         if data_ajuizamento_inicio is not None:
@@ -242,6 +249,7 @@ def call_datajud_api(
     api_key: str,
     requisitar: RequestFn,
     query_payload: dict[str, Any],
+    *,
     verbose: bool = False,
 ) -> dict[str, Any]:
     """Faz a busca ``_search`` de um alias do DataJud e devolve o JSON da resposta.
@@ -268,7 +276,10 @@ def call_datajud_api(
         requests.HTTPError: Status de erro que não se repete (401, 500, 504
             depois do fallback), com a resposta em ``.response``.
         requests.Timeout: Timeout, também depois do fallback.
-        requests.RequestException: Erro de conexão ou corpo que não é JSON.
+        requests.RequestException: Erro de conexão.
+        juscraper.core.exceptions.InvalidJSONResponseError: Resposta 200 cujo
+            corpo não é JSON (página de manutenção, gateway). Não é repetida: o
+            gateway sobrecarregado já sai como 502, 503 ou 504.
 
     Note:
         Em ``HTTP 504`` ou ``Timeout`` (gateway saturado), refaz a busca **uma
@@ -303,8 +314,8 @@ def call_datajud_api(
 
     def _do_post() -> dict[str, Any]:
         response = requisitar("POST", api_url, json=query_payload, headers=headers, on_response=_registrar)
-        data: dict[str, Any] = response.json()
-        return data
+        # O corpo não é relido; as tentativas por status do perfil e o fallback de 504 ficam no log.
+        return exigir_json(response, dict, url=api_url)
 
     try:
         return _do_post()

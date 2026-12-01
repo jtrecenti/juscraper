@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, NoReturn
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -40,29 +41,39 @@ class TJRJScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=60),
     }
 
-    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None):
+    def __init__(self, sleep_time: float = 1.0, *, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__("TJRJ", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         ano_inicio: str | int | None = None,
         ano_fim: str | int | None = None,
         competencia: CompetenciaAceita | None = None,
         origem: OrigemAceita = "1",
+        *,
         tipo_acordao: bool = True,
         tipo_monocratica: bool = True,
         magistrado_codigo: str | None = None,
         orgao_codigo: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list:
         """Baixa as páginas de resultado da busca de jurisprudência do TJRJ.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`cjsg`; veja lá a
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
@@ -79,7 +90,7 @@ class TJRJScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            consume_pesquisa_aliases=True,
+            conferir_pesquisa=True,
             ano_inicio=ano_inicio,
             ano_fim=ano_fim,
             competencia=competencia,
@@ -121,8 +132,8 @@ class TJRJScraper(HTTPScraper):
     def cjsg(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        **kwargs,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência (acórdãos + monocráticas) no TJRJ.
 
@@ -169,18 +180,16 @@ class TJRJScraper(HTTPScraper):
                   julgador, separados por vírgula. Backend:
                   ``hfCodOrgs``.
 
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
-
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, **incluindo**
                 ``data_julgamento_inicio`` / ``data_julgamento_fim`` /
                 ``data_publicacao_inicio`` / ``data_publicacao_fim`` — o
                 backend ASPX do TJRJ não expõe esses filtros; use
                 ``ano_inicio`` / ``ano_fim`` (granularidade anual apenas).
-            ValidationError: Quando um filtro tem formato inválido ou
+            ValidationError: Quando um filtro tem formato inválido,
                 ``ano_inicio`` e posterior a ``ano_fim``, que o portal
-                responderia sem resultados.
+                responderia sem resultados, ou ``pesquisa`` está vazia, que o
+                formulário não deixa buscar.
             ValueError: Quando ``ano_inicio``, ``ano_fim`` ou ``competencia``
                 não é opção do form da ``origem`` pedida (ex.: ``ano_inicio=2020``
                 com ``origem="2"``, ou ``competencia="1"`` com ``origem="5"``),
@@ -211,7 +220,7 @@ class TJRJScraper(HTTPScraper):
         raw = self.cjsg_download(pesquisa=pesquisa, paginas=paginas, **kwargs)
         return self.cjsg_parse(raw)
 
-    def cpopg(self, id_cnj: str | list[str]):
+    def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJRJ.
 
         Raises:
@@ -219,7 +228,7 @@ class TJRJScraper(HTTPScraper):
         """
         raise NotImplementedError("TJRJ does not implement cpopg.")
 
-    def cposg(self, id_cnj: str | list[str]):
+    def cposg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de segundo grau: não implementada para o TJRJ.
 
         Raises:

@@ -24,8 +24,8 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3, validar_combinacoes
-from tests._helpers import assert_unknown_kwarg_raises, params_enviados, url_enviada
-from tests.trf3._cjsg_mock import add_page, add_search
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, params_enviados, url_enviada
+from tests.trf3._cjsg_mock import add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
 
 #: Bases cujo formulário não tem os filtros só de acórdãos.
@@ -153,11 +153,40 @@ def test_cjsg_sistema_interamericano_por_nome_vira_id_da_opcao(mocker, nome, tem
     jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano=nome)
 
 
+_OPCAO_HERZOG = '<option value="3" >CORTE  IDH - CASO HERZOG E OUTROS VS. BRASIL </option>'
+_OPCAO_QUE_CONTEM_HERZOG = (
+    '<option value="99" >CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL - SUPERVISÃO DE CUMPRIMENTO</option>'
+)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker):
+    """``"CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL"`` vai como ``tema=3``, sem erro de ambiguidade.
+
+    O dropdown capturado não tem um caso cujo nome contenha o de outro; o teste
+    acrescenta ao formulário real da aba de acórdãos uma opção que contém o
+    nome inteiro do caso Herzog (ID 3), como seria uma supervisão de
+    cumprimento do mesmo caso.
+    """
+    mocker.patch("time.sleep")
+    formulario = sample("index_acordaos.html").decode("utf-8")
+    assert formulario.count(_OPCAO_HERZOG) == 1
+    formulario = formulario.replace(_OPCAO_HERZOG, _OPCAO_HERZOG + _OPCAO_QUE_CONTEM_HERZOG)
+    add_search(_body(tema="3"), "no_results.html", aba=formulario.encode("utf-8"))
+
+    df = jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano="CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL")
+
+    assert df.empty
+    assert len(responses.calls) == 3
+
+
 @pytest.mark.parametrize(
     ("nome", "mensagem", "candidatas"),
     [
         ("Peru", "ambíguo", ["10:", "12:", "13:"]),
         ("caso que não existe", "não aparece em nenhuma", ["1:", "2:", "13:"]),
+        # Sem letra nem número: o trecho vazio estaria em toda opção.
+        ("☃", "não tem letra nem número", []),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
@@ -239,7 +268,7 @@ def test_cjsg_monocraticas_recusam_filtros_sem_campo(filtro, base):
 
 
 def test_cjsg_sem_criterio_levanta():
-    with pytest.raises(ValueError, match="informe pesquisa"):
+    with pytest.raises(ValueError, match="informe ao menos um de: pesquisa"):
         jus.scraper("trf3").cjsg("   ")
 
 
@@ -260,7 +289,7 @@ def test_cjsg_sem_criterio_levanta():
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
     """Whitespace is not a criterion: without it the portal gets a search with none."""
-    with pytest.raises(ValueError, match="informe pesquisa"):
+    with pytest.raises(ValueError, match="informe ao menos um de: pesquisa"):
         jus.scraper("trf3").cjsg(paginas=1, **{filtro: valor})
 
     assert len(responses.calls) == 0
@@ -270,14 +299,14 @@ def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
 @pytest.mark.parametrize("base", ["monocraticas", "monocraticas_turmas_recursais"])
 def test_cjsg_monocraticas_nao_recusam_filtro_so_com_espacos(filtro, base):
     """A whitespace-only filter counts as absent, so the monocráticas do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3(pesquisa="medicamento", base=base, **{filtro: "   "}))
+    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
 
 
 @pytest.mark.parametrize("filtro", ["numero_classe", "legislacao"])
 @pytest.mark.parametrize("base", BASES_SEM_ACORDAOS)
 def test_cjsg_outras_bases_nao_recusam_filtro_de_acordaos_so_com_espacos(filtro, base):
     """A whitespace-only acórdãos filter counts as absent, so the other bases do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3(pesquisa="medicamento", base=base, **{filtro: "   "}))
+    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
 
 
 @pytest.mark.parametrize("valor", [0, -3, True])
@@ -308,79 +337,33 @@ def test_cjsg_download_unknown_kwarg_raises():
     assert_unknown_kwarg_raises(jus.scraper("trf3").cjsg_download, "kwarg_inventado", "medicamento", paginas=1)
 
 
-@pytest.mark.parametrize("alias", ["query", "termo"])
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_alias_de_pesquisa_emite_deprecation(mocker, alias):
-    mocker.patch("time.sleep")
-    add_search(_body(txtPesquisaLivre="medicamento"), "no_results.html")
-
-    with pytest.warns(DeprecationWarning, match=f"{alias}.*deprecado"):
-        jus.scraper("trf3").cjsg(paginas=1, **{alias: "medicamento"})
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_alias_data_inicio_vira_data_de_julgamento(mocker):
-    mocker.patch("time.sleep")
-    add_search(
-        _body(txtPesquisaLivre="medicamento", data_inicial="01/01/2026", data_final="30/06/2026", data_tipo="1"),
-        "no_results.html",
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases de ``pesquisa`` e das datas saíram na 0.7.0: os nomes antigos levantam ``TypeError``."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("trf3"), metodo),
+        ALIASES_REMOVIDOS,
+        "medicamento",
+        valor="2026-01-01",
+        paginas=1,
+        rotulo=f"TRF3Scraper.{metodo}()",
     )
-
-    with pytest.warns(DeprecationWarning, match=r"'data_(inicio|fim)' está deprecado") as avisos:
-        jus.scraper("trf3").cjsg("medicamento", paginas=1, data_inicio="2026-01-01", data_fim="2026-06-30")
-
-    mensagens = [str(w.message) for w in avisos]
-    assert any("data_inicio" in m and "deprecado" in m for m in mensagens)
-    assert any("data_fim" in m and "deprecado" in m for m in mensagens)
+    assert not responses.calls
 
 
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_alias_data_julgamento_de_ate(mocker):
-    mocker.patch("time.sleep")
-    add_search(
-        _body(txtPesquisaLivre="medicamento", data_inicial="01/01/2026", data_final="30/06/2026", data_tipo="1"),
-        "no_results.html",
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate
+def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo):
+    """Sem ``pesquisa`` (opcional no TRF3), ``query``/``termo`` não viram o termo da busca: levantam ``TypeError``."""
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("trf3"), metodo),
+        ["query", "termo"],
+        valor="medicamento",
+        paginas=1,
+        rotulo=f"TRF3Scraper.{metodo}()",
     )
-
-    with pytest.warns(DeprecationWarning, match=r"'data_julgamento_(de|ate)' está deprecado") as avisos:
-        jus.scraper("trf3").cjsg(
-            "medicamento", paginas=1, data_julgamento_de="2026-01-01", data_julgamento_ate="2026-06-30",
-        )
-
-    mensagens = [str(w.message) for w in avisos]
-    assert any("data_julgamento_de" in m for m in mensagens)
-    assert any("data_julgamento_ate" in m for m in mensagens)
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_alias_data_publicacao_de_ate(mocker):
-    mocker.patch("time.sleep")
-    add_search(
-        _body(txtPesquisaLivre="medicamento", data_inicial="01/01/2026", data_final="30/06/2026", data_tipo="0"),
-        "no_results.html",
-    )
-
-    with pytest.warns(DeprecationWarning, match=r"'data_publicacao_(de|ate)' está deprecado") as avisos:
-        jus.scraper("trf3").cjsg(
-            "medicamento", paginas=1, data_publicacao_de="2026-01-01", data_publicacao_ate="2026-06-30",
-        )
-
-    mensagens = [str(w.message) for w in avisos]
-    assert any("data_publicacao_de" in m for m in mensagens)
-    assert any("data_publicacao_ate" in m for m in mensagens)
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_download_alias_query(mocker):
-    """``cjsg_download`` runs the same pipeline as ``cjsg``."""
-    mocker.patch("time.sleep")
-    add_search(_body(txtPesquisaLivre="medicamento"), "no_results.html")
-
-    with pytest.warns(DeprecationWarning, match="query.*deprecado"):
-        brutos = jus.scraper("trf3").cjsg_download(query="medicamento", paginas=1)
-
-    assert isinstance(brutos, list)
-    assert len(brutos) == 1
+    assert not responses.calls
 
 
 @pytest.mark.parametrize(
@@ -508,7 +491,9 @@ def test_cjsg_tamanho_pagina_chega_ao_payload_e_a_conta_de_paginas(mocker):
     chosen size requests ``np=13`` and finds no mock.
     """
     mocker.patch("time.sleep")
-    add_search(_body(txtPesquisaLivre="medicamento", opcaoQtdePagina="50"), "results_normal_page_01.html")
+    add_search(
+        _body(txtPesquisaLivre="medicamento", opcaoQtdePagina="50"), "results_normal_page_01.html", documentos=50
+    )
     for pagina in range(2, 13):
         add_page(pagina, "results_normal_page_02.html", distinta=True)
 

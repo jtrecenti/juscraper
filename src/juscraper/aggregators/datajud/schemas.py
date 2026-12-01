@@ -8,16 +8,16 @@ campos bate byte-a-byte com a assinatura publica do metodo.
 """
 from __future__ import annotations
 
-from datetime import date
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import PaginasMixin, TamanhoPagina
+from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO
 
 
-def _coerce_to_str_list(v: Any) -> Any:
+def _coerce_to_str_list(v: object) -> object:
     # Codigos CNJ de assunto sao inteiros por natureza (TPU); o backend
     # Elasticsearch coage int -> str em campos keyword transparentemente.
     # Rodamos em ``mode="before"`` para que o tipo final do campo continue
@@ -27,7 +27,7 @@ def _coerce_to_str_list(v: Any) -> Any:
     return [str(x) if isinstance(x, int) and not isinstance(x, bool) else x for x in v]
 
 
-def _coerce_to_int_list(v: Any) -> Any:
+def _coerce_to_int_list(v: object) -> object:
     # Simetrico a _coerce_to_str_list para ``movimentos_codigo``: aceitamos
     # str (ex.: vinda de planilha/CSV) antes da validacao de tipo. Strings
     # nao-numericas viram ValueError com mensagem nomeando o campo.
@@ -59,10 +59,9 @@ class _InputFiltrosDataJud(BaseModel):
 
     **Filtros de data**: o DataJud filtra por ``dataAjuizamento``, nao por
     julgamento. Por isso o nome canonico aqui e ``data_ajuizamento_inicio``/
-    ``_fim`` em vez do alias generico ``data_inicio``/``_fim`` (que
-    ``normalize_datas`` mapeia para ``data_julgamento_*`` no mundo
-    jurisprudencia). ``extra='forbid'`` faz quem usar o nome generico
-    receber um erro explicito.
+    ``_fim``, e nao um nome generico como ``data_inicio``/``_fim``.
+    ``extra='forbid'`` faz quem usar um nome generico receber um erro
+    explicito.
 
     **Override Elasticsearch**: ``query`` recebe um ``dict`` literal que
     vira a chave ``query`` do payload. Mutuamente exclusivo com todos os
@@ -76,6 +75,9 @@ class _InputFiltrosDataJud(BaseModel):
     ``assunto`` e ``str`` em ``movimentos_codigo`` (vindos de planilha/CSV)
     antes da validacao de tipo (refs #217).
     """
+
+    # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     numero_processo: str | list[str] | None = None
     tribunal: str | None = None
@@ -96,13 +98,29 @@ class _InputFiltrosDataJud(BaseModel):
 
     @field_validator("assunto", mode="before")
     @classmethod
-    def _normalize_assunto(cls, v: Any) -> Any:
+    def _normalize_assunto(cls, v: object) -> object:
         return _coerce_to_str_list(v)
 
     @field_validator("movimentos_codigo", mode="before")
     @classmethod
-    def _normalize_movimentos_codigo(cls, v: Any) -> Any:
+    def _normalize_movimentos_codigo(cls, v: object) -> object:
         return _coerce_to_int_list(v)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _converter_datas(cls, dados: object) -> object:
+        """Lê ``data_ajuizamento_*`` nos formatos de toda a biblioteca e as reescreve em ISO.
+
+        O caminho único da data do usuário (:func:`converter_intervalo_usuario`):
+        ``DD/MM/AAAA``, ``AAAA-MM-DD``, ``date`` etc.; limite ilegível, mesmo
+        sozinho, ou início depois do fim levantam ``ValueError``.
+        """
+        # Com campo desconhecido, a conversão espera: o ``extra_forbidden`` sai antes, como ``TypeError``.
+        if not isinstance(dados, dict) or not dados.keys() <= cls.model_fields.keys():
+            return dados
+        dados = dict(dados)
+        converter_intervalo_usuario(dados, "data_ajuizamento", cls.BACKEND_DATE_FORMAT)
+        return dados
 
     @model_validator(mode="after")
     def _validar_datas_e_ano_excluem(self) -> Self:
@@ -117,43 +135,8 @@ class _InputFiltrosDataJud(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def _validar_formato_datas(self) -> Self:
-        for campo in ("data_ajuizamento_inicio", "data_ajuizamento_fim"):
-            valor = getattr(self, campo)
-            if valor is None:
-                continue
-            try:
-                date.fromisoformat(valor)
-            except ValueError as exc:
-                raise ValueError(
-                    f"'{campo}' deve estar no formato 'YYYY-MM-DD' (ISO 8601). "
-                    f"Recebido: {valor!r}."
-                ) from exc
-        return self
-
-    @model_validator(mode="after")
-    def _validar_range_datas(self) -> Self:
-        if (
-            self.data_ajuizamento_inicio is not None
-            and self.data_ajuizamento_fim is not None
-        ):
-            inicio = date.fromisoformat(self.data_ajuizamento_inicio)
-            fim = date.fromisoformat(self.data_ajuizamento_fim)
-            if inicio > fim:
-                raise ValueError(
-                    f"'data_ajuizamento_inicio' ({self.data_ajuizamento_inicio}) deve "
-                    f"ser <= 'data_ajuizamento_fim' ({self.data_ajuizamento_fim})."
-                )
-        return self
-
-    @model_validator(mode="after")
     def _validar_tipos_movimentacao_conhecidos(self) -> Self:
-        if not self.tipos_movimentacao:
-            return self
-        desconhecidos = [
-            t for t in self.tipos_movimentacao  # pylint: disable=not-an-iterable
-            if t not in TIPOS_MOVIMENTACAO
-        ]
+        desconhecidos = [t for t in self.tipos_movimentacao or () if t not in TIPOS_MOVIMENTACAO]
         if desconhecidos:
             validos = sorted(TIPOS_MOVIMENTACAO.keys())
             raise ValueError(
@@ -202,8 +185,9 @@ class _InputFiltrosDataJud(BaseModel):
 # ``ValidationError`` listando quais foram passados junto. ``tribunal`` fica
 # de fora porque nao entra na query, e sim no path do alias-indice. Derivado
 # dos campos da base para que um filtro novo entre na regra sem outra edicao.
+# O list() e para o pylint, que nao infere ``model_fields`` como iteravel.
 _FILTROS_AMIGAVEIS = tuple(
-    campo for campo in _InputFiltrosDataJud.model_fields if campo not in {"tribunal", "query"}
+    campo for campo in list(_InputFiltrosDataJud.model_fields) if campo not in {"tribunal", "query"}
 )
 
 
@@ -256,8 +240,7 @@ class OutputContarProcessosDataJud(BaseModel):
 
 
 class OutputListarProcessosDataJud(BaseModel):
-    """Colunas observaveis em uma linha do DataFrame de
-    :meth:`DatajudScraper.listar_processos`.
+    """Colunas observáveis em uma linha do DataFrame de :meth:`DatajudScraper.listar_processos`.
 
     O DataJud devolve documentos do Elasticsearch com muitos campos
     aninhados (``classe``, ``assuntos``, ``movimentos``, ...); a coluna

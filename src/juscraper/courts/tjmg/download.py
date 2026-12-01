@@ -7,30 +7,38 @@ import re
 import tempfile
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
 import requests
 
 from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError
 from juscraper.core.http import RequestFn
+from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     Paginas,
     baixar_paginas_pedidas,
+    contagem_pelos_resultados,
     descrever_paginas,
     exigir_pagina,
     menor_pagina,
     pagina_pedida,
-    resolve_total_pages,
 )
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 
 from .parse import (
     INICIO_DO_ACORDAO,
     cjsg_parse,
+    data_de_julgamento,
+    id_do_acordao,
     levantar_se_muitos_resultados,
     levantar_se_sem_lista,
     listas_da_busca_categorizada,
+    total_da_busca_categorizada,
+    total_de_muitos_resultados,
 )
 
 logger = logging.getLogger("juscraper.tjmg")
@@ -48,8 +56,25 @@ PERFIL_CJSG = "cjsg"
 
 RESULTS_PER_PAGE = 10
 
+# A busca comum (não a categorizada) com mais resultados que isto não é
+# listada: o portal responde "Sua pesquisa encontrou muitos resultados (N) e
+# não pode ser exibida", só com a contagem. Medido em 30/11/2026, em "dano
+# moral" na ementa: as janelas do início de 2025 com 3.694, 3.961, 4.812 e
+# 4.927 resultados vieram listadas (a de 3.961 até a última página, a 397), e
+# as com 5.023, 5.090 e 5.124, recusadas. O teto exato fica entre 4.927 e
+# 5.023; uma janela recusada abaixo dele também é partida
+# (``_contar_na_divisao``). O ``N`` é o total real (ver
+# ``total_de_muitos_resultados``). A busca categorizada, que aparece abaixo do
+# teto quando há acórdãos de repetitivos, lista cada categoria inteira: a de
+# 4.140 acórdãos de março de 2025 respondeu na última página, a 414.
+MAX_RESULTS = 5000
+# Início das janelas quando a busca dividida por data não informa
+# ``data_julgamento_inicio``: o piso da biblioteca (``OPEN_ENDED_DATE_FLOOR``).
+# Medido em 30/11/2026: "dano moral" sem data tem 492.297 resultados, e de
+# 01/01/1990 a 31/12/2005, 20.273.
+PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
+
 _TOTAL_RE = re.compile(r"totalLinhas=(\d+)")
-_MUITOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
 # O aviso de nenhum resultado, no lugar da lista: "Nenhum Espelho do Acórdão foi encontrado".
 _AVISO_VAZIO_RE = re.compile(r'<p class="aviso">\s*Nenhum Espelho do Ac', re.IGNORECASE)
 # Posição de cada acórdão na busca, no link dele ("numeroRegistro=11").
@@ -72,9 +97,10 @@ def _n_acordaos(html: str) -> int | None:
     return 0 if _AVISO_VAZIO_RE.search(html) else None
 
 
-def _registros(html: str) -> list[str]:
-    """A posição na busca (``numeroRegistro``) de cada acórdão da página."""
-    return _NUMERO_REGISTRO_RE.findall(html)
+def _acordaos(html: str) -> tuple[int, list[str]] | None:
+    """Acórdãos da página (:func:`_n_acordaos`) e a posição na busca (``numeroRegistro``) de cada um."""
+    n_itens = _n_acordaos(html)
+    return None if n_itens is None else (n_itens, _NUMERO_REGISTRO_RE.findall(html))
 
 
 _LISTA = PaginaEsperada(
@@ -102,7 +128,7 @@ def _solve_captcha(
     dropped connections.
     """
     try:
-        import txtcaptcha
+        import txtcaptcha  # noqa: PLC0415 - extra opcional
     except ImportError as exc:  # pragma: no cover - dependency check
         raise RuntimeError(
             "TJMG requires txtcaptcha to decode its image captcha. "
@@ -248,18 +274,17 @@ def _fetch_page_revalidating(
 
 
 def _extract_total(html: str) -> int | None:
-    m = _MUITOS_RE.search(html)
-    if m:
-        raw = m.group(1).replace(".", "").replace(",", "")
-        return int(raw)
+    muitos = total_de_muitos_resultados(html)
+    if muitos is not None:
+        return muitos
     m = _TOTAL_RE.search(html)
     if m:
         return int(m.group(1))
     return None
 
 
-def _contagem(primeira: str, linhas_por_pagina: int) -> tuple[int, int]:
-    """``(total de acórdãos, total de páginas)`` de uma lista, lidos na página 1 dela.
+def _contagem(primeira: str, linhas_por_pagina: int) -> Contagem[int]:
+    """Os totais de acórdãos e de páginas de uma lista, lidos na página 1 dela.
 
     Raises:
         PaginaInesperadaError: A página não é a lista (:data:`_LISTA`), traz
@@ -270,8 +295,9 @@ def _contagem(primeira: str, linhas_por_pagina: int) -> tuple[int, int]:
     total = _extract_total(primeira)
     if total is None and not n_linhas:
         total = 0  # o aviso de nenhum resultado
-    n_pags = resolve_total_pages(total, resultados_por_pagina=linhas_por_pagina, tribunal="TJMG", n_linhas=n_linhas)
-    return cast("int", total), n_pags  # ``total`` ``None`` levanta em ``resolve_total_pages``
+    return contagem_pelos_resultados(
+        total, resultados_por_pagina=linhas_por_pagina, tribunal="TJMG", n_linhas=n_linhas
+    )
 
 
 def cjsg_download(
@@ -288,6 +314,7 @@ def cjsg_download(
     *,
     request_fn: RequestFn,
     session: requests.Session,
+    auto_chunk: bool = True,
 ) -> list:
     """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
@@ -313,6 +340,10 @@ def cjsg_download(
         session: Compartilhada com ``request_fn`` (mesma session do
             :class:`HTTPScraper`). Precisamos do handle direto para ler o
             ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
+        auto_chunk: Com ``paginas=None``, a busca que o portal recusa por
+            passar de :data:`MAX_RESULTS` ("muitos resultados") é dividida por
+            data de julgamento (:func:`_baixar_dividindo`). Sem ele, ou com
+            ``paginas`` explícito, ela levanta ``ValueError``.
 
     Returns:
         HTML bruto de cada página baixada.
@@ -336,6 +367,16 @@ def cjsg_download(
 
     base = params(1, 1, {})
     first_html = _fetch_page(request_fn, base)
+    if paginas is None and auto_chunk and _passa_do_teto(first_html):
+        return _baixar_dividindo(
+            first_html,
+            lambda pagina, total, extra: _fetch_page_revalidating(request_fn, session, params(pagina, total, extra)),
+            data_julgamento_inicial,
+            data_julgamento_final,
+            linhas_por_pagina,
+            sleep_time,
+            base,
+        )
     levantar_se_muitos_resultados(first_html)
     listas = _listas(first_html, base)
     results: list = []
@@ -401,7 +442,8 @@ def _baixar_lista(
     primeira = _primeira_da_lista(results, buscar, lista, sleep_time)
     pagina = 1
     try:
-        total, n_pags = _contagem(primeira, linhas_por_pagina)
+        contagem = _contagem(primeira, linhas_por_pagina)
+        total = contagem.n_resultados
         if total == 0:
             logger.info("TJMG: nenhum resultado para a pesquisa.")
             if pagina_pedida(paginas, 1):
@@ -412,7 +454,7 @@ def _baixar_lista(
         results.extend(baixar_paginas_pedidas(
             paginas,
             lambda pagina: buscar(pagina, total),
-            lambda _resposta: n_pags,
+            contagem,
             tribunal="TJMG",
             sleep_time=sleep_time,
             pagina_1=primeira,
@@ -421,8 +463,7 @@ def _baixar_lista(
             mensagem_parcial=None if lista.nome is None else lambda faltando, n_baixadas, exc: _mensagem_parcial(
                 lista, faltando[0], faltando, len(results) + n_baixadas, exc
             ),
-            n_itens=_n_acordaos,
-            chaves=_registros,
+            itens_da_pagina=_acordaos,
             itens="acórdãos",
         ))
     except ColetaParcialError:
@@ -473,3 +514,154 @@ def _mensagem_parcial(lista: _Lista, pagina: int, faltando: list[int] | None, n_
         f"da lista {lista.nome!r}, faltam {faltam}"
     )
     return mensagem + (f", e as listas seguintes, {lista.seguintes}, não foram baixadas." if lista.seguintes else ".")
+
+
+def _total_da_pagina(html: str) -> int | None:
+    """O total da página 1 de uma busca: o das categorias, o de "muitos resultados" ou ``totalLinhas``.
+
+    ``0`` no aviso de nenhum resultado; ``None`` quando a página não traz contagem nenhuma.
+    """
+    for total in (total_da_busca_categorizada(html), _extract_total(html)):
+        if total is not None:
+            return total
+    return 0 if _AVISO_VAZIO_RE.search(html) else None
+
+
+@dataclass
+class _PaginaDaDivisao:
+    """Uma página da busca dividida por data: o HTML e os acórdãos dele.
+
+    A divisão retira de ``acordaos``, no lugar, o acórdão que já veio numa
+    janela anterior, e :meth:`texto` remonta o HTML com os que ficaram.
+    ``extra`` é o que a consulta da página acrescenta à busca: as datas da
+    janela e, numa lista da busca categorizada, o parâmetro dela.
+    """
+
+    html: str
+    extra: dict[str, str]
+    acordaos: list[str] | None = field(init=False)
+
+    def __post_init__(self) -> None:
+        """``acordaos`` é ``None`` quando a página não é a lista nem o aviso de nenhum resultado."""
+        self.acordaos = None if _n_acordaos(self.html) is None else self.html.split(INICIO_DO_ACORDAO)[1:]
+
+    def texto(self) -> str:
+        """O HTML da página com os acórdãos que ficaram, que :func:`cjsg_parse` lê."""
+        if self.acordaos is None:
+            return self.html
+        cabecalho = self.html.split(INICIO_DO_ACORDAO, 1)[0]
+        return cabecalho + "".join(INICIO_DO_ACORDAO + acordao for acordao in self.acordaos)
+
+
+def _passa_do_teto(primeira: str) -> bool:
+    """Se a página 1 da busca pede a divisão: "muitos resultados", ou um total acima de :data:`MAX_RESULTS`."""
+    total = _contar_na_divisao(_PaginaDaDivisao(primeira, {}))
+    return total is not None and total > MAX_RESULTS
+
+
+def _acordaos_da_divisao(pagina: _PaginaDaDivisao) -> list[str] | None:
+    """Os acórdãos da página, que a divisão confere e de que retira os repetidos; ``None`` fora da lista."""
+    return pagina.acordaos
+
+
+def _contar_na_divisao(pagina: _PaginaDaDivisao) -> int | None:
+    """O total da página na divisão: a de "muitos resultados" passa sempre do teto.
+
+    Ela não tem lista, e a janela é partida mesmo que o ``N`` não passe de
+    :data:`MAX_RESULTS`, que é um valor medido entre os dois lados do teto.
+    """
+    muitos = total_de_muitos_resultados(pagina.html)
+    if muitos is not None:
+        return max(muitos, MAX_RESULTS + 1)
+    return _total_da_pagina(pagina.html)
+
+
+def _datas_da_janela(inicio: str | None, fim: str | None) -> dict[str, str]:
+    """Os parâmetros de data de julgamento de uma janela da divisão, que chega em ``AAAA-MM-DD``."""
+    return {"dataJulgamentoInicial": to_br_date(inicio) or "", "dataJulgamentoFinal": to_br_date(fim) or ""}
+
+
+def _iso(data_br: str) -> str | None:
+    data = ler_data_usuario(data_br)
+    return data.isoformat() if data else None
+
+
+def _baixar_dividindo(
+    primeira: str,
+    pedir: Callable[[int, int, dict[str, str]], str],
+    data_julgamento_inicial: str,
+    data_julgamento_final: str,
+    linhas_por_pagina: int,
+    sleep_time: float,
+    base: dict,
+) -> list[str]:
+    """Baixa a busca que o portal recusou ("muitos resultados"), dividida por data de julgamento.
+
+    Usa :func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`:
+    a janela que passa de :data:`MAX_RESULTS` é partida ao meio até caber. O
+    portal não lista nada acima do teto, só a contagem
+    (``lista_acima_do_teto=False``), e a janela que cabe nele pode vir como a
+    busca categorizada, baixada lista a lista (``listas_da_janela``).
+    ``primeira`` é a página 1 da busca, já baixada, e não é pedida de novo.
+
+    Args:
+        primeira: A página 1 da busca, com "muitos resultados".
+        pedir: ``pedir(pagina, total, extra)`` baixa uma página da busca,
+            com ``extra`` sobre os parâmetros dela; ``total`` é o
+            ``totalLinhas`` que a página 1 da lista informou.
+        data_julgamento_inicial: Início pedido, em ``DD/MM/AAAA`` ou vazio.
+        data_julgamento_final: Fim pedido, em ``DD/MM/AAAA`` ou vazio.
+        linhas_por_pagina: Resultados por página.
+        sleep_time: Pausa, em segundos, entre as requisições.
+        base: Os parâmetros da página 1 da busca, para separar os de cada
+            lista da busca categorizada.
+
+    Returns:
+        O HTML de cada página baixada, sem os acórdãos repetidos entre janelas.
+    """
+    inicio, fim = _iso(data_julgamento_inicial), _iso(data_julgamento_final)
+    guardadas = {(inicio, fim): primeira}
+    totais: dict[tuple[tuple[str, str], ...], int] = {}
+
+    def pedir_pagina(extra: dict[str, str], pagina: int) -> _PaginaDaDivisao:
+        lista = tuple(sorted(extra.items()))
+        # As páginas seguintes mandam o total lido na página 1 da lista, que a divisão pede antes delas.
+        html = pedir(pagina, totais[lista] if pagina > 1 else 1, extra)
+        if pagina == 1 and (total := _total_da_pagina(html)) is not None:
+            totais[lista] = total
+        if total_da_busca_categorizada(html) is None:
+            levantar_se_sem_lista(html)  # o erro do banco (ORA-20000), no lugar da lista
+        return _PaginaDaDivisao(html, extra)
+
+    def buscar(janela_inicio: str | None, janela_fim: str | None, pagina: int) -> _PaginaDaDivisao:
+        extra = _datas_da_janela(janela_inicio, janela_fim)
+        if pagina == 1 and (html := guardadas.pop((janela_inicio, janela_fim), None)) is not None:
+            return _PaginaDaDivisao(html, extra)
+        return pedir_pagina(extra, pagina)
+
+    def listas_da_janela(pagina: _PaginaDaDivisao) -> list[Callable[[int], _PaginaDaDivisao]]:
+        if total_da_busca_categorizada(pagina.html) is None:
+            return []
+        return [
+            functools.partial(pedir_pagina, {**pagina.extra, **extra})
+            for _, extra in _listas(pagina.html, {**base, **pagina.extra})
+        ]
+
+    busca: BuscaComTeto[_PaginaDaDivisao] = BuscaComTeto(
+        tribunal="TJMG",
+        rotulo="data_julgamento",
+        teto=MAX_RESULTS,
+        por_pagina=linhas_por_pagina,
+        piso=PISO_DATA_JULGAMENTO,
+        buscar=buscar,
+        contar_resultados=_contar_na_divisao,
+        itens=_acordaos_da_divisao,
+        chave=id_do_acordao,
+        parse=lambda paginas: cjsg_parse([pagina.texto() for pagina in paginas]),
+        sleep_time=sleep_time,
+        data_do_item=data_de_julgamento,
+        nome_dos_itens="acórdãos",
+        lista_acima_do_teto=False,
+        listas_da_janela=listas_da_janela,
+    )
+    return [pagina.texto() for pagina in baixar_dividindo_por_data(busca, inicio, fim)]

@@ -1,24 +1,21 @@
-"""
-Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG).
-"""
+"""Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
 import logging
 import re
 import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
-from typing import Any
-from urllib.parse import parse_qs, urlparse
+from typing import Any, cast
 
 import requests
-from bs4 import BeautifulSoup
-from tqdm import tqdm
+from bs4 import BeautifulSoup, Tag
 
-from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO
-from ...utils import safe_path_component
-from ...utils.cnj import clean_cnj, format_cnj, split_cnj
-from .._esaj.acordao import RespostaInesperadaError, busca_sem_informacoes, paginas_movimentacoes, parse_cd_processo
+from ...core.download import gravar_textos
+from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
-from ._falhas import chave_do_registro, cnj_invalido, motivo_do_processo, registrar_falhas
-from ._pagina_do_processo import exigir_pagina_do_processo
+from .._esaj.processo import paginas_movimentacoes, processos_da_busca
+from ._falhas import baixar_processos
+from ._tentativas import com_novas_tentativas, verificar_bloqueio
 
 logger = logging.getLogger('juscraper.cposg_download')
 
@@ -28,12 +25,16 @@ logger = logging.getLogger('juscraper.cposg_download')
 # abriu o processo.
 _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</div>')
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
-_CD_PROCESSO_MOVIMENTACOES = re.compile(r"cdProcessoMovimentacoes = '([^']+)'")
 
 
-def cposg_download_html(id_cnj_list, session, u_base, download_path, sleep_time=0.5) -> dict[str, str]:
-    """
-    Downloads the HTML of one or more processes from the CPOSG.
+def cposg_download_html(
+    id_cnj_list: str | list,
+    session: requests.Session,
+    u_base: str,
+    download_path: str,
+    sleep_time: float = 0.5,
+) -> dict[str, str]:
+    """Downloads the HTML of one or more processes from the CPOSG.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -42,100 +43,61 @@ def cposg_download_html(id_cnj_list, session, u_base, download_path, sleep_time=
             sai ``nao_encontrado``. Vazio quando todos foram baixados. As falhas
             ficam gravadas em ``<download_path>/cposg``, de onde
             ``cposg_parse_manager`` as lê; o ``UserWarning`` delas sai de
-            ``TJSPScraper.cposg_download``.
+            ``TJSPScraper.cposg_download``. O laço, as novas tentativas e o
+            motivo de cada falha são os do cpopg (:func:`~._falhas.baixar_processos`
+            e :func:`~._tentativas.com_novas_tentativas`).
     """
     if isinstance(id_cnj_list, str):
         id_cnj_list = [id_cnj_list]
     # A pasta existe mesmo sem processo encontrado: sem ela, cposg_parse_manager
     # leria o download_path inteiro, inclusive os arquivos do cpopg.
     Path(download_path, 'cposg').mkdir(parents=True, exist_ok=True)
-    falhas: dict[str, str] = {}
-    for id_cnj in tqdm(id_cnj_list, desc="Baixando processos"):
-        # Entrada que não é texto vira chave ``str``, como no registro que o parse lê.
-        cnj = chave_do_registro(id_cnj)
-        if cnj_invalido(id_cnj):
-            falhas[cnj] = MOTIVO_ENTRADA_INVALIDA
-            continue
+
+    def baixar(id_cnj: str) -> bool:
         try:
-            if _cposg_download_html_single(id_cnj, session, u_base, download_path) is None:
-                falhas[cnj] = MOTIVO_NAO_ENCONTRADO
-        except (OSError, UnicodeDecodeError, ValueError, AttributeError,
-                RuntimeError, RespostaInesperadaError, requests.RequestException) as e:
-            logger.error("Erro ao baixar o processo %s: %s", id_cnj, e)
-            falhas[cnj] = motivo_do_processo(e)
-        # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
-        time.sleep(sleep_time)
-    registrar_falhas(Path(download_path, 'cposg'), id_cnj_list, falhas)
-    return falhas
+            return _cposg_download_html_single(id_cnj, session, u_base, download_path, sleep_time) is not None
+        finally:
+            # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
+            time.sleep(sleep_time)
+
+    return baixar_processos(id_cnj_list, Path(download_path, 'cposg'), baixar, logger)
 
 
-def _cposg_download_html_single(id_cnj, session, u_base, download_path):
+def _cposg_download_html_single(
+    id_cnj: str, session: requests.Session, u_base: str, download_path: str | Path, sleep_time: float,
+) -> str | None:
+    """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra.
+
+    Cada tentativa refaz a busca, que reabre o processo na sessão; o documento
+    que já tem as movimentações não as pede de novo na tentativa seguinte.
+    """
     id_clean = clean_cnj(id_cnj)
-    p = split_cnj(id_clean)
-    id_format = format_cnj(id_clean)
-    u = f"{u_base}cposg/search.do"
-    # 1. Acessar página inicial para garantir cookies válidos
-    open_url = f"{u_base}cposg/open.do?gateway=true"
-    session.get(open_url, timeout=_TIMEOUT)
-    # 2. Montar parâmetros corretos
-    params = {
-        'conversationId': '',
-        'paginaConsulta': '1',
-        'localPesquisa.cdLocal': '-1',
-        'cbPesquisa': 'NUMPROC',
-        'tipoNuProcesso': 'UNIFICADO',
-        'numeroDigitoAnoUnificado': f"{p['num']}-{p['dv']}.{p['ano']}",
-        'foroNumeroUnificado': p['orgao'],
-        'dePesquisaNuUnificado': id_format,
-        'dePesquisa': '',
-        'uuidCaptcha': '',
-        'pbEnviar': 'Pesquisar'
-    }
-    r = _get(session, u, params=params)
-    soup = BeautifulSoup(r.text, 'html.parser')
-    if _sem_informacoes(soup, id_format):
+    get = partial(_get, session)
+    url_movimentacoes = f"{u_base}cposg/carregarMovimentacoesAjax.do"
+    # Documentos completos de uma tentativa que falhou depois deles.
+    concluidos: dict[str, str] = {}
+
+    def baixar() -> dict[str, str] | None:
+        # A página inicial garante cookies válidos para a busca.
+        session.get(f"{u_base}cposg/open.do?gateway=true", timeout=_TIMEOUT)
+        paginas = processos_da_busca(get, f"{u_base}cposg/", format_cnj(id_clean), "TJSP", verificar_bloqueio)
+        if paginas is None:
+            return None
+        for cd, html in paginas:
+            if cd not in concluidos:
+                concluidos[cd] = _incluir_movimentacoes(html, cd, get, url_movimentacoes)
+        return {cd: concluidos[cd] for cd, _ in paginas}
+
+    documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
+    if documentos is None:
         return None
-    codigos = _codigos_da_busca(soup)
-    if codigos is None:
-        # Caso 3: resposta simples — o id vem do input[name=cdProcesso] (nao
-        # de processo.codigo como nos casos 1/2), dai field="cdProcesso".
-        pagina = exigir_pagina_do_processo(r.text, "cposg", url=r.url)
-        documentos = {
-            parse_cd_processo(pagina) or "simples": _incluir_movimentacoes(pagina, session, u_base, id_format),
-        }
-    else:
-        documentos = {}
-        for codigo in codigos:
-            safe_codigo = safe_path_component(codigo, field="processo.codigo")
-            resposta = _get(session, f"{u_base}cposg/show.do?processo.codigo={codigo}")
-            pagina = exigir_pagina_do_processo(resposta.text, "cposg", url=resposta.url)
-            documentos[safe_codigo] = _incluir_movimentacoes(pagina, session, u_base, id_format)
-    if not documentos:
-        raise RuntimeError(f"Processo {id_format}: a busca não listou nenhum processo.")
-    # Os arquivos só são gravados depois do último documento: a falha de um
-    # incidente não deixa os outros na pasta, lidos como o processo completo.
-    # id_clean vem de clean_cnj (so digitos), seguro como componente de path.
+    # Os arquivos só são gravados depois do último documento, e juntos: a
+    # falha de um incidente, na rede ou no disco, não deixa os outros na
+    # pasta, lidos como o processo completo. id_clean vem de clean_cnj (só
+    # dígitos), seguro como componente de path.
     path = Path(download_path, 'cposg', id_clean)
-    path.mkdir(parents=True, exist_ok=True)
-    for codigo, html in documentos.items():
-        (path / f"{id_clean}_cd_processo_{codigo}.html").write_text(html, encoding='utf-8')
+    gravar_textos({path / f"{id_clean}_cd_processo_{codigo}.html": html for codigo, html in documentos.items()})
     return str(path)
-
-
-def _codigos_da_busca(soup):
-    """``processo.codigo`` da listagem (caso 1) ou do modal de incidentes (caso 2); ``None`` fora dos dois."""
-    if soup.find('div', id='listagemDeProcessos'):
-        codigos = []
-        for a in soup.select('a.linkProcesso'):
-            link = str(a['href'])
-            codigo = parse_qs(urlparse(link).query).get('processo.codigo', [])
-            if not codigo:
-                raise RuntimeError(f"Link sem 'processo.codigo': {link}")
-            codigos.append(codigo[0])
-        return codigos
-    if soup.find('div', id='modalIncidentes'):
-        return [str(i['value']) for i in soup.select('input#processoSelecionado')]
-    return None
 
 
 def _get(session: requests.Session, url: str, **kwargs: Any) -> requests.Response:
@@ -145,50 +107,27 @@ def _get(session: requests.Session, url: str, **kwargs: Any) -> requests.Respons
     return resposta
 
 
-def _sem_informacoes(soup, id_cnj):
-    """``True`` quando a busca diz que não há o processo; outra mensagem do eSAJ levanta ``RuntimeError``.
-
-    A página de processo não traz ``#mensagemRetorno``. Sem esta checagem, a
-    mensagem seria gravada como processo e lida como lista vazia.
-    """
-    if busca_sem_informacoes(soup):
-        return True
-    mensagem = soup.find(id='mensagemRetorno')
-    if mensagem is None:
-        return False
-    raise RuntimeError(f"Processo {id_cnj}: o eSAJ respondeu à busca com \"{mensagem.get_text(' ', strip=True)}\".")
-
-
-def _incluir_movimentacoes(html, session, u_base, id_cnj):
+def _incluir_movimentacoes(
+    html: str, cd_processo: str, get: Callable[..., requests.Response], url_movimentacoes: str,
+) -> str:
     """Grava no HTML do processo a lista completa de movimentações.
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
     e de "Mais" até a última página, e o parser lê só o arquivo. Página sem o
-    container vazio (formato antigo, com ``tabelaTodasMovimentacoes``, ou
-    resposta sem processo) sai como veio. Página sem o ``cdProcesso`` levanta
-    ``ValueError``, e página de movimentações fora do formato,
-    ``RespostaInesperadaError`` (``paginas_movimentacoes``): gravada, ela leria
-    como processo sem movimentações, ou
-    com a lista cortada.
+    container vazio (formato antigo, com ``tabelaTodasMovimentacoes``) sai
+    como veio. ``cd_processo`` é o código já conferido na página
+    (``processos_da_busca``). Página de movimentações fora do formato levanta
+    ``PaginaInesperadaError`` (``paginas_movimentacoes``): gravada, ela leria
+    como processo sem movimentações, ou com a lista cortada.
     """
     if not _CONTAINER_VAZIO.search(html):
         return html
-    cd_processo = _CD_PROCESSO_MOVIMENTACOES.search(html)
-    if cd_processo is None:
-        raise ValueError(f"Processo {id_cnj}: a página não traz o cdProcesso das movimentações.")
-
-    def get(url: str, params: dict) -> requests.Response:
-        resposta: requests.Response = session.get(url, params=params, timeout=_TIMEOUT)
-        resposta.raise_for_status()
-        return resposta
-
-    paginas = paginas_movimentacoes(
-        get, f"{u_base}cposg/carregarMovimentacoesAjax.do", id_cnj, cd_processo.group(1),
-    )
+    paginas = paginas_movimentacoes(get, url_movimentacoes, cd_processo, "TJSP")
     # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
     # as seguintes com a linha de metadados) antes de entregá-la.
     bloco = BeautifulSoup(next(paginas), 'html.parser')
-    tabela = bloco.find('tbody', id='tabelaMovimentacoesAjax')
+    # A conferência da primeira página garante a tabela.
+    tabela = cast(Tag, bloco.find('tbody', id='tabelaMovimentacoesAjax'))
     for pagina in paginas:
         linhas = BeautifulSoup(f"<table><tbody>{pagina}</tbody></table>", 'html.parser')
         tabela.extend(linhas.find_all('tr', class_='movimentacaoProcesso'))

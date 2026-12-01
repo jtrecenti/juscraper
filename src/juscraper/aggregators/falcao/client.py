@@ -17,12 +17,11 @@ import logging
 import math
 import shutil
 import tempfile
-import time
-from collections.abc import Mapping
-from datetime import datetime
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
+import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
@@ -30,28 +29,36 @@ from tqdm.auto import tqdm
 
 from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.intervalo import IntervaloEntrePedidos
+from ...core.parse_utils import corpo_json, tabela
+
+# Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
+from ...utils import divisao_por_data
+from ...utils.divisao_por_data import (
+    BuscaComTeto,
+    RespostaInesperadaDaDivisaoError,
+    baixar_dividindo_por_data,
+    leitores_json,
+)
 from ...utils.pagination import (
     ConferenciaDePaginas,
+    ContagemComTeto,
     PaginaEsperada,
     Paginas,
+    avisar_contagem_no_teto,
     exigir_pagina,
+    exigir_pagina_cheia,
     paginas_no_intervalo,
     paginas_unicas,
     recusar_alem_do_teto,
-    resolve_total_pages,
 )
-from ...utils.params import (
-    coerce_brazilian_date,
-    normalize_paginas,
-    normalize_pesquisa,
-    raise_on_extra_kwargs,
-    validate_intervalo_datas,
-)
+from ...utils.params import converter_intervalo_usuario, ler_data_usuario, normalize_paginas, raise_on_extra_kwargs
 from . import _checkpoint
 from .download import (
     DATA_INICIO_PISO,
+    DATA_INICIO_PISO_DATE,
     DEFAULT_HEADERS,
     SEARCH_URL,
     build_pesquisa_params,
@@ -59,24 +66,29 @@ from .download import (
     identidade_da_busca,
     verificar_resposta,
 )
-from .parse import chaves_dos_documentos, eh_pagina_de_documentos, parse_documentos, parse_total
+from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
 from .schemas import COLECOES, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
+
 
 # Teto imposto pelo backend Elasticsearch: ``page*size`` acima de 10000 e
 # rejeitado, e ``quantidadeTotal`` tambem para em 10000, entao o total
 # reportado nao distingue "exatamente 10000" de "10000 ou mais".
 _MAX_RESULTADOS = 10000
 
-_FORMATO_BACKEND = "%Y-%m-%d"
+# A coleção sem data de juntada: não se divide por data, e a ordem por data não foi medida nela.
+_SEM_DATA_DE_JUNTADA = "precedentes"
+
+# Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.
+_ORDEM_DE_COLETA = "menos_recente"
 
 _PESQUISA = PaginaEsperada(
     "Falcao",
     "pesquisa",
-    eh_pagina_de_documentos,
+    RESPOSTA.tem_lista,
     descricao="uma página da busca (JSON com 'documentos')",
-    motivo="o backend devolveu outro objeto, como um envelope de erro",
+    motivo="o backend devolveu outro objeto, como um envelope de erro, ou um corpo que não é JSON",
 )
 
 
@@ -97,7 +109,18 @@ class FalcaoScraper(HTTPScraper):
         sleep_time: float = 1.0,
         *,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ):
+    ) -> None:
+        """Cria o raspador, com um ``sessionId`` próprio para todas as páginas.
+
+        Args:
+            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
+                temporária é criada no primeiro uso.
+            sleep_time: Pausa, em segundos, entre as requisições da busca. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador (ver
+                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+                ``{"listagem": {"timeout": 60, "max_retries": 5}}``.
+        """
         super().__init__(
             "Falcao",
             verbose=verbose,
@@ -108,6 +131,8 @@ class FalcaoScraper(HTTPScraper):
         # Um sessionId por instancia, reusado em todas as paginas — espelha o
         # cookie de 30 dias do frontend oficial.
         self.session_id = gerar_session_id()
+        # Toda requisição da busca passa por ele (``_buscar_pagina``): a página lida do disco não espera.
+        self._intervalo = IntervaloEntrePedidos()
         logger.info("FalcaoScraper initialized (sessionId=%s).", self.session_id)
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -115,13 +140,13 @@ class FalcaoScraper(HTTPScraper):
         session.headers.update(DEFAULT_HEADERS)
 
     # ------------------------------------------------------------------ #
-    # listar_decisoes (jurisprudencia)
+    # Busca de jurisprudência: listar_decisoes
     # ------------------------------------------------------------------ #
     def listar_decisoes(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
-        **kwargs,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta a Jurisprudência Nacional da Justiça do Trabalho.
 
@@ -138,15 +163,22 @@ class FalcaoScraper(HTTPScraper):
         cota diária do backend, por exemplo) requisitando só as páginas que
         faltam. O DataFrame traz todas as páginas presentes no checkpoint.
 
-        A ordem padrão (``mais_relevante``) varia entre chamadas da mesma
-        busca (medido em 16/11/2026: três versões da mesma página em três
-        minutos), e páginas requisitadas em momentos diferentes podem
-        repetir ou omitir documentos: nessa ordem, a coleta de mais de uma
-        página, ou com ``checkpoint_dir``, emite ``UserWarning``. Para
-        várias páginas ou vários dias, use ``ordenacao="menos_recente"``
-        com ``data_juntada_fim`` fechado no passado, combinação que devolveu
-        a mesma página em três chamadas. ``mais_recente`` não foi medida;
-        nela, cada documento novo desloca as páginas seguintes.
+        A ordem de relevância do backend (``mais_relevante``) varia entre
+        chamadas da mesma busca (medido em 16/11/2026: três versões da mesma
+        página em três minutos), e páginas requisitadas em momentos
+        diferentes podem repetir ou omitir documentos. Por isso, sem
+        ``ordenacao``, a coleta de todas as páginas (``paginas=None``) e a
+        coleta com ``checkpoint_dir`` usam ``menos_recente``, em que
+        documento novo entra no fim e não desloca as páginas já lidas, e cuja
+        página veio igual em chamadas seguidas (medido em 29/11/2026,
+        inclusive com documentos juntados no mesmo dia). A exceção é a
+        coleção ``precedentes``, que não tem data de juntada e segue na
+        relevância. Com ``paginas`` explícitas e sem ``checkpoint_dir``,
+        vale a relevância. Nela, a coleta de mais de uma página emite
+        ``UserWarning``, e a coleta com ``checkpoint_dir`` e
+        ``ordenacao="mais_relevante"`` (ou em ``precedentes``) também.
+        ``mais_recente`` não foi medida; nela, cada documento novo desloca
+        as páginas seguintes.
 
         Limites do checkpoint:
 
@@ -166,15 +198,30 @@ class FalcaoScraper(HTTPScraper):
           ``resume=(Path(checkpoint_dir) / "manifest.json").exists()``.
         * Não há trava de diretório: duas execuções simultâneas no mesmo
           checkpoint requisitam as mesmas páginas e gastam a cota em dobro.
+        * Na busca dividida por data (``auto_chunk``), a primeira sessão fixa
+          no ``manifest.json`` o fim das janelas (``data_juntada_fim`` ou a
+          data de hoje), e a retomada em outro dia refaz as mesmas janelas:
+          o que foi juntado depois desse fim fica de fora. O ``UserWarning``
+          da divisão sai só nessa primeira sessão. As páginas de
+          cada janela ficam em ``janelas/`` até a divisão terminar, quando
+          vão para a raiz do checkpoint sem os documentos repetidos entre
+          janelas; antes disso, ``listar_decisoes_parse`` no checkpoint lê
+          as janelas com esses repetidos. O checkpoint dividido só retoma
+          com ``paginas=None`` e ``auto_chunk=True`` (``ValueError`` antes
+          de requisitar), e o que já tem páginas de uma coleta sem divisão
+          (``auto_chunk=False``) segue sem dividir, até o teto.
 
         Args:
             pesquisa: Termo de busca livre (parâmetro ``texto``).
                 Obrigatório.
             paginas: Páginas 1-based; ``None``
-                baixa todas as disponíveis, até o teto de 10000 resultados
-                do backend (acima dele, emite ``UserWarning``). Default
-                ``None``. Página selecionada além do teto levanta
-                ``ValueError`` antes de qualquer requisição.
+                baixa todas. O backend para a contagem (``quantidadeTotal``)
+                em 10000 e só entrega esses resultados: quando a contagem
+                chega lá, ``None`` divide a busca por data de juntada (ver
+                ``auto_chunk``). Sem a divisão, ``None`` baixa os 10000
+                primeiros e emite ``UserWarning``. Default ``None``. Página
+                selecionada além do teto levanta ``ValueError`` antes de
+                qualquer requisição.
             **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesFalcao`.
                 Listados abaixo (todos opcionais salvo indicação):
 
@@ -199,8 +246,11 @@ class FalcaoScraper(HTTPScraper):
                 * ``prioridade`` (str | list[str] | None): Backend: ``prioridade``.
                 * ``tem_ementa`` (bool | None): Restringe a documentos com/sem ementa.
                 * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas.
-                * ``ordenacao`` (str | None): ``mais_relevante`` (default do backend),
-                  ``mais_recente`` ou ``menos_recente``.
+                * ``ordenacao`` (str | None): ``mais_relevante``, ``mais_recente``
+                  ou ``menos_recente``. Sem ela, vale ``menos_recente`` na
+                  coleta de todas as páginas (``paginas=None``) e com
+                  ``checkpoint_dir``, salvo em ``precedentes``, e a
+                  relevância do backend nos demais casos.
                 * ``data_juntada_inicio`` / ``data_juntada_fim`` (str | date | None):
                   Intervalo de data de juntada. Aceita ``DD/MM/AAAA``,
                   ``AAAA-MM-DD`` ou ``date``; convertido para ISO antes do
@@ -217,9 +267,27 @@ class FalcaoScraper(HTTPScraper):
                   requisitar as páginas já gravadas. ``paginas`` pode mudar
                   entre sessões, e a ordem dos valores de um filtro em
                   lista não importa. Default ``False``.
-
-        Aliases deprecados:
-            * ``query`` / ``termo`` -> ``pesquisa``
+                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``
+                  e a contagem no teto de 10000, a busca é dividida ao meio
+                  por data de juntada até cada janela ficar abaixo do teto,
+                  e todas são baixadas, da mais recente para a mais antiga;
+                  a busca sem data começa em 01/01/1900, o mesmo início que
+                  ela envia só com ``data_juntada_fim``. Sem ``ordenacao``,
+                  as janelas, como a busca, pedem ``menos_recente``. Como a
+                  contagem não diz o total real, a primeira divisão emite ``UserWarning`` com o mínimo de
+                  requisições; lembre do bloqueio de horas do backend antes
+                  de coletar um termo amplo. O dia que sozinho fica no teto
+                  vem até 10000, com ``UserWarning``, e o documento que
+                  reaparece em outra janela sai uma vez só. A coleta para
+                  com erro se uma janela trouxer documento juntado fora
+                  dela. Se uma requisição falha depois da divisão, levanta
+                  ``ColetaParcialError`` com o que foi baixado em
+                  ``.resultado`` e, na mensagem, o intervalo que falta; com
+                  ``checkpoint_dir``, ``resume=True`` continua a divisão
+                  sem requisitar as páginas já recebidas (ver os limites do
+                  checkpoint, acima). Sem efeito com ``paginas`` explícito
+                  e na coleção ``precedentes``, que não tem data de
+                  juntada.
 
         Returns:
             Uma linha por documento. Colunas canônicas
@@ -247,8 +315,21 @@ class FalcaoScraper(HTTPScraper):
                 de outra página da coleta. A página reprovada não fica
                 gravada: a retomada com checkpoint a requisita de novo.
                 Herda de ``ValueError``.
+            InvalidJSONResponseError: Quando uma resposta 200 continua sem
+                corpo JSON (página do CloudFront, manutenção) depois das
+                tentativas do perfil ``listagem``. Com ``politica`` que
+                desliga ``expect_json``, o mesmo corpo levanta
+                ``PaginaInesperadaError``, com a página e a URL.
             BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
                 requisição.
+            ColetaParcialError: Quando uma requisição falha depois da
+                divisão por data de ``auto_chunk`` e de uma janela baixada;
+                ``.resultado`` traz o que foi baixado, e a causa pode ser
+                :class:`~juscraper.utils.divisao_por_data.RespostaInesperadaDaDivisaoError`
+                (documento de fora da janela).
+            RespostaInesperadaDaDivisaoError: Documento de fora da janela
+                na primeira janela da divisão, antes de qualquer outra
+                baixada: levanta sem o ``ColetaParcialError``.
             requests.HTTPError: Quando o backend bloqueia o IP por excesso
                 de requisições (429 com espera de horas).
             BaseException: Falhas de coleta, parsing ou interrupção manual
@@ -296,21 +377,25 @@ class FalcaoScraper(HTTPScraper):
     def listar_decisoes_download(
         self,
         pesquisa: str | None = None,
-        paginas: int | list | range | None = None,
+        paginas: int | np.integer | list | range | None = None,
         diretorio: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """Baixa as páginas cruas (JSON) da busca para um diretório.
 
-        Aceita os mesmos parâmetros e aliases deprecados de :meth:`listar_decisoes`;
-        veja lá a lista completa. Cada chamada cria um subdiretório próprio
+        Aceita os mesmos parâmetros de :meth:`listar_decisoes`; veja lá a
+        lista completa. Cada chamada cria um subdiretório próprio
         ``falcao_{colecao}_<sufixo aleatorio>``, então buscas diferentes
         no mesmo ``diretorio`` nunca se misturam. Cada página vira um arquivo
-        ``{colecao}_{pagina:04d}.json``.
+        ``{colecao}_{pagina:04d}.json``; na busca dividida por data
+        (``auto_chunk``), as páginas de todas as janelas são numeradas em
+        sequência, com mais dígitos se passarem de 9999.
 
         Com ``checkpoint_dir``, os arquivos vão direto para esse diretório,
         junto de um ``manifest.json``, e ``resume=True`` continua a coleta
-        interrompida sem requisitar as páginas já gravadas.
+        interrompida sem requisitar as páginas já gravadas. Na busca
+        dividida, as páginas ficam em ``janelas/`` até a divisão terminar
+        e então vão para a raiz, numeradas em sequência.
 
         Args:
             pesquisa: Termo de busca. Obrigatório.
@@ -321,6 +406,8 @@ class FalcaoScraper(HTTPScraper):
                 que sem configuração é um diretório temporário criado no
                 primeiro uso). Cria a pasta e seus pais quando não existem.
                 Não combina com ``checkpoint_dir``.
+            **kwargs: Filtros e opções aceitos por :meth:`listar_decisoes`
+                (inclusive ``checkpoint_dir`` e ``resume``); veja lá.
 
         Returns:
             Caminho do subdiretório com os arquivos JSON baixados; com
@@ -330,8 +417,8 @@ class FalcaoScraper(HTTPScraper):
             ValueError: Quando ``diretorio`` e ``checkpoint_dir`` vêm juntos.
 
         Avisos:
-            ``UserWarning``: na ordem padrão (``mais_relevante``), que
-            varia entre chamadas, ao coletar mais de uma página ou com
+            ``UserWarning``: na ordem de relevância (``mais_relevante``),
+            que varia entre chamadas, ao coletar mais de uma página ou com
             ``checkpoint_dir``; veja :meth:`listar_decisoes`.
 
         See Also:
@@ -363,36 +450,51 @@ class FalcaoScraper(HTTPScraper):
         """
         pasta = Path(diretorio)
         arquivos = sorted(a for a in pasta.rglob("*.json") if a.name != _checkpoint.MANIFESTO)
-        rows: list[dict] = []
-        for arquivo in arquivos:
-            colecao = arquivo.stem.rsplit("_", 1)[0]
-            data = json.loads(arquivo.read_text(encoding="utf-8"))
-            rows.extend(parse_documentos(data, colecao))
-        return pd.DataFrame(rows)
+        return _tabela(
+            (json.loads(arquivo.read_text(encoding="utf-8")), arquivo.stem.rsplit("_", 1)[0]) for arquivo in arquivos
+        )
 
     # ------------------------------------------------------------------ #
     # helpers
     # ------------------------------------------------------------------ #
-    def _baixar(self, pesquisa, paginas, base, kwargs: dict, metodo: str) -> str:
+    def _baixar(
+        self,
+        pesquisa: str | None,
+        paginas: int | np.integer | list | range | None,
+        base: str | Path | None,
+        kwargs: dict,
+        metodo: str,
+    ) -> str:
         """Valida a entrada, pagina a busca e grava cada pagina em ``base`` ou no checkpoint."""
         inp = self._validar_input(pesquisa, normalize_paginas(paginas), kwargs, metodo)
         # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
         teto = self._total_paginas(_MAX_RESULTADOS, inp.tamanho_pagina)
         recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
+        dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != _SEM_DATA_DE_JUNTADA
         if inp.checkpoint_dir is None:
             if inp.resume:
                 raise ValueError("resume=True exige checkpoint_dir.")
+            if base is None:
+                # Os métodos públicos só omitem ``base`` com checkpoint_dir; Path(None) levantaria o mesmo TypeError.
+                raise TypeError("_baixar sem checkpoint_dir exige base.")
             Path(base).mkdir(parents=True, exist_ok=True)
             destino = Path(tempfile.mkdtemp(prefix=f"falcao_{inp.colecao}_", dir=base))
-            self._coletar(inp, destino)
+            if self._coletar(inp, destino, dividir=dividir):
+                self._coletar_dividindo(inp, destino)
             return str(destino)
 
         destino = Path(inp.checkpoint_dir)
         identidade = identidade_da_busca(self._params(inp, 1))
         checkpoint = _checkpoint.Checkpoint(destino, identidade, resume=inp.resume)
+        if checkpoint.divisao is not None and not dividir:
+            # As páginas da raiz são as da busca dividida, sem os repetidos: não seguem a numeração da busca.
+            raise ValueError(
+                f"O checkpoint em {destino} guarda uma busca dividida por data de juntada; "
+                "retome com paginas=None e auto_chunk=True."
+            )
         self._avisar_ordem_instavel(inp)
         try:
-            self._coletar(inp, destino, checkpoint)
+            self._coletar_no_checkpoint(inp, checkpoint, dividir=dividir)
         except BaseException as erro:
             # Inclui interrupção manual: a cota já foi gasta nas páginas recebidas.
             erro.add_note(
@@ -402,15 +504,49 @@ class FalcaoScraper(HTTPScraper):
             raise
         return str(destino)
 
+    def _coletar_no_checkpoint(
+        self, inp: InputListarDecisoesFalcao, checkpoint: _checkpoint.Checkpoint, *, dividir: bool,
+    ) -> None:
+        """Coleta no checkpoint as páginas que faltam, dividindo por data a busca que chega ao teto.
+
+        A primeira sessão decide a divisão pela contagem e fixa no manifesto o
+        fim das janelas (``data_juntada_fim`` ou a data de hoje), fora da
+        identidade da busca. A retomada de uma busca dividida segue a divisão,
+        sem requisitar de novo a busca inteira. O checkpoint que já tem páginas
+        de uma coleta sem divisão (``auto_chunk=False`` numa sessão anterior)
+        não é dividido: segue até o teto e avisa.
+
+        O aviso do custo da divisão sai só na sessão que a decide: na
+        retomada, o número seria o da busca inteira, não o do que falta.
+        """
+        retomada = checkpoint.divisao is not None
+        if not retomada:
+            # O checkpoint com páginas de uma coleta sem divisão segue sem ela: dividir apagaria essas páginas.
+            if not self._coletar(inp, checkpoint.diretorio, checkpoint, dividir=dividir and not checkpoint.gravadas):
+                return
+            pedida = (ler_data_usuario(inp.data_juntada_inicio), ler_data_usuario(inp.data_juntada_fim))
+            inicio, fim = divisao_por_data.fechar_janela(pedida, DATA_INICIO_PISO_DATE)
+            # Sem o fim pedido, a página 1 é de outra busca e só serve à janela que a divisão parte, pela
+            # contagem; a de um dia é baixada como está, e a página é pedida de novo com o fim.
+            reaproveitar = inp.data_juntada_fim is not None or inicio < fim
+            checkpoint.dividir(fim.isoformat(), inicio_da_busca=inicio.isoformat() if reaproveitar else None)
+        if not checkpoint.divisao_concluida:
+            self._coletar_dividindo(inp, checkpoint.diretorio, checkpoint, anunciar=not retomada)
+        checkpoint.concluir_divisao()
+
     def _coletar(
         self,
         inp: InputListarDecisoesFalcao,
         destino: Path,
         checkpoint: _checkpoint.Checkpoint | None = None,
-    ) -> None:
+        *,
+        dividir: bool = False,
+    ) -> bool:
         """Requisita as páginas pedidas que faltam em ``destino``.
 
-        Sem ``checkpoint``, ``destino`` está vazio e nada é pulado.
+        Sem ``checkpoint``, ``destino`` está vazio e nada é pulado. Com
+        ``dividir``, se a contagem chega ao teto, para depois da primeira
+        página, já gravada, e devolve ``True``: a busca vai ser dividida por data.
         """
         gravadas = checkpoint.gravadas if checkpoint is not None else set()
         total_anterior = checkpoint.total if checkpoint is not None else None
@@ -422,18 +558,20 @@ class FalcaoScraper(HTTPScraper):
         if primeira is None:
             if total_anterior is not None:
                 self._avisar_sem_pendentes(inp, alcancaveis, total_anterior)
-            return
+            return False
         arquivo_inicial = destino / f"{inp.colecao}_{primeira:04d}.json"
         total, total_paginas, conferencia = self._abrir_coleta(inp, primeira, arquivo_inicial, gravadas)
         if checkpoint is not None:
             checkpoint.observar(total)
+        if dividir and total >= _MAX_RESULTADOS:
+            return True
         if self.verbose:
             logger.info(
                 "Falcao/%s: %d resultados (teto %d) em %d paginas de %d.",
                 inp.colecao, total, _MAX_RESULTADOS, total_paginas,
                 inp.tamanho_pagina,
             )
-        self._avisar_teto(inp, total)
+        self._avisar_teto(inp, total, total_paginas)
 
         pendentes = [
             p
@@ -443,15 +581,99 @@ class FalcaoScraper(HTTPScraper):
         if primeira not in pendentes:
             arquivo_inicial.unlink()
         self._avisar_ordem_entre_paginas(inp, pendentes, checkpoint)
-        for pagina in tqdm(pendentes, desc=f"Falcao/{inp.colecao}", disable=not self.verbose):
-            if pagina == primeira:
-                continue
-            if self.sleep_time:
-                time.sleep(self.sleep_time)
+        self._baixar_restantes(inp, destino, [p for p in pendentes if p != primeira], conferencia)
+        return False
+
+    def _baixar_restantes(
+        self, inp: InputListarDecisoesFalcao, destino: Path, paginas: list[int], conferencia: ConferenciaDePaginas,
+    ) -> None:
+        """Requisita, confere e grava em ``destino`` as ``paginas``, depois da primeira da coleta."""
+        for pagina in tqdm(paginas, desc=f"Falcao/{inp.colecao}", disable=not self.verbose):
             conteudo = self._buscar_pagina(inp, pagina)
             # Antes de gravar: a página reprovada não entra no checkpoint como concluída.
             _conferir(conferencia, pagina, conteudo)
             _checkpoint.gravar_json(destino / f"{inp.colecao}_{pagina:04d}.json", conteudo)
+
+    def _coletar_dividindo(
+        self,
+        inp: InputListarDecisoesFalcao,
+        destino: Path,
+        checkpoint: _checkpoint.Checkpoint | None = None,
+        *,
+        anunciar: bool = True,
+    ) -> None:
+        """Baixa em ``destino`` a busca cuja contagem chegou ao teto, dividida por data de juntada.
+
+        Sem ``checkpoint``, a página 1 da busca, já gravada por ``_coletar`` na
+        mesma ordem, é a primeira que a divisão pede: sai do disco, sem nova
+        requisição, e cada página recebida vai logo para ``destino``, como no
+        laço comum: a interrupção não perde a cota gasta. Com ``checkpoint``,
+        as janelas vão até o fim fixado no manifesto, e cada página fica na
+        pasta da sua janela (:class:`_BuscaNoCheckpoint`): a retomada refaz a
+        mesma divisão lendo do disco as páginas já recebidas. Ao fim, as
+        páginas são regravadas em ``destino`` sem os documentos repetidos
+        entre janelas; no ``ColetaParcialError``, só sem checkpoint.
+        ``anunciar=False`` cala o aviso da divisão, já emitido na sessão que a decidiu.
+        """
+        buscar: Callable[[str | None, str | None, int], dict]
+        if checkpoint is None:
+            self._avisar_ordem_instavel(inp)  # com checkpoint, ``_baixar`` já avisou
+            buscar, fim = self._buscar_gravando(inp, destino), inp.data_juntada_fim
+
+            def parse(paginas: list[dict]) -> pd.DataFrame:
+                _gravar_paginas(destino, inp.colecao, paginas)
+                return _tabela((dados, inp.colecao) for dados in paginas)
+        else:
+            buscar, fim = _BuscaNoCheckpoint(self._buscar_pagina, inp, checkpoint), checkpoint.fim_da_divisao
+
+            def parse(paginas: list[dict]) -> pd.DataFrame:
+                return _tabela((dados, inp.colecao) for dados in paginas)
+
+        busca = BuscaComTeto(
+            tribunal="Falcao",
+            rotulo="data_juntada",
+            teto=_MAX_RESULTADOS,
+            por_pagina=inp.tamanho_pagina,
+            # O mesmo ``dataInicio`` da busca só com o fim: as janelas cobrem o que ela cobre.
+            piso=DATA_INICIO_PISO_DATE,
+            buscar=buscar,
+            **leitores_json(RESPOSTA),
+            parse=parse,
+            sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida do disco não espera
+            contagem_para_no_teto=True,
+            data_do_item=data_juntada,
+            anunciar_divisao=anunciar,
+        )
+        try:
+            paginas = baixar_dividindo_por_data(busca, inp.data_juntada_inicio, fim)
+        except Exception as erro:
+            if isinstance(buscar, _BuscaNoCheckpoint):
+                buscar.descartar_reprovada(erro)
+            raise
+        _gravar_paginas(destino, inp.colecao, paginas)
+
+    def _buscar_gravando(
+        self, inp: InputListarDecisoesFalcao, destino: Path,
+    ) -> Callable[[str | None, str | None, int], dict]:
+        """``buscar`` da divisão sem checkpoint: a página 1 sai do disco, e cada página vai para ``destino``."""
+        arquivo_inicial = destino / f"{inp.colecao}_0001.json"
+        reaproveitada: dict | None = json.loads(arquivo_inicial.read_text(encoding="utf-8"))
+        arquivo_inicial.unlink()
+        recebidas = 0
+
+        def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
+            nonlocal recebidas, reaproveitada
+            if reaproveitada is not None:
+                # A divisão começa pela página 1 da busca como veio: ``inicio`` e ``fim`` de ``inp``.
+                dados, reaproveitada = reaproveitada, None
+            else:
+                dados = self._buscar_pagina(_janela(inp, inicio, fim), pagina)
+            recebidas += 1
+            # Seis dígitos mantêm a ordem dos nomes na ordem de chegada; ``_gravar_paginas`` os troca no fim.
+            _checkpoint.gravar_json(destino / f"{inp.colecao}_{recebidas:06d}.json", dados)
+            return dados
+
+        return buscar
 
     def _abrir_coleta(
         self, inp: InputListarDecisoesFalcao, primeira: int, arquivo: Path, gravadas: set[int],
@@ -472,6 +694,15 @@ class FalcaoScraper(HTTPScraper):
         if primeira <= total_paginas:
             try:
                 _conferir(conferencia, primeira, dados)
+                # Só a página 1 recebida agora: a do checkpoint foi conferida quando chegou, com o total de então,
+                # e a busca que tinha uma página só pode ter crescido.
+                if primeira == 1:
+                    exigir_pagina_cheia(
+                        total_paginas,
+                        RESPOSTA.n_itens(dados),
+                        resultados_por_pagina=inp.tamanho_pagina,
+                        tribunal="Falcao",
+                    )
             except PaginaInesperadaError:
                 # No checkpoint, o arquivo com a lista ``documentos`` conta como página concluída.
                 arquivo.unlink()
@@ -482,10 +713,10 @@ class FalcaoScraper(HTTPScraper):
         self, inp: InputListarDecisoesFalcao, alcancaveis: Paginas | None, total_anterior: int,
     ) -> None:
         """Retomada sem nada a requisitar: avisa das pedidas além do total registrado e do teto."""
+        ultima = self._total_paginas(total_anterior, inp.tamanho_pagina)
         if alcancaveis is not None:
-            ultima = self._total_paginas(total_anterior, inp.tamanho_pagina)
             paginas_no_intervalo(alcancaveis, ultima, tribunal="Falcao")
-        self._avisar_teto(inp, total_anterior)
+        self._avisar_teto(inp, total_anterior, ultima)
 
     def _primeira_pendente(
         self, alcancaveis: Paginas | None, gravadas: set[int], total_anterior: int | None, tamanho_pagina: int,
@@ -525,40 +756,30 @@ class FalcaoScraper(HTTPScraper):
         )
 
     def _buscar_pagina(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
-        resp = self._request_with_retry(
-            "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
-        )
-        dados: dict = exigir_pagina(resp.json(), _PESQUISA, pagina=pagina, url=resp.url)
-        return dados
+        with self._intervalo.pedido(self.sleep_time):
+            resp = self._request_with_retry(
+                "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
+            )
+        # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
+        # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
+        return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
 
     @staticmethod
-    def _validar_input(pesquisa: str | None, paginas_norm, kwargs: dict, metodo: str) -> InputListarDecisoesFalcao:
-        """Resolve aliases, coage e valida datas e instancia o schema."""
+    def _validar_input(
+        pesquisa: str | None, paginas_norm: list | range | None, kwargs: dict, metodo: str,
+    ) -> InputListarDecisoesFalcao:
+        """Coage e valida datas e instancia o schema."""
         kwargs = dict(kwargs)
-        aliases = {nome: kwargs.pop(nome) for nome in ("query", "termo") if nome in kwargs}
-        if aliases:
-            pesquisa = normalize_pesquisa(pesquisa, **aliases)
-        for nome in ("data_juntada_inicio", "data_juntada_fim"):
-            if kwargs.get(nome) is not None:
-                kwargs[nome] = coerce_brazilian_date(kwargs[nome], _FORMATO_BACKEND)
-                _validar_data(kwargs[nome], nome)
+        converter_intervalo_usuario(kwargs, "data_juntada", InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
         try:
             # ``model_validate`` porque ``pesquisa`` chega como ``str | None``:
-            # quem recusa ``None`` (sem termo nem alias) e o proprio schema.
+            # quem recusa ``None`` (sem termo) e o proprio schema.
             inp: InputListarDecisoesFalcao = InputListarDecisoesFalcao.model_validate(
                 {"pesquisa": pesquisa, "paginas": paginas_norm, **kwargs},
             )
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, metodo, schema_cls=InputListarDecisoesFalcao)
             raise
-        validate_intervalo_datas(
-            inp.data_juntada_inicio,
-            inp.data_juntada_fim,
-            rotulo="data_juntada",
-            max_dias=None,
-            origem="O Falcao",
-            formato=_FORMATO_BACKEND,
-        )
         # Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
         # As duas datas já estão validadas em ISO, que ordena como texto.
         fim = inp.data_juntada_fim
@@ -567,6 +788,10 @@ class FalcaoScraper(HTTPScraper):
                 f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
                 "o início que a busca envia quando só o limite superior é informado."
             )
+        # A coleta integral e a retomável não usam a relevância, que varia (ver ``listar_decisoes``).
+        integral_ou_retomavel = inp.paginas_normalizadas is None or inp.checkpoint_dir is not None
+        if inp.ordenacao is None and inp.colecao != _SEM_DATA_DE_JUNTADA and integral_ou_retomavel:
+            inp = inp.model_copy(update={"ordenacao": _ORDEM_DE_COLETA})
         return inp
 
     def _avisar_ordem_entre_paginas(
@@ -582,10 +807,10 @@ class FalcaoScraper(HTTPScraper):
 
     @staticmethod
     def _avisar_ordem_instavel(inp: InputListarDecisoesFalcao) -> None:
-        """Avisa, na ordem padrão, que a coleta junta páginas de uma ordem que varia (ver :meth:`listar_decisoes`)."""
+        """Avisa, na ordem de relevância, que a coleta junta páginas de ordem instável (ver :meth:`listar_decisoes`)."""
         if inp.ordenacao in (None, "mais_relevante"):
             avisar(
-                "A ordem padrão do Falcao (mais_relevante) varia entre chamadas da mesma busca: "
+                "A ordem de relevância do Falcao (mais_relevante) varia entre chamadas da mesma busca: "
                 "páginas requisitadas em momentos diferentes podem repetir ou omitir "
                 "documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com "
                 "data_juntada_fim fechado no passado, ou confira duplicatas no resultado.",
@@ -593,35 +818,98 @@ class FalcaoScraper(HTTPScraper):
             )
 
     @staticmethod
-    def _avisar_teto(inp: InputListarDecisoesFalcao, total: int) -> None:
-        if inp.paginas_normalizadas is None and total >= _MAX_RESULTADOS:
-            avisar(
-                f"A busca atingiu o teto de {_MAX_RESULTADOS} resultados do Falcao; o "
-                "backend nao informa o total real e o resultado pode estar incompleto. "
-                "Divida a busca em janelas de data_juntada_inicio/data_juntada_fim.",
-                UserWarning,
-            )
+    def _avisar_teto(inp: InputListarDecisoesFalcao, total: int, total_paginas: int) -> None:
+        # Montado na chamada, e não no módulo: os testes reduzem ``_MAX_RESULTADOS`` para não pedir mil páginas.
+        contagem = ContagemComTeto("Falcao", _MAX_RESULTADOS, "data_juntada")
+        avisar_contagem_no_teto(contagem, inp.paginas_normalizadas, total, total_paginas)
 
     @staticmethod
     def _total_da_resposta(dados: dict, tamanho_pagina: int) -> tuple[int, int]:
         """``quantidadeTotal`` e as páginas alcançáveis até o teto; a contagem ausente levanta.
 
         A contagem que falta ou não é inteiro vai como ``None`` para
-        :func:`resolve_total_pages`, que levanta ``PaginaInesperadaError``.
+        :func:`~juscraper.utils.pagination.contagem_pelos_resultados` (por ``RESPOSTA.contagem``), que levanta
+        ``PaginaInesperadaError``.
         """
-        total = parse_total(dados)
-        total_paginas = resolve_total_pages(
-            None if total is None else min(total, _MAX_RESULTADOS),
-            resultados_por_pagina=tamanho_pagina,
-            tribunal="Falcao",
-            n_linhas=len(dados["documentos"]),
-        )
-        return cast(int, total), total_paginas  # ``None`` já levantou em ``resolve_total_pages``
+        contagem = RESPOSTA.contagem(dados, resultados_por_pagina=tamanho_pagina, tribunal="Falcao")
+        total = contagem.n_resultados
+        # As páginas da contagem não valem: o portal só alcança os ``_MAX_RESULTADOS`` primeiros resultados.
+        return total, FalcaoScraper._total_paginas(total, tamanho_pagina)
 
     @staticmethod
     def _total_paginas(total: int, tamanho_pagina: int) -> int:
         alcancavel = min(total, _MAX_RESULTADOS)
         return max(1, math.ceil(alcancavel / tamanho_pagina))
+
+
+class _BuscaNoCheckpoint:
+    """``buscar`` da divisão com checkpoint: a página recebida antes sai do disco; a que falta é requisitada.
+
+    As páginas ficam na pasta da janela (``janelas/{inicio}_{fim}/``, ver
+    :mod:`._checkpoint`). A divisão segue as contagens das primeiras páginas
+    das janelas: lidas do disco, elas refazem as mesmas janelas, e a retomada
+    só requisita o que falta.
+    """
+
+    def __init__(
+        self,
+        requisitar: Callable[[InputListarDecisoesFalcao, int], dict],
+        inp: InputListarDecisoesFalcao,
+        checkpoint: _checkpoint.Checkpoint,
+    ) -> None:
+        self._requisitar = requisitar
+        self._inp = inp
+        self._checkpoint = checkpoint
+        # A pasta da janela da página que a última chamada devolveu; ``None`` se a chamada falhou.
+        self._janela_devolvida: Path | None = None
+
+    def __call__(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
+        # ``inicio`` só é ``None`` na busca sem data inicial, que envia o piso; o fim é o do manifesto.
+        chave = (inicio or DATA_INICIO_PISO, cast(str, fim), pagina)
+        self._janela_devolvida = None
+        dados = self._checkpoint.pagina_da_janela(*chave)
+        if dados is None:
+            dados = self._requisitar(_janela(self._inp, inicio, fim), pagina)
+            self._checkpoint.gravar_na_janela(*chave, dados)
+        self._janela_devolvida = self._checkpoint.pasta_da_janela(*chave[:2])
+        return dados
+
+    def descartar_reprovada(self, erro: Exception) -> None:
+        """Apaga a janela cuja página a conferência da divisão reprovou: a retomada a baixa de novo.
+
+        A conferência segue a contagem da página 1 da janela, que pode ter
+        vindo do disco, de outra sessão: se o índice mudou, só apagar a página
+        reprovada faria toda retomada falhar nela de novo.
+        """
+        causa = erro.__cause__ if isinstance(erro, ColetaParcialError) else erro
+        reprovada = isinstance(causa, (PaginaInesperadaError, RespostaInesperadaDaDivisaoError))
+        if reprovada and self._janela_devolvida is not None:
+            shutil.rmtree(self._janela_devolvida, ignore_errors=True)
+
+
+def _janela(inp: InputListarDecisoesFalcao, inicio: str | None, fim: str | None) -> InputListarDecisoesFalcao:
+    """A busca restrita à janela de data de juntada."""
+    return inp.model_copy(update={"data_juntada_inicio": inicio, "data_juntada_fim": fim})
+
+
+def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
+    """O DataFrame de pares (página, coleção), com as colunas de :meth:`FalcaoScraper.listar_decisoes_parse`."""
+    return tabela([linha for dados, colecao in paginas for linha in parse_documentos(dados, colecao)],
+                  COLUNAS_GARANTIDAS)
+
+
+def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
+    """Grava as páginas em ordem, ``{colecao}_0001.json`` em diante.
+
+    A busca dividida pode passar de 9999 páginas: os números ganham dígitos para
+    a ordem dos nomes, que :meth:`FalcaoScraper.listar_decisoes_parse` segue,
+    continuar a das páginas.
+    """
+    # ``destino`` é da coleta: saem as páginas gravadas na chegada, ainda com os repetidos entre janelas.
+    _checkpoint.apagar_paginas(destino, colecao)
+    largura = max(4, len(str(len(paginas))))
+    for numero, dados in enumerate(paginas, start=1):
+        _checkpoint.gravar_json(destino / f"{colecao}_{numero:0{largura}d}.json", dados)
 
 
 def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao: str, gravadas: set[int]) -> None:
@@ -633,19 +921,4 @@ def _conhecer_gravadas(conferencia: ConferenciaDePaginas, destino: Path, colecao
 
 def _conferir(conferencia: ConferenciaDePaginas, pagina: int, dados: dict) -> None:
     """Confere a página dentro do total: traz documento e não repete outra desta coleta."""
-    conferencia.conferir(pagina, len(dados["documentos"]), chaves=chaves_dos_documentos(dados))
-
-
-def _validar_data(valor, nome: str) -> None:
-    """Rejeita a data que ``coerce_brazilian_date`` nao conseguiu converter.
-
-    ``validate_intervalo_datas`` so confere o formato quando os dois limites
-    estao presentes. Com um limite so, o valor cru (``""``, ``"abc"``,
-    ``"31/02/2024"``) ia para o backend e voltava como HTTP 400 generico.
-    """
-    try:
-        datetime.strptime(valor, _FORMATO_BACKEND)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(
-            f"'{nome}' inválida: {valor!r}. Use DD/MM/AAAA, AAAA-MM-DD ou datetime.date."
-        ) from exc
+    conferencia.conferir_itens(pagina, RESPOSTA.itens_da_pagina(dados))

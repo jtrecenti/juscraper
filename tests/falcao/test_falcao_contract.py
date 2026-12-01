@@ -10,12 +10,12 @@ Validam, sem tocar a rede (``responses``):
   ``ValidationError``/``ValueError`` — todos **antes** de qualquer request;
 - que bloqueios definitivos do backend (WAF, 429 de horas) nao sao retentados.
 """
+import itertools
 import json
 import logging
-import tempfile
 import warnings
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
@@ -29,6 +29,7 @@ from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from tests._helpers import (
+    ALIASES_REMOVIDOS,
     assert_unknown_kwarg_raises,
     load_sample,
     query_param_subset_matcher,
@@ -36,27 +37,47 @@ from tests._helpers import (
     urls_enviadas,
 )
 
-AVISO_DE_ORDEM = "A ordem padrão do Falcao"
+AVISO_DE_ORDEM = "A ordem de relevância do Falcao"
 
-# Para os contratos que coletam mais de uma página na ordem padrão, que avisa; o aviso tem contratos próprios.
-ordem_padrao_avisa = pytest.mark.filterwarnings(f"ignore:{AVISO_DE_ORDEM}:UserWarning")
+# Para os contratos que pedem mais de uma página explícita sem ``ordenacao``, o que avisa.
+# O aviso tem contratos próprios.
+relevancia_avisa = pytest.mark.filterwarnings(f"ignore:{AVISO_DE_ORDEM}:UserWarning")
 
 
 def _sample(colecao: str, cenario: str = "normal") -> dict:
     return cast(dict, json.loads(load_sample("falcao", f"pesquisa/{colecao}_{cenario}.json")))
 
 
-def _documentos_da_pagina(documentos: list[dict], pagina: int) -> list[dict]:
-    """Os documentos do sample, próprios da ``pagina`` (1-based).
+def _documentos_da_pagina(documentos: list[dict], pagina: int, n: int | None = None) -> list[dict]:
+    """Os documentos do sample, próprios da ``pagina`` (1-based), repetidos até ``n``.
 
     A conferência recusa a página que repete outra, e o mesmo sample servido
     em todas as páginas seria uma. A partir da página 2, o ``score`` (campo
     de todas as coleções, fora das colunas canônicas) muda; a página 1 é o
-    sample sem mudança.
+    sample sem mudança. Com ``n`` maior que o sample (capturado com 5 por
+    página), os documentos se repetem, com ``score`` próprio, até ``n``.
     """
-    if pagina == 1:
-        return documentos
-    return [{**doc, "score": f"{doc.get('score')}-p{pagina}"} for doc in documentos]
+    n = len(documentos) if n is None else n
+    return [
+        doc if pagina == 1 and indice < len(documentos) else {**doc, "score": f"{doc.get('score')}-p{pagina}-{indice}"}
+        for indice, doc in zip(range(n), itertools.cycle(documentos), strict=False)
+    ]
+
+
+#: O ``tamanho_pagina`` padrão do Falcao: o mock serve páginas cheias nele (o sample traz 5 documentos).
+TAMANHO_PADRAO = 10
+
+
+def _n_do_portal(total: object, tamanho: int, pagina: int) -> int | None:
+    """Quantos documentos o portal serve na ``pagina``: cheia até a última, que leva o resto.
+
+    A página 1 de uma busca de várias páginas tem de vir cheia
+    (``exigir_pagina_cheia``). ``None`` (o sample como veio) além do total e
+    com a contagem que não é inteiro.
+    """
+    if not isinstance(total, int) or total <= (pagina - 1) * tamanho:
+        return None
+    return min(tamanho, total - (pagina - 1) * tamanho)
 
 
 def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int | None = None,
@@ -77,8 +98,10 @@ def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int 
     matchers = [query_param_subset_matcher(esperado)] if esperado else []
 
     def responder(request):
-        pedida = int(parse_qs(urlparse(request.url).query)["page"][0]) + 1
-        pagina_body = {**body, "documentos": _documentos_da_pagina(body["documentos"], pedida)}
+        query = parse_qs(urlparse(request.url).query)
+        pedida = int(query["page"][0]) + 1
+        n = _n_do_portal(body["quantidadeTotal"], int(query["size"][0]), pedida)
+        pagina_body = {**body, "documentos": _documentos_da_pagina(body["documentos"], pedida, n)}
         return 200, {"Content-Type": "application/json"}, json.dumps(pagina_body)
 
     responses.add_callback(responses.GET, SEARCH_URL, callback=responder, match=matchers)
@@ -88,22 +111,9 @@ def _paginas_pedidas() -> list[int]:
     return [int(parse_qs(urlparse(url).query)["page"][0]) + 1 for url in urls_enviadas()]
 
 
-@pytest.fixture
-def falcao():
-    return jus.scraper("falcao", verbose=0, sleep_time=0)
-
-
-@pytest.fixture
-def temporarios(tmp_path, monkeypatch):
-    """Aponta o diretório temporário do sistema para uma pasta do teste.
-
-    ``listar_decisoes`` preserva ali as páginas de uma coleta que falhou; com
-    a pasta isolada, o teste enxerga o que sobrou e o que foi limpo.
-    """
-    pasta = tmp_path / "temporarios"
-    pasta.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(pasta))
-    return pasta
+def _ordenacoes_enviadas() -> list[str | None]:
+    """A ``ordenacao`` de cada requisição, ``None`` quando ela não foi enviada."""
+    return [parse_qs(urlparse(url).query).get("ordenacao", [None])[0] for url in urls_enviadas()]
 
 
 @responses.activate
@@ -147,7 +157,7 @@ def test_listar_decisoes_resultado_vazio(falcao):
     assert df.empty
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 @pytest.mark.parametrize("falha", ["cota", "conexao", "interrupcao"])
 def test_listar_decisoes_preserva_paginas_apos_falha(temporarios, falha):
@@ -172,7 +182,7 @@ def test_listar_decisoes_preserva_paginas_apos_falha(temporarios, falha):
     assert arquivos[0].name == "acordaos_0001.json"
     assert str(arquivos[0].parent.parent) in captura.value.__notes__[0]
     recuperado = falcao.listar_decisoes_parse(arquivos[0].parent.parent)
-    assert len(recuperado) == len(_sample("acordaos")["documentos"])
+    assert len(recuperado) == TAMANHO_PADRAO
 
 
 @responses.activate
@@ -207,11 +217,13 @@ def test_primeira_resposta_preservada_se_planejamento_falha(temporarios, total, 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         with pytest.raises(tipo_erro) as captura:
-            falcao.listar_decisoes("dano moral")
+            # Sem a divisão, o aviso do teto vem logo depois da página 1 (a divisão: ``test_falcao_divisao_contract``).
+            falcao.listar_decisoes("dano moral", auto_chunk=False)
     arquivo, = temporarios.rglob("*.json")
     assert len(responses.calls) == 1
     assert str(arquivo.parent.parent) in captura.value.__notes__[0]
-    assert len(falcao.listar_decisoes_parse(arquivo.parent.parent)) == len(_sample("acordaos")["documentos"])
+    esperado = _n_do_portal(total, TAMANHO_PADRAO, 1) or len(_sample("acordaos")["documentos"])
+    assert len(falcao.listar_decisoes_parse(arquivo.parent.parent)) == esperado
 
 
 @responses.activate
@@ -226,10 +238,11 @@ def test_download_guarda_primeira_resposta_se_planejamento_falha(falcao, tmp_pat
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         with pytest.raises(UserWarning, match="teto"):
-            falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path))
+            falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), auto_chunk=False)
     arquivo, = tmp_path.rglob("*.json")
     assert arquivo.name == "acordaos_0001.json"
-    assert json.loads(arquivo.read_text())["documentos"] == _sample("acordaos")["documentos"]
+    pagina_1 = _documentos_da_pagina(_sample("acordaos")["documentos"], 1, TAMANHO_PADRAO)
+    assert json.loads(arquivo.read_text())["documentos"] == pagina_1
 
 
 @responses.activate
@@ -249,7 +262,7 @@ def test_listar_decisoes_falha_sem_paginas_nao_deixa_pasta_vazia(tmp_path, tempo
     assert not list(temporarios.iterdir())
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 def test_coleta_falhada_nao_entra_no_parse_do_download_path(tmp_path, temporarios):
     downloads = tmp_path / "downloads"
@@ -306,7 +319,6 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
     assert len(responses.calls) == 1
 
 
-@ordem_padrao_avisa
 @responses.activate
 def test_listar_decisoes_pagina_varias_paginas(falcao, tmp_path):
     # 25 resultados em paginas de 10: tres paginas, a ultima parcial.
@@ -320,9 +332,51 @@ def test_listar_decisoes_pagina_varias_paginas(falcao, tmp_path):
 
 
 @responses.activate
-@pytest.mark.parametrize("ordem", [{}, {"ordenacao": "mais_relevante"}])
 @pytest.mark.parametrize("metodo", ["listar_decisoes", "listar_decisoes_download"])
-def test_mais_de_uma_pagina_na_ordem_padrao_avisa_que_ela_varia(falcao, tmp_path, metodo, ordem):
+def test_coleta_integral_sem_ordenacao_vai_por_data(falcao, tmp_path, metodo):
+    """A ordem de relevância varia entre chamadas; quem pede todas as páginas recebe ordem estável."""
+    falcao.download_path = str(tmp_path)
+    for pagina in (1, 2):
+        _register("acordaos", total=20, pagina=pagina, ordenacao="menos_recente")
+
+    getattr(falcao, metodo)("dano moral")  # filterwarnings=error: aviso viraria falha
+
+    assert _paginas_pedidas() == [1, 2]
+    assert set(_ordenacoes_enviadas()) == {"menos_recente"}
+
+
+@responses.activate
+@pytest.mark.parametrize("coleta", [{}, {"checkpoint_dir": "coleta"}])
+def test_precedentes_sem_ordenacao_segue_a_relevancia_e_avisa(falcao, tmp_path, coleta):
+    """``precedentes`` não tem data de juntada, e a ordem por data não foi medida nessa coleção."""
+    falcao.download_path = str(tmp_path)
+    coleta = {chave: tmp_path / valor for chave, valor in coleta.items()}
+    for pagina in (1, 2):
+        _register("precedentes", total=20, pagina=pagina)
+
+    with pytest.warns(UserWarning, match=AVISO_DE_ORDEM):
+        falcao.listar_decisoes_download("dano moral", colecao="precedentes", **coleta)
+
+    assert _ordenacoes_enviadas() == [None, None]
+
+
+@responses.activate
+def test_paginas_explicitas_sem_ordenacao_seguem_a_relevancia_do_backend(falcao):
+    _register("acordaos", total=20)
+
+    falcao.listar_decisoes("dano moral", paginas=1)
+
+    assert _ordenacoes_enviadas() == [None]
+
+
+@responses.activate
+@pytest.mark.parametrize("coleta", [
+    {"paginas": [1, 2]},
+    {"ordenacao": "mais_relevante"},
+    {"paginas": [1, 2], "ordenacao": "mais_relevante"},
+])
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "listar_decisoes_download"])
+def test_mais_de_uma_pagina_por_relevancia_avisa_que_ela_varia(falcao, tmp_path, metodo, coleta):
     """Medido ao vivo: a mesma página veio em três versões em três minutos.
 
     As páginas de uma coleta saem de chamadas diferentes e podem repetir ou
@@ -330,13 +384,14 @@ def test_mais_de_uma_pagina_na_ordem_padrao_avisa_que_ela_varia(falcao, tmp_path
     """
     falcao.download_path = str(tmp_path)
     for pagina in (1, 2):
-        _register("acordaos", total=20, pagina=pagina, **ordem)
+        _register("acordaos", total=20, pagina=pagina)
 
     with pytest.warns(UserWarning, match=f"{AVISO_DE_ORDEM}.*menos_recente") as avisos:
-        getattr(falcao, metodo)("dano moral", **ordem)
+        getattr(falcao, metodo)("dano moral", **coleta)
 
     assert len(avisos) == 1
     assert _paginas_pedidas() == [1, 2]
+    assert set(_ordenacoes_enviadas()) == {coleta.get("ordenacao")}
 
 
 @responses.activate
@@ -357,10 +412,10 @@ def test_aviso_de_ordem_convertido_em_erro_preserva_so_as_paginas_pedidas(falcao
     ({"paginas": 1}, 20, [1]),
     ({"paginas": [2]}, 20, [2]),
     ({"paginas": [2, 2]}, 20, [2]),  # a mesma página duas vezes é uma página
-    ({}, 10, [1]),  # o total cabe numa página
+    ({"paginas": [1, 2]}, 10, [1]),  # o total cabe numa página
     ({"paginas": [2, 9]}, 20, [2]),  # a 9 fica além do total e não é requisitada
 ])
-def test_uma_pagina_na_ordem_padrao_nao_avisa(falcao, coleta, total, paginas):
+def test_uma_pagina_por_relevancia_nao_avisa(falcao, coleta, total, paginas):
     _register("acordaos", total=total)
 
     falcao.listar_decisoes("dano moral", **coleta)  # filterwarnings=error: aviso viraria falha
@@ -379,7 +434,7 @@ def test_mais_de_uma_pagina_na_ordem_por_data_nao_avisa(falcao, ordenacao):
     assert _paginas_pedidas() == [1, 2]
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 def test_listar_decisoes_range_com_passo_respeita_o_passo(falcao):
     for pagina in (1, 3, 5):
@@ -388,7 +443,7 @@ def test_listar_decisoes_range_com_passo_respeita_o_passo(falcao):
     assert _paginas_pedidas() == [1, 3, 5]
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 @pytest.mark.parametrize("com_checkpoint", [False, True])
 def test_pagina_repetida_uma_vez_e_fora_do_total_num_aviso_so(falcao, tmp_path, caplog, com_checkpoint):
@@ -405,7 +460,7 @@ def test_pagina_repetida_uma_vez_e_fora_do_total_num_aviso_so(falcao, tmp_path, 
     assert [r.getMessage() for r in caplog.records] == [f"Falcao: página {fora} fora do intervalo 1-{ultima}"]
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 def test_pagina_alem_do_total_no_inicio_da_lista_nao_e_requisitada(falcao, caplog):
     """A menor página pedida sai primeiro, para ler o total: a 9, além dele, não gasta requisição."""
@@ -419,14 +474,14 @@ def test_pagina_alem_do_total_no_inicio_da_lista_nao_e_requisitada(falcao, caplo
     assert "Falcao: página 9 fora do intervalo 1-4" in caplog.text
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 def test_listar_decisoes_sem_pagina_1_nao_a_requisita(falcao):
     for pagina in (2, 3):
         _register("acordaos", total=100, pagina=pagina)
     df = falcao.listar_decisoes("dano moral", paginas=[2, 3])
     assert _paginas_pedidas() == [2, 3]
-    assert len(df) == 2 * len(_sample("acordaos")["documentos"])
+    assert len(df) == 2 * TAMANHO_PADRAO
 
 
 @responses.activate
@@ -450,7 +505,7 @@ def test_selecao_inteira_fora_do_teto_levanta(falcao, tmp_path, paginas):
     assert not (tmp_path / "coleta").exists()
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 @pytest.mark.parametrize("paginas", [[1.0, 2.0], ["1", "2"]])
 def test_listar_decisoes_paginas_coagidas_pelo_schema(falcao, paginas):
@@ -458,10 +513,9 @@ def test_listar_decisoes_paginas_coagidas_pelo_schema(falcao, paginas):
         _register("acordaos", total=100, pagina=pagina)
     df = falcao.listar_decisoes("dano moral", paginas=paginas)
     assert _paginas_pedidas() == [1, 2]
-    assert len(df) == 2 * len(_sample("acordaos")["documentos"])
+    assert len(df) == 2 * TAMANHO_PADRAO
 
 
-@ordem_padrao_avisa
 @responses.activate
 def test_listar_decisoes_avisa_quando_atinge_o_teto(falcao, monkeypatch):
     # Teto reduzido para 20 para o teste nao precisar de mil paginas.
@@ -469,8 +523,9 @@ def test_listar_decisoes_avisa_quando_atinge_o_teto(falcao, monkeypatch):
     for pagina in (1, 2):
         _register("acordaos", total=20, pagina=pagina)
     with pytest.warns(UserWarning, match="teto de 20 resultados"):
-        falcao.listar_decisoes("dano moral")
+        falcao.listar_decisoes("dano moral", auto_chunk=False)
     assert _paginas_pedidas() == [1, 2]
+    assert not any("dataInicio" in url for url in urls_enviadas())
 
 
 @responses.activate
@@ -480,13 +535,13 @@ def test_listar_decisoes_nao_avisa_com_paginas_explicitas(falcao, monkeypatch):
     falcao.listar_decisoes("dano moral", paginas=1)  # filterwarnings=error: warning viraria falha
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 def test_downloads_no_mesmo_diretorio_nao_se_misturam(falcao, tmp_path):
     # Mesma colecao, segunda busca menor que a primeira: com pasta fixa, a
     # pagina 1 da segunda sobrescrevia so o _0001.json e o parse devolvia
     # tambem a pagina 2 da primeira.
-    por_pagina = len(_sample("acordaos")["documentos"])
+    por_pagina = TAMANHO_PADRAO
     for pagina in (1, 2):
         _register("acordaos", total=100, pagina=pagina, texto="dano moral")
     _register("acordaos", total=100, pagina=1, texto="assedio")
@@ -534,17 +589,31 @@ def test_listar_decisoes_rejeita_diretorio_com_texto_canonico(falcao):
 
 
 @responses.activate
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "listar_decisoes_download"])
+def test_aliases_removidos_levantam_typeerror(falcao, tmp_path, metodo):
+    """Os aliases de ``pesquisa`` e das datas saíram na 0.7.0: os nomes antigos levantam ``TypeError``."""
+    extra: dict[str, Any] = {"diretorio": str(tmp_path)} if metodo == "listar_decisoes_download" else {}
+    assert_unknown_kwarg_raises(
+        getattr(falcao, metodo),
+        ALIASES_REMOVIDOS,
+        "dano moral",
+        valor="2024-01-01",
+        paginas=1,
+        rotulo=f"FalcaoScraper.{metodo}()",
+        **extra,
+    )
+    assert not responses.calls
+
+
+@responses.activate
 @pytest.mark.parametrize("alias", ["query", "termo"])
-def test_alias_deprecado_de_pesquisa(falcao, alias):
-    _register("acordaos", texto="dano moral")
-    with pytest.warns(DeprecationWarning, match=alias):
-        df = falcao.listar_decisoes(paginas=1, **{alias: "dano moral"})
-    assert not df.empty
-
-
-def test_pesquisa_e_alias_juntos_levantam(falcao):
-    with pytest.raises(ValueError, match="pesquisa"):
-        falcao.listar_decisoes("dano moral", paginas=1, query="outra")
+def test_alias_de_pesquisa_sem_pesquisa_nao_vira_o_termo(falcao, alias):
+    """Sem ``pesquisa``, ``query``/``termo`` não viram o termo: o schema recusa os dois erros juntos."""
+    with pytest.raises(ValidationError) as excinfo:
+        falcao.listar_decisoes(paginas=1, **{alias: "dano moral"})
+    erros = {(e["loc"][0], e["type"]) for e in excinfo.value.errors()}
+    assert erros == {("pesquisa", "string_type"), (alias, "extra_forbidden")}
+    assert not responses.calls
 
 
 def test_kwarg_desconhecido_vira_typeerror(falcao):
@@ -703,7 +772,7 @@ def test_pagina_1_sem_documentos_com_total_levanta(falcao, temporarios):
     assert not list(temporarios.rglob("*.json"))
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 def test_pagina_vazia_dentro_do_total_levanta(falcao, tmp_path):
     """25 resultados em páginas de 10: a página 2 vazia (sample real) é falha, e não é gravada."""
@@ -717,12 +786,13 @@ def test_pagina_vazia_dentro_do_total_levanta(falcao, tmp_path):
     assert sorted(p.name for p in tmp_path.rglob("*.json")) == ["acordaos_0001.json"]
 
 
-@ordem_padrao_avisa
+@relevancia_avisa
 @responses.activate
 def test_pagina_que_repete_outra_levanta(falcao, tmp_path):
     """O backend que ignora ``page`` e devolve a página 1 de novo não duplica documentos."""
     body = _sample("acordaos")
     body["quantidadeTotal"] = 25
+    body["documentos"] = _documentos_da_pagina(body["documentos"], 1, TAMANHO_PADRAO)
     for pagina in (1, 2):
         responses.add(responses.GET, SEARCH_URL, json=body, status=200,
                       match=[query_param_subset_matcher({"page": str(pagina - 1)})])
@@ -731,3 +801,21 @@ def test_pagina_que_repete_outra_levanta(falcao, tmp_path):
         falcao.listar_decisoes_download("dano moral", paginas=[1, 2], diretorio=str(tmp_path))
 
     assert sorted(p.name for p in tmp_path.rglob("*.json")) == ["acordaos_0001.json"]
+
+
+@responses.activate
+def test_corpo_que_nao_e_json_sem_expect_json_levanta_com_pagina_e_url():
+    """Com a retentativa de ``expect_json`` desligada, o 200 em HTML não sobe como ``JSONDecodeError`` cru."""
+    responses.add(
+        responses.GET, SEARCH_URL, status=200, content_type="text/html",
+        body="<HTML><TITLE>ERROR: The request could not be satisfied</TITLE></HTML>",
+        headers={"Server": "CloudFront"},
+    )
+    falcao = jus.scraper("falcao", verbose=0, sleep_time=0, politica={"listagem": {"expect_json": False}})
+
+    with pytest.raises(PaginaInesperadaError, match="não é JSON") as erro:
+        falcao.listar_decisoes("dano moral", paginas=1)
+
+    assert erro.value.pagina == 1
+    assert erro.value.url is not None
+    assert erro.value.url.startswith(SEARCH_URL)

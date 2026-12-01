@@ -1,8 +1,9 @@
 """Downloads raw results from the TJES jurisprudence search."""
-from typing import Final, get_args
+from typing import Any, Final, get_args
 
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse
 from .schemas import CoreCJSG
@@ -29,20 +30,21 @@ _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 
 def _build_params(
-    pesquisa,
-    pagina,
-    per_page,
-    core,
-    busca_exata,
-    data_inicio,
-    data_fim,
-    magistrado,
-    orgao_julgador,
-    classe_judicial,
-    jurisdicao,
-    assunto,
-    ordenacao,
-):
+    *,
+    pesquisa: str | None,
+    pagina: int,
+    per_page: int,
+    core: str,
+    busca_exata: bool,
+    data_inicio: str | None,
+    data_fim: str | None,
+    magistrado: str | None,
+    orgao_julgador: str | None,
+    classe_judicial: str | None,
+    jurisdicao: str | None,
+    assunto: str | None,
+    ordenacao: str | None,
+) -> dict[str, Any]:
     """Build the query-string parameters for the search endpoint."""
     params = {
         "core": core,
@@ -72,20 +74,20 @@ def _build_params(
 
 
 def cjsg_download(
-    pesquisa=None,
-    paginas=None,
-    core=DEFAULT_CORE,
-    busca_exata=False,
-    data_inicio=None,
-    data_fim=None,
-    magistrado=None,
-    orgao_julgador=None,
-    classe_judicial=None,
-    jurisdicao=None,
-    assunto=None,
-    ordenacao=None,
-    per_page=DEFAULT_PER_PAGE,
+    pesquisa: str | None = None,
+    paginas: Paginas | None = None,
     *,
+    core: str = DEFAULT_CORE,
+    busca_exata: bool = False,
+    data_inicio: str | None = None,
+    data_fim: str | None = None,
+    magistrado: str | None = None,
+    orgao_julgador: str | None = None,
+    classe_judicial: str | None = None,
+    jurisdicao: str | None = None,
+    assunto: str | None = None,
+    ordenacao: str | None = None,
+    per_page: int = DEFAULT_PER_PAGE,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
 ) -> list:
@@ -102,7 +104,7 @@ def cjsg_download(
             ``docs``, sem documento ou com os documentos de outra.
     """
     url = f"{BASE_URL}/search"
-    common = {
+    common: dict[str, Any] = {
         "pesquisa": pesquisa,
         "per_page": per_page,
         "core": core,
@@ -117,16 +119,16 @@ def cjsg_download(
         "ordenacao": ordenacao,
     }
 
-    def _get_page(pagina):
+    def _get_page(pagina: int) -> dict:
         params = _build_params(pagina=pagina, **common)
         # O perfil cjsg exige JSON: o backend Solr do TJES devolve esporadicamente 200 com
         # corpo vazio; _request_with_retry retenta e, persistindo, levanta
         # InvalidJSONResponseError com contexto em vez de JSONDecodeError opaco (#275).
         resp = request_fn("GET", url, params=params, perfil="cjsg")
-        return resp.json()
+        return exigir_json(resp, dict)
 
-    def _n_pags(first: dict) -> int:
-        return _RESPOSTA.n_pags(
+    def _contagem(first: dict) -> Contagem:
+        return _RESPOSTA.contagem(
             first,
             resultados_por_pagina=per_page,
             totais_links=paginas_declaradas_json(first, "total_pages"),
@@ -136,12 +138,10 @@ def cjsg_download(
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _n_pags,
+        _contagem,
         tribunal="TJES",
         ler_parcial=cjsg_parse,
         sleep_time=sleep_time,
-        n_itens=_RESPOSTA.n_itens,
-        chaves=_RESPOSTA.chaves,
+        itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="documentos",
-        contar_resultados=_RESPOSTA.n_resultados,
     )

@@ -9,6 +9,7 @@ import threading
 import time
 import types
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -37,13 +38,14 @@ _DE_FORA = token(sub="de-fora")
 _APOS_RELOAD = token(sub="apos-reload")
 
 
-def _requisicao(url, bearer):
-    return "request", types.SimpleNamespace(url=url, headers={"authorization": f"Bearer {bearer}"})
+def _requisicao(url, bearer=None):
+    headers = {} if bearer is None else {"authorization": f"Bearer {bearer}"}
+    return "request", types.SimpleNamespace(url=url, headers=headers)
 
 
-def _resposta_token(dados, *, ok=True):
+def _resposta_token(dados, *, ok=True, url=_TOKEN, metodo="POST"):
     return "response", types.SimpleNamespace(
-        url=_TOKEN, ok=ok, request=types.SimpleNamespace(method="POST"), json=lambda: dados,
+        url=url, ok=ok, request=types.SimpleNamespace(method=metodo), json=lambda: dados,
     )
 
 
@@ -75,6 +77,7 @@ class _Page:
         self.passo = 0
         self.gotos: list[str] = []
         self.goto_kwargs: list[dict] = []
+        self.esperas_ms: list = []
 
     @property
     def url(self):
@@ -89,7 +92,8 @@ class _Page:
         if len(self.gotos) > 1:
             self._context.disparar(self._eventos.get("goto", []))
 
-    def wait_for_timeout(self, _ms):
+    def wait_for_timeout(self, ms):
+        self.esperas_ms.append(ms)
         self.passo += 1
         self._context.disparar(self._eventos.get(self.passo, []))
 
@@ -99,11 +103,13 @@ class _Context:
         self.handlers: dict[str, list] = {}
         self.page = _Page(self, urls, eventos, fecha_no_passo)
         self.pages = [self.page]
+        self.abas_novas = 0
 
     def on(self, evento, handler):
         self.handlers.setdefault(evento, []).append(handler)
 
     def new_page(self):
+        self.abas_novas += 1
         return self.page
 
     def disparar(self, eventos):
@@ -369,10 +375,12 @@ def test_localizar_navegador_informado_inexistente_levanta(mocker):
 def test_abrir_navegador_le_a_porta_e_nao_liga_automacao(mocker, tmp_path):
     processo = _Processo()
     argumentos_recebidos = []
+    kwargs_recebidos = {}
 
-    def popen(argumentos, **_kwargs):
+    def popen(argumentos, **kwargs):
         (tmp_path / "DevToolsActivePort").write_text("41234\n/devtools/browser/x\n", encoding="utf-8")
         argumentos_recebidos.extend(argumentos)
+        kwargs_recebidos.update(kwargs)
         return processo
 
     mocker.patch.object(login.subprocess, "Popen", side_effect=popen)
@@ -380,9 +388,18 @@ def test_abrir_navegador_le_a_porta_e_nao_liga_automacao(mocker, tmp_path):
     aberto, porta = login.abrir_navegador("/usr/bin/google-chrome", tmp_path)
     assert aberto is cast(Any, processo)
     assert porta == 41234
-    assert f"--user-data-dir={tmp_path}" in argumentos_recebidos
-    assert "--disable-blink-features=AutomationControlled" in argumentos_recebidos
-    assert "--enable-automation" not in argumentos_recebidos
+    assert argumentos_recebidos == [
+        "/usr/bin/google-chrome",
+        f"--user-data-dir={tmp_path}",
+        "--remote-debugging-port=0",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--lang=pt-BR",
+        "--disable-blink-features=AutomationControlled",
+        "about:blank",
+    ]
+    # A saida do Chrome nao pode cair no terminal ou no notebook de quem chamou.
+    assert kwargs_recebidos == {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
 
 
 def test_abrir_navegador_que_fecha_ao_abrir_levanta(mocker, tmp_path):
@@ -464,7 +481,7 @@ def test_cancelamento_encerra_a_espera(mocker):
     page = types.SimpleNamespace(is_closed=lambda: False)
 
     with pytest.raises(RuntimeError, match="cancelado"):
-        _esperar_credencial(page, _Captura(), 5, cancelar, _ErroFalso)
+        _esperar_credencial(page, _Captura(), 5, cancelar, _ErroFalso)  # type: ignore[arg-type]  # dublê da Page
 
 
 @pytest.fixture
@@ -591,6 +608,10 @@ def test_toda_navegacao_do_portal_respeita_o_teto(mocker):
     timeouts = [kwargs["timeout"] for kwargs in browser.context.page.goto_kwargs]
     assert len(timeouts) == 2
     assert all(t <= login.TIMEOUT_NAVEGACAO * 1000 for t in timeouts)
+    # Com prazo folgado, a abertura usa o teto inteiro.
+    assert timeouts[0] == login.TIMEOUT_NAVEGACAO * 1000
+    # Sem esperar imagens e scripts de terceiros: o token aparece antes do ``load``.
+    assert [kwargs["wait_until"] for kwargs in browser.context.page.goto_kwargs] == ["domcontentloaded"] * 2
 
 
 def test_abertura_lenta_do_portal_nao_interrompe_a_espera(mocker):
@@ -760,8 +781,16 @@ def test_log_do_reload_tolerado_nao_registra_a_mensagem(mocker, caplog):
 
 
 def test_localizar_navegador_informado_no_path_usa_o_encontrado(mocker):
-    mocker.patch.object(login.shutil, "which", return_value="/usr/bin/chromium")
+    no_path = {"chromium": "/usr/bin/chromium"}
+    mocker.patch.object(login.shutil, "which", side_effect=no_path.get)
     assert login.localizar_navegador("chromium") == "/usr/bin/chromium"
+
+
+def test_localizar_navegador_informado_fora_do_path_usa_o_arquivo(mocker, tmp_path):
+    executavel = tmp_path / "chrome"
+    executavel.write_text("")
+    mocker.patch.object(login.shutil, "which", return_value=None)
+    assert login.localizar_navegador(str(executavel)) == str(executavel)
 
 
 def test_encerrar_processo_ja_fechado_nao_o_termina():
@@ -801,7 +830,7 @@ def test_captura_guarda_o_primeiro_bearer_e_ignora_cabecalho_que_nao_e_bearer():
     primeiro, segundo = token(sub="primeiro"), token(sub="segundo")
     basic = types.SimpleNamespace(url=_API, headers={"authorization": "Basic abc"})
 
-    captura.ao_requisitar(basic)
+    captura.ao_requisitar(basic)  # type: ignore[arg-type]  # dublê do Request
     assert captura.bearer is None
     captura.ao_requisitar(_requisicao(_API, primeiro)[1])
     captura.ao_requisitar(_requisicao(_API, segundo)[1])
@@ -861,3 +890,114 @@ def test_espera_interrompida_com_janela_fechada_diz_que_fechou():
 def test_espera_interrompida_com_janela_aberta_sobe_o_erro():
     with pytest.raises(_ErroFalso, match="Target closed"):
         _aguardar(cast(Any, _page_que_falha_na_espera(fechada=False)))
+
+
+def test_login_abre_o_navegador_informado_num_perfil_temporario(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {1: [_requisicao(_API, _DO_PORTAL)]})
+
+    assert obter_credencial_govbr(timeout=5, navegador="/opt/edge/msedge") == CredencialPdpj(_DO_PORTAL, None)
+
+    cast(Any, login.localizar_navegador).assert_called_once_with("/opt/edge/msedge")
+    (executavel, perfil, sessao), _ = cast(Any, login.abrir_navegador).call_args
+    assert executavel == "/usr/bin/google-chrome"
+    assert isinstance(perfil, Path)
+    assert not perfil.exists()  # o perfil temporario e apagado no fim
+    assert isinstance(sessao, _SessaoLogin)
+    # Usa a aba que o navegador ja abriu, sem abrir outra.
+    assert browser.context.abas_novas == 0
+
+
+def test_navegador_sem_aba_aberta_ganha_uma(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {1: [_requisicao(_API, _DO_PORTAL)]})
+    browser.context.pages = []
+
+    assert obter_credencial_govbr(timeout=5) == CredencialPdpj(_DO_PORTAL, None)
+    assert browser.context.abas_novas == 1
+
+
+def test_login_cancelado_durante_a_espera_levanta(mocker):
+    """O cancelamento do chamador (Ctrl-C) chega ao laco de espera do worker."""
+    _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {})
+    sessao = _SessaoLogin()
+    sessao.cancelar.set()
+
+    with pytest.raises(RuntimeError, match="cancelado"):
+        login._obter_credencial(0.5, None, sessao)  # noqa: SLF001 - o worker de obter_credencial_govbr
+
+
+def test_espera_entre_passos_e_de_meio_segundo(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {2: [_requisicao(_API, _DO_PORTAL)]})
+
+    obter_credencial_govbr(timeout=5)
+
+    assert browser.context.page.esperas_ms == [500, 500]
+
+
+def test_worker_recebe_os_defaults_e_nao_segura_a_saida(mocker):
+    """Prazo de 300 s e navegador procurado na maquina; thread daemon nao prende o interpretador."""
+    credencial = CredencialPdpj(token())
+    vistos = []
+
+    def worker(timeout, navegador, sessao):
+        vistos.append((timeout, navegador, isinstance(sessao, _SessaoLogin), threading.current_thread().daemon))
+        return credencial
+
+    mocker.patch.object(login, "_obter_credencial", side_effect=worker)
+
+    assert obter_credencial_govbr() == credencial
+    assert obter_credencial_govbr(navegador="/opt/edge/msedge") == credencial
+    assert vistos == [(300.0, None, True, True), (300.0, "/opt/edge/msedge", True, True)]
+
+
+def test_requisicao_sem_authorization_e_ignorada():
+    captura = _Captura()
+    captura.ao_requisitar(_requisicao(_API)[1])
+    assert captura.bearer is None
+
+
+def test_post_fora_do_endpoint_de_token_nao_e_lido():
+    captura = _Captura()
+    captura.ao_responder(_resposta_token({"access_token": token()}, url=_API)[1])
+    captura.ao_responder(_resposta_token({"access_token": token()}, metodo="GET")[1])
+    captura.processar()
+    assert captura.resultado() is None
+
+
+@pytest.mark.parametrize("access", ["", 5], ids=["vazio", "numero"])
+def test_resposta_de_token_sem_access_texto_e_ignorada(access):
+    captura = _Captura()
+    captura.ao_responder(_resposta_token({"access_token": access, "refresh_token": "r"})[1])
+    captura.processar()
+    assert captura.resultado() is None
+
+
+def _espera_no_portal(captura=None):
+    page = types.SimpleNamespace(url=PORTAL_CONSULTA, gotos=[], is_closed=lambda: False)
+    page.goto = lambda url, **_kwargs: page.gotos.append(url)
+    espera = login._Espera(  # noqa: SLF001 - estado do laco de espera
+        cast(Any, page), captura or _Captura(), prazo=1000.0, erro_no_reload=_ErroFalso,
+    )
+    return espera, page
+
+
+def test_reload_so_depois_da_espera_contada_da_volta_ao_portal(monkeypatch):
+    monkeypatch.setattr(login, "ESPERA_ANTES_DO_RELOAD", 3.0)
+    espera, page = _espera_no_portal()
+    espera.saiu_do_portal = True
+
+    espera.credencial_pronta(100.0)
+    espera.credencial_pronta(102.9)
+    assert page.gotos == []
+    espera.credencial_pronta(103.0)
+    assert page.gotos == [PORTAL_CONSULTA]
+
+
+def test_so_access_token_espera_o_refresh_ate_o_limite_exato(monkeypatch):
+    monkeypatch.setattr(login, "ESPERA_PELO_REFRESH", 5.0)
+    captura = _Captura()
+    captura.ao_requisitar(_requisicao(_API, _DO_PORTAL)[1])
+    espera, _ = _espera_no_portal(captura)
+
+    assert espera.credencial_pronta(10.0) is None
+    assert espera.credencial_pronta(14.9) is None
+    assert espera.credencial_pronta(15.0) == CredencialPdpj(_DO_PORTAL, None)
