@@ -21,7 +21,7 @@ from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import AvisoVazio, Contagem, baixar_paginas_pedidas, extract_count_with_cascade
 
-from .parse import cjsg_parse
+from .parse import cjsg_parse, mensagens_de_validacao
 from .schemas import InputCJSGTJPE
 
 logger = logging.getLogger(__name__)
@@ -119,19 +119,6 @@ def is_sem_resultados_page(html: str) -> bool:
     html_lower = html.lower()
     sem_documento = any(marcador in html_lower for marcador in _ZERO_MARKERS)
     return sem_documento and "documentos encontrados" not in html_lower
-
-
-def mensagens_de_validacao(html: str) -> str | None:
-    """As mensagens de validação do JSF que o formulário traz de volta; ``None`` sem elas.
-
-    Com um campo que o portal não aceita, o POST devolve o formulário com a
-    mensagem em ``span.rich-messages-label``, como em
-    ``formPesquisaJurisprudencia:selectRelator: Erro de validação: informação
-    inválida.`` (relator fora do dropdown, 01/12/2026).
-    """
-    rotulos = BeautifulSoup(html, "html.parser").select("span.rich-messages-label")
-    textos = [rotulo.get_text(" ", strip=True) for rotulo in rotulos]
-    return " ".join(texto for texto in textos if texto) or None
 
 
 def _link_corresponde_tipo(link: Tag, tipo: str) -> bool:

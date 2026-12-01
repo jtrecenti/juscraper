@@ -351,3 +351,9 @@ def test_cjsg_pagina_1_que_nao_e_a_de_resultados_levanta(mocker):
         jus.scraper("tjpr").cjsg("dano moral", paginas=1)
 
     assert info.value.pagina == 1
+
+
+def test_cjsg_parse_da_pagina_da_intranet_levanta_como_o_download():
+    """O ``cjsg_parse`` sobre a página da intranet salva levanta o erro do download, e não devolve busca vazia."""
+    with pytest.raises(PaginaInesperadaError, match="não é a página de resultados"):
+        jus.scraper("tjpr").cjsg_parse([load_sample("tjpr", "cjsg/pagina_intranet.html")])

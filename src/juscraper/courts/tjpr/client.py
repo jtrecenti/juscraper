@@ -172,6 +172,8 @@ class TJPRScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando ``incluir_corte_idh`` não é ``bool``.
+            PaginaInesperadaError: Quando um HTML não é página de resultados
+                (a da intranet, uma página de erro), como no download.
         """
         _validar_incluir_corte_idh(incluir_corte_idh)
         return cjsg_parse(

@@ -152,6 +152,14 @@ def test_cjsg_bloqueio_do_waf_levanta():
     assert erro.value.reference == "14748640621862346384"
 
 
+def test_cjsg_parse_do_bloqueio_do_waf_levanta_como_o_download():
+    """O ``cjsg_parse`` sobre a página "Request Rejected" salva levanta como o download, sem devolver busca vazia."""
+    with pytest.raises(BotChallengeBlockedError, match="Request Rejected") as erro:
+        jus.scraper("stm").cjsg_parse([load_sample("stm", "cjsg/waf_rejected.html")])
+
+    assert erro.value.reference == "14748640621862346384"
+
+
 @responses.activate
 def test_cjsg_pagina_sem_contador_levanta():
     """Página do portal sem contador nem aviso de busca vazia não vira DataFrame vazio."""
