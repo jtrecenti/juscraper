@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns, corpo_json
+from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
 from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
@@ -22,12 +22,10 @@ from .download import BASE_URL, build_payload
 from .parse import parse_contagem, validate_search_response
 from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
-# O perfil ``cjsg`` não exige JSON (``expect_json``): o desafio do WAF chega
-# como HTTP 202 com HTML e é reconhecido depois da resposta, em ``_buscar``.
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
     "o objeto JSON da busca",
-    "o portal respondeu outra coisa (manutenção, página do proxy); tente de novo mais tarde",
+    "o portal respondeu um corpo de erro; tente de novo mais tarde",
 )
 
 
@@ -51,13 +49,28 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
         raise ValueError(f"A API do STF recusou a busca: {detalhe}")
 
 
+class _DesafioWAF(Exception):
+    """Sinal interno de :func:`_conferir_resposta`: ``_buscar`` renova o cookie e repete."""
+
+
+def _conferir_resposta(resp: requests.Response) -> None:
+    """Gancho ``on_response`` da busca: desafio do WAF e limite da API, antes do ``expect_json``.
+
+    O desafio chega como HTTP 202 com HTML; sem este gancho, o ``expect_json``
+    do perfil o trataria como corpo inválido e repetiria sem cookie novo.
+    """
+    if eh_desafio_waf(resp):
+        raise _DesafioWAF
+    _levantar_limite_da_api(resp)
+
+
 class STFScraper(HTTPScraper):
     """Raspador da busca de jurisprudência do STF (acórdãos e decisões monocráticas)."""
 
     BASE_URL = BASE_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=60),
+        "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
     def __init__(
@@ -99,22 +112,26 @@ class STFScraper(HTTPScraper):
 
     def _post(self, payload: dict) -> requests.Response:
         return self._request_with_retry(
-            "POST", BASE_URL, json=payload, perfil="cjsg", on_response=_levantar_limite_da_api
+            "POST", BASE_URL, json=payload, perfil="cjsg", on_response=_conferir_resposta
         )
 
-    def _buscar(self, payload: dict) -> dict:
+    def _buscar(self, payload: dict, pagina: int | None = None) -> dict:
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal
         # responde sem desafio e nao emite mais o aws-waf-token.
-        resp = self._post(payload)
-        if eh_desafio_waf(resp):
-            self._renovar_token()
-            resp = self._post(payload)
-            if eh_desafio_waf(resp):
-                raise RuntimeError(
-                    "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
-                    "Aguarde alguns minutos antes de tentar outra vez."
-                )
-        dados = cast(dict, exigir_pagina(corpo_json(resp), _RESPOSTA_DA_BUSCA, url=BASE_URL))
+        for tentativa in (1, 2):
+            try:
+                resp = self._post(payload)
+                break
+            except _DesafioWAF:
+                if tentativa == 2:
+                    raise RuntimeError(
+                        "O WAF do STF desafiou de novo logo apos a renovacao do cookie aws-waf-token. "
+                        "Aguarde alguns minutos antes de tentar outra vez."
+                    ) from None
+                self._renovar_token()
+        dados = exigir_pagina(
+            exigir_json(resp, dict, url=BASE_URL), _RESPOSTA_DA_BUSCA, pagina=pagina, url=BASE_URL
+        )
         validate_search_response(dados)
         return dados
 
@@ -171,10 +188,16 @@ class STFScraper(HTTPScraper):
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Página além do teto, dia saturado, contagem inexata ou
                 alterada, IDs inválidos ou checkpoint incompatível/corrompido.
-            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
-                com ``result`` (página de manutenção ou do proxy, corpo de erro).
-                Subclasse de ``ValueError``.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
+            InvalidJSONResponseError: Quando o corpo da busca não é JSON
+                (página de manutenção ou do proxy) depois das novas tentativas
+                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
+                tentativa), com a URL, o status e o começo do corpo. Subclasse
+                de ``ValueError``.
+            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
+                ``result`` (corpo de erro), com a página pedida. Subclasse de
+                ``ValueError``.
+            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
+                falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
@@ -228,10 +251,15 @@ class STFScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            PaginaInesperadaError: Quando a resposta da busca não é objeto JSON
-                com ``result`` (página de manutenção ou do proxy, corpo de erro).
-                Subclasse de ``ValueError``.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards falhos.
+            InvalidJSONResponseError: Quando o corpo da busca não é JSON
+                (página de manutenção ou do proxy) depois das novas tentativas
+                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
+                tentativa), com a URL, o status e o começo do corpo. Subclasse
+                de ``ValueError``.
+            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
+                ``result`` (corpo de erro). Subclasse de ``ValueError``.
+            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
+                falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.
             ImportError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
