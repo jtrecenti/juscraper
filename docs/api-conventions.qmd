@@ -158,6 +158,14 @@ was removed in 0.7.0 and raises `TypeError`:
 
 ## Migration Guide
 
+### `juscraper.utils.sanitize_filename`: deprecated, no replacement
+
+`juscraper.utils.sanitize_filename` is deprecated since 0.7.0 and will be
+removed in 0.8.0. No part of juscraper uses it, and there is no replacement.
+Until then it still returns the same file name and emits a
+`DeprecationWarning`. If your code needs it, copy the function into your own
+project.
+
 ### Deprecated names and values removed in 0.7.0
 
 Release 0.7.0 removed every deprecated alias, value and positional shortcut
@@ -879,7 +887,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
 - `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
-- `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, sentinel=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
+- `pop_deprecated_alias(kwargs, old, new)` and `resolve_deprecated_alias(kwargs, old, new, current_value, *, nao_setado=None)` — accept the old name of a renamed parameter with a `DeprecationWarning`
 `pop_deprecated_alias` and `resolve_deprecated_alias` live in `juscraper.utils.deprecacao` (until 0.6.0, `juscraper.utils.params` also re-exported them). `warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
 
 ## Per-row failures

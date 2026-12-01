@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import NoReturn
 
 import pandas as pd
-import unidecode
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 from tqdm import tqdm
@@ -25,6 +24,7 @@ from tqdm import tqdm
 from ...core.exceptions import PaginaInesperadaError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
+from ...utils.texto import para_ascii
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -245,7 +245,7 @@ def cjsg_chaves(pagina: str | bytes | Tag) -> list[str]:
 def _normalize_key(label: str) -> str:
     key = label.replace(":", "").strip().lower()
     key = _GENDER_MARKER_RE.sub("", key)
-    key = unidecode.unidecode(key)
+    key = para_ascii(key)
     key = key.replace(" ", "_").replace("(", "").replace(")", "").replace("/", "_")
     key = key.replace("_de_", "_").replace("_do_", "_")
     key = re.sub(r"_+", "_", key).strip("_")
