@@ -158,6 +158,14 @@ was removed in 0.7.0 and raises `TypeError`:
 
 ## Migration Guide
 
+### `juscraper.utils.sanitize_filename`: deprecated, no replacement
+
+`juscraper.utils.sanitize_filename` is deprecated since 0.7.0 and will be
+removed in 0.8.0. No part of juscraper uses it, and there is no replacement.
+Until then it still returns the same file name and emits a
+`DeprecationWarning`. If your code needs it, copy the function into your own
+project.
+
 ### Deprecated names and values removed in 0.7.0
 
 Release 0.7.0 removed every deprecated alias, value and positional shortcut

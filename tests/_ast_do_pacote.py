@@ -55,6 +55,19 @@ def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | Non
     yield from visitar(arvore, (), None)
 
 
+def nomes_publicos(arvore: ast.Module) -> set[str]:
+    """Funções, classes e constantes públicas definidas no nível de módulo de ``arvore``."""
+    nomes: set[str] = set()
+    for no in arvore.body:
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            nomes.add(no.name)
+        elif isinstance(no, ast.Assign):
+            nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
+        elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
+            nomes.add(no.target.id)
+    return {nome for nome in nomes if not nome.startswith("_")}
+
+
 def nome_chamado(no: ast.AST) -> str | None:
     """O nome da função chamada em ``no`` (``f(...)`` ou ``x.f(...)``); ``None`` quando não é chamada."""
     if not isinstance(no, ast.Call):

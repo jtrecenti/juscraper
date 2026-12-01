@@ -1,5 +1,4 @@
 """Tests for the parameter normalization utilities."""
-import ast
 import itertools
 import warnings
 
@@ -17,27 +16,14 @@ from juscraper.utils.params import (
     run_chunked_search,
     validate_intervalo_datas,
 )
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 
 # --- __all__ ---
 
 
-def _nomes_publicos_de_params() -> set[str]:
-    """Funções, classes e constantes públicas definidas em ``params.py``, lidas do código-fonte."""
-    nomes: set[str] = set()
-    for no in arvores_do_pacote()["utils/params.py"].body:
-        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            nomes.add(no.name)
-        elif isinstance(no, ast.Assign):
-            nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
-        elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
-            nomes.add(no.target.id)
-    return {nome for nome in nomes if not nome.startswith("_")}
-
-
 def test_all_de_params_lista_todo_nome_publico():
     """Nome público novo em ``params.py`` precisa entrar no ``__all__``; os reexports, em ``test_deprecacao.py``."""
-    assert _nomes_publicos_de_params() - set(params.__all__) == set()
+    assert nomes_publicos(arvores_do_pacote()["utils/params.py"]) - set(params.__all__) == set()
 
 
 # --- normalize_paginas ---
