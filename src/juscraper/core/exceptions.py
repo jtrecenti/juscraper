@@ -45,6 +45,10 @@ class _RecriaSemInit(Exception):
         self.__cause__ = causa
 
 
+TRECHO_DO_CORPO = 200
+"""Quantos caracteres do começo do corpo vão na mensagem de erro de uma resposta inválida."""
+
+
 def _recriar_sem_init(cls: type[BaseException], *args: object) -> BaseException:
     # ``BaseException.__new__`` já guarda ``args``; o ``__init__`` fica de fora.
     return cls.__new__(cls, *args)
@@ -341,7 +345,7 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     def da_resposta(
         cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
     ) -> InvalidJSONResponseError:
-        """O erro de ``response``, com status, ``Content-Type`` e os 200 primeiros caracteres do corpo.
+        """O erro de ``response``, com status, ``Content-Type`` e o começo do corpo (:data:`TRECHO_DO_CORPO`).
 
         Args:
             response: A resposta cujo corpo não é o JSON esperado.
@@ -356,5 +360,5 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
             response.status_code,
             attempts,
             response.headers.get("Content-Type"),
-            response.text[:200],
+            response.text[:TRECHO_DO_CORPO],
         )
