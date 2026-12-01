@@ -704,6 +704,42 @@ class TestCPOPGUnit:
         assert partes['advogados'].tolist() == [['Advogado do Banco'], ['PROCURADORIA DO MUNICÍPIO DE TANABI']]
         assert result['movimentacoes'].empty
 
+    @pytest.mark.parametrize(
+        ('rotulo', 'chave'),
+        [
+            ('Crèche Maître Flûte Naïf', 'creche_maitre_flute_naif'),
+            ('Nº de controle', 'n_de_controle'),
+            ('1ª Vara:', '1_vara'),
+        ],
+        ids=['acento_fora_do_portugues', 'ordinal_masculino_sai', 'ordinal_feminino_sai'],
+    )
+    def test_cpopg_parse_campo_dinamico_tira_qualquer_acento_e_so_o_acento(self, tmp_path, rotulo, chave):
+        """Qualquer letra acentuada vira a letra sem acento; "º" e "ª" não são acento e saem da chave."""
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('class="unj-label">Controle<') == 1
+        arquivo = tmp_path / 'processo.html'
+        html = html.replace('class="unj-label">Controle<', f'class="unj-label">{rotulo}<')
+        arquivo.write_text(html, encoding='utf-8')
+
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        assert basicos[chave] == '2017/006364'
+
+    def test_cpopg_parse_rotulo_dinamico_preenche_campo_que_o_id_nao_achou(self, tmp_path):
+        """O rótulo "Valor da ação" preenche ``valor_acao`` quando a div do valor vem sem o id ``valorAcaoProcesso``.
+
+        Os campos que o seletor por id já preencheu ficam com o valor do seletor.
+        """
+        html = load_sample('tjsp', 'cpopg/show_outros_assuntos.html')
+        assert html.count('<div id="valorAcaoProcesso">') == 1
+        arquivo = tmp_path / 'processo.html'
+        arquivo.write_text(html.replace('<div id="valorAcaoProcesso">', '<div>'), encoding='utf-8')
+
+        basicos = cpopg_parse_single_html(str(arquivo))['basicos'].iloc[0]
+
+        assert basicos['valor_acao'] == 'R$         10.000,00'
+        assert basicos['data_distribuicao'] == '06/06/2017 às 09:08 - Livre'
+
     def test_cpopg_parse_campo_dinamico_tira_acentos_do_rotulo(self, tmp_path):
         """O rótulo de um campo dinâmico vira a chave sem acento, para todas as vogais acentuadas do português.
 

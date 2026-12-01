@@ -32,6 +32,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.tjpe.download import BASE_URL
 from juscraper.courts.tjpe.parse import cjsg_parse
 from tests._helpers import load_sample, urlencoded_body_subset_matcher, urls_enviadas
@@ -329,3 +330,20 @@ def test_cjsg_todos_com_linha_de_acordaos_fora_do_formato_levanta_erro(mocker):
 
     with pytest.raises(ValueError, match="Could not find escolha button for 'Acórdãos'"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_recusa_do_formulario_traz_a_mensagem_do_portal(mocker):
+    """Relator fora do dropdown: o POST devolve o formulário com a mensagem de validação do JSF (01/12/2026)."""
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_post_consulta("cjsg/relator_invalido.html")
+
+    with pytest.raises(BuscaRecusadaError) as erro:
+        jus.scraper("tjpe").cjsg("", relator="Relator Inexistente", paginas=1)
+
+    assert erro.value.mensagem_do_portal == (
+        "formPesquisaJurisprudencia:selectRelator: Erro de validação: informação inválida."
+    )
+    assert erro.value.mensagem_do_portal in str(erro.value)
+    assert len(responses.calls) == 2

@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from importlib import import_module
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import pytest
@@ -310,7 +310,7 @@ def assert_unknown_kwarg_raises(
     *args,
     valor: str = "x",
     rotulo: str | None = None,
-    exata: bool = False,
+    sugestao: str | Literal[False] | None = None,
     **extra_kwargs,
 ) -> None:
     """Confirma que ``kwarg`` dispara ``TypeError`` canonico no endpoint.
@@ -339,7 +339,7 @@ def assert_unknown_kwarg_raises(
             ``"parametro_bobo"`` para typos genericos), ou uma sequencia de
             nomes, que a mensagem deve listar na mesma ordem. Cada nome pode
             vir seguido da sugestão ``(você quis dizer 'X'?)``, salvo com
-            ``exata=True``.
+            ``sugestao=False``.
         *args: Argumentos posicionais propagados para ``method``
             (tipicamente ``"pesquisa"``).
         valor (str): Valor passado em cada ``kwarg``. Cosmetico — o
@@ -349,20 +349,26 @@ def assert_unknown_kwarg_raises(
         rotulo (str | None): Rotulo do metodo que deve abrir a mensagem
             (ex.: ``"TJPIScraper.cjsg()"``). Default ``None`` (confere so o
             sufixo canonico).
-        exata (bool): Se ``True``, a mensagem termina nos nomes, sem sugestao
-            ``(você quis dizer ...)`` nem outro sufixo. Default ``False``.
+        sugestao (str | Literal[False] | None): Nome que a sugestao
+            ``(você quis dizer 'X'?)`` deve trazer depois de cada ``kwarg``; com
+            ele, a sugestao passa a ser obrigatoria. ``False``: a mensagem
+            termina nos nomes, sem sugestao nem outro sufixo. Default ``None``
+            (sugestao opcional, com qualquer nome).
         **extra_kwargs: Kwargs extras propagados para ``method`` — util
             para cenarios que precisam de filtros adicionais (ex.: TJSP
             auto_chunk exige uma janela longa de ``data_julgamento_*``
             para acionar o sniff; eSAJ exige ``paginas=1``).
     """
     nomes = [kwarg] if isinstance(kwarg, str) else list(kwarg)
-    sugestao = "" if exata else r"(?: \(você quis dizer '[^']*'\?\))?"
-    listados = ", ".join(re.escape(repr(nome)) + sugestao for nome in nomes)
+    if sugestao is None:
+        sufixo = r"(?: \(você quis dizer '[^']*'\?\))?"
+    else:
+        sufixo = rf" \(você quis dizer {re.escape(repr(sugestao))}\?\)" if sugestao else ""
+    listados = ", ".join(re.escape(repr(nome)) + sufixo for nome in nomes)
     pattern = rf"got unexpected keyword argument\(s\): {listados}"
     if rotulo is not None:
         pattern = rf"^{re.escape(rotulo)} {pattern}"
-    if exata:
+    if sugestao is False:
         pattern += r"\Z"
     with pytest.raises(TypeError, match=pattern):
         method(*args, **{**dict.fromkeys(nomes, valor), **extra_kwargs})

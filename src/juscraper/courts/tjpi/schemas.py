@@ -3,8 +3,11 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from pydantic import model_validator
+
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin
+from ...utils.params import exigir_algum_criterio
 
 
 class InputCJSGTJPI(SearchBase, DataJulgamentoMixin):
@@ -20,6 +23,9 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin):
     GET pelo client (refs #94, #125). O backend nao expoe filtro de data
     de publicacao, entao ``DataPublicacaoMixin`` nao e herdado: passar
     ``data_publicacao_*`` levanta ``TypeError`` via ``extra="forbid"``.
+
+    ``pesquisa`` vazia, ou só com espaços, levanta ``ValidationError`` antes
+    da requisição: o portal não busca sem termo, nem só com os filtros.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
@@ -28,6 +34,19 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin):
     relator: str | None = None
     classe: str | None = None
     orgao: str | None = None
+
+    @model_validator(mode="after")
+    def _exige_termo(self) -> InputCJSGTJPI:
+        # Sondagem de 01/12/2026: ``q`` vazio devolve HTTP 200 com só a moldura
+        # da página (4,5 KB), sem resultados nem o aviso de busca vazia, também
+        # com data, tipo, classe ou órgão, que com um termo filtram normalmente.
+        exigir_algum_criterio(
+            "TJPI cjsg",
+            "Sem termo de busca, o portal devolve só a moldura da página, sem resultados nem aviso, "
+            "mesmo com os filtros.",
+            pesquisa=self.pesquisa,
+        )
+        return self
 
 
 class OutputCJSGTJPI(OutputCJSGBase):

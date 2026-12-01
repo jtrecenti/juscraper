@@ -10,6 +10,8 @@ from __future__ import annotations
 import datetime
 from typing import Literal
 
+from pydantic import model_validator
+
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
@@ -20,6 +22,7 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     SearchBase,
 )
+from ...utils.params import exigir_algum_criterio
 
 
 class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin):
@@ -30,11 +33,27 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     ``extra="forbid"`` herdado de :class:`SearchBase`. Filtros de data herdados dos mixins.
     ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento a busca que o
     portal recusa por passar de 5.000 resultados ("muitos resultados").
+    ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
+    do captcha: o formulario exige as palavras ou um campo que a biblioteca
+    nao envia (orgao julgador, relator, referencia legislativa).
     """
 
     pesquisar_por: Literal["ementa", "acordao"] = "ementa"
     order_by: Literal[0, 1, 2, "0", "1", "2"] = 2
     tamanho_pagina: Literal[10, 20, 50] = 10
+
+    @model_validator(mode="after")
+    def _exige_palavras(self) -> InputCJSGTJMG:
+        # Sondagem de 30/11/2026: sem palavras, o captcha valida e a busca volta
+        # ao formulario com "Informe o(a) Criterio de pesquisa "palavras". ...
+        # * pelo menos um dos campos e obrigatorio."; as datas nao estao no grupo.
+        exigir_algum_criterio(
+            "TJMG cjsg",
+            'O formulário exige "palavras" ou outro campo do grupo obrigatório (órgão julgador, relator, '
+            "referência legislativa), que a biblioteca não envia; as datas não bastam.",
+            pesquisa=self.pesquisa,
+        )
+        return self
 
 
 class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
