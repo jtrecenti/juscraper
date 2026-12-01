@@ -38,10 +38,11 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
 
     @model_validator(mode="after")
     def _exige_criterio(self) -> InputCJSGTJPE:
-        # Sondagem de 01/12/2026: sem termo nem filtro, "Nenhum documento
-        # encontrado"; só com ``classe="198"``, a lista de acórdãos. As datas e
-        # ``meio_tramitacao`` contam como critério porque a recusa sem eles não
-        # foi medida (com datas, até "dano moral" voltou sem documento).
+        # Sondagem de 01/12/2026, de dia, no raspador e no navegador: sem termo
+        # nem filtro, ou só com ``meio_tramitacao``, "Nenhum documento
+        # encontrado"; só com ``relator``, ``classe``, ``assunto`` ou as
+        # datas, a lista de acórdãos. De madrugada, as buscas com data também
+        # voltaram sem documento, com a pesquisa do portal fora do ar.
         exigir_algum_criterio(
             "TJPE cjsg",
             'Sem critério, o portal responde "Nenhum documento encontrado", e o resultado sairia vazio.',
@@ -49,7 +50,6 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin):
             relator=self.relator,
             classe=self.classe,
             assunto=self.assunto,
-            meio_tramitacao=self.meio_tramitacao,
             data_julgamento_inicio=self.data_julgamento_inicio,
             data_julgamento_fim=self.data_julgamento_fim,
         )
