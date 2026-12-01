@@ -10,8 +10,12 @@ from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
 from juscraper.courts.tjsp._falhas import motivo_do_processo
-from juscraper.courts.tjsp.cpopg_download import _TIMEOUT, cpopg_download_html, cpopg_download_html_single
-from juscraper.courts.tjsp.cpopg_parse import links_da_busca
+from juscraper.courts.tjsp.cpopg_download import (
+    _TIMEOUT,
+    cpopg_download_html,
+    cpopg_download_html_single,
+    links_da_busca,
+)
 from tests._helpers import load_sample
 
 CNJ = "1000000-00.2024.8.26.0001"

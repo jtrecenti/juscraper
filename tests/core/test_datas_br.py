@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
-from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br
+from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br, ler_data_iso
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
     arvores_do_pacote,
@@ -187,3 +187,21 @@ def test_data_do_usuario_so_por_ler_data_usuario():
         "ler_data_br(to_br_date(v))",
     ):
         assert _le_entrada_pelo_leitor_do_portal(ast.parse(codigo, mode="eval").body), codigo
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("2024-03-05", date(2024, 3, 5)),
+        (" 0015-11-10 ", date(15, 11, 10)),  # o TJPA tem anos assim no índice
+        ("8201-05-09", date(8201, 5, 9)),
+        ("20240305", None),  # ``date.fromisoformat`` aceitaria
+        ("2024-W10-2", None),
+        ("2024-02-30", None),
+        ("2024-03-05T10:00", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_ler_data_iso_so_aaaa_mm_dd(texto, esperado):
+    assert ler_data_iso(texto) == esperado

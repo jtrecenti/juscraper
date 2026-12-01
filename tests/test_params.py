@@ -1,5 +1,4 @@
 """Tests for the parameter normalization utilities."""
-import ast
 import itertools
 import warnings
 
@@ -17,27 +16,14 @@ from juscraper.utils.params import (
     run_chunked_search,
     validate_intervalo_datas,
 )
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 
 # --- __all__ ---
 
 
-def _nomes_publicos_de_params() -> set[str]:
-    """Funções, classes e constantes públicas definidas em ``params.py``, lidas do código-fonte."""
-    nomes: set[str] = set()
-    for no in arvores_do_pacote()["utils/params.py"].body:
-        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            nomes.add(no.name)
-        elif isinstance(no, ast.Assign):
-            nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
-        elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
-            nomes.add(no.target.id)
-    return {nome for nome in nomes if not nome.startswith("_")}
-
-
 def test_all_de_params_lista_todo_nome_publico():
     """Nome público novo em ``params.py`` precisa entrar no ``__all__``; os reexports, em ``test_deprecacao.py``."""
-    assert _nomes_publicos_de_params() - set(params.__all__) == set()
+    assert nomes_publicos(arvores_do_pacote()["utils/params.py"]) - set(params.__all__) == set()
 
 
 # --- normalize_paginas ---
@@ -392,6 +378,16 @@ class TestRunChunkedSearch:
         assert len(df) == 4
         assert (df["cd_acordao"] == "shared").sum() == 1
 
+    def test_dedup_pela_chave_mantem_a_primeira_janela(self):
+        """A mesma decisão volta em outra janela com outra coluna diferente; fica a da primeira."""
+        def fetch(i, f):
+            return pd.DataFrame({"cd_acordao": ["shared"], "janela": [i]})
+
+        df = run_chunked_search(
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+        )
+        assert df.to_dict("records") == [{"cd_acordao": "shared", "janela": "01/01/2022"}]
+
     def test_janela_sem_resultado_nao_muda_tipo_nem_ordem_das_colunas(self):
         """A busca vazia traz as colunas da busca com resultados, todas ``object``; fora da junção."""
         cheia = pd.DataFrame({"cd_acordao": ["a"], "n": [1], "data": pd.to_datetime(["2023-01-01"])})
@@ -433,6 +429,20 @@ class TestRunChunkedSearch:
         assert list(erro.resultado["cd_acordao"]) == ["a-01/01/2022", "a-01/01/2024"]
         assert [(i, f) for i, f, _ in erro.falhas] == [("01/01/2023", "31/12/2023")]
         assert isinstance(erro.__cause__, RuntimeError)
+
+    def test_falha_numa_janela_e_busca_vazia_na_outra_traz_as_colunas_da_vazia(self):
+        """Só uma tabela chega à junção, e a vazia dela dá as colunas do resultado parcial."""
+        def fetch(i, f):
+            if i == "01/01/2023":
+                raise RuntimeError("boom")
+            return pd.DataFrame(columns=["cd_acordao", "ementa"])
+
+        with pytest.raises(ColetaParcialError, match="1 de 2 janela") as exc_info:
+            run_chunked_search(
+                fetch, data_inicio="01/01/2022", data_fim="31/12/2023", dedup_key="cd_acordao", max_anos=1,
+            )
+        assert exc_info.value.resultado.empty
+        assert list(exc_info.value.resultado.columns) == ["cd_acordao", "ementa"]
 
     def test_janela_com_coleta_parcial_entra_no_resultado_com_o_que_leu(self):
         """Janela que leu parte das páginas (cjpg do TJSP, #460) é falha, mas o lido não se perde."""

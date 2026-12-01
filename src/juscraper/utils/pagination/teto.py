@@ -2,7 +2,7 @@
 
 Dois casos: o portal que informa o total inteiro e corta a entrega num teto
 (TJBA, TJMT, TJPB, TJRO), e o que para a própria contagem no teto (ComunicaCNJ,
-Falcão), em que o total real fica desconhecido.
+Falcão, TJPA), em que o total real fica desconhecido.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def recusar_alem_do_teto(paginas: Paginas | None, teto: int, *, tribunal: str) -
     """Levanta se alguma página pedida passa de ``teto``, a última que o portal entrega.
 
     É o significado único de "página além do teto do portal" (TJBA, TJMT,
-    TJPB, TJRO e Falcão): erro antes de qualquer requisição, porque o portal
+    TJPA, TJPB, TJRO e Falcão): erro antes de qualquer requisição, porque o portal
     responde com erro ou repete a última página. ``range`` crescente não é
     percorrido. Com ``paginas=None``, quem baixa avisa e para no teto (ver o
     ``teto`` de :func:`baixar_paginas_pedidas`).
@@ -52,7 +52,7 @@ def limitar_ao_teto(paginas: Paginas | None, n_pags: int, teto: int, *, tribunal
 class ContagemComTeto(NamedTuple):
     """O portal que para a contagem num teto de resultados, para :func:`avisar_contagem_no_teto`.
 
-    No ComunicaCNJ e no Falcão, a contagem para em 10000: no teto, ela não diz
+    No ComunicaCNJ, no Falcão e no TJPA, a contagem para em 10000: no teto, ela não diz
     se a busca tem exatamente esse número ou mais, e o total de páginas lido
     nela fecha na última página do teto. É outro caso que o do ``teto`` de
     :func:`~juscraper.utils.pagination.baixar_paginas_pedidas` (TJBA, TJMT,
