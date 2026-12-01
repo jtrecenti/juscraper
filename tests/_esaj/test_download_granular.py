@@ -71,13 +71,14 @@ def test_paginas_seguintes_pedem_a_aba_do_tipo_de_decisao(tmp_path, tipo_decisao
 
 
 @responses.activate
-def test_busca_sem_resultado_guarda_a_primeira_pagina(tmp_path):
+def test_busca_sem_resultado_guarda_a_primeira_pagina_com_os_bytes_recebidos(tmp_path):
+    vazia = load_sample_bytes("tjac", "cjsg/no_results.html")
     _add(responses.POST, "resultadoCompleta.do")
-    _add(responses.GET, "trocaDePagina.do")
+    _add(responses.GET, "trocaDePagina.do", vazia)
 
     pasta = _baixar(tmp_path, tipo_decisao="acordao", n_pags=0)
 
-    assert [arquivo.read_bytes() for arquivo in pasta.iterdir()] == [b"<html></html>"]
+    assert [arquivo.read_bytes() for arquivo in pasta.iterdir()] == [vazia]
 
 
 def _baixar_paginas(download_path: Path, sigla: str, corpos: Mapping[int, bytes | str], **opcoes) -> Path:
