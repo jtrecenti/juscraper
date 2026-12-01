@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 import requests
 
 from juscraper.courts.tjrs.download import BASE_URL, build_cjsg_inner_payload
+from juscraper.courts.tjrs.parse import TJRSBuscaError, exigir_resultados
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
 
 from ._util import dump, samples_dir_for
@@ -88,10 +89,28 @@ def main() -> None:
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     # Acórdãos em que o redator não é o relator: ``relator_redator`` vem com os dois nomes.
     _capture(session, dest, "redator para o acórdão vencido o relator", 1, "relator_redator_multi.json")
-    # Aspas sem fechar: o Solr recusa a consulta e o portal devolve HTTP 200 com
-    # ``{"error": ...}`` no lugar de ``response``. Corpo pequeno, salvo como veio.
-    dump(dest / "erro_solr.json", _fetch(session, '"dano moral', 1))
-    logger.info("[tjrs] wrote erro_solr.json")
+    capture_erro_solr(session)
+
+
+def capture_erro_solr(session: requests.Session) -> None:
+    """Grava ``erro_solr.json``, a recusa do Solr a aspas sem fechar.
+
+    O portal devolve HTTP 200 com ``{"error": ...}`` no lugar de ``response``;
+    o corpo, pequeno, é salvo como veio. Se o Solr aceitar a consulta, avisa e
+    o sample gravado fica como está.
+
+    Raises:
+        requests.HTTPError: Status de erro (4xx ou 5xx).
+        ValueError: O corpo não é JSON; nada é gravado.
+    """
+    content = _fetch(session, '"dano moral', 1)
+    try:
+        exigir_resultados(json.loads(content))
+    except TJRSBuscaError:
+        dump(samples_dir_for("tjrs", "cjsg") / "erro_solr.json", content)
+        logger.info("[tjrs] wrote erro_solr.json")
+        return
+    logger.warning("[tjrs] o Solr aceitou a busca com aspas sem fechar; erro_solr.json fica como está")
 
 
 if __name__ == "__main__":
