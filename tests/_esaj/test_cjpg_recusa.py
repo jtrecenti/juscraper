@@ -13,7 +13,7 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_download import cjpg_download
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 from tests._helpers import load_sample_bytes
@@ -48,3 +48,16 @@ def test_download_mantem_a_recusa_sem_html_de_depuracao(tribunal, tmp_path):
 
     assert len(responses.calls) == 1
     assert not (tmp_path / "cjpg_debug").exists()
+
+
+@pytest.mark.parametrize("tribunal", sorted(BASES))
+def test_mensagem_passageira_nao_vira_recusa(tribunal):
+    """Outra mensagem de ``#mensagemRetorno`` (erro passageiro) sai como página inesperada, com o texto do eSAJ."""
+    passageira = "Não foi possível executar esta operação. Tente novamente mais tarde."
+    pagina = load_sample_bytes(tribunal, "cjpg/sem_campo.html").decode("utf-8").replace(MENSAGEM, passageira)
+    assert passageira in pagina
+
+    with pytest.raises(PaginaInesperadaError, match="Tente novamente mais tarde") as erro:
+        cjpg_n_results(pagina, tribunal=tribunal.upper())
+
+    assert not isinstance(erro.value, BuscaRecusadaError)

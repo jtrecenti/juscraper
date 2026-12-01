@@ -147,9 +147,8 @@ def main() -> None:
     pedidos = set(sys.argv[1:])
     if desconhecidos := pedidos - set(CENARIOS) - {"relator_invalido"}:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
-    if not pedidos or "relator_invalido" in pedidos:
-        capture_relator_invalido()
     if pedidos == {"relator_invalido"}:
+        capture_relator_invalido()
         return
     dest = samples_dir_for("tjpe", "cjsg")
     scraper = jus.scraper("tjpe")
@@ -198,6 +197,11 @@ def main() -> None:
         df = scraper.cjsg(pesquisa, **kwargs)
         logger.info("[tjpe/%s] DataFrame columns: %s", scenario, list(df.columns))
         logger.info("[tjpe/%s] rows: %s", scenario, len(df))
+    if not pedidos or "relator_invalido" in pedidos:
+        try:
+            capture_relator_invalido()
+        except RuntimeError as exc:
+            logger.warning("[tjpe/relator_invalido] FAILED: %s", exc)
 
 
 if __name__ == "__main__":

@@ -47,8 +47,10 @@ text filter that combines with it.
 
 Some portals refuse a search without a term or without any field filled
 in. juscraper checks those requirements before any request and raises
-`ValidationError` (a `ValueError`) that names the parameters that would
-satisfy the portal. A `pesquisa` with only spaces counts as missing.
+`ValueError` naming the parameters that would satisfy the portal: a
+`ValidationError` (a subclass of `ValueError`) where the schema checks
+them, a plain `ValueError` in TRF3 and ComunicaCNJ. A `pesquisa` with only
+spaces counts as missing.
 
 | Tribunal and method | What the portal requires |
 |---|---|
@@ -64,7 +66,9 @@ satisfy the portal. A `pesquisa` with only spaces counts as missing.
 When a portal refuses a search anyway, the error carries the portal's own
 message: `juscraper.core.exceptions.BuscaRecusadaError`, a subclass of
 `PaginaInesperadaError`, with the text in `mensagem_do_portal` (eSAJ `cjpg`,
-TJMG and TJPE). A block page served with HTTP 200 raises
+TJMG and TJPE). Other messages the eSAJ shows in place of the results, such
+as "Tente novamente mais tarde", come in the text of the
+`PaginaInesperadaError`. A block page served with HTTP 200 raises
 `BotChallengeBlockedError` on the first response, without retrying; in
 TJRO, the message quotes the portal's page, which asks for a support ticket
 by e-mail and shows a support ID.

@@ -140,11 +140,18 @@ class TestInputCJPGEsaj:
         assert model.vara is None
         assert model.id_processo is None
 
-    @pytest.mark.parametrize("pesquisa", ["", "   "], ids=["vazia", "espacos"])
-    def test_exige_ao_menos_um_campo(self, pesquisa):
-        """Sem campo, o eSAJ recusa: "Preencha ao menos um campo de pesquisa." (TJSP e TJMS, 30/11/2026)."""
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"pesquisa": ""}, {"pesquisa": "   "}, {"id_processo": "abc"}],
+        ids=["vazia", "espacos", "id-sem-digitos"],
+    )
+    def test_exige_ao_menos_um_campo(self, kwargs):
+        """Sem campo, o eSAJ recusa: "Preencha ao menos um campo de pesquisa." (TJSP e TJMS, 30/11/2026).
+
+        ``id_processo`` sem dígitos vai vazio ao portal (o download manda só os dígitos).
+        """
         with pytest.raises(ValidationError, match="Preencha ao menos um campo de pesquisa"):
-            InputCJPGEsaj(pesquisa=pesquisa)
+            InputCJPGEsaj(**kwargs)
 
     @pytest.mark.parametrize(
         "campo",

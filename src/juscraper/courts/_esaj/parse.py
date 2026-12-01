@@ -76,13 +76,21 @@ def _raise_page_error(soup: Tag) -> None:
         raise ValueError(f"Erro detectado na página: {error_msg[:200]}")
 
 
+# Mensagens de ``#mensagemRetorno`` com que o eSAJ recusa a busca em si (30/11/2026).
+_RECUSAS_DA_BUSCA = ("Preencha ao menos um campo de pesquisa",)
+
+
 def _levantar_sem_contagem(soup: Tag, tribunal: str) -> NoReturn:
-    # A busca recusada volta ao formulário com o motivo em ``#mensagemRetorno``,
-    # como "Preencha ao menos um campo de pesquisa." no cjpg sem campo.
+    # O eSAJ põe em ``#mensagemRetorno`` tanto a recusa da busca ("Preencha ao
+    # menos um campo de pesquisa." no cjpg sem campo) quanto erros passageiros
+    # ("Tente novamente mais tarde", consultas simultâneas). Só a recusa vira
+    # ``BuscaRecusadaError``; o texto das demais vai na mensagem do erro.
     mensagem = mensagem_do_esaj(soup)
-    if mensagem:
+    if mensagem and any(recusa in mensagem for recusa in _RECUSAS_DA_BUSCA):
         raise BuscaRecusadaError(mensagem, tribunal=tribunal, etapa="contagem")
-    if soup.find("form", id=_FORM_ID_RE):
+    if mensagem:
+        motivo = f'traz no lugar dos resultados a mensagem do eSAJ "{mensagem}"'
+    elif soup.find("form", id=_FORM_ID_RE):
         motivo = "ainda é a página de consulta; o formulário pode não ter sido submetido corretamente"
     else:
         motivo = "não traz a contagem de resultados nem o aviso de busca vazia"

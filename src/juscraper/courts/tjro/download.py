@@ -30,7 +30,8 @@ PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 # Título da página do WAF do TJRO, servida com HTTP 200 e ``text/html`` no
 # lugar do JSON a todo pedido com o User-Agent do raspador (30/11 e 01/12/2026).
-_MARCA_DO_BLOQUEIO = "Página Bloqueada</title>".encode()
+# Só a parte ASCII do título, que vale em qualquer codificação da página.
+_MARCA_DO_BLOQUEIO = b"Bloqueada</title>"
 _SUPPORT_ID = re.compile(r"support ID é:\s*<(\d+)>")
 
 

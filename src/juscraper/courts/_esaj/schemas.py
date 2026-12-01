@@ -27,6 +27,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
+from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
 
@@ -128,7 +129,8 @@ class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
             classe=self.classe,
             assunto=self.assunto,
             vara=self.vara,
-            id_processo=self.id_processo,
+            # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
+            id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
             data_julgamento_inicio=self.data_julgamento_inicio,
             data_julgamento_fim=self.data_julgamento_fim,
         )
