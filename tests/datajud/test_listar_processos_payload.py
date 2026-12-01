@@ -11,6 +11,8 @@ import pytest
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.aggregators.datajud.download import build_listar_processos_payload
+from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
+from tests.fixtures.capture.datajud import build_payload as _build_payload
 
 CNJ_FORMATADO_TJAC = "0003325-88.2014.8.01.0001"
 CNJ_LIMPO_TJAC = "00033258820148010001"
@@ -26,6 +28,13 @@ def captured_payloads(monkeypatch):
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
     return payloads
+
+
+def _payload(inp: InputListarProcessosDataJud, *, tamanho_pagina: int) -> dict:
+    """O body do builder de produção para ``inp`` já validado, com os filtros como vieram."""
+    return build_listar_processos_payload(
+        inp, numero_processo=inp.numero_processo, movimentos_codigo=inp.movimentos_codigo, tamanho_pagina=tamanho_pagina
+    )
 
 
 def _numero_processo_no_payload(payload):
@@ -77,7 +86,7 @@ class TestBuildPayloadFiltrosFlexiveis:
     direto e inspecionam o payload Elasticsearch resultante."""
 
     def test_data_ajuizamento_dual_format_completo(self):
-        payload = build_listar_processos_payload(
+        payload = _build_payload(
             data_ajuizamento_inicio="2024-01-15",
             data_ajuizamento_fim="2024-03-31",
             tamanho_pagina=10,
@@ -100,7 +109,7 @@ class TestBuildPayloadFiltrosFlexiveis:
         }
 
     def test_data_ajuizamento_apenas_inicio(self):
-        payload = build_listar_processos_payload(
+        payload = _build_payload(
             data_ajuizamento_inicio="2024-01-15",
             tamanho_pagina=10,
         )
@@ -110,7 +119,7 @@ class TestBuildPayloadFiltrosFlexiveis:
         assert should[1]["range"]["dataAjuizamento"] == {"gte": "20240115000000"}
 
     def test_data_ajuizamento_apenas_fim(self):
-        payload = build_listar_processos_payload(
+        payload = _build_payload(
             data_ajuizamento_fim="2024-03-31",
             tamanho_pagina=10,
         )
@@ -121,7 +130,7 @@ class TestBuildPayloadFiltrosFlexiveis:
 
     def test_ano_ajuizamento_cobre_o_ano_inteiro_nos_dois_formatos(self):
         """O ano vira o intervalo de 1/1 a 31/12, em ISO e compacto, e basta um dos dois casar."""
-        payload = build_listar_processos_payload(ano_ajuizamento=2023, tamanho_pagina=10)
+        payload = _build_payload(ano_ajuizamento=2023, tamanho_pagina=10)
         assert payload["query"]["bool"]["must"] == [{
             "bool": {
                 "should": [
@@ -134,13 +143,13 @@ class TestBuildPayloadFiltrosFlexiveis:
 
     def test_mostrar_movs_pede_o_source_inteiro(self):
         """Com movimentações, o ``_source`` vem inteiro; sem, o servidor exclui as duas chaves."""
-        com_movs = build_listar_processos_payload(mostrar_movs=True, tamanho_pagina=10)
-        sem_movs = build_listar_processos_payload(tamanho_pagina=10)
+        com_movs = _build_payload(mostrar_movs=True, tamanho_pagina=10)
+        sem_movs = _build_payload(tamanho_pagina=10)
         assert com_movs["_source"] is True
         assert sem_movs["_source"] == {"excludes": ["movimentacoes", "movimentos"]}
 
     def test_movimentos_codigo(self):
-        payload = build_listar_processos_payload(
+        payload = _build_payload(
             movimentos_codigo=[193, 442, 12164],
             tamanho_pagina=10,
         )
@@ -148,7 +157,7 @@ class TestBuildPayloadFiltrosFlexiveis:
         assert must == [{"terms": {"movimentos.codigo": [193, 442, 12164]}}]
 
     def test_orgao_julgador(self):
-        payload = build_listar_processos_payload(
+        payload = _build_payload(
             orgao_julgador="Vara Civel de Brasilia",
             tamanho_pagina=10,
         )
@@ -163,12 +172,11 @@ class TestBuildPayloadFiltrosFlexiveis:
                 "minimum_should_match": 1,
             }
         }
-        payload = build_listar_processos_payload(
-            query=custom_query,
-            tamanho_pagina=50,
-        )
-        # query e literalmente o dict passado, sem wrapping em bool.must.
-        assert payload["query"] is custom_query
+        inp = InputListarProcessosDataJud(tribunal="TJSP", query=custom_query)
+        payload = _payload(inp, tamanho_pagina=50)
+        # query e literalmente o dict validado, sem wrapping em bool.must.
+        assert payload["query"] is inp.query
+        assert payload["query"] == custom_query
         # Outros campos do payload continuam normais (size/sort/_source).
         assert payload["size"] == 50
         assert payload["sort"] == [{"id.keyword": "asc"}]
@@ -177,10 +185,10 @@ class TestBuildPayloadFiltrosFlexiveis:
 
     def test_query_override_ignora_outros_filtros_no_builder(self):
         # Defesa em profundidade: mesmo se um caller futuro chamar o builder
-        # direto sem passar pelo schema, ``query`` ganha. Os filtros amigaveis
-        # nao vazam pra dentro da query custom.
+        # direto sem passar pelo schema (``model_construct`` nao valida), ``query``
+        # ganha. Os filtros amigaveis nao vazam pra dentro da query custom.
         custom_query: dict = {"match_all": {}}
-        payload = build_listar_processos_payload(
+        inp = InputListarProcessosDataJud.model_construct(
             query=custom_query,
             numero_processo="00000000000000000001",
             ano_ajuizamento=2023,
@@ -189,14 +197,14 @@ class TestBuildPayloadFiltrosFlexiveis:
             data_ajuizamento_inicio="2024-01-01",
             movimentos_codigo=[193],
             orgao_julgador="Vara X",
-            tamanho_pagina=10,
         )
+        payload = _payload(inp, tamanho_pagina=10)
         assert payload["query"] == {"match_all": {}}
 
     def test_combinacao_filtros_amigaveis_ordem_canonica(self):
         # Confirma a ordem documentada na docstring do builder:
         # numero_processo, data, classe, assunto, movimentos, orgao.
-        payload = build_listar_processos_payload(
+        payload = _build_payload(
             numero_processo="00000000000000000001",
             data_ajuizamento_inicio="2024-01-01",
             data_ajuizamento_fim="2024-03-31",

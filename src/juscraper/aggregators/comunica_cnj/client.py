@@ -221,18 +221,9 @@ class ComunicaCNJScraper(HTTPScraper):
             return _comunicacoes(baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp)))
         return _comunicacoes(self._baixar_paginas(inp))
 
-    def _buscar(
-        self, inp: InputListarComunicacoesComunicaCNJ, pagina: int, inicio: str | None, fim: str | None
-    ) -> object:
-        """A página 1-based da busca de ``inp`` entre ``inicio`` e ``fim``, conferida antes da leitura."""
-        params = build_listar_comunicacoes_params(
-            pesquisa=inp.pesquisa,
-            numero_processo=inp.numero_processo,
-            pagina=pagina,
-            itens_por_pagina=inp.itens_por_pagina,
-            data_disponibilizacao_inicio=inicio,
-            data_disponibilizacao_fim=fim,
-        )
+    def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
+        """A página 1-based da busca de ``inp``, conferida antes da leitura."""
+        params = build_listar_comunicacoes_params(inp, pagina)
         resp = self._request_with_retry("GET", BASE_URL, params=params, perfil="listagem")
         return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
 
@@ -245,7 +236,7 @@ class ComunicaCNJScraper(HTTPScraper):
             teto=_TETO.teto,
             por_pagina=inp.itens_por_pagina,
             piso=PISO_DATA_DISPONIBILIZACAO,
-            buscar=lambda inicio, fim, pagina: self._buscar(inp, pagina, inicio, fim),
+            buscar=lambda inicio, fim, pagina: self._buscar(_janela(inp, inicio, fim), pagina),
             parse=_comunicacoes,
             sleep_time=self.sleep_time,
             contagem_para_no_teto=True,
@@ -255,7 +246,7 @@ class ComunicaCNJScraper(HTTPScraper):
     def _baixar_paginas(self, inp: InputListarComunicacoesComunicaCNJ) -> list[object]:
         """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``."""
         def _buscar(pagina: int) -> object:
-            return self._buscar(inp, pagina, *_datas(inp))
+            return self._buscar(inp, pagina)
 
         def _contagem(dados: object) -> Contagem[int]:
             contagem = RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
@@ -289,6 +280,13 @@ def _data_disponibilizacao(item: dict) -> date | None:
 def _datas(inp: InputListarComunicacoesComunicaCNJ) -> tuple[str | None, str | None]:
     """O intervalo de disponibilização pedido, em ISO; ``None`` no limite aberto."""
     return inp.data_disponibilizacao_inicio, inp.data_disponibilizacao_fim
+
+
+def _janela(
+    inp: InputListarComunicacoesComunicaCNJ, inicio: str | None, fim: str | None
+) -> InputListarComunicacoesComunicaCNJ:
+    """A busca restrita à janela de data de disponibilização."""
+    return inp.model_copy(update={"data_disponibilizacao_inicio": inicio, "data_disponibilizacao_fim": fim})
 
 
 def _comunicacoes(respostas: list[object]) -> pd.DataFrame:

@@ -430,17 +430,7 @@ class DatajudScraper(HTTPScraper):
             # depois do último, como entre as páginas de ``listar_processos``.
             if indice:
                 time.sleep(self.sleep_time)
-            payload = build_contar_processos_payload(
-                numero_processo=cnjs,
-                ano_ajuizamento=inp.ano_ajuizamento,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                data_ajuizamento_inicio=inp.data_ajuizamento_inicio,
-                data_ajuizamento_fim=inp.data_ajuizamento_fim,
-                movimentos_codigo=movimentos_codigo,
-                orgao_julgador=inp.orgao_julgador,
-                query=inp.query,
-            )
+            payload = build_contar_processos_payload(inp, numero_processo=cnjs, movimentos_codigo=movimentos_codigo)
             tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
             try:
                 api_response = self._buscar(alias, payload)
@@ -813,16 +803,9 @@ class DatajudScraper(HTTPScraper):
             logger.info("Fetching page %d for alias %s...", current_page, alias)
             size_pedido = _size_do_pedaco(size_maximo, tamanho_pagina - percorridos % tamanho_pagina)
             query_payload = build_listar_processos_payload(
+                inp,
                 numero_processo=numero_processo,
-                ano_ajuizamento=inp.ano_ajuizamento,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                data_ajuizamento_inicio=inp.data_ajuizamento_inicio,
-                data_ajuizamento_fim=inp.data_ajuizamento_fim,
                 movimentos_codigo=movimentos_codigo,
-                orgao_julgador=inp.orgao_julgador,
-                query=inp.query,
-                mostrar_movs=inp.mostrar_movs,
                 tamanho_pagina=size_pedido,
                 search_after=search_after,
             )

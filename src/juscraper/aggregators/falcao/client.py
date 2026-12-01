@@ -736,24 +736,7 @@ class FalcaoScraper(HTTPScraper):
         return min((p for p in candidatas if p <= ultima and p not in gravadas), default=None)
 
     def _params(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
-        return build_pesquisa_params(
-            pesquisa=inp.pesquisa,
-            colecao=inp.colecao,
-            session_id=self.session_id,
-            pagina=pagina,
-            tamanho_pagina=inp.tamanho_pagina,
-            tribunais=inp.tribunais,
-            relator=inp.relator,
-            orgao_julgador=inp.orgao_julgador,
-            classe=inp.classe,
-            fase_processual=inp.fase_processual,
-            prioridade=inp.prioridade,
-            tem_ementa=inp.tem_ementa,
-            somente_ementa=inp.somente_ementa,
-            ordenacao=inp.ordenacao,
-            data_juntada_inicio=inp.data_juntada_inicio,
-            data_juntada_fim=inp.data_juntada_fim,
-        )
+        return build_pesquisa_params(inp, session_id=self.session_id, pagina=pagina)
 
     def _buscar_pagina(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
         with self._intervalo.pedido(self.sleep_time):

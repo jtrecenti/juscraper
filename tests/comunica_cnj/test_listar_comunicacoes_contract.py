@@ -29,6 +29,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
+from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
@@ -42,9 +43,14 @@ LISTAR_COMUNICACOES_MIN_COLUMNS = {
 }
 
 
+def _params(pagina: int, **filtros: Any) -> dict[str, Any]:
+    """A querystring do builder de produção para a ``pagina`` da busca com ``filtros``."""
+    return build_listar_comunicacoes_params(InputListarComunicacoesComunicaCNJ(**filtros), pagina)
+
+
 def _add_page(sample_path: str, status: int = 200, **builder_kwargs) -> None:
     """Mocka uma chamada GET ao endpoint com os parametros gerados pelo builder."""
-    params = build_listar_comunicacoes_params(**builder_kwargs)
+    params = _params(**builder_kwargs)
     # ``responses.matchers.query_param_matcher`` espera strings — a API
     # recebe ints serializados como strings na URL.
     params_str = {k: str(v) for k, v in params.items()}
@@ -247,9 +253,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
             }
         ],
     }
-    params = build_listar_comunicacoes_params(
-        pesquisa="legacy", pagina=1, itens_por_pagina=100
-    )
+    params = _params(pesquisa="legacy", pagina=1, itens_por_pagina=100)
     responses.add(
         responses.GET,
         BASE_URL,
@@ -268,7 +272,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
 
 
 def _add_corpo(body: str, **builder_kwargs) -> None:
-    params = build_listar_comunicacoes_params(**builder_kwargs)
+    params = _params(**builder_kwargs)
     responses.add(
         responses.GET,
         BASE_URL,

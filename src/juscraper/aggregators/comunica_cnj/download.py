@@ -10,9 +10,12 @@ GET com paginacao 1-based. Cada chamada devolve um JSON com:
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ...utils.cnj import clean_cnj
+
+if TYPE_CHECKING:
+    from .schemas import InputListarComunicacoesComunicaCNJ
 
 logger = logging.getLogger(__name__)
 
@@ -32,39 +35,28 @@ DEFAULT_HEADERS: dict[str, str] = {
 }
 
 
-def build_listar_comunicacoes_params(
-    *,
-    pesquisa: str = "",
-    numero_processo: str | None = None,
-    pagina: int,
-    itens_por_pagina: int = 100,
-    data_disponibilizacao_inicio: str | None = None,
-    data_disponibilizacao_fim: str | None = None,
-) -> dict[str, Any]:
+def build_listar_comunicacoes_params(inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> dict[str, Any]:
     """Monta a querystring aceita pelo endpoint de listagem.
 
     Args:
-        pesquisa: Termo de busca (parametro ``texto``). ``""`` omite o
-            parametro.
-        numero_processo: CNJ para o parametro ``numeroProcesso``, enviado so
-            com os digitos. ``None`` omite o parametro.
+        inp: Filtros validados da busca. ``pesquisa`` vai no parametro
+            ``texto`` (``""`` o omite); ``numero_processo``, em
+            ``numeroProcesso``, so com os digitos; ``itens_por_pagina``, em
+            ``itensPorPagina``; ``data_disponibilizacao_inicio``/``_fim``
+            (ISO ``YYYY-MM-DD``), em ``dataDisponibilizacaoInicio``/``Fim``.
+            Filtro ``None`` omite o parametro.
         pagina: Numero da pagina (1-based).
-        itens_por_pagina: Resultados por pagina (5-100).
-        data_disponibilizacao_inicio: ISO ``YYYY-MM-DD`` para o param
-            ``dataDisponibilizacaoInicio`` da API.
-        data_disponibilizacao_fim: ISO ``YYYY-MM-DD`` para o param
-            ``dataDisponibilizacaoFim`` da API.
     """
     params: dict[str, Any] = {
-        "itensPorPagina": itens_por_pagina,
+        "itensPorPagina": inp.itens_por_pagina,
         "pagina": pagina,
     }
-    if pesquisa:
-        params["texto"] = pesquisa
-    if numero_processo is not None:
-        params["numeroProcesso"] = clean_cnj(numero_processo)
-    if data_disponibilizacao_inicio is not None:
-        params["dataDisponibilizacaoInicio"] = data_disponibilizacao_inicio
-    if data_disponibilizacao_fim is not None:
-        params["dataDisponibilizacaoFim"] = data_disponibilizacao_fim
+    if inp.pesquisa:
+        params["texto"] = inp.pesquisa
+    if inp.numero_processo is not None:
+        params["numeroProcesso"] = clean_cnj(inp.numero_processo)
+    if inp.data_disponibilizacao_inicio is not None:
+        params["dataDisponibilizacaoInicio"] = inp.data_disponibilizacao_inicio
+    if inp.data_disponibilizacao_fim is not None:
+        params["dataDisponibilizacaoFim"] = inp.data_disponibilizacao_fim
     return params

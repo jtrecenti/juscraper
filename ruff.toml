@@ -3,9 +3,6 @@
 extend = "pyproject.toml"
 
 [lint.extend-per-file-ignores]
-"src/juscraper/aggregators/comunica_cnj/download.py" = ["PLR0913"]
-"src/juscraper/aggregators/datajud/download.py" = ["PLR0913"]
-"src/juscraper/aggregators/falcao/download.py" = ["PLR0913"]
 "src/juscraper/core/http.py" = ["PLR0913"]
 "src/juscraper/courts/_esaj/base.py" = ["PLR0913"]
 "src/juscraper/courts/_esaj/download.py" = ["PLR0913"]
