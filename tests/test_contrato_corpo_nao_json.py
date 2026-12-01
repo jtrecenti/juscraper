@@ -6,8 +6,6 @@ persistindo, levanta ``InvalidJSONResponseError`` com a URL, o status e o
 início do corpo.
 """
 
-import re
-
 import pytest
 import responses
 
@@ -86,7 +84,7 @@ def test_corpo_que_nao_e_json_retenta_e_levanta_com_a_url(mocker, sigla, metodo,
 
     assert info.value.url.startswith(url)
     assert len(chamadas_para(url)) == 3
-    assert re.match(SEM_JSON, str(info.value))
+    info.match(SEM_JSON)
 
 
 _SEM_EXPECT_JSON = [
@@ -117,7 +115,7 @@ def test_sem_expect_json_levanta_com_a_url_na_primeira(sigla, metodo, url, chama
 
     assert info.value.url.startswith(url)
     assert len(chamadas_para(url)) == 1
-    assert re.match(SEM_JSON, str(info.value))
+    info.match(SEM_JSON)
 
 
 @pytest.mark.parametrize(("sigla", "metodo", "url", "chamar"), _SEM_EXPECT_JSON)
@@ -133,10 +131,20 @@ def test_json_que_nao_e_objeto_levanta_com_a_url(sigla, metodo, url, chamar):
     assert info.value.forma_errada
 
 
-@pytest.mark.parametrize("corpo", [{"response": []}, {"response": {"docs": {}}}, {"response": {"docs": [1]}}])
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {"response": []},
+        {"response": {"docs": {}}},
+        {"response": {"docs": [1]}},
+        # O envelope de erro do Solr, sem ``response``, e a resposta sem ``docs`` viravam ementa vazia.
+        {"responseHeader": {"status": 400}, "error": {"msg": "undefined field"}},
+        {"response": {"numFound": 0}},
+    ],
+)
 @responses.activate
 def test_tjto_ementa_fora_da_forma_levanta_com_a_url(corpo):
-    """O objeto sem ``response.docs`` em lista de objetos levantava ``AttributeError`` sem contexto."""
+    """O objeto sem ``response.docs`` em lista de objetos levantava ``AttributeError`` ou virava ementa vazia."""
     responses.add(responses.GET, TJTO_EMENTA_URL, json=corpo, status=200)
 
     with pytest.raises(InvalidJSONResponseError, match=FORA_DA_FORMA) as info:

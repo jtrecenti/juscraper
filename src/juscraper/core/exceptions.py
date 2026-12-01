@@ -356,7 +356,8 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     ``forma_errada`` vale ``True`` e a mensagem diz que o corpo é JSON, mas
     fora da forma esperada, para quem lê procurar a mudança de contrato da API
     e não um corpo quebrado. Substitui o ``json.JSONDecodeError`` opaco por um
-    erro com contexto da requisição.
+    erro com contexto da requisição. :meth:`da_resposta` monta o primeiro caso e
+    :meth:`fora_da_forma`, o segundo.
 
     Herda de ``ValueError``, como o ``requests.JSONDecodeError`` que esses
     caminhos levantavam antes dela, para que o ``except ValueError`` de quem já
@@ -404,27 +405,42 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
 
     @classmethod
     def da_resposta(
-        cls,
-        response: requests.Response,
-        *,
-        url: str | None = None,
-        attempts: int = 1,
-        forma_errada: bool = False,
+        cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
     ) -> InvalidJSONResponseError:
-        """O erro de ``response``, com status, ``Content-Type`` e o começo do corpo (:data:`TRECHO_DO_CORPO`).
+        """O erro do corpo que não é JSON, com status, ``Content-Type`` e o começo do corpo (:data:`TRECHO_DO_CORPO`).
+
+        Fora do núcleo, o corpo se lê com ``exigir_json``, que já levanta este
+        erro; o raspador usa :meth:`fora_da_forma`.
 
         Args:
-            response: A resposta cujo corpo não é o JSON esperado.
+            response: A resposta cujo corpo não é JSON.
             url: Endereço que vai na mensagem. ``None`` usa ``response.url``;
                 quem montou a URL da requisição pode passá-la, para a mensagem
                 trazer o endereço pedido mesmo depois de um redirecionamento.
             attempts: Quantas vezes o corpo foi lido. ``1`` quando não há nova
                 tentativa.
-            forma_errada: ``True`` para o corpo já decodificado como JSON que
-                não tem a forma do endpoint. Fora do núcleo, o corpo é lido por
-                ``exigir_json``, que cuida do que não é JSON, e o raspador só
-                chama este construtor com ``forma_errada=True``.
         """
+        return cls._da_resposta(response, url, attempts, forma_errada=False)
+
+    @classmethod
+    def fora_da_forma(cls, response: requests.Response, *, url: str | None = None) -> InvalidJSONResponseError:
+        """O erro do corpo JSON que não tem a forma do endpoint, com o mesmo contexto de :meth:`da_resposta`.
+
+        Para a forma interna conferida depois de ``exigir_json`` (objeto sem a
+        chave esperada, item que não é objeto); o tipo do topo, ``exigir_json``
+        confere com ``forma``. A mensagem diz que o corpo é JSON, e
+        ``forma_errada`` vale ``True``.
+
+        Args:
+            response: A resposta com o JSON fora da forma.
+            url: Endereço que vai na mensagem. ``None`` usa ``response.url``.
+        """
+        return cls._da_resposta(response, url, 1, forma_errada=True)
+
+    @classmethod
+    def _da_resposta(
+        cls, response: requests.Response, url: str | None, attempts: int, *, forma_errada: bool
+    ) -> InvalidJSONResponseError:
         return cls(
             url if url is not None else response.url,
             response.status_code,

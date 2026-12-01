@@ -103,7 +103,7 @@ def fetch_processo_detalhes(
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     detalhes: list[dict[str, Any]] = exigir_json(response, list)
     if not all(isinstance(item, dict) for item in detalhes):
-        raise InvalidJSONResponseError.da_resposta(response, forma_errada=True)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return detalhes
 
 
@@ -232,7 +232,7 @@ def fetch_pesquisa(
     if "content" in data and content is None and zero:
         return {**data, "content": []}
     if not isinstance(content, list):
-        raise InvalidJSONResponseError.da_resposta(response, forma_errada=True)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return data
 
 
@@ -320,7 +320,7 @@ def fetch_contar(
     response = request_fn("GET", f"{base_url}/processos:contar", params=params, perfil=PERFIL_LISTAGEM)
     total = _contagem(exigir_json(response))
     if total is None:
-        raise InvalidJSONResponseError.da_resposta(response, forma_errada=True)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return total
 
 

@@ -439,5 +439,5 @@ def exigir_json(resposta: requests.Response, forma: type = object, *, url: str |
     except ValueError as exc:  # ``json.JSONDecodeError`` herda de ``ValueError``
         raise InvalidJSONResponseError.da_resposta(resposta, url=url) from exc
     if not isinstance(dados, forma):
-        raise InvalidJSONResponseError.da_resposta(resposta, url=url, forma_errada=True)
+        raise InvalidJSONResponseError.fora_da_forma(resposta, url=url)
     return dados
