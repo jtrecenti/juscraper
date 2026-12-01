@@ -9,6 +9,7 @@ portal de mentira responde com as 50 decisões reais de
 medido ao vivo em 01/12/2026: 175 + 2 = 177 decisões em 05 e 06/03/2024) e
 paginadas por ``page``/``size``. Só o teto (10 no lugar de 10.000) é do teste.
 """
+import functools
 import json
 from datetime import date
 
@@ -28,9 +29,10 @@ HOJE = "2026-12-01"
 pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
 
 
-def _decisoes() -> list[dict]:
+@functools.cache
+def _decisoes() -> tuple[dict, ...]:
     paginas = [json.loads(load_sample("tjpa", f"cjsg/datas_variadas_page_0{n}.json")) for n in (1, 2)]
-    return [item for pagina in paginas for item in pagina["data"]["content"]]
+    return tuple(item for pagina in paginas for item in pagina["data"]["content"])
 
 
 def _corpo(payload: dict) -> dict:

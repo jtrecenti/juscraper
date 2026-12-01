@@ -7,7 +7,7 @@ import requests
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
+from juscraper.core.parse_utils import exigir_json, ler_data_iso
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import Paginas, RespostaJson, paginas_declaradas_json
 
@@ -136,10 +136,7 @@ def _conferir_teto(dados: dict, pagina: int) -> dict:
 
 def _data_julgamento(item: dict) -> date | None:
     """O ``datajulgamento`` (ISO) de uma decisão; ``None`` sem ele ou em outro formato."""
-    try:
-        return date.fromisoformat(item.get("datajulgamento") or "")
-    except ValueError:
-        return None
+    return ler_data_iso(item.get("datajulgamento"))
 
 
 def cjsg_download_manager(
@@ -176,9 +173,7 @@ def cjsg_download_manager(
             dentro do total vem sem a lista ``data.content``, sem decisão ou
             com as decisões de outra.
     """
-    por_pagina = kwargs.get("size", RESULTS_PER_PAGE)
-
-    def _get_page(pagina_1based: int, inicio: str | None, fim: str | None) -> dict:
+    def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         filtros = {**kwargs, "data_julgamento_inicio": inicio, "data_julgamento_fim": fim}
         payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **filtros)
         resp = post_cjsg(request_fn, payload)
@@ -191,9 +186,9 @@ def cjsg_download_manager(
         tribunal="TJPA",
         rotulo="data_julgamento",
         teto=MAX_RESULTS,
-        por_pagina=por_pagina,
+        por_pagina=RESULTS_PER_PAGE,
         piso=PISO_DATA_JULGAMENTO,
-        buscar=lambda inicio, fim, pagina: _get_page(pagina, inicio, fim),
+        buscar=_get_page,
         parse=cjsg_parse_manager,
         sleep_time=sleep_time,
         contagem_para_no_teto=True,

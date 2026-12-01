@@ -222,10 +222,11 @@ def baixar_com_teto(
     if paginas is None and auto_chunk:
         return baixar_dividindo_por_data(busca, inicio, fim)
 
+    no_teto = ContagemComTeto(busca.tribunal, busca.teto, busca.rotulo)
+
     def contagem(pagina: _Pagina) -> Contagem[int]:
         lida = busca.contagem(pagina)
         if busca.contagem_para_no_teto:
-            no_teto = ContagemComTeto(busca.tribunal, busca.teto, busca.rotulo)
             avisar_contagem_no_teto(no_teto, paginas, lida.n_resultados, lida.n_pags)
         return lida
 
@@ -249,7 +250,7 @@ def baixar_dividindo_por_data(
 
     Para o portal que só entrega os ``busca.teto`` primeiros resultados e
     informa o total inteiro em toda página (10.000 no TJBA e no TJRO), ou que
-    para a contagem no teto (ComunicaCNJ, ``busca.contagem_para_no_teto``). A
+    para a contagem no teto (ComunicaCNJ, Falcão e TJPA, ``busca.contagem_para_no_teto``). A
     primeira página da busca, pedida com ``inicio`` e ``fim`` como vieram
     (``AAAA-MM-DD`` ou ``None``), diz o total. Se ele cabe no teto, as demais
     páginas saem como numa busca comum. Se não cabe, a janela de data é
