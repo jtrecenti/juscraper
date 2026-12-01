@@ -113,3 +113,13 @@ def test_baixar_acordao_numa_sessao_nova_sem_login(tmp_path):
 
     assert caminho.name == f"{CD_ACORDAO}.pdf"
     assert caminho.read_bytes().startswith(b"%PDF")
+
+
+@pytest.mark.integration
+def test_baixar_acordaos_ao_vivo(tmp_path):
+    cjsg = pd.DataFrame({"cd_acordao": [CD_ACORDAO], "cd_foro": [CD_FORO]})
+
+    resultado = jus.scraper("tjsp").baixar_acordaos(cjsg, diretorio=str(tmp_path))
+
+    assert resultado["motivo_falha"].tolist() == [None]
+    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")

@@ -473,3 +473,22 @@ def test_primeira_pagina_de_movimentacoes_de_outro_tipo_para(tmp_path, mocker):
 
     with pytest.raises(RespostaInesperadaError, match="a página 1 veio sem #tabelaMovimentacoesAjax"):
         tjsp.baixar_acordao_por_processo(CNJ, "01/01/2000")
+
+
+@pytest.mark.integration
+def test_baixar_acordao_por_processo_ao_vivo(tmp_path):
+    """O acórdão dos embargos ainda no incidente, como no sample ``embargos_no_incidente``."""
+    caminho = jus.scraper("tjsp").baixar_acordao_por_processo(CNJ_INCIDENTE, "25/11/2026", diretorio=str(tmp_path))
+
+    assert Path(caminho).read_bytes().startswith(b"%PDF")
+
+
+@pytest.mark.integration
+def test_baixar_acordaos_por_processo_ao_vivo(tmp_path):
+    """O acórdão da apelação, como no sample ``modal_incidentes``."""
+    cjsg = pd.DataFrame({"processo": [CNJ], "data_julgamento": ["21/09/2026"]})
+
+    resultado = jus.scraper("tjsp").baixar_acordaos_por_processo(cjsg, diretorio=str(tmp_path))
+
+    assert resultado["motivo_falha"].tolist() == [None]
+    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")

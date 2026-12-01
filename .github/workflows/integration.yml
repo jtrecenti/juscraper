@@ -130,7 +130,7 @@ jobs:
       # precisa ver que ele falha agora. De 2 em diante quem quebrou
       # foi a suíte ou o workflow, e o job cai sempre. O 5 (nada coletado) pega
       # alvo errado na execução completa; na dirigida é tribunal sem teste de
-      # integração, como o Datajud.
+      # integração, como o JusBR.
       - name: Rodar os testes de integração
         id: integracao
         timeout-minutes: 90

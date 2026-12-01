@@ -28,3 +28,9 @@ class TestCJSGTJMS(CJSGComumEsaj):
         caminho = Path(resultado["caminho_acordao"].iloc[0])
         assert caminho.name == f"{df['cd_acordao'].iloc[0]}.pdf"
         assert caminho.read_bytes().startswith(b"%PDF")
+
+    def test_baixar_acordao_pelos_codigos_da_primeira_linha(self, tmp_path, pagina_1):
+        """O ``baixar_acordao`` com o ``cd_acordao`` e o ``cd_foro`` da linha grava o PDF em ``diretorio``."""
+        linha = pagina_1.iloc[0]
+        caminho = Path(TJMSScraper().baixar_acordao(linha.cd_acordao, linha.cd_foro, diretorio=str(tmp_path)))
+        assert caminho.read_bytes().startswith(b"%PDF")

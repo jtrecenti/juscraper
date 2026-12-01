@@ -210,11 +210,25 @@ def test_baixar_acordaos_exige_as_colunas_dos_codigos(tjce):
         tjce.baixar_acordaos(_cjsg().drop(columns=["cd_foro"]))
 
 
+@pytest.fixture(scope="module")
+def cjsg_ao_vivo():
+    """Primeira página de ``"dano moral"`` no cjsg do TJCE, para os dois testes ao vivo."""
+    return jus.scraper("tjce").cjsg("dano moral", paginas=1)
+
+
 @pytest.mark.integration
-def test_baixar_acordao_ao_vivo(tmp_path):
+def test_baixar_acordao_ao_vivo(tmp_path, cjsg_ao_vivo):
     tjce = jus.scraper("tjce", download_path=str(tmp_path))
-    linha = tjce.cjsg("dano moral", paginas=1).iloc[0]
+    linha = cjsg_ao_vivo.iloc[0]
 
     caminho = tjce.baixar_acordao(linha.cd_acordao, linha.cd_foro)
 
     assert Path(caminho).read_bytes().startswith(b"%PDF")
+
+
+@pytest.mark.integration
+def test_baixar_acordaos_ao_vivo(tmp_path, cjsg_ao_vivo):
+    resultado = jus.scraper("tjce").baixar_acordaos(cjsg_ao_vivo.head(1), diretorio=str(tmp_path))
+
+    assert resultado["motivo_falha"].tolist() == [None]
+    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
