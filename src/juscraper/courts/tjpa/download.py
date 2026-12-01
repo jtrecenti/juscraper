@@ -1,7 +1,6 @@
 """Downloads raw results from the TJPA jurisprudence search."""
 import json
 from datetime import date
-from typing import Any
 
 import requests
 
@@ -9,9 +8,10 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json, ler_data_iso
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import Paginas, RespostaJson, paginas_declaradas_json
+from juscraper.utils.pagination import RespostaJson, paginas_declaradas_json
 
 from .parse import cjsg_parse_manager
+from .schemas import InputCJSGTJPA
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
@@ -39,63 +39,50 @@ CJSG_HEADERS = {
 _RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 
-def build_cjsg_payload(
-    pesquisa: str,
-    pagina_0based: int,
-    size: int = RESULTS_PER_PAGE,
-    origem: list | None = None,
-    tipo: list | None = None,
-    relator: str | None = None,
-    orgao_julgador_colegiado: str | None = None,
-    classe: str | None = None,
-    assunto: str | None = None,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    sort_by: str = "datajulgamento",
-    sort_order: str = "desc",
-    query_type: str = "free",
-    buscar_em: str = "ementa",
-) -> dict:
+def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
     """Monta o corpo JSON da busca de jurisprudencia do TJPA.
 
     As datas vao ao corpo como recebidas: o BFF, que em 15/11/2026 deslocava
     o filtro de julgamento em um dia (#508), ja nao desloca em 26/11/2026.
+
+    Args:
+        inp: Filtros validados da busca; os vazios ficam fora do corpo.
+        pagina_0based: Pagina pedida ao BFF, contada a partir de 0.
+
+    Returns:
+        O corpo JSON do ``POST`` de :data:`BASE_URL`.
     """
-    if origem is None:
-        origem = ["tribunal de justiça do estado do pará"]
-    if tipo is None:
-        tipo = ["acórdão", "decisão monocrática"]
+    origem = inp.origem if inp.origem is not None else ["tribunal de justiça do estado do pará"]
+    tipo = inp.tipo if inp.tipo is not None else ["acórdão", "decisão monocrática"]
 
     payload = {
-        "query": pesquisa,
-        "queryType": query_type,
-        "queryScope": QUERY_SCOPE[buscar_em],
+        "query": inp.pesquisa,
+        "queryType": inp.query_type,
+        "queryScope": QUERY_SCOPE[inp.buscar_em],
         "origem": origem,
         "tipo": tipo,
         "page": pagina_0based,
-        "size": size,
-        "sortBy": sort_by,
-        "sortOrder": sort_order,
+        "size": RESULTS_PER_PAGE,
+        "sortBy": inp.sort_by,
+        "sortOrder": inp.sort_order,
     }
 
-    if relator:
-        payload["relator"] = relator
-    if orgao_julgador_colegiado:
-        payload["orgaoJulgadorColegiado"] = orgao_julgador_colegiado
-    if classe:
-        payload["classe"] = classe
-    if assunto:
-        payload["assunto"] = assunto
-    if data_julgamento_inicio:
-        payload["dataJulgamentoInicio"] = data_julgamento_inicio
-    if data_julgamento_fim:
-        payload["dataJulgamentoFim"] = data_julgamento_fim
-    if data_publicacao_inicio:
-        payload["dataPublicacaoInicio"] = data_publicacao_inicio
-    if data_publicacao_fim:
-        payload["dataPublicacaoFim"] = data_publicacao_fim
+    if inp.relator:
+        payload["relator"] = inp.relator
+    if inp.orgao_julgador_colegiado:
+        payload["orgaoJulgadorColegiado"] = inp.orgao_julgador_colegiado
+    if inp.classe:
+        payload["classe"] = inp.classe
+    if inp.assunto:
+        payload["assunto"] = inp.assunto
+    if inp.data_julgamento_inicio:
+        payload["dataJulgamentoInicio"] = inp.data_julgamento_inicio
+    if inp.data_julgamento_fim:
+        payload["dataJulgamentoFim"] = inp.data_julgamento_fim
+    if inp.data_publicacao_inicio:
+        payload["dataPublicacaoInicio"] = inp.data_publicacao_inicio
+    if inp.data_publicacao_fim:
+        payload["dataPublicacaoFim"] = inp.data_publicacao_fim
 
     return payload
 
@@ -140,31 +127,26 @@ def _data_julgamento(item: dict) -> date | None:
 
 
 def cjsg_download_manager(
-    pesquisa: str,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJPA,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    auto_chunk: bool = True,
-    **kwargs: Any,
 ) -> list:
     """Downloads raw results from the TJPA jurisprudence search (multiple pages).
 
     Returns a list of raw JSON responses.
 
     Args:
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
-        pesquisa: Search term.
-        paginas: Pages to download (1-based).
-            None: downloads all available pages.
+        inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`.
+            ``inp.paginas_normalizadas`` diz as páginas (1-based; ``None``
+            baixa todas). Com ``inp.auto_chunk`` e ``paginas=None``, divide por
+            data de julgamento a busca cuja contagem chega a ``MAX_RESULTS``
+            (ver :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPAScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
-        auto_chunk: Com ``paginas=None``, divide por data de julgamento a
-            busca cuja contagem chega a ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        **kwargs: Additional parameters forwarded to ``build_cjsg_payload``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
+            o client passa ``self.sleep_time``.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
@@ -174,8 +156,8 @@ def cjsg_download_manager(
             com as decisões de outra.
     """
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
-        filtros = {**kwargs, "data_julgamento_inicio": inicio, "data_julgamento_fim": fim}
-        payload = build_cjsg_payload(pesquisa, pagina_0based=pagina_1based - 1, **filtros)
+        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        payload = build_cjsg_payload(janela, pagina_0based=pagina_1based - 1)
         resp = post_cjsg(request_fn, payload)
         resp.encoding = "utf-8"
         return _conferir_teto(exigir_json(resp, dict), pagina_1based)
@@ -200,8 +182,8 @@ def cjsg_download_manager(
     # isso o total corta as páginas pedidas antes da requisição.
     return baixar_com_teto(
         busca,
-        paginas,
-        kwargs.get("data_julgamento_inicio"),
-        kwargs.get("data_julgamento_fim"),
-        auto_chunk=auto_chunk,
+        inp.paginas_normalizadas,
+        inp.data_julgamento_inicio,
+        inp.data_julgamento_fim,
+        auto_chunk=inp.auto_chunk,
     )

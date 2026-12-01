@@ -7,6 +7,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjsc.download import SEARCH_URL, build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._helpers import load_sample_bytes
 
 
@@ -26,10 +27,10 @@ def test_cjsg_data_julgamento_chega_em_formato_brasileiro_e_filtra(mocker):
         content_type="text/html; charset=iso-8859-1",
         match=[urlencoded_params_matcher(
             build_cjsg_form_body(
-                "direito",
+                InputCJSGTJSC(
+                    pesquisa="direito", data_julgamento_inicio="10/03/2025", data_julgamento_fim="13/03/2025"
+                ),
                 page=1,
-                dt_decisao_inicio="10/03/2025",
-                dt_decisao_fim="13/03/2025",
             ),
             allow_blank=True,
         )],

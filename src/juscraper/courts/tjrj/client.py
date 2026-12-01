@@ -101,21 +101,8 @@ class TJRJScraper(HTTPScraper):
             orgao_codigo=orgao_codigo,
         )
 
-        ano_inicio_s = str(inp.ano_inicio) if inp.ano_inicio is not None else None
-        ano_fim_s = str(inp.ano_fim) if inp.ano_fim is not None else None
         return _cjsg_download(
-            request_fn=self._request_with_retry,
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            ano_inicio=ano_inicio_s,
-            ano_fim=ano_fim_s,
-            competencia=inp.competencia,
-            origem=inp.origem,
-            tipo_acordao=inp.tipo_acordao,
-            tipo_monocratica=inp.tipo_monocratica,
-            magistrado_codigo=inp.magistrado_codigo,
-            orgao_codigo=inp.orgao_codigo,
-            sleep_time=self.sleep_time,
+            inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time,
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:

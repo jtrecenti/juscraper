@@ -11,7 +11,7 @@ import requests
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.params import apply_input_pipeline_search, normalize_pesquisa
 
-from .download import BASE_URL, cjsg_download
+from .download import cjsg_download
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJPR
 
@@ -54,7 +54,7 @@ class TJPRScraper(HTTPScraper):
         """TJPR's portal applies User-Agent gating — keep the Chrome UA."""
         session.headers.update({"User-Agent": self.USER_AGENT})
 
-    def cjsg_download(
+    def cjsg_download(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
@@ -98,23 +98,34 @@ class TJPRScraper(HTTPScraper):
                 "incluir_corte_idh a cjsg_parse()."
             )
         return self._baixar(
-            pesquisa, paginas, data_julgamento_inicio, data_julgamento_fim,
-            data_publicacao_inicio, data_publicacao_fim, kwargs,
+            pesquisa,
+            paginas,
+            kwargs,
+            data_julgamento_inicio=data_julgamento_inicio,
+            data_julgamento_fim=data_julgamento_fim,
+            data_publicacao_inicio=data_publicacao_inicio,
+            data_publicacao_fim=data_publicacao_fim,
         )
 
     def _baixar(
         self,
         pesquisa: str | None,
         paginas: int | np.integer | list | range | None,
-        data_julgamento_inicio: str | date | None,
-        data_julgamento_fim: str | date | None,
-        data_publicacao_inicio: str | date | None,
-        data_publicacao_fim: str | date | None,
         kwargs: dict[str, Any],
         *,
         incluir_corte_idh: bool = False,
+        **datas: Any,
     ) -> list:
         """Páginas brutas da busca.
+
+        Args:
+            pesquisa: Termo de busca, como o método público recebeu.
+            paginas: Páginas pedidas, como o método público recebeu.
+            kwargs: Os kwargs do método público.
+            incluir_corte_idh: Lê o parcial mantendo as linhas da Corte IDH.
+            **datas: As quatro datas nominais da assinatura pública, pelo nome
+                canônico (``None`` quando não informadas), repassadas ao
+                pipeline como argumentos nominais.
 
         Raises:
             ColetaParcialError: Uma página falhou depois de outras baixadas;
@@ -127,19 +138,10 @@ class TJPRScraper(HTTPScraper):
             paginas=paginas,
             kwargs=kwargs,
             conferir_pesquisa=True,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-            data_publicacao_inicio=data_publicacao_inicio,
-            data_publicacao_fim=data_publicacao_fim,
+            **datas,
         )
         brutos: list = cjsg_download(
-            home_url=BASE_URL,
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
+            inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
             # Sem ``request_fn``: a leitura do parcial não faz requisição.
@@ -181,7 +183,7 @@ class TJPRScraper(HTTPScraper):
             incluir_corte_idh=incluir_corte_idh,
         )
 
-    def cjsg(
+    def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
@@ -270,9 +272,14 @@ class TJPRScraper(HTTPScraper):
         _validar_incluir_corte_idh(incluir_corte_idh)
         pesquisa_resolved = normalize_pesquisa(pesquisa)
         brutos = self._baixar(
-            pesquisa_resolved, paginas, data_julgamento_inicio, data_julgamento_fim,
-            data_publicacao_inicio, data_publicacao_fim, kwargs,
+            pesquisa_resolved,
+            paginas,
+            kwargs,
             incluir_corte_idh=incluir_corte_idh,
+            data_julgamento_inicio=data_julgamento_inicio,
+            data_julgamento_fim=data_julgamento_fim,
+            data_publicacao_inicio=data_publicacao_inicio,
+            data_publicacao_fim=data_publicacao_fim,
         )
         return self.cjsg_parse(brutos, pesquisa_resolved, incluir_corte_idh=incluir_corte_idh)
 
