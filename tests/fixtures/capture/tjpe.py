@@ -7,6 +7,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjpe relator_invalido
     python -m tests.fixtures.capture.tjpe data_julgamento
     python -m tests.fixtures.capture.tjpe eletronico
+    python -m tests.fixtures.capture.tjpe um_documento
 
 Saves raw HTML/XML responses under ``tests/tjpe/samples/cjsg/``. TJPE's
 flow is JSF/RichFaces-based and spans **three different XHTML endpoints**
@@ -54,6 +55,13 @@ Scenarios (the first three per the umbrella issue, #197):
   ``eletronico_pagina_02.xml``, gravados só depois de conferidos
   (:func:`capture_eletronico`).
 
+- **um_documento** — 3 chamadas (GET + POST consulta=escolha + POST
+  escolha), com ``tipo_decisao="todos"``: a escolha traz "Nenhum documento
+  encontrado" nos acórdãos e o link no singular, "1 documento encontrado",
+  nas monocráticas. Files: ``um_documento_escolha.html``,
+  ``um_documento_resultado.html``, gravados só depois de conferidos
+  (:func:`capture_um_documento`).
+
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by URL path + HTTP method + scenario. Samples are
 byte-identical to what the live backend served.
@@ -76,6 +84,7 @@ from juscraper.courts.tjpe.download import (
     is_results_page,
     step1_get_session,
     step2_post_search,
+    step3_choose_tipo,
 )
 from juscraper.courts.tjpe.parse import cjsg_parse
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
@@ -237,11 +246,52 @@ def capture_eletronico() -> None:
     logger.info("[tjpe/eletronico] -> eletronico_resultado.html, eletronico_pagina_02.xml")
 
 
+#: Busca do cenário ``um_documento``: no dia, nenhum acórdão eletrônico e uma
+#: monocrática só (01/12/2026).
+UM_DOCUMENTO = ("inventário", date(2025, 1, 15))
+
+
+def capture_um_documento() -> None:
+    """Grava ``um_documento_escolha.html`` e ``um_documento_resultado.html``: um tipo com 1 documento.
+
+    É a busca com ``tipo_decisao="todos"`` e ``meio_tramitacao="ELETRONICO"``.
+    Na escolha, o portal escreve o link no singular, "1 documento encontrado"
+    (01/12/2026); o cabeçalho da página de resultados continua no plural,
+    "Documentos encontrados: 1". As páginas são conferidas pelo texto, sem
+    os testes do raspador, antes de gravadas: a escolha com os acórdãos
+    zerados e o link singular das monocráticas, e a página de resultados com
+    a contagem 1 e uma decisão.
+
+    Raises:
+        RuntimeError: Uma página não passa na conferência; nada é gravado.
+    """
+    pesquisa, dia = UM_DOCUMENTO
+    texto_dia = dia.strftime("%d/%m/%Y")
+    filtros = {
+        "data_julgamento_inicio": texto_dia,
+        "data_julgamento_fim": texto_dia,
+        "meio_tramitacao": "ELETRONICO",
+        "tipo_decisao": "todos",
+    }
+    session = jus.scraper("tjpe").session
+    escolha, viewstate = _busca(session, pesquisa, **filtros)()
+    if escolha.count("1 documento encontrado</a>") != 1 or escolha.count("Nenhum documento encontrado") != 1:
+        raise RuntimeError("[tjpe] a escolha não traz um tipo zerado e o outro com 1 documento; nada foi gravado")
+    resultado, _ = step3_choose_tipo(request_fn_da_sessao(session), viewstate, escolha, "Decisões Monocráticas")
+    if extract_total_docs(resultado) != 1 or len(cjsg_parse([resultado], tipo_decisao="monocraticas")) != 1:
+        raise RuntimeError("[tjpe] a página de resultados não traz 1 documento; nada foi gravado")
+    pasta = samples_dir_for("tjpe", "cjsg")
+    dump(pasta / "um_documento_escolha.html", escolha.encode("utf-8"))
+    dump(pasta / "um_documento_resultado.html", resultado.encode("utf-8"))
+    logger.info("[tjpe/um_documento] -> um_documento_escolha.html, um_documento_resultado.html")
+
+
 #: Cenários gravados fora do raspador, cada um com a sua conferência.
 ESPECIAIS = {
     "relator_invalido": capture_relator_invalido,
     "data_julgamento": capture_data_julgamento,
     "eletronico": capture_eletronico,
+    "um_documento": capture_um_documento,
 }
 
 
