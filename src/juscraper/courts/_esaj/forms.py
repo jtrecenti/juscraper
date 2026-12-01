@@ -8,31 +8,23 @@ fields both bodies share come from :func:`campos_comuns_cjsg`.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .schemas import InputCJSGEsajBase
 
 
-def campos_comuns_cjsg(
-    *,
-    pesquisa: str,
-    ementa: str | None,
-    numero_recurso: str | None,
-    classe: str | None,
-    assunto: str | None,
-    comarca: str | None,
-    orgao_julgador: str | None,
-    data_julgamento_inicio: str | None,
-    data_julgamento_fim: str | None,
-) -> dict[str, str]:
+def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
     """Campos do POST de ``cjsg/resultadoCompleta.do`` iguais no eSAJ-puro e no TJSP.
 
     Devolve os campos na ordem em que os dois corpos os enviam; cada builder
     acrescenta antes e depois os campos que só ele manda.
     """
     return {
-        "dados.buscaInteiroTeor": pesquisa,
+        "dados.buscaInteiroTeor": inp.pesquisa,
         "dados.pesquisarComSinonimos": "S",
-        "dados.buscaEmenta": ementa or "",
-        "dados.nuProcOrigem": numero_recurso or "",
+        "dados.buscaEmenta": inp.ementa or "",
+        "dados.nuProcOrigem": inp.numero_recurso or "",
         "dados.nuRegistro": "",
         "agenteSelectedEntitiesList": "",
         "contadoragente": "0",
@@ -46,58 +38,38 @@ def campos_comuns_cjsg(
         "codigoJuizCr": "",
         "codigoJuizTr": "",
         "nmJuiz": "",
-        "classesTreeSelection.values": classe or "",
+        "classesTreeSelection.values": inp.classe or "",
         "classesTreeSelection.text": "",
-        "assuntosTreeSelection.values": assunto or "",
+        "assuntosTreeSelection.values": inp.assunto or "",
         "assuntosTreeSelection.text": "",
         "comarcaSelectedEntitiesList": "",
         "contadorcomarca": "1",
         "contadorMaiorcomarca": "1",
-        "cdComarca": comarca or "",
+        "cdComarca": inp.comarca or "",
         "nmComarca": "",
-        "secoesTreeSelection.values": orgao_julgador or "",
+        "secoesTreeSelection.values": inp.orgao_julgador or "",
         "secoesTreeSelection.text": "",
-        "dados.dtJulgamentoInicio": data_julgamento_inicio or "",
-        "dados.dtJulgamentoFim": data_julgamento_fim or "",
+        "dados.dtJulgamentoInicio": inp.data_julgamento_inicio or "",
+        "dados.dtJulgamentoFim": inp.data_julgamento_fim or "",
         "dados.dtRegistroInicio": "",
         "dados.dtRegistroFim": "",
     }
 
 
-def build_cjsg_form_body(
-    *,
-    pesquisa: str,
-    ementa: str | None = None,
-    numero_recurso: str | None = None,
-    classe: str | None = None,
-    assunto: str | None = None,
-    comarca: str | None = None,
-    orgao_julgador: str | None = None,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    data_publicacao_inicio: str | None = None,
-    data_publicacao_fim: str | None = None,
-    origem: str = "T",
-    tipo_decisao: str = "acordao",
-) -> dict[str, Any]:
-    """Return the form body expected by ``cjsg/resultadoCompleta.do`` (eSAJ-puros)."""
-    tipo_param = "A" if tipo_decisao == "acordao" else "D"
+def build_cjsg_form_body(inp: InputCJSGEsajBase) -> dict[str, Any]:
+    """Return the form body expected by ``cjsg/resultadoCompleta.do`` (eSAJ-puros).
+
+    ``origem`` e ``data_publicacao_*`` são de
+    :class:`~juscraper.courts._esaj.schemas.InputCJSGEsajPuro`; com outro
+    schema da família, saem ``"T"`` e vazios.
+    """
+    tipo_param = "A" if inp.tipo_decisao == "acordao" else "D"
     return {
         "conversationId": "",
-        **campos_comuns_cjsg(
-            pesquisa=pesquisa,
-            ementa=ementa,
-            numero_recurso=numero_recurso,
-            classe=classe,
-            assunto=assunto,
-            comarca=comarca,
-            orgao_julgador=orgao_julgador,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-        ),
-        "dados.dtPublicacaoInicio": data_publicacao_inicio or "",
-        "dados.dtPublicacaoFim": data_publicacao_fim or "",
-        "dados.origensSelecionadas": origem,
+        **campos_comuns_cjsg(inp),
+        "dados.dtPublicacaoInicio": getattr(inp, "data_publicacao_inicio", None) or "",
+        "dados.dtPublicacaoFim": getattr(inp, "data_publicacao_fim", None) or "",
+        "dados.origensSelecionadas": getattr(inp, "origem", "T"),
         "tipoDecisaoSelecionados": tipo_param,
         "dados.ordenacao": "dtPublicacao",
     }

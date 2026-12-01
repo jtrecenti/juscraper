@@ -9,12 +9,12 @@ from typing import Any, ClassVar, Literal, overload
 
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel
 
 from ...utils.params import normalize_pesquisa
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.schemas import InputCJSGEsajBase
 from ._falhas import avisar_falhas_de_processo
 from .cpopg_download import cpopg_download_html, validar_download_pecas
 from .cpopg_parse import cpopg_parse_manager, tabelas_vazias
@@ -330,22 +330,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         """Aplica o limite de 120 chars antes de o auto-chunk dividir a busca em janelas."""
         validate_pesquisa_length(pesquisa, endpoint=endpoint.upper())
 
-    def _build_cjsg_body(self, inp: BaseModel) -> dict:
-        data = inp.model_dump()
-        body: dict = build_tjsp_cjsg_body(
-            pesquisa=data["pesquisa"],
-            ementa=data.get("ementa"),
-            numero_recurso=data.get("numero_recurso"),
-            classe=data.get("classe"),
-            assunto=data.get("assunto"),
-            comarca=data.get("comarca"),
-            orgao_julgador=data.get("orgao_julgador"),
-            data_julgamento_inicio=data.get("data_julgamento_inicio"),
-            data_julgamento_fim=data.get("data_julgamento_fim"),
-            baixar_sg=data.get("baixar_sg", True),
-            tipo_decisao=data.get("tipo_decisao", "acordao"),
-        )
-        return body
+    def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
+        return build_tjsp_cjsg_body(inp)
 
     # --- cpopg ----------------------------------------------------------
     # Kept as-is — unique to TJSP, not eSAJ-search-shaped.

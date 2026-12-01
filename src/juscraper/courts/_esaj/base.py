@@ -147,7 +147,7 @@ def somar_contagens_por_janela(probe: Callable[[str | None, str | None], int], d
     return total
 
 
-def run_auto_chunk(
+def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp, e o endpoint
     *,
     method: Callable[..., pd.DataFrame],
     method_label: str,
@@ -353,7 +353,7 @@ class EsajSearchScraper(HTTPScraper):
 
     # --- search template ------------------------------------------------
 
-    def _run_search(
+    def _run_search(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp, e o endpoint
         self,
         *,
         endpoint: Literal["cjsg", "cjpg"],
@@ -696,14 +696,7 @@ class EsajSearchScraper(HTTPScraper):
                 "data_julgamento_fim": win_f,
             })
             body = self._build_cjsg_body(body_input)
-            html = fetch_cjsg_first_page(
-                scraper=self,
-                base_url=self.BASE_URL,
-                body=body,
-                tipo_decisao=tipo_decisao,
-                sleep_time=self.sleep_time,
-                chrome_ua=self.CJSG_CHROME_UA,
-            )
+            html = fetch_cjsg_first_page(scraper=self, body=body, tipo_decisao=tipo_decisao)
             return cjsg_n_results(html, tribunal=self.tribunal_name)
 
         if not auto_chunk or di is None or df_ is None:
@@ -757,17 +750,12 @@ class EsajSearchScraper(HTTPScraper):
 
         return download_cjsg_pages(
             scraper=self,
-            base_url=self.BASE_URL,
-            download_path=diretorio or self.download_path,
+            inp=input_model,
             body=body,
-            tipo_decisao=input_model.tipo_decisao,
-            paginas=input_model.paginas_normalizadas,
+            download_path=diretorio or self.download_path,
             get_n_pags_callback=functools.partial(
                 cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
             ),
-            sleep_time=self.sleep_time,
-            chrome_ua=self.CJSG_CHROME_UA,
-            progress_desc=f"Baixando CJSG {self.tribunal_name}",
         )
 
     def cjsg_parse(self, path: str) -> pd.DataFrame:
@@ -893,27 +881,11 @@ class EsajSearchScraper(HTTPScraper):
         """
         return self._listar_arvore(f"orgaos_{grau}")
 
-    def _build_cjsg_body(self, inp: BaseModel) -> dict:
+    def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.
 
         Default builder assumes :class:`InputCJSGEsajPuro`. TJSP overrides
         because its body drops ``conversationId``/``dtPublicacao*`` and
         swaps ``origem`` for ``baixar_sg``.
         """
-        data = inp.model_dump()
-        body: dict = build_cjsg_form_body(
-            pesquisa=data["pesquisa"],
-            ementa=data.get("ementa"),
-            numero_recurso=data.get("numero_recurso"),
-            classe=data.get("classe"),
-            assunto=data.get("assunto"),
-            comarca=data.get("comarca"),
-            orgao_julgador=data.get("orgao_julgador"),
-            data_julgamento_inicio=data.get("data_julgamento_inicio"),
-            data_julgamento_fim=data.get("data_julgamento_fim"),
-            data_publicacao_inicio=data.get("data_publicacao_inicio"),
-            data_publicacao_fim=data.get("data_publicacao_fim"),
-            origem=data.get("origem", "T"),
-            tipo_decisao=data.get("tipo_decisao", "acordao"),
-        )
-        return body
+        return build_cjsg_form_body(inp)

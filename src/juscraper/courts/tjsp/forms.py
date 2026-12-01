@@ -21,40 +21,24 @@ verifiquem o payload via ``urlencoded_params_matcher``.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .._esaj.forms import campos_comuns_cjsg
 
+if TYPE_CHECKING:
+    from .._esaj.schemas import InputCJSGEsajBase
 
-def build_tjsp_cjsg_body(
-    *,
-    pesquisa: str,
-    ementa: str | None = None,
-    numero_recurso: str | None = None,
-    classe: str | None = None,
-    assunto: str | None = None,
-    comarca: str | None = None,
-    orgao_julgador: str | None = None,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    baixar_sg: bool = True,
-    tipo_decisao: str = "acordao",
-) -> dict[str, Any]:
-    """Build the POST body for TJSP ``cjsg/resultadoCompleta.do``."""
-    tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    origem = "T" if baixar_sg else "R"
+
+def build_tjsp_cjsg_body(inp: InputCJSGEsajBase) -> dict[str, Any]:
+    """Build the POST body for TJSP ``cjsg/resultadoCompleta.do``.
+
+    ``baixar_sg`` é de :class:`~juscraper.courts.tjsp.schemas.InputCJSGTJSP`;
+    com outro schema da família, vale ``True``.
+    """
+    tipo_param = "A" if inp.tipo_decisao == "acordao" else "D"
+    origem = "T" if getattr(inp, "baixar_sg", True) else "R"
     return {
-        **campos_comuns_cjsg(
-            pesquisa=pesquisa,
-            ementa=ementa,
-            numero_recurso=numero_recurso,
-            classe=classe,
-            assunto=assunto,
-            comarca=comarca,
-            orgao_julgador=orgao_julgador,
-            data_julgamento_inicio=data_julgamento_inicio,
-            data_julgamento_fim=data_julgamento_fim,
-        ),
+        **campos_comuns_cjsg(inp),
         "dados.ordenacao": "dtPublicacao",
         "dados.origensSelecionadas": origem,
         "tipoDecisaoSelecionados": tipo_param,

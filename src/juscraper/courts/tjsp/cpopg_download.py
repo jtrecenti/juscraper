@@ -137,7 +137,7 @@ def _motivo_do_documento(erro: BaseException) -> str:
     return motivo_do_processo(erro)
 
 
-def cpopg_download_html(
+def cpopg_download_html(  # noqa: PLR0913 - sessão, URL e pasta, como no cposg, e as opções do download
     id_cnj_list: list,
     session: requests.Session,
     u_base: str,
@@ -196,7 +196,7 @@ def cpopg_download_html(
             )
 
 
-def cpopg_download_html_single(
+def cpopg_download_html_single(  # noqa: PLR0913 - sessão, URL e pasta, como no cposg, e as opções do download
     id_cnj: str,
     session: requests.Session,
     u_base: str,
@@ -338,7 +338,7 @@ def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) 
     )
 
 
-def _baixar_documentos(
+def _baixar_documentos(  # noqa: PLR0913 - a busca lida, a sessão, a pasta e o estado da tentativa
     resposta: requests.Response,
     soup: BeautifulSoup,
     links: list[str],
@@ -404,7 +404,7 @@ def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) 
     gravar_textos(destinos)
 
 
-def _completar_documento(
+def _completar_documento(  # noqa: PLR0913 - sessão, URL e pasta do processo e as opções do download
     html: str,
     sessao: requests.Session,
     url_base: str,
