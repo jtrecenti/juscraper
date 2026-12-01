@@ -4,6 +4,7 @@ from __future__ import annotations
 from functools import partial
 
 from juscraper.courts.tjro.download import _RESPOSTA, cjsg_download_manager
+from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from tests._conferencia import CasoDeConferencia, casos_json, json_do_sample, responder, sem_chave
 
 _PAGINA_1 = "cjsg/results_normal_page_01.json"
@@ -11,9 +12,8 @@ _PAGINA_2 = "cjsg/results_normal_page_02.json"
 
 
 def _baixar(*respostas, paginas, auto_chunk=False):
-    return cjsg_download_manager(
-        "dano moral", paginas, request_fn=responder(*respostas), sleep_time=0, auto_chunk=auto_chunk
-    )
+    inp = InputCJSGTJRO(pesquisa="dano moral", paginas=paginas, auto_chunk=auto_chunk)
+    return cjsg_download_manager(inp, request_fn=responder(*respostas), sleep_time=0)
 
 
 def _dividida_em_duas_paginas(pagina_2):

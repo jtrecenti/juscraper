@@ -16,6 +16,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
+from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
@@ -37,16 +38,18 @@ def test_cjsg_all_filters_land_in_body(mocker):
     mocker.patch("time.sleep")
     add_get_classes()
     _add_post_no_results(build_cjsg_payload(
-        pesquisa="dano moral",
+        InputCJSGTJPB(
+            pesquisa="dano moral",
+            numero_processo="0000000-00.0000.0.00.0000",
+            id_classe="C123",
+            id_orgao_julgador="O456",
+            id_relator="R789",
+            id_origem="2",
+            data_julgamento_inicio="2024-01-01",
+            data_julgamento_fim="2024-03-31",
+            decisoes=True,
+        ),
         page=1,
-        nr_processo="0000000-00.0000.0.00.0000",
-        id_classe="C123",
-        id_orgao_julgador="O456",
-        id_relator="R789",
-        id_origem="2",
-        dt_inicio="2024-01-01",
-        dt_fim="2024-03-31",
-        decisoes=True,
     ))
 
     df = jus.scraper("tjpb").cjsg(

@@ -12,6 +12,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
+from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 from tests._helpers import load_sample
 
 SLEEP_VALUE = 0.42
@@ -24,7 +25,7 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         body=load_sample("tjpi", sample_path),
         status=200,
         content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_cjsg_params(pesquisa, page=pagina))],
+        match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa=pesquisa), page=pagina))],
     )
 
 
