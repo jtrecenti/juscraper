@@ -171,7 +171,7 @@ def listar_sobreviventes() -> None:
                 continue
             print(f"## {nome}: {estado[codigo]}")
             for linha in diferenca(nome, path=caminho).splitlines():
-                if linha[:1] in "-+" and linha[:3] not in ("---", "+++"):
+                if linha[:1] in ("-", "+") and linha[:3] not in ("---", "+++"):
                     print(f"  {linha}")
 
 
