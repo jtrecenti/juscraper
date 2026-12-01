@@ -53,7 +53,7 @@ def test_raspador_registrado_tem_pagina_com_os_metodos(sigla):
     )
 
 
-def test_metodos_herdados_ignora_os_da_propria_classe_e_do_core():
+def test_metodos_herdados_ignora_os_da_propria_classe():
     class Base:
         INPUT_CJSG = dict
 

@@ -308,14 +308,15 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
     assert hooks["pylint"]["additional_dependencies"] == hooks["mypy"]["additional_dependencies"]
     instaladas = {canonicalize_name(dependencia.partition("==")[0])
                   for dependencia in hooks["pylint"]["additional_dependencies"]}
-    # O astroid é o motor de inferência do pylint; solto, segue a versão mais nova.
-    assert {"astroid", "pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
+    assert {"pandas", "pydantic", "requests", "tqdm", "beautifulsoup4"} <= instaladas
+    # As dependências do pylint (astroid, isort...) também: soltas, seguem a versão mais nova.
+    (pylint,) = pacotes_do_lock()["pylint"]
+    do_pylint = {dependencia["name"] for dependencia in pylint["dependencies"] if "marker" not in dependencia}
+    assert do_pylint <= instaladas
 
 
 def test_todo_subpacote_do_codigo_tem_init():
-    # Sem `__init__.py`, o pylint dá ao módulo o nome do arquivo (o `core/http.py`
-    # virava o `http` da biblioteca padrão), e com `fail-on = useless-suppression`
-    # a supressão passa a reprovar conforme os arquivos que caem no mesmo processo.
+    # Razão em CONTRIBUTING.md > Gate de tipos (supressão inútil do pylint).
     sem_init = sorted({
         arquivo.parent.relative_to(RAIZ_PACOTE).as_posix()
         for arquivo, _ in arquivos_do_pacote()
