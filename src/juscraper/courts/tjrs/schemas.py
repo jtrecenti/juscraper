@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import ClassVar, Literal
 
 from pydantic import ValidationInfo, field_validator
-from unidecode import unidecode
 
 from ...schemas import (
     DataJulgamentoMixin,
@@ -21,6 +20,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     SearchBase,
 )
+from ...utils.texto import para_ascii
 
 #: Coluna do ``cjsg`` com o código que cada filtro espera.
 _COLUNA_DO_CODIGO = {
@@ -78,7 +78,7 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     def _normalizar_secao(cls, valor: object) -> object:
         # Caixa, acento ("cível") e espaços não mudam a seção; ``""`` é sem filtro.
         if isinstance(valor, str):
-            return unidecode(valor).strip().lower() or None
+            return para_ascii(valor).strip().lower() or None
         return valor
 
 

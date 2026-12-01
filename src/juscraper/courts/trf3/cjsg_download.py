@@ -27,7 +27,6 @@ import re
 
 import requests
 from bs4 import BeautifulSoup, Tag
-from unidecode import unidecode
 
 from ...core.http import RequestFn
 from ...utils.pagination import (
@@ -41,6 +40,7 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
+from ...utils.texto import para_ascii
 from ._tls import montar_tls_navegador, tls_navegador_disponivel
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
@@ -254,9 +254,9 @@ def _chave_caso(texto: str) -> str:
     Os rótulos do portal têm espaço duplo (``"CORTE  IDH"``), acento
     (``"BRASÍLIA"``) e aspas e travessões tipográficos (``“GUERRILHA DO
     ARAGUAIA”``, ``CASOS BRASILEIROS – PROVIDÊNCIAS``) que quem digita o nome
-    não reproduz; o ``unidecode`` os leva à forma digitada.
+    não reproduz; o :func:`~juscraper.utils.texto.para_ascii` os leva à forma digitada.
     """
-    return " ".join(unidecode(texto).split()).casefold()
+    return " ".join(para_ascii(texto).split()).casefold()
 
 
 def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
