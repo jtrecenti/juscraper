@@ -17,6 +17,7 @@ import time
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import AvisoVazio, Contagem, Paginas, baixar_paginas_pedidas, extract_count_with_cascade
 
@@ -115,6 +116,19 @@ def is_sem_resultados_page(html: str) -> bool:
     html_lower = html.lower()
     sem_documento = any(marcador in html_lower for marcador in _ZERO_MARKERS)
     return sem_documento and "documentos encontrados" not in html_lower
+
+
+def mensagens_de_validacao(html: str) -> str | None:
+    """As mensagens de validação do JSF que o formulário traz de volta; ``None`` sem elas.
+
+    Com um campo que o portal não aceita, o POST devolve o formulário com a
+    mensagem em ``span.rich-messages-label``, como em
+    ``formPesquisaJurisprudencia:selectRelator: Erro de validação: informação
+    inválida.`` (relator fora do dropdown, 01/12/2026).
+    """
+    rotulos = BeautifulSoup(html, "html.parser").select("span.rich-messages-label")
+    textos = [rotulo.get_text(" ", strip=True) for rotulo in rotulos]
+    return " ".join(texto for texto in textos if texto) or None
 
 
 def _link_corresponde_tipo(link: Tag, tipo: str) -> bool:
@@ -416,6 +430,8 @@ def cjsg_download(
         results_html, vs = step3_choose_tipo(request_fn, vs, response_html, tipo_label)
     elif is_results_page(response_html):
         results_html = response_html
+    elif mensagem := mensagens_de_validacao(response_html):
+        raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg", url=CONSULTA_URL)
     else:
         raise ValueError(
             "TJPE cjsg: a busca devolveu uma página fora dos formatos conhecidos "

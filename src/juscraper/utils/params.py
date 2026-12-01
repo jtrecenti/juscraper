@@ -70,6 +70,43 @@ def normalize_pesquisa(pesquisa: str | None = None) -> str:
     return pesquisa
 
 
+def informado(valor: object) -> bool:
+    """Diz se um critério de busca foi informado.
+
+    ``None``, lista vazia e texto vazio ou só com espaços contam como
+    ausentes: o portal recebe esse texto como campo vazio, e contá-lo como
+    critério deixaria passar a busca que ele recusa.
+    """
+    if isinstance(valor, str):
+        return bool(valor.strip())
+    return bool(valor)
+
+
+def exigir_algum_criterio(rotulo: str, exigencia: str, **criterios: object) -> None:
+    """Recusa, antes da requisição, a busca sem nenhum dos ``criterios`` que o portal exige.
+
+    Para o portal que recusa a busca sem termo ou sem campo preenchido
+    (``CONTRIBUTING.md`` > **Recusa e bloqueio do portal**). Chamada no
+    ``model_validator`` do schema, onde o ``ValueError`` sai como
+    ``ValidationError``, sua subclasse.
+
+    Args:
+        rotulo: Tribunal e endpoint, como ``"TJPI cjsg"``.
+        exigencia: O que o portal diz ou faz sem esses critérios, para a
+            mensagem.
+        **criterios: Os critérios que bastam ao portal, pelo nome do parâmetro
+            público, com o valor recebido; conferidos por :func:`informado`.
+
+    Raises:
+        ValueError: Nenhum dos ``criterios`` foi informado.
+    """
+    if any(informado(valor) for valor in criterios.values()):
+        return
+    nomes = ", ".join(criterios)
+    alvo = nomes if len(criterios) == 1 else f"ao menos um de: {nomes}"
+    raise ValueError(f"{rotulo}: informe {alvo}. {exigencia}")
+
+
 def normalize_datas(**kwargs: Any) -> dict[str, Any]:
     """Separa as quatro datas canônicas de ``kwargs``.
 
@@ -780,7 +817,9 @@ __all__ = [
     "apply_input_pipeline_search",
     "coerce_brazilian_date",
     "converter_intervalo_usuario",
+    "exigir_algum_criterio",
     "fill_open_ended_dates",
+    "informado",
     "iter_date_windows",
     "ler_data_usuario",
     "normalize_datas",

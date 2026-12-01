@@ -359,7 +359,12 @@ class TJPEScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
-                fora dos formatos aceitos, ``tipo_decisao`` fora do enum).
+                fora dos formatos aceitos, ``tipo_decisao`` fora do enum), ou
+                sem ``pesquisa`` nem filtro, busca que o portal responde com
+                "Nenhum documento encontrado".
+            BuscaRecusadaError: Quando o portal devolve o formulário com a
+                mensagem de validação (ex.: ``relator`` fora da lista); a
+                mensagem do portal vai no erro.
             ValueError: Quando a busca devolve uma página fora dos formatos
                 conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
                 documento encontrado").

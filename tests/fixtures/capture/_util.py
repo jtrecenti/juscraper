@@ -17,15 +17,16 @@ import warnings
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
+from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
 # Mesmos headers que o raspador eSAJ manda, importados para que os samples
 # capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
@@ -258,6 +259,33 @@ def fetch_cjpg_page1(session: requests.Session, base_url: str, pesquisa: str) ->
     return resposta
 
 
+def capture_cjpg_sem_campo(tribunal: str, session: requests.Session, base_url: str) -> None:
+    """Grava ``cjpg/sem_campo.html``: a recusa do eSAJ à busca do cjpg sem nenhum campo preenchido.
+
+    O formulário volta com "Preencha ao menos um campo de pesquisa." em
+    ``#mensagemRetorno`` (TJSP e TJMS, 30/11/2026). A página é conferida como
+    no raspador, por ``cjpg_n_results``, antes de ser gravada. Se a busca vier
+    com a contagem, o eSAJ passou a aceitá-la: avisa e o sample gravado fica
+    como está.
+
+    Raises:
+        RuntimeError: A resposta não é a recusa nem a página de resultados;
+            nada é gravado.
+    """
+    conteudo = fetch_cjpg_page1(session, base_url, "").content
+    try:
+        cjpg_n_results(conteudo, tribunal=tribunal.upper())
+    except BuscaRecusadaError as recusa:
+        dump(samples_dir_for(tribunal, "cjpg") / "sem_campo.html", conteudo)
+        logger.info("[%s] cjpg sem_campo (%r) → saved", tribunal, recusa.mensagem_do_portal)
+        return
+    except PaginaInesperadaError as erro:
+        raise RuntimeError(
+            f"[{tribunal}] cjpg sem campo: nem a recusa nem a contagem ({erro}); nada foi gravado"
+        ) from erro
+    logger.warning("[%s] o cjpg aceitou a busca sem campo; sem_campo.html fica como está", tribunal)
+
+
 def fetch_cjsg_pages(
     session: requests.Session,
     base_url: str,
@@ -466,6 +494,22 @@ class _ComCpopg(Protocol):
 
     def cpopg_download(self, id_cnj: str, /) -> list[str | None]:
         """HTML do detalhe de cada CNJ."""
+
+
+def request_fn_da_sessao(session: requests.Session, timeout: float = 60) -> Callable[..., requests.Response]:
+    """``request_fn`` que manda o pedido direto pela ``session``, para as funções de download do raspador.
+
+    Descarta o ``perfil=`` da política do raspador: a captura pede sem retry e
+    levanta no status de erro, como o ``raise_for_status`` do ``request_fn`` dele.
+    """
+
+    def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
+        kwargs.pop("perfil", None)
+        resposta = session.request(method, url, timeout=timeout, **kwargs)
+        resposta.raise_for_status()
+        return resposta
+
+    return request_fn
 
 
 @contextmanager

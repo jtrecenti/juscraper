@@ -102,7 +102,9 @@ class TJPIScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (inclusive
                 ``data_publicacao_*``, que o backend não expõe).
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou
+                ``pesquisa`` está vazia: sem termo, o portal devolve só a
+                moldura da página, também com os filtros.
             ValueError: Quando a menor página pedida (a 1, com
                 ``paginas=None``) não permite fixar o total de páginas; os casos estão em
                 :func:`juscraper.utils.pagination.resolve_total_pages`. O
