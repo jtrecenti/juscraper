@@ -55,22 +55,24 @@ from __future__ import annotations
 
 import logging
 import sys
+from collections.abc import Callable
 from datetime import date
 from urllib.parse import urlparse
 
 import requests
 
 import juscraper as jus
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.tjpe.download import (
     extract_total_docs,
     is_results_page,
     step1_get_session,
     step2_post_search,
 )
-from juscraper.courts.tjpe.parse import cjsg_parse, mensagens_de_validacao
+from juscraper.courts.tjpe.parse import cjsg_parse
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 
-from ._util import dump, request_fn_da_sessao, samples_dir_for
+from ._util import dump, request_fn_da_sessao, resposta_recusada, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -131,13 +133,12 @@ def _classify(
     return None
 
 
-def _post_consulta(pesquisa: str, **filtros: str) -> str:
-    """A resposta do POST de busca em ``consulta.xhtml``, numa sessão nova do raspador."""
-    request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
+def _busca(session: requests.Session, pesquisa: str, **filtros: str) -> Callable[[], tuple[str, str]]:
+    """O POST de busca em ``consulta.xhtml`` (``step2_post_search``), com o formulário já aberto na ``session``."""
+    request_fn = request_fn_da_sessao(session)
     search_html, viewstate = step1_get_session(request_fn)
     inp = InputCJSGTJPE.model_validate({"pesquisa": pesquisa, **filtros})
-    html, _ = step2_post_search(request_fn, viewstate, inp, search_html=search_html)
-    return html
+    return lambda: step2_post_search(request_fn, viewstate, inp, search_html)
 
 
 def capture_relator_invalido() -> None:
@@ -145,19 +146,17 @@ def capture_relator_invalido() -> None:
 
     Um relator que o dropdown não tem volta como
     ``formPesquisaJurisprudencia:selectRelator: Erro de validação: informação
-    inválida.`` (01/12/2026). A página é conferida como no raspador
-    (:func:`~juscraper.courts.tjpe.parse.mensagens_de_validacao`) antes de
-    ser gravada.
+    inválida.`` (01/12/2026). A página só é gravada se o raspador a recusa
+    com ``BuscaRecusadaError``.
 
     Raises:
-        RuntimeError: A resposta não traz a mensagem de validação; nada é gravado.
+        RuntimeError: O raspador aceita a resposta; nada é gravado.
     """
-    html = _post_consulta("", relator="Relator Inexistente")
-    mensagem = mensagens_de_validacao(html)
-    if mensagem is None:
-        raise RuntimeError("[tjpe] o portal aceitou o relator inexistente, sem mensagem de validação; nada foi gravado")
-    dump(samples_dir_for("tjpe", "cjsg") / "relator_invalido.html", html.encode("utf-8"))
-    logger.info("[tjpe/relator_invalido] -> relator_invalido.html (%r)", mensagem)
+    session = jus.scraper("tjpe").session
+    buscar = _busca(session, "", relator="Relator Inexistente")
+    html = resposta_recusada(session, "[tjpe] relator inexistente", buscar, BuscaRecusadaError)
+    dump(samples_dir_for("tjpe", "cjsg") / "relator_invalido.html", html)
+    logger.info("[tjpe/relator_invalido] -> relator_invalido.html")
 
 
 #: Busca do cenário ``data_julgamento``: um dia com poucos acórdãos (27 em
@@ -178,9 +177,10 @@ def capture_data_julgamento() -> None:
     """
     pesquisa, dia = DATA_JULGAMENTO
     texto_dia = dia.strftime("%d/%m/%Y")
-    html = _post_consulta(pesquisa, data_julgamento_inicio=texto_dia, data_julgamento_fim=texto_dia)
-    total = extract_total_docs(html) if is_results_page(html) else 0
-    if total == 0:
+    filtros = {"data_julgamento_inicio": texto_dia, "data_julgamento_fim": texto_dia}
+    html, _ = _busca(jus.scraper("tjpe").session, pesquisa, **filtros)()
+    total = extract_total_docs(html) if is_results_page(html) else None
+    if not total:
         raise RuntimeError("[tjpe] a busca com data não trouxe a página de resultados; nada foi gravado")
     datas = set(cjsg_parse([html])["data_julgamento"])
     if datas != {dia}:

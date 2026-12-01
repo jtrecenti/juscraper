@@ -365,9 +365,17 @@ class TJPEScraper(HTTPScraper):
                 mensagem de validação (``relator``, ``classe``, ``assunto`` ou
                 ``meio_tramitacao`` fora das opções do formulário); a mensagem
                 do portal vai no erro.
-            ValueError: Quando a busca devolve uma página fora dos formatos
-                conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
-                documento encontrado").
+            PaginaInesperadaError: Quando uma etapa do fluxo devolve outra
+                página: o formulário de busca, a resposta da busca (nem
+                resultados, nem escolha do tipo, nem "Nenhum documento
+                encontrado", nem a recusa), a escolha do tipo ou uma página
+                da paginação sem a lista de resultados (sessão JSF expirada);
+                quando a página de resultados vem sem o cabeçalho "Documentos
+                encontrados: N" ou com mais documentos que ele; quando a
+                primeira página de uma busca de várias não vem cheia; ou
+                quando uma página dentro do total vem sem documentos ou
+                repete outra. Subclasse de ``ValueError``; com outra página
+                pedida já baixada, vem dentro do ``ColetaParcialError``.
 
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento
