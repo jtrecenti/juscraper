@@ -77,9 +77,12 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     @classmethod
     def _normalizar_secao(cls, valor: object) -> object:
         # Caixa, acento ("cível") e espaços não mudam a seção; ``""`` é sem filtro.
-        if isinstance(valor, str):
-            return para_ascii(valor).strip().lower() or None
-        return valor
+        if not isinstance(valor, str):
+            return valor
+        if not valor.strip():
+            return None
+        # Só símbolos sem equivalente ASCII: segue como veio, e o ``Literal`` recusa.
+        return para_ascii(valor).strip().lower() or valor
 
 
 class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

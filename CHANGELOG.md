@@ -7,6 +7,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
+
 ### Removed
 
 - **BREAKING:** todos os aliases, valores e atalhos deprecados foram removidos. Os deprecados na 0.6.0 saem na versão anunciada; os demais, inclusive os que tinham a 1.0 como alvo, saem antes do prazo, por decisão do mantenedor. O uso antigo não é ignorado: nome antigo levanta `TypeError` (a mensagem cita o nome), valor antigo levanta `ValidationError` e parâmetro só nomeado passado por posição levanta `TypeError`, sempre antes de qualquer requisição. O nome antigo junto com o canônico, que antes levantava `ValueError`, também dá `TypeError`. Migração em [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#deprecated-names-and-values-removed-in-0.7.0).
@@ -72,9 +76,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
   Em `juscraper.utils`: saem `warn_unsupported` (parâmetro sem suporte levanta `TypeError` pelo schema), a reexportação de `pop_deprecated_alias` e `resolve_deprecated_alias` em `juscraper.utils.params` (importar de `juscraper.utils.deprecacao`), `SEARCH_ALIASES`, `DATE_ALIASES` e `DATE_ALIAS_TO_CANONICAL`; `pop_normalize_aliases` vira `pop_datas_canonicas(kwargs)`, `normalize_pesquisa` passa a receber só `pesquisa`, e o argumento `consume_pesquisa_aliases` de `apply_input_pipeline_search` passa a se chamar `conferir_pesquisa`.
 
-### Changed
+### Fixed
 
-- O juscraper não depende mais do pacote `unidecode`, que é GPLv2+, enquanto o juscraper é MIT. A transliteração para ASCII, usada nos nomes de coluna do eSAJ, nos nomes de caso do TRF3 e na seção do TJRS, passou para uma função própria, que dá o mesmo resultado em todos os textos dos samples do repositório. Quem usava o `unidecode` no próprio código por tê-lo recebido do juscraper precisa instalá-lo à parte.
+- TJRS `cjsg`/`cjsg_download`: `secao` só com símbolos sem letra (como `"☃"`) levanta `ValidationError`; antes virava `""` e a busca seguia sem filtro de seção.
+- TRF3 `cjsg`: `sistema_interamericano` com nome sem letra nem número levanta `ValueError` explicando o problema; antes o trecho vazio casava com toda opção do dropdown, e com uma opção só ela era escolhida sem aviso.
 
 ## [0.6.0] - 2026-11-30
 
