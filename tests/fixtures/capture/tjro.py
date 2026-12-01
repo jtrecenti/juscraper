@@ -22,6 +22,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.parse_utils import corpo_json
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload, conferir_bloqueio
+from juscraper.courts.tjro.schemas import InputCJSGTJRO
 
 from ._util import dump, samples_dir_for
 
@@ -51,7 +52,7 @@ def _minify(raw: bytes) -> bytes:
 
 def _capture(session: requests.Session, dest, pesquisa: str, pagina_1based: int, filename: str) -> None:
     offset = (pagina_1based - 1) * RESULTS_PER_PAGE
-    payload = build_cjsg_payload(pesquisa, offset=offset)
+    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa=pesquisa), offset=offset)
     response = session.post(BASE_URL, json=payload, timeout=30)
     response.raise_for_status()
     dump(dest / filename, _minify(response.content))
@@ -87,7 +88,8 @@ def capture_bloqueio() -> None:
         RuntimeError: A resposta não é a página de bloqueio nem JSON; nada é
             gravado.
     """
-    resposta = jus.scraper("tjro").session.post(BASE_URL, json=build_cjsg_payload("dano moral"), timeout=30)
+    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral"))
+    resposta = jus.scraper("tjro").session.post(BASE_URL, json=payload, timeout=30)
     try:
         conferir_bloqueio(resposta)
     except BotChallengeBlockedError:

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from juscraper.courts.tjpe.download import cjsg_download
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
 
 _FORMULARIO = texto_do_sample("tjpe", "cjsg/step_01_consulta.html")
@@ -11,9 +11,8 @@ _PAGINA_1 = texto_do_sample("tjpe", "cjsg/simples_resultado.html")
 
 def _baixar(*respostas: str, paginas: list[int]) -> object:
     """O ``cjsg`` de acórdãos (formulário, busca e AJAX) com ``respostas`` depois do formulário."""
-    return cjsg_download(
-        "dano moral", selecao_de_paginas(paginas), request_fn=responder(_FORMULARIO(), *respostas), sleep_time=0
-    )
+    inp = InputCJSGTJPE(pesquisa="dano moral", paginas=paginas)
+    return cjsg_download(inp, request_fn=responder(_FORMULARIO(), *respostas), sleep_time=0)
 
 
 CASOS = (

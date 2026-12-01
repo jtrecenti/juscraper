@@ -23,9 +23,10 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.aggregators.comunica_cnj.download import BASE_URL, build_listar_comunicacoes_params
+from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 
 @responses.activate
@@ -34,7 +35,7 @@ def test_listar_comunicacoes_all_filters_land_in_querystring(mocker):
     ``itensPorPagina``, ``dataDisponibilizacaoInicio`` e
     ``dataDisponibilizacaoFim``."""
     mocker.patch("time.sleep")
-    params = build_listar_comunicacoes_params(
+    params = _params(
         pesquisa="resolucao",
         pagina=1,
         itens_por_pagina=50,
@@ -73,7 +74,7 @@ def test_listar_comunicacoes_aceita_data_em_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` sao convertidas para ISO antes do GET.
     Cobre a integracao do ``converter_intervalo_usuario`` com o schema."""
     mocker.patch("time.sleep")
-    params = build_listar_comunicacoes_params(
+    params = _params(
         pesquisa="resolucao",
         pagina=1,
         itens_por_pagina=100,
@@ -202,6 +203,6 @@ def test_numero_processo_e_pesquisa_juntos(mocker):
 
 
 def test_build_params_omite_texto_sem_pesquisa():
-    params = build_listar_comunicacoes_params(pagina=2, numero_processo=CNJ_FORMATADO)
+    params = _params(pagina=2, numero_processo=CNJ_FORMATADO)
 
     assert params == {"itensPorPagina": 100, "pagina": 2, "numeroProcesso": CNJ_DIGITOS}

@@ -70,6 +70,7 @@ from juscraper.courts.tjpe.download import (
     step2_post_search,
 )
 from juscraper.courts.tjpe.parse import cjsg_parse
+from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 
 from ._util import dump, request_fn_da_sessao, resposta_recusada, samples_dir_for
 
@@ -136,7 +137,8 @@ def _busca(session: requests.Session, pesquisa: str, **filtros: str) -> Callable
     """O POST de busca em ``consulta.xhtml`` (``step2_post_search``), com o formulário já aberto na ``session``."""
     request_fn = request_fn_da_sessao(session)
     search_html, viewstate = step1_get_session(request_fn)
-    return lambda: step2_post_search(request_fn, viewstate, pesquisa, search_html=search_html, **filtros)
+    inp = InputCJSGTJPE.model_validate({"pesquisa": pesquisa, **filtros})
+    return lambda: step2_post_search(request_fn, viewstate, inp, search_html)
 
 
 def capture_relator_invalido() -> None:

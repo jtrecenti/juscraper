@@ -27,6 +27,7 @@ from responses.matchers import urlencoded_params_matcher
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
+from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import chamadas_para, load_sample, query_param_subset_matcher, url_enviada
 from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
 
@@ -122,7 +123,9 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
         content_type="text/html; charset=UTF-8",
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
-            urlencoded_params_matcher(build_cjsg_form_body("dano moral", page=1), allow_blank=True),
+            urlencoded_params_matcher(
+                build_cjsg_form_body(InputCJSGTJPR(pesquisa="dano moral"), page=1), allow_blank=True,
+            ),
         ],
     )
 
@@ -193,7 +196,7 @@ def test_build_cjsg_form_body_envia_page_size_50():
     ``build_cjsg_form_body`` como valor esperado e não pegariam a volta do
     ``pageSize=10``, que inflava o link 5 vezes.
     """
-    assert build_cjsg_form_body("dano moral", page=1)["pageSize"] == "50"
+    assert build_cjsg_form_body(InputCJSGTJPR(pesquisa="dano moral"), page=1)["pageSize"] == "50"
 
 
 def _pagina_que_estoura_o_prazo(pesquisa: str, pagina: int) -> None:
@@ -205,7 +208,9 @@ def _pagina_que_estoura_o_prazo(pesquisa: str, pagina: int) -> None:
         responses.POST,
         SEARCH_URL,
         body=requests.ReadTimeout("prazo estourado"),
-        match=[urlencoded_params_matcher(build_cjsg_form_body(pesquisa, page=pagina), allow_blank=True)],
+        match=[urlencoded_params_matcher(
+            build_cjsg_form_body(InputCJSGTJPR(pesquisa=pesquisa), page=pagina), allow_blank=True,
+        )],
     )
 
 

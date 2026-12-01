@@ -20,7 +20,7 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin):
 
     Endpoint HTML (JusPI, server-rendered). ``data_julgamento_inicio``/``data_julgamento_fim``
     (ISO ``YYYY-MM-DD``) sao mapeados para ``data_min``/``data_max`` no
-    GET pelo client (refs #94, #125). O backend nao expoe filtro de data
+    GET por ``build_cjsg_params`` (refs #94, #125). O backend nao expoe filtro de data
     de publicacao, entao ``DataPublicacaoMixin`` nao e herdado: passar
     ``data_publicacao_*`` levanta ``TypeError`` via ``extra="forbid"``.
 

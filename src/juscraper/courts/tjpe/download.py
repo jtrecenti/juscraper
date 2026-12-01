@@ -21,7 +21,6 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
     PaginaEsperada,
-    Paginas,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -29,6 +28,7 @@ from juscraper.utils.pagination import (
 )
 
 from .parse import cjsg_parse, is_results_page, recusa_da_busca
+from .schemas import InputCJSGTJPE
 
 logger = logging.getLogger(__name__)
 
@@ -255,20 +255,7 @@ def extract_submit_id(search_html: str) -> str:
     return match.group(1) if match else DEFAULT_SUBMIT_ID
 
 
-def build_cjsg_form_body(
-    viewstate: str,
-    submit_id: str,
-    pesquisa: str | None,
-    *,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    relator: str | None = None,
-    classe: str | None = None,
-    assunto: str | None = None,
-    meio_tramitacao: str | None = None,
-    tipo_decisao: str = "acordaos",
-    current_date_hint: str = _CURRENT_DATE_HINT,
-) -> dict[str, str]:
+def build_cjsg_form_body(inp: InputCJSGTJPE, viewstate: str, submit_id: str) -> dict[str, str]:
     """Build the form-encoded body for the TJPE CJSG search ``POST consulta.xhtml``.
 
     Inclui apenas os campos que o JSF/RichFaces aceita; os tres checkboxes
@@ -278,31 +265,39 @@ def build_cjsg_form_body(
     :func:`responses.matchers.urlencoded_params_matcher` possa ser usado
     com ``allow_blank=True`` nos contratos. ``None`` em qualquer filtro
     opcional e tratado como string vazia (sem filtro).
+
+    Args:
+        inp: Filtros validados da busca.
+        viewstate: ``javax.faces.ViewState`` da página de consulta.
+        submit_id: ID do botão "Pesquisar" (:func:`extract_submit_id`).
+
+    Returns:
+        O corpo form-urlencoded do ``POST`` de :data:`CONSULTA_URL`.
     """
     body: dict[str, str] = {
         "formPesquisaJurisprudencia": "formPesquisaJurisprudencia",
-        "formPesquisaJurisprudencia:inputBuscaSimples": pesquisa or "",
+        "formPesquisaJurisprudencia:inputBuscaSimples": inp.pesquisa or "",
         "tipo_processo": "NPU",
         "formPesquisaJurisprudencia:j_id46": "",
         "formPesquisaJurisprudencia:j_id48": "",
         "formPesquisaJurisprudencia:numeroAntigoDigito": "",
         "formPesquisaJurisprudencia:numeroAntigoBarramento": "",
-        "formPesquisaJurisprudencia:j_id59InputDate": data_julgamento_inicio or "",
-        "formPesquisaJurisprudencia:j_id59InputCurrentDate": current_date_hint,
-        "formPesquisaJurisprudencia:periodoFimInputDate": data_julgamento_fim or "",
-        "formPesquisaJurisprudencia:periodoFimInputCurrentDate": current_date_hint,
-        "formPesquisaJurisprudencia:selectRelator": relator or "",
-        "formPesquisaJurisprudencia:selectClasseCNJ": classe or "",
-        "formPesquisaJurisprudencia:selectAssuntoCNJ": assunto or "",
-        "formPesquisaJurisprudencia:selectMeioTramitacao": meio_tramitacao or "",
+        "formPesquisaJurisprudencia:j_id59InputDate": inp.data_julgamento_inicio or "",
+        "formPesquisaJurisprudencia:j_id59InputCurrentDate": _CURRENT_DATE_HINT,
+        "formPesquisaJurisprudencia:periodoFimInputDate": inp.data_julgamento_fim or "",
+        "formPesquisaJurisprudencia:periodoFimInputCurrentDate": _CURRENT_DATE_HINT,
+        "formPesquisaJurisprudencia:selectRelator": inp.relator or "",
+        "formPesquisaJurisprudencia:selectClasseCNJ": inp.classe or "",
+        "formPesquisaJurisprudencia:selectAssuntoCNJ": inp.assunto or "",
+        "formPesquisaJurisprudencia:selectMeioTramitacao": inp.meio_tramitacao or "",
         "javax.faces.ViewState": viewstate,
         submit_id: submit_id,
     }
-    if tipo_decisao in ("acordaos", "todos"):
+    if inp.tipo_decisao in ("acordaos", "todos"):
         body["formPesquisaJurisprudencia:tipoAcordao"] = "on"
-    if tipo_decisao in ("monocraticas", "todos"):
+    if inp.tipo_decisao in ("monocraticas", "todos"):
         body["formPesquisaJurisprudencia:tipoDecisaoMonocratica"] = "on"
-    if tipo_decisao == "todos":
+    if inp.tipo_decisao == "todos":
         body["formPesquisaJurisprudencia:tipoTodos"] = "on"
     return body
 
@@ -316,37 +311,21 @@ def step1_get_session(request_fn: RequestFn) -> tuple[str, str]:
 
 
 def step2_post_search(
-    request_fn: RequestFn,
-    viewstate: str,
-    pesquisa: str,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    relator: str | None = None,
-    classe: str | None = None,
-    assunto: str | None = None,
-    meio_tramitacao: str | None = None,
-    tipo_decisao: str = "acordaos",
-    *,
-    search_html: str,
+    request_fn: RequestFn, viewstate: str, inp: InputCJSGTJPE, search_html: str
 ) -> tuple[str, str]:
     """POST the search form; return (response HTML, ViewState).
 
     The response is either the results page directly (single type)
     or the escolha page (multiple types).
+
+    Args:
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        viewstate: ``javax.faces.ViewState`` da página de consulta.
+        inp: Filtros validados da busca (:func:`build_cjsg_form_body`).
+        search_html: HTML da página de consulta, de onde sai o ID do botão
+            "Pesquisar" (:func:`extract_submit_id`).
     """
-    submit_id = extract_submit_id(search_html)
-    data = build_cjsg_form_body(
-        viewstate=viewstate,
-        submit_id=submit_id,
-        pesquisa=pesquisa,
-        data_julgamento_inicio=data_julgamento_inicio,
-        data_julgamento_fim=data_julgamento_fim,
-        relator=relator,
-        classe=classe,
-        assunto=assunto,
-        meio_tramitacao=meio_tramitacao,
-        tipo_decisao=tipo_decisao,
-    )
+    data = build_cjsg_form_body(inp, viewstate, extract_submit_id(search_html))
     resp = request_fn("POST", CONSULTA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
     # A recusa vem antes da conferência genérica, que diria só "página inesperada".
@@ -379,12 +358,15 @@ def step3_choose_tipo(
 def step4_paginate(
     request_fn: RequestFn,
     viewstate: str,
-    form_id: str,
-    scroller_id: str,
+    ids_paginacao: tuple[str, str],
     pesquisa: str,
     page_number: int,
 ) -> str:
-    """AJAX POST to fetch a specific page; return HTML."""
+    """AJAX POST to fetch a specific page; return HTML.
+
+    ``ids_paginacao`` é o ``(form_id, scroller_id)`` de :func:`extract_pagination_ids`.
+    """
+    form_id, scroller_id = ids_paginacao
     data = {
         "AJAXREQUEST": "_viewRoot",
         form_id: form_id,
@@ -402,39 +384,19 @@ def step4_paginate(
     return exigir_pagina(resp.text, _PAGINA, pagina=page_number, url=RESULTADO_URL)
 
 
-def cjsg_download(
-    pesquisa: str,
-    paginas: Paginas | None = None,
-    *,
-    request_fn: RequestFn,
-    data_julgamento_inicio: str | None = None,
-    data_julgamento_fim: str | None = None,
-    relator: str | None = None,
-    classe: str | None = None,
-    assunto: str | None = None,
-    meio_tramitacao: str | None = None,
-    tipo_decisao: str = "acordaos",
-    sleep_time: float = 1.0,
-) -> list[str]:
+def cjsg_download(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list[str]:
     """Download raw HTML pages from the TJPE jurisprudence search.
 
     Args:
-        pesquisa: Termo de busca livre.
-        paginas: Paginas 1-based; ``None`` busca todas.
+        inp: Filtros validados da busca (datas já no formato do formulário;
+            ``relator`` igual ao valor do dropdown; ``classe`` e ``assunto``
+            em código CNJ; ``tipo_decisao`` como em
+            :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`).
+            ``inp.paginas_normalizadas`` diz as páginas 1-based; ``None``
+            busca todas.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
             Em uso normal e ``TJPEScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``).
-        data_julgamento_inicio: Data inicial de julgamento, ja no formato
-            do formulario.
-        data_julgamento_fim: Data final de julgamento, ja no formato do
-            formulario.
-        relator: Nome do relator, igual ao valor do dropdown do formulario.
-        classe: Codigo CNJ da classe.
-        assunto: Codigo CNJ do assunto.
-        meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``; ver
-            :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`.
-        tipo_decisao: ``"acordaos"``, ``"monocraticas"`` ou ``"todos"``; ver
-            :meth:`~juscraper.courts.tjpe.client.TJPEScraper.cjsg`.
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira; o client passa ``self.sleep_time``.
 
@@ -455,29 +417,19 @@ def cjsg_download(
     tipo_label = {
         "acordaos": "Acórdãos",
         "monocraticas": "Decisões Monocráticas",
-    }.get(tipo_decisao, "Acórdãos")
+    }.get(inp.tipo_decisao, "Acórdãos")
 
     # Step 1 - GET search page
     search_html, vs = step1_get_session(request_fn)
     time.sleep(sleep_time)
 
     # Step 2 - POST search form
-    response_html, vs = step2_post_search(
-        request_fn, vs, pesquisa,
-        data_julgamento_inicio=data_julgamento_inicio,
-        data_julgamento_fim=data_julgamento_fim,
-        relator=relator,
-        classe=classe,
-        assunto=assunto,
-        meio_tramitacao=meio_tramitacao,
-        tipo_decisao=tipo_decisao,
-        search_html=search_html,
-    )
+    response_html, vs = step2_post_search(request_fn, vs, inp, search_html)
     time.sleep(sleep_time)
 
     if is_sem_resultados_page(response_html):
         avisar(
-            f"TJPE cjsg: o portal respondeu 'Nenhum documento encontrado' para a busca {pesquisa!r}, "
+            f"TJPE cjsg: o portal respondeu 'Nenhum documento encontrado' para a busca {inp.pesquisa!r}, "
             "e o resultado sai vazio. Se a busca deveria trazer resultados, confira no portal "
             f"({CONSULTA_URL}): com a pesquisa fora do ar, ele responde assim mesmo a buscas com documentos, "
             "às vezes só às que têm data de julgamento ou só às monocráticas."
@@ -490,7 +442,7 @@ def cjsg_download(
     else:
         # Step 3 - choose result type. Em "todos", vale a monocrática quando
         # a escolha dá os acórdãos como zerados.
-        if tipo_decisao == "todos" and tipo_zerado_na_escolha(response_html, tipo_label):
+        if inp.tipo_decisao == "todos" and tipo_zerado_na_escolha(response_html, tipo_label):
             tipo_label = "Decisões Monocráticas"
         results_html, vs = step3_choose_tipo(request_fn, vs, response_html, tipo_label)
 
@@ -501,17 +453,15 @@ def cjsg_download(
         n_linhas=_documentos(results_html)[0],
     )
     if contagem.n_resultados == 0:
-        logger.info("TJPE: no documents found for '%s'", pesquisa)
+        logger.info("TJPE: no documents found for '%s'", inp.pesquisa)
         return []
     logger.info("TJPE: %d documents found (%d pages)", contagem.n_resultados, contagem.n_pags)
-
-    form_id, scroller_id = extract_pagination_ids(results_html)
 
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
     # ``pagina_1``, e as demais saem de ``buscar``.
     return baixar_paginas_pedidas(
-        paginas,
-        functools.partial(step4_paginate, request_fn, vs, form_id, scroller_id, pesquisa),
+        inp.paginas_normalizadas,
+        functools.partial(step4_paginate, request_fn, vs, extract_pagination_ids(results_html), inp.pesquisa),
         contagem,
         tribunal="TJPE",
         ler_parcial=cjsg_parse,

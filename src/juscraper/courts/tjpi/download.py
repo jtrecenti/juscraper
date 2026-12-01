@@ -1,7 +1,6 @@
 """Downloads raw results from the TJPI jurisprudence search (HTML scraping)."""
 import re
 import time
-from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
@@ -10,7 +9,6 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
-    Paginas,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
@@ -19,40 +17,39 @@ from juscraper.utils.pagination import (
 )
 
 from .parse import cjsg_parse_manager
+from .schemas import InputCJSGTJPI
 
 BASE_URL = "https://jurisprudencia.tjpi.jus.br/jurisprudences/search"
 RESULTS_PER_PAGE = 25
 
 
-def build_cjsg_params(
-    pesquisa: str,
-    page: int = 1,
-    tipo: str = "",
-    relator: str = "",
-    classe: str = "",
-    orgao: str = "",
-    data_min: str = "",
-    data_max: str = "",
-) -> dict:
+def build_cjsg_params(inp: InputCJSGTJPI, page: int = 1) -> dict:
     """Build the query-string params dict for the TJPI CJSG search endpoint.
 
-    ``data_min``/``data_max`` são o filtro de data do BFF, em ``AAAA-MM-DD``,
-    o ``BACKEND_DATE_FORMAT`` de ``InputCJSGTJPI``: ``TJPIScraper.cjsg`` as
-    repassa como ``apply_input_pipeline_search`` as deixou.
+    As datas de julgamento vão em ``data_min``/``data_max``, o filtro de data
+    do BFF, em ``AAAA-MM-DD``, o ``BACKEND_DATE_FORMAT`` de ``InputCJSGTJPI``:
+    seguem como ``apply_input_pipeline_search`` as deixou.
+
+    Args:
+        inp: Filtros validados da busca; os vazios ficam fora da query.
+        page: Página pedida, a partir de 1.
+
+    Returns:
+        Os parâmetros do ``GET`` de :data:`BASE_URL`.
     """
-    params = {"q": pesquisa, "page": str(page)}
-    if tipo:
-        params["tipo"] = tipo
-    if relator:
-        params["relator"] = relator
-    if classe:
-        params["classe"] = classe
-    if orgao:
-        params["orgao"] = orgao
-    if data_min:
-        params["data_min"] = data_min
-    if data_max:
-        params["data_max"] = data_max
+    params = {"q": inp.pesquisa, "page": str(page)}
+    if inp.tipo:
+        params["tipo"] = inp.tipo
+    if inp.relator:
+        params["relator"] = inp.relator
+    if inp.classe:
+        params["classe"] = inp.classe
+    if inp.orgao:
+        params["orgao"] = inp.orgao
+    if inp.data_julgamento_inicio:
+        params["data_min"] = inp.data_julgamento_inicio
+    if inp.data_julgamento_fim:
+        params["data_max"] = inp.data_julgamento_fim
     return params
 
 
@@ -155,28 +152,20 @@ def _contagem(html: str) -> Contagem:
     )
 
 
-def cjsg_download_manager(
-    pesquisa: str,
-    paginas: Paginas | None = None,
-    *,
-    request_fn: RequestFn,
-    sleep_time: float = 1.0,
-    **kwargs: Any,
-) -> list:
+def cjsg_download_manager(inp: InputCJSGTJPI, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list:
     """Download raw HTML pages from the TJPI jurisprudence search.
 
     Returns a list of raw HTML strings (one per page).
 
     Args:
-        pesquisa: Search term.
-        paginas: Pages to download (1-based).
+        inp: Filtros validados da busca, repassados a :func:`build_cjsg_params`;
+            ``inp.paginas_normalizadas`` diz as páginas (1-based).
         request_fn: HTTP callable that handles retry + raise_for_status — em
             uso normal e ``TJPIScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff exponencial
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
-        **kwargs: Additional filter parameters (tipo, relator, classe, orgao).
 
     Raises:
         ValueError: Quando a menor página pedida (a 1, com ``paginas=None``)
@@ -193,11 +182,12 @@ def cjsg_download_manager(
             total que a alcança). Herda de ``ValueError``.
     """
     def _get_page(pagina_1based: int) -> str:
-        params = build_cjsg_params(pesquisa=pesquisa, page=pagina_1based, **kwargs)
+        params = build_cjsg_params(inp, page=pagina_1based)
         resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
         resp.encoding = "utf-8"
         return resp.text
 
+    paginas = inp.paginas_normalizadas
     primeira = menor_pagina(paginas)
 
     def _contagem_da_busca(html: str) -> Contagem:
