@@ -329,8 +329,9 @@ def test_contagem_pelos_resultados_tipa_o_total_como_int():
     ],
 )
 def test_contagem_pelos_resultados_levanta_como_resolve_total_pages(n_resultados, argumentos, mensagem):
-    with pytest.raises(PaginaInesperadaError, match=mensagem):
+    with pytest.raises(PaginaInesperadaError, match=mensagem) as erro:
         contagem_pelos_resultados(n_resultados, resultados_por_pagina=50, tribunal="TJXX", **argumentos)
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJXX", "contagem")
 
 
 def test_resolve_total_pages_sem_contagem_levanta_mesmo_com_link():
@@ -385,8 +386,9 @@ def test_exigir_avanco_do_cursor_levanta_cursor_parado(atual, seguinte, crescent
     assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina) == ("XX", "paginação", 3)
 
 
-def test_parse_page_number_aceita_digitos_ascii():
-    assert parse_page_number("5515", tribunal="TJXX", origem="link") == 5515
+@pytest.mark.parametrize("valor", ["1", "5515"])
+def test_parse_page_number_aceita_digitos_ascii(valor):
+    assert parse_page_number(valor, tribunal="TJXX", origem="link") == int(valor)
 
 
 @pytest.mark.parametrize("valor", ["", "0", "00", "-1", "²", "５５１５", " 12", "12\n", "1.0"])
@@ -555,6 +557,8 @@ class TestTeto:
 
     def test_avisa_quando_baixa_todas(self, recwarn):
         assert _baixar_com(None, 2, teto=3)[1] == [1, 2]
+        # No teto exato, todas as páginas da busca cabem: nada a avisar.
+        assert _baixar_com(None, 3, teto=3)[1] == [1, 2, 3]
         assert len(recwarn) == 0
         with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega as 3 primeiras"):
             assert _baixar_com(None, 5, teto=3)[1] == [1, 2, 3]
@@ -567,6 +571,10 @@ class TestContagemNoTeto:
     """``avisar_contagem_no_teto``: a contagem que para no teto (ComunicaCNJ, Falcão) não diz o total real."""
 
     TETO = ContagemComTeto("TJXX", 30, "data_julgamento")
+
+    @pytest.mark.parametrize(("por_pagina", "ultima"), [(10, 3), (7, 5), (30, 1)])
+    def test_ultima_pagina_dentro_do_teto(self, por_pagina, ultima):
+        assert self.TETO.ultima_pagina(por_pagina) == ultima
 
     @pytest.mark.parametrize("paginas", [None, [2, 4], range(1, 10**7)])
     def test_avisa_com_todas_e_com_selecao_alem_da_ultima_pagina(self, paginas):
