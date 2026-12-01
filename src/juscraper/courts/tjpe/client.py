@@ -343,8 +343,8 @@ class TJPEScraper(HTTPScraper):
                 formatos de ``data_julgamento_inicio``).
             relator: Nome do relator (deve bater exatamente com o valor
                 do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
-            classe: Código CNJ da classe.
-            assunto: Código CNJ do assunto.
+            classe: Código CNJ da classe, como no dropdown do formulário.
+            assunto: Código CNJ do assunto, como no dropdown do formulário.
             meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``; sozinho, não
                 basta como critério. Sem ele (opção "Ambos" do portal), o
                 portal nem sempre junta os dois meios: em 01/12/2026, também
@@ -370,8 +370,9 @@ class TJPEScraper(HTTPScraper):
                 sem ``pesquisa`` nem filtro, busca que o portal responde com
                 "Nenhum documento encontrado".
             BuscaRecusadaError: Quando o portal devolve o formulário com a
-                mensagem de validação (ex.: ``relator`` fora da lista); a
-                mensagem do portal vai no erro.
+                mensagem de validação (``relator``, ``classe``, ``assunto`` ou
+                ``meio_tramitacao`` fora das opções do formulário); a mensagem
+                do portal vai no erro.
             ValueError: Quando a busca devolve uma página fora dos formatos
                 conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
                 documento encontrado").

@@ -5,7 +5,8 @@ TJPE e JSF/RichFaces: filtros viajam como campos form-urlencoded no corpo do
 a suite usa ``OrderedRegistry`` (mesmo padrao do
 :mod:`tests.tjpe.test_cjsg_contract`) e cada teste registra GET + POST em ordem.
 
-Cada teste responde o POST com ``no_results.html`` ("Nenhum documento
+Salvo o da data de julgamento, que usa a amostra dessa busca, cada teste
+responde o POST com ``no_results.html`` ("Nenhum documento
 encontrado"). O scraper reconhece a pagina por :func:`is_sem_resultados_page`
 e retorna lista vazia, com ``UserWarning``, antes de qualquer AJAX de
 paginacao — duas chamadas HTTP bastam para fechar o contrato dos campos do
@@ -52,11 +53,11 @@ def _add_get_consulta() -> None:
     )
 
 
-def _add_post_no_results(*, match=None) -> None:
+def _add_post_consulta(sample: str = "cjsg/no_results.html", *, match=None) -> None:
     responses.add(
         responses.POST,
         CONSULTA_URL,
-        body=load_sample("tjpe", "cjsg/no_results.html"),
+        body=load_sample("tjpe", sample),
         status=200,
         content_type="text/html; charset=UTF-8",
         match=match or [],
@@ -78,7 +79,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         f"{FORM}:tipoAcordao": "on",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     df = jus.scraper("tjpe").cjsg(
         "dano moral",
@@ -139,13 +140,8 @@ def test_cjsg_data_de_julgamento_vai_como_no_navegador(mocker):
     }
     del esperado[f"{FORM}:checkAtivarExplicacoes"]
     _add_get_consulta()
-    responses.add(
-        responses.POST,
-        CONSULTA_URL,
-        body=load_sample("tjpe", "cjsg/data_julgamento_resultado.html"),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[urlencoded_params_matcher(esperado, allow_blank=True)],
+    _add_post_consulta(
+        "cjsg/data_julgamento_resultado.html", match=[urlencoded_params_matcher(esperado, allow_blank=True)]
     )
 
     df = jus.scraper("tjpe").cjsg(
@@ -166,7 +162,7 @@ def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
         f"{FORM}:periodoFimInputDate": "31/03/2024",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     resultado = getattr(jus.scraper("tjpe"), metodo)(
         "dano moral",
@@ -197,7 +193,7 @@ def test_cjsg_tipo_decisao_monocraticas_marks_only_monocratica_checkbox(mocker):
         return True, ""
 
     _add_get_consulta()
-    _add_post_no_results(match=[assert_only_monocratica])
+    _add_post_consulta(match=[assert_only_monocratica])
 
     df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="monocraticas")
     assert df.empty
@@ -213,7 +209,7 @@ def test_cjsg_tipo_decisao_todos_marks_all_three_checkboxes(mocker):
         f"{FORM}:tipoTodos": "on",
     }
     _add_get_consulta()
-    _add_post_no_results(match=[urlencoded_body_subset_matcher(expected)])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
 
     df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
     assert df.empty
