@@ -13,10 +13,13 @@ import pytest
 
 from juscraper.aggregators.falcao import _checkpoint
 from juscraper.aggregators.falcao.download import build_pesquisa_params, identidade_da_busca
+from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from tests.falcao.test_falcao_contract import _sample
 
 _IDENTIDADE = identidade_da_busca(
-    build_pesquisa_params(pesquisa="dano moral", colecao="acordaos", session_id="_abc1234", pagina=1)
+    build_pesquisa_params(
+        InputListarDecisoesFalcao(pesquisa="dano moral", colecao="acordaos"), session_id="_abc1234", pagina=1
+    )
 )
 
 

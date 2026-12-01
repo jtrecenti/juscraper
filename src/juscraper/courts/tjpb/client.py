@@ -223,21 +223,7 @@ class TJPBScraper(HTTPScraper):
             decisoes=decisoes,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            auto_chunk=inp.auto_chunk,
-            nr_processo=inp.numero_processo or "",
-            id_classe=inp.id_classe or "",
-            id_orgao_julgador=inp.id_orgao_julgador or "",
-            id_relator=inp.id_relator or "",
-            id_origem=inp.id_origem,
-            decisoes=inp.decisoes,
-            dt_inicio=inp.data_julgamento_inicio or "",
-            dt_fim=inp.data_julgamento_fim or "",
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Parse downloaded CJSG JSON responses.

@@ -27,6 +27,18 @@ from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_
 from ...utils.texto import para_ascii
 from .processo import mensagem_do_esaj
 
+FALHAS_DE_LEITURA: tuple[type[Exception], ...] = (OSError, ValueError, AttributeError)
+"""Exceções da leitura de um arquivo baixado que perdem só aquele arquivo, e não encerram a leitura do diretório.
+
+A mesma em todo parse por arquivo da família eSAJ (``cjsg``, ``cjpg`` e o
+``cpopg`` e o ``cposg`` do TJSP); cada um diz o que faz com o arquivo perdido.
+``ValueError`` inclui o ``UnicodeDecodeError`` do arquivo que não é UTF-8 e a
+página de erro que o parser recusa; o ``AttributeError`` é o sinal
+usual da marcação que o parser não lê (um ``find`` que volta ``None``).
+``KeyError`` e ``TypeError`` propagam: ver **Limites conhecidos do download
+cpopg e cposg** em ``CONTRIBUTING.md``.
+"""
+
 logger = logging.getLogger("juscraper._esaj.parse")
 
 _TYPO_FIXES = {
@@ -462,7 +474,7 @@ def cjsg_parse_manager(path: str) -> pd.DataFrame:
     for file in tqdm(arquivos, desc="Processando documentos"):
         try:
             single = _parse_single_page(file)
-        except (OSError, UnicodeDecodeError, ValueError, AttributeError) as exc:
+        except FALHAS_DE_LEITURA as exc:
             logger.error("Erro ao processar %s: %s", file, exc)  # noqa: TRY400 - falha por item, sem traceback
             continue
         result.append(single)

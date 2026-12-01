@@ -65,22 +65,13 @@ _CHAVES_DE_CONTAGEM = re.compile(
     r"total|count|numFound|TotalDocs|pageCount|itemCount|totalPages|total_pages|last|value", re.IGNORECASE
 )
 
-_SESSAO_PAGINAS = "pendente: sessão de adoção 2 (baixar_paginas_pedidas com itens_da_pagina)"
-
 # Caminho relativo a src/juscraper -> (achados, motivo).
 EXCECOES_DEFAULT = {
     "courts/stf/_checkpoint.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
     "courts/stf/_collection.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
-    "courts/tjpe/download.py": (1, "pendente: #807 (TJPE: contagem ausente levanta)"),
 }
 
 EXCECOES_ITENS_DA_PAGINA = {
-    **dict.fromkeys(
-        (
-            "courts/tjpe/download.py",
-        ),
-        (1, f"{_SESSAO_PAGINAS}; com itens_da_pagina, a Contagem passa a conferir também n_resultados (#832)"),
-    ),
     "courts/trf3/cjsg_download.py": (
         1,
         "conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "

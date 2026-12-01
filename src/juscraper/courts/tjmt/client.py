@@ -111,22 +111,11 @@ class TJMTScraper(HTTPScraper):
             auto_chunk=auto_chunk,
         )
         return cjsg_download(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            tipo_consulta=inp.tipo_consulta,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            relator=inp.relator,
-            orgao_julgador=inp.orgao_julgador,
-            tipo_processo=inp.tipo_processo,
-            classe=inp.classe,
-            thesaurus=inp.thesaurus,
-            quantidade_por_pagina=inp.tamanho_pagina,
+            inp,
             request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
             session=self.session,
             api_config_provider=self._get_cached_api_config,
-            auto_chunk=inp.auto_chunk,
+            sleep_time=self.sleep_time,
         )
 
     def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
@@ -259,8 +248,13 @@ class TJMTScraper(HTTPScraper):
                 10.000 resultados.
             TJMTConfigError: A configuração pública do portal não foi
                 encontrada ou aponta para outra API.
-            TJMTResponseError: A API respondeu com erro ou num formato
-                inesperado.
+            TJMTResponseError: A API respondeu com erro no envelope ou sem a
+                lista ou a contagem de resultados. A mensagem traz a URL, o
+                status e o começo do corpo.
+            TJMTJSONInvalidoError: Subclasse de ``TJMTResponseError`` e de
+                ``InvalidJSONResponseError`` (``json_invalido`` em
+                ``motivo_falha``), quando o corpo não é JSON, também depois
+                das novas tentativas, ou é JSON que não é objeto.
             ColetaParcialError: Quando uma requisição falha depois de a busca
                 ter sido dividida por data. ``.resultado`` traz o DataFrame
                 do que foi baixado, também em ``cjsg_download``, e a mensagem

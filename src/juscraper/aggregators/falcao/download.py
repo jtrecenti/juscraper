@@ -25,12 +25,15 @@ import logging
 import secrets
 import string
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
 
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.parse_utils import corpo_json
+
+if TYPE_CHECKING:
+    from .schemas import InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
@@ -159,89 +162,51 @@ def _as_csv(valor: str | list[str]) -> str:
     return str(valor)
 
 
-def build_pesquisa_params(
-    *,
-    pesquisa: str,
-    colecao: str,
-    session_id: str,
-    pagina: int,
-    tamanho_pagina: int = 10,
-    tribunais: str | list[str] | None = None,
-    relator: str | list[str] | None = None,
-    orgao_julgador: str | list[str] | None = None,
-    classe: str | list[str] | None = None,
-    fase_processual: str | list[str] | None = None,
-    prioridade: str | list[str] | None = None,
-    tem_ementa: bool | None = None,
-    somente_ementa: bool | None = None,
-    ordenacao: str | None = None,
-    data_juntada_inicio: str | None = None,
-    data_juntada_fim: str | None = None,
-) -> dict[str, Any]:
+def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pagina: int) -> dict[str, Any]:
     """Monta a querystring aceita pelo endpoint ``/no-auth/pesquisa``.
 
     Args:
-        pesquisa: Termo livre (parametro ``texto``).
-        colecao: Colecao alvo (obrigatoria no backend).
+        inp: Filtros validados da busca. ``pesquisa`` vai em ``texto``,
+            ``colecao`` em ``colecao`` e ``tamanho_pagina`` em ``size``. Os
+            filtros multivalorados (``tribunais``, ``relator``,
+            ``orgao_julgador``, ``classe``, ``fase_processual``,
+            ``prioridade``), texto ou lista, vao serializados como CSV no nome
+            do backend (:data:`_FILTROS_CSV`); ``classe`` vai para
+            ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``), e o
+            nome por extenso devolve zero resultados sem erro. ``tem_ementa``
+            vai em ``temEmenta``, ``somente_ementa`` em
+            ``pesquisaSomenteNasEmentas`` e ``ordenacao`` em ``ordenacao``.
+            ``data_juntada_inicio``/``_fim`` (ISO ``AAAA-MM-DD``) vao em
+            ``dataInicio``/``dataFim``; o backend rejeita ``dataFim`` sozinho,
+            e sem ``data_juntada_inicio`` ``dataInicio`` vai com
+            :data:`DATA_INICIO_PISO`. Filtro ``None`` omite o parametro.
         session_id: Id de sessao (:func:`gerar_session_id`).
         pagina: Numero da pagina **1-based** da API publica do juscraper —
             convertido aqui para o ``page`` 0-based do backend.
-        tamanho_pagina: ``size`` (5 ou 10 para nao autenticado).
-        tribunais: Filtro multivalorado: texto ou lista, que vai
-            serializada como CSV.
-        relator: Filtro multivalorado: texto ou lista, que vai
-            serializada como CSV.
-        orgao_julgador: Filtro multivalorado: texto ou lista, que vai
-            serializada como CSV.
-        classe: Filtro multivalorado: texto ou lista, que vai
-            serializada como CSV. Vai para
-            ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``); o
-            nome por extenso devolve zero resultados sem erro.
-        fase_processual: Filtro multivalorado: texto ou lista, que vai
-            serializada como CSV.
-        prioridade: Filtro multivalorado: texto ou lista, que vai
-            serializada como CSV.
-        tem_ementa: Flag booleana ``temEmenta``.
-        somente_ementa: Flag booleana ``pesquisaSomenteNasEmentas``.
-        ordenacao: ``ordenacao`` (``mais_relevante``/``mais_recente``/
-            ``menos_recente``).
-        data_juntada_inicio: Inicio do intervalo de ``dataJuntada``, em ISO
-            ``AAAA-MM-DD`` (``dataInicio`` no backend).
-        data_juntada_fim: Fim do intervalo de ``dataJuntada``, em ISO
-            ``AAAA-MM-DD`` (``dataFim`` no backend). O backend rejeita
-            ``dataFim`` sozinho: sem ``data_juntada_inicio``, ``dataInicio``
-            vai com :data:`DATA_INICIO_PISO`.
     """
     params: dict[str, Any] = {
-        "texto": pesquisa,
-        "colecao": colecao,
+        "texto": inp.pesquisa,
+        "colecao": inp.colecao,
         "sessionId": session_id,
         "page": max(0, pagina - 1),
-        "size": tamanho_pagina,
+        "size": inp.tamanho_pagina,
     }
 
-    filtros_locais = {
-        "tribunais": tribunais,
-        "relator": relator,
-        "orgao_julgador": orgao_julgador,
-        "classe": classe,
-        "fase_processual": fase_processual,
-        "prioridade": prioridade,
-    }
-    for nome, valor in filtros_locais.items():
+    for nome, chave in _FILTROS_CSV.items():
+        valor = getattr(inp, nome)
         if valor is not None and valor != []:
-            params[_FILTROS_CSV[nome]] = _as_csv(valor)
+            params[chave] = _as_csv(valor)
 
-    if tem_ementa is not None:
-        params["temEmenta"] = str(tem_ementa).lower()
-    if somente_ementa is not None:
-        params["pesquisaSomenteNasEmentas"] = str(somente_ementa).lower()
-    if ordenacao is not None:
-        params["ordenacao"] = ordenacao
-    if data_juntada_fim is not None:
-        params["dataInicio"] = DATA_INICIO_PISO if data_juntada_inicio is None else data_juntada_inicio
-        params["dataFim"] = data_juntada_fim
-    elif data_juntada_inicio is not None:
-        params["dataInicio"] = data_juntada_inicio
+    if inp.tem_ementa is not None:
+        params["temEmenta"] = str(inp.tem_ementa).lower()
+    if inp.somente_ementa is not None:
+        params["pesquisaSomenteNasEmentas"] = str(inp.somente_ementa).lower()
+    if inp.ordenacao is not None:
+        params["ordenacao"] = inp.ordenacao
+    if inp.data_juntada_fim is not None:
+        params["dataInicio"] = DATA_INICIO_PISO if inp.data_juntada_inicio is None else inp.data_juntada_inicio
+        params["dataFim"] = inp.data_juntada_fim
+    elif inp.data_juntada_inicio is not None:
+        params["dataInicio"] = inp.data_juntada_inicio
 
     return params

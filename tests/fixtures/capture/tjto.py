@@ -44,7 +44,8 @@ from bs4 import BeautifulSoup
 
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.waf import USER_AGENT
-from juscraper.courts.tjto.download import BASE_URL, EMENTA_URL, TYPE_MINUTA_MAP, build_cjsg_payload, eh_bloqueio_waf
+from juscraper.courts.tjto.download import BASE_URL, EMENTA_URL, build_cjsg_payload, eh_bloqueio_waf
+from juscraper.courts.tjto.schemas import InputCJSGTJTO
 
 from ._util import dump, samples_dir_for
 
@@ -115,8 +116,10 @@ def _conferir_waf(resp: requests.Response, *_args: object, **_kwargs: object) ->
 
 
 def _post(session: requests.Session, query: str, *, start: int, instancia: str,
-          type_minuta: str) -> requests.Response:
-    payload = build_cjsg_payload(query, start=start, tip_criterio_inst=instancia, type_minuta=type_minuta)
+          tipo_documento: str) -> requests.Response:
+    # O cjsg e o cjpg têm os mesmos filtros; só ``instancia`` muda.
+    inp = InputCJSGTJTO.model_validate({"pesquisa": query, "tipo_documento": tipo_documento})
+    payload = build_cjsg_payload(inp, start=start, instancia=instancia)
     response = session.post(BASE_URL, data=payload, timeout=60)
     response.raise_for_status()
     return response
@@ -127,12 +130,12 @@ def _capture_endpoint(session: requests.Session, endpoint: str, padroes: list[st
     instancia, queries = ENDPOINTS[endpoint]
     out = samples_dir_for("tjto", endpoint)
     for query, pages, files, *tipo in queries:
-        type_minuta = TYPE_MINUTA_MAP[tipo[0] if tipo else "acordaos"]
+        tipo_documento = tipo[0] if tipo else "acordaos"
         for page, filename in zip(pages, files, strict=True):
             if not _selecionado(f"{endpoint}/{filename}", padroes):
                 continue
             start = (page - 1) * 20
-            response = _post(session, query, start=start, instancia=instancia, type_minuta=type_minuta)
+            response = _post(session, query, start=start, instancia=instancia, tipo_documento=tipo_documento)
             stripped = _minify(response.content)
             dump(out / filename, stripped)
             logger.info(

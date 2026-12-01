@@ -12,7 +12,14 @@ from tqdm import tqdm
 from ...core.exceptions import ColetaParcialError
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
-from .parse import _levantar_sem_contagem, _raise_page_error, _sopa, contar_pelo_texto, paginas_da_busca
+from .parse import (
+    FALHAS_DE_LEITURA,
+    _levantar_sem_contagem,
+    _raise_page_error,
+    _sopa,
+    contar_pelo_texto,
+    paginas_da_busca,
+)
 
 logger = logging.getLogger("juscraper.cjpg_parse")
 
@@ -184,7 +191,7 @@ def _parse_diretorio(diretorio: Path) -> pd.DataFrame:
     for arquivo in tqdm(arquivos, desc="Processando documentos"):
         try:
             resultados.append(cjpg_parse_single(arquivo))
-        except (ValueError, OSError) as e:
+        except FALHAS_DE_LEITURA as e:
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error('Error processing %s: %s', arquivo_falho, erro_falho)

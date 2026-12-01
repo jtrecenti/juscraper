@@ -2,7 +2,7 @@
 
 A tabela lista exatamente os valores de :data:`juscraper.core.failures.MOTIVOS_FALHA`.
 Os motivos montados na hora (``http_404``, ``retry_esgotado_429``) e os das
-outras famílias (as exceções com ``motivo`` dos downloads em lote do eSAJ e a
+outras famílias (as exceções com ``motivo`` de classe, de todo o pacote, e a
 coluna ``error`` de ``contar_processos`` do DataJud, quando o erro tem motivo
 no vocabulário) passam pela mesma verificação, :func:`documentado`, em que
 ``<status>`` vale um código HTTP. O ``"<Classe>: <mensagem>"`` do DataJud fora
@@ -22,10 +22,8 @@ import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import RetryExhaustedError
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVOS_FALHA, motivo_falha
-from juscraper.courts._esaj.acordao import _LOTE_ACORDAO
-from juscraper.courts._esaj.acordao_cjsg import _LOTE_ACORDAO_CJSG
-from juscraper.courts._esaj.sentenca import _LOTE_SENTENCA
 from tests._helpers import subclasses
+from tests.schemas._registro import modulos
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "api-conventions.qmd"
 SECAO = "\n## Per-row failures\n"
@@ -84,12 +82,20 @@ def test_motivo_com_status_montado_da_excecao_esta_documentado(exc):
     assert documentado(motivo_falha(exc))
 
 
-def test_motivos_das_excecoes_dos_lotes_do_esaj_estao_documentados():
-    erros = {erro for lote in (_LOTE_ACORDAO, _LOTE_ACORDAO_CJSG, _LOTE_SENTENCA) for erro in lote.erros_com_motivo}
+def test_motivos_de_classe_das_excecoes_estao_documentados():
+    """O atributo de classe ``motivo`` vai direto para ``motivo_falha`` por ``motivo_falha_ou_inesperada``.
+
+    Vale para toda exceção do pacote, e não só para as dos lotes: o erro de
+    gravação, o inteiro teor do TSE e o aviso de consultas simultâneas do TJSP
+    também o declaram.
+    """
+    list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
     motivos = {
-        classe.__name__: classe.motivo for erro in erros for classe in subclasses(erro) if hasattr(classe, "motivo")
+        f"{classe.__module__}.{classe.__qualname__}": motivo
+        for classe in subclasses(BaseException)
+        if classe.__module__.startswith("juscraper.") and isinstance(motivo := getattr(classe, "motivo", None), str)
     }
-    assert motivos, "nenhuma exceção com motivo nos lotes"
+    assert "juscraper.core.download.ErroDeGravacaoError" in motivos
     assert {nome: m for nome, m in motivos.items() if not documentado(m)} == {}
 
 

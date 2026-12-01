@@ -56,7 +56,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 
 from ._util import dump, request_fn_da_sessao, respostas_da_sessao, samples_dir_for
 
@@ -143,16 +143,14 @@ def capture_sem_palavras() -> None:
     session = jus.scraper("tjmg").session
     try:
         with respostas_da_sessao(session) as respostas:
+            # ``model_construct``: o schema recusaria a ``pesquisa`` vazia que a captura quer gravar.
             tjmg_download.cjsg_download(
-                "",
-                paginas=selecao_de_paginas(1),
-                pesquisar_por="ementa",
-                order_by="2",
-                data_julgamento_inicial="01/01/2025",
-                data_julgamento_final="31/01/2025",
-                data_publicacao_inicial="",
-                data_publicacao_final="",
-                linhas_por_pagina=10,
+                InputCJSGTJMG.model_construct(
+                    pesquisa="",
+                    paginas=1,
+                    data_julgamento_inicio="01/01/2025",
+                    data_julgamento_fim="31/01/2025",
+                ),
                 sleep_time=0,
                 request_fn=request_fn_da_sessao(session),
                 session=session,

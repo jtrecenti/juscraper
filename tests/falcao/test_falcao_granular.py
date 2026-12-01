@@ -13,9 +13,14 @@ from juscraper.aggregators.falcao.download import (
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
+from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
+
+
+def _params(*, session_id: str, pagina: int, **filtros) -> dict:
+    return build_pesquisa_params(InputListarDecisoesFalcao(**filtros), session_id=session_id, pagina=pagina)
 
 
 def _sample(colecao: str) -> dict:
@@ -43,11 +48,11 @@ def test_gerar_session_id_formato():
 
 
 def test_build_params_pagina_1based_para_0based():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
     )
     assert p["page"] == 0
-    p3 = build_pesquisa_params(
+    p3 = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=3
     )
     assert p3["page"] == 2
@@ -55,14 +60,14 @@ def test_build_params_pagina_1based_para_0based():
 
 def test_build_params_envia_a_sessao_e_o_tamanho_padrao():
     """Sem ``sessionId`` o backend responde 403; o ``size`` padrão é 10, o máximo sem login."""
-    p = build_pesquisa_params(pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=1)
+    p = _params(pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=1)
     assert p["sessionId"] == "_abc1234"
     assert p["size"] == 10
 
 
 def test_identidade_da_busca_ignora_sessao_e_pagina_e_ordena_os_filtros_csv():
     """A mesma busca em outra sessão, em outra página ou com a lista em outra ordem tem a mesma identidade."""
-    params = build_pesquisa_params(
+    params = _params(
         pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=3,
         tribunais=["TRT3", "TRT1", "TST"], relator="B,A",
     )
@@ -74,7 +79,7 @@ def test_identidade_da_busca_ignora_sessao_e_pagina_e_ordena_os_filtros_csv():
 
 
 def test_build_params_lista_vira_csv():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1,
         relator=["A", "B"], tribunais="TST",
     )
@@ -83,7 +88,7 @@ def test_build_params_lista_vira_csv():
 
 
 def test_build_params_omite_filtros_none():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
     )
     assert "nomeRelator" not in p
@@ -93,7 +98,7 @@ def test_build_params_omite_filtros_none():
 
 def test_build_params_data_fim_sozinha_envia_piso_de_inicio():
     """``dataFim`` sem ``dataInicio`` devolve HTTP 400 no backend (visto ao vivo em 16/11/2026)."""
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_fim="2020-12-31"
     )
     assert p["dataInicio"] == "1900-01-01"
@@ -101,7 +106,7 @@ def test_build_params_data_fim_sozinha_envia_piso_de_inicio():
 
 
 def test_build_params_data_inicio_sozinha_nao_ganha_fim():
-    p = build_pesquisa_params(
+    p = _params(
         pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_inicio="2024-01-31"
     )
     assert p["dataInicio"] == "2024-01-31"

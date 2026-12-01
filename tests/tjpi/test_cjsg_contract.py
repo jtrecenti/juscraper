@@ -15,6 +15,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpi.download import BASE_URL, _contagem, build_cjsg_params
+from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 from tests._helpers import load_sample
 
 CJSG_MIN_COLUMNS = {"processo", "tipo", "classe", "assunto", "data_publicacao", "ementa"}
@@ -27,7 +28,7 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         body=load_sample("tjpi", sample_path),
         status=200,
         content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_cjsg_params(pesquisa, page=pagina))],
+        match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa=pesquisa), page=pagina))],
     )
 
 
@@ -96,7 +97,7 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
         body=html.replace(contagem, ""),
         status=200,
         content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_cjsg_params("dano moral", page=1))],
+        match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa="dano moral"), page=1))],
     )
 
     with pytest.raises(ValueError, match="não traz a contagem"):
@@ -118,7 +119,7 @@ def test_cjsg_paginas_explicitas_sem_contagem_levanta(mocker):
         body=html.replace(contagem, ""),
         status=200,
         content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_cjsg_params("dano moral", page=2))],
+        match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa="dano moral"), page=2))],
     )
 
     with pytest.raises(ValueError, match="não traz a contagem"):

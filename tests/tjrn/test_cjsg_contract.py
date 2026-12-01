@@ -10,6 +10,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._helpers import load_sample
 
 CJSG_MIN_COLUMNS = {
@@ -25,7 +26,7 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         body=load_sample("tjrn", sample_path),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(pesquisa, page=pagina))],
+        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(pesquisa=pesquisa), page=pagina))],
     )
 
 

@@ -78,7 +78,7 @@ def test_cjpg_sentencas_le_o_total_da_aba_de_sentencas(tjto):
     pagina_1 = load_sample("tjto", "cjpg/sentencas_page_01.html")
     for start, corpo in ((0, pagina_1), (20, re.sub(r'data-id="([0-9a-f]+)"', r'data-id="\1-p2"', pagina_1))):
         _add_post('"despejo"', start=start, sample_path="cjpg/sentencas_page_01.html",
-                  instancia="1", type_minuta="3", corpo=corpo)
+                  instancia="1", tipo_documento="sentencas", corpo=corpo)
 
     df = tjto.cjpg('"despejo"', paginas=range(1, 3), tipo_documento="sentencas")
 
