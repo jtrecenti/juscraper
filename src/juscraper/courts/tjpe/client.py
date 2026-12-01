@@ -13,7 +13,7 @@ from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
-from .download import cjsg_download
+from .download import cjsg_download_dos_meios
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJPE, TipoDecisao
 
@@ -263,10 +263,15 @@ class TJPEScraper(HTTPScraper):
         """Baixa as páginas brutas do cjsg do TJPE.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa. Levanta e avisa nos mesmos casos.
+        lista completa. Levanta e avisa nos mesmos casos. Sem
+        ``meio_tramitacao``, faz a busca dos processos físicos e depois a dos
+        eletrônicos, com ``paginas`` valendo para cada uma, como em
+        :meth:`cjsg`.
 
         Returns:
-            Lista de strings HTML brutas, uma por página.
+            Lista de strings HTML brutas, uma por página: sem
+                ``meio_tramitacao``, as páginas dos físicos e depois as dos
+                eletrônicos.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJPE,
@@ -283,7 +288,7 @@ class TJPEScraper(HTTPScraper):
             meio_tramitacao=meio_tramitacao,
             tipo_decisao=tipo_decisao,
         )
-        return cjsg_download(
+        return cjsg_download_dos_meios(
             pesquisa=inp.pesquisa,
             paginas=inp.paginas_normalizadas,
             request_fn=self._request_with_retry,
@@ -349,15 +354,20 @@ class TJPEScraper(HTTPScraper):
                 do dropdown do formulário; fora dele, ``BuscaRecusadaError``).
             classe: Código CNJ da classe, como no dropdown do formulário.
             assunto: Código CNJ do assunto, como no dropdown do formulário.
-            meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``; sozinho, não
-                basta como critério. Sem ele (opção "Ambos" do portal), o
-                portal nem sempre junta os dois meios: em 01/12/2026, também
-                no navegador, "dano moral" e ``classe="202"`` trouxeram só
-                processos físicos (535 agravos, contra 1000 com
-                ``"ELETRONICO"``), enquanto buscas com data de julgamento
-                juntaram os dois. Para cobrir os dois meios, busque com cada
-                um. Na mesma data, as monocráticas de "dano moral" vieram só
-                sem o filtro ou com ``"FISICO"``.
+            meio_tramitacao: ``"FISICO"`` ou ``"ELETRONICO"``, que faz uma
+                busca só; sozinho, não basta como critério. Sem ele, o
+                raspador faz duas buscas, a dos processos físicos e depois a
+                dos eletrônicos, e junta as linhas; a coluna
+                ``meio_tramitacao`` diz de qual veio cada uma. A opção "Ambos"
+                do portal não serve: em 01/12/2026, também no navegador,
+                "dano moral" e ``classe="202"`` trouxeram com ela só os
+                processos físicos (535 agravos, contra 1000 eletrônicos). Com
+                as duas buscas, ``paginas`` vale para cada meio
+                (``paginas=1`` traz a página 1 dos físicos e a dos
+                eletrônicos, até 10 linhas), e o número de requisições
+                dobra. Um meio sem documentos é comum (as monocráticas de
+                "dano moral" vieram só nos físicos; os acórdãos de "dano"
+                julgados em 15/01/2025, só nos eletrônicos) e não gera aviso.
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
                 ``"todos"``. Quando ``"todos"``, o backend marca os dois
                 checkboxes e o fluxo passa pela página de escolha
@@ -380,10 +390,16 @@ class TJPEScraper(HTTPScraper):
             ValueError: Quando a busca devolve uma página fora dos formatos
                 conhecidos (nem resultados, nem escolha do tipo, nem "Nenhum
                 documento encontrado").
+            ColetaParcialError: Quando uma página falha depois de outra já
+                baixada, inclusive quando a busca dos eletrônicos falha depois
+                da dos físicos. ``resultado`` traz as linhas já lidas dos dois
+                meios, e a mensagem diz o ``meio_tramitacao`` e as páginas a
+                pedir de novo.
 
         Avisos:
             ``UserWarning``: Quando o portal responde "Nenhum documento
-                encontrado"; o resultado sai vazio. Com a pesquisa fora do ar,
+                encontrado" (sem ``meio_tramitacao``, nos dois meios); o
+                resultado sai vazio. Com a pesquisa fora do ar,
                 o portal responde assim mesmo a buscas com documentos, às
                 vezes só num tipo de decisão (as monocráticas, com os acórdãos
                 respondendo) ou só nas buscas com data de julgamento (com a
