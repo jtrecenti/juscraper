@@ -215,7 +215,7 @@ def _ler_limite(valor: object, formato: str, nome: str) -> datetime | None:
         raise ValueError(f"'{nome}' inválida: {valor!r}. Formato esperado: {formato}.") from exc
 
 
-def validate_intervalo_datas(
+def validate_intervalo_datas(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
     data_inicio: object,
     data_fim: object,
     *,
@@ -442,7 +442,7 @@ def iter_date_windows(
         cursor = win_end + one_day
 
 
-def run_chunked_search(
+def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
     fetch_window: Callable[[str | None, str | None], pd.DataFrame],
     *,
     data_inicio: str | None,
@@ -637,7 +637,7 @@ def _validate_pipeline_schema(
     return modelo
 
 
-def apply_input_pipeline_search(
+def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais da API e opções do tribunal
     schema_cls: type[_Modelo],
     method_name: str,
     *,

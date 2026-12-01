@@ -193,5 +193,11 @@ class TJAPScraper(HTTPScraper):
 
         Returns:
             Uma linha por decisão.
+
+        Raises:
+            TJAPSecurityCheckError: Uma resposta é o envelope da verificação
+                de segurança, como em :meth:`cjsg`.
+            TJAPApiError: Uma resposta é outro envelope de erro do Tucujuris,
+                como "Parametros insuficientes para a consulta.".
         """
         return cjsg_parse_manager(resultados_brutos)
