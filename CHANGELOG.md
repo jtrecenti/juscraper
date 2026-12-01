@@ -25,7 +25,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
-- `cjpg` do TJSP e do TJMS: o arquivo baixado com marcação que o parser não lê (o `AttributeError` de um elemento ausente) passa a ser uma página perdida, como no `cjsg` e no `cpopg`: a leitura do diretório levanta `ColetaParcialError` com as demais páginas em `.resultado`. Antes, o `AttributeError` subia e descartava as páginas lidas.
+- `cjpg` do TJSP e do TJMS: o arquivo baixado com marcação que o parser não lê (o `AttributeError` de um elemento ausente) passa a ser uma página perdida, como o arquivo que não decodifica: a leitura do diretório levanta `ColetaParcialError` com as demais páginas em `.resultado`, e, se nenhum arquivo for lido, `ValueError` com o primeiro erro. Antes, o `AttributeError` subia e descartava as páginas lidas.
 
 ### Deprecated
 
