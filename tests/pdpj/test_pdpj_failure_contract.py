@@ -367,12 +367,31 @@ def test_lista_no_lugar_do_objeto_vira_json_invalido(metodo):
 
 
 @responses.activate
-def test_existe_resposta_sem_true_ou_false():
-    _mock(f"/processos/{PROC}/existe", body='{"existe": true}')
+def test_existe_aceita_o_booleano_json_com_espacos():
+    _mock(f"/processos/{PROC}/existe", body=" false\n")
+    assert _mk_scraper().existe(PROC) is False
+
+
+@pytest.mark.parametrize(
+    ("body", "forma_errada"),
+    [
+        ('{"existe": true}', True),
+        ("null", True),
+        ("<html>manutenção</html>", False),
+        # O corpo é lido como JSON: a grafia do Python ou em maiúsculas não é booleano JSON.
+        ("TRUE", False),
+        ("True", False),
+    ],
+    ids=["objeto", "null", "html", "maiusculas", "python"],
+)
+@responses.activate
+def test_existe_resposta_sem_true_ou_false(body, forma_errada):
+    _mock(f"/processos/{PROC}/existe", body=body)
     s = _mk_scraper()
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         s.existe(PROC)
+    assert info.value.forma_errada is forma_errada
     with pytest.warns(UserWarning, match="json_invalido"):
         df = s.existe([PROC])
     assert df.iloc[0]["motivo_falha"] == "json_invalido"
@@ -392,8 +411,10 @@ def test_existe_resposta_sem_true_ou_false():
 def test_contar_sem_inteiro_levanta_json_invalido(body):
     _mock("/processos:contar", body=body)
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         _mk_scraper().contar(tribunal="TRF1")
+    # ``muitos``, ``+3`` e ``1_000`` não são JSON; os demais são JSON fora da forma.
+    assert info.value.forma_errada is (body not in {"muitos", "+3", "1_000"})
 
 
 # ---------------------------------------------------------------------
@@ -581,8 +602,9 @@ def test_download_de_documentos_que_so_falharam_devolve_vazio(caplog):
 def test_pesquisa_forma_errada_levanta():
     _mock("/processos", body="[]")
 
-    with pytest.raises(InvalidJSONResponseError):
+    with pytest.raises(InvalidJSONResponseError) as info:
         _mk_scraper().pesquisa(tribunal="TRF1", paginas=1)
+    assert info.value.forma_errada
 
 
 # ---------------------------------------------------------------------
