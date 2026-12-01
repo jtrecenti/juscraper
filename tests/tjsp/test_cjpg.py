@@ -586,7 +586,7 @@ def test_cjpg_download_usa_diretorio_sem_alterar_download_path(tmp_path, mocker)
         return_value=str(alternativo),
     )
 
-    resultado = scraper.cjpg_download(paginas=1, diretorio=str(alternativo))
+    resultado = scraper.cjpg_download("dano", paginas=1, diretorio=str(alternativo))
 
     assert resultado == str(alternativo)
     assert scraper.download_path == str(tmp_path / "padrao")
@@ -602,7 +602,7 @@ def test_cjpg_download_sem_diretorio_usa_download_path(tmp_path, mocker):
         return_value=str(caminho),
     )
 
-    scraper.cjpg_download(paginas=1)
+    scraper.cjpg_download("dano", paginas=1)
 
     assert scraper.download_path == str(caminho)
     assert download.call_args.kwargs["download_path"] == str(caminho)
@@ -614,6 +614,6 @@ def test_cjpg_download_passa_a_sigla_do_tribunal_ao_download(tmp_path, mocker, t
         "juscraper.courts._esaj.cjpg.cjpg_download_mod", return_value=str(tmp_path),
     )
 
-    juscraper.scraper(tribunal, download_path=str(tmp_path)).cjpg_download(paginas=1)
+    juscraper.scraper(tribunal, download_path=str(tmp_path)).cjpg_download("dano", paginas=1)
 
     assert download.call_args.kwargs["tribunal"] == tribunal.upper()

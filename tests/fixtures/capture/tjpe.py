@@ -4,6 +4,7 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjpe              # todos os cenários
     python -m tests.fixtures.capture.tjpe monocraticas # só os cenários citados
+    python -m tests.fixtures.capture.tjpe relator_invalido
 
 Saves raw HTML/XML responses under ``tests/tjpe/samples/cjsg/``. TJPE's
 flow is JSF/RichFaces-based and spans **three different XHTML endpoints**
@@ -35,6 +36,11 @@ Scenarios (the first three per the umbrella issue, #197):
   não traz ``Ementa``: traz ``Data da Publicação`` e ``Decisão``. Files:
   ``monocraticas_resultado.html``, ``monocraticas_pagina_02.xml``.
 
+- **relator_invalido** — 2 chamadas (GET + POST consulta com um relator que
+  o dropdown não tem). O portal devolve o formulário com a mensagem de
+  validação do JSF. File: ``relator_invalido.html``, gravado só depois de
+  conferido (:func:`capture_relator_invalido`).
+
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by URL path + HTTP method + scenario. Samples are
 byte-identical to what the live backend served.
@@ -48,8 +54,9 @@ from urllib.parse import urlparse
 import requests
 
 import juscraper as jus
+from juscraper.courts.tjpe.download import mensagens_de_validacao, step1_get_session, step2_post_search
 
-from ._util import samples_dir_for
+from ._util import dump, request_fn_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -110,14 +117,39 @@ def _classify(
     return None
 
 
+def capture_relator_invalido() -> None:
+    """Grava ``relator_invalido.html``: o formulário com a mensagem de validação do JSF.
+
+    Um relator que o dropdown não tem volta como
+    ``formPesquisaJurisprudencia:selectRelator: Erro de validação: informação
+    inválida.`` (01/12/2026). A página é conferida como no raspador
+    (:func:`~juscraper.courts.tjpe.download.mensagens_de_validacao`) antes de
+    ser gravada.
+
+    Raises:
+        RuntimeError: A resposta não traz a mensagem de validação; nada é gravado.
+    """
+    request_fn = request_fn_da_sessao(jus.scraper("tjpe").session)
+    search_html, viewstate = step1_get_session(request_fn)
+    html, _ = step2_post_search(request_fn, viewstate, "", relator="Relator Inexistente", search_html=search_html)
+    mensagem = mensagens_de_validacao(html)
+    if mensagem is None:
+        raise RuntimeError("[tjpe] o portal aceitou o relator inexistente, sem mensagem de validação; nada foi gravado")
+    dump(samples_dir_for("tjpe", "cjsg") / "relator_invalido.html", html.encode("utf-8"))
+    logger.info("[tjpe/relator_invalido] -> relator_invalido.html (%r)", mensagem)
+
+
 def main() -> None:
     """Capture cjsg HTML/XML samples for TJPE.
 
     Sem argumentos, roda todos os cenários; com argumentos, só os citados.
     """
     pedidos = set(sys.argv[1:])
-    if desconhecidos := pedidos - set(CENARIOS):
+    if desconhecidos := pedidos - set(CENARIOS) - {"relator_invalido"}:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
+    if pedidos == {"relator_invalido"}:
+        capture_relator_invalido()
+        return
     dest = samples_dir_for("tjpe", "cjsg")
     scraper = jus.scraper("tjpe")
 
@@ -165,6 +197,11 @@ def main() -> None:
         df = scraper.cjsg(pesquisa, **kwargs)
         logger.info("[tjpe/%s] DataFrame columns: %s", scenario, list(df.columns))
         logger.info("[tjpe/%s] rows: %s", scenario, len(df))
+    if not pedidos or "relator_invalido" in pedidos:
+        try:
+            capture_relator_invalido()
+        except RuntimeError as exc:
+            logger.warning("[tjpe/relator_invalido] FAILED: %s", exc)
 
 
 if __name__ == "__main__":

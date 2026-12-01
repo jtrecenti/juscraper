@@ -186,9 +186,10 @@ class TJRJScraper(HTTPScraper):
                 ``data_publicacao_inicio`` / ``data_publicacao_fim`` — o
                 backend ASPX do TJRJ não expõe esses filtros; use
                 ``ano_inicio`` / ``ano_fim`` (granularidade anual apenas).
-            ValidationError: Quando um filtro tem formato inválido ou
+            ValidationError: Quando um filtro tem formato inválido,
                 ``ano_inicio`` e posterior a ``ano_fim``, que o portal
-                responderia sem resultados.
+                responderia sem resultados, ou ``pesquisa`` está vazia, que o
+                formulário não deixa buscar.
             ValueError: Quando ``ano_inicio``, ``ano_fim`` ou ``competencia``
                 não é opção do form da ``origem`` pedida (ex.: ``ano_inicio=2020``
                 com ``origem="2"``, ou ``competencia="1"`` com ``origem="5"``),

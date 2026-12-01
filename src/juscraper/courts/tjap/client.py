@@ -96,7 +96,9 @@ class TJAPScraper(HTTPScraper):
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros de validação do schema, como
-                ``votacao`` fora das opções.
+                ``votacao`` fora das opções, ou a busca sem ``pesquisa`` nem
+                outro critério, que o portal recusa com "Parametros
+                insuficientes para a consulta.".
             TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
                 falhou" — desde ~2026 a busca exige um CAPTCHA Cloudflare Turnstile,
                 validado server-side, que o raspador HTTP não consegue produzir
