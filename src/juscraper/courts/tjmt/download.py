@@ -48,7 +48,8 @@ class TJMTConfigError(ValueError):
 class TJMTResponseError(ValueError):
     """Indica que a API de jurisprudência retornou uma resposta inválida.
 
-    A mensagem traz a URL, o status e o começo do corpo da resposta.
+    A mensagem traz a URL, o status, o ``errorMessage`` da API, se houver,
+    e o começo do corpo da resposta.
     """
 
 
@@ -251,8 +252,7 @@ def _validate_response(data: dict, resp: requests.Response, resposta: RespostaJs
 
     Raises:
         TJMTResponseError: O envelope traz erro, ou faltam a lista ou a
-            contagem. A mensagem traz a URL, o status, o ``errorMessage`` da
-            API, se houver, e o começo do corpo.
+            contagem.
     """
     mensagem = data.get("errorMessage")
     if data.get("success") is not True:
@@ -535,11 +535,8 @@ def cjsg_download(
         TJMTResponseError: Quando a API responde com erro no envelope
             (``success`` diferente de ``True`` ou ``errorMessage``), ou sem
             ``value.resultados`` ou a contagem do tipo de consulta
-            (``_validate_response``). A mensagem traz a URL, o status, o
-            ``errorMessage`` da API, se houver, e o começo do corpo.
-        TJMTJSONInvalidoError: Subclasse de ``TJMTResponseError`` e de
-            ``InvalidJSONResponseError`` (``json_invalido`` em
-            ``motivo_falha``), quando o corpo não é JSON, também depois das
+            (``_validate_response``).
+        TJMTJSONInvalidoError: Quando o corpo não é JSON, também depois das
             novas tentativas do perfil ``busca``, ou é JSON que não é objeto.
         PaginaInesperadaError: Quando uma página dentro do total vem sem
             resultado ou com os resultados de outra, ou quando a primeira

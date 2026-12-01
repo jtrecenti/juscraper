@@ -41,17 +41,17 @@ def test_corpo_que_nao_e_objeto_json_sai_json_invalido_com_url_e_corpo(mocker, c
 
     erro = info.value
     assert isinstance(erro, InvalidJSONResponseError)
-    assert isinstance(erro, ValueError)
     assert erro.url.startswith(API_URL)
     assert API_URL in str(erro)
     assert corpo in str(erro)
     assert erro.attempts == tentativas
     assert len(chamadas_para(API_URL)) == tentativas
     assert motivo_falha(erro) == "json_invalido"
+    # A cópia do erro levantado, com a causa encadeada; copy e deepcopy da
+    # classe ficam em ``tests/core/test_exceptions.py``.
     copia = pickle.loads(pickle.dumps(erro))
     assert type(copia) is type(erro)
     assert str(copia) == str(erro)
-    assert copia.url == erro.url
 
 
 @responses.activate

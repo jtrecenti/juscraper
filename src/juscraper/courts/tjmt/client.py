@@ -261,8 +261,7 @@ class TJMTScraper(HTTPScraper):
                 encontrada ou aponta para outra API.
             TJMTResponseError: A API respondeu com erro no envelope ou sem a
                 lista ou a contagem de resultados. A mensagem traz a URL, o
-                status, o ``errorMessage`` da API, se houver, e o começo do
-                corpo.
+                status e o começo do corpo.
             TJMTJSONInvalidoError: Subclasse de ``TJMTResponseError`` e de
                 ``InvalidJSONResponseError`` (``json_invalido`` em
                 ``motivo_falha``), quando o corpo não é JSON, também depois
