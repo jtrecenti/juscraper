@@ -39,7 +39,7 @@ def captured_payloads(monkeypatch):
     """Intercepta ``call_datajud_api`` e devolve uma resposta sintética."""
     payloads = []
 
-    def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+    def fake_call(*, scraper, alias, query_payload):
         payloads.append({"alias": alias, "payload": query_payload})
         return {"hits": {"total": {"value": 12345, "relation": "eq"}, "hits": []}}
 
@@ -115,7 +115,7 @@ class TestReturnShape:
         ``count=<NA>`` e ``error`` com o status HTTP — análise por
         tribunal continua mesmo com falha em um."""
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             resposta = requests.Response()
             resposta.status_code = 404
             raise requests.HTTPError("404 Client Error", response=resposta)
@@ -147,7 +147,7 @@ class TestReturnShape:
         ],
     )
     def test_coluna_error_usa_o_vocabulario_de_motivo_falha(self, monkeypatch, erro, esperado):
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             raise erro
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
@@ -164,7 +164,7 @@ class TestReturnShape:
             requests.ReadTimeout("lento"),
         ])
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             resposta = next(respostas)
             if isinstance(resposta, Exception):
                 raise resposta
@@ -197,7 +197,7 @@ class TestReturnShape:
         erros = iter([requests.ReadTimeout("lento"), requests.HTTPError("401", response=resposta_401)])
         consultados: list[str] = []
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             consultados.append(alias)
             raise next(erros)
 
@@ -246,7 +246,7 @@ class TestReturnShape:
         assert df["error"].tolist() == ["json_invalido", None]
 
     def test_relation_gte_quando_truncado(self, monkeypatch):
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             return {"hits": {"total": {"value": 10000, "relation": "gte"}}}
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
@@ -407,7 +407,7 @@ class TestMultiplosTribunais:
     def test_lista_de_cnjs_de_tribunais_diferentes(self, monkeypatch):
         chamadas = []
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             chamadas.append((alias, query_payload["query"]))
             return {
                 "hits": {"total": {"value": len(alias), "relation": "eq"}, "hits": []}
@@ -434,7 +434,7 @@ class TestMultiplosTribunais:
     def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch):
         eventos: list[str] = []
 
-        def fake_call(*, base_url, alias, api_key, requisitar, query_payload, verbose=False):
+        def fake_call(*, scraper, alias, query_payload):
             eventos.append(alias)
             if alias == "api_publica_tjac":
                 raise requests.ConnectionError("recusada")
