@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Iterator
+from functools import cache
 from pathlib import Path
 
 import pytest
 
+from tests._ast_do_pacote import Funcao
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -57,8 +59,7 @@ SEM_INTEGRACAO: dict[str, str] = {
 para um método."""
 
 _DESLIGAM = frozenset({"xfail", "skip"})
-_Funcao = ast.FunctionDef | ast.AsyncFunctionDef
-_Escopo = dict[str, list[_Funcao]]
+_Escopo = dict[str, list[Funcao]]
 
 
 def _atributos(no: ast.AST) -> set[str]:
@@ -76,7 +77,7 @@ def _nomes_usados(no: ast.AST) -> Iterator[str]:
 def _indexar(escopo: _Escopo, corpo: list[ast.stmt]) -> None:
     """Fixtures e funções auxiliares de ``corpo`` (as que não são teste), pelo nome."""
     for no in corpo:
-        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and not no.name.startswith("test"):
+        if isinstance(no, Funcao) and not no.name.startswith("test"):
             escopo.setdefault(no.name, []).append(no)
 
 
@@ -115,13 +116,18 @@ class _Modulo:
         return marcas
 
 
-def _ao_vivo(marcas: set[str]) -> bool:
-    return "integration" in marcas and not marcas & _DESLIGAM
+def _testes_ao_vivo(corpo: list[ast.stmt], marcas: set[str], modulo: _Modulo) -> Iterator[Funcao]:
+    """Testes de ``corpo`` marcados ``integration`` (com as marcas herdadas) e não desligados."""
+    for no in corpo:
+        if isinstance(no, Funcao) and no.name.startswith("test"):
+            todas = marcas | modulo.marcas_de(no.decorator_list)
+            if "integration" in todas and not todas & _DESLIGAM:
+                yield no
 
 
 def _testes_da_classe(
     classe: ast.ClassDef, marcas: set[str], modulo: _Modulo, auxiliares: dict[str, ast.ClassDef]
-) -> Iterator[tuple[_Funcao, _Escopo]]:
+) -> Iterator[tuple[Funcao, _Escopo]]:
     """Testes ao vivo da classe e das bases auxiliares, cada um com o escopo de nomes que enxerga."""
     cadeia = [classe]
     for elo in cadeia:  # cresce enquanto anda: as bases auxiliares da base também entram
@@ -131,28 +137,28 @@ def _testes_da_classe(
         _indexar(escopo, elo.body)
     marcas = marcas | modulo.marcas_de(classe.decorator_list)
     for elo in cadeia:
-        for no in elo.body:
-            if (
-                isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and no.name.startswith("test")
-                and _ao_vivo(marcas | modulo.marcas_de(no.decorator_list))
-            ):
-                yield no, escopo
+        for no in _testes_ao_vivo(elo.body, marcas, modulo):
+            yield no, escopo
 
 
-def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str]:
-    """Métodos chamados por atributo no código que os testes ``integration`` de ``pasta`` executam."""
-    auxiliares = {
+@cache
+def _classes_auxiliares(raiz_testes: Path) -> dict[str, ast.ClassDef]:
+    return {
         no.name: no
         for arquivo in sorted(raiz_testes.glob("_*.py"))
         for no in ast.parse(arquivo.read_text(encoding="utf-8")).body
         if isinstance(no, ast.ClassDef)
     }
+
+
+def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str]:
+    """Métodos chamados por atributo no código que os testes ``integration`` de ``pasta`` executam."""
+    auxiliares = _classes_auxiliares(raiz_testes)
     modulos = {arquivo: _Modulo(arquivo) for arquivo in sorted(pasta.rglob("*.py"))}
     pendentes: list[tuple[ast.AST, _Escopo]] = []
     for arquivo, modulo in modulos.items():
         # O módulo enxerga as próprias funções e as dos ``conftest.py`` do diretório dele para cima, até ``pasta``.
-        diretorios = [d for d in [arquivo.parent, *arquivo.parent.parents] if d == pasta or pasta in d.parents]
+        diretorios = [d for d in [arquivo.parent, *arquivo.parent.parents] if d.is_relative_to(pasta)]
         for conftest in (modulos.get(d / "conftest.py") for d in diretorios):
             if conftest is not None and conftest is not modulo:
                 for nome, funcoes in conftest.funcoes.items():
@@ -160,19 +166,14 @@ def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str
         for no in modulo.arvore.body:
             if isinstance(no, ast.ClassDef):
                 pendentes += _testes_da_classe(no, modulo.marcas, modulo, auxiliares)
-            elif (
-                isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and no.name.startswith("test")
-                and _ao_vivo(modulo.marcas | modulo.marcas_de(no.decorator_list))
-            ):
-                pendentes.append((no, modulo.funcoes))
+        pendentes += [(teste, modulo.funcoes) for teste in _testes_ao_vivo(modulo.arvore.body, modulo.marcas, modulo)]
     chamados: set[str] = set()
-    vistos: set[int] = set()
+    vistos: set[ast.AST] = set()
     while pendentes:
         atual, escopo = pendentes.pop()
-        if id(atual) in vistos:
+        if atual in vistos:
             continue
-        vistos.add(id(atual))
+        vistos.add(atual)
         for filho in ast.walk(atual):
             if isinstance(filho, ast.Call) and isinstance(filho.func, ast.Attribute):
                 chamados.add(filho.func.attr)
@@ -180,6 +181,12 @@ def metodos_chamados_ao_vivo(pasta: Path, raiz_testes: Path = TESTES) -> set[str
     return chamados
 
 
+@cache
+def _chamados(nome: str) -> set[str]:
+    return metodos_chamados_ao_vivo(TESTES / nome)
+
+
+@cache
 def _endpoints() -> list[tuple[str, str]]:
     return [
         (nome, metodo)
@@ -194,15 +201,11 @@ def _isento(nome: str, metodo: str) -> bool:
 
 
 def test_todo_endpoint_publico_tem_integracao_ou_esta_nas_excecoes():
-    chamados: dict[str, set[str]] = {}
-    faltando = []
-    for nome, metodo in _endpoints():
-        if _isento(nome, metodo):
-            continue
-        if nome not in chamados:
-            chamados[nome] = metodos_chamados_ao_vivo(TESTES / nome)
-        if metodo not in chamados[nome]:
-            faltando.append(f"{nome}.{metodo}")
+    faltando = [
+        f"{nome}.{metodo}"
+        for nome, metodo in _endpoints()
+        if not _isento(nome, metodo) and metodo not in _chamados(nome)
+    ]
     assert not faltando, (
         f"endpoints sem teste `integration` em tests/<nome>/: {faltando}. Escreva o teste ao vivo "
         "(uma página, filtro estreito, `paginas` explícito) ou ponha o endpoint em SEM_INTEGRACAO, com o motivo; "
@@ -217,8 +220,7 @@ def test_excecoes_existem_e_continuam_sem_integracao():
         nome, _, metodo = chave.partition(".")
         alvo = [(n, m) for n, m in endpoints if n == nome and metodo in ("", m)]
         assert alvo, f"SEM_INTEGRACAO[{chave!r}] não é endpoint público de `jus.scraper()`"
-        chamados = metodos_chamados_ao_vivo(TESTES / nome) if (TESTES / nome).is_dir() else set()
-        cobertos = [m for _, m in alvo if m in chamados]
+        cobertos = [m for _, m in alvo if m in _chamados(nome)]
         assert not cobertos, f"SEM_INTEGRACAO[{chave!r}]: {cobertos} já têm teste ao vivo; tire a exceção"
 
 
@@ -240,7 +242,8 @@ def _detectar(tmp_path: Path, **arquivos: str) -> set[str]:
     return metodos_chamados_ao_vivo(pasta, raiz_testes=tmp_path)
 
 
-_MARCADO = "import pytest\n@pytest.mark.integration\n"
+_MARCA = "@pytest.mark.integration\n"
+_MARCADO = "import pytest\n" + _MARCA
 
 
 @pytest.mark.parametrize(
@@ -251,7 +254,7 @@ _MARCADO = "import pytest\n@pytest.mark.integration\n"
         _MARCADO + "def test_a(s):\n    s.alvo()\n",
         _MARCADO + "class TestA:\n    def test_a(self, s):\n        s.alvo()\n",
         "import pytest\nclass TestA:\n    @pytest.mark.integration\n    def test_a(self, s):\n        s.alvo()\n",
-        "import pytest\ndef dados(s):\n    return s.alvo()\n" + _MARCADO[len("import pytest\n"):]
+        "import pytest\ndef dados(s):\n    return s.alvo()\n" + _MARCA
         + "def test_a(dados):\n    assert dados\n",
         "import pytest\nclass TestA:\n    def dados(self, s):\n        return s.alvo()\n"
         "    @pytest.mark.integration\n    def test_a(self, dados):\n        assert dados\n",
@@ -294,7 +297,7 @@ def test_detector_nao_mistura_fixtures_de_mesmo_nome_entre_arquivos(tmp_path):
     """A fixture offline ``scraper`` de outro arquivo não é a que o teste ao vivo usa."""
     chamados = _detectar(
         tmp_path,
-        test_a="import pytest\ndef scraper(s):\n    return s.outro()\n" + _MARCADO[len("import pytest\n"):]
+        test_a="import pytest\ndef scraper(s):\n    return s.outro()\n" + _MARCA
         + "def test_a(scraper):\n    assert scraper\n",
         test_b="def scraper(s):\n    return s.alvo()\ndef test_b(scraper):\n    assert scraper\n",
     )

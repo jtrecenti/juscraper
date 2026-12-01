@@ -250,11 +250,10 @@ Falha externa aparece como falha. A sobrecarga do DataJud (HTTP 429 com `es_reje
 
 #### Limites conhecidos
 
-- JusBR sem teste ao vivo: o token sai do login no gov.br, com a senha e o segundo fator de uma pessoa, e não há credencial de serviço.
-- `cjsg` do TJAP e do TJGO sem teste ao vivo que conte: os dois portais exigem o Cloudflare Turnstile, e os testes seguem como `xfail` (não estrito no TJAP, estrito no TJGO), que avisa quando a coleta voltar.
-- `cjsg_ementa` do TJTO sem teste ao vivo: o AWS WAF do portal bloqueia a 5ª requisição do mesmo IP, e a integração do TJTO já faz as 4 que cabem. A ementa fica coberta offline.
+- Os endpoints sem teste ao vivo que conte, com o motivo de cada um, estão em `SEM_INTEGRACAO`: hoje o JusBR inteiro (o token sai do login no gov.br, com uma pessoa), o `cjsg` do TJAP e do TJGO (Cloudflare Turnstile; os testes seguem em `xfail`, que avisa quando a coleta voltar) e o `cjsg_ementa` do TJTO (o WAF do portal deixa passar só as 4 requisições que a integração do TJTO já faz).
 - PDPJ: os testes ao vivo pulam sem `JUSCRAPER_PDPJ_TOKEN`, que o workflow `Integração` não recebe; rodam só localmente, com o token de quem roda.
 - A guarda confere que o endpoint é chamado ao vivo, não o que o teste afirma sobre o resultado; a força da asserção fica com a revisão.
+- A guarda imita o pytest pela árvore sintática, sem coletar os testes. Ficam de fora a fixture do `tests/conftest.py` da raiz, a classe-base importada de módulo que não seja `tests/_*.py`, a marca dada por `pytest.param(..., marks=...)` e a marca acrescentada por hook; o teste ao vivo escrito assim não conta, e a guarda pede a exceção. Coletar com o pytest cobriria esses casos, ao custo de um pytest dentro do teste.
 - O workflow `Integração` dirigido a `jusbr` sai com o código 5 (nada coletado).
 
 ### Teste de mutação

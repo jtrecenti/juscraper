@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.courts.tjsp.client import TJSPScraper
 
 pytestmark = pytest.mark.integration
 
@@ -30,25 +31,25 @@ def test_baixar_acordao_numa_sessao_nova_sem_login(tmp_path):
     assert caminho.read_bytes().startswith(b"%PDF")
 
 
-def test_baixar_acordaos(tmp_path):
+def test_baixar_acordaos(tjsp: TJSPScraper, tmp_path):
     cjsg = pd.DataFrame({"cd_acordao": [CD_ACORDAO], "cd_foro": [CD_FORO]})
 
-    resultado = jus.scraper("tjsp").baixar_acordaos(cjsg, diretorio=str(tmp_path))
+    resultado = tjsp.baixar_acordaos(cjsg, diretorio=str(tmp_path))
 
     assert resultado["motivo_falha"].tolist() == [None]
     assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
 
 
-def test_baixar_acordao_por_processo(tmp_path):
-    caminho = jus.scraper("tjsp").baixar_acordao_por_processo(CNJ_EMBARGOS, "25/11/2026", diretorio=str(tmp_path))
+def test_baixar_acordao_por_processo(tjsp: TJSPScraper, tmp_path):
+    caminho = tjsp.baixar_acordao_por_processo(CNJ_EMBARGOS, "25/11/2026", diretorio=str(tmp_path))
 
     assert Path(caminho).read_bytes().startswith(b"%PDF")
 
 
-def test_baixar_acordaos_por_processo(tmp_path):
+def test_baixar_acordaos_por_processo(tjsp: TJSPScraper, tmp_path):
     cjsg = pd.DataFrame({"processo": [CNJ_APELACAO], "data_julgamento": ["21/09/2026"]})
 
-    resultado = jus.scraper("tjsp").baixar_acordaos_por_processo(cjsg, diretorio=str(tmp_path))
+    resultado = tjsp.baixar_acordaos_por_processo(cjsg, diretorio=str(tmp_path))
 
     assert resultado["motivo_falha"].tolist() == [None]
     assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
