@@ -15,6 +15,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjgo.download import SEARCH_URL, build_cjsg_payload
+from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_form_enviado, load_sample_bytes
 
 
@@ -38,17 +39,16 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     """Every TJGO public filter must reach the Projudi form body."""
     mocker.patch("time.sleep")
     _add_get_prime()
-    _add_post(build_cjsg_payload(
+    _add_post(build_cjsg_payload(InputCJSGTJGO(
         pesquisa="dano moral",
-        page=1,
         id_instancia="15",
         id_area="2",
         id_serventia_subtipo="20",
         numero_processo="0000000-00.0000.0.00.0000",
-        qtde_itens_pagina=20,
+        tamanho_pagina=20,
         data_publicacao_inicio="01/02/2024",
         data_publicacao_fim="30/04/2024",
-    ))
+    )))
 
     df = jus.scraper("tjgo").cjsg(
         "dano moral",
@@ -145,11 +145,11 @@ def test_cjsg_data_publicacao_canonico_no_extra_warning(mocker):
     """``data_publicacao_*`` is canonical for TJGO — no deprecation/unsupported."""
     mocker.patch("time.sleep")
     _add_get_prime()
-    _add_post(build_cjsg_payload(
-        pesquisa="dano moral", page=1,
+    _add_post(build_cjsg_payload(InputCJSGTJGO(
+        pesquisa="dano moral",
         data_publicacao_inicio="01/01/2024",
         data_publicacao_fim="31/03/2024",
-    ))
+    )))
 
     df = jus.scraper("tjgo").cjsg(
         "dano moral",

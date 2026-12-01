@@ -10,14 +10,15 @@ from pathlib import Path
 import requests
 
 from juscraper.courts.tjdft.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
 # Em 26/11/2026, "direito penal" publicado neste dia trazia 8 acórdãos e 2
-# decisões monocráticas na página 1.
-DATA_PUBLICACAO_COM_MONOCRATICAS = {"campo": "dataPublicacao", "valor": "entre 2026-11-20 e 2026-11-20"}
+# decisões monocráticas na página 1. Já no formato do backend (``%Y-%m-%d``).
+DATA_PUBLICACAO_COM_MONOCRATICAS = "2026-11-20"
 
 
 def _capture(
@@ -25,10 +26,14 @@ def _capture(
     destino: Path,
     pesquisa: str,
     pagina: int,
-    termos_acessorios: list | None = None,
+    data_publicacao: str | None = None,
 ) -> None:
-    # ``pagina`` é 1-based, como em ``cjsg``; a API conta a partir de 0.
-    payload = build_cjsg_payload(pesquisa, pagina - 1, termos_acessorios=termos_acessorios)
+    # ``pagina`` é 1-based, como em ``cjsg``; a API conta a partir de 0. As datas
+    # vão como o client as entrega, já no formato do backend.
+    inp = InputCJSGTJDFT(
+        pesquisa=pesquisa, data_publicacao_inicio=data_publicacao, data_publicacao_fim=data_publicacao
+    )
+    payload = build_cjsg_payload(inp, pagina - 1)
     response = session.post(BASE_URL, json=payload, timeout=30)
     response.raise_for_status()
     dump(destino, response.content)
@@ -55,7 +60,7 @@ def main() -> None:
         dest / "com_decisoes_monocraticas.json",
         "direito penal",
         1,
-        termos_acessorios=[DATA_PUBLICACAO_COM_MONOCRATICAS],
+        data_publicacao=DATA_PUBLICACAO_COM_MONOCRATICAS,
     )
 
 

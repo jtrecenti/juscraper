@@ -13,27 +13,23 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
-from contextlib import suppress
 from pathlib import Path
 
 import pandas as pd
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import BloqueioAntiBotWarning
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ENTRADA_INVALIDA,
-    MOTIVO_ERRO_DE_GRAVACAO,
     MOTIVO_NAO_ENCONTRADO,
-    MOTIVO_RESPOSTA_INESPERADA,
     motivo_falha_ou_inesperada,
     resumir_falhas,
 )
 from ...utils.cnj import clean_cnj, format_cnj
-from ._tentativas import ConsultaBloqueadaError, TentativasEsgotadasError
+from ._tentativas import TentativasEsgotadasError
 
 FALHAS_DO_PROCESSO: tuple[type[Exception], ...] = (OSError, ValueError, TentativasEsgotadasError)
 """Exceções do download de um processo que viram falha da linha, as mesmas nos dois graus.
@@ -50,15 +46,6 @@ qualquer pedido uma linha, como :data:`~juscraper.core.failures.FALHAS_DE_TRANSP
 e confere cada página com ``PaginaInesperadaError``.
 """
 
-FALHAS_DE_LEITURA: tuple[type[Exception], ...] = (OSError, ValueError, AttributeError)
-"""Exceções da leitura de um arquivo baixado que viram linha ``resposta_inesperada``, nos dois graus.
-
-O arquivo já passou pela conferência de tipo no download; o ``AttributeError``
-é o sinal usual da marcação que o parser não lê (um ``find`` que volta
-``None``). ``KeyError`` e ``TypeError`` propagam: ver **Limites conhecidos**
-em ``CONTRIBUTING.md`` > **Download cpopg e cposg do TJSP**.
-"""
-
 
 def cnj_invalido(id_cnj: object) -> bool:
     """Entrada que não é texto com 20 dígitos: sai ``entrada_invalida`` sem requisição."""
@@ -68,22 +55,12 @@ def cnj_invalido(id_cnj: object) -> bool:
 def motivo_do_processo(erro: BaseException) -> str:
     """Motivo de falha do processo cujo download falhou.
 
-    O :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
-    ``__cause__``, e é dele que sai o motivo. O bloqueio por consultas
-    simultâneas sai ``limite_de_requisicoes``, e o erro ao gravar o processo
-    (``ErroDeGravacaoError``), ``erro_de_gravacao``. Erro sem motivo no
-    vocabulário (página fora do formato, código de processo inválido,
-    ``TooManyRedirects``, a leitura de um arquivo já salvo) vira
-    ``resposta_inesperada``.
+    Sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`. O
+    :class:`~._tentativas.TentativasEsgotadasError` traz o último erro em
+    ``__cause__``, e é dele que sai o motivo.
     """
     causa = erro.__cause__ if isinstance(erro, TentativasEsgotadasError) and erro.__cause__ is not None else erro
-    if isinstance(causa, ConsultaBloqueadaError):
-        return causa.motivo
-    if isinstance(causa, ErroDeGravacaoError):
-        return MOTIVO_ERRO_DE_GRAVACAO
-    with suppress(TypeError):
-        return motivo_falha_ou_inesperada(causa)
-    return MOTIVO_RESPOSTA_INESPERADA
+    return motivo_falha_ou_inesperada(causa)
 
 
 def baixar_processos(ids: list, pasta: Path, baixar: Callable[[str], bool], logger: logging.Logger) -> dict[str, str]:

@@ -13,7 +13,7 @@ from juscraper.courts.stf._collection import bounds_payload, exact_total
 from juscraper.courts.stf.download import build_payload
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
 from tests._helpers import load_sample
-from tests.stf._collection_helpers import Source, make_rows
+from tests.stf._collection_helpers import Source, filtros, make_rows
 
 
 @pytest.fixture
@@ -400,7 +400,7 @@ def test_checkpoint_schema_is_forbid_and_accepts_path(tmp_path):
 
 
 def test_bounds_payload_applies_post_filter_and_exact_format():
-    payload = bounds_payload(build_payload(classe="Rcl", tamanho_pagina=0), "julgamento_data")
+    payload = bounds_payload(build_payload(filtros(classe="Rcl"), tamanho_pagina=0), "julgamento_data")
     agg = payload["aggs"]["collection_bounds"]
     assert agg["filter"] == payload["post_filter"]
     assert agg["aggs"]["lower"] == {"min": {"field": "julgamento_data", "format": "yyyy-MM-dd"}}

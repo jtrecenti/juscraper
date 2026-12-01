@@ -14,6 +14,7 @@ import requests
 import juscraper as jus
 from juscraper.core.parse_utils import corpo_json
 from juscraper.courts.tjap.download import _HEADERS, BASE_URL, RESULTS_PER_PAGE, _build_payload
+from juscraper.courts.tjap.schemas import InputCJSGTJAP
 
 from ._util import dump, samples_dir_for
 
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str) -> None:
     offset = (pagina - 1) * RESULTS_PER_PAGE
-    payload = _build_payload(pesquisa, offset=offset)
+    payload = _build_payload(InputCJSGTJAP(pesquisa=pesquisa), offset=offset)
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     response = session.post(
         BASE_URL,
@@ -60,7 +61,8 @@ def capture_parametros_insuficientes() -> None:
     """
     resposta = jus.scraper("tjap").session.post(
         BASE_URL,
-        json=_build_payload(""),
+        # ``model_construct``: o schema recusa a busca sem critério antes da requisição.
+        json=_build_payload(InputCJSGTJAP.model_construct(pesquisa="")),
         headers=dict(_HEADERS),
         timeout=30,
     )

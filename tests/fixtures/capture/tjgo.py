@@ -36,6 +36,7 @@ import requests
 from juscraper.courts.tjgo.client import TJGOScraper
 from juscraper.courts.tjgo.download import _PAGINA_DA_BUSCA, SEARCH_URL, build_cjsg_payload
 from juscraper.courts.tjgo.parse import n_resultados
+from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from juscraper.utils.pagination import exigir_pagina
 
 from ._util import dump, samples_dir_for
@@ -57,7 +58,7 @@ BUSCAS = (
 
 
 def _post(session: requests.Session, pesquisa: str, page: int) -> bytes:
-    body = build_cjsg_payload(pesquisa=pesquisa, page=page)
+    body = build_cjsg_payload(InputCJSGTJGO(pesquisa=pesquisa), page)
     response = session.post(SEARCH_URL, data=body, timeout=90)
     response.raise_for_status()
     return response.content
