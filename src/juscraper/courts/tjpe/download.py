@@ -69,7 +69,7 @@ _ROTULO_RE = re.compile(r"Documentos\s+encontrados:\s*(\d+)", re.IGNORECASE)
 _LINK_DE_DOCUMENTOS_RE = re.compile(r"(\d+)\s+documentos?\s+encontrados?", re.IGNORECASE)
 _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (_ROTULO_RE, _LINK_DE_DOCUMENTOS_RE)
 # O portal põe o aviso numa célula da tabela de escolha do tipo, no lugar do
-# link "N documentos encontrados" (samples ``no_results*.html``). A outra
+# link do tipo (samples ``no_results*.html``). A outra
 # célula da linha só traz o rótulo do tipo.
 _AVISO_VAZIO = AvisoVazio((f"{_TABELA_DA_ESCOLHA} td",), ("nenhum documento encontrado",))
 
@@ -112,7 +112,7 @@ def extract_total_docs(html: str) -> int | None:
 
 
 def _tem_link_de_documentos(soup: Tag) -> bool:
-    """Diz se a tabela da escolha traz algum link ``N documentos encontrados`` (ou ``1 documento encontrado``)."""
+    """Diz se a tabela da escolha traz algum link do tipo (:data:`_LINK_DE_DOCUMENTOS_RE`)."""
     links = soup.select(f"{_TABELA_DA_ESCOLHA} a")
     return any(_LINK_DE_DOCUMENTOS_RE.search(link.get_text()) for link in links)
 
@@ -121,7 +121,8 @@ def is_escolha_page(html: str) -> bool:
     """Diz se a resposta é a escolha do tipo com algum tipo com documentos.
 
     É a tabela ``div.escolha-resultado-table`` com ao menos um link ``N
-    documentos encontrados``. A página sem a classe da tabela não é parseada.
+    documentos encontrados`` ou ``1 documento encontrado``. A página sem a
+    classe da tabela não é parseada.
     """
     return _CLASSE_DA_ESCOLHA in html and _tem_link_de_documentos(BeautifulSoup(html, "html.parser"))
 
@@ -130,7 +131,7 @@ def is_sem_resultados_page(html: str) -> bool:
     """Diz se o portal respondeu que nenhum tipo de decisão tem documento.
 
     É a página de escolha em que algum tipo pedido traz ``Nenhum documento
-    encontrado`` e nenhum traz o link ``N documentos encontrados``. O aviso
+    encontrado`` e nenhum traz o link com o número de documentos. O aviso
     só conta na tabela de escolha: na página de resultados, uma ementa pode
     citar a frase. A página sem a classe da tabela não é parseada.
     """

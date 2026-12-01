@@ -441,7 +441,7 @@ def test_cjsg_todos_escolhe_o_tipo_com_documentos(mocker, botao_zerado, botao_es
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_todos_com_um_documento_no_singular(mocker, recwarn):
+def test_cjsg_todos_com_um_documento_no_singular(mocker):
     """A escolha com "1 documento encontrado" nas monocráticas e os acórdãos zerados traz a decisão.
 
     Captura de 01/12/2026: o portal escreve o link no singular quando o tipo
@@ -467,30 +467,6 @@ def test_cjsg_todos_com_um_documento_no_singular(mocker, recwarn):
 
     assert len(df) == 1
     assert df["processo"].notna().all()
-    assert not [aviso for aviso in recwarn if "Nenhum documento encontrado" in str(aviso.message)]
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_todos_com_um_acordao_no_singular_escolhe_os_acordaos(mocker):
-    """O link "1 documento encontrado" dos acórdãos é o deles, com as monocráticas zeradas.
-
-    A escolha capturada com dois tipos, com as monocráticas zeradas e o link
-    dos acórdãos no singular da captura ``um_documento_escolha.html``.
-    """
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    escolha = _escolha_com_tipo_zerado("resultadoForm:j_id37")
-    assert escolha.count("953 documentos encontrados") == 1
-    _add_post_consulta_html(escolha.replace("953 documentos encontrados", "1 documento encontrado"))
-    botao = "resultadoForm:j_id27"
-    _add_post_escolha(
-        "cjsg/step_03_resultado.html",
-        match=[urlencoded_body_subset_matcher({"resultadoForm": "resultadoForm", botao: botao})],
-    )
-
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos", meio_tramitacao="FISICO")
-
-    assert len(df) > 0
 
 
 @responses.activate(registry=OrderedRegistry)

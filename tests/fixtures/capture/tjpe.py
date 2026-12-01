@@ -191,6 +191,12 @@ def _conferir_eletronico(html: str, onde: str) -> pd.DataFrame:
 DATA_JULGAMENTO = ("dano", date(2025, 1, 15))
 
 
+def _filtros_do_dia(dia: date) -> dict[str, str]:
+    """Filtros da busca eletrônica com data de julgamento só no ``dia``."""
+    texto_dia = dia.strftime("%d/%m/%Y")
+    return {"data_julgamento_inicio": texto_dia, "data_julgamento_fim": texto_dia, "meio_tramitacao": "ELETRONICO"}
+
+
 def capture_data_julgamento() -> None:
     """Grava ``data_julgamento_resultado.html``: a busca com termo e data de julgamento.
 
@@ -206,9 +212,7 @@ def capture_data_julgamento() -> None:
         RuntimeError: A resposta não passa na conferência; nada é gravado.
     """
     pesquisa, dia = DATA_JULGAMENTO
-    texto_dia = dia.strftime("%d/%m/%Y")
-    filtros = {"data_julgamento_inicio": texto_dia, "data_julgamento_fim": texto_dia, "meio_tramitacao": "ELETRONICO"}
-    html, _ = _busca(jus.scraper("tjpe").session, pesquisa, **filtros)()
+    html, _ = _busca(jus.scraper("tjpe").session, pesquisa, **_filtros_do_dia(dia))()
     total = extract_total_docs(html) if is_results_page(html) else None
     if not total:
         raise RuntimeError("[tjpe] a busca com data não trouxe a página de resultados; nada foi gravado")
@@ -266,15 +270,8 @@ def capture_um_documento() -> None:
         RuntimeError: Uma página não passa na conferência; nada é gravado.
     """
     pesquisa, dia = UM_DOCUMENTO
-    texto_dia = dia.strftime("%d/%m/%Y")
-    filtros = {
-        "data_julgamento_inicio": texto_dia,
-        "data_julgamento_fim": texto_dia,
-        "meio_tramitacao": "ELETRONICO",
-        "tipo_decisao": "todos",
-    }
     session = jus.scraper("tjpe").session
-    escolha, viewstate = _busca(session, pesquisa, **filtros)()
+    escolha, viewstate = _busca(session, pesquisa, tipo_decisao="todos", **_filtros_do_dia(dia))()
     if escolha.count("1 documento encontrado</a>") != 1 or escolha.count("Nenhum documento encontrado") != 1:
         raise RuntimeError("[tjpe] a escolha não traz um tipo zerado e o outro com 1 documento; nada foi gravado")
     resultado, _ = step3_choose_tipo(request_fn_da_sessao(session), viewstate, escolha, "Decisões Monocráticas")
