@@ -53,8 +53,8 @@ class TJMTJSONInvalidoError(TJMTResponseError, InvalidJSONResponseError):
     ``InvalidJSONResponseError`` dos demais portais JSON: o ``except`` de
     qualquer um dos dois, ou de ``ValueError``, o captura, e ``motivo_falha``
     o classifica como ``json_invalido``. Construção, atributos (``url``,
-    ``status_code``, ``attempts``, ``content_type``, ``snippet``), mensagem e
-    pickle vêm de ``InvalidJSONResponseError``.
+    ``status_code``, ``attempts``, ``content_type``, ``snippet``,
+    ``forma_errada``), mensagem e pickle vêm de ``InvalidJSONResponseError``.
     """
 
 
@@ -464,7 +464,7 @@ def cjsg_download(
             data = exigir_json(resp, dict)
         except InvalidJSONResponseError as exc:
             raise TJMTJSONInvalidoError(
-                exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet
+                exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet, forma_errada=exc.forma_errada
             ) from exc
         return _validate_response(data, resp, resposta)
 

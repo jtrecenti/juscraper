@@ -62,7 +62,7 @@ class Collection:
 
     def __init__(
         self,
-        buscar: Callable[[dict], dict],
+        buscar: Callable[[dict, int | None], dict],
         intervalo: float,
         entrada: InputListarDecisoesSTF,
         limites: LimitesDatas,
@@ -123,12 +123,12 @@ class Collection:
             ]
         return payload
 
-    def request(self, payload: dict) -> dict:
-        """Espaça buscas e exige contagem exata em cada resposta."""
+    def request(self, payload: dict, page: int | None = None) -> dict:
+        """Espaça buscas e exige contagem exata em cada resposta; ``page`` vai para o erro."""
         if self.requested:
             time.sleep(self.intervalo)
         self.requested = True
-        resposta = self.buscar(payload)
+        resposta = self.buscar(payload, page)
         exact_total(resposta)
         return resposta
 
@@ -224,7 +224,8 @@ class Collection:
         seen: set[tuple[str, str]] = set()
         for page in pages:
             payload = self.payload(window, page, self.inp.tamanho_pagina)
-            response = self.request(payload)
+            # Na coleta integral, a página é da janela de datas, não a que o usuário vê.
+            response = self.request(payload, page if self.pages is not None else None)
             if exact_total(response) != total:
                 raise ValueError("Contagem STF mudou durante a janela.")
             rows = parse_decisoes([response])
