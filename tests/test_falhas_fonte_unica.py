@@ -146,10 +146,10 @@ def test_motivo_de_classe_so_em_erro_com_motivo():
 
 
 def test_erro_com_motivo_sem_subclasse_define_o_motivo():
-    """A ``ErroComMotivo`` sem subclasse é levantada e precisa de ``motivo``; só a base de família o deixa anotado."""
+    """A ``ErroComMotivo`` sem subclasse é levantada e define o próprio ``motivo``; a base de família usa o da base."""
     sem_motivo = [
         f"{c.__module__}.{c.__qualname__}" for c in _excecoes_do_pacote()
         if issubclass(c, ErroComMotivo) and not c.__subclasses__()
-        and not isinstance(getattr(c, "motivo", None), str)
+        and not any("motivo" in vars(k) for k in c.__mro__ if k is not ErroComMotivo)
     ]
     assert sem_motivo == []

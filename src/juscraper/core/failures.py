@@ -193,12 +193,14 @@ class ErroComMotivo(Exception):
     a que já tem (``OSError``, ``ValueError``, ``RuntimeError``), e
     ``isinstance`` com a base original continua valendo.
 
-    A base de uma família (``AcordaoIndisponivelError``,
-    ``DocumentoIndisponivelError``) só anota ``motivo`` e não é levantada; cada
-    exceção levantada define o seu, um valor de :data:`MOTIVOS_FALHA`.
+    Cada exceção levantada define o seu ``motivo``, um valor de
+    :data:`MOTIVOS_FALHA`. A base de uma família (``AcordaoIndisponivelError``,
+    ``DocumentoIndisponivelError``) deixa o ``motivo`` para cada subclasse e não
+    é levantada; se for, sai com o :data:`MOTIVO_RESPOSTA_INESPERADA` daqui, em
+    vez de derrubar o lote.
     """
 
-    motivo: ClassVar[str]
+    motivo: ClassVar[str] = MOTIVO_RESPOSTA_INESPERADA
 
 
 _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (

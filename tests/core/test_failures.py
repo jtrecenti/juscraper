@@ -141,6 +141,10 @@ class _ComMotivo(RuntimeError, failures.ErroComMotivo):
     motivo = "limite_de_requisicoes"
 
 
+class _BaseDeFamilia(failures.ErroComMotivo):
+    """Base de família que deixa o ``motivo`` para as subclasses."""
+
+
 class _MotivoSemBase(RuntimeError):
     """Declara ``motivo`` sem herdar ``ErroComMotivo``: o motivo é ignorado, e o gate do pacote o recusa."""
 
@@ -152,6 +156,7 @@ class _MotivoSemBase(RuntimeError):
     [
         (ErroDeGravacaoError(28, "No space left on device", "/pasta/1.pdf"), "erro_de_gravacao"),
         (_ComMotivo("aviso de consultas simultâneas"), "limite_de_requisicoes"),
+        (_BaseDeFamilia("levantada direto"), "resposta_inesperada"),
         (_MotivoSemBase("sem base"), "resposta_inesperada"),
         (CaptchaEsgotadoError("captcha"), "captcha_esgotado"),
         (OSError("leitura"), "resposta_inesperada"),

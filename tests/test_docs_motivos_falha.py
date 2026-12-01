@@ -87,13 +87,14 @@ def test_motivos_de_classe_das_excecoes_estao_documentados():
 
     Vale para toda exceção do pacote, e não só para as dos lotes: o erro de
     gravação, o inteiro teor do TSE e o aviso de consultas simultâneas do TJSP
-    também a herdam. A base de família, que só anota ``motivo``, fica de fora.
+    também a herdam.
     """
     list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
     motivos = {
-        f"{classe.__module__}.{classe.__qualname__}": motivo
+        f"{classe.__module__}.{classe.__qualname__}": classe.motivo
         for classe in subclasses(ErroComMotivo)
-        if isinstance(motivo := getattr(classe, "motivo", None), str)
+        # ``issubclass`` só estreita o tipo: ``subclasses`` devolve ``list[type]``.
+        if issubclass(classe, ErroComMotivo) and classe.__module__.startswith("juscraper.")
     }
     assert "juscraper.core.download.ErroDeGravacaoError" in motivos
     assert {nome: m for nome, m in motivos.items() if not documentado(m)} == {}
