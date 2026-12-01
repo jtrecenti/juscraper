@@ -57,7 +57,7 @@ spaces counts as missing.
 | TJSP and TJMS `cjpg` | one of `pesquisa`, `classe`, `assunto`, `vara`, `id_processo` or a judgment date |
 | TJAP `cjsg` | `pesquisa`, `numero_processo`, `numero_acordao`, `numero_ano`, `relator`, `secretaria`, `classe`, `origem` or a `votacao` other than `"0"` |
 | TJMG `cjsg` | `pesquisa` (dates are not enough) |
-| TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto`, `meio_tramitacao` or a judgment date |
+| TJPE `cjsg` | `pesquisa`, `relator`, `classe`, `assunto` or a judgment date (`meio_tramitacao` is not enough) |
 | TJPI `cjsg` | `pesquisa` (the filters are not enough) |
 | TJRJ `cjsg` | `pesquisa` |
 | TRF3 `cjsg` | `pesquisa` or a filter |
