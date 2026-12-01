@@ -278,7 +278,7 @@ A mutação não roda no CI: é rotina manual, por área, quando uma área ganha
 
 ## Política de lint e adoção gradual
 
-O Ruff aplica a régua estrita a `src/`, `tests/` e `scripts/`, exceto às amostras em `tests/*/samples/` e aos notebooks (`*.ipynb`), que são páginas da documentação. `pyproject.toml` define as regras, as opções e as dispensas permanentes de testes e de `scripts/` (CLIs de manutenção, em que o `print` é a saída e o `subprocess` chama git, uv e o próprio Python); `scripts/` não tem dispensa temporária, e o controle recusa caminho fora de `src/` e `tests/` no `ruff.toml`. `ruff.toml` estende essa configuração e concentra as dispensas temporárias por arquivo e código completo, como `ANN201`, sem padrões de diretório ou famílias inteiras. As configurações aninhadas dos agregadores foram incorporadas à política central. Refs [#367](https://github.com/jtrecenti/juscraper/issues/367).
+O Ruff aplica a régua estrita a `src/`, `tests/` e `scripts/`, exceto às amostras em `tests/*/samples/` e aos notebooks (`*.ipynb`), que são páginas da documentação. `pyproject.toml` define as regras, as opções e as dispensas permanentes de testes e de `scripts/` (CLIs de manutenção, em que o `print` é a saída e o `subprocess` chama git, uv e o próprio Python); `src/` e `scripts/` não têm dispensa temporária, e o controle recusa no `ruff.toml` qualquer caminho fora de `tests/`. `ruff.toml` estende essa configuração e concentra as dispensas temporárias dos testes, por arquivo e código completo, como `ARG001`, sem padrões de diretório ou famílias inteiras. As configurações aninhadas dos agregadores foram incorporadas à política central. Refs [#367](https://github.com/jtrecenti/juscraper/issues/367).
 
 A versão do Ruff é fixa no extra `[dev]`, no pre-commit e em `tool.ruff.required-version`. Uma atualização de versão precisa manter esses pontos alinhados e revalidar a lista de dispensas. O gate não mede complexidade cognitiva ou ciclomática; essa adoção continua na [#307](https://github.com/jtrecenti/juscraper/issues/307).
 
@@ -294,7 +294,7 @@ Os testes têm uma política permanente própria: aceitam `assert`, dispensam an
 
 ### Estado-alvo de `src/` e definição de pronto
 
-O estado-alvo de `src/` é nenhuma entrada em `ruff.toml`: o código do pacote cumpre a régua inteira, e o que fica de fora dela é exceção deliberada, escrita na própria linha. A área está pronta quando:
+O estado-alvo de `src/` é nenhuma entrada em `ruff.toml`: o código do pacote cumpre a régua inteira, e o que fica de fora dela é exceção deliberada, escrita na própria linha. Esse estado foi alcançado em 01/12/2026, e o `lint-policy` passou a recusar caminho de `src/` no `ruff.toml` (a base de uma branch anterior ainda pode tê-los, e retirá-los passa). A área se mantém pronta quando:
 
 - `ruff.toml` não tem nenhum caminho de `src/`, e o `lint-policy` recusa caminho de `src/` na lista, além da dispensa nova que já recusava;
 - cada exceção restante é um `# noqa: CÓDIGO - justificativa` na linha que viola a regra, como o `# noqa: PLR0913 - laço comum; ...` de `baixar_paginas_pedidas` em `utils/pagination/laco.py`;

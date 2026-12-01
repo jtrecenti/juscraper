@@ -9,9 +9,15 @@ import sys
 import tomllib
 from pathlib import Path, PurePosixPath
 
+# Só os testes têm dispensa temporária: ``src/`` cumpre a régua inteira, e a
+# exceção deliberada vai num noqa com código completo e justificativa, na própria linha.
+PREFIXOS_COM_DISPENSA = ("tests/",)
+# A base de uma branch anterior ao fim das dispensas de ``src/`` ainda as tem.
+PREFIXOS_DA_BASE = ("src/", "tests/")
 
-def ler_excecoes(texto: str) -> set[tuple[str, str]]:
-    """Lê apenas caminhos literais e códigos completos da configuração central."""
+
+def ler_excecoes(texto: str, prefixos: tuple[str, ...] = PREFIXOS_COM_DISPENSA) -> set[tuple[str, str]]:
+    """Lê apenas caminhos literais, sob ``prefixos``, e códigos completos da configuração central."""
     configuracao = tomllib.loads(texto)
     if set(configuracao) != {"extend", "lint"} or configuracao["extend"] != "pyproject.toml":
         raise ValueError("ruff.toml deve estender pyproject.toml e conter apenas as dispensas temporárias.")
@@ -24,14 +30,21 @@ def ler_excecoes(texto: str) -> set[tuple[str, str]]:
     pares = set()
     for caminho, regras in tabela.items():
         partes = PurePosixPath(caminho).parts
+        if caminho.startswith("src/") and "src/" not in prefixos:
+            raise ValueError(
+                f"src/ não tem dispensa no ruff.toml: corrija o código ou, se for exceção deliberada, "
+                f"use # noqa: CÓDIGO - justificativa na linha (CONTRIBUTING.md > Estado-alvo de src/): {caminho}",
+            )
         if (
-            not caminho.startswith(("src/", "tests/"))
+            not caminho.startswith(prefixos)
             or PurePosixPath(caminho).as_posix() != caminho
             or ".." in partes
             or any(caractere in caminho for caractere in "*?[]{}!\\")
             or not caminho.endswith(".py")
         ):
-            raise ValueError(f"Dispensa exige caminho literal de um arquivo Python em src/ ou tests/: {caminho}")
+            raise ValueError(
+                f"Dispensa exige caminho literal de um arquivo Python em {' ou '.join(prefixos)}: {caminho}",
+            )
         if not isinstance(regras, list) or not regras:
             raise ValueError(f"Lista de dispensas vazia ou inválida: {caminho}")
         for regra in regras:
@@ -81,7 +94,7 @@ def excecoes_da_base(raiz: Path, revisao: str) -> set[tuple[str, str]]:
             f"A base {revisao[:12]} não tem ruff.toml: é anterior à adoção da régua (#396). "
             "Atualize a referência com git fetch e integre a main à branch (merge ou rebase).",
         )
-    return ler_excecoes(executar_git(raiz, "show", f"{revisao}:ruff.toml").decode())
+    return ler_excecoes(executar_git(raiz, "show", f"{revisao}:ruff.toml").decode(), PREFIXOS_DA_BASE)
 
 
 def conferir(raiz: Path, referencia: str) -> list[str]:
