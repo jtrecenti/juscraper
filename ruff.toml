@@ -3,9 +3,6 @@
 extend = "pyproject.toml"
 
 [lint.extend-per-file-ignores]
-"src/juscraper/aggregators/comunica_cnj/download.py" = ["PLR0913"]
-"src/juscraper/aggregators/datajud/download.py" = ["PLR0913"]
-"src/juscraper/aggregators/falcao/download.py" = ["PLR0913"]
 "src/juscraper/courts/stf/download.py" = ["PLR0913"]
 "src/juscraper/courts/tjap/download.py" = ["PLR0913"]
 "src/juscraper/courts/tjba/download.py" = ["PLR0913"]
@@ -34,10 +31,10 @@ extend = "pyproject.toml"
 "tests/core/test_waf.py" = ["SLF001"]
 "tests/datajud/test_call_datajud_api_fallback.py" = ["D205", "D209"]
 "tests/datajud/test_client_warnings.py" = ["PT001"]
-"tests/datajud/test_contar_processos.py" = ["ARG001", "ARG002", "D205", "D209", "D415", "PLR0913"]
+"tests/datajud/test_contar_processos.py" = ["ARG001", "ARG002", "D205", "D209", "D415"]
 "tests/datajud/test_listar_processos_contract.py" = ["D205", "D209"]
 "tests/datajud/test_listar_processos_filters_contract.py" = ["D205", "D209", "PLC0415", "PT006", "PT030"]
-"tests/datajud/test_listar_processos_payload.py" = ["ARG001", "D205", "D209", "PLR0913", "PT018"]
+"tests/datajud/test_listar_processos_payload.py" = ["ARG001", "D205", "D209", "PT018"]
 "tests/datajud/test_politica_e_falha_parcial.py" = ["PT006"]
 "tests/falcao/test_falcao_contract.py" = ["PT006"]
 "tests/falcao/test_falcao_granular.py" = ["PT006", "PT018", "SLF001"]
