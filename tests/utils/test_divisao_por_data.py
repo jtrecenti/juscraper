@@ -498,11 +498,11 @@ def test_leitores_json_leem_contagem_itens_e_chave_nos_caminhos_da_resposta():
 def test_baixar_com_teto_com_paginas_vai_pelo_laco_comum_sem_dividir():
     portal = _Portal(_um_por_dia(30), teto=10)
 
-    paginas = baixar_com_teto(_busca(portal), selecao_de_paginas([3, 1]), "2024-01-05", None, auto_chunk=True)
+    paginas = baixar_com_teto(_busca(portal), selecao_de_paginas([3, 1]), "2024-01-05", "2024-01-20", auto_chunk=True)
 
     # O laço comum: a menor primeiro, o retorno na ordem pedida, as datas de quem chamou em todos os pedidos.
-    assert _ids(paginas) == [25, 24, 29, 28]
-    assert portal.pedidos == [(date(2024, 1, 5), None, 1), (date(2024, 1, 5), None, 3)]
+    assert _ids(paginas) == [15, 14, 19, 18]
+    assert portal.pedidos == [(date(2024, 1, 5), date(2024, 1, 20), 1), (date(2024, 1, 5), date(2024, 1, 20), 3)]
 
 
 def test_baixar_com_teto_sem_auto_chunk_para_no_teto_com_aviso():
@@ -521,6 +521,14 @@ def test_baixar_com_teto_divide_com_auto_chunk():
     paginas = baixar_com_teto(_busca(portal), None, None, None, auto_chunk=True)
 
     assert sorted(_ids(paginas)) == list(range(30))
+
+
+def test_baixar_com_teto_divide_dentro_dos_limites_de_quem_chamou():
+    portal = _Portal(_um_por_dia(30), teto=10)
+
+    paginas = baixar_com_teto(_busca(portal), None, "2024-01-05", "2024-01-20", auto_chunk=True)
+
+    assert sorted(_ids(paginas)) == list(range(4, 20))
 
 
 def test_baixar_com_teto_recusa_a_contagem_que_para_no_teto():
@@ -548,3 +556,13 @@ def test_partir_ao_meio_da_metades_contiguas_sem_dia_em_comum(inicio, fim, fim_d
 def test_partir_ao_meio_recusa_dia_unico_ou_janela_invertida(fim):
     with pytest.raises(ValueError, match="não pode ser partida ao meio"):
         partir_ao_meio(date(2024, 1, 1), fim)
+
+
+def test_contagem_da_busca_confere_os_itens_da_pagina():
+    """A contagem menor que os itens da própria página não é a desta busca."""
+    busca = _busca(_Portal([], teto=6))
+
+    assert busca.contagem({"total": 3, "itens": [{"id": 1}, {"id": 2}]}).n_pags == 2
+    with pytest.raises(PaginaInesperadaError, match="TJXX: a página lida traz 2 resultado") as erro:
+        busca.contagem({"total": 1, "itens": [{"id": 1}, {"id": 2}]})
+    assert erro.value.tribunal == "TJXX"
