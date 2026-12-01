@@ -156,8 +156,9 @@ class AutoChunkMixin(BaseModel):
     runtime o mixin nao bloqueia nada — ele serve como **documentacao
     executavel** (cobertura via
     ``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``) e como rede de
-    seguranca caso algum chamador interno bypassem o pop. Nos demais o flag
-    passa pelo schema e e lido dele.
+    seguranca caso algum chamador interno bypassem o pop. No TJBA, TJMG,
+    TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcao o flag passa pelo schema e e
+    lido dele.
     """
 
     auto_chunk: bool = True

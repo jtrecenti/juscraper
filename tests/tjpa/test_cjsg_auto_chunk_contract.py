@@ -150,6 +150,17 @@ def test_pagina_alem_do_teto_levanta_antes_de_requisitar():
 
 
 @responses.activate
+def test_ultima_pagina_do_teto_e_pedida(mocker):
+    mocker.patch("time.sleep")
+    responses.add(responses.POST, download.BASE_URL, body=load_sample("tjpa", "cjsg/teto_sem_termo.json"))
+
+    brutos = jus.scraper("tjpa").cjsg_download("", paginas=[400])
+
+    assert len(brutos) == 1
+    assert [json.loads(chamada.request.body or "")["page"] for chamada in responses.calls] == [399]
+
+
+@responses.activate
 def test_sample_real_no_teto_com_pagina_ao_alcance_nao_avisa(recwarn, mocker):
     mocker.patch("time.sleep")
     responses.add(responses.POST, download.BASE_URL, body=load_sample("tjpa", "cjsg/teto_sem_termo.json"))

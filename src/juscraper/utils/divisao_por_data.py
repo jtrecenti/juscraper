@@ -317,7 +317,7 @@ def baixar_dividindo_por_data(
 
     if coleta.soma_das_janelas < coleta.total_da_busca:
         avisar(
-            f"{busca.tribunal}: a busca informou {coleta.total_da_busca} resultados, e as janelas de "
+            f"{busca.tribunal}: a busca informou {busca.descrever(coleta.total_da_busca)} resultados, e as janelas de "
             f"{busca.rotulo} somaram {coleta.soma_das_janelas}. A diferença não foi baixada: é registro sem essa "
             "data, com data fora do intervalo dividido, ou que saiu do índice do portal durante a coleta."
         )
