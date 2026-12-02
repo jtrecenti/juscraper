@@ -281,7 +281,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjmg", "cposg"): Leitura(
         _resultado_tjmg,
-        ignorar={"partes_*.html": "página de partes, lida junto com o resultado (coluna partes)"},
+        ignorar={
+            "partes_*.html": "página de partes, lida junto com o resultado (coluna partes)",
+            "captcha.png": "imagem do captcha, resolvida no download",
+            "dwr_validate.txt": "resposta DWR 3 da validação do captcha, lida no download",
+        },
     ),
     ("tjmt", "cjsg"): Leitura(parser=tabela_tjmt),
     ("tjpa", "cjsg"): _PAGINAS,

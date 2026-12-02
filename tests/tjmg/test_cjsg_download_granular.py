@@ -1,13 +1,13 @@
 """Testes granulares para ``juscraper.courts.tjmg.download``.
 
 Cobrem os helpers privados do modulo (``_build_params``,
-``_extract_total``, ``_fetch_page``, ``_solve_captcha``) isoladamente.
+``_extract_total``, ``_fetch_page``, ``resolver_captcha``, ``_jsessionid``) isoladamente.
 A intencao e detectar drift de assinatura/comportamento mesmo sem
 promove-los a publicos: testes podem importar privados com ``_`` e o
 projeto ja segue esse padrao (ver ``tests/jusbr/test_download_granular.py``
 e ``tests/trf1/test_cpopg_contract.py``).
 
-O caminho feliz de ``_solve_captcha`` (PNG -> decrypt -> DWR) ja e
+O caminho feliz de ``resolver_captcha`` (PNG -> decrypt -> DWR) ja e
 exercido em ``test_cjsg_contract.py``; aqui cobrimos so o caso de borda
 do lazy import (``txtcaptcha`` ausente -> ``RuntimeError`` descritivo),
 conforme pedido explicito da issue #159.
@@ -28,13 +28,15 @@ import responses
 
 from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import MOTIVO_CAPTCHA_ESGOTADO, motivo_falha_ou_inesperada
+from juscraper.courts.tjmg.captcha import resolver_captcha
 from juscraper.courts.tjmg.download import (
+    CAPTCHA_CJSG,
     SEARCH_URL,
     _build_params,
     _extract_total,
     _fetch_page,
     _fetch_page_revalidating,
-    _solve_captcha,
+    _jsessionid,
 )
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
@@ -245,7 +247,7 @@ class TestFetchPage:
 
 
 # ---------------------------------------------------------------------------
-# _solve_captcha
+# resolver_captcha e _jsessionid
 # ---------------------------------------------------------------------------
 
 
@@ -263,11 +265,19 @@ class TestSolveCaptcha:
         # levantar ``ImportError`` em Python 3 (sentinela documentada).
         mocker.patch.dict(sys.modules, {"txtcaptcha": None})
         request_fn = MagicMock()
-        session = MagicMock(spec=requests.Session)
         with pytest.raises(RuntimeError, match="TJMG requires txtcaptcha"):
-            _solve_captcha(request_fn, session)
+            resolver_captcha(request_fn, CAPTCHA_CJSG)
         # O import e a primeira coisa: nenhum request foi disparado.
         request_fn.assert_not_called()
+
+
+def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
+    """Depois de um ``cposg``, a sessao guarda dois ``JSESSIONID``; o da jurisprudencia e o do ``www5``."""
+    session = requests.Session()
+    session.cookies.set("JSESSIONID", "WWW4", domain="www4.tjmg.jus.br", path="/juridico/sf")
+    session.cookies.set("JSESSIONID", "WWW5", domain="www5.tjmg.jus.br", path="/jurisprudencia")
+
+    assert _jsessionid(session) == "WWW5"
 
 
 class TestSolveCaptchaTempFile:
@@ -302,10 +312,7 @@ class TestSolveCaptchaTempFile:
         dwr_resp = MagicMock()
         dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
         request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
-        session = MagicMock()
-        session.cookies.get.return_value = "JSID123"
-
-        assert _solve_captcha(request_fn, session) is True
+        assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
 
         # O codigo de producao passa o mask/length esperados ao decrypt.
         assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
@@ -332,7 +339,7 @@ class TestSolveCaptchaTempFile:
 
 def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
     """Captcha que falha na revalidacao apos HTTP 401 levanta CaptchaEsgotadoError e preserva o 401."""
-    mocker.patch("juscraper.courts.tjmg.download._solve_captcha", return_value=False)
+    mocker.patch("juscraper.courts.tjmg.captcha.resolver_captcha", return_value=False)
     resposta_401 = requests.Response()
     resposta_401.status_code = 401
 
@@ -342,7 +349,7 @@ def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
         return MagicMock(text=load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1"))
 
     with pytest.raises(CaptchaEsgotadoError, match="after 3 attempts") as erro:
-        _fetch_page_revalidating(request_fn, MagicMock(spec=requests.Session), {"numeroRegistro": "11"})
+        _fetch_page_revalidating(request_fn, requests.Session(), {"numeroRegistro": "11"})
 
     assert isinstance(erro.value.__context__, requests.HTTPError)
     assert motivo_falha_ou_inesperada(erro.value) == MOTIVO_CAPTCHA_ESGOTADO
