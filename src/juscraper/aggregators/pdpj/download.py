@@ -25,7 +25,7 @@ import pandas as pd
 import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
+from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_status, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
 from ...core.parse_utils import corpo_json, exigir_json
 
@@ -49,11 +49,6 @@ STATUS_SEM_REGISTRO = 404
 
 _MENSAGEM_SEM_REGISTRO = "encontrados registros"
 """Trecho da ``message`` do 404 da ``pesquisa``, "Não foram encontrados registros"."""
-
-
-def e_status(exc: BaseException, status: int) -> bool:
-    """Diz se ``exc`` é o ``HTTPError`` de ``status``."""
-    return isinstance(exc, requests.HTTPError) and exc.response is not None and exc.response.status_code == status
 
 
 def _e_sem_registro(exc: requests.HTTPError) -> bool:

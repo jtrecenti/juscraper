@@ -136,3 +136,52 @@ def test_erro_com_motivo_sem_subclasse_define_o_motivo():
         if not c.__subclasses__() and not any("motivo" in vars(k) for k in c.__mro__ if k is not ErroComMotivo)
     ]
     assert sem_motivo == []
+
+
+def _getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
+    """O objeto de ``getattr(<objeto>, "<atributo>", ...)``; ``None`` quando ``no`` não é essa chamada."""
+    if not isinstance(no, ast.Call) or nome_chamado(no) != "getattr" or len(no.args) < 2:
+        return None
+    nome = no.args[1]
+    return no.args[0] if isinstance(nome, ast.Constant) and nome.value == atributo else None
+
+
+def _le_status_da_resposta(no: ast.AST) -> bool:
+    """``<x>.response.status_code`` ou ``getattr(getattr(<x>, "response", ...), "status_code", ...)``."""
+    if isinstance(no, ast.Attribute):
+        return no.attr == "status_code" and isinstance(no.value, ast.Attribute) and no.value.attr == "response"
+    resposta = _getattr_de(no, "status_code")
+    return resposta is not None and _getattr_de(resposta, "response") is not None
+
+
+def _status_comparado_a_mao(arvore: ast.Module) -> list[int]:
+    """Linhas que comparam com ``==`` ou ``!=`` o status lido da resposta de uma exceção."""
+    return [
+        no.lineno for no in ast.walk(arvore)
+        if isinstance(no, ast.Compare) and all(isinstance(op, ast.Eq | ast.NotEq) for op in no.ops)
+        and any(_le_status_da_resposta(lado) for lado in (no.left, *no.comparators))
+    ]
+
+
+def test_status_do_http_error_so_por_e_status():
+    """Fora de ``core/failures.py``, o status de um ``HTTPError`` capturado se lê por ``e_status``.
+
+    O PDPJ, o JusBR, o TJMG e o ``e_token_invalido`` tinham cada um o seu
+    ``exc.response is not None and exc.response.status_code == N``.
+    """
+    fora = [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
+        for linha in _status_comparado_a_mao(arvore)
+    ]
+    assert fora == []
+
+
+def test_gate_do_status_ve_cada_forma():
+    """O gate acha o atributo e o ``getattr`` duplo, mas não o ``in`` nem o status de uma resposta direta."""
+    codigo = '''
+exc.response is not None and exc.response.status_code == 404
+getattr(getattr(exc, "response", None), "status_code", None) != 401
+exc.response.status_code in RETRYABLE_STATUSES
+resp.status_code == 403
+'''
+    assert sorted(_status_comparado_a_mao(ast.parse(codigo))) == [2, 3]

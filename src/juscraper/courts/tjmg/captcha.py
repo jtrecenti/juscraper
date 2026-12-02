@@ -18,16 +18,16 @@ from __future__ import annotations
 
 import logging
 import re
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TypeVar
 
 import requests
 
+from juscraper.core.captcha import decifrar_captcha, exigir_txtcaptcha
 from juscraper.core.exceptions import CaptchaEsgotadoError
+from juscraper.core.failures import e_status
 from juscraper.core.http import RequestFn
 
 logger = logging.getLogger("juscraper.tjmg")
@@ -86,24 +86,16 @@ def resolver_captcha(
     Raises:
         RuntimeError: O pacote opcional ``txtcaptcha`` não está instalado.
     """
-    try:
-        import txtcaptcha  # noqa: PLC0415 - extra opcional
-    except ImportError as exc:  # pragma: no cover - dependency check
-        raise RuntimeError(
+    exigir_txtcaptcha(
+        RuntimeError(
             "TJMG requires txtcaptcha to decode its image captcha. "
             "Install it with `pip install juscraper[tjmg]`."
-        ) from exc
+        )
+    )
 
     for attempt in range(1, max_attempts + 1):
         img = request_fn("GET", f"{portal.imagem_url}?{time.time()}", perfil=portal.perfil).content
-        with tempfile.NamedTemporaryFile(mode="wb", prefix="tjmg_captcha_", suffix=".png", delete=False) as f:
-            f.write(img)
-            tmp = Path(f.name)
-        try:
-            codes = txtcaptcha.decrypt([str(tmp)], mask="[0-9]", length=5)
-        finally:
-            tmp.unlink(missing_ok=True)
-        code = codes[0] if isinstance(codes, list) else codes
+        code = decifrar_captcha(img, prefixo="tjmg_captcha_", mask="[0-9]", length=5)
         resp = request_fn(
             "POST",
             portal.validar_url,
@@ -149,8 +141,7 @@ def repetir_revalidando(
         try:
             return baixar()
         except requests.HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else None
-            if status != STATUS_SESSAO_EXPIRADA or tentativa == max_revalidacoes:
+            if not e_status(exc, STATUS_SESSAO_EXPIRADA) or tentativa == max_revalidacoes:
                 raise
             logger.info("TJMG: sessao do captcha expirou (HTTP 401); revalidando.")
             revalidar()
