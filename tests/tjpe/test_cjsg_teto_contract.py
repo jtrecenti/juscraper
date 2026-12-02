@@ -48,7 +48,7 @@ ACORDAOS = ("acordaos", BOTAO_ACORDAOS, "cjsg/janela_resultado.html", 4)
 MONOCRATICAS = ("monocraticas", BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html", 1)
 
 
-def _add_busca(inicio: str, fim: str, escolha: str, meio: str = "FISICO") -> None:
+def _add_busca_com_datas(inicio: str, fim: str, escolha: str, meio: str = "FISICO") -> None:
     """GET da consulta e POST da busca com os dois tipos, as datas e o ``meio``, respondido com ``escolha``."""
     _add_get_consulta()
     corpo = {
@@ -93,10 +93,10 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
     responde "Nenhum documento encontrado" e não pede a escolha do tipo.
     """
     mocker.patch("time.sleep")
-    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
-    _add_busca("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
     _add_lista(botao, lista)
-    _add_busca("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
+    _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
 
     # Além do aviso da divisão, o de que as janelas somam menos que o teto: a escolha no teto é de outra busca.
     with (
@@ -116,7 +116,7 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
 def test_busca_abaixo_do_teto_nao_divide(mocker):
     """A escolha abaixo do teto baixa a lista pedida sem nova busca e sem aviso."""
     mocker.patch("time.sleep")
-    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
     _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
 
     with warnings.catch_warnings():
@@ -131,7 +131,7 @@ def test_busca_abaixo_do_teto_nao_divide(mocker):
 def test_busca_abaixo_do_teto_sem_paginas_guarda_o_que_baixou(mocker):
     """Abaixo do teto, a busca vai ao laço comum: a página 2 que falha levanta ``ColetaParcialError`` com a 1."""
     mocker.patch("time.sleep")
-    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
     _add_lista(BOTAO_ACORDAOS, "cjsg/simples_resultado.html")
     responses.add(responses.POST, RESULTADO_URL, status=404)
 
@@ -150,11 +150,11 @@ def test_todos_no_teto_sem_acordao_nas_janelas_refaz_com_as_monocraticas(mocker)
     """
     mocker.patch("time.sleep")
     for botao in (None, BOTAO_MONOCRATICAS):
-        _add_busca("14/01/2025", "15/01/2025", "cjsg/escolha_teto.html", meio="ELETRONICO")
-        _add_busca("15/01/2025", "15/01/2025", "cjsg/um_documento_escolha.html", meio="ELETRONICO")
+        _add_busca_com_datas("14/01/2025", "15/01/2025", "cjsg/escolha_teto.html", meio="ELETRONICO")
+        _add_busca_com_datas("15/01/2025", "15/01/2025", "cjsg/um_documento_escolha.html", meio="ELETRONICO")
         if botao:
             _add_lista(botao, "cjsg/um_documento_resultado.html")
-        _add_busca("14/01/2025", "14/01/2025", "cjsg/no_results_todos.html", meio="ELETRONICO")
+        _add_busca_com_datas("14/01/2025", "14/01/2025", "cjsg/no_results_todos.html", meio="ELETRONICO")
 
     with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram 1"):
         df = jus.scraper("tjpe").cjsg(
@@ -173,8 +173,8 @@ def test_todos_no_teto_sem_acordao_nas_janelas_refaz_com_as_monocraticas(mocker)
 def test_falha_depois_da_divisao_levanta_coleta_parcial(mocker):
     """A busca do dia 12 que falha depois do dia 13 baixado vira ``ColetaParcialError`` com os acórdãos do 13."""
     mocker.patch("time.sleep")
-    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
-    _add_busca("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
     _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
     responses.add(responses.GET, CONSULTA_URL, status=404)
 
@@ -212,9 +212,9 @@ def test_lista_com_documento_fora_da_janela_interrompe(mocker):
 def test_documento_repetido_em_outra_janela_sai_uma_vez(mocker):
     """A mesma monocrática nas janelas dos dias 13 e 12 sai uma vez; a página repetida perde o documento."""
     mocker.patch("time.sleep")
-    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
     for dia in ("13/01/2010", "12/01/2010"):
-        _add_busca(dia, dia, "cjsg/escolha_janela.html")
+        _add_busca_com_datas(dia, dia, "cjsg/escolha_janela.html")
         _add_lista(BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html")
 
     # Além do aviso da divisão, o de que as janelas (5 + 5) somam menos que o teto.
@@ -236,7 +236,7 @@ def test_documento_repetido_em_outra_janela_sai_uma_vez(mocker):
 def test_auto_chunk_false_para_no_teto_com_aviso(mocker):
     """Com ``auto_chunk=False``, a busca no teto baixa a lista como veio e avisa que pode estar incompleta."""
     mocker.patch("time.sleep")
-    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
     _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
 
     with pytest.warns(UserWarning, match="parou no teto de 1000 resultados"):
@@ -250,7 +250,7 @@ def test_auto_chunk_false_para_no_teto_com_aviso(mocker):
 def test_auto_chunk_false_com_o_tipo_zerado_no_teto_avisa_do_teto(mocker):
     """As monocráticas zeradas na escolha no teto não são "Nenhum documento encontrado": o aviso é o do teto."""
     mocker.patch("time.sleep")
-    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
 
     with pytest.warns(UserWarning, match="teto de 1000 documentos") as avisos:
         df = _cjsg("monocraticas", auto_chunk=False)

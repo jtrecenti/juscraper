@@ -140,11 +140,16 @@ _COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
 }
 
 
-def linhas_da_pagina(html: str) -> list[dict]:
-    """As decisões de uma página de resultados (HTML ou XML da paginação)."""
+def arvore_da_pagina(html: str) -> BeautifulSoup:
+    """Uma página de resultados, HTML da lista ou XML da paginação, lida como HTML."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-        soup = BeautifulSoup(html, "html.parser")
+        return BeautifulSoup(html, "html.parser")
+
+
+def linhas_da_pagina(html: str) -> list[dict]:
+    """As decisões de uma página de resultados (HTML ou XML da paginação)."""
+    soup = arvore_da_pagina(html)
     if mensagem := recusa_da_busca(html, soup):
         raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg")
 

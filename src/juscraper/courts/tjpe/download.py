@@ -12,13 +12,12 @@ import functools
 import logging
 import re
 import time
-import warnings
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import date
 
 import pandas as pd
-from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
+from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
@@ -35,9 +34,9 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     recusar_alem_do_teto,
 )
-from juscraper.utils.params import ler_data_usuario, to_br_date
+from juscraper.utils.params import data_usuario_iso, ler_data_usuario, to_br_date
 
-from .parse import cjsg_parse, is_results_page, linhas_da_pagina, recusa_da_busca
+from .parse import arvore_da_pagina, cjsg_parse, is_results_page, linhas_da_pagina, recusa_da_busca
 from .schemas import InputCJSGTJPE, TipoDecisao
 
 logger = logging.getLogger(__name__)
@@ -247,19 +246,6 @@ def extract_escolha_button_id(html: str, tipo: str = "Acórdãos") -> str:
         f"{_ESCOLHA.tribunal} {_ESCOLHA.etapa}: a escolha não traz o link de documentos de {tipo!r}.",
         tribunal=_ESCOLHA.tribunal,
         etapa=_ESCOLHA.etapa,
-    )
-
-
-def tipo_zerado_na_escolha(html: str, tipo: str) -> bool:
-    """Diz se a linha do ``tipo`` na escolha traz ``Nenhum documento encontrado`` no lugar do link.
-
-    A linha fora do formato conhecido não conta como zerada.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    # Com a linha, o seletor do aviso casa as células dela (o ``div`` é ancestral).
-    return any(
-        _rotulo_da_linha(linha) == tipo and _AVISO_VAZIO.presente(linha)
-        for linha in soup.select(f"{_TABELA_DA_ESCOLHA} tr")
     )
 
 
@@ -474,7 +460,9 @@ def contagens_da_escolha(html: str) -> dict[str, int]:
     return contagens
 
 
-_ROTULO_DO_TIPO = {"acordaos": "Acórdãos", "monocraticas": "Decisões Monocráticas"}
+_ACORDAOS = "Acórdãos"
+_MONOCRATICAS = "Decisões Monocráticas"
+_ROTULO_DO_TIPO = {"acordaos": _ACORDAOS, "monocraticas": _MONOCRATICAS}
 
 
 @dataclass(frozen=True)
@@ -521,10 +509,6 @@ def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -
             url=CONSULTA_URL,
         )
     return _Escolha(html, vs, contagens_da_escolha(html))
-
-
-_ACORDAOS = _ROTULO_DO_TIPO["acordaos"]
-_MONOCRATICAS = _ROTULO_DO_TIPO["monocraticas"]
 
 
 def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha) -> str:
@@ -597,10 +581,6 @@ def cjsg_download(
     paginas = inp.paginas_normalizadas
     recusar_alem_do_teto(paginas, _PAGINAS_NO_TETO, tribunal="TJPE")
     escolha = _abrir_busca(request_fn, inp, sleep_time)
-    time.sleep(sleep_time)
-    if not escolha.soma:
-        ao_vazio(inp.pesquisa)
-        return []
     rotulo = _rotulo_pedido(inp.tipo_decisao, escolha)
     if not escolha.contagens.get(rotulo) and not escolha.no_teto:
         ao_vazio(inp.pesquisa)
@@ -619,6 +599,7 @@ def cjsg_download(
         return []
 
     # Step 3 - choose result type
+    time.sleep(sleep_time)
     results_html, vs = step3_choose_tipo(request_fn, escolha.viewstate, escolha.html, rotulo)
     contagem = contagem_pelos_resultados(
         extract_total_docs(results_html),
@@ -669,7 +650,7 @@ class _PaginaDaDivisao:
         """Página da lista, com os documentos lidos dela, um a um, pelas células de cada um."""
         if not is_results_page(html):
             return cls(html, contagem)
-        soup = _arvore(html)
+        soup = arvore_da_pagina(html)
         documentos: list[dict] = []
         indices: dict[int, str] = {}
         for indice in dict.fromkeys(_INDICE_NA_TABELA.findall(html)):
@@ -684,7 +665,7 @@ class _PaginaDaDivisao:
         if self.documentos is None or len(self.documentos) == len(self._indices):
             return self.html
         ficaram = {self._indices[id(documento)] for documento in self.documentos}
-        soup = _arvore(self.html)
+        soup = arvore_da_pagina(self.html)
         for indice in set(self._indices.values()) - ficaram:
             for celula in soup.find_all("td", id=_celulas_do_documento(indice)):
                 if celula.parent is not None:
@@ -698,13 +679,6 @@ _INDICE_NA_TABELA = re.compile(r':resultadoDataTable:(\d+):[^"]*"')
 
 def _celulas_do_documento(indice: str) -> re.Pattern[str]:
     return re.compile(rf":resultadoDataTable:{indice}:")
-
-
-def _arvore(html: str) -> BeautifulSoup:
-    """O HTML da lista, ou o XML da paginação, lido como HTML."""
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-        return BeautifulSoup(html, "html.parser")
 
 
 def _contagem_na_divisao(pagina: _PaginaDaDivisao) -> int | None:
@@ -757,21 +731,21 @@ def _baixar_dividindo(
         ColetaParcialError: Uma requisição falha depois da divisão, com o
             que foi baixado em ``resultado``.
     """
-    inicio = _iso(inp.data_julgamento_inicio)
-    fim = _iso(inp.data_julgamento_fim)
+    inicio = data_usuario_iso(inp.data_julgamento_inicio)
+    fim = data_usuario_iso(inp.data_julgamento_fim)
     guardadas = {(inicio, fim): escolha} if escolha else {}
 
     def lista(sessao: _Escolha) -> Callable[[int], _PaginaDaDivisao]:
-        paginar: list[Callable[[int], str]] = []
+        paginar: Callable[[int], str] | None = None
 
         def pedir(pagina: int) -> _PaginaDaDivisao:
-            if pagina > 1:
-                return _PaginaDaDivisao.da_lista(paginar[0](pagina))
+            nonlocal paginar
+            if paginar is not None:  # a página 1 já veio e abriu a paginação
+                return _PaginaDaDivisao.da_lista(paginar(pagina))
             if not sessao.contagens.get(rotulo):
                 return _PaginaDaDivisao("", 0, [])
             html, vs = step3_choose_tipo(request_fn, sessao.viewstate, sessao.html, rotulo)
-            ids_paginacao = extract_pagination_ids(html)
-            paginar.append(functools.partial(step4_paginate, request_fn, vs, ids_paginacao, inp.pesquisa))
+            paginar = functools.partial(step4_paginate, request_fn, vs, extract_pagination_ids(html), inp.pesquisa)
             return _PaginaDaDivisao.da_lista(html, extract_total_docs(html))
 
         return pedir
@@ -805,11 +779,6 @@ def _baixar_dividindo(
         listas_da_janela=lambda pagina: [pagina.lista] if pagina.lista else [],
     )
     return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim) if p.html]
-
-
-def _iso(data_br: str | None) -> str | None:
-    data = ler_data_usuario(data_br)
-    return data.isoformat() if data else None
 
 
 def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list[str]:
