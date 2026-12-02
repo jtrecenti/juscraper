@@ -15,6 +15,7 @@ import logging
 import requests
 
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 
 from ._util import dump, samples_dir_for
 
@@ -45,7 +46,7 @@ def _minify(raw: bytes) -> bytes:
 def _capture(
     session: requests.Session, dest, pesquisa: str, pagina: int, filename: str, **filtros,
 ) -> None:
-    payload = build_cjsg_payload(pesquisa, page=pagina, **filtros)
+    payload = build_cjsg_payload(InputCJSGTJRN(pesquisa=pesquisa, **filtros), page=pagina)
     response = session.post(BASE_URL, json=payload, timeout=30)
     response.raise_for_status()
     dump(dest / filename, _minify(response.content))
@@ -67,7 +68,7 @@ def main() -> None:
     # Um sample por valor do filtro ``decisoes``. So os acordaos tem ementa, e
     # ``pesquisa`` busca na ementa: monocraticas e sentencas vem sem termo,
     # recortadas por periodo de julgamento.
-    periodo = {"dt_inicio": "01-11-2026", "dt_fim": "20-11-2026"}
+    periodo = {"data_julgamento_inicio": "01-11-2026", "data_julgamento_fim": "20-11-2026"}
     _capture(session, dest, "dano moral", 1, "decisoes_acordao.json", decisoes="Acórdão")
     _capture(session, dest, "", 1, "decisoes_decisao.json", decisoes="Decisão", **periodo)
     _capture(session, dest, "", 1, "decisoes_sentenca.json", decisoes="Sentença", **periodo)

@@ -9,6 +9,7 @@ import pytest
 import requests
 
 from juscraper.core import failures
+from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
@@ -31,11 +32,13 @@ from juscraper.core.failures import (
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    e_status,
     e_token_invalido,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
+    status_http,
 )
 
 
@@ -136,10 +139,36 @@ def test_avisar_falhas_fecha_com_a_consequencia_pedida():
         avisar_falhas(["peça 1: http_404"], "Scraper.metodo", "download(s) de peça", "Veja a coluna x.")
 
 
-def test_motivo_falha_ou_inesperada():
-    assert motivo_falha_ou_inesperada(_http_error(404)) == "http_404"
-    assert motivo_falha_ou_inesperada(requests.TooManyRedirects()) == "resposta_inesperada"
-    assert motivo_falha_ou_inesperada(ValueError("layout")) == "resposta_inesperada"
+class _ComMotivo(RuntimeError, failures.ErroComMotivo):
+    motivo = "limite_de_requisicoes"
+
+
+class _BaseDeFamilia(failures.ErroComMotivo):
+    """Base de família que deixa o ``motivo`` para as subclasses."""
+
+
+@pytest.mark.parametrize(
+    ("exc", "esperado"),
+    [
+        (ErroDeGravacaoError(28, "No space left on device", "/pasta/1.pdf"), "erro_de_gravacao"),
+        (_ComMotivo("aviso de consultas simultâneas"), "limite_de_requisicoes"),
+        (_BaseDeFamilia("levantada direto"), "resposta_inesperada"),
+        (CaptchaEsgotadoError("captcha"), "captcha_esgotado"),
+        (OSError("leitura"), "resposta_inesperada"),
+        (_http_error(404), "http_404"),
+        (requests.TooManyRedirects(), "resposta_inesperada"),
+        (ValueError("layout"), "resposta_inesperada"),
+        (RetryExhaustedError(None, 3), "resposta_inesperada"),
+        (requests.HTTPError("sem resposta"), "resposta_inesperada"),
+    ],
+)
+def test_motivo_falha_ou_inesperada(exc, esperado):
+    """É a fonte única do motivo: o erro de gravação e o ``motivo`` da ``ErroComMotivo`` saem daqui, e não de cada lote.
+
+    O que :func:`motivo_falha` recusa (sem status ou sem resposta) sai
+    ``resposta_inesperada``, em vez de levantar ``TypeError`` no ``except`` do lote.
+    """
+    assert motivo_falha_ou_inesperada(exc) == esperado
 
 
 def test_pagina_inesperada_tem_motivo_resposta_inesperada():
@@ -178,6 +207,35 @@ def test_anotar_falhas_anteriores_so_com_falhas():
 def test_e_token_invalido(exc, esperado):
     assert e_token_invalido(exc) is esperado
     assert STATUS_TOKEN_INVALIDO == 401
+
+
+@pytest.mark.parametrize(
+    ("exc", "status", "esperado"),
+    [
+        (_http_error(404), 404, True),
+        (_http_error(404), 401, False),
+        (requests.HTTPError("sem resposta"), 404, False),
+        (RetryExhaustedError(404, 3), 404, False),
+        (requests.ConnectionError(), 404, False),
+    ],
+)
+def test_e_status(exc, status, esperado):
+    """Só o ``HTTPError`` com resposta e o status pedido; o ``RetryExhaustedError`` não é ``HTTPError``."""
+    assert e_status(exc, status) is esperado
+    assert e_status(exc, 500, status) is esperado
+
+
+@pytest.mark.parametrize(
+    ("exc", "esperado"),
+    [
+        (_http_error(503), 503),
+        (requests.HTTPError("sem resposta"), None),
+        (RetryExhaustedError(503, 3), None),
+        (requests.Timeout(), None),
+    ],
+)
+def test_status_http(exc, esperado):
+    assert status_http(exc) == esperado
 
 
 @pytest.mark.parametrize(

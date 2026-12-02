@@ -4,15 +4,19 @@ from __future__ import annotations
 import contextlib
 from pathlib import Path
 
+from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, ErroComMotivo
 
-class ErroDeGravacaoError(OSError):
+
+class ErroDeGravacaoError(OSError, ErroComMotivo):
     """O ``OSError`` de :func:`gravar_arquivo`, com os mesmos ``errno``, mensagem e arquivo.
 
     Separa a falha de disco dos outros ``OSError`` de um download (as exceções
     do ``requests`` também herdam dele), para os lotes que a convertem em
-    linha com :data:`juscraper.core.failures.MOTIVO_ERRO_DE_GRAVACAO`. O erro
-    original fica em ``__cause__``.
+    linha com :data:`~juscraper.core.failures.MOTIVO_ERRO_DE_GRAVACAO`, o
+    ``motivo`` da classe. O erro original fica em ``__cause__``.
     """
+
+    motivo = MOTIVO_ERRO_DE_GRAVACAO
 
 
 def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:

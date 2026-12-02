@@ -20,6 +20,7 @@ from juscraper.aggregators.falcao.parse import data_juntada
 from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br, ler_data_iso
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
+    argumento_nomeado,
     arvores_do_pacote,
     e_formato_br,
     nome_chamado,
@@ -127,7 +128,7 @@ def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]
         return any(e_formato_br(elt) for elt in no.elts)
     if not isinstance(no, ast.Call):
         return False
-    if any(kw.arg == "dayfirst" and getattr(kw.value, "value", None) is True for kw in no.keywords):
+    if getattr(argumento_nomeado(no, "dayfirst"), "value", None) is True:
         return True
     if nome_chamado(no) == "strptime" and len(no.args) >= 2 and e_formato_br(no.args[1]):
         return True

@@ -104,8 +104,10 @@ class BuscaComTeto(Generic[_Pagina]):
             pede cada página (1-based) de cada lista. Lista vazia quando a
             página já é a lista. A página do índice não entra no resultado;
             cada lista é contada (``contar_resultados``) e conferida na página 1
-            dela, como uma janela, e as listas de uma janela somam o total que
-            o índice informou.
+            dela, como uma janela, inclusive pela ``data_do_item`` nas janelas
+            que a divisão criou. As listas de uma janela somam o total que o
+            índice informou, ou menos quando só parte delas é pedida (o TJPE,
+            cuja escolha traz acórdãos e monocráticas e baixa um tipo).
     """
 
     tribunal: str
@@ -403,6 +405,8 @@ class _Coleta(Generic[_Pagina]):
             self._baixar_lista(janela, buscar, primeira, total)
         for buscar_lista in listas:
             primeira_da_lista = self._pedir(buscar_lista, 1)
+            if self.dividiu:  # o índice não traz itens: a data é conferida na lista
+                _conferir_datas(self.busca, janela, primeira_da_lista)
             onde = f"de uma lista da janela de {janela[0]} a {janela[1]}"
             self._baixar_lista(janela, buscar_lista, primeira_da_lista, self._contar(primeira_da_lista, onde))
 

@@ -102,27 +102,7 @@ class TJPAScraper(HTTPScraper):
             auto_chunk=auto_chunk,
         )
 
-        return cjsg_download_manager(
-            pesquisa=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            relator=inp.relator,
-            orgao_julgador_colegiado=inp.orgao_julgador_colegiado,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            origem=inp.origem,
-            tipo=inp.tipo,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            sort_by=inp.sort_by,
-            sort_order=inp.sort_order,
-            query_type=inp.query_type,
-            buscar_em=inp.buscar_em,
-            auto_chunk=inp.auto_chunk,
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
         """Lê as respostas brutas baixadas por :meth:`cjsg_download`.

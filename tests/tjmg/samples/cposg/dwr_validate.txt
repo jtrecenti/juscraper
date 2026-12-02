@@ -1,0 +1,10 @@
+throw 'allowScriptTagRemoting is false.';
+//#DWR-INSERT
+//#DWR-REPLY
+//#DWR-START#
+(function(){
+if(!window.dwr)return;
+var dwr=window.dwr._[0];
+dwr.engine.remote.handleCallback("0","0",true);
+})();
+//#DWR-END#

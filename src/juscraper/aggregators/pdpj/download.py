@@ -25,7 +25,7 @@ import pandas as pd
 import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
+from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_status, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
 from ...core.parse_utils import corpo_json, exigir_json
 
@@ -51,11 +51,6 @@ _MENSAGEM_SEM_REGISTRO = "encontrados registros"
 """Trecho da ``message`` do 404 da ``pesquisa``, "Não foram encontrados registros"."""
 
 
-def e_status(exc: BaseException, status: int) -> bool:
-    """Diz se ``exc`` é o ``HTTPError`` de ``status``."""
-    return isinstance(exc, requests.HTTPError) and exc.response is not None and exc.response.status_code == status
-
-
 def _e_sem_registro(exc: requests.HTTPError) -> bool:
     """Diz se o erro é o 404 da ``pesquisa`` com o corpo medido, ``{code, message}``.
 
@@ -63,6 +58,7 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     gateway, página HTML) viraria busca vazia na ``pesquisa`` e processo
     ausente na confirmação do 500.
     """
+    # ``exc.response is None`` já sai ``False`` em ``e_status``; o teste repetido só estreita o tipo para o mypy.
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
     corpo = corpo_json(exc.response)
@@ -79,14 +75,12 @@ def fetch_processo_existe(
     """Indica se o processo existe na base do Data Lake (endpoint ``/existe``).
 
     Raises:
-        InvalidJSONResponseError: Quando o corpo não é ``true`` nem ``false``.
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou é JSON que não
+            é ``true`` nem ``false``.
     """
     url = f"{base_url}/processos/{numero_processo}/existe"
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
-    body = response.text.strip().lower()
-    if body not in ("true", "false"):
-        raise InvalidJSONResponseError.da_resposta(response)
-    return body == "true"
+    return exigir_json(response, bool)
 
 
 def fetch_processo_detalhes(
@@ -105,7 +99,7 @@ def fetch_processo_detalhes(
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     detalhes: list[dict[str, Any]] = exigir_json(response, list)
     if not all(isinstance(item, dict) for item in detalhes):
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return detalhes
 
 
@@ -234,7 +228,7 @@ def fetch_pesquisa(
     if "content" in data and content is None and zero:
         return {**data, "content": []}
     if not isinstance(content, list):
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return data
 
 
@@ -297,9 +291,8 @@ def confirmador_de_ausencia(
     return gancho
 
 
-def _contagem(response: requests.Response) -> int | None:
+def _contagem(data: object) -> int | None:
     """Extrai o total das formas aceitas, ``42`` ou ``{"total": 42}``, inteiro não negativo."""
-    data = corpo_json(response)
     if isinstance(data, dict):
         data = data.get("total")
     # ``bool`` herda de ``int``: ``true`` não é contagem.
@@ -317,12 +310,13 @@ def fetch_contar(
     """Total de processos que casam com ``params`` (``/processos:contar``).
 
     Raises:
-        InvalidJSONResponseError: Quando o corpo não traz um inteiro.
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou é JSON que não
+            traz um inteiro.
     """
     response = request_fn("GET", f"{base_url}/processos:contar", params=params, perfil=PERFIL_LISTAGEM)
-    total = _contagem(response)
+    total = _contagem(exigir_json(response))
     if total is None:
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return total
 
 

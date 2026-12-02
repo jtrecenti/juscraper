@@ -5,7 +5,8 @@ TJPE e JSF/RichFaces: filtros viajam como campos form-urlencoded no corpo do
 a suite usa ``OrderedRegistry`` (mesmo padrao do
 :mod:`tests.tjpe.test_cjsg_contract`) e cada teste registra GET + POST em ordem.
 
-Salvo o da data de julgamento, que usa a amostra dessa busca, cada teste
+Os testes passam ``meio_tramitacao``, para uma busca só, salvo o da data de
+julgamento, que faz as duas e usa a amostra dessa busca. Cada teste
 responde o POST com ``no_results.html`` ("Nenhum documento
 encontrado"). O scraper reconhece a pagina por :func:`is_sem_resultados_page`
 e retorna lista vazia, com ``UserWarning``, antes de qualquer AJAX de
@@ -31,11 +32,10 @@ import juscraper as jus
 from tests._helpers import (
     ALIASES_REMOVIDOS,
     assert_unknown_kwarg_raises,
-    corpo_form_enviado,
     load_sample,
     urlencoded_body_subset_matcher,
 )
-from tests.tjpe.test_cjsg_contract import CONSULTA_URL
+from tests.tjpe.test_cjsg_contract import CONSULTA_URL, DOIS_TIPOS, ESCOLHA_URL
 
 FORM = "formPesquisaJurisprudencia"
 
@@ -125,23 +125,39 @@ CORPO_DO_NAVEGADOR = {
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_data_de_julgamento_vai_como_no_navegador(mocker):
-    """A busca com data manda o corpo do navegador, salvo dois campos que o portal ignora.
+    """A busca com data manda o corpo do navegador, salvo quatro campos.
 
-    O raspador não manda a caixa "ativar explicações" (só muda a tela) e manda
-    o mês do calendário congelado: com ele, a busca trouxe os mesmos 27
-    acórdãos (01/12/2026). A resposta é a amostra dessa busca, conferida antes
-    de gravada, e cada linha sai com a data pedida.
+    O raspador não manda a caixa "ativar explicações" (só muda a tela), manda
+    o mês do calendário congelado (com ele, a busca trouxe os mesmos 27
+    acórdãos, 01/12/2026), marca os dois tipos de decisão, como o formulário
+    abre, para ler a contagem de cada um na escolha, e, no lugar do meio
+    vazio ("Ambos"), faz a busca com ``"FISICO"`` e depois com
+    ``"ELETRONICO"``. A escolha da segunda é a de outra busca: o que se
+    confere aqui é o corpo. A primeira responde "Nenhum
+    documento encontrado", sem aviso, porque a segunda traz a amostra dessa
+    busca, conferida antes de gravada; cada linha sai com a data pedida.
     """
     mocker.patch("time.sleep")
     esperado = {
         **CORPO_DO_NAVEGADOR,
         f"{FORM}:j_id59InputCurrentDate": "04/2026",
         f"{FORM}:periodoFimInputCurrentDate": "04/2026",
+        **DOIS_TIPOS,
     }
     del esperado[f"{FORM}:checkAtivarExplicacoes"]
     _add_get_consulta()
     _add_post_consulta(
-        "cjsg/data_julgamento_resultado.html", match=[urlencoded_params_matcher(esperado, allow_blank=True)]
+        match=[urlencoded_params_matcher({**esperado, f"{FORM}:selectMeioTramitacao": "FISICO"}, allow_blank=True)]
+    )
+    _add_get_consulta()
+    _add_post_consulta(
+        "cjsg/escolha_janela.html",
+        match=[
+            urlencoded_params_matcher({**esperado, f"{FORM}:selectMeioTramitacao": "ELETRONICO"}, allow_blank=True)
+        ],
+    )
+    responses.add(
+        responses.POST, ESCOLHA_URL, body=load_sample("tjpe", "cjsg/data_julgamento_resultado.html"), status=200
     )
 
     df = jus.scraper("tjpe").cjsg(
@@ -169,49 +185,25 @@ def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
         paginas=1,
         data_julgamento_inicio=date(2024, 1, 1),
         data_julgamento_fim=datetime(2024, 3, 31, 15, 30, tzinfo=timezone.utc),
+        meio_tramitacao="FISICO",
     )
     assert len(resultado) == 0
 
 
+@pytest.mark.parametrize("tipo_decisao", ["acordaos", "monocraticas", "todos"])
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_tipo_decisao_monocraticas_marks_only_monocratica_checkbox(mocker):
-    """``tipo_decisao='monocraticas'`` ativa so o checkbox tipoDecisaoMonocratica."""
+def test_cjsg_qualquer_tipo_decisao_marca_os_dois_tipos(mocker, tipo_decisao):
+    """A busca marca tipoAcordao, tipoDecisaoMonocratica e tipoTodos, qualquer que seja o ``tipo_decisao``.
+
+    Só a escolha com os dois tipos diz se a busca chegou ao teto de 1000
+    documentos, que o portal aplica aos dois somados; o tipo pedido é
+    escolhido nela.
+    """
     mocker.patch("time.sleep")
-
-    monocratica = f"{FORM}:tipoDecisaoMonocratica"
-    acordao = f"{FORM}:tipoAcordao"
-    todos = f"{FORM}:tipoTodos"
-
-    def assert_only_monocratica(request):
-        parsed = corpo_form_enviado(request)
-        if parsed.get(monocratica) != "on":
-            return False, "tipoDecisaoMonocratica ausente"
-        if acordao in parsed:
-            return False, "tipoAcordao nao deveria estar presente"
-        if todos in parsed:
-            return False, "tipoTodos nao deveria estar presente"
-        return True, ""
-
     _add_get_consulta()
-    _add_post_consulta(match=[assert_only_monocratica])
+    _add_post_consulta(match=[urlencoded_body_subset_matcher(DOIS_TIPOS)])
 
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="monocraticas")
-    assert df.empty
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_tipo_decisao_todos_marks_all_three_checkboxes(mocker):
-    """``tipo_decisao='todos'`` ativa tipoAcordao + tipoDecisaoMonocratica + tipoTodos."""
-    mocker.patch("time.sleep")
-    expected = {
-        f"{FORM}:tipoAcordao": "on",
-        f"{FORM}:tipoDecisaoMonocratica": "on",
-        f"{FORM}:tipoTodos": "on",
-    }
-    _add_get_consulta()
-    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
-
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao="todos")
+    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao=tipo_decisao, meio_tramitacao="FISICO")
     assert df.empty
 
 

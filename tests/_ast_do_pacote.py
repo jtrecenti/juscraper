@@ -1,9 +1,9 @@
 """Andaime dos testes estruturais que leem o código de ``src/juscraper`` pela AST.
 
-Os testes que varrem o pacote (``test_notimplemented_so_em_stub.py``,
-``test_docs_interlinks.py``, ``core/test_leitura_json.py``) precisam das mesmas duas coisas: os arquivos do
+Os testes que varrem o pacote precisam das mesmas duas coisas: os arquivos do
 pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
-qualificado do escopo em que está.
+qualificado do escopo em que está. A leitura do pacote (:func:`arvores_do_pacote`)
+e a busca de argumento nomeado (:func:`argumento_nomeado`) passam por aqui.
 """
 
 import ast
@@ -29,7 +29,10 @@ def arquivos_do_pacote() -> Iterator[tuple[Path, str]]:
 @functools.cache
 def arvores_do_pacote() -> dict[str, ast.Module]:
     """``{caminho relativo: árvore}`` de cada ``.py`` do pacote, lidas uma vez por processo; só para leitura."""
-    return {rel: ast.parse(arquivo.read_text(encoding="utf-8")) for arquivo, rel in arquivos_do_pacote()}
+    return {
+        rel: ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
+        for arquivo, rel in arquivos_do_pacote()
+    }
 
 
 def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
@@ -73,6 +76,11 @@ def nome_chamado(no: ast.AST) -> str | None:
     if not isinstance(no, ast.Call):
         return None
     return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+
+
+def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
+    """O valor passado em ``nome=`` na chamada; ``None`` quando ela não passa ``nome`` por nome."""
+    return next((kw.value for kw in chamada.keywords if kw.arg == nome), None)
 
 
 # Conversores da data do usuário em ``utils/params.py``.

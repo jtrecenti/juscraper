@@ -45,6 +45,10 @@ class _RecriaSemInit(Exception):
         self.__cause__ = causa
 
 
+TRECHO_DO_CORPO = 200
+"""Quantos caracteres do começo do corpo vão na mensagem de erro de uma resposta inválida."""
+
+
 def _recriar_sem_init(cls: type[BaseException], *args: object) -> BaseException:
     # ``BaseException.__new__`` já guarda ``args``; o ``__init__`` fica de fora.
     return cls.__new__(cls, *args)
@@ -300,8 +304,8 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     ``falhas`` vem como ``(None, None, excecao)``; o alias e a página estão
     na mensagem.
 
-    O ``cjpg`` do TJSP também o levanta quando parte das páginas baixadas não
-    pode ser lida: ``resultado`` traz o DataFrame das páginas lidas, e cada item de
+    O ``cjsg`` e o ``cjpg`` do eSAJ também o levantam quando parte das páginas
+    baixadas não pode ser lida: ``resultado`` traz o DataFrame das páginas lidas, e cada item de
     ``falhas`` vem como ``(None, None, excecao)``, com o arquivo na mensagem.
 
     O ``cjsg``/``cjpg`` paginado dos demais tribunais (o laço comum de
@@ -347,22 +351,31 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     sucesso de forma persistente (ex.: o backend Solr do TJES devolve
     esporadicamente HTTP 200 com corpo vazio — ver #275), e por
     :func:`juscraper.core.parse_utils.exigir_json`, que lê o corpo sem nova
-    tentativa. Os raspadores também a usam para o JSON válido na forma que o
-    endpoint não usa (lista no lugar de objeto). Substitui o
-    ``json.JSONDecodeError`` opaco por um erro com contexto da requisição.
+    tentativa. Também cobre o JSON válido na forma que o endpoint não usa
+    (lista no lugar de objeto, objeto sem a chave esperada): então
+    ``forma_errada`` vale ``True`` e a mensagem diz que o corpo é JSON, mas
+    fora da forma esperada, para quem lê procurar a mudança de contrato da API
+    e não um corpo quebrado. Substitui o ``json.JSONDecodeError`` opaco por um
+    erro com contexto da requisição. :meth:`da_resposta` monta o primeiro caso e
+    :meth:`fora_da_forma`, o segundo.
 
     Herda de ``ValueError``, como o ``requests.JSONDecodeError`` que esses
     caminhos levantavam antes dela, para que o ``except ValueError`` de quem já
     o capturava continue valendo.
     """
 
-    def __init__(
+    # Default de classe: o pickle de antes do atributo não o traz no estado.
+    forma_errada: bool = False
+
+    def __init__(  # noqa: PLR0913 - construtor publicado: os cinco posicionais ficam, forma_errada só por nome
         self,
         url: str,
         status_code: int,
         attempts: int,
         content_type: str | None = None,
         snippet: str | None = None,
+        *,
+        forma_errada: bool = False,
     ) -> None:
         """Guarda o contexto da requisição e monta a mensagem.
 
@@ -372,14 +385,18 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
             attempts: Número de tentativas feitas.
             content_type: Cabeçalho ``Content-Type`` da resposta.
             snippet: Início do corpo da resposta, para a mensagem.
+            forma_errada: ``True`` quando o corpo é JSON, mas fora da forma
+                que o endpoint usa; muda o começo da mensagem.
         """
         self.url = url
         self.status_code = status_code
         self.attempts = attempts
         self.content_type = content_type
         self.snippet = snippet
+        self.forma_errada = forma_errada
+        problema = "Resposta JSON fora da forma esperada" if forma_errada else "Resposta sem JSON válido"
         msg = (
-            f"Resposta sem JSON válido em {url} após {attempts} tentativa(s) "
+            f"{problema} em {url} após {attempts} tentativa(s) "
             f"(status {status_code}, content-type {content_type!r})."
         )
         if snippet and snippet.strip():
@@ -390,20 +407,45 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     def da_resposta(
         cls, response: requests.Response, *, url: str | None = None, attempts: int = 1
     ) -> InvalidJSONResponseError:
-        """O erro de ``response``, com status, ``Content-Type`` e os 200 primeiros caracteres do corpo.
+        """O erro do corpo que não é JSON, com status, ``Content-Type`` e o começo do corpo (:data:`TRECHO_DO_CORPO`).
+
+        Fora do núcleo, o corpo se lê com ``exigir_json``, que já levanta este
+        erro; o raspador usa :meth:`fora_da_forma`.
 
         Args:
-            response: A resposta cujo corpo não é o JSON esperado.
+            response: A resposta cujo corpo não é JSON.
             url: Endereço que vai na mensagem. ``None`` usa ``response.url``;
                 quem montou a URL da requisição pode passá-la, para a mensagem
                 trazer o endereço pedido mesmo depois de um redirecionamento.
             attempts: Quantas vezes o corpo foi lido. ``1`` quando não há nova
                 tentativa.
         """
+        return cls._da_resposta(response, url, attempts, forma_errada=False)
+
+    @classmethod
+    def fora_da_forma(cls, response: requests.Response, *, url: str | None = None) -> InvalidJSONResponseError:
+        """O erro do corpo JSON que não tem a forma do endpoint, com o mesmo contexto de :meth:`da_resposta`.
+
+        Para a forma interna conferida depois de ``exigir_json`` (objeto sem a
+        chave esperada, item que não é objeto); o tipo do topo, ``exigir_json``
+        confere com ``forma``. A mensagem diz que o corpo é JSON, e
+        ``forma_errada`` vale ``True``.
+
+        Args:
+            response: A resposta com o JSON fora da forma.
+            url: Endereço que vai na mensagem. ``None`` usa ``response.url``.
+        """
+        return cls._da_resposta(response, url, 1, forma_errada=True)
+
+    @classmethod
+    def _da_resposta(
+        cls, response: requests.Response, url: str | None, attempts: int, *, forma_errada: bool
+    ) -> InvalidJSONResponseError:
         return cls(
             url if url is not None else response.url,
             response.status_code,
             attempts,
             response.headers.get("Content-Type"),
-            response.text[:200],
+            response.text[:TRECHO_DO_CORPO],
+            forma_errada=forma_errada,
         )

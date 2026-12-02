@@ -134,14 +134,17 @@ def test_cjsg_decisoes_monocraticas_saem_sem_data_de_julgamento(mocker):
         "direito penal",
         1,
         "cjsg/com_decisoes_monocraticas.json",
-        termos_acessorios=[DATA_PUBLICACAO_COM_MONOCRATICAS],
+        termos_acessorios=[{
+            "campo": "dataPublicacao",
+            "valor": f"entre {DATA_PUBLICACAO_COM_MONOCRATICAS} e {DATA_PUBLICACAO_COM_MONOCRATICAS}",
+        }],
     )
 
     df = jus.scraper("tjdft").cjsg(
         "direito penal",
         paginas=1,
-        data_publicacao_inicio="2026-11-20",
-        data_publicacao_fim="2026-11-20",
+        data_publicacao_inicio=DATA_PUBLICACAO_COM_MONOCRATICAS,
+        data_publicacao_fim=DATA_PUBLICACAO_COM_MONOCRATICAS,
     )
 
     monocraticas = df["base"] == "decisoes"

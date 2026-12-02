@@ -27,19 +27,25 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
-from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXCECOES_DE_FALHA_POR_LINHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ERRO_DE_GRAVACAO,
+    ErroComMotivo,
     avisar_falhas,
     consultar_em_lote,
     motivo_falha_ou_inesperada,
 )
 
-_FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (*EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError)
+_FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (
+    *EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError, ErroComMotivo,
+)
+"""Exceções de ``baixar`` que viram linha de falha em todo lote, sem lista por lote.
+
+O motivo de cada uma sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`.
+"""
 
 
 @dataclass(frozen=True)
@@ -50,8 +56,6 @@ class DownloadEmLote:
         origem: De onde vem a tabela (``"cjsg"``, ``"cjpg"``), para a
             mensagem da coluna que falta.
         colunas: Colunas que o download de uma linha lê.
-        erros_com_motivo: Exceções do download com o atributo de classe
-            ``motivo``, que vira o motivo da linha.
         coluna_caminho: Coluna com o caminho do arquivo (``None`` na falha).
         descricao: O que falhou, no plural, para o aviso agregado.
         logger: Logger do módulo do download, que registra a falha de cada linha.
@@ -63,7 +67,6 @@ class DownloadEmLote:
 
     origem: str
     colunas: tuple[str, ...]
-    erros_com_motivo: tuple[type[Exception], ...]
     coluna_caminho: str
     descricao: str
     logger: logging.Logger
@@ -97,10 +100,10 @@ def baixar_em_lote(
 ) -> pd.DataFrame:
     """``tabela`` com ``lote.coluna_caminho`` e :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`.
 
-    Viram linha de falha as ``lote.erros_com_motivo``, as
+    Viram linha de falha as
     :data:`~juscraper.core.failures.EXCECOES_DE_FALHA_POR_LINHA`, a
-    :class:`~juscraper.core.exceptions.PaginaInesperadaError` e o
-    :class:`~juscraper.core.download.ErroDeGravacaoError`; qualquer outra
+    :class:`~juscraper.core.exceptions.PaginaInesperadaError` e a
+    :class:`~juscraper.core.failures.ErroComMotivo`; qualquer outra
     exceção de ``baixar`` propaga e encerra o lote. A página inesperada sai
     :data:`~juscraper.core.failures.MOTIVO_RESPOSTA_INESPERADA`, e o lote segue.
 
@@ -125,13 +128,8 @@ def baixar_em_lote(
     def baixar_linha(linha: object) -> _Download:
         try:
             return _Download(baixar(linha), None)
-        except lote.erros_com_motivo as erro:
-            # As exceções de ``erros_com_motivo`` não têm base comum: cada uma declara o atributo de classe ``motivo``.
-            motivo, mensagem = erro.motivo, str(erro)  # type: ignore[attr-defined]
         except _FALHAS_DA_LINHA as erro:
             motivo, mensagem = motivo_falha_ou_inesperada(erro), str(erro)
-        except ErroDeGravacaoError as erro:
-            motivo, mensagem = MOTIVO_ERRO_DE_GRAVACAO, str(erro)
         if motivo in (MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ERRO_DE_GRAVACAO):
             lote.logger.warning("%s: %s em %s; o lote para aqui: %s", metodo, motivo, lote.rotulo(linha), mensagem)
         else:

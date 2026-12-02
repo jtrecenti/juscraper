@@ -5,6 +5,7 @@ faz com o resultado ou o erro de cada arquivo, e não a extração dos campos,
 coberta em ``test_cjpg_single_granular.py``.
 """
 import logging
+import re
 import shutil
 from pathlib import Path
 
@@ -12,6 +13,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts._esaj import cjpg_parse
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_manager
 
 _COM_RESULTADO = (
@@ -56,10 +58,12 @@ def test_diretorio_com_arquivo_com_erro_levanta_coleta_parcial(tmp_path, caplog)
     _gravar(tmp_path / "pagina_1.html", _COM_RESULTADO.format(classe="A"))
     _gravar(tmp_path / "lote" / "pagina_2.htm", _COM_RESULTADO.format(classe="B"))
     _gravar(tmp_path / "lote" / "ruim.html", _COM_ERRO)
+    # Caminho relativo à pasta lida, para distinguir arquivos de mesmo nome em subpastas.
+    perdida = re.escape(str(Path("lote", "ruim.html")))
 
     with (
-        caplog.at_level(logging.ERROR, logger="juscraper.cjpg_parse"),
-        pytest.raises(ColetaParcialError, match=r"cjpg: 1 de 3 página\(s\) falharam: ruim\.html\.") as excecao,
+        caplog.at_level(logging.ERROR, logger="juscraper._esaj.parse"),
+        pytest.raises(ColetaParcialError, match=rf"cjpg: 1 de 3 página\(s\) falharam: {perdida}\.") as excecao,
     ):
         cjpg_parse_manager(tmp_path)
 
@@ -69,6 +73,29 @@ def test_diretorio_com_arquivo_com_erro_levanta_coleta_parcial(tmp_path, caplog)
     assert [(inicio, fim, type(erro)) for inicio, fim, erro in excecao.value.falhas] == [(None, None, ValueError)]
     assert excecao.value.__cause__ is excecao.value.falhas[0][2]
     assert [r.getMessage() for r in caplog.records if "ruim.html" in r.getMessage()]
+
+
+def test_diretorio_com_marcacao_ilegivel_levanta_coleta_parcial(tmp_path, monkeypatch):
+    """O ``AttributeError`` da marcação que o parser não lê é falha da página, como no cjsg e no cpopg.
+
+    Antes de ``FALHAS_DE_LEITURA``, ele derrubava a leitura e descartava as páginas lidas.
+    """
+    _gravar(tmp_path / "pagina_1.html", _COM_RESULTADO.format(classe="A"))
+    _gravar(tmp_path / "ruim.html", _COM_RESULTADO.format(classe="B"))
+    ler = cjpg_parse.cjpg_parse_single
+
+    def ler_ou_falhar(caminho):
+        if Path(caminho).name == "ruim.html":
+            raise AttributeError("'NoneType' object has no attribute 'find'")
+        return ler(caminho)
+
+    monkeypatch.setattr(cjpg_parse, "cjpg_parse_single", ler_ou_falhar)
+
+    with pytest.raises(ColetaParcialError, match=r"ruim\.html") as excecao:
+        cjpg_parse_manager(tmp_path)
+
+    assert list(excecao.value.resultado["classe"]) == ["A"]
+    assert [type(erro) for _, _, erro in excecao.value.falhas] == [AttributeError]
 
 
 def test_diretorio_sem_html_devolve_dataframe_vazio(tmp_path):

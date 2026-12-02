@@ -25,7 +25,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 ## Testes
 
 - Mudança em parser exige sample de resposta real e teste do formato afetado. Formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py`.
-- Teste que acessa rede leva o marker `integration`. Ao mexer num tribunal, rodar a integração dele localmente antes do PR.
+- Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR.
 - Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up.
 
 ## Antes de mexer em

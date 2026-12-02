@@ -13,6 +13,10 @@ Samples capturados de ``www4.tjmg.jus.br/juridico/sf`` em 26/09/2026:
 * ``partes_*`` — pagina "Todas as Partes/Advogados" de cada recurso
   (``partes_baixado`` e o recurso ``/002``; ``partes_baixado_1``, o agravo
   ``/001``, capturado em 14/11/2026 pelo script abaixo).
+* ``captcha.png`` e ``dwr_validate.txt`` — imagem do captcha e resposta DWR 3
+  que aceita o codigo, capturadas em 01/12/2026 pelo script abaixo. O 401 da
+  pagina sem sessao validada e simulado so pelo status, que e o que o
+  raspador le (ver ``CONTRIBUTING.md`` > **Sessão validada por captcha ou token**).
 
 Recaptura: ``python -m tests.fixtures.capture.tjmg_cposg``. Os processos
 evoluem no tribunal (baixa, novos recursos, anonimizacao de nomes), entao
@@ -30,8 +34,16 @@ import juscraper as jus
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.cposg_parse import parse_partes
 from juscraper.courts.tjmg.schemas import OutputCPOSGTJMG
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes, timeout_enviado, urls_enviadas
-from tests.tjmg._helpers import FALHAS_DE_REDE
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    chamadas_para,
+    corpo_enviado,
+    load_sample,
+    load_sample_bytes,
+    timeout_enviado,
+    urls_enviadas,
+)
+from tests.tjmg._helpers import FALHAS_DE_REDE, add_captcha, add_dwr
 
 BASE = "https://www4.tjmg.jus.br/juridico/sf"
 RESULTADO_URL = f"{BASE}/proc_resultado2.jsp"
@@ -443,3 +455,205 @@ def test_parse_partes_baixa_dentro_de_tag():
     assert com_tag != original
 
     assert parse_partes(com_tag.decode("iso-8859-1")) == parse_partes(original.decode("iso-8859-1"))
+
+
+# ---------------------------------------------------------------------------
+# Captcha: o portal pede em parte do dia e responde HTTP 401 sem sessao validada
+# ---------------------------------------------------------------------------
+
+
+def _add_401(url: str, numero: str) -> None:
+    """Pagina que o portal recusa enquanto a sessao nao validou o captcha."""
+    responses.add(
+        responses.GET,
+        url,
+        status=401,
+        match=[matchers.query_param_matcher({"listaProcessos": numero})],
+    )
+
+
+def _add_captcha(*, recusado: bool = False) -> None:
+    """Imagem e resposta DWR 3 reais do ``www4``; ``recusado`` troca o ``true`` da resposta por ``false``."""
+    add_captcha(BASE, "cposg")
+    dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
+    add_dwr(BASE, "cposg", dwr.replace(b'"0","0",true', b'"0","0",false') if recusado else dwr)
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
+    """401 no resultado: resolve o captcha (DWR 3) na mesma sessao e repete a pagina."""
+    _add_401(RESULTADO_URL, "00003597920208130205")
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+    _add_captcha()
+
+    df = scraper.cposg("0000359-79.2020.8.13.0205")
+
+    assert df.iloc[0]["processo_interno"] == "1.0000.26.408376-7/001"
+    assert any(p["advogados"] for p in df.iloc[0]["partes"])
+    assert len(chamadas_para("proc_resultado2.jsp")) == 2
+    corpo = corpo_enviado(chamadas_para("isCaptchaValid.dwr")[0])
+    assert "c0-param0=string:12345" in corpo
+    assert "instanceId=0" in corpo
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_resolve_captcha_e_repete_partes_no_401(scraper):
+    """A validacao que expira entre o resultado e as partes tambem e refeita."""
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add_401(PARTES_URL, "10000264083767001")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+    _add_captcha()
+
+    df = scraper.cposg("0000359-79.2020.8.13.0205")
+
+    assert df.iloc[0]["partes"]
+    assert len(chamadas_para("proc_partes_advogados2.jsp")) == 2
+    assert len(chamadas_para("isCaptchaValid.dwr")) == 1
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_captcha_recusado_vira_falha_do_numero_sem_abortar_lote(scraper, mocker):
+    """Captcha recusado nas 3 tentativas: o numero sai sem dados, com aviso, e o lote segue."""
+    mocker.patch("time.sleep")
+    _add_401(RESULTADO_URL, "12345678920208130024")
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+    _add_captcha(recusado=True)
+
+    with pytest.warns(UserWarning, match="12345678920208130024"):
+        df = scraper.cposg(["1234567-89.2020.8.13.0024", "0000359-79.2020.8.13.0205"])
+
+    assert len(chamadas_para("isCaptchaValid.dwr")) == 3
+    assert list(df["id_cnj"]) == ["12345678920208130024", "00003597920208130205"]
+    assert pd.isna(df.iloc[0]["processo"])
+    assert df.iloc[1]["processo_interno"] == "1.0000.26.408376-7/001"
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_401_que_persiste_apos_revalidar_vira_falha_do_numero(scraper, mocker):
+    """Captcha aceito e 401 de novo: depois de 2 revalidacoes, o numero sai sem dados, com aviso."""
+    mocker.patch("time.sleep")
+    _add_401(RESULTADO_URL, "00003597920208130205")
+    _add_captcha()
+
+    with pytest.warns(UserWarning, match="00003597920208130205"):
+        df = scraper.cposg("0000359-79.2020.8.13.0205")
+
+    assert list(df.columns) == ["id_cnj"]
+    assert len(chamadas_para("proc_resultado2.jsp")) == 3
+    assert len(chamadas_para("isCaptchaValid.dwr")) == 2
+
+
+# ---------------------------------------------------------------------------
+# Disjuntor: a validacao vale para a sessao, e o captcha que falha em
+# MAX_FALHAS_DE_CAPTCHA_SEGUIDAS paginas seguidas para o lote
+# ---------------------------------------------------------------------------
+
+NUMEROS_401 = ["12345678920208130024", "12345678920208130025", "12345678920208130026", "12345678920208130027"]
+"""Numeros cujo resultado responde 401 (sessao sem captcha validado)."""
+
+
+@pytest.mark.parametrize(
+    ("recusado", "pedidos_de_resultado", "validacoes"),
+    [
+        pytest.param(True, 3, 9, id="captcha-recusado"),
+        pytest.param(False, 9, 6, id="401-persiste-apos-captcha-aceito"),
+    ],
+)
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_falha_de_captcha_em_paginas_seguidas_para_o_lote(
+    scraper, mocker, recusado, pedidos_de_resultado, validacoes
+):
+    """Falha de captcha em 3 numeros seguidos: o 4o sai sem dados e sem requisicao, e o aviso diz que o lote parou."""
+    mocker.patch("time.sleep")
+    for numero in NUMEROS_401:
+        _add_401(RESULTADO_URL, numero)
+    _add_captcha(recusado=recusado)
+
+    with pytest.warns(UserWarning, match=r"lote parou.*\['12345678920208130027'\]") as avisos:
+        df = scraper.cposg(NUMEROS_401)
+
+    assert len(avisos) == 1
+    assert list(df["id_cnj"]) == NUMEROS_401
+    assert not any(NUMEROS_401[3] in url for url in urls_enviadas())
+    assert len(chamadas_para("proc_resultado2.jsp")) == pedidos_de_resultado
+    assert len(chamadas_para("isCaptchaValid.dwr")) == validacoes
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_falhas_de_captcha_seguidas_contam_paginas_de_partes(scraper, mocker):
+    """As paginas de partes contam: 2 partes e 1 resultado seguidos param o lote antes do numero seguinte."""
+    mocker.patch("time.sleep")
+    _add(RESULTADO_URL, "50003445720258130461", "resultado_multi")
+    _add_401(PARTES_URL, "10000261492847001")
+    _add_401(PARTES_URL, "10000261492847002")
+    _add_401(RESULTADO_URL, NUMEROS_401[0])
+    _add_captcha(recusado=True)
+
+    with pytest.warns(UserWarning, match=r"lote parou.*\['12345678920208130025'\]"):
+        df = scraper.cposg(["5000344-57.2025.8.13.0461", NUMEROS_401[0], NUMEROS_401[1]])
+
+    assert not any(NUMEROS_401[1] in url for url in urls_enviadas())
+    assert list(df["processo_interno"].iloc[:2]) == ["1.0000.26.149284-7/001", "1.0000.26.149284-7/002"]
+    assert df["partes"].iloc[:2].isna().all()
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_sucesso_entre_falhas_de_captcha_zera_a_contagem(scraper, mocker):
+    """Duas falhas de captcha, um sucesso e outra falha: o lote vai ate o fim, com o aviso comum."""
+    mocker.patch("time.sleep")
+    for numero in NUMEROS_401[:2] + NUMEROS_401[3:]:
+        _add_401(RESULTADO_URL, numero)
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+    _add_captcha(recusado=True)
+    numeros = [*NUMEROS_401[:2], "00003597920208130205", NUMEROS_401[3]]
+
+    with pytest.warns(UserWarning, match="3 consulta") as avisos:
+        df = scraper.cposg(numeros)
+
+    assert "lote parou" not in str(avisos[0].message)
+    assert any(NUMEROS_401[3] in url for url in urls_enviadas())
+    assert len(chamadas_para("isCaptchaValid.dwr")) == 9
+    assert df.loc[df["id_cnj"] == "00003597920208130205", "processo_interno"].item() == "1.0000.26.408376-7/001"
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_falha_que_nao_e_de_captcha_zera_a_contagem(scraper, mocker):
+    """Duas falhas de captcha, um 500 persistente e outra falha de captcha: o lote vai ate o fim."""
+    mocker.patch("time.sleep")
+    for numero in NUMEROS_401[:2] + NUMEROS_401[3:]:
+        _add_401(RESULTADO_URL, numero)
+    for _ in range(TENTATIVAS):
+        _add(RESULTADO_URL, NUMEROS_401[2], "resultado_single", status=500)
+    _add_captcha(recusado=True)
+
+    with pytest.warns(UserWarning, match="4 consulta") as avisos:
+        scraper.cposg(NUMEROS_401)
+
+    assert "lote parou" not in str(avisos[0].message)
+    assert any(NUMEROS_401[3] in url for url in urls_enviadas())
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_terceira_falha_de_captcha_na_ultima_pagina_nao_diz_que_o_lote_parou(scraper, mocker):
+    """Sem pagina deixada de lado, o aviso e o comum, mesmo com 3 falhas de captcha seguidas no fim."""
+    mocker.patch("time.sleep")
+    for numero in NUMEROS_401[:3]:
+        _add_401(RESULTADO_URL, numero)
+    _add_captcha(recusado=True)
+
+    with pytest.warns(UserWarning, match="3 consulta") as avisos:
+        scraper.cposg(NUMEROS_401[:3])
+
+    assert "lote parou" not in str(avisos[0].message)

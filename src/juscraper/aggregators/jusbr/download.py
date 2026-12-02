@@ -19,6 +19,7 @@ from typing import Any
 import requests
 
 from ...core.exceptions import InvalidJSONResponseError
+from ...core.failures import e_status
 from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
@@ -67,14 +68,14 @@ def fetch_process_list(
     try:
         response = request_fn("GET", url, perfil="listagem")
     except requests.HTTPError as exc:
-        if exc.response is not None and exc.response.status_code == _STATUS_CNJ_INEXISTENTE:
+        if e_status(exc, _STATUS_CNJ_INEXISTENTE):
             logger.info("CNJ %s inexistente na listagem (HTTP 404).", cnj_cleaned)
             return {"content": []}
         raise
     data = exigir_json(response, dict, url=url)
     content = data.get("content")
     if not isinstance(content, list) or not all(isinstance(item, dict) for item in content):
-        raise InvalidJSONResponseError.da_resposta(response, url=url)
+        raise InvalidJSONResponseError.fora_da_forma(response, url=url)
     return data
 
 
@@ -104,7 +105,7 @@ def fetch_process_details(
         return data
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data
-    raise InvalidJSONResponseError.da_resposta(response, url=url)
+    raise InvalidJSONResponseError.fora_da_forma(response, url=url)
 
 
 def fetch_document_text(

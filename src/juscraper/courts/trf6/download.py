@@ -25,14 +25,13 @@ from __future__ import annotations
 import base64
 import logging
 import re
-import tempfile
-from pathlib import Path
 
 import numpy as np
 import requests
 
 from juscraper import __version__
 
+from ...core.captcha import decifrar_captcha
 from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
 from ...utils.pagination import PaginaEsperada
 
@@ -122,31 +121,17 @@ def extract_captcha_b64(form_html: str) -> str:
 
 
 def solve_captcha(captcha_b64: str) -> str:
-    """Decode the captcha PNG and run it through ``txtcaptcha.decrypt``.
+    """Decode the captcha PNG and read it with :func:`~juscraper.core.captcha.decifrar_captcha`.
 
-    Imports ``txtcaptcha`` lazily so it stays an optional dependency: users
+    ``txtcaptcha`` is imported lazily so it stays an optional dependency: users
     who never call :class:`TRF6Scraper` don't pay the import cost (and
     don't need the package installed).
-    """
-    try:
-        import txtcaptcha  # noqa: PLC0415 - extra opcional
-    except ImportError as exc:
-        raise ImportError(
-            "TRF6 requires the optional `txtcaptcha` package "
-            "(`uv pip install txtcaptcha`)."
-        ) from exc
 
-    img_bytes = base64.b64decode(captcha_b64)
-    # ``txtcaptcha.decrypt`` accepts a path; write the PNG to a temp file.
-    with tempfile.NamedTemporaryFile(
-        suffix=".png", delete=False
-    ) as tmp:
-        tmp.write(img_bytes)
-        tmp_path = tmp.name
-    try:
-        return str(txtcaptcha.decrypt([tmp_path])[0])
-    finally:
-        Path(tmp_path).unlink()
+    Raises:
+        ImportError: The optional ``txtcaptcha`` package is not installed.
+    """
+    ausente = ImportError("TRF6 requires the optional `txtcaptcha` package (`uv pip install txtcaptcha`).")
+    return decifrar_captcha(base64.b64decode(captcha_b64), ausente=ausente, prefixo="trf6_captcha_")
 
 
 def build_search_payload(numero_processo: str, captcha_text: str) -> dict[str, str]:

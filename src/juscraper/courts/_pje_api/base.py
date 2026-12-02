@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.base import recusar_kwargs_sem_efeito
-from ...core.download import ErroDeGravacaoError, gravar_arquivo
+from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -257,19 +257,24 @@ class PJeAPIScraper(HTTPScraper):
         if alvo is None:
             return _Consulta(bruto, None, [], [])
         id_processo, documentos = alvo
-        # A pasta do processo é criada por ``gravar_arquivo``, já dentro do erro de gravação tratado abaixo.
         proc_dir = Path(base_dir) / cnj
         paths: list[str] = []
         falhas: list[dict[str, Any]] = []
         for i, doc in enumerate(documentos):
             try:
                 resultado = self._baixar_peca(cnj, doc, proc_dir, app, id_processo)
-            except (BotChallengeBlockedError, ErroDeGravacaoError) as exc:
+            except BotChallengeBlockedError as exc:
                 return self._encerrar_pecas(cnj, _Consulta(bruto, None, paths, falhas), documentos[i:], exc)
-            if isinstance(resultado, str):
-                paths.append(resultado)
-            else:
+            if isinstance(resultado, dict):
                 falhas.append(resultado)
+                continue
+            path, content = resultado
+            try:
+                # Cria também a pasta do processo; o erro dela é tratado aqui.
+                gravar_arquivo(content, path)
+            except OSError as exc:
+                return self._encerrar_pecas(cnj, _Consulta(bruto, None, paths, falhas), documentos[i:], exc)
+            paths.append(str(path))
         return _Consulta(bruto, None, paths, falhas)
 
     def _encerrar_pecas(self, cnj: str, parcial: _Consulta, restantes: list[object], exc: Exception) -> _Consulta:
@@ -307,18 +312,17 @@ class PJeAPIScraper(HTTPScraper):
 
     def _baixar_peca(
         self, cnj: str, doc: object, proc_dir: Path, app: AplicacaoPJe, id_processo: str
-    ) -> str | dict[str, Any]:
-        """Grava o PDF de um documento e devolve o caminho, ou a falha da peça.
+    ) -> tuple[Path, bytes] | dict[str, Any]:
+        """Baixa o PDF de um documento e devolve o caminho e o conteúdo, ou a falha da peça.
 
         O ``id`` do documento vem do servidor e vira nome de arquivo: ``id``
         ausente ou recusado por :func:`token_valido` (alfabeto ou comprimento)
         sai ``resposta_inesperada`` antes de qualquer requisição, e o caminho
         final ainda é conferido contra o diretório do processo. Bloqueio
-        anti-bot, dependência ausente e erro de gravação
-        (:class:`~juscraper.core.download.ErroDeGravacaoError` de
+        anti-bot e dependência ausente sobem; os demais erros saem com o
+        motivo. Quem chama grava o conteúdo com
         :func:`~juscraper.core.download.gravar_arquivo`, que cria a pasta do
-        processo e não deixa arquivo truncado) sobem; os demais erros saem com
-        o motivo.
+        processo e não deixa arquivo truncado.
         """
         id_documento = _id_documento(doc)
         falha = {"id": id_documento, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
@@ -339,8 +343,7 @@ class PJeAPIScraper(HTTPScraper):
         except Exception as exc:  # noqa: BLE001 (resiliência por peça)
             self._logger.warning("Erro ao baixar peça %s do %s: %s", id_documento, cnj, exc)
             return {"id": id_documento, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
-        gravar_arquivo(content, path)
-        return str(path)
+        return path, content
 
     # --- API pública ----------------------------------------------------
 

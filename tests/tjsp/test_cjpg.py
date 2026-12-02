@@ -117,6 +117,18 @@ class TestCJPGIntegration:
             # Check for expected columns
             assert len(results.columns) > 0
 
+    def test_baixar_sentenca_pelos_codigos_da_primeira_linha(self, cjpg_direito, tmp_path):
+        linha = cjpg_direito.iloc[0]
+        caminho = self.scraper.baixar_sentenca(
+            linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio=str(tmp_path)
+        )
+        assert Path(caminho).read_bytes().startswith(b"%PDF")
+
+    def test_baixar_sentencas_da_primeira_linha(self, cjpg_direito, tmp_path):
+        resultado = self.scraper.baixar_sentencas(cjpg_direito.head(1), diretorio=str(tmp_path))
+        assert resultado["motivo_falha"].tolist() == [None]
+        assert Path(resultado["caminho_sentenca"].iloc[0]).read_bytes().startswith(b"%PDF")
+
 
 class TestCJPGUnit:
     """Unit tests for CJPG parsing functions."""

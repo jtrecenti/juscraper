@@ -18,7 +18,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjgo.download import SEARCH_URL, _extract_total, build_cjsg_payload
 from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
-from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
+from juscraper.courts.tjgo.schemas import InputCJSGTJGO, OutputCJSGTJGO
 from juscraper.schemas import OutputCJSGBase
 from tests._helpers import corpo_enviado, load_sample_bytes
 
@@ -40,7 +40,7 @@ def _add_post(pesquisa: str, page: int, sample_path: str, body: bytes | None = N
         status=200,
         content_type="text/html; charset=iso-8859-1",
         match=[urlencoded_params_matcher(
-            build_cjsg_payload(pesquisa=pesquisa, page=page), allow_blank=True,
+            build_cjsg_payload(InputCJSGTJGO(pesquisa=pesquisa), page), allow_blank=True,
         )],
     )
 

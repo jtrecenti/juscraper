@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import BeforeValidator, Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
 from ...schemas import DataJulgamentoMixin, DataPublicacaoMixin, InteiroSemBool, OutputCJSGBase, SearchBase
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 from ...utils.params import exigir_algum_criterio, informado
+from ...utils.texto import para_ascii
 
 BaseCJSGTRF3 = Literal[
     "acordaos",
@@ -77,6 +78,32 @@ def _id_numerico_como_int(valor: object) -> object:
     return valor
 
 
+def _chave_caso(texto: str) -> str:
+    """Forma de comparação do nome do caso: em ASCII, sem diferença de caixa e de espaços.
+
+    Os rótulos do portal têm espaço duplo (``"CORTE  IDH"``), acento
+    (``"BRASÍLIA"``) e aspas e travessões tipográficos (``“GUERRILHA DO
+    ARAGUAIA”``, ``CASOS BRASILEIROS – PROVIDÊNCIAS``) que quem digita o nome
+    não reproduz; o :func:`~juscraper.utils.texto.para_ascii` os leva à forma digitada.
+    """
+    return " ".join(para_ascii(texto).split()).casefold()
+
+
+def _caso_com_letra_ou_numero(valor: object) -> object:
+    """Recusa o trecho do nome do caso que não sobra nada em ASCII, como ``"☃"``.
+
+    O download procura a :func:`_chave_caso` do trecho nas das opções do
+    dropdown; a chave vazia estaria em toda opção e escolheria uma sem casar
+    nada. Texto só com espaços é filtro não informado.
+    """
+    if isinstance(valor, str) and informado(valor) and not _chave_caso(valor):
+        raise ValueError(
+            f"TRF3 cjsg: o caso {valor!r} não tem letra nem número para buscar no "
+            "dropdown \"Sistema Interamericano\". Passe o ID ou um trecho do nome."
+        )
+    return valor
+
+
 class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     """Accepted input for :meth:`TRF3Scraper.cjsg` / ``cjsg_download``.
 
@@ -118,7 +145,9 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     indexacao: str | None = None
     numero_classe: str | None = None
     sistema_interamericano: Annotated[
-        Annotated[InteiroSemBool, Field(ge=1)] | str | None, BeforeValidator(_id_numerico_como_int)
+        Annotated[InteiroSemBool, Field(ge=1)] | str | None,
+        BeforeValidator(_id_numerico_como_int),
+        AfterValidator(_caso_com_letra_ou_numero),
     ] = None
     legislacao: str | None = None
     tamanho_pagina: Literal[10, 30, 50] = 10

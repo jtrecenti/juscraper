@@ -213,9 +213,8 @@ def test_parse_anota_dataframe_como_o_endpoint():
     ``_parse`` le (caminho, lista de paginas ou de respostas), nao a tabela.
 
     O ruff nao basta: nos pacotes de familia (``_esaj``, ``_trf``) o metodo
-    publico conta como privado (ANN202, e nao ANN201), varios ``client.py``
-    ainda dispensam ANN201 no ``ruff.toml``, e o lint so cobra que haja
-    anotacao, nao que ela seja DataFrame.
+    publico conta como privado (ANN202, e nao ANN201), e o lint so cobra
+    que haja anotacao, nao que ela seja DataFrame.
     """
     divergentes = {
         (par.sigla, par.endpoint)

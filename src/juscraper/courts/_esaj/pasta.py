@@ -39,7 +39,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
 from urllib.parse import unquote_plus
 
 import requests
@@ -47,7 +46,7 @@ from bs4 import BeautifulSoup, Tag
 
 from ...core.download import gravar_arquivo
 from ...core.exceptions import _RecriaSemInit
-from ...core.failures import MOTIVO_NAO_PDF, MOTIVO_RESPOSTA_INESPERADA
+from ...core.failures import MOTIVO_NAO_PDF, MOTIVO_RESPOSTA_INESPERADA, ErroComMotivo
 
 ROTA_DOCUMENTO_MOVIMENTACAO = "abrirDocumentoVinculadoMovimentacao.do"
 """Fim do ``href`` do link de documento público numa movimentação do 1º grau."""
@@ -60,14 +59,12 @@ _ACESSO_NAO_VALIDADO = "Não foi possível validar o seu acesso"
 _TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
-class DocumentoIndisponivelError(_RecriaSemInit):
+class DocumentoIndisponivelError(_RecriaSemInit, ErroComMotivo):
     """A rota respondeu, mas não entregou o PDF do documento.
 
     ``motivo`` é o valor de :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`
     que o chamador grava para o documento.
     """
-
-    motivo: ClassVar[str]
 
     def __init__(self, documento: str, mensagem: str) -> None:
         self.documento = documento

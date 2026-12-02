@@ -5,6 +5,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.stf.download import BASE_URL, build_payload
 from tests._helpers import load_sample
+from tests.stf._collection_helpers import filtros
 
 
 @responses.activate
@@ -16,7 +17,7 @@ def test_contar_decisoes_total_e_facetas():
         body=load_sample("stf", "contar_decisoes/results_normal.json"),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_payload("pejotização", classe="Rcl", tamanho_pagina=0))],
+        match=[json_params_matcher(build_payload(filtros("pejotização", classe="Rcl"), tamanho_pagina=0))],
     )
 
     df = jus.scraper("stf", waf_token="token-de-teste").contar_decisoes("pejotização", classe="Rcl")

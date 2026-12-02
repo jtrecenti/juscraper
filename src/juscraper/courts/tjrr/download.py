@@ -2,7 +2,6 @@
 import re
 import time
 import unicodedata
-from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
@@ -11,7 +10,6 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
-    Paginas,
     baixar_paginas_pedidas,
     exigir_pagina,
     extract_count_with_cascade,
@@ -19,6 +17,7 @@ from juscraper.utils.pagination import (
 )
 
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
+from .schemas import InputCJSGTJRR
 
 BASE_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
 RESULTS_PER_PAGE = 10
@@ -211,33 +210,31 @@ def _resolve_relator_values(
     return resolved
 
 
-def _search(
-    request_fn: RequestFn,
-    form_fields: dict,
-    pesquisa: str,
-    relator: list[str] | None = None,
-    data_inicio: str = "",
-    data_fim: str = "",
-    orgao_julgador: list | None = None,
-    especie: list | None = None,
-) -> str:
-    """Submit the search form and return the HTML response."""
+def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str:
+    """Submit the search form and return the HTML response.
+
+    Args:
+        request_fn: HTTP callable que faz retry + raise_for_status.
+        form_fields: Campos descobertos por :func:`_get_form_fields`.
+        inp: Entrada validada da busca; as datas de julgamento já no formato
+            do backend.
+    """
     data: dict = dict(form_fields.get("defaults", {}))
     data["menuinicial"] = "menuinicial"
-    data[form_fields["pesquisa_name"]] = pesquisa
+    data[form_fields["pesquisa_name"]] = inp.pesquisa
     data["menuinicial:numProcesso"] = ""
-    data["menuinicial:datainicial_input"] = data_inicio
-    data["menuinicial:datafinal_input"] = data_fim
+    data["menuinicial:datainicial_input"] = inp.data_julgamento_inicio or ""
+    data["menuinicial:datafinal_input"] = inp.data_julgamento_fim or ""
     data["javax.faces.ViewState"] = form_fields["viewstate"]
     if form_fields.get("submit_name"):
         data[form_fields["submit_name"]] = ""
-    if orgao_julgador:
-        data["menuinicial:tipoOrgaoList"] = list(orgao_julgador)
-    if especie:
-        data["menuinicial:tipoEspecieList"] = list(especie)
-    if relator:
+    if inp.orgao_julgador:
+        data["menuinicial:tipoOrgaoList"] = list(inp.orgao_julgador)
+    if inp.especie:
+        data["menuinicial:tipoEspecieList"] = list(inp.especie)
+    if inp.relator:
         data["menuinicial:relatorList"] = _resolve_relator_values(
-            list(relator), form_fields.get("relator_map", {})
+            list(inp.relator), form_fields.get("relator_map", {})
         )
 
     headers = {
@@ -481,12 +478,10 @@ def _download_page(
 
 
 def cjsg_download_manager(
-    pesquisa: str,
-    paginas: Paginas | None = None,
+    inp: InputCJSGTJRR,
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
-    **kwargs: Any,
 ) -> list:
     """Download raw HTML results from the TJRR jurisprudence search.
 
@@ -499,16 +494,15 @@ def cjsg_download_manager(
     tabela mais longa.
 
     Args:
-        pesquisa: Search term.
-        paginas: Pages to download (1-based). A página além do fim da
-            tabela mais longa vai para o log ``juscraper.tjrr``, sem requisição.
+        inp: Entrada validada da busca: termo, filtros e ``paginas``
+            (1-based). A página além do fim da tabela mais longa vai para o
+            log ``juscraper.tjrr``, sem requisição.
         request_fn: HTTP callable que faz retry + raise_for_status — em uso
             normal e ``TJRRScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
         sleep_time: Delay (em segundos) antes de cada requisição de
             paginação. Default 1.0; o client normalmente passa
             ``self.sleep_time`` herdado de ``HTTPScraper``.
-        **kwargs: Additional filter parameters.
 
     Raises:
         PaginaInesperadaError: A resposta da busca não é a página de
@@ -520,7 +514,8 @@ def cjsg_download_manager(
             ``ValueError`` e ``RuntimeError``, os erros levantados antes dela.
     """
     form_fields = _get_form_fields(request_fn)
-    first_html = _search(request_fn, form_fields, pesquisa, **kwargs)
+    first_html = _search(request_fn, form_fields, inp)
+    paginas = inp.paginas_normalizadas
     exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
     if paginas is not None and maior_pagina(paginas) == 1:
         # Só a página 1: nada a contar nem a paginar.

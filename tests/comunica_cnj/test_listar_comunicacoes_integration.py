@@ -1,0 +1,50 @@
+"""Integração do ``listar_comunicacoes`` contra a API pública do ComunicaCNJ.
+
+Três requisições: as páginas 1 e 2 de um termo num dia só, com 5 itens por
+página, e a busca pelo número do processo da primeira comunicação. O dia é
+fixo e passado, para a contagem não depender da data em que o teste roda.
+Rodar com ``uv run pytest tests/comunica_cnj -m integration``.
+"""
+import pandas as pd
+import pytest
+
+import juscraper as jus
+from juscraper.aggregators.comunica_cnj.client import ComunicaCNJScraper
+
+pytestmark = pytest.mark.integration
+
+DIA = "2025-03-10"
+COLUNAS = {"numero_processo", "siglaTribunal", "texto", "link", "data_disponibilizacao"}
+
+
+@pytest.fixture(scope="module")
+def scraper() -> ComunicaCNJScraper:
+    return jus.scraper("comunica_cnj")
+
+
+@pytest.fixture(scope="module")
+def tutela_no_dia(scraper: ComunicaCNJScraper) -> pd.DataFrame:
+    """Páginas 1 e 2 de ``"tutela"`` disponibilizadas em ``DIA``, com 5 comunicações por página."""
+    return scraper.listar_comunicacoes(
+        "tutela",
+        paginas=range(1, 3),
+        data_disponibilizacao_inicio=DIA,
+        data_disponibilizacao_fim=DIA,
+        itens_por_pagina=5,
+    )
+
+
+def test_duas_paginas_do_dia_com_as_colunas_esperadas(tutela_no_dia: pd.DataFrame):
+    assert set(tutela_no_dia.columns) >= COLUNAS
+    assert len(tutela_no_dia) == 10
+    assert tutela_no_dia["id"].is_unique
+    assert (tutela_no_dia["data_disponibilizacao"].astype(str) == DIA).all()
+
+
+def test_filtro_por_numero_do_processo(scraper: ComunicaCNJScraper, tutela_no_dia: pd.DataFrame):
+    numero = tutela_no_dia["numero_processo"].iloc[0]
+
+    df = scraper.listar_comunicacoes(numero_processo=numero, paginas=1)
+
+    assert len(df) > 0
+    assert (df["numero_processo"] == numero).all()

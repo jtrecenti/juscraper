@@ -17,6 +17,7 @@ from juscraper.core.exceptions import (
 from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
+from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
 from juscraper.courts.trf6.download import DesafioF5Error
 
 URL = "https://example.test/consulta"
@@ -64,6 +65,9 @@ def test_desafio_f5_passa_a_propria_mensagem():
         WafChallengeError("TJPE", URL, motivo="navegador ausente"),
         DesafioF5Error(URL),
         InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
+        TJMTJSONInvalidoError(URL, 200, 3, content_type="text/html", snippet="<html>"),
+        InvalidJSONResponseError(URL, 200, 1, "application/json", "[]", forma_errada=True),
+        TJMTJSONInvalidoError(URL, 200, 1, "application/json", "[]", forma_errada=True),
         RetryExhaustedError(503, 3),
         ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"),
         AcordaoNaoEncontradoError("1000000-00.2024.8.26.0001", "sem acórdão"),
@@ -74,8 +78,9 @@ def test_desafio_f5_passa_a_propria_mensagem():
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
         BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
     ],
-    ids=["padrao", "mensagem", "waf", "f5", "json", "retry", "esaj-processo", "esaj-acordao",
-         "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada", "busca-recusada"],
+    ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
+         "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada",
+         "busca-recusada"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
@@ -146,6 +151,26 @@ def test_json_invalido_sem_corpo_fica_so_com_o_contexto():
     assert str(erro) == (
         "Resposta sem JSON válido em https://exemplo.test/api após 1 tentativa(s) (status 200, content-type None)."
     )
+
+
+def test_json_fora_da_forma_diz_que_o_corpo_e_json():
+    """O corpo é JSON válido: a mensagem aponta a forma, não um corpo quebrado."""
+    erro = InvalidJSONResponseError("https://exemplo.test/api", 200, 1, "application/json", "[]", forma_errada=True)
+
+    assert erro.forma_errada
+    assert str(erro) == (
+        "Resposta JSON fora da forma esperada em https://exemplo.test/api após 1 tentativa(s) "
+        "(status 200, content-type 'application/json'). Início do corpo: '[]'"
+    )
+
+
+@pytest.mark.parametrize("classe", [InvalidJSONResponseError, TJMTJSONInvalidoError])
+def test_json_invalido_de_pickle_antigo_nao_e_forma_errada(classe):
+    """O estado de antes do atributo não traz ``forma_errada``; o default de classe responde."""
+    erro = classe.__new__(classe)
+    erro.__setstate__({"url": URL, "status_code": 200, "attempts": 1, "content_type": None, "snippet": None})
+
+    assert erro.forma_errada is False
 
 
 def test_estado_antigo_so_com_o_dicionario_restaura_os_atributos():

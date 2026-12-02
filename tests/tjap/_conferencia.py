@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from juscraper.courts.tjap.download import cjsg_download_manager
-from juscraper.utils.pagination import selecao_de_paginas
+from juscraper.courts.tjap.schemas import InputCJSGTJAP
 from tests._conferencia import CasoDeConferencia, json_do_sample, responder, sem_chave
 
 CASOS = (
@@ -12,7 +12,7 @@ CASOS = (
         json_do_sample("tjap", "cjsg/results_normal_page_01.json"),
         sem_chave("dados"),
         lambda r: cjsg_download_manager(
-            "dano moral", selecao_de_paginas([1]), request_fn=responder(r), sleep_time=0
+            InputCJSGTJAP(pesquisa="dano moral", paginas=[1]), request_fn=responder(r), sleep_time=0
         ),
     ),
 )

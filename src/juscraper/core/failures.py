@@ -24,10 +24,11 @@ status HTTP retentável.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Collection, Sequence
-from typing import Any, Protocol, TypeVar
+from typing import Any, ClassVar, Protocol, TypeVar
 
 import requests
 
@@ -183,6 +184,25 @@ EXEMPLOS_NO_AVISO = 3
 """Quantas falhas o aviso agregado e a nota do 401 citam; as demais entram só na contagem."""
 
 
+class ErroComMotivo(Exception):
+    """Base das exceções com motivo de falha próprio, no atributo de classe ``motivo``.
+
+    :func:`motivo_falha_ou_inesperada` devolve o ``motivo`` da classe, e os
+    downloads em lote de :mod:`juscraper.core.lote` convertem toda
+    ``ErroComMotivo`` em linha de falha. Cada exceção herda esta base junto com
+    a que já tem (``OSError``, ``ValueError``, ``RuntimeError``), e
+    ``isinstance`` com a base original continua valendo.
+
+    Cada exceção levantada define o seu ``motivo``, um valor de
+    :data:`MOTIVOS_FALHA`. A base de uma família (``AcordaoIndisponivelError``,
+    ``DocumentoIndisponivelError``) deixa o ``motivo`` para cada subclasse e não
+    é levantada; se for, sai com o :data:`MOTIVO_RESPOSTA_INESPERADA` daqui, em
+    vez de derrubar o lote.
+    """
+
+    motivo: ClassVar[str] = MOTIVO_RESPOSTA_INESPERADA
+
+
 _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
     # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
@@ -231,26 +251,45 @@ def motivo_falha(exc: BaseException) -> str:
 
 
 def motivo_falha_ou_inesperada(exc: BaseException) -> str:
-    """:func:`motivo_falha` da exceção, ou :data:`MOTIVO_RESPOSTA_INESPERADA` fora do vocabulário.
+    """Motivo de falha da linha cujo item levantou ``exc``; :data:`MOTIVO_RESPOSTA_INESPERADA` fora do vocabulário.
 
-    Só as :data:`EXCECOES_DE_FALHA_POR_LINHA` e :class:`CaptchaEsgotadoError`
-    têm motivo próprio. Serve a quem converte qualquer erro de um item em
-    linha de falha, inclusive o que não tem motivo no vocabulário.
+    É o único lugar que escolhe o motivo pela exceção, e serve a quem converte
+    qualquer erro de um item em linha de falha. Têm motivo próprio, nesta ordem:
+
+    - a :class:`ErroComMotivo`, pelo ``motivo`` da classe;
+    - :class:`CaptchaEsgotadoError`, que sai :data:`MOTIVO_CAPTCHA_ESGOTADO`;
+    - as :data:`EXCECOES_DE_FALHA_POR_LINHA`, por :func:`motivo_falha`, menos as
+      que ele recusa (``RetryExhaustedError`` sem status, ``HTTPError`` sem resposta).
     """
+    if isinstance(exc, ErroComMotivo):
+        return exc.motivo
     if isinstance(exc, CaptchaEsgotadoError):
         return MOTIVO_CAPTCHA_ESGOTADO
     if isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA):
-        return motivo_falha(exc)
+        with contextlib.suppress(TypeError):
+            return motivo_falha(exc)
     return MOTIVO_RESPOSTA_INESPERADA
+
+
+def status_http(exc: BaseException) -> int | None:
+    """O status da resposta de ``exc`` quando ele é ``HTTPError``; ``None`` para outra exceção e sem resposta."""
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        return exc.response.status_code
+    return None
+
+
+def e_status(exc: BaseException, *status: int) -> bool:
+    """Diz se ``exc`` é o ``HTTPError`` de um dos ``status`` (ver :func:`status_http`).
+
+    Um conjunto de status entra desempacotado, como
+    ``e_status(exc, *RETRYABLE_STATUSES)``.
+    """
+    return status_http(exc) in status
 
 
 def e_token_invalido(exc: BaseException) -> bool:
     """Diz se ``exc`` é o ``HTTPError`` de :data:`STATUS_TOKEN_INVALIDO`."""
-    return (
-        isinstance(exc, requests.HTTPError)
-        and exc.response is not None
-        and exc.response.status_code == STATUS_TOKEN_INVALIDO
-    )
+    return e_status(exc, STATUS_TOKEN_INVALIDO)
 
 
 def resumir_falhas(falhas: list[str], descricao: str) -> str:

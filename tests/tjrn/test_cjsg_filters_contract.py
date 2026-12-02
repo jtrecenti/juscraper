@@ -16,6 +16,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 
 
@@ -39,21 +40,20 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         body=load_sample("tjrn", "cjsg/no_results.json"),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
-            page=1,
-            nr_processo="00000000000000000000",
+        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(
+            pesquisa="dano moral",
+            numero_processo="00000000000000000000",
             id_classe="123",
             id_orgao_julgador="456",
             id_relator="789",
             id_colegiado="10",
-            dt_inicio="01-01-2024",
-            dt_fim="31-03-2024",
+            data_julgamento_inicio="01-01-2024",
+            data_julgamento_fim="31-03-2024",
             sistema="PJE",
             decisoes="Acórdão",
             jurisdicoes="TJ",
             grau="2",
-        ))],
+        ), page=1))],
     )
 
     df = jus.scraper("tjrn").cjsg(
@@ -101,10 +101,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 # (valor de ``decisoes``, sample, termo, filtros extras do payload). Monocraticas e
 # sentencas nao tem ementa no portal, e ``pesquisa`` busca so na ementa: os
 # samples desses tipos foram capturados sem termo, recortados por periodo.
+_PERIODO = {"data_julgamento_inicio": "01-11-2026", "data_julgamento_fim": "20-11-2026"}
 _DECISOES_CASES = [
     ("Acórdão", "decisoes_acordao.json", "dano moral", {}),
-    ("Decisão", "decisoes_decisao.json", "", {"dt_inicio": "01-11-2026", "dt_fim": "20-11-2026"}),
-    ("Sentença", "decisoes_sentenca.json", "", {"dt_inicio": "01-11-2026", "dt_fim": "20-11-2026"}),
+    ("Decisão", "decisoes_decisao.json", "", _PERIODO),
+    ("Sentença", "decisoes_sentenca.json", "", _PERIODO),
 ]
 
 
@@ -128,7 +129,7 @@ def test_cjsg_decisoes_envia_valor_do_portal(mocker, decisoes, sample, pesquisa,
         status=200,
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(
-            pesquisa, page=1, decisoes=decisoes, **extras,
+            InputCJSGTJRN(pesquisa=pesquisa, decisoes=decisoes, **extras), page=1,
         ))],
     )
 
@@ -167,7 +168,9 @@ def test_cjsg_jurisdicoes_envia_valor_do_portal(mocker, jurisdicoes):
         body=raw,
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", page=1, jurisdicoes=jurisdicoes))],
+        match=[json_params_matcher(
+            build_cjsg_payload(InputCJSGTJRN(pesquisa="dano moral", jurisdicoes=jurisdicoes), page=1),
+        )],
     )
 
     df = jus.scraper("tjrn").cjsg("dano moral", paginas=1, jurisdicoes=jurisdicoes)
@@ -250,7 +253,7 @@ def test_cjsg_sistema_envia_valor_do_portal(mocker):
         body=raw,
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload("dano moral", page=1, sistema="SAJ"))],
+        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(pesquisa="dano moral", sistema="SAJ"), page=1))],
     )
 
     df = jus.scraper("tjrn").cjsg("dano moral", paginas=1, sistema="SAJ")
@@ -286,9 +289,9 @@ def test_cjsg_grau_envia_valor_do_portal(mocker):
         body=raw,
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "", page=1, grau="1", dt_inicio="01-11-2026", dt_fim="20-11-2026",
-        ))],
+        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(
+            pesquisa="", grau="1", data_julgamento_inicio="01-11-2026", data_julgamento_fim="20-11-2026",
+        ), page=1))],
     )
 
     df = jus.scraper("tjrn").cjsg(
@@ -332,9 +335,9 @@ def test_cjsg_buscar_em_inteiro_teor_vai_no_campo_do_portal(mocker, metodo):
         body=raw,
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral", page=1, buscar_em="inteiro_teor", decisoes="Sentença",
-        ))],
+        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(
+            pesquisa="dano moral", buscar_em="inteiro_teor", decisoes="Sentença",
+        ), page=1))],
     )
 
     resultado = getattr(jus.scraper("tjrn"), metodo)(
@@ -400,12 +403,11 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
         body=load_sample("tjrn", "cjsg/no_results.json"),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
-            page=1,
-            dt_inicio="01-01-2024",
-            dt_fim="31-03-2024",
-        ))],
+        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(
+            pesquisa="dano moral",
+            data_julgamento_inicio="01-01-2024",
+            data_julgamento_fim="31-03-2024",
+        ), page=1))],
     )
 
     df = jus.scraper("tjrn").cjsg(

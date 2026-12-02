@@ -125,22 +125,7 @@ class TJRSScraper(HTTPScraper):
             tipo_processo=tipo_processo,
             secao=secao,
         )
-        return cjsg_download_manager(
-            termo=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            orgao_julgador=inp.orgao_julgador,
-            relator=inp.relator,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
-            tipo_processo=inp.tipo_processo,
-            secao=inp.secao,
-        )
+        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
     def cjsg_parse(self, resultados_brutos: list) -> 'pd.DataFrame':
         """Lê as páginas brutas de :meth:`cjsg_download` num DataFrame, uma linha por decisão.

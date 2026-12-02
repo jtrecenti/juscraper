@@ -31,7 +31,9 @@ class TJMGScraper(HTTPScraper):
     que o raspador resolve com o
     `txtcaptcha <https://github.com/jtrecenti/txtcaptcha>`_. O portal marca o
     captcha como validado uma vez por sessão, então a paginação reaproveita a
-    mesma sessão HTTP depois da primeira resolução.
+    mesma sessão HTTP depois da primeira resolução. A consulta de 2a instância
+    (``cposg``) pede o mesmo captcha em parte do dia. Quando a validação expira
+    (HTTP 401), o raspador resolve o captcha de novo e repete o pedido.
 
     Os dois portais derrubam conexões e travam respostas de forma
     intermitente (#440). Os perfis HTTP ``"cjsg"`` e ``"cposg"`` repetem a
@@ -125,19 +127,10 @@ class TJMGScraper(HTTPScraper):
         )
 
         return _cjsg_download(
-            pesquisa=inp.pesquisa or "",
-            paginas=inp.paginas_normalizadas,
-            pesquisar_por=inp.pesquisar_por,
-            order_by=str(inp.order_by),
-            data_julgamento_inicial=inp.data_julgamento_inicio or "",
-            data_julgamento_final=inp.data_julgamento_fim or "",
-            data_publicacao_inicial=inp.data_publicacao_inicio or "",
-            data_publicacao_final=inp.data_publicacao_fim or "",
-            linhas_por_pagina=inp.tamanho_pagina,
+            inp,
             sleep_time=self.sleep_time,
             request_fn=self._request_with_retry,
             session=self.session,
-            auto_chunk=inp.auto_chunk,
         )
 
     def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
@@ -338,9 +331,11 @@ class TJMGScraper(HTTPScraper):
         """Consulta processos de 2o grau do TJMG, com partes e advogados.
 
         Usa a consulta processual pública de 2a instância
-        (``www4.tjmg.jus.br/juridico/sf``), que não tem captcha. Um CNJ pode
-        ter vários recursos (apelação, embargos, agravo...); cada recurso vira
-        uma linha.
+        (``www4.tjmg.jus.br/juridico/sf``). Em parte do dia, o portal pede o
+        captcha numérico do TJMG e responde HTTP 401 até a sessão validá-lo; o
+        raspador o resolve com o ``txtcaptcha`` (extra ``[tjmg]``), como no
+        :meth:`cjsg`, e repete a página. Um CNJ pode ter vários recursos
+        (apelação, embargos, agravo...); cada recurso vira uma linha.
 
         Args:
             id_cnj: CNJ (20 dígitos) ou número TJMG
@@ -354,6 +349,8 @@ class TJMGScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValueError: Quando um número não tem 17 nem 20 dígitos.
+            RuntimeError: Quando o portal pede o captcha e o pacote opcional
+                ``txtcaptcha`` não está instalado.
 
         Returns:
             Uma linha por recurso, com ``id_cnj``, ``processo``,
@@ -372,11 +369,16 @@ class TJMGScraper(HTTPScraper):
         Avisos:
             ``UserWarning``: Quando alguma consulta falha: timeout, erro de
             conexão ou status retryable (403, 429, 5xx) que persistem
-            após as retentativas, ou outro erro HTTP, que não é repetido.
+            após as retentativas, captcha recusado em todas as tentativas,
+            ou outro erro HTTP, que não é repetido.
             A mensagem lista os números afetados. Falha na
             página de resultado gera a linha só com ``id_cnj``, igual a
             um número não encontrado; falha na de partes deixa
-            ``partes=None``.
+            ``partes=None``. Com o captcha falhando em 3 páginas seguidas
+            (recusado em todas as tentativas, ou HTTP 401 mesmo depois de
+            aceito), o lote para: as páginas seguintes saem sem dados e
+            sem requisição, e o aviso diz que o lote parou e lista também
+            os números que ficaram sem consulta.
 
         Examples: Exemplo
             >>> import juscraper as jus

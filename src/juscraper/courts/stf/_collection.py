@@ -18,16 +18,6 @@ from .download import MAX_REGISTROS, build_payload
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 from .schemas import InputListarDecisoesSTF
 
-FILTERS = {
-    "base",
-    "classe",
-    "buscar_em",
-    "data_julgamento_inicio",
-    "data_julgamento_fim",
-    "data_publicacao_inicio",
-    "data_publicacao_fim",
-}
-
 
 def exact_total(response: dict) -> int:
     """Recusa totais aproximados ou que não representem contagens inteiras."""
@@ -72,24 +62,26 @@ class Collection:
 
     def __init__(
         self,
-        buscar: Callable[[dict], dict],
+        buscar: Callable[[dict, int | None], dict],
         intervalo: float,
         entrada: InputListarDecisoesSTF,
         limites: LimitesDatas,
     ) -> None:
         self.buscar = buscar
         self.intervalo = intervalo
+        # A ordem das classes não muda a busca: ordenadas, a identidade do checkpoint também não muda.
+        classes = entrada.classe
+        if classes:
+            entrada = entrada.model_copy(
+                update={"classe": sorted(set([classes] if isinstance(classes, str) else classes))}
+            )
         self.inp = entrada
-        self.filters = entrada.model_dump(include=FILTERS)
-        if self.filters["classe"]:
-            classes = self.filters["classe"]
-            self.filters["classe"] = sorted(set([classes] if isinstance(classes, str) else classes))
         # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` por ``search_input``.
         self.axis = "publicacao" if any(limites["publicacao"]) else "julgamento"
         self.inicio, self.fim = limites[self.axis]
         self.selecao = entrada.paginas_normalizadas
         if self.selecao is not None:  # A maior página valida as demais, sem percorrer o ``range``.
-            build_payload(pagina=maior_pagina(self.selecao), tamanho_pagina=entrada.tamanho_pagina)
+            build_payload(entrada, pagina=maior_pagina(self.selecao), tamanho_pagina=entrada.tamanho_pagina)
         # A página repetida é baixada uma vez só, como nos demais raspadores; a lista sem
         # repetição é a da identidade do checkpoint.
         self.pages = None if self.selecao is None else list(paginas_unicas(self.selecao))
@@ -97,7 +89,7 @@ class Collection:
             "base": entrada.base,
             "pages": self.pages,
             "page_size": entrada.tamanho_pagina,
-            "payload": build_payload(entrada.pesquisa, tamanho_pagina=0, **self.filters),
+            "payload": build_payload(entrada, tamanho_pagina=0),
             "contract": "exact-counts-disjoint-days-id-order-v2",
         }
         self.store = Checkpoint(entrada.checkpoint_dir, resume=entrada.resume, identity=identidade)
@@ -105,15 +97,15 @@ class Collection:
 
     def payload(self, window: Window, page: int = 1, size: int = 0) -> dict:
         """Mantém os filtros de origem ao ajustar a janela e a referência temporal."""
-        filters = dict(self.filters)
-        for end, value in (("inicio", window.lower), ("fim", window.upper)):
-            if value is not None:
-                filters[f"data_{self.axis}_{end}"] = value.strftime(self.inp.BACKEND_DATE_FORMAT)
+        datas = {
+            f"data_{self.axis}_{end}": value.strftime(self.inp.BACKEND_DATE_FORMAT)
+            for end, value in (("inicio", window.lower), ("fim", window.upper))
+            if value is not None
+        }
         payload = build_payload(
-            self.inp.pesquisa,
+            self.inp.model_copy(update=datas),
             pagina=page,
             tamanho_pagina=size,
-            **filters,
             reference_time=self.store.manifest.reference_time if self.pages is None else None,
         )
         payload["track_total_hits"] = True
@@ -131,12 +123,12 @@ class Collection:
             ]
         return payload
 
-    def request(self, payload: dict) -> dict:
-        """Espaça buscas e exige contagem exata em cada resposta."""
+    def request(self, payload: dict, page: int | None = None) -> dict:
+        """Espaça buscas e exige contagem exata em cada resposta; ``page`` vai para o erro."""
         if self.requested:
             time.sleep(self.intervalo)
         self.requested = True
-        resposta = self.buscar(payload)
+        resposta = self.buscar(payload, page)
         exact_total(resposta)
         return resposta
 
@@ -232,7 +224,8 @@ class Collection:
         seen: set[tuple[str, str]] = set()
         for page in pages:
             payload = self.payload(window, page, self.inp.tamanho_pagina)
-            response = self.request(payload)
+            # Na coleta integral, a página é da janela de datas, não a que o usuário vê.
+            response = self.request(payload, page if self.pages is not None else None)
             if exact_total(response) != total:
                 raise ValueError("Contagem STF mudou durante a janela.")
             rows = parse_decisoes([response])

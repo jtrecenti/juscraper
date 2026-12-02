@@ -8,9 +8,9 @@ from typing import TypeGuard
 
 import pytest
 
-import juscraper
 from juscraper.core.avisos import avisar
 from juscraper.core.failures import avisar_falhas
+from tests._ast_do_pacote import arvores_do_pacote
 
 
 def test_aviso_chamado_daqui_aponta_para_esta_linha():
@@ -53,13 +53,11 @@ def test_nenhum_warnings_warn_fora_de_avisos():
     # Gate: aviso emitido direto com ``warnings.warn`` volta a depender de
     # ``stacklevel`` contado à mão, que um decorador ou helper desloca.
     # ``warnings.filterwarnings`` e ``catch_warnings`` continuam permitidos.
-    raiz = pathlib.Path(juscraper.__file__).parent
-    permitido = raiz / "core" / "avisos.py"
     diretos = [
-        f"{arquivo.relative_to(raiz)}:{no.lineno}"
-        for arquivo in sorted(raiz.rglob("*.py"))
-        if arquivo != permitido
-        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))
+        f"{caminho}:{no.lineno}"
+        for caminho, arvore in arvores_do_pacote().items()
+        if caminho != "core/avisos.py"
+        for no in ast.walk(arvore)
         if _emite_aviso_direto(no)
     ]
 

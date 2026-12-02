@@ -15,6 +15,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjro.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
 
 
@@ -39,18 +40,20 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         status=200,
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
+            InputCJSGTJRO(
+                pesquisa="dano moral",
+                tipo=["ACÓRDÃO"],
+                numero_processo="00000000000000000000",
+                relator="FULANO DE TAL",
+                orgao_julgador=42,
+                orgao_julgador_colegiado=7,
+                classe="Apelacao",
+                data_julgamento_inicio="2024-01-01",
+                data_julgamento_fim="2024-03-31",
+                instancia=[2],
+                termo_exato=True,
+            ),
             offset=0,
-            tipo=["ACÓRDÃO"],
-            nr_processo="00000000000000000000",
-            relator="FULANO DE TAL",
-            orgao_julgador=42,
-            orgao_julgador_colegiado=7,
-            classe="Apelacao",
-            data_julgamento_inicio="2024-01-01",
-            data_julgamento_fim="2024-03-31",
-            instancia=[2],
-            termo_exato=True,
         ))],
     )
 
@@ -151,10 +154,10 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
         status=200,
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(
-            "dano moral",
+            InputCJSGTJRO(
+                pesquisa="dano moral", data_julgamento_inicio="2024-01-01", data_julgamento_fim="2024-03-31"
+            ),
             offset=0,
-            data_julgamento_inicio="2024-01-01",
-            data_julgamento_fim="2024-03-31",
         ))],
     )
 

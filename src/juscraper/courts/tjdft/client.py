@@ -97,19 +97,10 @@ class TJDFTScraper(HTTPScraper):
             espelho=espelho,
         )
         brutos: list = cjsg_download(
-            query=inp.pesquisa,
-            paginas=inp.paginas_normalizadas,
+            inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
-            sinonimos=inp.sinonimos,
-            espelho=inp.espelho,
-            buscar_em=inp.buscar_em,
-            quantidade_por_pagina=inp.tamanho_pagina,
             base_url=self.BASE_URL,
-            data_julgamento_inicio=inp.data_julgamento_inicio,
-            data_julgamento_fim=inp.data_julgamento_fim,
-            data_publicacao_inicio=inp.data_publicacao_inicio,
-            data_publicacao_fim=inp.data_publicacao_fim,
         )
         return brutos
 
