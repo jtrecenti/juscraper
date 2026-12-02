@@ -116,7 +116,7 @@ A perna marcada com `cobertura` na matriz mede a cobertura, publica o total e a 
 | **Contrato** — API publica via `responses` + samples | `test_*_contract.py` | nenhum | Antes da refatoracao #84 |
 | **Granular** — funcao pura testada direto | `test_*_granular.py` | nenhum | Apos cada fase da #84 |
 | **Cassete** — fluxo multi-step com `pytest-recording` | `test_*_cassette.py` | `vcr` | Caso a caso (TJPE, TJRR, JusBR) |
-| **Integracao** — scraper contra tribunal real | `test_*_integration.py` | `integration` | Sob demanda |
+| **Integracao** — scraper contra tribunal real | `test_*_integration.py` | `integration` | Todo endpoint público (ver **Estado-alvo da integração e definição de pronto**) |
 
 ### Marker `anti_bot` — bloqueio anti-bot esperado (refs #292)
 
@@ -235,6 +235,26 @@ O valor de `tribunal` é o nome do diretório em `tests/`, ou vários separados 
 Os tribunais que falharam no runner numa medição comparada com IP residencial estão na variável `FORA_DO_CI` do workflow, e a execução completa ignora os testes e os notebooks deles. A execução dirigida ignora a lista. Como os IPs dos runners mudam a cada execução, um tribunal fora da lista também pode falhar só no runner; antes de tratar a falha como regressão, reproduzi-la localmente.
 
 A execução completa disparada da `main` com `-f atualizar_issue=true` reescreve uma única issue, com a label `tribunal-quebrado`. Editar o corpo não notifica ninguém. O workflow comenta na issue, e portanto notifica, só quando a lista de testes que falham muda de uma execução para a outra. Essa lista fica gravada num comentário HTML no fim do corpo, e é contra ela que a execução seguinte compara; por isso o corpo não deve ser editado à mão. Quando o job dos testes não termina bem, a issue não é tocada, porque o retrato daquela execução está incompleto. A issue só muda nesse disparo: a data no corpo diz qual execução ela retrata, e uma falha ali pode já ter sido corrigida. As outras execuções deixam o resultado só no resumo da execução. A montagem do corpo e a comparação ficam em `scripts/integration_report.py`, coberto por `tests/integration_report/`.
+
+### Estado-alvo da integração e definição de pronto
+
+O estado-alvo é todo endpoint público com teste ao vivo. Endpoint público é o método que a tabela de cobertura lista para um raspador registrado em `jus.scraper()` (`scripts/tabela_cobertura.py`): método de consulta, sem os auxiliares (`auth`, `set_*`, `listar_classes` e os outros catálogos de filtros), sem as etapas `*_download`/`*_parse` e sem stub. A área está pronta quando:
+
+- cada endpoint público é chamado por um teste `integration` em `tests/<nome>/`, com poucas requisições: uma página, filtro estreito e `paginas` explícito, como em `tests/comunica_cnj/test_listar_comunicacoes_integration.py`;
+- o endpoint sem teste ao vivo está em `SEM_INTEGRACAO`, em `tests/test_integracao_por_endpoint.py`, com o motivo; a chave vale para um método (`"tjto.cjsg_ementa"`) ou para o raspador inteiro (`"jusbr"`);
+- `tests/test_integracao_por_endpoint.py` passa. Ele roda na suíte offline e reprova o endpoint novo sem teste ao vivo e fora da lista, e também a exceção de endpoint que saiu ou que ganhou teste ao vivo.
+
+O teste ao vivo conta quando chama o método por atributo (`scraper.cjsg(...)`) num teste marcado `integration` (no teste, na classe ou no `pytestmark` do módulo), numa fixture ou função auxiliar do diretório que esse teste usa, ou numa classe-base dos módulos auxiliares da raiz de `tests/`, como `CJSGComum`. A guarda lê a árvore sintática: não contam o nome numa docstring, a referência sem chamada, o teste offline e o teste desligado por `xfail` ou `skip`, que roda sem dar sinal de regressão; o endpoint cujo único teste ao vivo está desligado entra em `SEM_INTEGRACAO`. As etapas (`cjsg_download` + `cjsg_parse`) não contam pelo método público, que tem validação e embrulho próprios, e o método de uma linha e o de lote (`baixar_acordao` e `baixar_acordaos`) contam separados.
+
+Falha externa aparece como falha. A sobrecarga do DataJud (HTTP 429 com `es_rejected_execution_exception`, timeout ou shards rejeitados) reprova `tests/datajud/test_datajud_integration.py`, sem `xfail`, e a execução completa do workflow `Integração` a registra na issue `tribunal-quebrado`. O `xfail` condicional fica para o bloqueio que depende do IP do cliente (marker `anti_bot`). Antes de tratar a falha do DataJud como regressão, conferir o cluster com `curl` direto no `_search` do índice: em 01/12/2026, o `curl` nos índices do TJRR e do TJAC recebeu 429, e o teste rodado numa cópia da `main` falhou do mesmo jeito.
+
+#### Limites conhecidos
+
+- Os endpoints sem teste ao vivo que conte, com o motivo de cada um, estão em `SEM_INTEGRACAO`: hoje o JusBR inteiro (o token sai do login no gov.br, com uma pessoa), o `cjsg` do TJAP e do TJGO (Cloudflare Turnstile; os testes seguem em `xfail`, que avisa quando a coleta voltar) e o `cjsg_ementa` do TJTO (o WAF do portal deixa passar só as 4 requisições que a integração do TJTO já faz).
+- PDPJ: os testes ao vivo pulam sem `JUSCRAPER_PDPJ_TOKEN`, que o workflow `Integração` não recebe; rodam só localmente, com o token de quem roda.
+- A guarda confere que o endpoint é chamado ao vivo, não o que o teste afirma sobre o resultado; a força da asserção fica com a revisão.
+- A guarda imita o pytest pela árvore sintática, sem coletar os testes. Ficam de fora a fixture do `tests/conftest.py` da raiz, a classe-base importada de módulo que não seja `tests/_*.py`, a marca dada por `pytest.param(..., marks=...)` e a marca acrescentada por hook; o teste ao vivo escrito assim não conta, e a guarda pede a exceção. Coletar com o pytest cobriria esses casos, ao custo de um pytest dentro do teste.
+- O workflow `Integração` dirigido a `jusbr` sai com o código 5 (nada coletado).
 
 ### Teste de mutação
 
@@ -510,7 +530,7 @@ Checklist obrigatória para o PR que adiciona o raspador:
 5. **Teste de schema** em `tests/<xx>/test_<endpoint>_schema_contract.py` ou em `tests/schemas/`: validar parâmetros documentados, defaults e rejeição de valores fora do domínio. A instanciação direta do modelo rejeita kwargs desconhecidos com `ValidationError`; o contrato do método público deve conferir a conversão para `TypeError` quando todos os erros são `extra_forbidden`.
 6. **Teste de propagação de filtros** em `tests/<xx>/test_<endpoint>_filters_contract.py`: chama o método público passando **todos** os filtros simultaneamente e o matcher (`urlencoded_params_matcher`/`json_params_matcher`/`query_param_matcher`) confirma que cada filtro chegou no body/params. Fecha o gap onde o happy-path com filtros vazios não detecta uma quebra de propagação.
 7. **Nomes antigos recusados** no `test_<endpoint>_filters_contract.py`: os aliases de busca e de data removidos na 0.7.0 (`query`, `termo`, `data_inicio`, `data_fim`, `data_julgamento_de`/`_ate`, `data_publicacao_de`/`_ate`) levantam `TypeError` pelo schema: um teste por método público passa todos de uma vez, `assert_unknown_kwarg_raises(metodo, [*ALIASES_REMOVIDOS, ...])` (`tests/_helpers.py`), como em `tests/tjrn/test_cjsg_filters_contract.py`. Parâmetro só nomeado entra em `_METODOS_SO_NOMEADOS` de `tests/test_deprecacao.py`. Alias deprecado próprio do endpoint, enquanto existir, leva um teste do `DeprecationWarning` e de que o valor chega ao body/params como o canônico.
-8. **Sem `@pytest.mark.integration`** no contrato.
+8. **Sem `@pytest.mark.integration`** no contrato. O teste ao vivo de cada endpoint público vai em `tests/<xx>/test_<endpoint>_integration.py`, ou o endpoint entra em `SEM_INTEGRACAO` com o motivo (ver **Estado-alvo da integração e definição de pronto**).
 9. **Sem dependência de rede, relógio ou TLS real**. Adapter TLS custom: testar só montagem (`isinstance`).
 10. **Fluxos multi-step com ordem obrigatória** usam `responses.registries.OrderedRegistry`.
 11. **Captchas, tokens dinâmicos e libs externas** (`txtcaptcha`, `browser_cookie3`) são **mockados** — nunca invocados. Injetar fakes via `mocker.patch.dict(sys.modules, ...)` para lazy imports ausentes das deps.
