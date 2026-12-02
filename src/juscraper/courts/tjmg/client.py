@@ -374,7 +374,11 @@ class TJMGScraper(HTTPScraper):
             A mensagem lista os números afetados. Falha na
             página de resultado gera a linha só com ``id_cnj``, igual a
             um número não encontrado; falha na de partes deixa
-            ``partes=None``.
+            ``partes=None``. Com o captcha falhando em 3 páginas seguidas
+            (recusado em todas as tentativas, ou HTTP 401 mesmo depois de
+            aceito), o lote para: as páginas seguintes saem sem dados e
+            sem requisição, e o aviso diz que o lote parou e lista também
+            os números que ficaram sem consulta.
 
         Examples: Exemplo
             >>> import juscraper as jus
