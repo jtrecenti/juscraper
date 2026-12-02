@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import warnings
 from datetime import date
+from typing import Any
 
+import bs4
 import pytest
 import requests
 import responses
@@ -72,15 +74,19 @@ def _add_lista(botao: str, lista: str) -> None:
     _add_post_escolha(lista, match=[urlencoded_body_subset_matcher({botao: botao})])
 
 
+_FILTROS: dict[str, Any] = {
+    "data_julgamento_inicio": "12/01/2010",
+    "data_julgamento_fim": "13/01/2010",
+    "meio_tramitacao": "FISICO",
+}
+
+
 def _cjsg(tipo_decisao: TipoDecisao = "acordaos", **kwargs):
-    return jus.scraper("tjpe").cjsg(
-        "dano moral",
-        data_julgamento_inicio="12/01/2010",
-        data_julgamento_fim="13/01/2010",
-        meio_tramitacao="FISICO",
-        tipo_decisao=tipo_decisao,
-        **kwargs,
-    )
+    return jus.scraper("tjpe").cjsg("dano moral", tipo_decisao=tipo_decisao, **_FILTROS, **kwargs)
+
+
+def _cjsg_download(tipo_decisao: TipoDecisao = "acordaos"):
+    return jus.scraper("tjpe").cjsg_download("dano moral", tipo_decisao=tipo_decisao, **_FILTROS)
 
 
 @pytest.mark.parametrize(("tipo_decisao", "botao", "lista", "n_linhas"), [ACORDAOS, MONOCRATICAS])
@@ -101,7 +107,7 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
     # Além do aviso da divisão, o de que as janelas somam menos que o teto: a escolha no teto é de outra busca.
     with (
         pytest.warns(UserWarning, match="pelo menos 1000 resultados.*dividida por data_julgamento"),
-        pytest.warns(UserWarning, match="somaram 5"),
+        pytest.warns(UserWarning, match="1000 documentos, somados acórdãos e monocráticas, e as janelas .* somaram 5"),
     ):
         df = _cjsg(tipo_decisao)
 
@@ -110,6 +116,35 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
     if tipo_decisao == "acordaos":
         assert set(df["data_julgamento"]) == {date(2010, 1, 13)}
     assert len(responses.calls) == 7
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_divisao_le_cada_pagina_da_lista_uma_vez(mocker, monkeypatch):
+    """Na divisão, cada página da lista é lida uma vez: documentos, índices e total saem da mesma árvore.
+
+    Antes, a página era lida inteira, de novo em pedaços, um por documento, e
+    outra vez para o total: seis leituras da página 1 de quatro acórdãos.
+    """
+    mocker.patch("time.sleep")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+    _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
+    leituras_da_lista = []
+    iniciar = bs4.BeautifulSoup.__init__
+
+    def contar(self, markup="", *args, **kwargs):
+        if "resultadoDataTable" in str(markup):
+            leituras_da_lista.append(len(str(markup)))
+        iniciar(self, markup, *args, **kwargs)
+
+    monkeypatch.setattr(bs4.BeautifulSoup, "__init__", contar)
+
+    with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram"):
+        brutos = _cjsg_download()
+
+    assert len(brutos) == 1
+    assert len(leituras_da_lista) == 1
 
 
 @responses.activate(registry=OrderedRegistry)

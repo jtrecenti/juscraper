@@ -85,7 +85,8 @@ class BuscaComTeto(Generic[_Pagina]):
             criada pela divisão que cai fora dela interrompe a coleta: o
             portal ignorou o filtro de data.
         nome_dos_itens: O que ``itens`` lista, para as mensagens do laço comum
-            (:func:`baixar_com_teto`).
+            (:func:`baixar_com_teto`), e o que a contagem das janelas conta,
+            para o aviso de que elas somam menos que a busca.
         paginas_declaradas: Lê numa página os totais de páginas que o portal
             declara, conferidos com a contagem no laço comum (``totais_links``
             de :func:`~juscraper.utils.pagination.contagem_pelos_resultados`).
@@ -320,9 +321,10 @@ def baixar_dividindo_por_data(
 
     if coleta.soma_das_janelas < coleta.total_da_busca:
         avisar(
-            f"{busca.tribunal}: a busca informou {busca.descrever(coleta.total_da_busca)} resultados, e as janelas de "
-            f"{busca.rotulo} somaram {coleta.soma_das_janelas}. A diferença não foi baixada: é registro sem essa "
-            "data, com data fora do intervalo dividido, ou que saiu do índice do portal durante a coleta."
+            f"{busca.tribunal}: a busca informou {busca.descrever(coleta.total_da_busca)} {busca.nome_dos_itens}, "
+            f"e as janelas de {busca.rotulo} somaram {coleta.soma_das_janelas}. A diferença não foi baixada: é "
+            "registro sem essa data, com data fora do intervalo dividido, ou que saiu do índice do portal durante a "
+            "coleta."
         )
     return _sem_repetidos(busca, coleta.janelas)
 

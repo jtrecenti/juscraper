@@ -36,7 +36,7 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.params import data_usuario_iso, ler_data_usuario, to_br_date
 
-from .parse import arvore_da_pagina, cjsg_parse, is_results_page, linhas_da_pagina, recusa_da_busca
+from .parse import arvore_da_pagina, cjsg_parse, documentos_da_pagina, is_results_page, recusa_da_busca
 from .schemas import InputCJSGTJPE, TipoDecisao
 
 logger = logging.getLogger(__name__)
@@ -113,7 +113,7 @@ def extract_viewstate(html: str) -> str:
     return match.group(1)
 
 
-def extract_total_docs(html: str) -> int | None:
+def extract_total_docs(html: str | Tag) -> int | None:
     """Lê o total de documentos do cabeçalho ou da página de escolha (refs #87).
 
     Sem os seletores, o HTML da página (``fallback_html``) só é lido com o
@@ -121,12 +121,15 @@ def extract_total_docs(html: str) -> int | None:
     encontrados" numa ementa não vira total. O aviso de busca vazia só vale
     quando nenhuma contagem aparece, e só nas células da tabela de escolha.
 
+    Args:
+        html: A página, ou a página já lida, para não lê-la de novo.
+
     Returns:
         O total; ``None`` quando a página não traz a contagem nem o aviso de
             busca vazia (markup novo, resposta parcial). O download levanta
             nesse caso, por :func:`contagem_pelos_resultados`.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
     n = extract_count_with_cascade(soup, css_selectors=_PAGINATION_CSS_SELECTORS, regex_patterns=_PAGINATION_REGEXES)
     if n is None:
         n = extract_count_with_cascade(
@@ -632,53 +635,41 @@ class _PaginaDaDivisao:
 
     Na escolha, ``contagem`` é a soma dos dois tipos, que decide a divisão,
     ``documentos`` é ``None`` e ``lista`` pede as páginas (1-based) da lista
-    do tipo pedido nessa sessão. Na lista, ``documentos`` são as linhas lidas
-    (:func:`~.parse.linhas_da_pagina`), de que a divisão retira, no lugar, o
-    documento que já veio numa janela anterior; :meth:`texto` remonta o HTML
-    sem ele. ``html`` vazio é a lista do tipo pedido sem documento na janela.
+    do tipo pedido nessa sessão. Na lista, ``documentos`` são as decisões
+    lidas (:func:`~.parse.documentos_da_pagina`), de que a divisão retira, no
+    lugar, a que já veio numa janela anterior; :meth:`texto` remonta o HTML
+    sem ela. ``html`` vazio é a lista do tipo pedido sem documento na janela.
     """
 
     html: str
     contagem: int | None
     documentos: list[dict] | None = None
     lista: Callable[[int], "_PaginaDaDivisao"] | None = None
-    # O índice de cada documento lido na tabela da lista, pela identidade da linha.
+    # O índice de cada decisão lida na tabela da lista, pela identidade do dicionário.
     _indices: dict[int, str] = field(default_factory=dict)
 
     @classmethod
-    def da_lista(cls, html: str, contagem: int | None = None) -> "_PaginaDaDivisao":
-        """Página da lista, com os documentos lidos dela, um a um, pelas células de cada um."""
+    def da_lista(cls, html: str, *, primeira: bool = False) -> "_PaginaDaDivisao":
+        """Página da lista, lida uma vez: as decisões e, na ``primeira``, o total do tipo pedido."""
         if not is_results_page(html):
-            return cls(html, contagem)
+            return cls(html, None)
         soup = arvore_da_pagina(html)
-        documentos: list[dict] = []
-        indices: dict[int, str] = {}
-        for indice in dict.fromkeys(_INDICE_NA_TABELA.findall(html)):
-            linhas = [celula.parent for celula in soup.find_all("td", id=_celulas_do_documento(indice))]
-            for documento in linhas_da_pagina("".join(str(linha) for linha in linhas)):
-                documentos.append(documento)
-                indices[id(documento)] = indice
-        return cls(html, contagem, documentos, _indices=indices)
+        pares = documentos_da_pagina(html, soup)
+        documentos = [documento for _, documento in pares]
+        indices = {id(documento): indice for indice, documento in pares}
+        return cls(html, extract_total_docs(soup) if primeira else None, documentos, _indices=indices)
 
     def texto(self) -> str:
-        """O HTML da página sem os documentos que a divisão retirou, que :func:`cjsg_parse` lê."""
+        """O HTML da página sem as decisões que a divisão retirou, que :func:`cjsg_parse` lê."""
         if self.documentos is None or len(self.documentos) == len(self._indices):
             return self.html
         ficaram = {self._indices[id(documento)] for documento in self.documentos}
         soup = arvore_da_pagina(self.html)
         for indice in set(self._indices.values()) - ficaram:
-            for celula in soup.find_all("td", id=_celulas_do_documento(indice)):
+            for celula in soup.find_all("td", id=re.compile(rf":resultadoDataTable:{indice}:")):
                 if celula.parent is not None:
                     celula.parent.decompose()
         return str(soup)
-
-
-# As células de um documento da lista têm o índice dele no id: "j_id81:resultadoDataTable:6:j_id100".
-_INDICE_NA_TABELA = re.compile(r':resultadoDataTable:(\d+):[^"]*"')
-
-
-def _celulas_do_documento(indice: str) -> re.Pattern[str]:
-    return re.compile(rf":resultadoDataTable:{indice}:")
 
 
 def _contagem_na_divisao(pagina: _PaginaDaDivisao) -> int | None:
@@ -746,7 +737,7 @@ def _baixar_dividindo(
                 return _PaginaDaDivisao("", 0, [])
             html, vs = step3_choose_tipo(request_fn, sessao.viewstate, sessao.html, rotulo)
             paginar = functools.partial(step4_paginate, request_fn, vs, extract_pagination_ids(html), inp.pesquisa)
-            return _PaginaDaDivisao.da_lista(html, extract_total_docs(html))
+            return _PaginaDaDivisao.da_lista(html, primeira=True)
 
         return pedir
 
@@ -775,7 +766,8 @@ def _baixar_dividindo(
         sleep_time=sleep_time,
         contagem_para_no_teto=True,
         data_do_item=_data_do_documento,
-        nome_dos_itens="documentos",
+        # A contagem de cada janela é a da escolha, com os dois tipos, mesmo quando só um é baixado.
+        nome_dos_itens="documentos, somados acórdãos e monocráticas",
         listas_da_janela=lambda pagina: [pagina.lista] if pagina.lista else [],
     )
     return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim) if p.html]

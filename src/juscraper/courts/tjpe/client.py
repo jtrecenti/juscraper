@@ -455,7 +455,12 @@ class TJPEScraper(HTTPScraper):
                 delas sai em ``decisao``, coluna que só existe quando a
                 busca traz monocráticas (nos acórdãos, o texto sai em
                 ``acordao``). O portal não publica ``orgao_julgador`` nem
-                ``data_julgamento`` das monocráticas.
+                ``data_julgamento`` das monocráticas, nem a
+                ``data_publicacao`` dos processos eletrônicos, que sai
+                ``NaT``: as monocráticas eletrônicas ficam sem data. O
+                campo que o portal mostra como "-" sai ``None``.
+                ``processo`` vem como o portal o mostra, com a classe junto
+                do número.
 
         Examples: Exemplo
             >>> import juscraper as jus
