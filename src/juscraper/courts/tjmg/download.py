@@ -25,7 +25,7 @@ from juscraper.utils.pagination import (
     menor_pagina,
     pagina_pedida,
 )
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
 
 from .captcha import PortalCaptcha, exigir_captcha, repetir_revalidando
 from .parse import (
@@ -501,11 +501,6 @@ def _datas_da_janela(inicio: str | None, fim: str | None) -> dict[str, str]:
     return {"dataJulgamentoInicial": to_br_date(inicio) or "", "dataJulgamentoFinal": to_br_date(fim) or ""}
 
 
-def _iso(data_br: str | None) -> str | None:
-    data = ler_data_usuario(data_br)
-    return data.isoformat() if data else None
-
-
 def _baixar_dividindo(
     primeira: str,
     pedir: Callable[[int, int, dict[str, str]], str],
@@ -538,7 +533,7 @@ def _baixar_dividindo(
     Returns:
         O HTML de cada página baixada, sem os acórdãos repetidos entre janelas.
     """
-    inicio, fim = _iso(inp.data_julgamento_inicio), _iso(inp.data_julgamento_fim)
+    inicio, fim = data_usuario_iso(inp.data_julgamento_inicio), data_usuario_iso(inp.data_julgamento_fim)
     guardadas = {(inicio, fim): primeira}
     totais: dict[tuple[tuple[str, str], ...], int] = {}
 

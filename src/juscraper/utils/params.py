@@ -169,6 +169,12 @@ def ler_data_usuario(value: object) -> date | None:
     return None
 
 
+def data_usuario_iso(value: object) -> str | None:
+    """A data do usuário (:func:`ler_data_usuario`) em ``AAAA-MM-DD``; ``None`` fora dos formatos aceitos."""
+    data = ler_data_usuario(value)
+    return data.isoformat() if data else None
+
+
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
 
 
@@ -817,6 +823,7 @@ __all__ = [
     "apply_input_pipeline_search",
     "coerce_brazilian_date",
     "converter_intervalo_usuario",
+    "data_usuario_iso",
     "exigir_algum_criterio",
     "fill_open_ended_dates",
     "informado",
