@@ -11,8 +11,11 @@ import pytest
 from tests._tooling import git_saida as git
 
 RAIZ = Path(__file__).resolve().parents[2]
-CODIGO_ANTIGO = '"""Módulo de exemplo."""\n\n\ndef obter_numero():\n    """Retorna o número."""\n    return 1\n'
-CODIGO_CORRIGIDO = CODIGO_ANTIGO.replace("obter_numero():", "obter_numero() -> int:")
+# Só ``tests/`` tem dispensa temporária: o exemplo é um helper de teste com argumento sem uso (ARG001).
+CODIGO_ANTIGO = "def obter_numero(valor):\n    return 1\n"
+CODIGO_CORRIGIDO = CODIGO_ANTIGO.replace("obter_numero(valor):", "obter_numero():")
+# Em src/, o exemplo de dívida é a anotação de retorno (ANN201), que os testes dispensam de vez.
+MODULO_SEM_ANOTACAO = '"""Módulo."""\n\n\ndef obter():\n    """Retorna."""\n    return 1\n'
 
 
 def gravar_excecoes(raiz, excecoes):
@@ -48,9 +51,9 @@ def repositorio(tmp_path):
         (tmp_path / diretorio).mkdir()
     shutil.copyfile(RAIZ / "pyproject.toml", tmp_path / "pyproject.toml")
     shutil.copyfile(RAIZ / "scripts/check_lint_policy.py", tmp_path / "scripts/check_lint_policy.py")
-    (tmp_path / "src/antigo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
+    (tmp_path / "tests/antigo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
     (tmp_path / "tests/__init__.py").touch()
-    gravar_excecoes(tmp_path, {"src/antigo.py": ["ANN201"]})
+    gravar_excecoes(tmp_path, {"tests/antigo.py": ["ARG001"]})
     git(tmp_path, "init", "-q")
     git(tmp_path, "config", "core.hooksPath", "/dev/null")
     registrar_base(tmp_path)
@@ -65,63 +68,63 @@ def test_codigo_antigo_passa_com_a_dispensa_existente(repositorio):
 
 
 def test_correcao_com_remocao_da_dispensa_passa(repositorio):
-    (repositorio / "src/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
+    (repositorio / "tests/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
     gravar_excecoes(repositorio, {})
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
 
 def test_correcao_exige_retirar_dispensa_obsoleta(repositorio):
-    (repositorio / "src/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
+    (repositorio / "tests/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "Remova a dispensa obsoleta: src/antigo.py: ANN201" in resultado.stderr
+    assert "Remova a dispensa obsoleta: tests/antigo.py: ARG001" in resultado.stderr
 
 
 def test_arquivo_excluido_exige_retirar_dispensa(repositorio):
-    (repositorio / "src/antigo.py").unlink()
+    (repositorio / "tests/antigo.py").unlink()
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "dispensa obsoleta: src/antigo.py: ANN201" in resultado.stderr
+    assert "dispensa obsoleta: tests/antigo.py: ARG001" in resultado.stderr
 
 
 def test_nova_ocorrencia_da_regra_dispensada_no_mesmo_arquivo_passa(repositorio):
-    caminho = repositorio / "src/antigo.py"
-    caminho.write_text(CODIGO_ANTIGO + '\n\ndef outro_numero():\n    """Retorna outro número."""\n    return 2\n')
+    caminho = repositorio / "tests/antigo.py"
+    caminho.write_text(CODIGO_ANTIGO + '\n\ndef outro_numero(extra):\n    return 2\n')
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
 
 def test_arquivo_novo_nao_herda_dispensa(repositorio):
-    (repositorio / "src/novo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
+    (repositorio / "tests/novo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "src/novo.py:4: ANN201" in resultado.stderr
+    assert "tests/novo.py:1: ARG001" in resultado.stderr
     assert executar_ruff(repositorio, "src", "tests").returncode == 1
 
 
 def test_regra_diferente_no_arquivo_antigo_falha(repositorio):
-    (repositorio / "src/antigo.py").write_text(CODIGO_ANTIGO + '\nprint("novo problema")\n', encoding="utf-8")
+    (repositorio / "tests/antigo.py").write_text(CODIGO_ANTIGO + '\nprint("novo problema")\n', encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "T201" in resultado.stderr
 
 
 def test_nao_permite_acrescentar_regra_a_arquivo_dispensado(repositorio):
-    (repositorio / "src/antigo.py").write_text(CODIGO_ANTIGO + '\nprint("problema")\n', encoding="utf-8")
-    gravar_excecoes(repositorio, {"src/antigo.py": ["ANN201", "T201"]})
+    (repositorio / "tests/antigo.py").write_text(CODIGO_ANTIGO + '\nprint("problema")\n', encoding="utf-8")
+    gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001", "T201"]})
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "Nova dispensa proibida: src/antigo.py: T201" in resultado.stderr
+    assert "Nova dispensa proibida: tests/antigo.py: T201" in resultado.stderr
 
 
 def test_nao_permite_trocar_dispensa_entre_arquivos(repositorio):
-    (repositorio / "src/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
-    (repositorio / "src/novo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
-    gravar_excecoes(repositorio, {"src/novo.py": ["ANN201"]})
+    (repositorio / "tests/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
+    (repositorio / "tests/novo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
+    gravar_excecoes(repositorio, {"tests/novo.py": ["ARG001"]})
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "Nova dispensa proibida: src/novo.py: ANN201" in resultado.stderr
+    assert "Nova dispensa proibida: tests/novo.py: ARG001" in resultado.stderr
 
 
 def test_base_inexistente_falha_sem_ignorar_comparacao(repositorio):
@@ -131,19 +134,19 @@ def test_base_inexistente_falha_sem_ignorar_comparacao(repositorio):
 
 
 def test_dispensa_retirada_da_base_nao_pode_voltar(repositorio):
-    (repositorio / "src/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
+    (repositorio / "tests/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
     gravar_excecoes(repositorio, {})
     registrar_base(repositorio)
-    (repositorio / "src/antigo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
-    gravar_excecoes(repositorio, {"src/antigo.py": ["ANN201"]})
+    (repositorio / "tests/antigo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
+    gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"]})
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "Nova dispensa proibida: src/antigo.py: ANN201" in resultado.stderr
+    assert "Nova dispensa proibida: tests/antigo.py: ARG001" in resultado.stderr
 
 
 def test_comparacao_usa_ancestral_comum_quando_main_avanca(repositorio):
     origem = git(repositorio, "rev-parse", "HEAD")
-    (repositorio / "src/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
+    (repositorio / "tests/antigo.py").write_text(CODIGO_CORRIGIDO, encoding="utf-8")
     gravar_excecoes(repositorio, {})
     registrar_base(repositorio)
     git(repositorio, "checkout", "--detach", origem)
@@ -153,12 +156,12 @@ def test_comparacao_usa_ancestral_comum_quando_main_avanca(repositorio):
 
 def test_base_congelada_do_pr_acusa_dispensa_que_a_main_ganhou_depois(repositorio):
     abertura_do_pr = git(repositorio, "rev-parse", "HEAD")
-    (repositorio / "src/outro.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
-    gravar_excecoes(repositorio, {"src/antigo.py": ["ANN201"], "src/outro.py": ["ANN201"]})
+    (repositorio / "tests/outro.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
+    gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"], "tests/outro.py": ["ARG001"]})
     registrar_base(repositorio)
     congelada = executar_gate(repositorio, "--base-ref", abertura_do_pr)
     assert congelada.returncode == 1
-    assert "Nova dispensa proibida: src/outro.py: ANN201" in congelada.stderr
+    assert "Nova dispensa proibida: tests/outro.py: ARG001" in congelada.stderr
     ponta = executar_gate(repositorio)
     assert ponta.returncode == 0, ponta.stderr
 
@@ -183,17 +186,43 @@ def test_referencia_explicita_funciona_sem_origin_main(repositorio):
 
 
 @pytest.mark.parametrize("excecoes", [
-    {"src/*.py": ["ANN201"]},
-    {"src/antigo.py": ["ANN"]},
-    {"src/../src/antigo.py": ["ANN201"]},
-    {"src/antigo.py": ["ANN201", "ANN201"]},
-    {"src/antigo.py": []},
+    {"tests/*.py": ["ARG001"]},
+    {"tests/antigo.py": ["ARG"]},
+    {"tests/../tests/antigo.py": ["ARG001"]},
+    {"tests/antigo.py": ["ARG001", "ARG001"]},
+    {"tests/antigo.py": []},
+    {"scripts/antigo.py": ["ARG001"]},
 ])
 def test_rejeita_dispensa_ampla_ou_malformada(repositorio, excecoes):
     gravar_excecoes(repositorio, excecoes)
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "Política de lint inválida" in resultado.stderr
+
+
+@pytest.mark.parametrize("na_base", [False, True])
+def test_src_nao_aceita_dispensa_nova_nem_herdada_da_base(repositorio, na_base):
+    (repositorio / "src/antigo.py").write_text(MODULO_SEM_ANOTACAO, encoding="utf-8")
+    gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"], "src/antigo.py": ["ANN201"]})
+    if na_base:
+        registrar_base(repositorio)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "src/ não tem dispensa no ruff.toml" in resultado.stderr
+    assert "# noqa: CÓDIGO - justificativa" in resultado.stderr
+    assert "Nova dispensa proibida" not in resultado.stderr
+
+
+def test_base_com_dispensa_de_src_aceita_a_retirada(repositorio):
+    # Branch aberta antes do fim das dispensas de src/: a base ainda as lista, e retirá-las passa.
+    (repositorio / "src/antigo.py").write_text(MODULO_SEM_ANOTACAO, encoding="utf-8")
+    gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"], "src/antigo.py": ["ANN201"]})
+    registrar_base(repositorio)
+    anotado = MODULO_SEM_ANOTACAO.replace("obter():", "obter() -> int:")
+    (repositorio / "src/antigo.py").write_text(anotado, encoding="utf-8")
+    gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"]})
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 0, resultado.stderr
 
 
 def test_rejeita_configuracao_extra_no_arquivo_de_dispensas(repositorio):
@@ -222,7 +251,7 @@ def test_base_sem_ruff_toml_falha_com_orientacao(repositorio):
     # Base anterior à adoção da régua: referência desatualizada ou branch que não integrou a main.
     (repositorio / "ruff.toml").unlink()
     registrar_base(repositorio)
-    gravar_excecoes(repositorio, {"src/antigo.py": ["ANN201"]})
+    gravar_excecoes(repositorio, {"tests/antigo.py": ["ARG001"]})
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "não tem ruff.toml" in resultado.stderr
@@ -262,8 +291,8 @@ def test_noqa_com_codigo_usado_passa(repositorio, linha):
 
 def test_noqa_redundante_com_dispensa_do_arquivo_falha_no_ruff(repositorio):
     # Enquanto ruff.toml dispensa a regra no arquivo, a supressão em linha dela não silencia nada.
-    caminho = repositorio / "src/antigo.py"
-    caminho.write_text(CODIGO_ANTIGO.replace("obter_numero():", "obter_numero():  # noqa: ANN201"), encoding="utf-8")
+    caminho = repositorio / "tests/antigo.py"
+    caminho.write_text(CODIGO_ANTIGO.replace("(valor):", "(valor):  # noqa: ARG001"), encoding="utf-8")
     resultado = executar_ruff(repositorio, "--config", "ruff.toml", "src", "tests")
     assert resultado.returncode == 1
     assert "RUF100" in resultado.stdout

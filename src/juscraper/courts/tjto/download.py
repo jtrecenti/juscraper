@@ -130,12 +130,17 @@ def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, in
 
 
 def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
-    """Fetch ementa JSON for a given document UUID."""
+    """Fetch ementa JSON for a given document UUID.
+
+    O Solr devolve ``response.docs`` também quando não acha o documento
+    (lista vazia); o objeto sem eles, como o envelope de erro do Solr, é forma
+    errada, e não ementa vazia.
+    """
     resp = request_fn("GET", EMENTA_URL, params={"id": uuid}, perfil="ementa")
-    resposta = exigir_json(resp, dict).get("response", {})
-    docs = resposta.get("docs", []) if isinstance(resposta, dict) else None
+    resposta = exigir_json(resp, dict).get("response")
+    docs = resposta.get("docs") if isinstance(resposta, dict) else None
     if not isinstance(docs, list) or not all(isinstance(doc, dict) for doc in docs):
-        raise InvalidJSONResponseError.da_resposta(resp)
+        raise InvalidJSONResponseError.fora_da_forma(resp)
     doc: dict[Any, Any] = docs[0] if docs else {}
     return doc
 

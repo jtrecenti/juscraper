@@ -20,7 +20,7 @@ import responses
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
 from juscraper.core.parse_utils import corpo_json, exigir_json
-from tests._ast_do_pacote import arquivos_do_pacote, nos_com_escopo
+from tests._ast_do_pacote import arquivos_do_pacote, arvores_do_pacote, nome_chamado, nos_com_escopo
 
 URL = "https://portal.test/api/busca"
 HTML = "<html><body>Sistema em manutencao</body></html>"
@@ -125,6 +125,22 @@ def test_exigir_json_levanta_com_url_status_e_corpo():
     assert erro.snippet == HTML
     assert isinstance(erro.__cause__, requests.JSONDecodeError)
     assert motivo_falha(erro) == "json_invalido"
+    assert not erro.forma_errada
+    assert str(erro).startswith(f"Resposta sem JSON válido em {URL} ")
+
+
+@pytest.mark.parametrize(("corpo", "forma"), [("[1]", dict), ('{"a": 1}', list), ("null", dict), ("3", list)])
+def test_exigir_json_fora_da_forma_diz_que_o_corpo_e_json(corpo, forma):
+    """JSON válido em outra forma: mesmo tipo e ``motivo_falha``, mensagem de forma errada."""
+    with pytest.raises(InvalidJSONResponseError) as info:
+        exigir_json(_resposta(corpo, content_type="application/json"), forma)
+
+    erro = info.value
+    assert erro.forma_errada
+    assert str(erro).startswith(f"Resposta JSON fora da forma esperada em {URL} ")
+    assert erro.snippet == corpo
+    assert erro.__cause__ is None
+    assert motivo_falha(erro) == "json_invalido"
 
 
 def test_exigir_json_aceita_a_url_montada_pelo_chamador():
@@ -148,3 +164,31 @@ def test_herda_de_value_error_como_o_json_decode_error():
     """Quem capturava o ``requests.JSONDecodeError`` com ``except ValueError`` continua capturando."""
     with pytest.raises(ValueError, match="Sistema em manutencao"):
         exigir_json(_resposta(HTML))
+
+
+def test_da_resposta_so_no_nucleo():
+    """Fora de ``core/``, o corpo se lê com ``exigir_json``, que cuida do que não é JSON.
+
+    O erro que o raspador levanta vem depois da leitura, sobre o JSON válido na
+    forma que o endpoint não usa: ``InvalidJSONResponseError.fora_da_forma``.
+    Com ``da_resposta``, a mensagem diria que o corpo não é JSON.
+    """
+    fora = [
+        f"{caminho}:{no.lineno}"
+        for caminho, arvore in arvores_do_pacote().items()
+        if not caminho.startswith("core/")
+        for no in ast.walk(arvore)
+        if isinstance(no, ast.Call) and nome_chamado(no) == "da_resposta"
+    ]
+    assert not fora, (
+        "InvalidJSONResponseError.da_resposta fora do núcleo; o corpo que não é JSON se lê com exigir_json, "
+        "e o JSON fora da forma levanta InvalidJSONResponseError.fora_da_forma: " + ", ".join(fora)
+    )
+
+
+def test_fora_da_forma_traz_o_contexto_e_a_mensagem_de_forma():
+    erro = InvalidJSONResponseError.fora_da_forma(_resposta('{"x": 1}', content_type="application/json"), url="u")
+
+    assert erro.forma_errada
+    assert (erro.url, erro.status_code, erro.attempts, erro.snippet) == ("u", 200, 1, '{"x": 1}')
+    assert str(erro).startswith("Resposta JSON fora da forma esperada em u ")

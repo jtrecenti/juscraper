@@ -20,6 +20,7 @@ import shutil
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import date
+from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
@@ -572,6 +573,9 @@ class EsajSearchScraper(HTTPScraper):
             TypeError: Quando um kwarg desconhecido é passado (via
                 :func:`raise_on_extra_kwargs`).
             ValidationError: Quando um filtro tem formato inválido.
+            ColetaParcialError: Quando parte das páginas baixadas não pode
+                ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
+                :meth:`cjsg_parse`.
 
         Returns:
             Resultados parseados (colunas conforme
@@ -758,7 +762,7 @@ class EsajSearchScraper(HTTPScraper):
             ),
         )
 
-    def cjsg_parse(self, path: str) -> pd.DataFrame:
+    def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjsg_download`.
 
         Args:
@@ -766,8 +770,14 @@ class EsajSearchScraper(HTTPScraper):
                 percorrido de forma recursiva.
 
         Returns:
-            (pd.DataFrame): Uma linha por acórdão; vazio quando nenhum arquivo
-                pôde ser lido.
+            (pd.DataFrame): Uma linha por acórdão; vazio quando o diretório
+                não tem arquivo HTML ou nenhuma página traz resultados.
+
+        Raises:
+            ColetaParcialError: Quando parte dos arquivos de um diretório não
+                pode ser lida; ``.resultado`` traz o DataFrame das páginas lidas.
+            ValueError: Quando nenhum arquivo de um diretório pode ser lido.
+            FileNotFoundError: Quando ``path`` não existe.
         """
         return cjsg_parse_manager(path)
 
