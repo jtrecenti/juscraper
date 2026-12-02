@@ -6,12 +6,12 @@ import pytest
 
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
 
 LOTE = DownloadEmLote(
     origem="tabela",
     colunas=("codigo",),
-    erros_com_motivo=(),
     coluna_caminho="caminho",
     descricao="download(s)",
     logger=logging.getLogger("juscraper.teste"),
@@ -62,6 +62,30 @@ def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
     assert df["caminho"].isna().tolist() == [False, True, False]
     assert df["caminho"].iloc[2] == "/pasta/3.pdf"
     assert df["motivo_falha"].iloc[1] == "resposta_inesperada"
+    assert df["motivo_falha"].take([0, 2]).isna().all()
+    assert pedidos == [1, 2, 3]
+
+
+class _ErroDeOutraArea(ErroComMotivo):
+    """Exceção com motivo que nenhum lote nomeia."""
+
+    motivo = MOTIVO_NAO_ENCONTRADO
+
+
+def test_excecao_com_motivo_vira_linha_com_o_motivo_da_classe_e_o_lote_segue():
+    """Sem lista por lote: toda ``ErroComMotivo`` vira linha com o ``motivo`` da classe.
+
+    Vale para todo lote, porque a captura é a constante ``_FALHAS_DA_LINHA`` e
+    nenhum campo de ``DownloadEmLote`` a muda.
+    """
+    pedidos: list[int] = []
+
+    with pytest.warns(UserWarning, match=r"1 download\(s\) falharam.*2: nao_encontrado"):
+        df = baixar_em_lote(
+            pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: _ErroDeOutraArea("x")}, pedidos), LOTE, "Raspador.baixar"
+        )
+
+    assert df["motivo_falha"].iloc[1] == MOTIVO_NAO_ENCONTRADO
     assert df["motivo_falha"].take([0, 2]).isna().all()
     assert pedidos == [1, 2, 3]
 

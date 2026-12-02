@@ -16,10 +16,6 @@ from tests._helpers import load_sample_bytes
 
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
-CAPTCHA_IMG_URL = f"{BASE}/captcha.svl"
-DWR_VALIDATE_URL = (
-    f"{BASE}/dwr/call/plaincall/ValidacaoCaptchaAction.isCaptchaValid.dwr"
-)
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
 
 FALHAS_DE_REDE = [
@@ -45,22 +41,26 @@ def add_form() -> None:
     )
 
 
-def add_captcha() -> None:
-    """Match qualquer ``captcha.svl?<timestamp>``; query é dinâmica."""
+def add_captcha(base: str = BASE, pasta: str = "cjsg") -> None:
+    """Match qualquer ``captcha.svl?<timestamp>``; query é dinâmica.
+
+    ``base`` e ``pasta`` trocam o portal: o ``cposg`` usa o ``www4`` e os samples de ``cposg/``.
+    """
     responses.add(
         responses.GET,
-        CAPTCHA_IMG_URL,
-        body=load_sample_bytes("tjmg", "cjsg/captcha.png"),
+        f"{base}/captcha.svl",
+        body=load_sample_bytes("tjmg", f"{pasta}/captcha.png"),
         status=200,
         content_type="image/png",
     )
 
 
-def add_dwr() -> None:
+def add_dwr(base: str = BASE, pasta: str = "cjsg", body: bytes | None = None) -> None:
+    """Resposta DWR da validação do captcha; ``body`` troca o sample (ex.: a recusa)."""
     responses.add(
         responses.POST,
-        DWR_VALIDATE_URL,
-        body=load_sample_bytes("tjmg", "cjsg/dwr_validate.txt"),
+        f"{base}/dwr/call/plaincall/ValidacaoCaptchaAction.isCaptchaValid.dwr",
+        body=body if body is not None else load_sample_bytes("tjmg", f"{pasta}/dwr_validate.txt"),
         status=200,
         content_type="text/plain",
     )

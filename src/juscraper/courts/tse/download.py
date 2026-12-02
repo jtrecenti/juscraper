@@ -15,12 +15,17 @@ pela mesma rota. Sondas de 16/11/2026.
 from __future__ import annotations
 
 import numbers
-from typing import Any, ClassVar, TypeGuard
+from typing import Any, TypeGuard
 
 import requests
 
 from juscraper.core.exceptions import _RecriaSemInit
-from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_LIMITE_DE_REQUISICOES, MOTIVO_NAO_PDF
+from juscraper.core.failures import (
+    MOTIVO_ENTRADA_INVALIDA,
+    MOTIVO_LIMITE_DE_REQUISICOES,
+    MOTIVO_NAO_PDF,
+    ErroComMotivo,
+)
 
 PESQUISA_API = "https://sjur-pesquisa-api.tse.jus.br"
 PESQUISA_ROTA = "sjur-pesquisa-backend/rest/public/pesquisa"
@@ -53,7 +58,7 @@ INTERVALO_INTEIRO_TEOR = 10.0
 EXCESSO_DE_REQUISICOES = "Excesso de requisições"
 
 
-class InteiroTeorIndisponivelError(_RecriaSemInit):
+class InteiroTeorIndisponivelError(_RecriaSemInit, ErroComMotivo):
     """O serviço respondeu, mas não entregou o PDF do inteiro teor; nada é gravado.
 
     ``motivo`` é o valor de :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`
@@ -63,7 +68,7 @@ class InteiroTeorIndisponivelError(_RecriaSemInit):
         codigo_decisao: Código pedido.
     """
 
-    motivo: ClassVar[str] = MOTIVO_NAO_PDF
+    motivo = MOTIVO_NAO_PDF
 
     def __init__(self, codigo_decisao: str, mensagem: str) -> None:
         """Guarda o código e prefixa a mensagem com ele."""
@@ -77,14 +82,14 @@ class LimiteDeRequisicoesError(InteiroTeorIndisponivelError):
     motivo = MOTIVO_LIMITE_DE_REQUISICOES
 
 
-class CodigoInvalidoError(ValueError):
+class CodigoInvalidoError(ValueError, ErroComMotivo):
     """``codigo_decisao`` não é inteiro nem texto só de dígitos; nada é pedido.
 
     Herda de ``ValueError`` porque é erro de argumento em ``baixar_inteiro_teor``;
     ``baixar_inteiros_teores`` o converte em linha de falha.
     """
 
-    motivo: ClassVar[str] = MOTIVO_ENTRADA_INVALIDA
+    motivo = MOTIVO_ENTRADA_INVALIDA
 
 
 def normalizar_tribunal(tribunal: object) -> str:

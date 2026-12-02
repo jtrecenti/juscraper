@@ -11,7 +11,7 @@ import pytest
 def mock_txtcaptcha(mocker):
     """Patch ``txtcaptcha`` em ``sys.modules`` com stub estático.
 
-    O ``import txtcaptcha`` lazy dentro de ``_solve_captcha`` resolve
+    O ``import txtcaptcha`` lazy dentro de ``resolver_captcha`` (``tjmg/captcha.py``) resolve
     contra este fake; ``decrypt`` retorna sempre ``["12345"]``. Mantém
     a dependência fora de ``pyproject.toml`` (apenas o capture script
     real precisa do ``txtcaptcha`` instalado).

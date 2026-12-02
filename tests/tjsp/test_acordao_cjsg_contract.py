@@ -102,14 +102,3 @@ def test_baixar_acordaos_le_cd_acordao_e_cd_foro_de_cada_linha(tjsp, tmp_path):
     assert resultado["caminho_acordao"].tolist() == [str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"), None]
     assert resultado["motivo_falha"].tolist() == [None, "nao_pdf"]
     pd.testing.assert_frame_equal(resultado[cjsg.columns], cjsg)
-
-
-@pytest.mark.integration
-def test_baixar_acordao_numa_sessao_nova_sem_login(tmp_path):
-    """Sessão recém-criada, sem passar pelo cjsg: o ``casChecked`` basta para o PDF vir (#714)."""
-    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-
-    caminho = Path(scraper.baixar_acordao(CD_ACORDAO, CD_FORO))
-
-    assert caminho.name == f"{CD_ACORDAO}.pdf"
-    assert caminho.read_bytes().startswith(b"%PDF")

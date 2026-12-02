@@ -17,9 +17,9 @@ from urllib.parse import urlencode
 import pandas as pd
 
 from ...core.lote import DownloadEmLote, baixar_em_lote
-from .acordao import EntradaInvalidaError, codigo_da_linha
+from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
-from .pasta import DocumentoIndisponivelError, gravar_pdf, pdf_pela_pasta
+from .pasta import gravar_pdf, pdf_pela_pasta
 
 logger = logging.getLogger("juscraper._esaj.sentenca")
 
@@ -42,7 +42,6 @@ _FORMATOS = {
 _LOTE_SENTENCA = DownloadEmLote(
     origem="cjpg",
     colunas=COLUNAS_CODIGOS_SENTENCA,
-    erros_com_motivo=(DocumentoIndisponivelError, EntradaInvalidaError),
     coluna_caminho=COLUNA_CAMINHO_SENTENCA,
     descricao="download(s) de sentença",
     logger=logger,

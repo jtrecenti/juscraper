@@ -14,8 +14,18 @@ bytes crus de cada pagina em ``tests/tjmg/samples/cposg/``:
   para os recursos listados em ``CASOS``; os demais recursos sao baixados
   pelo raspador, mas nao gravados.
 
-A consulta de 2a instancia nao tem captcha. O backend responde com quebras
-de linha CRLF, gravadas como LF (como nos samples versionados), e as paginas
+Grava tambem o captcha da consulta, resolvido pelo caminho do raspador
+(``exigir_captcha`` com ``CAPTCHA_CPOSG``), em ``captcha.png`` e
+``dwr_validate.txt`` (a resposta DWR 3 que aceita o codigo). O portal so exige
+o captcha em parte do dia; nesse horario, o HTTP 401 que a pagina de
+resultado devolve antes da validacao vai para ``resultado_nao_validado.html``.
+Fora dele o 401 nao acontece, e esse sample nao e gravado (nem exigido).
+Na primeira vez que for gravado, registrar o arquivo em ``Leitura.ignorar``
+do ``("tjmg", "cposg")`` em ``tests/schemas/test_output_columns.py`` (pagina
+que o download repete antes do parser); a conferencia dali reprova entrada de
+arquivo que nao existe.
+
+O backend responde com quebras de linha CRLF, gravadas como LF (como nos samples versionados), e as paginas
 trazem a versao do sistema ("Versao de ...") e a data/hora da consulta ("Consulta
 realizada em ..."): ao comparar uma recaptura com os samples, desconsiderar
 essas diferencas. O ``partes_baixado`` e o recurso ``/002``; o ``/001`` do
@@ -31,8 +41,10 @@ from urllib.parse import parse_qs, urlparse
 import requests
 
 import juscraper as jus
+from juscraper.courts.tjmg.captcha import exigir_captcha
+from juscraper.courts.tjmg.cposg_download import CAPTCHA_CPOSG
 
-from ._util import dump, samples_dir_for
+from ._util import dump, request_fn_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -73,29 +85,41 @@ def capturar(dest: Path) -> None:
         url = urlparse(resposta.request.url or "")
         numero = parse_qs(url.query).get("listaProcessos", [""])[0]
         rota = url.path.rsplit("/", 1)[-1]
+        conteudo = resposta.content.replace(b"\r\n", b"\n")
         nome = None
-        if rota == "proc_resultado2.jsp":
+        if rota == "proc_resultado2.jsp" and resposta.status_code == 401:
+            capturados.setdefault("resultado_nao_validado.html", conteudo)
+        elif rota == "proc_resultado2.jsp":
             nome = f"resultado_{estado['cenario']}"
         elif rota == "proc_partes_advogados2.jsp":
             nome = estado["partes"].get(numero)
             if nome is None:
                 logger.warning("[tjmg/cposg/%s] recurso %s fora de CASOS; nao gravado", estado["cenario"], numero)
+        elif rota == "captcha.svl":
+            capturados["captcha.png"] = resposta.content
+        elif rota.endswith("isCaptchaValid.dwr") and resposta.status_code == 200:
+            capturados["dwr_validate.txt"] = conteudo
         if nome and resposta.status_code == 200:
-            capturados[nome] = resposta.content.replace(b"\r\n", b"\n")
+            capturados[f"{nome}.html"] = conteudo
             logger.info("[tjmg/cposg/%s] %s?listaProcessos=%s -> %s.html", estado["cenario"], rota, numero, nome)
 
     scraper.session.hooks["response"].append(_guardar)
     for cenario, numero, partes in CASOS:
         estado.update(cenario=cenario, partes=partes)
         scraper.cposg_download(numero)
+    # Fora do horario do captcha, o portal nao o pede; resolve-lo aqui grava a
+    # imagem e a resposta DWR do mesmo jeito.
+    if {"captcha.png", "dwr_validate.txt"} - capturados.keys():
+        exigir_captcha(request_fn_da_sessao(scraper.session), CAPTCHA_CPOSG)
 
-    esperados = {f"resultado_{cenario}" for cenario, _, _ in CASOS}
-    esperados |= {nome for _, _, partes in CASOS for nome in partes.values()}
+    esperados = {f"resultado_{cenario}.html" for cenario, _, _ in CASOS}
+    esperados |= {f"{nome}.html" for _, _, partes in CASOS for nome in partes.values()}
+    esperados |= {"captcha.png", "dwr_validate.txt"}
     faltantes = sorted(esperados - capturados.keys())
     if faltantes:
         raise SystemExit(f"TJMG cposg: samples nao gravados (falha na consulta?): {faltantes}")
     for nome, conteudo in capturados.items():
-        dump(dest / f"{nome}.html", conteudo)
+        dump(dest / nome, conteudo)
 
 
 def main() -> None:

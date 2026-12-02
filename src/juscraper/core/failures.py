@@ -28,7 +28,7 @@ import contextlib
 import logging
 import time
 from collections.abc import Callable, Collection, Sequence
-from typing import Any, Protocol, TypeVar
+from typing import Any, ClassVar, Protocol, TypeVar
 
 import requests
 
@@ -184,6 +184,25 @@ EXEMPLOS_NO_AVISO = 3
 """Quantas falhas o aviso agregado e a nota do 401 citam; as demais entram só na contagem."""
 
 
+class ErroComMotivo(Exception):
+    """Base das exceções com motivo de falha próprio, no atributo de classe ``motivo``.
+
+    :func:`motivo_falha_ou_inesperada` devolve o ``motivo`` da classe, e os
+    downloads em lote de :mod:`juscraper.core.lote` convertem toda
+    ``ErroComMotivo`` em linha de falha. Cada exceção herda esta base junto com
+    a que já tem (``OSError``, ``ValueError``, ``RuntimeError``), e
+    ``isinstance`` com a base original continua valendo.
+
+    Cada exceção levantada define o seu ``motivo``, um valor de
+    :data:`MOTIVOS_FALHA`. A base de uma família (``AcordaoIndisponivelError``,
+    ``DocumentoIndisponivelError``) deixa o ``motivo`` para cada subclasse e não
+    é levantada; se for, sai com o :data:`MOTIVO_RESPOSTA_INESPERADA` daqui, em
+    vez de derrubar o lote.
+    """
+
+    motivo: ClassVar[str] = MOTIVO_RESPOSTA_INESPERADA
+
+
 _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
     # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
@@ -237,16 +256,13 @@ def motivo_falha_ou_inesperada(exc: BaseException) -> str:
     É o único lugar que escolhe o motivo pela exceção, e serve a quem converte
     qualquer erro de um item em linha de falha. Têm motivo próprio, nesta ordem:
 
-    - a exceção que declara o atributo de classe ``motivo`` (``ClassVar[str]``),
-      como :class:`~juscraper.core.download.ErroDeGravacaoError` e as exceções
-      de domínio dos raspadores; a base abstrata, que só anota o atributo, não conta;
+    - a :class:`ErroComMotivo`, pelo ``motivo`` da classe;
     - :class:`CaptchaEsgotadoError`, que sai :data:`MOTIVO_CAPTCHA_ESGOTADO`;
     - as :data:`EXCECOES_DE_FALHA_POR_LINHA`, por :func:`motivo_falha`, menos as
       que ele recusa (``RetryExhaustedError`` sem status, ``HTTPError`` sem resposta).
     """
-    motivo = getattr(type(exc), "motivo", None)
-    if isinstance(motivo, str):
-        return motivo
+    if isinstance(exc, ErroComMotivo):
+        return exc.motivo
     if isinstance(exc, CaptchaEsgotadoError):
         return MOTIVO_CAPTCHA_ESGOTADO
     if isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA):

@@ -4,16 +4,15 @@ from __future__ import annotations
 import functools
 import logging
 import re
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import urlparse
 
 import requests
 
-from juscraper.core.exceptions import CaptchaEsgotadoError, ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
@@ -28,6 +27,7 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 
+from .captcha import PortalCaptcha, exigir_captcha, repetir_revalidando
 from .parse import (
     INICIO_DO_ACORDAO,
     cjsg_parse,
@@ -46,10 +46,7 @@ logger = logging.getLogger("juscraper.tjmg")
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
-CAPTCHA_IMG_URL = f"{BASE}/captcha.svl"
-DWR_VALIDATE_URL = (
-    f"{BASE}/dwr/call/plaincall/ValidacaoCaptchaAction.isCaptchaValid.dwr"
-)
+_DOMINIO = urlparse(BASE).hostname
 
 PERFIL_CJSG = "cjsg"
 """Perfil HTTP de todas as requisicoes do ``cjsg`` (formulario, captcha e busca)."""
@@ -113,66 +110,33 @@ _LISTA = PaginaEsperada(
 )
 
 
-def _solve_captcha(
-    request_fn: RequestFn,
-    session: requests.Session,
-    max_attempts: int = 3,
-) -> bool:
-    """Fetch a TJMG captcha image, decode it with txtcaptcha, validate via DWR.
+def _corpo_dwr_cjsg(code: str, jsessionid: str) -> str:
+    """Corpo DWR 2 da validação do captcha na jurisprudência (``httpSessionId`` obrigatório)."""
+    return (
+        "callCount=1\n"
+        "page=/jurisprudencia/captcha.do\n"
+        f"httpSessionId={jsessionid}\n"
+        "scriptSessionId=juscrapertjmgsession\n"
+        "c0-scriptName=ValidacaoCaptchaAction\n"
+        "c0-methodName=isCaptchaValid\n"
+        "c0-id=0\n"
+        f"c0-param0=string:{code}\n"
+        "batchId=0\n"
+    )
 
-    Returns True on success. The validation side-effect is stored in the
-    server-side session, so subsequent search requests succeed. The local
-    loop of up to ``max_attempts`` tries is a semantic retry (wrong OCR
-    decoding) — distinct from the transport-level retry already centralized
-    in ``request_fn`` (perfil ``"cjsg"``) for 403/429/500/502/503/504, timeouts and
-    dropped connections.
+
+CAPTCHA_CJSG = PortalCaptcha(BASE, _corpo_dwr_cjsg, PERFIL_CJSG)
+"""Captcha da jurisprudência (``www5``), validado por DWR 2."""
+
+
+def _jsessionid(session: requests.Session) -> str:
+    """``JSESSIONID`` da jurisprudência, que o DWR 2 do ``www5`` exige no corpo.
+
+    Lido pelo domínio: depois de um ``cposg``, a sessão guarda também o
+    ``JSESSIONID`` do ``www4``, e a leitura só pelo nome levantaria
+    ``CookieConflictError``.
     """
-    try:
-        import txtcaptcha  # noqa: PLC0415 - extra opcional
-    except ImportError as exc:  # pragma: no cover - dependency check
-        raise RuntimeError(
-            "TJMG requires txtcaptcha to decode its image captcha. "
-            "Install it with `pip install txtcaptcha`."
-        ) from exc
-
-    jsid = session.cookies.get("JSESSIONID", "")
-    for attempt in range(1, max_attempts + 1):
-        img_resp = request_fn(
-            "GET", f"{CAPTCHA_IMG_URL}?{time.time()}", perfil=PERFIL_CJSG
-        )
-        img = img_resp.content
-        with tempfile.NamedTemporaryFile(
-            mode="wb", prefix="tjmg_captcha_", suffix=".png", delete=False
-        ) as f:
-            f.write(img)
-            tmp = Path(f.name)
-        try:
-            codes = txtcaptcha.decrypt([str(tmp)], mask="[0-9]", length=5)
-        finally:
-            tmp.unlink(missing_ok=True)
-        code = codes[0] if isinstance(codes, list) else codes
-        body = (
-            "callCount=1\n"
-            "page=/jurisprudencia/captcha.do\n"
-            f"httpSessionId={jsid}\n"
-            "scriptSessionId=juscrapertjmgsession\n"
-            "c0-scriptName=ValidacaoCaptchaAction\n"
-            "c0-methodName=isCaptchaValid\n"
-            "c0-id=0\n"
-            f"c0-param0=string:{code}\n"
-            "batchId=0\n"
-        )
-        resp = request_fn(
-            "POST",
-            DWR_VALIDATE_URL,
-            data=body,
-            headers={"Content-Type": "text/plain"},
-            perfil=PERFIL_CJSG,
-        )
-        if "'0','0',true" in resp.text:
-            return True
-        logger.warning("TJMG captcha attempt %s failed (code=%s)", attempt, code)
-    return False
+    return session.cookies.get("JSESSIONID", domain=_DOMINIO) or ""
 
 
 def _build_params(inp: InputCJSGTJMG, pagina: int, total: int) -> dict:
@@ -238,17 +202,13 @@ def _validate_session(
             tentativas (motivo ``captcha_esgotado``).
     """
     exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
-    if not _solve_captcha(request_fn, session, max_attempts=max_attempts):
-        raise CaptchaEsgotadoError(
-            f"TJMG captcha validation failed after {max_attempts} attempts."
-        )
+    exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=_jsessionid(session), max_attempts=max_attempts)
 
 
 def _fetch_page_revalidating(
     request_fn: RequestFn,
     session: requests.Session,
     params: dict,
-    max_revalidations: int = 2,
 ) -> str:
     """Fetch a result page, re-solving the captcha when the session expires.
 
@@ -256,16 +216,10 @@ def _fetch_page_revalidating(
     da 15a pagina): o backend passa a responder HTTP 401. Nesse caso,
     revalidamos o captcha na mesma sessao e repetimos a pagina.
     """
-    for attempt in range(max_revalidations + 1):
-        try:
-            return _fetch_page(request_fn, params)
-        except requests.HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else None
-            if status != 401 or attempt == max_revalidations:
-                raise
-            logger.info("TJMG: sessao do captcha expirou (HTTP 401); revalidando.")
-            _validate_session(request_fn, session)
-    raise AssertionError("unreachable")  # pragma: no cover
+    return repetir_revalidando(
+        lambda: _fetch_page(request_fn, params),
+        lambda: _validate_session(request_fn, session),
+    )
 
 
 def _extract_total(html: str) -> int | None:
