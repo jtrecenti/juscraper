@@ -12,7 +12,7 @@ from typing import TypeGuard
 import pytest
 
 from juscraper.utils.texto import para_ascii, sem_acento
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
 
 #: Blocos em que ``para_ascii`` promete o mesmo resultado do ``unidecode``:
 #: Latin-1, Latin Extended-A, Pontuação Geral e os símbolos avulsos da tabela.
@@ -79,9 +79,20 @@ def test_sem_acento(texto: str, esperado: str) -> None:
 _FORMAS_QUE_TIRAM_ACENTO = {"NFD", "NFKD"}
 
 
-def _tira_acento_a_mao(no: ast.AST) -> TypeGuard[ast.Call | ast.Attribute | ast.ImportFrom | ast.Import]:
-    """Decomposição NFD/NFKD, ``combining`` ou ``unicodedata`` importado com outro nome.
+def _tabela_de_acentos(no: ast.Call) -> bool:
+    """``str.maketrans({...})`` com letra acentuada entre as chaves."""
+    return any(
+        isinstance(chave, ast.Constant) and isinstance(chave.value, str) and sem_acento(chave.value) != chave.value
+        for tabela in no.args
+        if isinstance(tabela, ast.Dict)
+        for chave in tabela.keys
+    )
 
+
+def _tira_acento_a_mao(no: ast.AST) -> TypeGuard[ast.Call | ast.Attribute | ast.ImportFrom | ast.Import]:
+    """Decomposição NFD/NFKD, ``combining``, tabela de acentos ou ``unicodedata`` com outro nome.
+
+    Vale para ``unicodedata.normalize`` e para o ``.str.normalize`` do pandas.
     NFC e NFKC compõem o texto sem tirar acento e ficam liberadas. O apelido
     (``import unicodedata as ud``) é reprovado por esconder as chamadas.
     """
@@ -91,21 +102,24 @@ def _tira_acento_a_mao(no: ast.AST) -> TypeGuard[ast.Call | ast.Attribute | ast.
         return no.module == "unicodedata" and any(alias.name == "combining" for alias in no.names)
     if isinstance(no, ast.Attribute):
         return no.attr == "combining" and isinstance(no.value, ast.Name) and no.value.id == "unicodedata"
-    if not isinstance(no, ast.Call) or not no.args:
+    if not isinstance(no, ast.Call):
         return False
-    chamada = ast.unparse(no.func)
-    forma = no.args[0]
-    return chamada in {"unicodedata.normalize", "normalize"} and (
-        not isinstance(forma, ast.Constant) or forma.value in _FORMAS_QUE_TIRAM_ACENTO
+    if nome_chamado(no) == "maketrans":
+        return _tabela_de_acentos(no)
+    return (
+        nome_chamado(no) == "normalize"
+        and bool(no.args)
+        and isinstance(no.args[0], ast.Constant)
+        and no.args[0].value in _FORMAS_QUE_TIRAM_ACENTO
     )
 
 
 def test_decomposicao_unicode_so_em_utils_texto() -> None:
-    """A decomposição que tira acento (NFD, NFKD, ``combining``) só aparece em ``utils/texto.py``.
+    """A remoção de acento (NFD, NFKD, ``combining``, tabela de letras) só aparece em ``utils/texto.py``.
 
     Remover acento é :func:`sem_acento` (NFD, mantém "ª" e "º"); levar a ASCII
     é :func:`para_ascii` (NFKD). A mesma remoção já esteve escrita à mão no
-    TJMT, no TJRR e no cpopg do TJSP.
+    TJMT, no TJRR e no cpopg do TJSP, e numa tabela de seis letras no TJSC.
     """
     fora = [
         f"{modulo}:{no.lineno}"
