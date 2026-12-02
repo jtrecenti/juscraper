@@ -2,8 +2,9 @@
 
 Os testes que varrem o pacote precisam das mesmas duas coisas: os arquivos do
 pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
-qualificado do escopo em que está. A leitura do pacote (:func:`arvores_do_pacote`)
-e a busca de argumento nomeado (:func:`argumento_nomeado`) passam por aqui.
+qualificado do escopo em que está. A leitura do pacote (:func:`arvores_do_pacote`),
+a busca de argumento nomeado (:func:`argumento_nomeado`) e a de import de um
+módulo (:func:`importa_modulo`) passam por aqui.
 """
 
 import ast
@@ -76,6 +77,17 @@ def nome_chamado(no: ast.AST) -> str | None:
     if not isinstance(no, ast.Call):
         return None
     return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+
+
+def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.ImportFrom]:
+    """``import modulo``, ``import modulo.x`` ou ``from modulo[.x] import ...``, com ou sem ``as``.
+
+    O import relativo (``from .modulo import ...``) não conta: ``modulo`` é o
+    nome absoluto.
+    """
+    if isinstance(no, ast.Import):
+        return any(alias.name.split(".")[0] == modulo for alias in no.names)
+    return isinstance(no, ast.ImportFrom) and no.level == 0 and (no.module or "").split(".")[0] == modulo
 
 
 def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:

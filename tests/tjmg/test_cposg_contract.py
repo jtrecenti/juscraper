@@ -479,7 +479,7 @@ def _add_captcha(*, recusado: bool = False) -> None:
     add_dwr(BASE, "cposg", dwr.replace(b'"0","0",true', b'"0","0",false') if recusado else dwr)
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
     """401 no resultado: resolve o captcha (DWR 3) na mesma sessao e repete a pagina."""
@@ -498,7 +498,7 @@ def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
     assert "instanceId=0" in corpo
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_resolve_captcha_e_repete_partes_no_401(scraper):
     """A validacao que expira entre o resultado e as partes tambem e refeita."""
@@ -514,7 +514,7 @@ def test_cposg_resolve_captcha_e_repete_partes_no_401(scraper):
     assert len(chamadas_para("isCaptchaValid.dwr")) == 1
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_captcha_recusado_vira_falha_do_numero_sem_abortar_lote(scraper, mocker):
     """Captcha recusado nas 3 tentativas: o numero sai sem dados, com aviso, e o lote segue."""
@@ -533,7 +533,7 @@ def test_cposg_captcha_recusado_vira_falha_do_numero_sem_abortar_lote(scraper, m
     assert df.iloc[1]["processo_interno"] == "1.0000.26.408376-7/001"
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_401_que_persiste_apos_revalidar_vira_falha_do_numero(scraper, mocker):
     """Captcha aceito e 401 de novo: depois de 2 revalidacoes, o numero sai sem dados, com aviso."""
@@ -565,7 +565,7 @@ NUMEROS_401 = ["12345678920208130024", "12345678920208130025", "1234567892020813
         pytest.param(False, 9, 6, id="401-persiste-apos-captcha-aceito"),
     ],
 )
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_falha_de_captcha_em_paginas_seguidas_para_o_lote(
     scraper, mocker, recusado, pedidos_de_resultado, validacoes
@@ -586,7 +586,7 @@ def test_cposg_falha_de_captcha_em_paginas_seguidas_para_o_lote(
     assert len(chamadas_para("isCaptchaValid.dwr")) == validacoes
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_falhas_de_captcha_seguidas_contam_paginas_de_partes(scraper, mocker):
     """As paginas de partes contam: 2 partes e 1 resultado seguidos param o lote antes do numero seguinte."""
@@ -605,7 +605,7 @@ def test_cposg_falhas_de_captcha_seguidas_contam_paginas_de_partes(scraper, mock
     assert df["partes"].iloc[:2].isna().all()
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_sucesso_entre_falhas_de_captcha_zera_a_contagem(scraper, mocker):
     """Duas falhas de captcha, um sucesso e outra falha: o lote vai ate o fim, com o aviso comum."""
@@ -626,7 +626,7 @@ def test_cposg_sucesso_entre_falhas_de_captcha_zera_a_contagem(scraper, mocker):
     assert df.loc[df["id_cnj"] == "00003597920208130205", "processo_interno"].item() == "1.0000.26.408376-7/001"
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_falha_que_nao_e_de_captcha_zera_a_contagem(scraper, mocker):
     """Duas falhas de captcha, um 500 persistente e outra falha de captcha: o lote vai ate o fim."""
@@ -644,7 +644,7 @@ def test_cposg_falha_que_nao_e_de_captcha_zera_a_contagem(scraper, mocker):
     assert any(NUMEROS_401[3] in url for url in urls_enviadas())
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_terceira_falha_de_captcha_na_ultima_pagina_nao_diz_que_o_lote_parou(scraper, mocker):
     """Sem pagina deixada de lado, o aviso e o comum, mesmo com 3 falhas de captcha seguidas no fim."""

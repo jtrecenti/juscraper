@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.helpers import DATA_ALVO_BR, DATA_ALVO_FIM_BR, DATA_ALVO_FIM_ISO, DATA_ALVO_ISO
 
 # Habilita a fixture ``pytester`` (sessões pytest isoladas) usada por
@@ -122,3 +123,9 @@ def data_alvo_iso() -> str:
 def data_alvo_fim_iso() -> str:
     """End of the reference work week in ISO format (YYYY-MM-DD)."""
     return DATA_ALVO_FIM_ISO
+
+
+@pytest.fixture
+def txtcaptcha_falso(monkeypatch: pytest.MonkeyPatch) -> TxtcaptchaFalso:
+    """``txtcaptcha`` falso em ``sys.modules``, com o registro das leituras; ``.ausente()`` simula o pacote ausente."""
+    return TxtcaptchaFalso(monkeypatch)
