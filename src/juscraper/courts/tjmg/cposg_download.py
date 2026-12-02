@@ -23,12 +23,11 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-import requests
 from tqdm.auto import tqdm
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import CaptchaEsgotadoError
-from juscraper.core.failures import FALHAS_DE_TRANSPORTE
+from juscraper.core.failures import FALHAS_DE_TRANSPORTE, e_status
 from juscraper.core.http import RequestFn
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
@@ -89,11 +88,7 @@ def _get(request_fn: RequestFn, url: str, numero: str) -> str:
 
 def _falha_de_captcha(exc: Exception) -> bool:
     """Se a falha e do captcha: recusado em todas as tentativas, ou HTTP 401 mesmo depois de aceito."""
-    return isinstance(exc, CaptchaEsgotadoError) or (
-        isinstance(exc, requests.HTTPError)
-        and exc.response is not None
-        and exc.response.status_code == STATUS_SESSAO_EXPIRADA
-    )
+    return isinstance(exc, CaptchaEsgotadoError) or e_status(exc, STATUS_SESSAO_EXPIRADA)
 
 
 @dataclass
