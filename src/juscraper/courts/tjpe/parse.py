@@ -140,7 +140,7 @@ _COLUNAS_BUSCA_VAZIA: dict[TipoDecisao, list[str]] = {
 }
 
 
-def _linhas_da_pagina(html: str) -> list[dict]:
+def linhas_da_pagina(html: str) -> list[dict]:
     """As decisões de uma página de resultados (HTML ou XML da paginação)."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
@@ -181,7 +181,7 @@ def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> 
             validação do portal (:func:`mensagens_de_validacao`), como no
             download.
     """
-    all_results = [linha for html in raw_pages for linha in _linhas_da_pagina(html)]
+    all_results = [linha for html in raw_pages for linha in linhas_da_pagina(html)]
     if not all_results:
         return pd.DataFrame(columns=_COLUNAS_BUSCA_VAZIA[tipo_decisao])
     df = pd.DataFrame(all_results)

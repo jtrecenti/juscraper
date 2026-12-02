@@ -13,10 +13,11 @@ flow is JSF/RichFaces-based and spans **three different XHTML endpoints**
 under ``/consultajurisprudenciaweb/xhtml/consulta/``:
 
 - ``consulta.xhtml`` — initial GET (extracts ``ViewState``) and search POST.
-  When the user picks ``tipo_decisao="todos"`` the POST returns the
-  *escolha* page (a chooser between Acordaos and Decisoes Monocraticas).
-  When a single ``tipo_decisao`` is selected, the POST returns the
-  results page directly.
+  O raspador marca sempre os dois tipos, e o POST devolve a *escolha*
+  (Acórdãos ou Decisões Monocráticas, com a contagem de cada um). Os
+  samples ``simples_resultado.html`` e ``monocraticas_resultado.html``
+  anteriores a 01/12/2026 vieram da busca de um tipo só, que devolvia a
+  lista direto.
 - ``escolhaResultado.xhtml`` — POST that picks one of the result types
   and returns the first results page (only used when escolha is shown).
 - ``resultado.xhtml`` — AJAX POST (``AJAXREQUEST=_viewRoot``) that paginates
@@ -28,13 +29,14 @@ Scenarios (the first three per the umbrella issue, #197):
 - **escolha** — 4 chamadas (GET + POST consulta=escolha + POST escolha
   + AJAX page 2). Files: ``step_01_consulta.html``, ``step_02_escolha.html``,
   ``step_03_resultado.html``, ``step_04_pagina_02.xml``.
-- **simples** — 3 chamadas (GET + POST consulta=results + AJAX page 2).
+- **simples** — 4 chamadas (GET + POST consulta=escolha + POST escolha +
+  AJAX page 2); só a lista e a página 2 são gravadas.
   Files (reusam ``step_01_consulta.html`` do escolha):
   ``simples_resultado.html``, ``simples_pagina_02.xml``.
 - **no_results** — 2 chamadas (GET + POST consulta com 0 docs). File:
   ``no_results.html``.
-- **monocraticas** — 3 chamadas (GET + POST consulta=results + AJAX
-  page 2), com ``tipo_decisao="monocraticas"``. O bloco de cada decisão
+- **monocraticas** — 4 chamadas (GET + POST consulta=escolha + POST
+  escolha + AJAX page 2), com ``tipo_decisao="monocraticas"``. O bloco de cada decisão
   não traz ``Ementa``: traz ``Data da Publicação`` e ``Decisão``. Files:
   ``monocraticas_resultado.html``, ``monocraticas_pagina_02.xml``.
 
@@ -47,6 +49,16 @@ Scenarios (the first three per the umbrella issue, #197):
   julgamento e meio eletrônico). O portal devolve a página de resultados. File:
   ``data_julgamento_resultado.html``, gravado só depois de conferido
   (:func:`capture_data_julgamento`).
+
+- **escolha_teto** — 2 chamadas (GET + POST consulta com os dois tipos):
+  a escolha de uma busca no teto de 1000 documentos, com "1.000 documentos
+  encontrados". File: ``escolha_teto.html`` (:func:`capture_escolha_teto`).
+
+- **janela** — 3 chamadas por tipo (GET + POST consulta com os dois tipos +
+  POST escolha): um dia abaixo do teto, com acórdãos e uma monocrática
+  ("1 documento encontrado", no singular). Files: ``escolha_janela.html``,
+  ``janela_resultado.html`` e ``janela_monocraticas.html``
+  (:func:`capture_janela`).
 
 - **eletronico** — 3 chamadas (GET + POST consulta com
   ``meio_tramitacao="ELETRONICO"`` + AJAX page 2): a segunda das duas buscas
@@ -72,10 +84,14 @@ import requests
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.tjpe.download import (
+    MAX_RESULTS,
+    contagens_da_escolha,
     extract_total_docs,
+    is_escolha_page,
     is_results_page,
     step1_get_session,
     step2_post_search,
+    step3_choose_tipo,
 )
 from juscraper.courts.tjpe.parse import cjsg_parse
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
@@ -89,11 +105,11 @@ logger = logging.getLogger(__name__)
 CENARIOS: dict[str, tuple[str, dict]] = {
     # escolha: tipo_decisao="todos" forces the chooser page (4 calls).
     "escolha": ("dano moral", {"paginas": range(1, 3), "tipo_decisao": "todos"}),
-    # simples: default tipo_decisao="acordaos" skips the chooser (3 calls).
+    # simples: default tipo_decisao="acordaos", também pela escolha (4 calls).
     "simples": ("dano moral", {"paginas": range(1, 3)}),
     # no_results: improbable term yields 0 documents (2 calls; AJAX skipped).
     "no_results": ("juscraperprobeztzeroxyz", {"paginas": 1}),
-    # monocraticas: só a caixa das monocráticas, sem escolha (3 calls).
+    # monocraticas: a escolha com o botão das monocráticas (4 calls).
     "monocraticas": ("dano moral", {"paginas": range(1, 3), "tipo_decisao": "monocraticas"}),
 }
 
@@ -135,8 +151,13 @@ def _classify(
     # step_01_consulta.html do escolha; não é regravado.
     if method != "POST":
         return None
+    # O raspador busca sempre com os dois tipos marcados: a busca responde com
+    # a escolha (gravada só no ``escolha`` e no ``no_results``), e a lista do
+    # tipo pedido vem do POST da escolha.
     if path == "consulta.xhtml":
-        return "no_results.html" if scenario == "no_results" else f"{scenario}_resultado.html"
+        return "no_results.html" if scenario == "no_results" else None
+    if path == "escolhaResultado.xhtml":
+        return f"{scenario}_resultado.html"
     if path == "resultado.xhtml" and scenario != "no_results":
         return f"{scenario}_pagina_{_proxima_pagina_ajax(counters):02d}.xml"
     return None
@@ -237,8 +258,93 @@ def capture_eletronico() -> None:
     logger.info("[tjpe/eletronico] -> eletronico_resultado.html, eletronico_pagina_02.xml")
 
 
+def _escolha(session: requests.Session, pesquisa: str, **filtros: str) -> tuple[str, str, dict[str, int]]:
+    """Abre a busca com os dois tipos marcados e devolve a escolha, o ViewState e a contagem de cada tipo.
+
+    Raises:
+        RuntimeError: A resposta não é a escolha; nada é gravado.
+    """
+    html, viewstate = _busca(session, pesquisa, tipo_decisao="todos", **filtros)()
+    if not is_escolha_page(html):
+        raise RuntimeError(f"[tjpe] a busca {pesquisa!r} {filtros} não devolveu a escolha; nada foi gravado")
+    return html, viewstate, contagens_da_escolha(html)
+
+
+#: Busca do cenário ``escolha_teto``: em 01/12/2026, 1.000 acórdãos eletrônicos
+#: de "dano moral" julgados em 2025 e nenhuma monocrática, embora só janeiro
+#: tivesse 107 monocráticas.
+ESCOLHA_TETO = ("dano moral", {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/12/2025"})
+
+
+def capture_escolha_teto() -> None:
+    """Grava ``escolha_teto.html``: a escolha da busca que chegou ao teto de :data:`MAX_RESULTS` documentos.
+
+    É a busca dos eletrônicos. A página é conferida antes de gravada: os dois
+    tipos somam exatamente o teto, e algum traz "1.000 documentos
+    encontrados", com o ponto de milhar.
+
+    Raises:
+        RuntimeError: A resposta não passa na conferência; nada é gravado.
+    """
+    pesquisa, filtros = ESCOLHA_TETO
+    html, _, contagens = _escolha(jus.scraper("tjpe").session, pesquisa, meio_tramitacao="ELETRONICO", **filtros)
+    if sum(contagens.values()) != MAX_RESULTS or "1.000 documentos encontrados" not in html:
+        raise RuntimeError(f"[tjpe] a escolha não está no teto: {contagens}; nada foi gravado")
+    dump(samples_dir_for("tjpe", "cjsg") / "escolha_teto.html", html.encode("utf-8"))
+    logger.info("[tjpe/escolha_teto] -> escolha_teto.html (%s)", contagens)
+
+
+#: Busca do cenário ``janela``: em 01/12/2026, 4 acórdãos e 1 monocrática
+#: físicos de "dano moral" julgados em 13/01/2010; o dia seguinte não tinha
+#: documento.
+JANELA = ("dano moral", date(2010, 1, 13))
+
+
+def capture_janela() -> None:
+    """Grava a escolha de um dia abaixo do teto e a lista de cada tipo dela.
+
+    Files: ``escolha_janela.html``, ``janela_resultado.html`` (acórdãos) e
+    ``janela_monocraticas.html``, cada lista numa sessão própria. São
+    conferidas antes de gravadas: a escolha fica abaixo do teto, com os dois
+    tipos e o singular "1 documento encontrado"; cada lista traz os
+    documentos que a escolha contou, numa página só, físicos e, nos
+    acórdãos, julgados no dia.
+
+    Raises:
+        RuntimeError: Uma página não passa na conferência; nada é gravado.
+    """
+    pesquisa, dia = JANELA
+    texto_dia = dia.strftime("%d/%m/%Y")
+    filtros = {"data_julgamento_inicio": texto_dia, "data_julgamento_fim": texto_dia, "meio_tramitacao": "FISICO"}
+    paginas: dict[str, str] = {}
+    for nome, rotulo in (("janela_resultado.html", "Acórdãos"), ("janela_monocraticas.html", "Decisões Monocráticas")):
+        session = jus.scraper("tjpe").session
+        escolha, viewstate, contagens = _escolha(session, pesquisa, **filtros)
+        if not 0 < sum(contagens.values()) < MAX_RESULTS or 0 in contagens.values():
+            raise RuntimeError(f"[tjpe] a janela não tem os dois tipos abaixo do teto: {contagens}; nada foi gravado")
+        if "1 documento encontrado" not in escolha:
+            raise RuntimeError(f"[tjpe] a janela não traz o singular: {contagens}; nada foi gravado")
+        html, _ = step3_choose_tipo(request_fn_da_sessao(session), viewstate, escolha, rotulo)
+        df = cjsg_parse([html])
+        if not is_results_page(html) or extract_total_docs(html) != contagens[rotulo] or len(df) != contagens[rotulo]:
+            raise RuntimeError(
+                f"[tjpe] a lista de {rotulo} não traz os {contagens[rotulo]} documentos; nada foi gravado"
+            )
+        datas = set(df["data_julgamento"]) if "data_julgamento" in df else set()
+        if set(df["meio_tramitacao"]) != {"FISICO"} or (rotulo == "Acórdãos" and datas != {dia}):
+            raise RuntimeError(f"[tjpe] a lista de {rotulo} saiu do filtro: {datas}; nada foi gravado")
+        paginas["escolha_janela.html"] = escolha
+        paginas[nome] = html
+    pasta = samples_dir_for("tjpe", "cjsg")
+    for nome, html in paginas.items():
+        dump(pasta / nome, html.encode("utf-8"))
+    logger.info("[tjpe/janela] -> %s", ", ".join(paginas))
+
+
 #: Cenários gravados fora do raspador, cada um com a sua conferência.
 ESPECIAIS = {
+    "escolha_teto": capture_escolha_teto,
+    "janela": capture_janela,
     "relator_invalido": capture_relator_invalido,
     "data_julgamento": capture_data_julgamento,
     "eletronico": capture_eletronico,

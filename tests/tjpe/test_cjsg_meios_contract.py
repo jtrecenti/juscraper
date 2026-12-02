@@ -25,16 +25,30 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
-from tests.tjpe.test_cjsg_contract import CONSULTA_URL, RESULTADO_URL, _add_get_consulta, _add_post_ajax
+from tests.tjpe.test_cjsg_contract import (
+    BOTAO_ACORDAOS,
+    BOTAO_MONOCRATICAS,
+    CONSULTA_URL,
+    RESULTADO_URL,
+    _add_get_consulta,
+    _add_post_ajax,
+    _add_post_escolha,
+)
 from tests.tjpe.test_cjsg_filters_contract import FORM, _add_post_consulta
 
 
-def _add_busca(meio: str, resultado: str, *paginas_ajax: str) -> None:
-    """GET da consulta, POST da busca do ``meio`` respondido com ``resultado`` e uma AJAX por amostra."""
+def _add_busca(meio: str, resultado: str, *paginas_ajax: str, botao: str = BOTAO_ACORDAOS) -> None:
+    """GET da consulta, busca do ``meio`` com a lista ``resultado`` (pela escolha do ``botao``) e uma AJAX por amostra.
+
+    ``no_results.html`` responde à própria busca, sem escolha.
+    """
     _add_get_consulta()
-    _add_post_consulta(
-        f"cjsg/{resultado}", match=[urlencoded_body_subset_matcher({f"{FORM}:selectMeioTramitacao": meio})]
-    )
+    do_meio = urlencoded_body_subset_matcher({f"{FORM}:selectMeioTramitacao": meio})
+    if resultado == "no_results.html":
+        _add_post_consulta(f"cjsg/{resultado}", match=[do_meio])
+    else:
+        _add_post_consulta("cjsg/escolha_janela.html", match=[do_meio])
+        _add_post_escolha(f"cjsg/{resultado}", match=[urlencoded_body_subset_matcher({botao: botao})])
     for amostra in paginas_ajax:
         _add_post_ajax(f"cjsg/{amostra}")
 
@@ -50,7 +64,7 @@ def test_sem_meio_busca_os_fisicos_e_depois_os_eletronicos(mocker):
         warnings.simplefilter("error")
         df = jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3))
 
-    assert len(responses.calls) == 6
+    assert len(responses.calls) == 8
     assert list(df["meio_tramitacao"]) == ["FISICO"] * 10 + ["ELETRONICO"] * 10
     assert df["processo"].nunique() == 20
 
@@ -96,8 +110,9 @@ def test_cjsg_download_sem_meio_devolve_as_paginas_dos_dois_meios_em_ordem(mocke
 def test_um_meio_vazio_nao_avisa(mocker, tipo_decisao, fisico, eletronico, meio_com_documentos):
     """Um meio sem documentos é esperado (as monocráticas eletrônicas, os físicos julgados em 2025): sem aviso."""
     mocker.patch("time.sleep")
-    _add_busca("FISICO", fisico)
-    _add_busca("ELETRONICO", eletronico)
+    botao = BOTAO_MONOCRATICAS if tipo_decisao == "monocraticas" else BOTAO_ACORDAOS
+    _add_busca("FISICO", fisico, botao=botao)
+    _add_busca("ELETRONICO", eletronico, botao=botao)
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -125,14 +140,14 @@ def test_os_dois_meios_vazios_avisam_uma_vez(mocker):
 
 @responses.activate(registry=OrderedRegistry)
 def test_paginas_alem_do_total_nos_dois_meios_nao_avisam_busca_vazia(mocker):
-    """Os dois meios sem a página pedida não são "Nenhum documento encontrado": sem esse aviso."""
+    """Os dois meios sem a página pedida (198 e 6 páginas) não são "Nenhum documento encontrado": sem esse aviso."""
     mocker.patch("time.sleep")
     _add_busca("FISICO", "simples_resultado.html")
-    _add_busca("ELETRONICO", "eletronico_resultado.html")
+    _add_busca("ELETRONICO", "data_julgamento_resultado.html")
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[10**6])
+        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[199])
 
     assert brutos == []
 
@@ -179,4 +194,4 @@ def test_falha_na_paginacao_fisica_para_antes_dos_eletronicos(mocker):
         jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3))
 
     assert list(erro.value.resultado["meio_tramitacao"]) == ["FISICO"] * 5
-    assert len(responses.calls) == 3
+    assert len(responses.calls) == 4

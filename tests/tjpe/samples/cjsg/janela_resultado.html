@@ -1,0 +1,820 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd" >
+<html xmlns="http://www.w3.org/1999/xhtml">
+	
+	<head>
+		<meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+		<title>Consulta Jurisprud&ecirc;ncia Web</title>
+		
+		<link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalorg/richfaces/renderkit/html/css/basic_classes.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" rel="stylesheet" type="text/css" /><link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalorg/richfaces/renderkit/html/css/extended_classes.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" media="rich-extended-skinning" rel="stylesheet" type="text/css" /><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg.ajax4jsf.javascript.PrototypeScript.xhtml" type="text/javascript"></script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg.ajax4jsf.javascript.AjaxScript.xhtml" type="text/javascript"></script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg/richfaces/renderkit/html/scripts/datascroller.js.xhtml" type="text/javascript"></script><link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalcss/datascroller.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" rel="stylesheet" type="text/css" /><link class="component" href="/consultajurisprudenciaweb/a4j/s/3_3_3.Finalcss/table.xcss/DATB/eAELXT5DOhSIAQ!sA18_.xhtml" rel="stylesheet" type="text/css" /><script type="text/javascript">window.RICH_FACES_EXTENDED_SKINNING_ON=true;</script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finalorg/richfaces/renderkit/html/scripts/skinning.js.xhtml" type="text/javascript"></script><script src="/consultajurisprudenciaweb/a4j/g/3_3_3.Finaljquery.js.xhtml" type="text/javascript"></script><script src="https://www.tjpe.jus.br/tjpeestatico/javascript/jquery.maskedinput-1.2.2.js" type="text/javascript"></script><script src="https://www.tjpe.jus.br/tjpeestatico/javascript/jquery.maskMoney.0.2.js" type="text/javascript"></script><script src="https://www.tjpe.jus.br/tjpeestatico/javascript/jquery.numeric.js" type="text/javascript"></script><link rel="stylesheet" type="text/css" href="/consultajurisprudenciaweb/xhtml/css/reset.css" media="screen" />	
+				
+		<link rel="stylesheet" type="text/css" href="https://www.tjpe.jus.br/tjpeestatico/css/layout.css" media="screen" />
+		<link rel="stylesheet" type="text/css" href="https://www.tjpe.jus.br/tjpeestatico/css/richfaces.css" media="screen" />		
+		<link rel="stylesheet" type="text/css" href="/consultajurisprudenciaweb/xhtml/css/acompanhamento.css" media="screen" />		
+		<script type="text/javascript" src="/consultajurisprudenciaweb/xhtml/js/mark.min.js"></script>
+		<script type="text/javascript" src="/consultajurisprudenciaweb/xhtml/js/resultado.js"></script>
+		<link rel="stylesheet" type="text/css" href="/consultajurisprudenciaweb/xhtml/css/resultados.css" />
+		
+	</head>
+	<body>
+		<div id="wrapper">
+			<div id="wrapper_background">
+				<div id="background_esquerda_continuacao">
+					<div id="background_direita_continuacao">
+						
+						<div class="clear"></div>
+						
+						<!-- CABEÇALHO -->
+	<!-- TOPO - Título do sistema -->
+	<div id="topo_esquerda">
+		<h1>Consulta Jurisprud&ecirc;ncia Web</h1>
+	</div>
+	<!-- Fim TOPO - Título do sistema -->
+
+	<!-- TOPO - Ajuda e Suporte-->
+<!-- 	<h:form>
+		<div id="topo_direita">
+			<ul> 
+				<li><h:commandLink action=""><span style="padding: 4px 0 0 0 !important; width: 55px;"><h:graphicImage value="https://www.tjpe.jus.br/tjpeestatico/images/icones/icon_exit.png" style="border:0px; width:15px; height: 15px;margin-top:-5px;background:none"/>Sair</span></h:commandLink></li>			
+			</ul>
+		</div>
+	</h:form> -->
+	<!-- Fim TOPO - Ajuda e Suporte-->
+
+	<!-- BANNER - Imagem e Procurar -->
+	<div id="banner">
+		<a href="/consultajurisprudenciaweb/">
+			<div id="link_home"></div>
+		</a>
+
+	</div>
+	<!-- Fim BANNER - Imagem e Procurar -->
+						
+						<div class="clear"></div>
+						
+<!-- 						MENU
+						<ui:include src="menu.xhtml"/>-->
+					
+						<div class="clear"></div> 
+
+						<!-- CONTEÚDO -->
+	
+	<div id="bread_crumb_wrapper">
+		<div class="box">
+<form id="trilhaForm" name="trilhaForm" method="post" action="/consultajurisprudenciaweb/xhtml/consulta/resultado.xhtml" enctype="application/x-www-form-urlencoded">
+<input type="hidden" name="trilhaForm" value="trilhaForm" />
+
+				<ul id="bread_crumb">
+					<li><label class="label-title">
+Voc&ecirc; est&aacute; em:</label></li>
+					<li>
+<script type="text/javascript" language="Javascript">function dpf(f) {var adp = f.adp;if (adp != null) {for (var i = 0;i < adp.length;i++) {f.removeChild(adp[i]);}}};function apf(f, pvp) {var adp = new Array();f.adp = adp;var i = 0;for (k in pvp) {var p = document.createElement("input");p.type = "hidden";p.name = k;p.value = pvp[k];f.appendChild(p);adp[i++] = p;}};function jsfcljs(f, pvp, t) {apf(f, pvp);var ft = f.target;if (t) {f.target = t;}f.submit();f.target = ft;dpf(f);};</script>
+<a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('trilhaForm'),{'trilhaForm:j_id15':'trilhaForm:j_id15'},'');}return false">Consulta Jurisprud&ecirc;ncia</a></li>
+					<li><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('trilhaForm'),{'trilhaForm:j_id17':'trilhaForm:j_id17'},'');}return false">Escolha do Resultado</a></li>
+					<li><label>
+Ac&oacute;rd&atilde;os</label></li>
+				</ul><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id3" autocomplete="off" />
+</form>
+		</div>
+	</div>
+	
+	<div id="conteudo" class="grid_16">
+		<div class="box"><span id="includeContainer">  
+
+	<!-- Tela de acordao resumido -->
+
+	<!-- Tela de acordao detalhado -->
+
+	<div class="clear"></div>
+	<!-- Sinalização de Nova linha -->
+<form id="j_id81" name="j_id81" method="post" action="/consultajurisprudenciaweb/xhtml/consulta/resultado.xhtml" class="form-consulta" enctype="application/x-www-form-urlencoded">
+<input type="hidden" name="j_id81" value="j_id81" />
+
+
+		<div class="resultado-header">
+			<div class="right-resultado">
+				<table class="table-header-resultado">
+					<tr>
+						<th>
+							<label>Crit&eacute;rio de pesquisa: </label>
+						</th>
+						<td>
+							<span>dano moral</span>
+						</td>
+					</tr>
+					<tr>
+						<th>
+							<label>Documentos encontrados: </label>
+						</th>
+						<td>
+							<span>4</span>
+						</td>
+					</tr>
+					<tr>
+						<th>
+							<label>Nesta p&aacute;gina: </label>
+						</th>
+						<td class="resultadoQuantidade">
+							<span>? - ?</span>
+						</td>
+					</tr>
+				</table>
+			</div>
+
+		</div>
+			
+		<hr style="clear:both" />
+		
+		<div class="nova-pesquisa-button"><input type="submit" name="j_id81:j_id83" value="Nova Pesquisa" class="form-button" /><input type="submit" name="j_id81:j_id84" value="Exportar para Excel" style="margin-left: 5px;" class="form-button" />
+		</div>
+		
+		<div style="clear:both"></div>
+
+		<input type="hidden" value="dano moral" name="hiddenPesquisaLivre" id="hiddenPesquisaLivre" /><div id="j_id81:paginacao" class="paginacaoResultados paginacaoNoFloat"><div class="rich-datascr paginacao" id="j_id81:j_id87" style=" ; display: none" align="center"><script type="text/javascript">new Richfaces.Datascroller('j_id81:j_id87', function(event){if (function(event){A4J.AJAX.Submit('j_id81',event,{'oncomplete':function(request,event,data){rebind();},'similarityGroupingId':'j_id81:j_id88','parameters':{'j_id81:j_id88':'j_id81:j_id88'} } ); return true;}(event)) {A4J.AJAX.Submit('j_id81',event,{'ignoreDupResponses':true,'implicitEventsQueue':'j_id81:j_id87','oncomplete':function(request,event,data){jumpToTop();A4J.AJAX.Submit('j_id81',event,{'oncomplete':function(request,event,data){jumpToTop()},'similarityGroupingId':'j_id81:j_id89','parameters':{'j_id81:j_id89':'j_id81:j_id89'} } )},'similarityGroupingId':'j_id81:j_id87','parameters':{'j_id81:j_id87':event.memo.page} } ); return false;}});</script></div></div>
+
+		<div class="resultadosDetalhados resultadoshighlight"><table class="rich-table resultado" id="j_id81:resultadoDataTable" border="0" cellpadding="0" cellspacing="0" width="100%"><colgroup span="1"></colgroup><tbody id="j_id81:resultadoDataTable:tb"><tr class="rich-table-firstrow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:0:j_id100">
+						<table class="tableTitulo">
+
+							<tr>
+								<th style="text-align: center;" class="semhighlight"><a name="DOC1"></a><span class="resultadoIndex">Documento 1</span>
+							    <input type="hidden" value="1" class="resultadoIndexHid" /></th>
+							</tr>
+
+						</table></td></tr><tr class="rich-table-row "></tr><tr class="rich-table-firstrow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:0:j_id106">
+						<table class="tableBotoes">
+							<tr>
+								<td><a id="j_id81:resultadoDataTable:0:inteiroTeor" name="j_id81:resultadoDataTable:0:inteiroTeor" href="/consultajurisprudenciaweb/downloadInteiroTeor?codProc=194380&amp;tipoJuris=1141&amp;orig=FISICO" target="_blank">&Iacute;ntegra do Ac&oacute;rd&atilde;o</a>
+								</td>
+
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:0:j_id113':'j_id81:resultadoDataTable:0:j_id113'},'_blank');}return false">Acompanhamento Processual</a>
+								</td>
+								
+								<td>
+									<a class="opcoes_jurisprudencia" onclick="document.getElementById('Semformatacao1').style.visibility='visible';document.getElementById('textarea1').focus();document.getElementById('textarea1').select();" href="#DOC1"> Resultado sem Formata&ccedil;&atilde;o </a>
+	   							</td>
+								
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:0:j_id115':'j_id81:resultadoDataTable:0:j_id115'},'_blank');}return false">Imprimir</a></td>
+								<td>
+								</td>
+								<td>
+										<a href="#DOC2"><img src="/consultajurisprudenciaweb/xhtml/images/seta_baixo.gif" alt="Pr&oacute;ximo Documento" /></a>
+								</td>
+							</tr>
+						</table>
+						
+						<div id="Semformatacao1" style="border: 1px solid #C4C0C9; background-color: #FFF; visibility: hidden; position: absolute; z-index: 100;width:578px;padding-right:6px" class="semhighlight">
+
+							<table cellpadding="3" border="0" align="center">
+								<tbody>
+									<tr>
+										<td>
+											<textarea name="textarea1" id="textarea1" cols="90" rows="15" style="font-family: Arial; font-size: 10pt;width:100%">EMBARGOS INFRINGENTES. REEXAME NECESS&Aacute;RIO PARCIALMENTE PROVIDO. A&Ccedil;&Atilde;O DE INDENIZA&Ccedil;&Atilde;O POR DANOS MATERIAIS E MORAIS JULGADA PROCEDENTE. 1.A diverg&ecirc;ncia verificada no ac&oacute;rd&atilde;o embargado diz respeito &agrave; condena&ccedil;&atilde;o em danos morais - em rela&ccedil;&atilde;o &agrave; qual prevaleceu o entendimento de que estes restaram n&atilde;o configurados na hip&oacute;tese dos autos - bem como &agrave; condena&ccedil;&atilde;o acess&oacute;ria em honor&aacute;rios advocat&iacute;cios - reduzidos de 20% para 10% sobre o valor da condena&ccedil;&atilde;o. 2.O dever de reparar por danos morais tem como pressuposto l&oacute;gico a ocorr&ecirc;ncia de danos dessa natureza espec&iacute;fica, n&atilde;o ensejando indeniza&ccedil;&atilde;o meros inconvenientes, transtornos, aborrecimentos ou desgostos decorrentes de acontecimentos que sucedem aos indiv&iacute;duos na din&acirc;mica da vida em sociedade. 3.&Eacute; necess&aacute;rio, pois, dissociar os acontecimentos que se apresentam como consequ&ecirc;ncias poss&iacute;veis - e de certo modo inevit&aacute;veis, ainda que indesej&aacute;veis - das rela&ccedil;&otilde;es sociais, daqueles que verdadeiramente exorbitam o &acirc;mbito da normalidade, causando n&atilde;o um transtorno, n&atilde;o uma frustra&ccedil;&atilde;o de expectativas (ainda que leg&iacute;timas), mas sim um sofrimento psicol&oacute;gico que, &agrave; vista do que ordinariamente acontece, claramente transcenda aos conflitos de interesses e entendimentos  que diuturnamente afloram no plano intersubjetivo. 4.Nessa perspectiva, os fatos que ensejaram a propositura da demanda indenizat&oacute;ria pela ora embargante n&atilde;o podem ser qualificados como causadores de les&atilde;o ao seu patrim&ocirc;nio moral, mas, ao rev&eacute;s, muito embora tenham causado &agrave; aborrecimentos e dissabores, apresentam-se como reflexo poss&iacute;vel de uma situa&ccedil;&atilde;o na qual a pr&oacute;pria embargante se incluiu - a partir do momento em que, mesmo ciente da disposi&ccedil;&atilde;o edital&iacute;cia limitadora da idade m&aacute;xima para inscri&ccedil;&atilde;o no certame, nele se inscreveu, empreendendo os esfor&ccedil;os que culminaram com o seu sucesso ao final. 5.Ainda que assim n&atilde;o fosse, a circunst&acirc;ncia f&aacute;tico-jur&iacute;dica subjacente - a exclus&atilde;o da embargante em cumprimento &agrave; norma edital&iacute;cia e ao ent&atilde;o vigente C&oacute;digo de Organiza&ccedil;&atilde;o Judici&aacute;ria - evoca clara e t&atilde;o-somente um conflito de entendimento jur&iacute;dico (rotineiro no &acirc;mbito dos concursos p&uacute;blicos), solvido pela via processual pr&oacute;pria, insuscet&iacute;vel, pois, pela sua natureza, de provocar dano moral. 6.Tamb&eacute;m &eacute; de ser mantida a verba honor&aacute;ria no percentual de 10% (dez por cento), seja porque a rejei&ccedil;&atilde;o do pedido relativo aos danos morais implica em verdade em sucumb&ecirc;ncia rec&iacute;proca, seja porque a lide foi julgada antecipadamente, sem dila&ccedil;&atilde;o probat&oacute;ria, na Comarca da capital, do que se infere a razoabilidade daquele percentual, no plano da aprecia&ccedil;&atilde;o eq&uuml;itativa de que trata o art. 20, &sect;4&ordm;, do CPC. 7.Embargos infringentes julgados improcedentes, &agrave; unanimidade.
+
+(Embargos Infringentes 148046-2/010004906-10.2008.8.17.0000, Rel. Francisco Jos&eacute; dos Anjos Bandeira de Mello, 2&ordm; Grupo de C&acirc;maras C&iacute;veis, julgado em 13/01/2010, DJe 26/01/2010)</textarea>
+										</td>
+									</tr>
+									<tr>
+										<td align="center"><input class="botao form-button" type="button" value="Fechar" name="fechar" onclick="document.getElementById('Semformatacao1').style.visibility='hidden';" />
+										</td>
+									</tr>
+								</tbody>
+							</table>
+
+						</div></td></tr><tr class="rich-table-row "></tr><tr class="rich-table-firstrow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:0:j_id130">
+						<table class="tableDocumento">
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Processo</label></td>
+							</tr>
+							<tr>
+								<td>Embargos Infringentes                                                                                                                                                                                    148046-2/01 <br />0004906-10.2008.8.17.0000 <br />
+								</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Classe CNJ</label></td>
+							</tr>
+							<tr>
+								<td>Embargos Infringentes                                                                                                                                                                                   </td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Assunto CNJ</label></td>
+							</tr>
+							<tr>
+								<td>-</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Relator(a)</label></td>
+							</tr>
+							<tr>
+								<td>Francisco Jos&eacute; dos Anjos Bandeira de Mello                                                                                                                                                              </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+&Oacute;rg&atilde;o Julgador</label></td>
+							</tr>
+							<tr>
+								<td>2&ordm; Grupo de C&acirc;maras C&iacute;veis                                                                                                                                                                              </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data de Julgamento</label></td>
+							</tr>
+							<tr>
+								<td>13/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data da Publica&ccedil;&atilde;o/Fonte</label></td>
+							</tr>
+							<tr>
+								<td>26/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight"> 
+								<td><label>
+Ementa</label></td>
+							</tr>
+							<tr>
+								<td>EMBARGOS INFRINGENTES. REEXAME NECESS&Aacute;RIO PARCIALMENTE PROVIDO. A&Ccedil;&Atilde;O DE INDENIZA&Ccedil;&Atilde;O POR DANOS MATERIAIS E MORAIS JULGADA PROCEDENTE. 1.A diverg&ecirc;ncia verificada no ac&oacute;rd&atilde;o embargado diz respeito &agrave; condena&ccedil;&atilde;o em danos morais - em rela&ccedil;&atilde;o &agrave; qual prevaleceu o entendimento de que estes restaram n&atilde;o configurados na hip&oacute;tese dos autos - bem como &agrave; condena&ccedil;&atilde;o acess&oacute;ria em honor&aacute;rios advocat&iacute;cios - reduzidos de 20% para 10% sobre o valor da condena&ccedil;&atilde;o. 2.O dever de reparar por danos morais tem como pressuposto l&oacute;gico a ocorr&ecirc;ncia de danos dessa natureza espec&iacute;fica, n&atilde;o ensejando indeniza&ccedil;&atilde;o meros inconvenientes, transtornos, aborrecimentos ou desgostos decorrentes de acontecimentos que sucedem aos indiv&iacute;duos na din&acirc;mica da vida em sociedade. 3.&Eacute; necess&aacute;rio, pois, dissociar os acontecimentos que se apresentam como consequ&ecirc;ncias poss&iacute;veis - e de certo modo inevit&aacute;veis, ainda que indesej&aacute;veis - das rela&ccedil;&otilde;es sociais, daqueles que verdadeiramente exorbitam o &acirc;mbito da normalidade, causando n&atilde;o um transtorno, n&atilde;o uma frustra&ccedil;&atilde;o de expectativas (ainda que leg&iacute;timas), mas sim um sofrimento psicol&oacute;gico que, &agrave; vista do que ordinariamente acontece, claramente transcenda aos conflitos de interesses e entendimentos  que diuturnamente afloram no plano intersubjetivo. 4.Nessa perspectiva, os fatos que ensejaram a propositura da demanda indenizat&oacute;ria pela ora embargante n&atilde;o podem ser qualificados como causadores de les&atilde;o ao seu patrim&ocirc;nio moral, mas, ao rev&eacute;s, muito embora tenham causado &agrave; aborrecimentos e dissabores, apresentam-se como reflexo poss&iacute;vel de uma situa&ccedil;&atilde;o na qual a pr&oacute;pria embargante se incluiu - a partir do momento em que, mesmo ciente da disposi&ccedil;&atilde;o edital&iacute;cia limitadora da idade m&aacute;xima para inscri&ccedil;&atilde;o no certame, nele se inscreveu, empreendendo os esfor&ccedil;os que culminaram com o seu sucesso ao final. 5.Ainda que assim n&atilde;o fosse, a circunst&acirc;ncia f&aacute;tico-jur&iacute;dica subjacente - a exclus&atilde;o da embargante em cumprimento &agrave; norma edital&iacute;cia e ao ent&atilde;o vigente C&oacute;digo de Organiza&ccedil;&atilde;o Judici&aacute;ria - evoca clara e t&atilde;o-somente um conflito de entendimento jur&iacute;dico (rotineiro no &acirc;mbito dos concursos p&uacute;blicos), solvido pela via processual pr&oacute;pria, insuscet&iacute;vel, pois, pela sua natureza, de provocar dano moral. 6.Tamb&eacute;m &eacute; de ser mantida a verba honor&aacute;ria no percentual de 10% (dez por cento), seja porque a rejei&ccedil;&atilde;o do pedido relativo aos danos morais implica em verdade em sucumb&ecirc;ncia rec&iacute;proca, seja porque a lide foi julgada antecipadamente, sem dila&ccedil;&atilde;o probat&oacute;ria, na Comarca da capital, do que se infere a razoabilidade daquele percentual, no plano da aprecia&ccedil;&atilde;o eq&uuml;itativa de que trata o art. 20, &sect;4&ordm;, do CPC. 7.Embargos infringentes julgados improcedentes, &agrave; unanimidade.</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Ac&oacute;rd&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>EMBARGOS INFRINGENTES N&ordm;: 0148046-2/01
+EMBARGANTE: Jacira Jardim de Souza Meneses
+EMBARGADO: Estado de Pernambuco 
+RELATOR: Des. Francisco Bandeira de Mello
+
+
+EMENTA: EMBARGOS INFRINGENTES. REEXAME NECESS&Aacute;RIO PARCIALMENTE PROVIDO. A&Ccedil;&Atilde;O DE INDENIZA&Ccedil;&Atilde;O POR DANOS MATERIAIS E MORAIS JULGADA PROCEDENTE. 1. A diverg&ecirc;ncia verificada no ac&oacute;rd&atilde;o embargado diz respeito &agrave; condena&ccedil;&atilde;o em danos morais - em rela&ccedil;&atilde;o &agrave; qual prevaleceu o entendimento de que estes restaram n&atilde;o configurados na hip&oacute;tese dos autos -, bem como &agrave; condena&ccedil;&atilde;o acess&oacute;ria em honor&aacute;rios advocat&iacute;cios - reduzidos de 20% para 10% sobre o valor da condena&ccedil;&atilde;o. 2. O dever de reparar por danos morais tem como pressuposto l&oacute;gico  a ocorr&ecirc;ncia de danos dessa natureza espec&iacute;fica, n&atilde;o ensejando indeniza&ccedil;&atilde;o meros inconvenientes, transtornos, aborrecimentos ou desgostos decorrentes de acontecimentos que sucedem aos indiv&iacute;duos na din&acirc;mica da vida em sociedade. 3. &Eacute; necess&aacute;rio, pois, dissociar os acontecimentos que se apresentam como conseq&uuml;&ecirc;ncias poss&iacute;veis - e de certo modo inevit&aacute;veis, ainda que indesej&aacute;veis - das rela&ccedil;&otilde;es sociais, daqueles que verdadeiramente exorbitam o &acirc;mbito da normalidade, causando n&atilde;o um transtorno, n&atilde;o uma frustra&ccedil;&atilde;o de expectativas (ainda que leg&iacute;timas), mas sim um sofrimento psicol&oacute;gico que, &agrave; vista do que ordinariamente acontece, claramente transcenda aos conflitos de interesses e entendimentos  que diuturnamente afloram no plano intersubjetivo. 4. Nessa perspectiva, os fatos que ensejaram a propositura da demanda indenizat&oacute;ria pela ora embargante n&atilde;o podem ser qualificados como causadores de les&atilde;o ao seu patrim&ocirc;nio moral, mas, ao rev&eacute;s, muito embora tenham causado &agrave; aborrecimentos e dissabores, apresentam-se como reflexo poss&iacute;vel de uma situa&ccedil;&atilde;o na qual a pr&oacute;pria embargante se incluiu - a partir do momento em que, mesmo ciente da disposi&ccedil;&atilde;o edital&iacute;cia limitadora da idade m&aacute;xima para inscri&ccedil;&atilde;o no certame, nele se inscreveu, empreendendo os esfor&ccedil;os que culminaram com o seu sucesso ao final. 5. Ainda que assim n&atilde;o fosse, a circunst&acirc;ncia f&aacute;tico-jur&iacute;dica subjacente - a exclus&atilde;o da embargante em cumprimento &agrave; norma edital&iacute;cia e ao ent&atilde;o vigente C&oacute;digo de Organiza&ccedil;&atilde;o Judici&aacute;ria - evoca clara e t&atilde;o-somente um conflito de entendimento jur&iacute;dico (rotineiro no &acirc;mbito dos concursos p&uacute;blicos), solvido pela via processual pr&oacute;pria, insuscet&iacute;vel, pois, pela sua natureza, de provocar dano moral. 6. Tamb&eacute;m &eacute; de ser mantida a verba honor&aacute;ria no percentual de 10% (dez por cento), seja porque a rejei&ccedil;&atilde;o do pedido relativo aos danos morais implica em verdade em sucumb&ecirc;ncia rec&iacute;proca, seja porque a lide foi julgada antecipadamente, sem dila&ccedil;&atilde;o probat&oacute;ria, na Comarca da capital, do que se infere a razoabilidade daquele percentual, no plano da aprecia&ccedil;&atilde;o eq&uuml;itativa de que trata o art. 20, &sect;4&ordm;, do CPC. 7. Embargos infringentes julgados improcedentes, &agrave; unanimidade.    
+
+
+AC&Oacute;RD&Atilde;O
+
+ 		 	Vistos, relatados e discutidos os presentes autos dos embargos infringentes n&ordm; 0148046-2/01, acima referenciado, acordam os Desembargadores integrantes do 2&ordm; Grupo de C&acirc;maras C&iacute;veis deste Tribunal de Justi&ccedil;a, &agrave; unanimidade, em rejeit&aacute;-los, nos termos do voto do relator, que integra o ac&oacute;rd&atilde;o. 
+			 			
+Recife, 13 de janeiro de 2010 (data do julgamento)
+
+
+Des. Francisco Bandeira de Mello
+Relator
+
+</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Meio de Tramita&ccedil;&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>FISICO</td>
+							</tr>
+
+						</table></td></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:1:j_id100">
+						<table class="tableTitulo">
+
+							<tr>
+								<th style="text-align: center;" class="semhighlight"><a name="DOC2"></a><span class="resultadoIndex">Documento 2</span>
+							    <input type="hidden" value="2" class="resultadoIndexHid" /></th>
+							</tr>
+
+						</table></td></tr><tr class="rich-table-row "></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:1:j_id106">
+						<table class="tableBotoes">
+							<tr>
+								<td><a id="j_id81:resultadoDataTable:1:inteiroTeor" name="j_id81:resultadoDataTable:1:inteiroTeor" href="/consultajurisprudenciaweb/downloadInteiroTeor?codProc=212234&amp;tipoJuris=1141&amp;orig=FISICO" target="_blank">&Iacute;ntegra do Ac&oacute;rd&atilde;o</a>
+								</td>
+
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:1:j_id113':'j_id81:resultadoDataTable:1:j_id113'},'_blank');}return false">Acompanhamento Processual</a>
+								</td>
+								
+								<td>
+									<a class="opcoes_jurisprudencia" onclick="document.getElementById('Semformatacao2').style.visibility='visible';document.getElementById('textarea2').focus();document.getElementById('textarea2').select();" href="#DOC2"> Resultado sem Formata&ccedil;&atilde;o </a>
+	   							</td>
+								
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:1:j_id115':'j_id81:resultadoDataTable:1:j_id115'},'_blank');}return false">Imprimir</a></td>
+								<td>
+										<a href="#DOC1"><img src="/consultajurisprudenciaweb/xhtml/images/seta_cima.gif" alt="Documento Anterior" /></a>
+								</td>
+								<td>
+										<a href="#DOC3"><img src="/consultajurisprudenciaweb/xhtml/images/seta_baixo.gif" alt="Pr&oacute;ximo Documento" /></a>
+								</td>
+							</tr>
+						</table>
+						
+						<div id="Semformatacao2" style="border: 1px solid #C4C0C9; background-color: #FFF; visibility: hidden; position: absolute; z-index: 100;width:578px;padding-right:6px" class="semhighlight">
+
+							<table cellpadding="3" border="0" align="center">
+								<tbody>
+									<tr>
+										<td>
+											<textarea name="textarea2" id="textarea2" cols="90" rows="15" style="font-family: Arial; font-size: 10pt;width:100%">PENAL E PROCESSUAL PENAL. ESTUPRO. ABSOLVI&Ccedil;&Atilde;O. IMPOSSIBILIDADE. REDU&Ccedil;&Atilde;O DE PENA. INDEFERIMENTO. IRRETROATIVIDADE DA LEI PENAL MAL&Eacute;FICA AO ACUSADO. EXCLUS&Atilde;O DO VALOR DA CONDENA&Ccedil;&Atilde;O A T&Iacute;TULO DA REPARA&Ccedil;&Atilde;O C&Iacute;VEL DO DANO EM DECORR&Ecirc;NCIA DO IL&Iacute;CITO PENAL. I-As provas produzidas em Ju&iacute;zo d&atilde;o conta da exist&ecirc;ncia do crime e de sua autoria, afastando um decreto absolvit&oacute;rio. II-&Eacute; inadmiss&iacute;vel a condena&ccedil;&atilde;o do Apelante &agrave; repara&ccedil;&atilde;o de danos causados &agrave; v&iacute;tima, posto que o evento delituoso ocorreu antes da edi&ccedil;&atilde;o da Lei 11.719/2008, que acrescentou o inciso IV, ao art. 387, do CPP. Trata-se de dispositivo de natureza h&iacute;brida e, como tal, n&atilde;o tem aplica&ccedil;&atilde;o imediata e nem tampouco pode retroagir em desfavor do r&eacute;u. III-Apela&ccedil;&atilde;o a que se d&aacute; provimento parcial. Decis&atilde;o un&acirc;nime.
+
+(Apela&ccedil;&atilde;o Criminal 181884-60000001-37.2008.8.17.1430, Rel. Nivaldo Mulatinho de Medeiros Correia Filho, 3&ordf; C&acirc;mara Criminal, julgado em 13/01/2010, DJe 20/01/2010)</textarea>
+										</td>
+									</tr>
+									<tr>
+										<td align="center"><input class="botao form-button" type="button" value="Fechar" name="fechar" onclick="document.getElementById('Semformatacao2').style.visibility='hidden';" />
+										</td>
+									</tr>
+								</tbody>
+							</table>
+
+						</div></td></tr><tr class="rich-table-row "></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:1:j_id130">
+						<table class="tableDocumento">
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Processo</label></td>
+							</tr>
+							<tr>
+								<td>Apela&ccedil;&atilde;o Criminal                                                                                                                                                                                        181884-6 <br />0000001-37.2008.8.17.1430 <br />
+								</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Classe CNJ</label></td>
+							</tr>
+							<tr>
+								<td>Apela&ccedil;&atilde;o Criminal                                                                                                                                                                                       </td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Assunto CNJ</label></td>
+							</tr>
+							<tr>
+								<td>Atentado Violento ao Pudor                                                                                                                                                                                                                                      </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Relator(a)</label></td>
+							</tr>
+							<tr>
+								<td>Nivaldo Mulatinho de Medeiros Correia Filho                                                                                                                                                             </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+&Oacute;rg&atilde;o Julgador</label></td>
+							</tr>
+							<tr>
+								<td>3&ordf; C&acirc;mara Criminal                                                                                                                                                                                      </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data de Julgamento</label></td>
+							</tr>
+							<tr>
+								<td>13/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data da Publica&ccedil;&atilde;o/Fonte</label></td>
+							</tr>
+							<tr>
+								<td>20/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight"> 
+								<td><label>
+Ementa</label></td>
+							</tr>
+							<tr>
+								<td>PENAL E PROCESSUAL PENAL. ESTUPRO. ABSOLVI&Ccedil;&Atilde;O. IMPOSSIBILIDADE. REDU&Ccedil;&Atilde;O DE PENA. INDEFERIMENTO. IRRETROATIVIDADE DA LEI PENAL MAL&Eacute;FICA AO ACUSADO. EXCLUS&Atilde;O DO VALOR DA CONDENA&Ccedil;&Atilde;O A T&Iacute;TULO DA REPARA&Ccedil;&Atilde;O C&Iacute;VEL DO DANO EM DECORR&Ecirc;NCIA DO IL&Iacute;CITO PENAL. I-As provas produzidas em Ju&iacute;zo d&atilde;o conta da exist&ecirc;ncia do crime e de sua autoria, afastando um decreto absolvit&oacute;rio. II-&Eacute; inadmiss&iacute;vel a condena&ccedil;&atilde;o do Apelante &agrave; repara&ccedil;&atilde;o de danos causados &agrave; v&iacute;tima, posto que o evento delituoso ocorreu antes da edi&ccedil;&atilde;o da Lei 11.719/2008, que acrescentou o inciso IV, ao art. 387, do CPP. Trata-se de dispositivo de natureza h&iacute;brida e, como tal, n&atilde;o tem aplica&ccedil;&atilde;o imediata e nem tampouco pode retroagir em desfavor do r&eacute;u. III-Apela&ccedil;&atilde;o a que se d&aacute; provimento parcial. Decis&atilde;o un&acirc;nime.</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Ac&oacute;rd&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>
+PODER JUDICI&Aacute;RIO
+TRIBUNAL DE JUSTI&Ccedil;A DE PERNAMBUCO
+Gabinete Desembargador Nivaldo Mulatinho Filho
+                                 Terceira C&acirc;mara Criminal
+
+
+
+APELA&Ccedil;&Atilde;O CRIMINAL N&ordm;: 0181884-6
+COMARCA
+:
+Tacaimb&oacute; - Vara &Uacute;nica
+APELANTE
+:
+Jos&eacute; Gerinaldo Oliveira da Silva
+APELADO
+:
+Minist&eacute;rio P&uacute;blico do Estado de Pernambuco
+RELATOR
+:
+Des. Nivaldo Mulatinho Filho
+REVISORA
+:
+Des&ordf;. Alderita Ramos de Oliveira 
+PROCURADOR 
+:
+Jo&atilde;o Luiz da Fonseca Lapenda
+
+
+EMENTA:
+PENAL E PROCESSUAL PENAL. ESTUPRO. ABSOLVI&Ccedil;&Atilde;O. IMPOSSIBILIDADE. REDU&Ccedil;&Atilde;O DE PENA. INDEFERIMENTO. IRRETROATIVIDADE DA LEI PENAL MAL&Eacute;FICA AO ACUSADO. EXCLUS&Atilde;O DO VALOR DA CONDENA&Ccedil;&Atilde;O A T&Iacute;TULO DA REPARA&Ccedil;&Atilde;O C&Iacute;VEL DO DANO EM DECORR&Ecirc;NCIA DO IL&Iacute;CITO PENAL.   
+I - As provas produzidas em Ju&iacute;zo d&atilde;o conta da exist&ecirc;ncia do crime e de sua autoria, afastando um decreto absolvit&oacute;rio. 
+II - &Eacute; inadmiss&iacute;vel a condena&ccedil;&atilde;o do Apelante &agrave; repara&ccedil;&atilde;o de danos causados &agrave; v&iacute;tima, posto que o evento delituoso ocorreu antes da edi&ccedil;&atilde;o da Lei 11.719/2008, que acrescentou o inciso IV, ao art. 387, do CPP. Trata-se de dispositivo de natureza h&iacute;brida e, como tal, n&atilde;o tem aplica&ccedil;&atilde;o imediata e nem tampouco pode retroagir em desfavor do r&eacute;u.
+III - Apela&ccedil;&atilde;o a que se d&aacute; provimento parcial. Decis&atilde;o un&acirc;nime.
+
+
+AC&Oacute;RD&Atilde;O
+
+Vistos, relatados e discutidos estes autos da Apela&ccedil;&atilde;o Criminal n&ordm; 0181884-6, no qual figuram como partes as retronominadas, ACORDAM os Desembargadores componentes da Terceira C&acirc;mara Criminal do Tribunal de Justi&ccedil;a do Estado de Pernambuco, &agrave; unanimidade, em dar provimento parcial ao recurso, nos termos do relat&oacute;rio e votos anexos, que passam a integrar este julgado.
+
+Recife,   13   de  janeiro   de 2010    . 
+
+
+
+Des. Nivaldo Mulatinho Filho - Relator
+
+</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Meio de Tramita&ccedil;&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>FISICO</td>
+							</tr>
+
+						</table></td></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:2:j_id100">
+						<table class="tableTitulo">
+
+							<tr>
+								<th style="text-align: center;" class="semhighlight"><a name="DOC3"></a><span class="resultadoIndex">Documento 3</span>
+							    <input type="hidden" value="3" class="resultadoIndexHid" /></th>
+							</tr>
+
+						</table></td></tr><tr class="rich-table-row "></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:2:j_id106">
+						<table class="tableBotoes">
+							<tr>
+								<td><a id="j_id81:resultadoDataTable:2:inteiroTeor" name="j_id81:resultadoDataTable:2:inteiroTeor" href="/consultajurisprudenciaweb/downloadInteiroTeor?codProc=244811&amp;tipoJuris=1141&amp;orig=FISICO" target="_blank">&Iacute;ntegra do Ac&oacute;rd&atilde;o</a>
+								</td>
+
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:2:j_id113':'j_id81:resultadoDataTable:2:j_id113'},'_blank');}return false">Acompanhamento Processual</a>
+								</td>
+								
+								<td>
+									<a class="opcoes_jurisprudencia" onclick="document.getElementById('Semformatacao3').style.visibility='visible';document.getElementById('textarea3').focus();document.getElementById('textarea3').select();" href="#DOC3"> Resultado sem Formata&ccedil;&atilde;o </a>
+	   							</td>
+								
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:2:j_id115':'j_id81:resultadoDataTable:2:j_id115'},'_blank');}return false">Imprimir</a></td>
+								<td>
+										<a href="#DOC2"><img src="/consultajurisprudenciaweb/xhtml/images/seta_cima.gif" alt="Documento Anterior" /></a>
+								</td>
+								<td>
+										<a href="#DOC4"><img src="/consultajurisprudenciaweb/xhtml/images/seta_baixo.gif" alt="Pr&oacute;ximo Documento" /></a>
+								</td>
+							</tr>
+						</table>
+						
+						<div id="Semformatacao3" style="border: 1px solid #C4C0C9; background-color: #FFF; visibility: hidden; position: absolute; z-index: 100;width:578px;padding-right:6px" class="semhighlight">
+
+							<table cellpadding="3" border="0" align="center">
+								<tbody>
+									<tr>
+										<td>
+											<textarea name="textarea3" id="textarea3" cols="90" rows="15" style="font-family: Arial; font-size: 10pt;width:100%">RECURSO DE AGRAVO INTERPOSTO CONTRA DECIS&Atilde;O TERMINATIVA PROLATADA EM SEDE DE APELA&Ccedil;&Atilde;O C&Iacute;VEL. QUEST&Atilde;O SUBMETIDA AO &Oacute;RG&Atilde;O COLEGIADO. AUS&Ecirc;NCIA DE NULIDADE DA DECIS&Atilde;O. INSCRI&Ccedil;&Atilde;O INDEVIDA NOS CADASTROS DE PROTE&Ccedil;&Atilde;O AO CR&Eacute;DITO. DANO MORAL PRESUMIDO. MANUTEN&Ccedil;&Atilde;O DA DECIS&Atilde;O. RECURSO N&Atilde;O PROVIDO. 1.Na esteira do entendimento do Superior Tribunal de Justi&ccedil;a, n&atilde;o padece de nulidade a decis&atilde;o monocr&aacute;tica proferida pelo relator do recurso, uma vez que a sua aprecia&ccedil;&atilde;o pelo &oacute;rg&atilde;o colegiado em sede de recurso de agravo supre eventual ofensa ao art. 557, do C&oacute;digo de Processo Civil; 2.A jurisprud&ecirc;ncia p&aacute;tria entende que a inscri&ccedil;&atilde;o do nome do devedor nos cadastros de prote&ccedil;&atilde;o ao cr&eacute;dito por d&iacute;vida inexistente caracteriza falha no servi&ccedil;o, a ensejar indeniza&ccedil;&atilde;o por danos morais, que decorre do pr&oacute;prio ato, prescindido da comprova&ccedil;&atilde;o do preju&iacute;zo no caso concreto. 3.&Agrave; unanimidade de votos, negou-se provimento ao Recurso de Agravo.
+
+(Agravo Interno C&iacute;vel 203773-4/010000172-45.2010.8.17.0000, Rel. Leopoldo de Arruda Raposo, 5&ordf; C&acirc;mara C&iacute;vel, julgado em 13/01/2010, DJe 20/01/2010)</textarea>
+										</td>
+									</tr>
+									<tr>
+										<td align="center"><input class="botao form-button" type="button" value="Fechar" name="fechar" onclick="document.getElementById('Semformatacao3').style.visibility='hidden';" />
+										</td>
+									</tr>
+								</tbody>
+							</table>
+
+						</div></td></tr><tr class="rich-table-row "></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:2:j_id130">
+						<table class="tableDocumento">
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Processo</label></td>
+							</tr>
+							<tr>
+								<td>Agravo Interno C&iacute;vel                                                                                                                                                                                     203773-4/01 <br />0000172-45.2010.8.17.0000 <br />
+								</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Classe CNJ</label></td>
+							</tr>
+							<tr>
+								<td>Agravo Interno C&iacute;vel                                                                                                                                                                                    </td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Assunto CNJ</label></td>
+							</tr>
+							<tr>
+								<td>Inclus&atilde;o Indevida em Cadastro de Inadimplentes                                                                                                                                                                                                                  </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Relator(a)</label></td>
+							</tr>
+							<tr>
+								<td>Leopoldo de Arruda Raposo                                                                                                                                                                               </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+&Oacute;rg&atilde;o Julgador</label></td>
+							</tr>
+							<tr>
+								<td>5&ordf; C&acirc;mara C&iacute;vel                                                                                                                                                                                         </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data de Julgamento</label></td>
+							</tr>
+							<tr>
+								<td>13/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data da Publica&ccedil;&atilde;o/Fonte</label></td>
+							</tr>
+							<tr>
+								<td>20/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight"> 
+								<td><label>
+Ementa</label></td>
+							</tr>
+							<tr>
+								<td>RECURSO DE AGRAVO INTERPOSTO CONTRA DECIS&Atilde;O TERMINATIVA PROLATADA EM SEDE DE APELA&Ccedil;&Atilde;O C&Iacute;VEL. QUEST&Atilde;O SUBMETIDA AO &Oacute;RG&Atilde;O COLEGIADO. AUS&Ecirc;NCIA DE NULIDADE DA DECIS&Atilde;O. INSCRI&Ccedil;&Atilde;O INDEVIDA NOS CADASTROS DE PROTE&Ccedil;&Atilde;O AO CR&Eacute;DITO. DANO MORAL PRESUMIDO. MANUTEN&Ccedil;&Atilde;O DA DECIS&Atilde;O. RECURSO N&Atilde;O PROVIDO. 1.Na esteira do entendimento do Superior Tribunal de Justi&ccedil;a, n&atilde;o padece de nulidade a decis&atilde;o monocr&aacute;tica proferida pelo relator do recurso, uma vez que a sua aprecia&ccedil;&atilde;o pelo &oacute;rg&atilde;o colegiado em sede de recurso de agravo supre eventual ofensa ao art. 557, do C&oacute;digo de Processo Civil; 2.A jurisprud&ecirc;ncia p&aacute;tria entende que a inscri&ccedil;&atilde;o do nome do devedor nos cadastros de prote&ccedil;&atilde;o ao cr&eacute;dito por d&iacute;vida inexistente caracteriza falha no servi&ccedil;o, a ensejar indeniza&ccedil;&atilde;o por danos morais, que decorre do pr&oacute;prio ato, prescindido da comprova&ccedil;&atilde;o do preju&iacute;zo no caso concreto. 3.&Agrave; unanimidade de votos, negou-se provimento ao Recurso de Agravo.</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Ac&oacute;rd&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>QUINTA C&Auml;MARA C&Iacute;VEL
+  RECURSO DE AGRAVO N&ordm; 203773-4/01
+AGRAVANTE: TELEMAR NORTE LESTA S/A
+AGRAVADA: EVA CAROLINA DA CUNHA
+DES. RELATOR: LEOPOLDO DE ARRUDA RAPOSO
+DESEMBAGADOR SUBSTITUTO: S&Iacute;LVIO ROMERO BELTR&Atilde;O
+
+
+EMENTA: RECURSO DE AGRAVO INTERPOSTO CONTRA DECIS&Atilde;O TERMINATIVA PROLATADA EM SEDE DE APELA&Ccedil;&Atilde;O C&Iacute;VEL. QUEST&Atilde;O SUBMETIDA AO &Oacute;RG&Atilde;O COLEGIADO. AUS&Ecirc;NCIA DE NULIDADE DA DECIS&Atilde;O. INSCRI&Ccedil;&Atilde;O INDEVIDA NOS CADASTROS DE PROTE&Ccedil;&Atilde;O AO CR&Eacute;DITO. DANO MORAL PRESUMIDO. MANUTEN&Ccedil;&Atilde;O DA DECIS&Atilde;O. RECURSO N&Atilde;O PROVIDO.  
+1 Na esteira do entendimento do Superior Tribunal de Justi&ccedil;a, n&atilde;o padece de nulidade a decis&atilde;o monocr&aacute;tica proferida pelo relator do recurso, uma vez que a sua aprecia&ccedil;&atilde;o pelo &oacute;rg&atilde;o colegiado em sede de recurso de agravo supre eventual ofensa ao art. 557, do C&oacute;digo de Processo Civil;
+2. A jurisprud&ecirc;ncia p&aacute;tria entende que a inscri&ccedil;&atilde;o do nome do devedor nos cadastros de prote&ccedil;&atilde;o ao cr&eacute;dito por d&iacute;vida inexistente caracteriza falha no servi&ccedil;o, a ensejar indeniza&ccedil;&atilde;o por danos morais, que decorre do pr&oacute;prio ato, prescindido da comprova&ccedil;&atilde;o do preju&iacute;zo no caso concreto. 
+
+3. &Agrave; unanimidade de votos, negou-se provimento ao Recurso de Agravo.
+
+
+A C &Oacute;  R  D  &Atilde;  O
+       
+   ACORDAM os Desembargadores que integram a Quinta C&acirc;mara C&iacute;vel do Tribunal de Justi&ccedil;a do Estado de Pernambuco, &agrave; unanimidade de votos, negar provimento ao Recurso de Agravo, tudo de conformidade dos votos constantes das Notas Taquigr&aacute;ficas anexas e do Relat&oacute;rio que as integra.
+
+    Recife,              
+                                 
+
+    
+                          S&iacute;lvio Romero Beltr&atilde;o - Desembargador Substituto 
+
+
+
+                                                
+
+
+
+
+Poder Judici&aacute;rio
+Tribunal de Justi&ccedil;a de Pernambuco
+GABINETE DO DES. LEOPOLDO DE ARRUDA RAPOSO
+F&oacute;rum Thomaz de Aquino Cyrillo Wanderley, 3&deg; andar - fone: (81) 3419-3670
+Av. Martins de Barros, 593, S&atilde;o Jos&eacute;, Recife - PE - CEP: 50.010-230
+
+
+203773-4/01                                                                                                                                                     152	                                                                                                                                                                     	
+
+</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Meio de Tramita&ccedil;&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>FISICO</td>
+							</tr>
+
+						</table></td></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:3:j_id100">
+						<table class="tableTitulo">
+
+							<tr>
+								<th style="text-align: center;" class="semhighlight"><a name="DOC4"></a><span class="resultadoIndex">Documento 4</span>
+							    <input type="hidden" value="4" class="resultadoIndexHid" /></th>
+							</tr>
+
+						</table></td></tr><tr class="rich-table-row "></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:3:j_id106">
+						<table class="tableBotoes">
+							<tr>
+								<td><a id="j_id81:resultadoDataTable:3:inteiroTeor" name="j_id81:resultadoDataTable:3:inteiroTeor" href="/consultajurisprudenciaweb/downloadInteiroTeor?codProc=225149&amp;tipoJuris=1141&amp;orig=FISICO" target="_blank">&Iacute;ntegra do Ac&oacute;rd&atilde;o</a>
+								</td>
+
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:3:j_id113':'j_id81:resultadoDataTable:3:j_id113'},'_blank');}return false">Acompanhamento Processual</a>
+								</td>
+								
+								<td>
+									<a class="opcoes_jurisprudencia" onclick="document.getElementById('Semformatacao4').style.visibility='visible';document.getElementById('textarea4').focus();document.getElementById('textarea4').select();" href="#DOC4"> Resultado sem Formata&ccedil;&atilde;o </a>
+	   							</td>
+								
+								<td><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('j_id81'),{'j_id81:resultadoDataTable:3:j_id115':'j_id81:resultadoDataTable:3:j_id115'},'_blank');}return false">Imprimir</a></td>
+								<td>
+										<a href="#DOC3"><img src="/consultajurisprudenciaweb/xhtml/images/seta_cima.gif" alt="Documento Anterior" /></a>
+								</td>
+								<td>
+										<a href="#DOC5"><img src="/consultajurisprudenciaweb/xhtml/images/seta_baixo.gif" alt="Pr&oacute;ximo Documento" /></a>
+								</td>
+							</tr>
+						</table>
+						
+						<div id="Semformatacao4" style="border: 1px solid #C4C0C9; background-color: #FFF; visibility: hidden; position: absolute; z-index: 100;width:578px;padding-right:6px" class="semhighlight">
+
+							<table cellpadding="3" border="0" align="center">
+								<tbody>
+									<tr>
+										<td>
+											<textarea name="textarea4" id="textarea4" cols="90" rows="15" style="font-family: Arial; font-size: 10pt;width:100%">PENAL E PROCESSUAL PENAL. APELA&Ccedil;&Atilde;O. HOMIC&Iacute;DIO CULPOSO NA DIRE&Ccedil;&Atilde;O DE VE&Iacute;CULO AUTOMOTOR. CULPA EXCLUSIVA DA V&Iacute;TIMA. INOCORR&Ecirc;NCIA. DECIS&Atilde;O CONTR&Aacute;RIA &Agrave;S PROVAS DOS AUTOS. IMPOSSIBILIDADE. IMPRUD&Ecirc;NCIA COMPROVADA. REDU&Ccedil;&Atilde;O DO VALOR INDENIZAT&Oacute;RIO. EXCLUS&Atilde;O. FATO CRIMINOSO ANTERIOR &Agrave; NORMA LEGAL DE CUNHO MATERIAL. IRRETROATIVIDADE DA LEI PENAL IN PEJUS. NULIDADE.  APELO PROVIDO PARCIALMENTE. I-N&atilde;o merece reforma, e conseq&uuml;ente absolvi&ccedil;&atilde;o do r&eacute;u, senten&ccedil;a que o condenou em harmonia com as provas carreadas aos autos. II-&Eacute; incab&iacute;vel a aplica&ccedil;&atilde;o do disposto no inciso IV, do art.387, do CPP, relativo a delitos ocorridos anteriormente &agrave; vig&ecirc;ncia da Lei n&ordm; 11.719/2008, que deu nova reda&ccedil;&atilde;o ao referido dispositivo legal, conferindo-lhe conte&uacute;do de direito material, em face do preceito constitucional previsto no art.5&ordm;, XL, da CF/88, que estabelece a irretroatividade da lei penal in pejus. V-Recurso parcialmente provido. Decis&atilde;o un&acirc;nime.
+
+(Apela&ccedil;&atilde;o Criminal 191730-60015541-46.2000.8.17.0480, Rel. Alderita Ramos de Oliveira, 3&ordf; C&acirc;mara Criminal, julgado em 13/01/2010, DJe 19/01/2010)</textarea>
+										</td>
+									</tr>
+									<tr>
+										<td align="center"><input class="botao form-button" type="button" value="Fechar" name="fechar" onclick="document.getElementById('Semformatacao4').style.visibility='hidden';" />
+										</td>
+									</tr>
+								</tbody>
+							</table>
+
+						</div></td></tr><tr class="rich-table-row "></tr><tr class="rich-tablerow "><td class="rich-table-cell " id="j_id81:resultadoDataTable:3:j_id130">
+						<table class="tableDocumento">
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Processo</label></td>
+							</tr>
+							<tr>
+								<td>Apela&ccedil;&atilde;o Criminal                                                                                                                                                                                        191730-6 <br />0015541-46.2000.8.17.0480 <br />
+								</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Classe CNJ</label></td>
+							</tr>
+							<tr>
+								<td>Apela&ccedil;&atilde;o Criminal                                                                                                                                                                                       </td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Assunto CNJ</label></td>
+							</tr>
+							<tr>
+								<td>Crimes de Tr&acirc;nsito                                                                                                                                                                                                                                              </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Relator(a)</label></td>
+							</tr>
+							<tr>
+								<td>Alderita Ramos de Oliveira                                                                                                                                                                              </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+&Oacute;rg&atilde;o Julgador</label></td>
+							</tr>
+							<tr>
+								<td>3&ordf; C&acirc;mara Criminal                                                                                                                                                                                      </td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data de Julgamento</label></td>
+							</tr>
+							<tr>
+								<td>13/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Data da Publica&ccedil;&atilde;o/Fonte</label></td>
+							</tr>
+							<tr>
+								<td>19/01/2010</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight"> 
+								<td><label>
+Ementa</label></td>
+							</tr>
+							<tr>
+								<td>PENAL E PROCESSUAL PENAL. APELA&Ccedil;&Atilde;O. HOMIC&Iacute;DIO CULPOSO NA DIRE&Ccedil;&Atilde;O DE VE&Iacute;CULO AUTOMOTOR. CULPA EXCLUSIVA DA V&Iacute;TIMA. INOCORR&Ecirc;NCIA. DECIS&Atilde;O CONTR&Aacute;RIA &Agrave;S PROVAS DOS AUTOS. IMPOSSIBILIDADE. IMPRUD&Ecirc;NCIA COMPROVADA. REDU&Ccedil;&Atilde;O DO VALOR INDENIZAT&Oacute;RIO. EXCLUS&Atilde;O. FATO CRIMINOSO ANTERIOR &Agrave; NORMA LEGAL DE CUNHO MATERIAL. IRRETROATIVIDADE DA LEI PENAL IN PEJUS. NULIDADE.  APELO PROVIDO PARCIALMENTE. I-N&atilde;o merece reforma, e conseq&uuml;ente absolvi&ccedil;&atilde;o do r&eacute;u, senten&ccedil;a que o condenou em harmonia com as provas carreadas aos autos. II-&Eacute; incab&iacute;vel a aplica&ccedil;&atilde;o do disposto no inciso IV, do art.387, do CPP, relativo a delitos ocorridos anteriormente &agrave; vig&ecirc;ncia da Lei n&ordm; 11.719/2008, que deu nova reda&ccedil;&atilde;o ao referido dispositivo legal, conferindo-lhe conte&uacute;do de direito material, em face do preceito constitucional previsto no art.5&ordm;, XL, da CF/88, que estabelece a irretroatividade da lei penal in pejus. V-Recurso parcialmente provido. Decis&atilde;o un&acirc;nime.</td>
+							</tr>
+
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Ac&oacute;rd&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>EMENTA:
+
+PENAL E PROCESSUAL PENAL. APELA&Ccedil;&Atilde;O. HOMIC&Iacute;DIO CULPOSO NA DIRE&Ccedil;&Atilde;O DE VE&Iacute;CULO AUTOMOTOR. CULPA EXCLUSIVA DA V&Iacute;TIMA. INOCORR&Ecirc;NCIA. DECIS&Atilde;O CONTR&Aacute;RIA &Agrave;S PROVAS DOS AUTOS. IMPOSSIBILIDADE. IMPRUD&Ecirc;NCIA COMPROVADA. REDU&Ccedil;&Atilde;O DO VALOR INDENIZAT&Oacute;RIO. EXCLUS&Atilde;O. FATO CRIMINOSO ANTERIOR &Agrave; NORMA LEGAL DE CUNHO MATERIAL. IRRETROATIVIDADE DA LEI PENAL IN PEJUS. NULIDADE.  APELO PROVIDO PARCIALMENTE.
+I -N&atilde;o merece reforma, e conseq&uuml;ente absolvi&ccedil;&atilde;o do r&eacute;u, senten&ccedil;a que o condenou em harmonia com as provas carreadas aos autos.
+II - &Eacute; incab&iacute;vel a aplica&ccedil;&atilde;o do disposto no inciso IV, do art.387, do CPP, relativo a delitos ocorridos anteriormente &agrave; vig&ecirc;ncia da Lei n&ordm; 11.719/2008, que deu nova reda&ccedil;&atilde;o ao referido dispositivo legal, conferindo-lhe conte&uacute;do de direito material, em face do preceito constitucional previsto no art.5&ordm;, XL, da CF/88, que estabelece a irretroatividade da lei penal in pejus.
+V - Recurso parcialmente provido. Decis&atilde;o un&acirc;nime.
+
+AC&Oacute;RD&Atilde;O
+
+Vistos, relatados e discutidos estes autos da Apela&ccedil;&atilde;o Criminal n&ordm; 0191730-6, no qual figuram como partes as retronominadas, ACORDAM os Desembargadores componentes da Terceira C&acirc;mara Criminal do Tribunal de Justi&ccedil;a do Estado de Pernambuco, &agrave; unanimidade de votos, em dar provimento parcial ao recurso, excluindo da condena&ccedil;&atilde;o a indeniza&ccedil;&atilde;o de R$50.000,00 (cinq&uuml;enta mil reais), referente ao dano moral sofrido pela fam&iacute;lia da v&iacute;tima, nos termos do relat&oacute;rio e votos anexos, que passam a integrar este aresto.
+
+Recife, 13 de Janeiro de 2010  . 
+
+
+Presidente
+
+
+Des&ordf;. Alderita Ramos de Oliveira - Relatora
+
+
+</td>
+							</tr>
+							
+							<tr style="background-color: rgb(238, 238, 238);" class="semhighlight">
+								<td><label>
+Meio de Tramita&ccedil;&atilde;o</label></td>
+							</tr>
+							<tr>
+								<td>FISICO</td>
+							</tr>
+
+						</table></td></tr></tbody></table>
+
+		</div><div id="j_id81:paginacaoBot" class="paginacaoResultados paginacaoNoFloat"><div class="rich-datascr paginacao" id="j_id81:j_id175" style=" ; display: none" align="center"><script type="text/javascript">new Richfaces.Datascroller('j_id81:j_id175', function(event){if (function(event){A4J.AJAX.Submit('j_id81',event,{'oncomplete':function(request,event,data){rebind();},'similarityGroupingId':'j_id81:j_id176','parameters':{'j_id81:j_id176':'j_id81:j_id176'} } ); return true;}(event)) {A4J.AJAX.Submit('j_id81',event,{'ignoreDupResponses':true,'implicitEventsQueue':'j_id81:j_id175','oncomplete':function(request,event,data){jumpToTop();A4J.AJAX.Submit('j_id81',event,{'oncomplete':function(request,event,data){jumpToTop()},'similarityGroupingId':'j_id81:j_id177','parameters':{'j_id81:j_id177':'j_id81:j_id177'} } )},'similarityGroupingId':'j_id81:j_id175','parameters':{'j_id81:j_id175':event.memo.page} } ); return false;}});</script></div></div><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id3" autocomplete="off" />
+</form>
+
+	<!-- Tela de decisao monocratica resumido -->
+
+	<!-- Tela de decisao monocratica  detalhada --></span>		
+
+			</div>
+		</div>
+
+						<div class="clear"></div>
+
+						<!-- RODAPÉ -->
+
+	<!-- RODAPE -->
+	<div id="rodape">
+		Sistemas Web | Tribunal de Justi&ccedil;a de Pernambuco | <a class="noicon" href="http://www.tjpe.jus.br">www.tjpe.jus.br</a>
+	</div>
+	<!-- Fim RODAPE -->
+
+						<div class="clear"></div>
+
+					</div><!-- FIM #background_direita_continuacao -->
+				</div><!-- FIM #background_esquerda_continuacao -->
+			</div><!-- FIM #wrapper_background -->
+		</div><!-- FIM .container_16 -->
+	</body>	
+</html>

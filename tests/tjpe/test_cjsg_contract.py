@@ -101,6 +101,46 @@ def _add_post_escolha(sample_path: str, *, match=None) -> None:
     )
 
 
+# Botões da escolha capturada (``escolha_janela.html`` e ``step_02_escolha.html``).
+BOTAO_ACORDAOS = "resultadoForm:j_id27"
+BOTAO_MONOCRATICAS = "resultadoForm:j_id37"
+# A busca vai sempre com os dois tipos marcados, qualquer que seja o ``tipo_decisao``.
+DOIS_TIPOS = {
+    "formPesquisaJurisprudencia:tipoAcordao": "on",
+    "formPesquisaJurisprudencia:tipoDecisaoMonocratica": "on",
+    "formPesquisaJurisprudencia:tipoTodos": "on",
+}
+
+
+def _add_busca_html(lista: str, *, botao: str = BOTAO_ACORDAOS, escolha: str = "cjsg/escolha_janela.html") -> None:
+    """POST da busca (com os dois tipos) respondido com ``escolha``, e o da escolha do ``botao`` com ``lista``.
+
+    A escolha padrão, de um dia, fica abaixo do teto: a busca não é dividida
+    nem avisa do teto, e a lista devolvida pode ser a de outra busca.
+    """
+    responses.add(
+        responses.POST,
+        CONSULTA_URL,
+        body=load_sample("tjpe", escolha),
+        status=200,
+        content_type="text/html; charset=UTF-8",
+        match=[urlencoded_body_subset_matcher(DOIS_TIPOS)],
+    )
+    responses.add(
+        responses.POST,
+        ESCOLHA_URL,
+        body=lista,
+        status=200,
+        content_type="text/html; charset=UTF-8",
+        match=[urlencoded_body_subset_matcher({"resultadoForm": "resultadoForm", botao: botao})],
+    )
+
+
+def _add_busca(sample_path: str, **kwargs) -> None:
+    """:func:`_add_busca_html` com a lista de ``sample_path``."""
+    _add_busca_html(load_sample("tjpe", sample_path), **kwargs)
+
+
 def _add_post_ajax(sample_path: str) -> None:
     """POST on resultado.xhtml — AJAX pagination, returns RichFaces XML."""
     responses.add(
@@ -151,15 +191,14 @@ def test_cjsg_escolha_typical(mocker):
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_simples_typical(mocker):
-    """3-call flow: GET consulta + POST consulta=results + AJAX page 2.
+    """4-call flow: GET consulta + POST consulta=escolha + POST escolha + AJAX page 2.
 
-    With the default ``tipo_decisao="acordaos"`` only one checkbox is
-    marked, so the backend skips the chooser and returns the results
-    page directly from the initial POST.
+    Com o ``tipo_decisao="acordaos"`` padrão, a busca marca os dois tipos e
+    escolhe os acórdãos na escolha, que traz a contagem dos dois.
     """
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta("cjsg/simples_resultado.html")
+    _add_busca("cjsg/simples_resultado.html")
     _add_post_ajax("cjsg/simples_pagina_02.xml")
 
     df = jus.scraper("tjpe").cjsg("dano moral", paginas=range(1, 3), meio_tramitacao="FISICO")
@@ -178,30 +217,32 @@ def test_cjsg_simples_typical(mocker):
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
-    """A página 2 pedida duas vezes sai num POST só; a além do total vai para o log, sem POST."""
+    """A página 2 pedida duas vezes sai num POST só; a além do total (988 documentos, 198 páginas) vai para o log."""
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta("cjsg/simples_resultado.html")
+    _add_busca("cjsg/simples_resultado.html")
     _add_post_ajax("cjsg/simples_pagina_02.xml")
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjpe"):
-        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[2, 2, 10**6], meio_tramitacao="FISICO")
+        brutos = jus.scraper("tjpe").cjsg_download("dano moral", paginas=[2, 2, 199], meio_tramitacao="FISICO")
 
     assert len(brutos) == 1
     assert urls_enviadas().count(RESULTADO_URL) == 1
-    assert "TJPE: página 1000000 fora do intervalo" in caplog.text
+    assert "TJPE: página 199 fora do intervalo" in caplog.text
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_monocraticas_typical(mocker):
-    """3-call flow com ``tipo_decisao="monocraticas"``: ``ementa`` ausente, data e decisão preenchidas.
+    """4-call flow com ``tipo_decisao="monocraticas"``, pelo botão das monocráticas na escolha.
+
+    ``ementa`` sai ausente, e a data e a decisão, preenchidas.
 
     O bloco das monocráticas não traz o rótulo ``Ementa``; sem a coluna, a
     junção com a saída dos acórdãos (e de outros tribunais) perdia o campo.
     """
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta("cjsg/monocraticas_resultado.html")
+    _add_busca("cjsg/monocraticas_resultado.html", botao=BOTAO_MONOCRATICAS)
     _add_post_ajax("cjsg/monocraticas_pagina_02.xml")
 
     df = jus.scraper("tjpe").cjsg(
@@ -322,7 +363,7 @@ def test_cjsg_pagina_2_sem_a_lista_levanta_com_a_pagina_1(mocker):
     """
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta("cjsg/simples_resultado.html")
+    _add_busca("cjsg/simples_resultado.html")
     _add_post_ajax("cjsg/step_01_consulta.html")
 
     with pytest.raises(ColetaParcialError) as info:
@@ -338,7 +379,7 @@ def test_cjsg_pagina_que_repete_outra_levanta(mocker):
     """A página 3 com os documentos 6 a 10 da página 2 (o portal ignorou o pedido) levanta."""
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta("cjsg/simples_resultado.html")
+    _add_busca("cjsg/simples_resultado.html")
     _add_post_ajax("cjsg/simples_pagina_02.xml")
     _add_post_ajax("cjsg/simples_pagina_02.xml")
 
@@ -360,7 +401,7 @@ def test_cjsg_pagina_1_com_mais_documentos_que_a_contagem_levanta(mocker):
     """Cinco documentos na página 1 e contagem 3: a contagem não é a desta página."""
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta_html(_resultado_com_contagem(3))
+    _add_busca_html(_resultado_com_contagem(3))
 
     with pytest.raises(PaginaInesperadaError, match="traz 5 resultado"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao="FISICO")
@@ -371,7 +412,7 @@ def test_cjsg_busca_de_pagina_unica_sem_documentos_levanta(mocker):
     """Contagem 3 (uma página) e lista sem documentos: a página 1 deveria trazê-los."""
     mocker.patch("time.sleep")
     _add_get_consulta()
-    _add_post_consulta_html(_resultado_com_contagem(3).replace('class="resultadoIndexHid"', 'class="outro"'))
+    _add_busca_html(_resultado_com_contagem(3).replace('class="resultadoIndexHid"', 'class="outro"'))
 
     with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
         jus.scraper("tjpe").cjsg("dano moral", paginas=1, meio_tramitacao="FISICO")

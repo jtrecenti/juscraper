@@ -146,7 +146,9 @@ class AutoChunkMixin(BaseModel):
     portal corta a busca (ou a contagem) em 10.000
     resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
     busca que passa disso (``juscraper.utils.divisao_por_data``);
-    ``auto_chunk=False`` baixa ate o teto e avisa. O cjsg do TJMG tambem: o
+    ``auto_chunk=False`` baixa ate o teto e avisa. O cjsg do TJPE tambem,
+    com o teto de 1.000 documentos, somados acordaos e monocraticas. O cjsg
+    do TJMG tambem: o
     portal recusa a busca com mais de cerca de 5.000 resultados ("muitos
     resultados"), que e dividida por data de julgamento; com
     ``auto_chunk=False``, ela levanta ``ValueError``.
