@@ -50,14 +50,13 @@ class PortalCaptcha:
         base: Raiz da aplicação, onde ficam ``captcha.svl`` e ``dwr/``.
         corpo_dwr: Monta o corpo ``text/plain`` do POST DWR a partir do código
             lido na imagem e do ``JSESSIONID`` da sessão.
-        perfil: Perfil HTTP das requisições da imagem e da validação.
-        rotulo: Nome do portal nos avisos e nas mensagens de erro.
+        perfil: Perfil HTTP das requisições da imagem e da validação; nomeia
+            o portal nos avisos (``"cjsg"``, ``"cposg"``).
     """
 
     base: str
     corpo_dwr: Callable[[str, str], str]
     perfil: str
-    rotulo: str
 
     @property
     def imagem_url(self) -> str:
@@ -114,7 +113,7 @@ def resolver_captcha(
         )
         if _VALIDO_RE.search(resp.text):
             return True
-        logger.warning("TJMG %s: captcha attempt %s failed (code=%s)", portal.rotulo, attempt, code)
+        logger.warning("TJMG %s: captcha attempt %s failed (code=%s)", portal.perfil, attempt, code)
     return False
 
 

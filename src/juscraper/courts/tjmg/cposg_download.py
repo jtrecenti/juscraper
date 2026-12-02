@@ -62,7 +62,7 @@ def _corpo_dwr_cposg(code: str, _jsessionid: str) -> str:
     )
 
 
-CAPTCHA_CPOSG = PortalCaptcha(BASE, _corpo_dwr_cposg, PERFIL_CPOSG, "cposg")
+CAPTCHA_CPOSG = PortalCaptcha(BASE, _corpo_dwr_cposg, PERFIL_CPOSG)
 """Captcha da consulta de 2a instancia (``www4``), validado por DWR 3."""
 
 FALHAS_DA_CONSULTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, CaptchaEsgotadoError)

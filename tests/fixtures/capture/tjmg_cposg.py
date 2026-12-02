@@ -85,11 +85,11 @@ def capturar(dest: Path) -> None:
         url = urlparse(resposta.request.url or "")
         numero = parse_qs(url.query).get("listaProcessos", [""])[0]
         rota = url.path.rsplit("/", 1)[-1]
+        conteudo = resposta.content.replace(b"\r\n", b"\n")
         nome = None
         if rota == "proc_resultado2.jsp" and resposta.status_code == 401:
-            capturados.setdefault("resultado_nao_validado.html", resposta.content.replace(b"\r\n", b"\n"))
-            return
-        if rota == "proc_resultado2.jsp":
+            capturados.setdefault("resultado_nao_validado.html", conteudo)
+        elif rota == "proc_resultado2.jsp":
             nome = f"resultado_{estado['cenario']}"
         elif rota == "proc_partes_advogados2.jsp":
             nome = estado["partes"].get(numero)
@@ -98,9 +98,9 @@ def capturar(dest: Path) -> None:
         elif rota == "captcha.svl":
             capturados["captcha.png"] = resposta.content
         elif rota.endswith("isCaptchaValid.dwr") and resposta.status_code == 200:
-            capturados["dwr_validate.txt"] = resposta.content.replace(b"\r\n", b"\n")
+            capturados["dwr_validate.txt"] = conteudo
         if nome and resposta.status_code == 200:
-            capturados[f"{nome}.html"] = resposta.content.replace(b"\r\n", b"\n")
+            capturados[f"{nome}.html"] = conteudo
             logger.info("[tjmg/cposg/%s] %s?listaProcessos=%s -> %s.html", estado["cenario"], rota, numero, nome)
 
     scraper.session.hooks["response"].append(_guardar)
@@ -109,7 +109,8 @@ def capturar(dest: Path) -> None:
         scraper.cposg_download(numero)
     # Fora do horario do captcha, o portal nao o pede; resolve-lo aqui grava a
     # imagem e a resposta DWR do mesmo jeito.
-    exigir_captcha(request_fn_da_sessao(scraper.session), CAPTCHA_CPOSG)
+    if {"captcha.png", "dwr_validate.txt"} - capturados.keys():
+        exigir_captcha(request_fn_da_sessao(scraper.session), CAPTCHA_CPOSG)
 
     esperados = {f"resultado_{cenario}.html" for cenario, _, _ in CASOS}
     esperados |= {f"{nome}.html" for _, _, partes in CASOS for nome in partes.values()}

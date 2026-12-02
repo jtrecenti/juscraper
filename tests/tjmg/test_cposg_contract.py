@@ -34,8 +34,16 @@ import juscraper as jus
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.cposg_parse import parse_partes
 from juscraper.courts.tjmg.schemas import OutputCPOSGTJMG
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes, timeout_enviado, urls_enviadas
-from tests.tjmg._helpers import FALHAS_DE_REDE
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    chamadas_para,
+    corpo_enviado,
+    load_sample,
+    load_sample_bytes,
+    timeout_enviado,
+    urls_enviadas,
+)
+from tests.tjmg._helpers import FALHAS_DE_REDE, add_captcha, add_dwr
 
 BASE = "https://www4.tjmg.jus.br/juridico/sf"
 RESULTADO_URL = f"{BASE}/proc_resultado2.jsp"
@@ -453,11 +461,6 @@ def test_parse_partes_baixa_dentro_de_tag():
 # Captcha: o portal pede em parte do dia e responde HTTP 401 sem sessao validada
 # ---------------------------------------------------------------------------
 
-CAPTCHA_URL = f"{BASE}/captcha.svl"
-DWR_VALIDATE_URL = f"{BASE}/dwr/call/plaincall/ValidacaoCaptchaAction.isCaptchaValid.dwr"
-DWR_VALIDO = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-DWR_RECUSADO = DWR_VALIDO.replace(b'"0","0",true', b'"0","0",false')
-
 
 def _add_401(url: str, numero: str) -> None:
     """Pagina que o portal recusa enquanto a sessao nao validou o captcha."""
@@ -469,18 +472,11 @@ def _add_401(url: str, numero: str) -> None:
     )
 
 
-def _add_captcha(dwr: bytes = DWR_VALIDO) -> None:
-    responses.add(
-        responses.GET,
-        CAPTCHA_URL,
-        body=load_sample_bytes("tjmg", "cposg/captcha.png"),
-        content_type="image/png",
-    )
-    responses.add(responses.POST, DWR_VALIDATE_URL, body=dwr, content_type="text/plain")
-
-
-def _chamadas(sufixo: str) -> list[responses.Call]:
-    return [c for c in responses.calls if (c.request.url or "").split("?")[0].endswith(sufixo)]
+def _add_captcha(*, recusado: bool = False) -> None:
+    """Imagem e resposta DWR 3 reais do ``www4``; ``recusado`` troca o ``true`` da resposta por ``false``."""
+    add_captcha(BASE, "cposg")
+    dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
+    add_dwr(BASE, "cposg", dwr.replace(b'"0","0",true', b'"0","0",false') if recusado else dwr)
 
 
 @pytest.mark.usefixtures("mock_txtcaptcha")
@@ -496,9 +492,8 @@ def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
 
     assert df.iloc[0]["processo_interno"] == "1.0000.26.408376-7/001"
     assert any(p["advogados"] for p in df.iloc[0]["partes"])
-    assert len(_chamadas("proc_resultado2.jsp")) == 2
-    corpo = _chamadas("isCaptchaValid.dwr")[0].request.body
-    corpo = corpo.decode() if isinstance(corpo, bytes) else str(corpo)
+    assert len(chamadas_para("proc_resultado2.jsp")) == 2
+    corpo = corpo_enviado(chamadas_para("isCaptchaValid.dwr")[0])
     assert "c0-param0=string:12345" in corpo
     assert "instanceId=0" in corpo
 
@@ -515,8 +510,8 @@ def test_cposg_resolve_captcha_e_repete_partes_no_401(scraper):
     df = scraper.cposg("0000359-79.2020.8.13.0205")
 
     assert df.iloc[0]["partes"]
-    assert len(_chamadas("proc_partes_advogados2.jsp")) == 2
-    assert len(_chamadas("isCaptchaValid.dwr")) == 1
+    assert len(chamadas_para("proc_partes_advogados2.jsp")) == 2
+    assert len(chamadas_para("isCaptchaValid.dwr")) == 1
 
 
 @pytest.mark.usefixtures("mock_txtcaptcha")
@@ -527,12 +522,12 @@ def test_cposg_captcha_recusado_vira_falha_do_numero_sem_abortar_lote(scraper, m
     _add_401(RESULTADO_URL, "12345678920208130024")
     _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
     _add(PARTES_URL, "10000264083767001", "partes_single")
-    _add_captcha(DWR_RECUSADO)
+    _add_captcha(recusado=True)
 
     with pytest.warns(UserWarning, match="12345678920208130024"):
         df = scraper.cposg(["1234567-89.2020.8.13.0024", "0000359-79.2020.8.13.0205"])
 
-    assert len(_chamadas("isCaptchaValid.dwr")) == 3
+    assert len(chamadas_para("isCaptchaValid.dwr")) == 3
     assert list(df["id_cnj"]) == ["12345678920208130024", "00003597920208130205"]
     assert pd.isna(df.iloc[0]["processo"])
     assert df.iloc[1]["processo_interno"] == "1.0000.26.408376-7/001"
@@ -550,5 +545,5 @@ def test_cposg_401_que_persiste_apos_revalidar_vira_falha_do_numero(scraper, moc
         df = scraper.cposg("0000359-79.2020.8.13.0205")
 
     assert list(df.columns) == ["id_cnj"]
-    assert len(_chamadas("proc_resultado2.jsp")) == 3
-    assert len(_chamadas("isCaptchaValid.dwr")) == 2
+    assert len(chamadas_para("proc_resultado2.jsp")) == 3
+    assert len(chamadas_para("isCaptchaValid.dwr")) == 2

@@ -125,7 +125,7 @@ def _corpo_dwr_cjsg(code: str, jsessionid: str) -> str:
     )
 
 
-CAPTCHA_CJSG = PortalCaptcha(BASE, _corpo_dwr_cjsg, PERFIL_CJSG, "cjsg")
+CAPTCHA_CJSG = PortalCaptcha(BASE, _corpo_dwr_cjsg, PERFIL_CJSG)
 """Captcha da jurisprudência (``www5``), validado por DWR 2."""
 
 
@@ -209,7 +209,6 @@ def _fetch_page_revalidating(
     request_fn: RequestFn,
     session: requests.Session,
     params: dict,
-    max_revalidations: int = 2,
 ) -> str:
     """Fetch a result page, re-solving the captcha when the session expires.
 
@@ -220,7 +219,6 @@ def _fetch_page_revalidating(
     return repetir_revalidando(
         lambda: _fetch_page(request_fn, params),
         lambda: _validate_session(request_fn, session),
-        max_revalidacoes=max_revalidations,
     )
 
 
