@@ -266,10 +266,13 @@ def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lo
     # Um arquivo com o nome da pasta do 1º processo: criar a pasta levanta ``FileExistsError``.
     (tmp_path / CNJ_PAGINADO).write_bytes(b"")
 
-    with pytest.warns(UserWarning, match="resposta_inesperada"):
+    with pytest.warns(UserWarning, match="resposta_inesperada") as avisos:
         df = jus.scraper("trf1", sleep_time=0).cpopg(
             [CNJ_PAGINADO, CNJ_NORMAL], download_pecas=True, diretorio=str(tmp_path)
         )
+
+    # As peças encerradas já estão no aviso do processo, não num segundo aviso de peças.
+    assert not any("download(s) de peça" in str(aviso.message) for aviso in avisos)
 
     paginado, normal = df.iloc[0], df.iloc[1]
     assert paginado["processo"] == "1003063-27.2023.4.01.3304"

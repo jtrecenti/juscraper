@@ -39,12 +39,18 @@ from .parse import COLUNAS_DETALHE, _itens, parse_processo
 
 
 class _Consulta(NamedTuple):
-    """Resultado da consulta de um CNJ (peças só com ``download_pecas``)."""
+    """Resultado da consulta de um CNJ (peças só com ``download_pecas``).
+
+    ``encerradas`` conta as peças do fim de ``pecas_falhas`` que entraram lá
+    porque o download das peças parou (bloqueio ou erro de gravação), com o
+    ``motivo`` do processo.
+    """
 
     bruto: dict[str, Any] | None
     motivo: str | None
     pecas: list[str]
     pecas_falhas: list[dict[str, Any]]
+    encerradas: int = 0
 
 
 def _id_documento(doc: object) -> object:
@@ -224,13 +230,13 @@ class PJeAPIScraper(HTTPScraper):
         return df
 
     def _avisar_pecas(self, cnjs: list[str], consultas: list[_Consulta], endpoint: str) -> None:
-        """Um ``UserWarning`` com as peças que falharam fora do bloqueio anti-bot."""
-        # O bloqueio já está no aviso dos processos, pelo motivo_falha da linha.
+        """Um ``UserWarning`` com as peças que falharam sem encerrar as peças do processo."""
+        # O bloqueio e o erro de gravação, que encerram as peças, já estão no
+        # aviso dos processos, pelo motivo_falha da linha.
         falhas = [
             f"processo {cnj}, peça {f['id']}: {f[COLUNA_MOTIVO_FALHA]}"
             for cnj, c in zip(cnjs, consultas, strict=True)
-            for f in c.pecas_falhas
-            if f[COLUNA_MOTIVO_FALHA] != MOTIVO_BLOQUEIO_ANTI_BOT
+            for f in c.pecas_falhas[: len(c.pecas_falhas) - c.encerradas]
         ]
         avisar_falhas(
             falhas,
@@ -263,16 +269,14 @@ class PJeAPIScraper(HTTPScraper):
         for i, doc in enumerate(documentos):
             try:
                 resultado = self._baixar_peca(cnj, doc, proc_dir, app, id_processo)
-            except BotChallengeBlockedError as exc:
-                return self._encerrar_pecas(cnj, _Consulta(bruto, None, paths, falhas), documentos[i:], exc)
-            if isinstance(resultado, dict):
-                falhas.append(resultado)
-                continue
-            path, content = resultado
-            try:
-                # Cria também a pasta do processo; o erro dela é tratado aqui.
+                if isinstance(resultado, dict):
+                    falhas.append(resultado)
+                    continue
+                path, content = resultado
+                # Cria também a pasta do processo. ``_baixar_peca`` não deixa
+                # subir ``OSError``, então o daqui é sempre erro de disco.
                 gravar_arquivo(content, path)
-            except OSError as exc:
+            except (BotChallengeBlockedError, OSError) as exc:
                 return self._encerrar_pecas(cnj, _Consulta(bruto, None, paths, falhas), documentos[i:], exc)
             paths.append(str(path))
         return _Consulta(bruto, None, paths, falhas)
@@ -291,7 +295,7 @@ class PJeAPIScraper(HTTPScraper):
             _id_documento(restantes[0]), cnj, exc,
         )
         falhas = [*parcial.pecas_falhas, *({"id": _id_documento(d), COLUNA_MOTIVO_FALHA: motivo} for d in restantes)]
-        return parcial._replace(motivo=motivo, pecas_falhas=falhas)
+        return parcial._replace(motivo=motivo, pecas_falhas=falhas, encerradas=len(restantes))
 
     def _documentos_do_processo(self, cnj: str, bruto: dict[str, Any]) -> tuple[str, list[object]] | None:
         """``idProcesso`` e documentos de um processo; ``None`` quando não há peças a baixar.
