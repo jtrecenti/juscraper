@@ -762,12 +762,24 @@ def test_laco_comum_com_indice_no_teto_e_sem_lista_avisa_que_sai_vazio():
     assert portal.pedidos_de_lista == []
 
 
-def test_laco_comum_sem_lista_acima_do_teto_recusa_a_busca_acima_dele():
-    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=6)
+def test_indice_que_cabe_no_teto_vai_ao_laco_comum_e_guarda_as_listas_anteriores():
+    """Com ``paginas=None``, a busca com índice só é dividida acima do teto; a que cabe vai ao laço comum."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.falhar_na_lista = ("b", 2)
 
-    with pytest.raises(ValueError, match="o portal não lista a busca com mais de 6"):
-        baixar_com_teto(
-            replace(portal.busca(), lista_acima_do_teto=False), selecao_de_paginas([1]), None, None, auto_chunk=True
-        )
+    with pytest.raises(ColetaParcialError, match="página 2 da lista 'b' falhou") as erro:
+        baixar_com_teto(portal.busca(), None, None, None, auto_chunk=True)
 
-    assert portal.pedidos_de_lista == []
+    assert list(erro.value.resultado["id"]) == [9, 8, 7, 6, 5, 4, 3]  # a lista "a" inteira e a página 1 da "b"
+    assert portal.pedidos == [(None, None, 1)]
+
+
+def test_laco_comum_sem_lista_acima_do_teto_nao_tem_teto_de_paginas():
+    """O portal que lista a busca inteira ou nada: a lista que ele listou acima do teto sai inteira."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=4)
+
+    paginas = baixar_com_teto(
+        replace(portal.busca(), lista_acima_do_teto=False), selecao_de_paginas(range(1, 4)), None, None, auto_chunk=True
+    )
+
+    assert sorted(_ids(paginas)) == list(range(10))

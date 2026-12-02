@@ -171,6 +171,40 @@ def test_busca_categorizada_com_pagina_que_falha_guarda_as_listas_anteriores(moc
 
 @pytest.mark.usefixtures("mock_txtcaptcha")
 @responses.activate(registry=OrderedRegistry)
+def test_busca_categorizada_abaixo_do_teto_com_paginas_none_guarda_as_listas_anteriores(mocker):
+    """Com ``paginas=None``, a busca categorizada que cabe no teto não é dividida: a falha guarda o que veio."""
+    mocker.patch("time.sleep")
+    _add_busca_categorizada()
+    for _ in range(TJMGScraper.perfis_http["cjsg"].max_retries):
+        responses.add(
+            responses.GET,
+            SEARCH_URL,
+            body=requests.ConnectionError("reset"),
+            match=[query_param_subset_matcher({"excluirRepetitivos": "true", "numeroRegistro": "11"})],
+        )
+
+    with pytest.raises(ColetaParcialError, match=r"página 2 da lista 'Acórdãos' falhou.*range\(2, 254\)") as erro:
+        jus.scraper("tjmg").cjsg_download("usucapiao", **_DATAS)
+
+    assert len(erro.value.resultado) == 11
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_recusa_do_formulario_numa_lista_seguinte_sobe_sem_virar_parcial(mocker):
+    """Com a lista de repetitivos já baixada, a recusa do portal na de acórdãos sobe como ``BuscaRecusadaError``."""
+    mocker.patch("time.sleep")
+    _add_sessao()
+    _add_busca("categorizada.html", {"numeroRegistro": "1"})
+    _add_busca("categorizada_repetitivos.html", {"listaClasse": "600", "numeroRegistro": "1"})
+    _add_busca("sem_palavras.html", {"excluirRepetitivos": "true", "numeroRegistro": "1"})
+
+    with pytest.raises(BuscaRecusadaError, match="pelo menos um dos campos"):
+        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
 def test_busca_categorizada_com_lista_seguinte_que_falha_na_pagina_1(mocker):
     mocker.patch("time.sleep")
     _add_sessao()

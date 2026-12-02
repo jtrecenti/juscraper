@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto
 from juscraper.utils.pagination import (
@@ -430,7 +431,7 @@ def _baixar(
         nome_dos_itens="acórdãos",
         lista_acima_do_teto=False,
         listas_da_janela=consulta.listas_da_janela,
-        recusas=(TJMGBuscaSemListaError,),
+        recusas=(TJMGBuscaSemListaError, BuscaRecusadaError),
     )
     paginas = baixar_com_teto(
         busca,

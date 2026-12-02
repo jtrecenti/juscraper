@@ -114,3 +114,20 @@ def test_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
     assert isinstance(causa, PaginaInesperadaError)
     assert mensagem in str(causa)
     assert causa.pagina == 2
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate(registry=OrderedRegistry)
+def test_lista_acima_do_teto_medido_que_o_portal_listou_e_baixada(mocker):
+    """O teto de 5.000 é medido entre os dois lados; a lista que o portal entregou acima dele sai, sem ``ValueError``.
+
+    Só a página "muitos resultados" é a recusa (``test_cjsg_busca_sem_lista_contract.py``).
+    """
+    mocker.patch("time.sleep")
+    _abrir_sessao()
+    corpo = re.sub(r"totalLinhas=\d+", "totalLinhas=5010", _sample("results_normal_page_01.html"))
+    _add_search(corpo, "1")
+
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+
+    assert len(df) == 10

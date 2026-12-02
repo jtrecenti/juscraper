@@ -250,11 +250,13 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     aviso sai quando ela chega ao teto
     (:func:`~juscraper.utils.pagination.avisar_contagem_no_teto`). Sem
     ``busca.lista_acima_do_teto``, não há teto de páginas: o portal lista a
-    busca inteira ou nada, e a busca acima do teto levanta ``ValueError``.
+    busca inteira ou nada.
 
-    Com ``busca.listas_da_janela``, a primeira página da busca é o índice, e
-    o laço comum baixa as ``paginas`` de cada lista dele, uma depois da
-    outra; o índice sem lista a pedir não baixa nada (com ``UserWarning``
+    Com ``busca.listas_da_janela``, a primeira página da busca é o índice e
+    decide: com ``paginas=None`` e ``auto_chunk``, só a busca que passa do
+    teto vai à divisão. No laço comum, ``listas_da_janela`` lê o índice antes
+    da contagem (e levanta na página de recusa), e as ``paginas`` de cada
+    lista saem uma lista depois da outra; o índice sem lista a pedir não baixa nada (com ``UserWarning``
     quando ele está no teto). A falha numa lista, com página de uma lista
     anterior já baixada, levanta ``ColetaParcialError`` com tudo o que veio.
 
@@ -272,41 +274,42 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
     """
-    if paginas is None and auto_chunk:
-        return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira)
-    teto = busca.paginas_ao_alcance(busca.teto) if busca.lista_acima_do_teto else None
-    if teto is not None:
-        recusar_alem_do_teto(paginas, teto, tribunal=busca.tribunal)
-    laco = _LacoComum(busca, paginas, teto)
     buscar = functools.partial(busca.buscar, inicio, fim)
     if busca.listas_da_janela is None:
-        return laco.baixar_lista(buscar, primeira)
-    if primeira is None:
-        primeira = buscar(1)
-    listas = busca.listas_da_janela(primeira)
-    laco.total_do_indice = _contar(busca, primeira, "da busca")
-    _recusar_acima_do_teto(busca, laco.total_do_indice)
-    if listas is None:
-        return laco.baixar_lista(buscar, primeira)
-    return laco.baixar_listas(listas)
+        if paginas is None and auto_chunk:
+            return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira)
+        return _LacoComum(busca, paginas).baixar_lista(buscar, primeira)
+    # Com índice, a página 1 decide: só a busca que passa do teto vai à divisão; a que cabe, ao laço comum,
+    # em que a falha numa lista guarda as anteriores.
+    primeira = buscar(1) if primeira is None else primeira
+    total = busca.contar_resultados(primeira)
+    if paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total):
+        return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira)
+    listas = busca.listas_da_janela(primeira)  # antes da contagem: o gancho levanta na página que não é índice
+    laco = _LacoComum(busca, paginas, total_do_indice=_contar(busca, primeira, "da busca"))
+    return laco.baixar_lista(buscar, primeira) if listas is None else laco.baixar_listas(listas)
 
 
 class _LacoComum(Generic[_Pagina]):
     """O laço comum de :func:`baixar_com_teto`: a busca, ou cada lista do índice, com as ``paginas`` pedidas."""
 
-    def __init__(self, busca: BuscaComTeto[_Pagina], paginas: Paginas | None, teto: int | None) -> None:
+    def __init__(
+        self, busca: BuscaComTeto[_Pagina], paginas: Paginas | None, total_do_indice: int | None = None
+    ) -> None:
         self.busca = busca
         self.paginas = paginas
-        self.teto = teto
+        # Sem lista acima do teto, o portal lista a busca inteira ou nada: não há teto de páginas.
+        self.teto = busca.paginas_ao_alcance(busca.teto) if busca.lista_acima_do_teto else None
+        if self.teto is not None:
+            recusar_alem_do_teto(paginas, self.teto, tribunal=busca.tribunal)
         # O total que o índice informou, que decide o teto; ``None`` sem índice, e a lista informa o seu.
-        self.total_do_indice: int | None = None
+        self.total_do_indice = total_do_indice
         self._no_teto = ContagemComTeto(busca.tribunal, busca.teto, busca.rotulo)
 
     def _contagem(self, pagina: _Pagina) -> Contagem[int]:
         lida = self.busca.contagem(pagina)
-        total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
-        _recusar_acima_do_teto(self.busca, total)
         if self.busca.contagem_para_no_teto:
+            total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
             avisar_contagem_no_teto(self._no_teto, self.paginas, total, lida.n_pags)
         return lida
 
@@ -316,16 +319,18 @@ class _LacoComum(Generic[_Pagina]):
         primeira: _Pagina | None,
         anteriores: list[_Pagina] | None = None,
         mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,
+        lida: Contagem[int] | None = None,
     ) -> list[_Pagina]:
         """As ``paginas`` de uma lista, a partir da ``primeira`` já baixada (ou da menor pedida, sem ela).
 
-        A lista vazia aberta na ``primeira`` devolve a página 1, se pedida, sem
-        pedir outra nem avisar das demais como fora do intervalo.
+        ``lida`` é a contagem já lida na ``primeira``. A lista vazia aberta na
+        ``primeira`` devolve a página 1, se pedida, sem pedir outra nem avisar
+        das demais como fora do intervalo.
         """
         busca, baixadas = self.busca, anteriores or []
         contagem: Contagem[int] | Callable[[_Pagina], Contagem[int]] = self._contagem
         if primeira is not None:
-            contagem = self._contagem(primeira)
+            contagem = lida or self._contagem(primeira)
             if contagem.n_resultados == 0:
                 _conferir(busca, ConferenciaDePaginas(busca.tribunal, n_pags=1, n_resultados=0), 1, primeira)
                 return [primeira] if pagina_pedida(self.paginas, 1) else []
@@ -352,7 +357,8 @@ class _LacoComum(Generic[_Pagina]):
         baixadas: list[_Pagina] = []
         for posicao, lista in enumerate(listas):
             seguintes = nomes[posicao + 1:]
-            baixadas.extend(self._baixar_do_indice(lista, nomes[posicao], seguintes, baixadas, varias=len(listas) > 1))
+            varias = len(listas) > 1
+            baixadas.extend(self._baixar_do_indice(lista, nomes[posicao], seguintes, baixadas, varias=varias))
         return baixadas
 
     def _avisar_sem_lista(self) -> None:
@@ -374,71 +380,50 @@ class _LacoComum(Generic[_Pagina]):
         *,
         varias: bool,
     ) -> list[_Pagina]:
-        """Baixa uma lista do índice, a página 1 antes das demais; levanta a falha com o que veio antes dela."""
+        """Baixa uma lista do índice, a página 1 antes das demais; levanta a falha com o que veio antes dela.
+
+        A página que falha encerra a coleta: as listas seguintes não são
+        pedidas. ``paginas=`` vale para todas as listas, e a mensagem de uma
+        lista entre várias não sugere pedir de novo só as que faltam.
+        """
         busca = self.busca
 
-        def mensagem(faltando: list[int], n_baixadas: int, exc: Exception) -> str:
-            return _mensagem_da_lista(busca.tribunal, nome, seguintes, faltando, len(anteriores) + n_baixadas, exc)
+        def mensagem(falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
+            faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
+            texto = (
+                f"{busca.tribunal}: a página {falhou} da lista {nome} falhou ({exc!r}), e a busca parou. "
+                f"As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
+                f"da lista {nome}, faltam {faltam}"
+            )
+            if not seguintes:
+                return texto + "."
+            return texto + f", e as listas seguintes, {', '.join(seguintes)}, não foram baixadas."
+
+        def parcial(faltando: list[int], n_baixadas: int, exc: Exception) -> str:
+            return mensagem(faltando[0], faltando, len(anteriores) + n_baixadas, exc)
 
         pagina = 1
         try:
             if busca.sleep_time:
                 time.sleep(busca.sleep_time)
             primeira = lista(1)
+            lida = self._contagem(primeira)
             # Sem página desta lista baixada, a que falha é a primeira requisição do laço, a menor pedida.
             pagina = menor_pagina(self.paginas)
             # Com uma lista só, o texto padrão, que sugere pedir de novo as páginas que faltam.
-            return self.baixar_lista(lista, primeira, anteriores, mensagem if varias else None)
+            return self.baixar_lista(lista, primeira, anteriores, parcial if varias else None, lida)
         except ColetaParcialError:
             raise
         except Exception as exc:  # vai para ColetaParcialError se uma lista anterior já trouxe páginas
             if not anteriores or (pagina == 1 and isinstance(exc, busca.recusas)):
                 raise
-            texto = _mensagem_da_lista(busca.tribunal, nome, seguintes, None, len(anteriores), exc, pagina=pagina)
+            texto = mensagem(pagina, None, len(anteriores), exc)
             raise ColetaParcialError(texto, resultado=busca.parse(anteriores), falhas=[(None, None, exc)]) from exc
-
-
-def _recusar_acima_do_teto(busca: BuscaComTeto, total: int) -> None:
-    """Levanta, no portal que não lista a busca acima do teto, quando ``total`` passa dele."""
-    if busca.lista_acima_do_teto or not busca.passa_do_alcance(total):
-        return
-    raise ValueError(
-        f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal não lista a busca com "
-        f"mais de {busca.alcance}. Com paginas=None e auto_chunk=True, ela é dividida por {busca.rotulo} e "
-        f"baixada inteira; ou restrinja a busca por {busca.rotulo}_inicio/{busca.rotulo}_fim."
-    )
 
 
 def _nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
     """O nome da lista para as mensagens: o da :class:`ListaDoIndice`, ou a posição dela no índice."""
     return repr(lista.nome) if isinstance(lista, ListaDoIndice) else f"{posicao + 1} de {n_listas}"
-
-
-def _mensagem_da_lista(  # noqa: PLR0913 - os argumentos de mensagem_parcial depois dos da lista
-    tribunal: str,
-    nome: str,
-    seguintes: list[str],
-    faltando: list[int] | None,
-    n_baixadas: int,
-    exc: Exception,
-    *,
-    pagina: int | None = None,
-) -> str:
-    """O texto do ``ColetaParcialError`` de uma lista do índice com mais de uma.
-
-    A página que falha encerra a coleta: as listas seguintes não são pedidas.
-    ``faltando`` é ``None`` quando nada da lista foi baixado, e ``pagina`` é a
-    que falhou; senão, ela é a primeira de ``faltando``. ``paginas=`` vale
-    para todas as listas, e a mensagem não sugere pedir de novo só as que faltam.
-    """
-    falhou = faltando[0] if faltando else pagina
-    faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
-    mensagem = (
-        f"{tribunal}: a página {falhou} da lista {nome} falhou ({exc!r}), e a busca parou. "
-        f"As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
-        f"da lista {nome}, faltam {faltam}"
-    )
-    return mensagem + (f", e as listas seguintes, {', '.join(seguintes)}, não foram baixadas." if seguintes else ".")
 
 
 def baixar_dividindo_por_data(
