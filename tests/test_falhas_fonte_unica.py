@@ -154,34 +154,47 @@ def _le_status_da_resposta(no: ast.AST) -> bool:
     return resposta is not None and _getattr_de(resposta, "response") is not None
 
 
-def _status_comparado_a_mao(arvore: ast.Module) -> list[int]:
-    """Linhas que comparam com ``==`` ou ``!=`` o status lido da resposta de uma exceção."""
-    return [
-        no.lineno for no in ast.walk(arvore)
-        if isinstance(no, ast.Compare) and all(isinstance(op, ast.Eq | ast.NotEq) for op in no.ops)
-        and any(_le_status_da_resposta(lado) for lado in (no.left, *no.comparators))
-    ]
+_COMPARA_STATUS = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)
+
+
+def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
+    """Linhas que testam o status lido da resposta de uma exceção.
+
+    São a comparação (``==``, ``!=``, ``in``, ``not in``) com o status e o
+    ``<status> if <x>.response is not None else ...``, que o guarda numa
+    variável para comparar depois (a forma do TJMG).
+    """
+    linhas = []
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Compare) and all(isinstance(op, _COMPARA_STATUS) for op in no.ops):
+            if any(_le_status_da_resposta(lado) for lado in (no.left, *no.comparators)):
+                linhas.append(no.lineno)
+        elif isinstance(no, ast.IfExp) and _le_status_da_resposta(no.body):
+            linhas.append(no.lineno)
+    return linhas
 
 
 def test_status_do_http_error_so_por_e_status():
     """Fora de ``core/failures.py``, o status de um ``HTTPError`` capturado se lê por ``e_status``.
 
-    O PDPJ, o JusBR, o TJMG e o ``e_token_invalido`` tinham cada um o seu
-    ``exc.response is not None and exc.response.status_code == N``.
+    O PDPJ, o JusBR, o TJMG, o DataJud, o eSAJ e o ``e_token_invalido``
+    tinham cada um o seu ``exc.response is not None and exc.response.status_code == N``.
     """
     fora = [
         f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
-        for linha in _status_comparado_a_mao(arvore)
+        for linha in _status_lido_a_mao(arvore)
     ]
     assert fora == []
 
 
 def test_gate_do_status_ve_cada_forma():
-    """O gate acha o atributo e o ``getattr`` duplo, mas não o ``in`` nem o status de uma resposta direta."""
+    """O gate acha o atributo, o ``getattr`` duplo, o ``in`` e o ``IfExp``, mas não o status de uma resposta direta."""
     codigo = '''
 exc.response is not None and exc.response.status_code == 404
 getattr(getattr(exc, "response", None), "status_code", None) != 401
 exc.response.status_code in RETRYABLE_STATUSES
+status = exc.response.status_code if exc.response is not None else None
 resp.status_code == 403
+f"HTTP {exc.response.status_code}"
 '''
-    assert sorted(_status_comparado_a_mao(ast.parse(codigo))) == [2, 3]
+    assert sorted(_status_lido_a_mao(ast.parse(codigo))) == [2, 3, 4, 5]

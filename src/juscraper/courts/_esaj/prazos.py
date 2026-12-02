@@ -7,6 +7,7 @@ eSAJ usa ``_request_with_retry``, com prazo próprio (ver :mod:`.download`).
 
 import requests
 
+from ...core.failures import e_status
 from ...core.http import ERROS_DE_REDE, RETRYABLE_STATUSES
 
 # Pedidos por processo (cpopg e cposg) ou por página (cjpg) antes de desistir.
@@ -30,5 +31,5 @@ def falha_de_transporte_passageira(erro: BaseException) -> bool:
     corpo que não descomprime.
     """
     if isinstance(erro, requests.HTTPError):
-        return erro.response is not None and erro.response.status_code in RETRYABLE_STATUSES
+        return e_status(erro, *RETRYABLE_STATUSES)
     return isinstance(erro, ERROS_DE_REDE)

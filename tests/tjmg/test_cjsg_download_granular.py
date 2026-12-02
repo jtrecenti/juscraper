@@ -14,10 +14,7 @@ conforme pedido explicito da issue #159.
 """
 from __future__ import annotations
 
-import os
-import re
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -281,26 +278,20 @@ def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
 
 
 class TestSolveCaptchaTempFile:
-    """Regressao da issue #271 (CWE-377): a imagem do captcha nao pode ir
-    para um caminho previsivel em ``/tmp``.
+    """``resolver_captcha`` entrega a imagem a ``core.captcha.decifrar_captcha``.
 
-    A gravacao usa ``tempfile.NamedTemporaryFile`` (criacao atomica, nome
-    imprevisivel, sem seguir symlink pre-criado). Aqui capturamos o caminho
-    repassado ao ``decrypt`` e afirmamos que (1) vive sob o tempdir do
-    sistema com o prefixo esperado, (2) o basename **nao** casa o padrao
-    previsivel antigo ``tjmg_captcha_<digits>.png``, e (3) o arquivo e
-    removido apos a decodificacao.
+    O arquivo temporário seguro da issue #271 (CWE-377) e a limpeza são
+    conferidos em ``tests/core/test_captcha.py``; aqui ficam o que o TJMG
+    passa: o prefixo ``tjmg_captcha_`` e o ``mask``/``length`` do captcha de
+    5 dígitos.
     """
 
-    def test_usa_tempfile_atomico_e_limpa(self, mocker):
+    def test_passa_prefixo_e_mascara_do_tjmg(self, mocker):
         seen: dict[str, Any] = {}
 
         def fake_decrypt(paths, **kwargs):
-            path = paths[0]
-            seen["path"] = path
+            seen["basename"] = Path(paths[0]).name
             seen["kwargs"] = kwargs
-            # Durante o decrypt o arquivo ainda existe (cleanup so no finally).
-            seen["exists_during"] = Path(path).exists()
             return ["12345"]
 
         fake = MagicMock()
@@ -314,22 +305,8 @@ class TestSolveCaptchaTempFile:
         request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
         assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
 
-        # O codigo de producao passa o mask/length esperados ao decrypt.
         assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
-
-        path = seen["path"]
-        basename = Path(path).name
-        # (1) sob o tempdir do sistema, com o prefixo esperado.
-        assert os.path.realpath(Path(path).parent) == os.path.realpath(
-            tempfile.gettempdir()
-        )
-        assert basename.startswith("tjmg_captcha_")
-        assert basename.endswith(".png")
-        # (2) nome imprevisivel: nao e mais ``tjmg_captcha_<digits>.png``.
-        assert not re.fullmatch(r"tjmg_captcha_\d+\.png", basename)
-        # (3) existia durante o decrypt, removido depois (cleanup no finally).
-        assert seen["exists_during"] is True
-        assert not Path(path).exists()
+        assert seen["basename"].startswith("tjmg_captcha_")
 
 
 # ---------------------------------------------------------------------------

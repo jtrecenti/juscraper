@@ -58,6 +58,7 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     gateway, página HTML) viraria busca vazia na ``pesquisa`` e processo
     ausente na confirmação do 500.
     """
+    # ``exc.response is None`` já sai ``False`` em ``e_status``; o teste repetido só estreita o tipo para o mypy.
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
     corpo = corpo_json(exc.response)
