@@ -104,10 +104,10 @@ def _tabelas_dos_documentos(soup: Tag) -> list[Tag]:
     return tabelas
 
 
-# O portal escreve "-" na célula do campo sem valor (``assunto``,
-# ``relator``, ``ementa``; a ``data_publicacao`` das monocráticas
+# O portal escreve "-" na célula do campo sem valor (nos samples, ``assunto``,
+# ``relator``, ``ementa`` e a ``data_publicacao`` das monocráticas
 # eletrônicas), e deixa outras em branco (a ``data_publicacao`` dos acórdãos
-# eletrônicos). Os dois contam como campo ausente.
+# eletrônicos). Em qualquer campo, os dois contam como valor ausente.
 _SEM_VALOR = "-"
 
 
@@ -135,7 +135,9 @@ def _parse_result_table(table: Tag) -> dict:
         label_el = rows[i].find("label")
         field_name = FIELD_MAP.get(label_el.get_text(strip=True)) if label_el else None
         if field_name and i + 1 < len(rows):
-            result[field_name] = _valor_da_linha(rows[i + 1]) or None
+            valor = _valor_da_linha(rows[i + 1]) or None
+            if valor is not None or field_name not in result:  # o rótulo repetido em branco não apaga o valor
+                result[field_name] = valor
             i += 2
             continue
         i += 1
@@ -200,7 +202,8 @@ def documentos_da_pagina(html: str, soup: Tag | None = None) -> list[tuple[str, 
                 tribunal="TJPE",
                 etapa="cjsg",
             )
-        if documento := _parse_result_table(tabela):
+        documento = _parse_result_table(tabela)
+        if any(valor is not None for valor in documento.values()):  # o bloco todo em branco não é decisão
             if indice in urls:
                 documento["url_inteiro_teor"] = urls[indice]
             documentos.append((indice, documento))

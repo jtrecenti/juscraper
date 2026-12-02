@@ -650,9 +650,10 @@ class _PaginaDaDivisao:
 
     @classmethod
     def da_lista(cls, html: str, *, primeira: bool = False) -> "_PaginaDaDivisao":
-        """Página da lista, lida uma vez: as decisões e, na ``primeira``, o total do tipo pedido."""
-        if not is_results_page(html):
-            return cls(html, None)
+        """Página da lista, lida uma vez: as decisões e, na ``primeira``, o total do tipo pedido.
+
+        A página já passou por :func:`exigir_pagina` (no passo 3 ou em :func:`step4_paginate`): é a lista.
+        """
         soup = arvore_da_pagina(html)
         pares = documentos_da_pagina(html, soup)
         documentos = [documento for _, documento in pares]
