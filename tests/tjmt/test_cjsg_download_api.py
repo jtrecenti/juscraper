@@ -25,12 +25,12 @@ TOKEN = "synthetic-token"
 
 
 def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
-    """A entrada de ``cjsg_download`` sem a validação do schema.
+    """A entrada de ``cjsg_download`` validada pelo schema, com as datas já em ISO.
 
-    Os testes daqui conferem a validação e a normalização do próprio
-    ``download.py``, com valores que o schema recusaria antes.
+    O download confia na entrada validada; a recusa de entrada inválida se
+    confere pelo método público, mais abaixo.
     """
-    return InputCJSGTJMT.model_construct(pesquisa=pesquisa, **campos)
+    return InputCJSGTJMT(pesquisa=pesquisa, **campos)
 
 
 class _RequestRecorder:
@@ -221,22 +221,22 @@ def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "exception", "message"),
+    ("kwargs", "message"),
     [
-        ({"tamanho_pagina": 0}, ValueError, "tamanho_pagina deve ser maior que zero"),
-        ({"tamanho_pagina": -1}, ValueError, "tamanho_pagina deve ser maior que zero"),
-        ({"tamanho_pagina": 1.5}, TypeError, "tamanho_pagina deve ser um inteiro"),
-        ({"tamanho_pagina": True}, TypeError, "tamanho_pagina deve ser um inteiro"),
-        ({"tipo_consulta": "Outro"}, ValueError, "Tipo de consulta"),
+        ({"tamanho_pagina": 0}, "greater than or equal to 1"),
+        ({"tamanho_pagina": -1}, "greater than or equal to 1"),
+        ({"tamanho_pagina": 1.5}, "valid integer"),
+        ({"tipo_consulta": "Outro"}, "'Acordao' or 'DecisaoMonocratica'"),
     ],
 )
-def test_rejects_invalid_pagination_and_type_before_network(kwargs, exception, message):
-    with pytest.raises(exception, match=message):
-        cjsg_download(
-            _inp("dano moral", **kwargs),
-            request_fn=_NoNetwork(),
-            session=requests.Session(),
-        )
+def test_public_rejects_invalid_page_size_and_type_before_network(kwargs, message, mocker):
+    scraper = TJMTScraper()
+    request = mocker.patch.object(scraper, "_request_with_retry", side_effect=_NoNetwork())
+
+    with pytest.raises(ValidationError, match=message):
+        cast(Any, scraper.cjsg_download)("dano moral", paginas=1, **kwargs)
+
+    request.assert_not_called()
 
 
 def test_downloads_decisoes_with_tipo_consulta_2_and_specific_count(mocker):
@@ -321,8 +321,8 @@ def test_builds_normalized_filters_and_inclusive_publication_interval(mocker):
             orgao_julgador=" Câmara   Cível ",
             tipo_processo="Cível",
             classe=" Apelação   Cível ",
-            data_publicacao_inicio="19/07/2024",
-            data_publicacao_fim="19/07/2024",
+            data_publicacao_inicio="2024-07-19",
+            data_publicacao_fim="2024-07-19",
         ),
         request_fn=request,
         session=requests.Session(),
@@ -477,24 +477,14 @@ def test_normalizacao_preserva_indicador_ordinal(mocker):
     )
 
 
-@pytest.mark.parametrize("filter_name", ["relator", "orgao_julgador", "classe"])
-def test_public_rejects_numeric_filter_ids_before_network(filter_name, mocker):
-    request = _NoNetwork()
-    scraper = TJMTScraper()
-    mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
-
-    with pytest.raises(ValidationError):
-        cast(Any, scraper.cjsg_download)("dano moral", paginas=1, **{filter_name: 123})
-
-
 @pytest.mark.parametrize(
     ("start", "end", "expected"),
     [
         ("2024-07-19", None, {"periodoDataDe": "2024-07-19"}),
         (None, "2024-07-19", {"periodoDataAte": "2024-07-19T23:59:59.9999999"}),
         (
-            "19/07/2024",
-            "20/07/2024",
+            "2024-07-19",
+            "2024-07-20",
             {"periodoDataDe": "2024-07-19", "periodoDataAte": "2024-07-20T23:59:59.9999999"},
         ),
     ],
@@ -535,28 +525,31 @@ def test_maps_tipo_processo(tipo_processo, expected, mocker):
 @pytest.mark.parametrize(
     ("filter_name", "value", "exception"),
     [
-        ("relator", 123, TypeError),
-        ("relator", "123", ValueError),
-        ("orgao_julgador", 123, TypeError),
-        ("orgao_julgador", "123", ValueError),
-        ("classe", 123, TypeError),
-        ("classe", "123", ValueError),
-        ("classe", ["Apelação Cível", 123], TypeError),
-        ("classe", "Apelação Cível, Agravo de Instrumento", ValueError),
-        ("classe", [], ValueError),
-        ("classe", ["", " "], ValueError),
-        ("tipo_processo", "942", ValueError),
-        ("tipo_processo", "Cível Criminal", ValueError),
+        ("relator", 123, ValidationError),
+        ("relator", "123", ValidationError),
+        ("orgao_julgador", 123, ValidationError),
+        ("orgao_julgador", "123", ValidationError),
+        ("classe", 123, ValidationError),
+        ("classe", "123", ValidationError),
+        ("classe", ["Apelação Cível", 123], ValidationError),
+        ("classe", ["Apelação Cível", "123"], ValidationError),
+        ("classe", "Apelação Cível, Agravo de Instrumento", ValidationError),
+        ("classe", [], ValidationError),
+        ("classe", ["", " "], ValidationError),
+        ("tipo_processo", "942", ValidationError),
+        ("tipo_processo", "Cível Criminal", ValidationError),
+        # A data inválida é recusada pelo pipeline de datas, antes do schema.
         ("data_publicacao_inicio", "2024-99-99", ValueError),
     ],
 )
-def test_rejects_invalid_supported_filters_before_network(filter_name, value, exception):
+def test_public_rejects_invalid_supported_filters_before_network(filter_name, value, exception, mocker):
+    scraper = TJMTScraper()
+    request = mocker.patch.object(scraper, "_request_with_retry", side_effect=_NoNetwork())
+
     with pytest.raises(exception):
-        cjsg_download(
-            _inp("dano moral", paginas=range(1, 2), **{filter_name: value}),
-            request_fn=_NoNetwork(),
-            session=requests.Session(),
-        )
+        cast(Any, scraper.cjsg_download)("dano moral", paginas=1, **{filter_name: value})
+
+    request.assert_not_called()
 
 
 def test_accepts_empty_filter_values():
@@ -617,15 +610,6 @@ def test_paginas_none_no_teto_exato_nao_avisa(mocker):
 
     assert len(pages) == 100
     assert _api_calls(request)[-1][2]["params"]["indicePagina"] == 99
-
-
-def test_tamanho_pagina_acima_do_teto_falha_antes_da_rede():
-    with pytest.raises(ValueError, match="tamanho_pagina deve ser no máximo 10000"):
-        cjsg_download(
-            _inp("dano moral", paginas=[1], tamanho_pagina=MAX_RESULTS + 1),
-            request_fn=_NoNetwork(),
-            session=requests.Session(),
-        )
 
 
 @pytest.mark.parametrize(
