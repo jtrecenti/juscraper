@@ -129,10 +129,10 @@ only moves forward) up to the largest requested page, return only the
 requested pages and stop silently at the end of the results.
 
 Portals that serve only the first results of a search (10,000 in TJBA, TJMT,
-TJPA, TJPB, TJRO and Falcão) raise `ValueError` before any request when a requested
+TJPA, TJPB, TJRO and Falcão; 1,000 in TJPE) raise `ValueError` before any request when a requested
 page is beyond that cap. With `paginas=None`, the download stops at the cap with
 a `UserWarning`, except where `auto_chunk` splits the search by date (TJBA, TJMT,
-TJPA, TJPB, TJRO, ComunicaCNJ and Falcão, see "Result caps" below). TJMG lists no
+TJPA, TJPB, TJPE, TJRO, ComunicaCNJ and Falcão, see "Result caps" below). TJMG lists no
 page of a search above its cap (about 5,000): with `paginas=None` it is split
 by date as well, and with an explicit `paginas` it raises `ValueError`. TJPA, ComunicaCNJ and Falcão also stop
 their count at 10,000, so a count of 10,000 does not tell the real total. When
@@ -591,6 +591,22 @@ an explicit `paginas` or `auto_chunk=False`, the refused search raises
 few seconds to over a minute, so a split of a broad term is a long
 collection.
 
+TJPE `cjsg` serves at most 1,000 documents per search, counting rulings
+(acórdãos) and single-judge decisions (monocráticas) together, and only then
+splits them by type. The count of one type alone does not show the cut: it
+can be far below 1,000, even zero (measured on 01/12/2026: the monocráticas
+on "dano moral" judged in 2025 came back as "Nenhum documento encontrado",
+while January alone had 107). The scraper therefore always searches both
+types and reads the count of each on the page where the portal lets you pick
+the type; a search whose two counts add up to 1,000 has reached the cap. With
+`paginas=None` and `auto_chunk=True` (default), it is split by judgment date
+until each window fits, and the requested type is downloaded in each window,
+which opens a new search (two extra requests). Without a start date, windows
+start on 01/01/1979 (the oldest ruling is from 22/10/1979). Without
+`meio_tramitacao`, the split applies to the physical and to the electronic
+search separately. A requested page beyond 200 (1,000 documents, 5 per page)
+raises `ValueError` before any request.
+
 ```python
 tjro = jus.scraper("tjro")
 df = tjro.cjsg("servidor público", data_julgamento_inicio="01/01/2024")  # more than 10,000 results
@@ -602,9 +618,9 @@ What to expect from a split search:
   (relevance in TJRO) holds inside each window, not across them.
 - The first split emits a `UserWarning` with the total and the approximate
   number of requests, so a long collection does not start unnoticed.
-- In TJPA, ComunicaCNJ and Falcão the real total is unknown, so the first warning
+- In TJPA, TJPE, ComunicaCNJ and Falcão the real total is unknown, so the first warning
   gives a minimum number of requests, and a broad term (one with 10,000 or
-  more results per day) can take a very long collection. Pass
+  more results per day; 1,000 in TJPE) can take a very long collection. Pass
   `auto_chunk=False` to keep the first 10,000 results. Falcão blocks the IP
   for hours after a burst of requests: narrow the search before splitting a
   broad term.

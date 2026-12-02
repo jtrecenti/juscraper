@@ -684,8 +684,10 @@ class TRF3Scraper(HTTPScraper):
                   ``2``). O nome é comparado sem acento, aspas e travessões
                   tipográficos, caixa ou espaços extras com as opções lidas
                   da aba e tem que corresponder a uma só; senão,
-                  ``ValueError`` lista as opções. Texto só de dígitos vale
-                  como ID. Só na base ``"acordaos"``.
+                  ``ValueError`` lista as opções. Nome sem letra nem número
+                  levanta ``ValidationError`` antes de qualquer requisição.
+                  Texto só de dígitos vale como ID. Só na base
+                  ``"acordaos"``.
                 * ``legislacao`` (str | None): Texto pesquisado nas referências
                   legislativas dos documentos (ex.: ``"LEI-8080"``, ou
                   ``"LEI PELÉ FED LEI 9615 1998"``, o texto que o painel de
@@ -704,7 +706,8 @@ class TRF3Scraper(HTTPScraper):
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
             ValidationError: Para os demais erros do schema (base ou
-                ``tamanho_pagina`` fora do domínio, data inválida).
+                ``tamanho_pagina`` fora do domínio, data inválida,
+                ``sistema_interamericano`` sem letra nem número).
             ValueError: Datas de julgamento e de publicação juntas; filtro que o
                 formulário da base não tem; nenhum critério;
                 ``orgao_julgador`` que corresponde a mais de uma opção do

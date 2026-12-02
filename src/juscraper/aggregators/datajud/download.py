@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import requests
 
 from ...core.avisos import avisar
+from ...core.failures import e_status
 from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
@@ -307,8 +308,7 @@ def _e_sobrecarga(exc: BaseException) -> bool:
     """Diz se a falha é do gateway saturado (504 ou timeout), que o fallback de ``size`` trata."""
     if isinstance(exc, requests.exceptions.Timeout):
         return True
-    status = getattr(getattr(exc, "response", None), "status_code", None)
-    return status in FALLBACK_RETRY_STATUS
+    return e_status(exc, *FALLBACK_RETRY_STATUS)
 
 
 def _reduzir_size(alias: str, query_payload: dict[str, Any]) -> bool:

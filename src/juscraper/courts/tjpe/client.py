@@ -258,6 +258,8 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> list:
         """Baixa as páginas brutas do cjsg do TJPE.
@@ -287,6 +289,7 @@ class TJPEScraper(HTTPScraper):
             assunto=assunto,
             meio_tramitacao=meio_tramitacao,
             tipo_decisao=tipo_decisao,
+            auto_chunk=auto_chunk,
         )
         return cjsg_download_dos_meios(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
 
@@ -319,6 +322,8 @@ class TJPEScraper(HTTPScraper):
         assunto: str | None = None,
         meio_tramitacao: str | None = None,
         tipo_decisao: TipoDecisao = "acordaos",
+        *,
+        auto_chunk: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJPE.
@@ -332,7 +337,12 @@ class TJPEScraper(HTTPScraper):
         Args:
             pesquisa: Termo de busca livre (ementa).
             paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``.
+                todas. Default ``None``. O portal entrega no máximo 1000
+                documentos por busca (200 páginas de 5), somados acórdãos e
+                monocráticas: a página além da 200 levanta ``ValueError``
+                antes de qualquer requisição, e ``None`` numa busca que chega
+                a esse teto divide a busca por data de julgamento (ver
+                ``auto_chunk``).
             data_julgamento_inicio: Data inicial de julgamento
                 (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``,
                 :class:`datetime.date` ou :class:`datetime.datetime`).
@@ -357,19 +367,46 @@ class TJPEScraper(HTTPScraper):
                 "dano moral" vieram só nos físicos; os acórdãos de "dano"
                 julgados em 15/01/2025, só nos eletrônicos) e não gera aviso.
             tipo_decisao: ``"acordaos"`` (default), ``"monocraticas"`` ou
-                ``"todos"``. Quando ``"todos"``, o backend marca os dois
-                checkboxes e o fluxo passa pela página de escolha
-                (``escolhaResultado.xhtml``), que traz os acórdãos; se a
-                busca não tiver acórdão, traz as decisões monocráticas. Sem
-                ``meio_tramitacao``, essa escolha vale para cada meio: os
-                físicos podem vir como monocráticas e os eletrônicos como
-                acórdãos.
+                ``"todos"``. A busca marca sempre os dois tipos e passa pela
+                página de escolha (``escolhaResultado.xhtml``), que traz a
+                contagem de cada um, e o tipo pedido é escolhido nela. A busca
+                de um tipo só perdia documentos: em janeiro de 2010, "dano
+                moral" nos físicos dava 38 acórdãos, e pela escolha 39, os
+                mesmos e mais um (01/12/2026). Com ``"todos"``, vêm os
+                acórdãos; se a busca não tiver acórdão, as decisões
+                monocráticas. Sem ``meio_tramitacao``, essa escolha vale para
+                cada meio: os físicos podem vir como monocráticas e os
+                eletrônicos como acórdãos.
+            auto_chunk: Default ``True``. O portal entrega no máximo 1000
+                documentos por busca, somados acórdãos e monocráticas, e só
+                depois separa os tipos: a contagem de um tipo só pode ficar
+                bem abaixo de 1000, até em zero, numa busca cortada (em
+                01/12/2026, as monocráticas de "dano moral" em 2025 davam
+                "Nenhum documento encontrado", com 107 só em janeiro). Com
+                ``paginas=None``, a busca cuja escolha soma 1000 é dividida
+                em janelas de data de julgamento que caibam no teto, da mais
+                recente para a mais antiga, e baixada inteira; a primeira
+                divisão emite ``UserWarning``. Sem data inicial, as janelas
+                começam em 01/01/1979 (o acórdão mais antigo do acervo é de
+                22/10/1979). Cada janela abre uma busca nova, com duas
+                requisições a mais que a paginação. O dia que sozinho chega
+                ao teto vem até 1000 documentos, com ``UserWarning``. Se uma
+                requisição falha depois da divisão, levanta
+                ``ColetaParcialError``: ``.resultado`` traz o DataFrame do
+                que foi baixado, e a mensagem diz o intervalo que falta. Com
+                ``False``, ``None`` baixa a lista como o portal a entrega e
+                emite ``UserWarning`` quando a busca chega ao teto. Sem
+                efeito com ``paginas`` explícito. Sem ``meio_tramitacao``,
+                vale para cada meio.
             **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
                 :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
                 outro nome levanta ``TypeError``.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
+            ValueError: Quando uma página pedida passa da 200, a última do
+                teto de 1000 documentos do portal, antes de qualquer
+                requisição.
             ValidationError: Quando um filtro tem formato inválido (ex.: data
                 fora dos formatos aceitos, ``tipo_decisao`` fora do enum), ou
                 sem ``pesquisa`` nem filtro, busca que o portal responde com
@@ -391,11 +428,15 @@ class TJPEScraper(HTTPScraper):
                 pedida já baixada, vem dentro do ``ColetaParcialError``.
             ColetaParcialError: Quando uma página falha depois de outra já
                 baixada, inclusive quando a busca dos eletrônicos falha depois
-                da dos físicos. ``resultado`` traz as linhas já lidas dos dois
+                da dos físicos, ou quando uma requisição falha depois da
+                divisão por data de ``auto_chunk``. ``resultado`` traz as linhas já lidas dos dois
                 meios, e a mensagem diz o ``meio_tramitacao`` e as páginas a
                 pedir de novo.
 
         Avisos:
+            ``UserWarning``: Quando a busca chega ao teto de 1000
+                documentos: na primeira divisão por data, ou, com
+                ``auto_chunk=False``, porque a coleta para no teto.
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado" (sem ``meio_tramitacao``, nos dois meios); o
                 resultado sai vazio. Com a pesquisa fora do ar,
@@ -436,6 +477,7 @@ class TJPEScraper(HTTPScraper):
             assunto=assunto,
             meio_tramitacao=meio_tramitacao,
             tipo_decisao=tipo_decisao,
+            auto_chunk=auto_chunk,
             **kwargs,
         )
         return self.cjsg_parse(raw, tipo_decisao=tipo_decisao)

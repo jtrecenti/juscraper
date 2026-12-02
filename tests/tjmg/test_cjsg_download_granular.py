@@ -14,10 +14,7 @@ conforme pedido explicito da issue #159.
 """
 from __future__ import annotations
 
-import os
-import re
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -280,56 +277,28 @@ def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
     assert _jsessionid(session) == "WWW5"
 
 
-class TestSolveCaptchaTempFile:
-    """Regressao da issue #271 (CWE-377): a imagem do captcha nao pode ir
-    para um caminho previsivel em ``/tmp``.
+def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(mocker):
+    """O arquivo temporário seguro (#271) é conferido em ``tests/core/test_captcha.py``; aqui, o que o TJMG passa."""
+    seen: dict[str, Any] = {}
 
-    A gravacao usa ``tempfile.NamedTemporaryFile`` (criacao atomica, nome
-    imprevisivel, sem seguir symlink pre-criado). Aqui capturamos o caminho
-    repassado ao ``decrypt`` e afirmamos que (1) vive sob o tempdir do
-    sistema com o prefixo esperado, (2) o basename **nao** casa o padrao
-    previsivel antigo ``tjmg_captcha_<digits>.png``, e (3) o arquivo e
-    removido apos a decodificacao.
-    """
+    def fake_decrypt(paths, **kwargs):
+        seen["basename"] = Path(paths[0]).name
+        seen["kwargs"] = kwargs
+        return ["12345"]
 
-    def test_usa_tempfile_atomico_e_limpa(self, mocker):
-        seen: dict[str, Any] = {}
+    fake = MagicMock()
+    fake.decrypt = fake_decrypt
+    mocker.patch.dict(sys.modules, {"txtcaptcha": fake})
 
-        def fake_decrypt(paths, **kwargs):
-            path = paths[0]
-            seen["path"] = path
-            seen["kwargs"] = kwargs
-            # Durante o decrypt o arquivo ainda existe (cleanup so no finally).
-            seen["exists_during"] = Path(path).exists()
-            return ["12345"]
+    img_resp = MagicMock()
+    img_resp.content = b"\x89PNG\r\n\x1a\n fake png bytes"
+    dwr_resp = MagicMock()
+    dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
+    request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
+    assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
 
-        fake = MagicMock()
-        fake.decrypt = fake_decrypt
-        mocker.patch.dict(sys.modules, {"txtcaptcha": fake})
-
-        img_resp = MagicMock()
-        img_resp.content = b"\x89PNG\r\n\x1a\n fake png bytes"
-        dwr_resp = MagicMock()
-        dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
-        request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
-        assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
-
-        # O codigo de producao passa o mask/length esperados ao decrypt.
-        assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
-
-        path = seen["path"]
-        basename = Path(path).name
-        # (1) sob o tempdir do sistema, com o prefixo esperado.
-        assert os.path.realpath(Path(path).parent) == os.path.realpath(
-            tempfile.gettempdir()
-        )
-        assert basename.startswith("tjmg_captcha_")
-        assert basename.endswith(".png")
-        # (2) nome imprevisivel: nao e mais ``tjmg_captcha_<digits>.png``.
-        assert not re.fullmatch(r"tjmg_captcha_\d+\.png", basename)
-        # (3) existia durante o decrypt, removido depois (cleanup no finally).
-        assert seen["exists_during"] is True
-        assert not Path(path).exists()
+    assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
+    assert seen["basename"].startswith("tjmg_captcha_")
 
 
 # ---------------------------------------------------------------------------

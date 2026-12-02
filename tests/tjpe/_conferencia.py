@@ -6,14 +6,22 @@ from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
 
 _FORMULARIO = texto_do_sample("tjpe", "cjsg/step_01_consulta.html")
+_ESCOLHA = texto_do_sample("tjpe", "cjsg/escolha_janela.html")
 _PAGINA_1 = texto_do_sample("tjpe", "cjsg/simples_resultado.html")
 _ESCOLHA_UM_DOCUMENTO = texto_do_sample("tjpe", "cjsg/um_documento_escolha.html")
 
 
-def _baixar(*respostas: str, paginas: list[int], pesquisa: str = "dano moral", **filtros: str) -> object:
-    """O ``cjsg`` (de acórdãos, sem ``filtros``) com ``respostas`` depois do formulário."""
+def _baixar(
+    *respostas: str, paginas: list[int], escolha: str | None = None, pesquisa: str = "dano moral", **filtros: str
+) -> object:
+    """O ``cjsg`` (de acórdãos, sem ``filtros``) com ``respostas`` depois da escolha.
+
+    A busca, com os dois tipos marcados, devolve a ``escolha`` (por padrão, a
+    de um dia abaixo do teto), e o POST da escolha devolve a página 1.
+    """
     inp = InputCJSGTJPE.model_validate({"pesquisa": pesquisa, "paginas": paginas, **filtros})
-    return cjsg_download(inp, request_fn=responder(_FORMULARIO(), *respostas), sleep_time=0)
+    pedidos = responder(_FORMULARIO(), escolha or _ESCOLHA(), *respostas)
+    return cjsg_download(inp, request_fn=pedidos, sleep_time=0)
 
 
 CASOS = (
@@ -29,9 +37,9 @@ CASOS = (
         texto_do_sample("tjpe", "cjsg/um_documento_resultado.html"),
         trocar('class="resultadoIndexHid"', 'class="outro"'),
         lambda pagina_1: _baixar(
-            _ESCOLHA_UM_DOCUMENTO(),
             pagina_1,
             paginas=[1],
+            escolha=_ESCOLHA_UM_DOCUMENTO(),
             pesquisa="inventário",
             tipo_decisao="todos",
             meio_tramitacao="ELETRONICO",
