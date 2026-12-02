@@ -120,7 +120,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretório temporário antes de retornar. Diferente do CJSG, aqui
+        o diretório temporário antes de retornar; se a leitura falha, o
+        diretório fica, e o erro diz o caminho dele. Diferente do CJSG, aqui
         ``pesquisa`` aceita string vazia — o usuário pode buscar só por
         filtros (ex.: todas as decisões de uma vara especifica num
         intervalo de datas).
@@ -174,7 +175,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 mensagem do portal vai no erro.
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
             ColetaParcialError: Quando parte das páginas baixadas não pode
-                ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
+                ser lida; ``.resultado`` traz o DataFrame das páginas lidas, e
+                a mensagem, a pasta em que os arquivos baixados ficaram. Ver
                 :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_manager`.
 
         Returns:

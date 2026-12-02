@@ -20,6 +20,7 @@ from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
 from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_chaves, cjpg_n_itens, cjpg_n_pags
+from .download import pasta_da_chamada
 from .parse import _raise_page_error
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
@@ -224,9 +225,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     )
     sigla = _sigla(u_base, tribunal)
     n_pags = _extract_page_count(r0, download_path, sigla)
-    timestamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
-    path = Path(download_path) / "cjpg" / timestamp
-    path.mkdir(parents=True, exist_ok=True)
+    path = pasta_da_chamada(download_path, "cjpg")
 
     if n_pags == 0:
         _save_page(path, 1, r0.text)

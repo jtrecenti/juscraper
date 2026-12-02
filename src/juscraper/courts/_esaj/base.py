@@ -272,6 +272,27 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     )
 
 
+def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.DataFrame:
+    """Lê a pasta baixada e a apaga, menos quando a leitura levanta ``Exception``.
+
+    A pasta fica para abrir ou reler a página perdida. O erro de
+    :func:`~juscraper.courts._esaj.parse.ler_diretorio` já traz o caminho
+    absoluto dela; os demais o recebem numa nota.
+    """
+    manter = False
+    try:
+        return parse(path)
+    except Exception as erro:
+        manter = True
+        pasta = str(Path(path).resolve())
+        if pasta not in str(erro):
+            erro.add_note(f"Os arquivos baixados ficaram em {pasta}.")
+        raise
+    finally:
+        if not manter:
+            shutil.rmtree(path, ignore_errors=True)
+
+
 class EsajSearchScraper(HTTPScraper):
     """Shared scaffolding for eSAJ cjsg scrapers.
 
@@ -426,10 +447,7 @@ class EsajSearchScraper(HTTPScraper):
             download = getattr(self, f"{endpoint}_download")
             parse: Callable[..., pd.DataFrame] = getattr(self, f"{endpoint}_parse")
             path = download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-            try:
-                resultado = parse(path)
-            finally:
-                shutil.rmtree(path, ignore_errors=True)
+            resultado = _ler_e_apagar_pasta(parse, path)
         if coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, coluna_data, *intervalo, self.tribunal_name)
         return resultado
@@ -500,7 +518,8 @@ class EsajSearchScraper(HTTPScraper):
         """Pesquisa jurisprudência de segundo grau do tribunal (CJSG).
 
         Delega para :meth:`cjsg_download` + :meth:`cjsg_parse` e remove o
-        diretório temporário antes de retornar.
+        diretório temporário antes de retornar. Se a leitura falha, o
+        diretório fica, e o erro diz o caminho dele.
 
         O filtro ``data_julgamento_*`` é aplicado pelo portal. No TJSP, parte
         dos acórdãos de 2019 e 2021 casa com ele no dia seguinte ao da
@@ -574,7 +593,8 @@ class EsajSearchScraper(HTTPScraper):
                 :func:`raise_on_extra_kwargs`).
             ValidationError: Quando um filtro tem formato inválido.
             ColetaParcialError: Quando parte das páginas baixadas não pode
-                ser lida; ``.resultado`` traz o DataFrame das páginas lidas. Ver
+                ser lida; ``.resultado`` traz o DataFrame das páginas lidas, e
+                a mensagem, a pasta em que os arquivos baixados ficaram. Ver
                 :meth:`cjsg_parse`.
 
         Returns:

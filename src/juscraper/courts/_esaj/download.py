@@ -65,6 +65,19 @@ _CHROME_HEADERS = {
 }
 
 
+def pasta_da_chamada(download_path: str, endpoint: str) -> Path:
+    """Pasta nova ``<download_path>/<endpoint>/<AAAAMMDDhhmmss>_<sufixo>`` para um download.
+
+    Própria de cada chamada: a do mesmo segundo leria as páginas desta, e o
+    ``cjsg``/``cjpg`` que mantém a pasta da leitura que falhou a apagaria com
+    a outra.
+    """
+    raiz = Path(download_path) / endpoint
+    raiz.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
+    return Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
+
+
 def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisao: str) -> str:
     """Run ``POST resultadoCompleta + GET pagina=1`` and return the HTML.
 
@@ -152,10 +165,7 @@ def download_cjsg_pages(
     base_url = scraper.BASE_URL
     tipo_decisao = inp.tipo_decisao
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
-    raiz = Path(download_path) / "cjsg"
-    raiz.mkdir(parents=True, exist_ok=True)
-    path = Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
+    path = pasta_da_chamada(download_path, "cjsg")
 
     link_cjsg = f"{base_url}cjsg/resultadoCompleta.do"
 
