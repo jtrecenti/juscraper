@@ -89,10 +89,11 @@ def _get(request_fn: RequestFn, url: str, numero: str) -> str:
 
 def _falha_de_captcha(exc: Exception) -> bool:
     """Se a falha e do captcha: recusado em todas as tentativas, ou HTTP 401 mesmo depois de aceito."""
-    if isinstance(exc, CaptchaEsgotadoError):
-        return True
-    resposta = exc.response if isinstance(exc, requests.HTTPError) else None
-    return resposta is not None and resposta.status_code == STATUS_SESSAO_EXPIRADA
+    return isinstance(exc, CaptchaEsgotadoError) or (
+        isinstance(exc, requests.HTTPError)
+        and exc.response is not None
+        and exc.response.status_code == STATUS_SESSAO_EXPIRADA
+    )
 
 
 @dataclass
@@ -112,11 +113,6 @@ class _Lote:
     sem_consulta: list[str] = field(default_factory=list)
     falhas_de_captcha_seguidas: int = 0
 
-    @property
-    def parou(self) -> bool:
-        """Se o captcha falhou em :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS` paginas seguidas."""
-        return self.falhas_de_captcha_seguidas >= MAX_FALHAS_DE_CAPTCHA_SEGUIDAS
-
     def pagina(self, url: str, numero: str, *, pausar: bool) -> str | None:
         """HTML da pagina, ou ``None`` quando a consulta falha ou o lote ja parou.
 
@@ -126,7 +122,7 @@ class _Lote:
         fim. A falha de captcha soma na contagem; qualquer outro resultado a
         zera. ``pausar`` espera ``sleep_time`` antes da requisicao.
         """
-        if self.parou:
+        if self.falhas_de_captcha_seguidas >= MAX_FALHAS_DE_CAPTCHA_SEGUIDAS:
             self.sem_consulta.append(numero)
             return None
         if pausar and self.sleep_time:
@@ -143,7 +139,7 @@ class _Lote:
 
     def avisar(self) -> None:
         """``UserWarning`` com as consultas que falharam e, se o lote parou pelo captcha, as que nao foram feitas."""
-        if self.parou:
+        if self.sem_consulta:
             avisar(
                 f"TJMG cposg: o captcha falhou em {MAX_FALHAS_DE_CAPTCHA_SEGUIDAS} paginas seguidas "
                 "(recusado em todas as tentativas, ou HTTP 401 mesmo depois de aceito), e o lote parou. "

@@ -558,14 +558,23 @@ NUMEROS_401 = ["12345678920208130024", "12345678920208130025", "1234567892020813
 """Numeros cujo resultado responde 401 (sessao sem captcha validado)."""
 
 
+@pytest.mark.parametrize(
+    ("recusado", "pedidos_de_resultado", "validacoes"),
+    [
+        pytest.param(True, 3, 9, id="captcha-recusado"),
+        pytest.param(False, 9, 6, id="401-persiste-apos-captcha-aceito"),
+    ],
+)
 @pytest.mark.usefixtures("mock_txtcaptcha")
 @responses.activate
-def test_cposg_captcha_recusado_em_paginas_seguidas_para_o_lote(scraper, mocker):
-    """Captcha recusado em 3 numeros seguidos: o 4o sai sem dados e sem requisicao, e o aviso diz que o lote parou."""
+def test_cposg_falha_de_captcha_em_paginas_seguidas_para_o_lote(
+    scraper, mocker, recusado, pedidos_de_resultado, validacoes
+):
+    """Falha de captcha em 3 numeros seguidos: o 4o sai sem dados e sem requisicao, e o aviso diz que o lote parou."""
     mocker.patch("time.sleep")
     for numero in NUMEROS_401:
         _add_401(RESULTADO_URL, numero)
-    _add_captcha(recusado=True)
+    _add_captcha(recusado=recusado)
 
     with pytest.warns(UserWarning, match=r"lote parou.*\['12345678920208130027'\]") as avisos:
         df = scraper.cposg(NUMEROS_401)
@@ -573,25 +582,8 @@ def test_cposg_captcha_recusado_em_paginas_seguidas_para_o_lote(scraper, mocker)
     assert len(avisos) == 1
     assert list(df["id_cnj"]) == NUMEROS_401
     assert not any(NUMEROS_401[3] in url for url in urls_enviadas())
-    assert len(chamadas_para("proc_resultado2.jsp")) == 3
-    assert len(chamadas_para("isCaptchaValid.dwr")) == 9
-
-
-@pytest.mark.usefixtures("mock_txtcaptcha")
-@responses.activate
-def test_cposg_401_que_persiste_em_paginas_seguidas_para_o_lote(scraper, mocker):
-    """Captcha aceito e 401 de novo em 3 numeros seguidos tambem para o lote."""
-    mocker.patch("time.sleep")
-    for numero in NUMEROS_401:
-        _add_401(RESULTADO_URL, numero)
-    _add_captcha()
-
-    with pytest.warns(UserWarning, match=r"lote parou.*\['12345678920208130027'\]"):
-        scraper.cposg(NUMEROS_401)
-
-    assert not any(NUMEROS_401[3] in url for url in urls_enviadas())
-    assert len(chamadas_para("proc_resultado2.jsp")) == 9
-    assert len(chamadas_para("isCaptchaValid.dwr")) == 6
+    assert len(chamadas_para("proc_resultado2.jsp")) == pedidos_de_resultado
+    assert len(chamadas_para("isCaptchaValid.dwr")) == validacoes
 
 
 @pytest.mark.usefixtures("mock_txtcaptcha")
@@ -632,3 +624,36 @@ def test_cposg_sucesso_entre_falhas_de_captcha_zera_a_contagem(scraper, mocker):
     assert any(NUMEROS_401[3] in url for url in urls_enviadas())
     assert len(chamadas_para("isCaptchaValid.dwr")) == 9
     assert df.loc[df["id_cnj"] == "00003597920208130205", "processo_interno"].item() == "1.0000.26.408376-7/001"
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_falha_que_nao_e_de_captcha_zera_a_contagem(scraper, mocker):
+    """Duas falhas de captcha, um 500 persistente e outra falha de captcha: o lote vai ate o fim."""
+    mocker.patch("time.sleep")
+    for numero in NUMEROS_401[:2] + NUMEROS_401[3:]:
+        _add_401(RESULTADO_URL, numero)
+    for _ in range(TENTATIVAS):
+        _add(RESULTADO_URL, NUMEROS_401[2], "resultado_single", status=500)
+    _add_captcha(recusado=True)
+
+    with pytest.warns(UserWarning, match="4 consulta") as avisos:
+        scraper.cposg(NUMEROS_401)
+
+    assert "lote parou" not in str(avisos[0].message)
+    assert any(NUMEROS_401[3] in url for url in urls_enviadas())
+
+
+@pytest.mark.usefixtures("mock_txtcaptcha")
+@responses.activate
+def test_cposg_terceira_falha_de_captcha_na_ultima_pagina_nao_diz_que_o_lote_parou(scraper, mocker):
+    """Sem pagina deixada de lado, o aviso e o comum, mesmo com 3 falhas de captcha seguidas no fim."""
+    mocker.patch("time.sleep")
+    for numero in NUMEROS_401[:3]:
+        _add_401(RESULTADO_URL, numero)
+    _add_captcha(recusado=True)
+
+    with pytest.warns(UserWarning, match="3 consulta") as avisos:
+        scraper.cposg(NUMEROS_401[:3])
+
+    assert "lote parou" not in str(avisos[0].message)
