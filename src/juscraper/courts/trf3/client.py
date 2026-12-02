@@ -48,6 +48,7 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 from ._tls import montar_tls_navegador
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
@@ -702,6 +703,12 @@ class TRF3Scraper(HTTPScraper):
                   formatos. Não combina com ``data_julgamento_*``.
                 * ``tamanho_pagina`` (Literal[10, 30, 50]): 10 (default), 30 ou 50 documentos
                   por página.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
@@ -759,13 +766,14 @@ class TRF3Scraper(HTTPScraper):
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> list[str]:
+    ) -> list[str] | str:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
-            HTML de cada página baixada, na ordem pedida.
+            HTML de cada página baixada, na ordem pedida; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTRF3,
@@ -777,21 +785,24 @@ class TRF3Scraper(HTTPScraper):
             nullable_pesquisa=True,
         )
         validar_combinacoes(inp)
-        with build_cjsg_session() as session:
-            return cjsg_download_manager(
+        with abrir_retomada(inp, tribunal="TRF3", metodo="cjsg") as retomada, build_cjsg_session() as session:
+            brutos = cjsg_download_manager(
                 inp,
                 request_fn=self._request_with_retry,
                 session=session,
                 sleep_time=self.sleep_time,
+                retomada=retomada,
             )
+        return brutos if retomada is None else retomada.caminho
 
-    def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

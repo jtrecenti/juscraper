@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
 
 from .download import avisar_expressao_exata, cjsg_download_manager
@@ -91,6 +92,12 @@ class STMScraper(HTTPScraper):
                   ``DD/MM/AAAA`` ou ``AAAA-MM-DD``.
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): Intervalo de data de publicação.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
                 Com filtro de data, a busca vai pela pesquisa avançada do
                 portal, a única que filtra por intervalo. Ela procura
@@ -147,14 +154,15 @@ class STMScraper(HTTPScraper):
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> list[str]:
+    ) -> list[str] | str:
         """Baixa as páginas de resultados da busca de jurisprudência do STM.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            O HTML de cada página, na ordem pedida.
+            O HTML de cada página, na ordem pedida; com ``retomada``, a pasta,
+                que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGSTM,
@@ -167,25 +175,29 @@ class STMScraper(HTTPScraper):
         datas = inp.model_dump(include=set(DATE_CANONICAL))
         if any(datas.values()):
             avisar_expressao_exata(inp.pesquisa, inp.buscar_em)
-        return cjsg_download_manager(
-            inp.pesquisa,
-            inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            buscar_em=inp.buscar_em,
-            datas=datas,
-            classe=inp.classe,
-            relator=inp.relator,
-            relator_acordao=inp.relator_acordao,
-            revisor=inp.revisor,
-            assunto=inp.assunto,
-        )
+        with abrir_retomada(inp, tribunal="STM", metodo="cjsg") as retomada:
+            brutos = cjsg_download_manager(
+                inp.pesquisa,
+                inp.paginas_normalizadas,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+                buscar_em=inp.buscar_em,
+                datas=datas,
+                classe=inp.classe,
+                relator=inp.relator,
+                relator_acordao=inp.relator_acordao,
+                revisor=inp.revisor,
+                assunto=inp.assunto,
+            )
+        return brutos if retomada is None else retomada.caminho
 
-    def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Extrai os documentos das páginas baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             O DataFrame descrito em :meth:`cjsg`.
@@ -194,4 +206,4 @@ class STMScraper(HTTPScraper):
             BotChallengeBlockedError: Quando uma página é a "Request Rejected"
                 do WAF, como em :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

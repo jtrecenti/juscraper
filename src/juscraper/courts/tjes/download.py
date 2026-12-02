@@ -3,7 +3,13 @@ from typing import Any, Final, get_args
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
+from juscraper.utils.pagination import (
+    Contagem,
+    RespostaJson,
+    Retomada,
+    baixar_paginas_pedidas,
+    paginas_declaradas_json,
+)
 
 from .parse import cjsg_parse
 from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES
@@ -76,6 +82,7 @@ def cjsg_download(
     core: str,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw JSON results from the TJES jurisprudence search.
 
@@ -93,6 +100,8 @@ def cjsg_download(
         request_fn: Função HTTP que cuida do retry e do ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da
             primeira; o client passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Returns:
         As respostas JSON brutas, uma por página.
@@ -129,4 +138,5 @@ def cjsg_download(
         sleep_time=sleep_time,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="documentos",
+        retomada=retomada,
     )

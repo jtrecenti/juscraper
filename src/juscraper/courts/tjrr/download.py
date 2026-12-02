@@ -10,6 +10,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
+    Retomada,
     baixar_paginas_pedidas,
     exigir_pagina,
     extract_count_with_cascade,
@@ -482,6 +483,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw HTML results from the TJRR jurisprudence search.
 
@@ -503,6 +505,8 @@ def cjsg_download_manager(
         sleep_time: Delay (em segundos) antes de cada requisição de
             paginação. Default 1.0; o client normalmente passa
             ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
+            as tabelas ficam na pasta, também quando só a página 1 é pedida.
 
     Raises:
         PaginaInesperadaError: A resposta da busca não é a página de
@@ -517,8 +521,9 @@ def cjsg_download_manager(
     first_html = _search(request_fn, form_fields, inp)
     paginas = inp.paginas_normalizadas
     exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
-    if paginas is not None and maior_pagina(paginas) == 1:
-        # Só a página 1: nada a contar nem a paginar.
+    if paginas is not None and maior_pagina(paginas) == 1 and retomada is None:
+        # Só a página 1: nada a contar nem a paginar. Com retomada, ela segue
+        # para o laço comum, que a grava na pasta.
         return [first_html]
 
     # A busca abre na página 1, e dela saem o total e o form das demais: um
@@ -553,4 +558,5 @@ def cjsg_download_manager(
         ler_parcial=cjsg_parse_manager,
         pagina_1=first_html,
         itens_da_pagina=_resultados,
+        retomada=retomada,
     )

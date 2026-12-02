@@ -45,6 +45,8 @@ def test_cjsg_filtro_classe(tipo_consulta, total):
     classes = set(scraper.cjsg_parse(com_filtro)["classe"].str.upper())
     assert classes == {"AGRAVO DE INSTRUMENTO"}
     sem_filtro = scraper.cjsg_download(tamanho_pagina=1, **busca)
+    assert isinstance(com_filtro, list)
+    assert isinstance(sem_filtro, list)
     assert 0 < com_filtro[0]["value"][total] < sem_filtro[0]["value"][total]
 
 

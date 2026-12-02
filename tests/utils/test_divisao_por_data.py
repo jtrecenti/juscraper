@@ -18,7 +18,7 @@ from juscraper.utils.divisao_por_data import (
     leitores_json,
     partir_ao_meio,
 )
-from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
+from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -603,3 +603,73 @@ def test_contagem_da_busca_confere_os_itens_da_pagina():
     with pytest.raises(PaginaInesperadaError, match="TJXX: a página lida traz 2 resultado") as erro:
         busca.contagem({"total": 1, "itens": [{"id": 1}, {"id": 2}]})
     assert erro.value.tribunal == "TJXX"
+
+
+# ---------------------------------------------------------------- retomada
+
+def _baixar_na_pasta(portal: _Portal, pasta, inicio: date | None = None) -> pd.DataFrame:
+    """A divisão com ``retomada`` (como o ``*_download``) e a leitura da pasta (como o ``*_parse``)."""
+    busca = _busca(portal)
+    retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+    try:
+        assert baixar_dividindo_por_data(busca, inicio.isoformat() if inicio else None, None, retomada=retomada) == []
+    finally:
+        retomada.fechar()
+    return tabela_da_retomada(pasta, busca.parse)
+
+
+class _PortalQueRepete(_Portal):
+    """Devolve também o item da véspera do início da janela: ele se repete entre janelas."""
+
+    def buscar(self, inicio, fim, pagina):
+        resposta = super().buscar(inicio, fim, pagina)
+        dia = _data(inicio)
+        if any(item["data"] == dia for item in resposta["itens"]):
+            vespera = [item for item in self.itens if dia and item["data"] == dia - timedelta(days=1)]
+            resposta["itens"].extend(dict(item) for item in vespera)
+        return resposta
+
+
+def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
+    esperado = _ids(_baixar(_PortalQueRepete(_um_por_dia(25), teto=6), fim=HOJE))
+
+    df = _baixar_na_pasta(_PortalQueRepete(_um_por_dia(25), teto=6), tmp_path)
+
+    assert df["id"].tolist() == esperado
+
+
+def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
+    completo = _PortalQueRepete(_um_por_dia(25), teto=6)
+    esperado = _baixar_na_pasta(completo, tmp_path / "completo")["id"].tolist()
+    falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    portal.falhar_em = falha
+
+    with pytest.raises(ColetaParcialError, match="Parou na janela") as erro:
+        _baixar_na_pasta(portal, tmp_path / "pasta")
+    assert len(erro.value.resultado) > 0
+    antes = list(portal.pedidos[:-1])
+    avisos = len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)])
+
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    df = _baixar_na_pasta(portal, tmp_path / "pasta")
+
+    assert df["id"].tolist() == esperado
+    assert not set(portal.pedidos) & set(antes)  # nada do que já veio é pedido de novo
+    assert portal.pedidos[0] == falha
+    assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
+
+
+def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.falhar_em = (None, HOJE, 1)
+    with pytest.raises(ConnectionError, match="portal caiu"):
+        _baixar_na_pasta(portal, tmp_path)
+
+    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE + timedelta(days=30))
+    portal = _Portal(_um_por_dia(25), teto=6)
+    _baixar_na_pasta(portal, tmp_path)
+
+    # O fim fixado na primeira sessão vale na retomada, e não o hoje dela.
+    assert portal.pedidos[0] == (None, HOJE, 1)
+    assert all(fim is not None and fim <= HOJE for _, fim, _ in portal.pedidos)

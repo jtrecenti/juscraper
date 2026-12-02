@@ -28,10 +28,13 @@ from ...utils.pagination import (
     Contagem,
     ContagemComTeto,
     PaginaEsperada,
+    Retomada,
+    abrir_retomada,
     avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     exigir_pagina,
     menor_pagina,
+    tabela_da_retomada,
 )
 from ...utils.params import converter_intervalo_usuario, informado, normalize_paginas, raise_on_extra_kwargs
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
@@ -161,6 +164,12 @@ class ComunicaCNJScraper(HTTPScraper):
                   ``ColetaParcialError`` com o que foi baixado em
                   ``.resultado`` e, na mensagem, o intervalo que falta. Sem
                   efeito com ``paginas`` explícito.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com uma linha por comunicação. As colunas refletem
@@ -218,9 +227,12 @@ class ComunicaCNJScraper(HTTPScraper):
             )
             raise
 
-        if inp.paginas_normalizadas is None and inp.auto_chunk:
-            return _comunicacoes(baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp)))
-        return _comunicacoes(self._baixar_paginas(inp))
+        with abrir_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes") as retomada:
+            if inp.paginas_normalizadas is None and inp.auto_chunk:
+                brutos = baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp), retomada=retomada)
+            else:
+                brutos = self._baixar_paginas(inp, retomada)
+        return tabela_da_retomada(brutos if retomada is None else retomada.caminho, _comunicacoes)
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""
@@ -244,8 +256,13 @@ class ComunicaCNJScraper(HTTPScraper):
             data_do_item=_data_disponibilizacao,
         )
 
-    def _baixar_paginas(self, inp: InputListarComunicacoesComunicaCNJ) -> list[object]:
-        """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``."""
+    def _baixar_paginas(
+        self, inp: InputListarComunicacoesComunicaCNJ, retomada: Retomada | None = None
+    ) -> list[object]:
+        """As páginas pedidas, ou as dos 10000 primeiros resultados com ``auto_chunk=False``.
+
+        Com ``retomada``, cada página vai para a pasta e a lista volta vazia.
+        """
         _buscar = functools.partial(self._buscar, inp)
 
         def _contagem(dados: object) -> Contagem[int]:
@@ -269,6 +286,7 @@ class ComunicaCNJScraper(HTTPScraper):
             sleep_time=self.sleep_time,
             itens_da_pagina=RESPOSTA.itens_da_pagina,
             itens="comunicações",
+            retomada=retomada,
         )
 
 

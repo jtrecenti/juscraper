@@ -10,10 +10,10 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputRelatoriaMixin, SearchBase
+from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputRelatoriaMixin, RetomadaMixin, SearchBase
 
 
-class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin):
+class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJTO.
 
     Os dois endpoints tem a mesma assinatura; so muda a ``instancia`` que o

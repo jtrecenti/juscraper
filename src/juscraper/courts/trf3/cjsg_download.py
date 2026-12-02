@@ -35,6 +35,7 @@ from ...utils.pagination import (
     Contagem,
     PaginaEsperada,
     Paginas,
+    Retomada,
     baixar_paginas_pedidas,
     exigir_pagina,
     extract_count_with_cascade,
@@ -500,6 +501,7 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     session: requests.Session,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list[str]:
     """Executa uma busca e devolve o HTML das páginas pedidas da lista resumida.
 
@@ -520,6 +522,8 @@ def cjsg_download_manager(
             ``perfil=PERFIL_CJSG`` em toda requisição.
         session: Sessão isolada da busca (:func:`build_cjsg_session`).
         sleep_time: Pausa, em segundos, entre páginas.
+        retomada: Pasta da coleta retomável, aberta pelo client; com ela, cada
+            página lida vai para a pasta e o retorno é vazio.
 
     Returns:
         Lista de HTML, uma entrada por página baixada, na ordem pedida. A
@@ -607,4 +611,5 @@ def cjsg_download_manager(
         ler_parcial=cjsg_parse_manager,
         sleep_time=sleep_time,
         pagina_1=primeira,
+        retomada=retomada,
     )

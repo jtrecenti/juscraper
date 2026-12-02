@@ -8,6 +8,7 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
+from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -149,6 +150,12 @@ class TJRNScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                   Convertido para ``DD-MM-YYYY`` antes do
                   envio ao backend.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
@@ -200,14 +207,15 @@ class TJRNScraper(HTTPScraper):
         grau: Grau | None = None,
         buscar_em: BuscarEm = "ementa",
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas JSON brutas da CJSG do TJRN.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista das respostas JSON brutas, uma por página.
+            Lista das respostas JSON brutas, uma por página; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRN,
@@ -227,19 +235,20 @@ class TJRNScraper(HTTPScraper):
             grau=grau,
             buscar_em=buscar_em,
         )
-        return cjsg_download_manager(
-            inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-        )
+        with abrir_retomada(inp, tribunal="TJRN", metodo="cjsg") as retomada:
+            brutos = cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            )
+        return brutos if retomada is None else retomada.caminho
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

@@ -5,10 +5,10 @@ from datetime import date
 from typing import ClassVar, Literal
 
 from ...schemas import OutputCJSGBase, SearchBase
-from ...schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, OutputDataPublicacaoMixin
+from ...schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
 
 
-class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros aceitos por ``STMScraper.cjsg`` / ``cjsg_download``.
 
     ``buscar_em`` é o seletor da caixa de busca do portal. Os demais filtros são

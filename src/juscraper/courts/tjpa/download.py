@@ -8,7 +8,7 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json, ler_data_iso
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, paginas_declaradas_json
+from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPA
@@ -131,6 +131,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Downloads raw results from the TJPA jurisprudence search (multiple pages).
 
@@ -147,6 +148,8 @@ def cjsg_download_manager(
             ``core.http.HTTPScraper``).
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável; com ela, cada página vai para a
+            pasta e o retorno é vazio.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
@@ -186,4 +189,5 @@ def cjsg_download_manager(
         inp.data_julgamento_inicio,
         inp.data_julgamento_fim,
         auto_chunk=inp.auto_chunk,
+        retomada=retomada,
     )

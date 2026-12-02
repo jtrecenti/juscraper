@@ -12,11 +12,14 @@ from tqdm import tqdm
 from ...core.exceptions import ColetaParcialError
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
+from .retomada import chaves_canonicas
 from .selecao import Paginas, descrever_paginas, menor_pagina, paginas_no_intervalo
 from .teto import limitar_ao_teto, recusar_alem_do_teto
 
 if TYPE_CHECKING:
     import pandas as pd
+
+    from .retomada import Retomada
 
 _Pagina = TypeVar("_Pagina")
 
@@ -74,6 +77,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,
     itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None = None,
     itens: str = "resultados",
+    retomada: Retomada | None = None,
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
 
@@ -131,6 +135,16 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             identificador) não contam, e ``()`` dispensa a conferência de
             repetição.
         itens: O que ``itens_da_pagina`` conta, para a mensagem.
+        retomada: A pasta da coleta retomável (:func:`abrir_retomada`). Cada
+            página conferida vai para ela como ``ler_parcial([pagina])``, que
+            tem de ser a tabela do método público, e a página já gravada numa
+            sessão anterior não é pedida de novo nem espera ``sleep_time``;
+            as chaves dela entram na conferência de repetição. Quando os
+            totais gravados dizem que nenhuma página pedida falta, nada é
+            requisitado. Com ela, o retorno é vazio: as tabelas ficam na
+            pasta. A falha com página gravada, desta sessão ou de outra,
+            levanta ``ColetaParcialError`` com todas elas em ``.resultado`` e a
+            mensagem da retomada, sem ``mensagem_parcial``.
 
     Raises:
         ColetaParcialError: Quando uma página falha depois de outra pedida já
@@ -145,10 +159,13 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             :meth:`ConferenciaDePaginas.conferir`.
         TypeError: A ``Contagem`` já lida sem ``pagina_1``.
     """
-    if isinstance(contagem, Contagem) and pagina_1 is None:
-        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
-    if teto is not None:
-        recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
+    _recusar_argumentos(paginas, contagem, pagina_1, teto, tribunal=tribunal)
+    if retomada is not None:
+        _ColetaRetomavel(
+            retomada, paginas, buscar, contagem, tribunal=tribunal, ler_parcial=ler_parcial,
+            sleep_time=sleep_time, teto=teto, itens_da_pagina=itens_da_pagina, itens=itens,
+        ).baixar(pagina_1)
+        return []
     if pagina_1 is None:
         inicial = menor_pagina(paginas)
         first = buscar(inicial)
@@ -187,6 +204,16 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     return resultados
 
 
+def _recusar_argumentos(
+    paginas: Paginas | None, contagem: object, pagina_1: object, teto: int | None, *, tribunal: str
+) -> None:
+    """Levanta, antes de qualquer requisição, a combinação de argumentos que o laço não atende."""
+    if isinstance(contagem, Contagem) and pagina_1 is None:
+        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
+    if teto is not None:
+        recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
+
+
 @dataclass(frozen=True)
 class _Parcial(Generic[_Pagina]):
     """A coleta parcial de :func:`baixar_paginas_pedidas`: a página da primeira requisição e os ganchos."""
@@ -222,3 +249,113 @@ class _Parcial(Generic[_Pagina]):
         faltando = [pagina for pagina in restantes if pagina != self.inicial]
         mensagem = self.mensagem(faltando, len(baixadas), exc)
         raise ColetaParcialError(mensagem, resultado=resultado, falhas=[(None, None, exc)]) from exc
+
+
+class _ColetaRetomavel(Generic[_Pagina]):
+    """:func:`baixar_paginas_pedidas` com ``retomada``: grava cada página e pula as gravadas."""
+
+    def __init__(  # noqa: PLR0913 - os argumentos de baixar_paginas_pedidas
+        self,
+        retomada: Retomada,
+        paginas: Paginas | None,
+        buscar: Callable[[int], _Pagina],
+        contagem: Contagem | Callable[[_Pagina], Contagem],
+        *,
+        tribunal: str,
+        ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
+        sleep_time: float,
+        teto: int | None,
+        itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None,
+        itens: str,
+    ) -> None:
+        self.retomada = retomada
+        self.paginas = paginas
+        self.buscar = buscar
+        self.contagem = contagem
+        self.tribunal = tribunal
+        self.ler_parcial = ler_parcial
+        self.sleep_time = sleep_time
+        self.teto = teto
+        self.itens_da_pagina = itens_da_pagina
+        self.itens = itens
+        self.gravadas = retomada.gravadas()
+
+    def _validas(self, n_pags: int) -> list[int]:
+        return paginas_no_intervalo(self.paginas, n_pags, tribunal=self.tribunal)
+
+    def _previstas(self) -> tuple[int, list[int]] | None:
+        """O total da sessão anterior e as páginas pedidas dentro dele; ``None`` na primeira sessão."""
+        if self.retomada.totais is None:
+            return None
+        n_pags = self.retomada.totais[0]
+        if self.teto is not None:
+            n_pags = min(n_pags, self.teto)
+        return n_pags, self._validas(n_pags)
+
+    def baixar(self, pagina_1: _Pagina | None) -> None:
+        """Baixa e grava as páginas que faltam; sem página que falte pelos totais gravados, não requisita nada."""
+        previstas = self._previstas()
+        abertura = (1, pagina_1) if pagina_1 is not None else self._abrir(previstas)
+        if abertura is None:
+            return
+        inicial, first = abertura
+        lida = self.contagem if isinstance(self.contagem, Contagem) else self.contagem(first)
+        self.retomada.observar(lida.n_pags, lida.n_resultados)
+        n_pags = lida.n_pags
+        if self.teto is not None:
+            n_pags = limitar_ao_teto(self.paginas, n_pags, self.teto, tribunal=self.tribunal)
+        validas = previstas[1] if previstas is not None and previstas[0] == n_pags else self._validas(n_pags)
+        self.retomada.ordenar(validas)
+        conferencia = ConferenciaDePaginas(
+            self.tribunal,
+            n_pags=n_pags,
+            n_resultados=lida.n_resultados,
+            itens=self.itens,
+            resultados_por_pagina=lida.resultados_por_pagina,
+        )
+        for pagina in validas:
+            if pagina in self.gravadas:
+                conferencia.registrar(pagina, self.gravadas[pagina].chaves)
+        faltam = [pagina for pagina in validas if pagina not in self.gravadas]
+        for pagina in tqdm(faltam, desc=f"Baixando páginas {self.tribunal}", disable=len(faltam) <= 1):
+            self._gravar(pagina, first if pagina == inicial else self._pedir(pagina), conferencia)
+
+    def _abrir(self, previstas: tuple[int, list[int]] | None) -> tuple[int, _Pagina] | None:
+        """A primeira requisição: a primeira página que falta, ou a menor pedida na primeira sessão.
+
+        ``None`` quando os totais gravados dizem que não falta página.
+        """
+        pendentes = None if previstas is None else [p for p in previstas[1] if p not in self.gravadas]
+        if pendentes == []:
+            return None
+        inicial = pendentes[0] if pendentes else menor_pagina(self.paginas)
+        return inicial, self._pedir(inicial, primeira=True)
+
+    def _gravar(self, pagina: int, conteudo: _Pagina, conferencia: ConferenciaDePaginas) -> None:
+        try:
+            lidos = None if self.itens_da_pagina is None else chaves_canonicas(self.itens_da_pagina(conteudo))
+            if self.itens_da_pagina is not None:
+                conferencia.conferir_itens(pagina, lidos)
+            self.retomada.gravar(pagina, self.ler_parcial([conteudo]), lidos)
+        except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+            self._levantar(exc)
+            raise
+
+    def _pedir(self, pagina: int, *, primeira: bool = False) -> _Pagina:
+        if self.sleep_time and not primeira:
+            time.sleep(self.sleep_time)
+        try:
+            return self.buscar(pagina)
+        except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+            self._levantar(exc)
+            raise
+
+    def _levantar(self, exc: Exception) -> None:
+        """Levanta o ``ColetaParcialError`` com as páginas da pasta; sem página gravada, volta, e quem chamou relança.
+
+        A mensagem é a da retomada (repetir a mesma chamada), e não a de
+        ``mensagem_parcial``, que lista as páginas para ``paginas=``.
+        """
+        erro = self.retomada.coleta_parcial(exc, lambda: self.ler_parcial([]))
+        if erro is not None:
+            raise erro from exc

@@ -85,6 +85,7 @@ def test_decisao_que_o_portal_repete_na_mesma_janela_fica_como_veio():
 
     with pytest.warns(UserWarning, match="só entrega os 15 primeiros"):
         brutos = jus.scraper("tjba").cjsg_download("dano moral", tamanho_pagina=POR_PAGINA)
+    assert isinstance(brutos, list)  # sem retomada, as páginas
 
     baixados = [d["hash"] for pagina in brutos for d in pagina["data"]["filter"]["decisoes"]]
     assert baixados == [d["hash"] for d in _decisoes() if d["dataPublicacao"] > "2025-12-30"] + [

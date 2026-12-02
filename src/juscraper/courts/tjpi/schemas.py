@@ -6,11 +6,11 @@ from typing import ClassVar
 from pydantic import model_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
-from ...schemas.mixins import DataJulgamentoMixin
+from ...schemas.mixins import DataJulgamentoMixin, RetomadaMixin
 from ...utils.params import exigir_algum_criterio
 
 
-class InputCJSGTJPI(SearchBase, DataJulgamentoMixin):
+class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Accepted input for TJPI ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjpi.client.TJPIScraper.cjsg_download`

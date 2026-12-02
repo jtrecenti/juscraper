@@ -9,10 +9,17 @@ from __future__ import annotations
 
 from pydantic import StrictBool
 
-from ...schemas import DataJulgamentoMixin, DataPublicacaoMixin, OutputCJSGBase, OutputRelatoriaMixin, SearchBase
+from ...schemas import (
+    DataJulgamentoMixin,
+    DataPublicacaoMixin,
+    OutputCJSGBase,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+)
 
 
-class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJPR ``cjsg`` / ``cjsg_download``.
 
     Endpoint JSP custom do portal do TJPR. Kwargs desconhecidos caem aqui e
@@ -25,6 +32,8 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
 
     ``incluir_corte_idh`` so vale para ``cjsg``: nao entra na requisicao, e
     ``cjsg_download`` o recusa (ver ``client._validar_incluir_corte_idh``).
+    O ``cjsg`` o passa ao schema para ele entrar na identidade da pasta de
+    ``retomada``, que guarda a tabela lida com ou sem a Corte IDH.
     """
 
     incluir_corte_idh: StrictBool = False

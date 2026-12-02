@@ -689,6 +689,57 @@ With `auto_chunk=False`, `paginas=None` downloads the pages up to the cap
 and emits a `UserWarning`. An explicit `paginas` never splits: page numbers
 refer to the single search, and a page beyond the cap raises `ValueError`.
 
+## Resumable collection (`retomada`)
+
+Collecting a whole court takes hours to days (TJDFT, with about 3.5 million
+decisions, takes about 40 hours). Pass `retomada` with a folder, and each page
+is stored there as soon as it is read; calling the method again with the same
+parameters and the same folder downloads only what is missing:
+
+```python
+import juscraper as jus
+
+tjdft = jus.scraper("tjdft")
+df = tjdft.cjsg("", retomada="coletas/tjdft")   # interrupted at page 30,000...
+df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
+```
+
+- It needs pyarrow, which stores each page as a Parquet table:
+  `pip install 'juscraper[retomada]'`. The check happens before any request.
+- It works in every method whose pages go through the shared page loop or
+  the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMT, TJPA,
+  TJPB, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and TRF3, the
+  `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`. Not yet in
+  the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS), nor in TJMG and TJPE.
+  STF and Falcão keep their own `checkpoint_dir` and `resume`.
+- An empty or missing folder starts a collection; a folder holding the same
+  search resumes it; a folder holding another search (any other parameter,
+  including `paginas`) raises `ValueError` before any request, listing the
+  parameters that differ. Nothing in the folder is deleted or overwritten. A
+  collection already complete returns what is in the folder without any
+  request.
+- What is stored is the table each page yields, the same rows and columns the
+  method returns, not the raw page: a page already stored is not requested
+  again, and the result of a resumed collection is the same as an
+  uninterrupted one. With `retomada`, `cjsg_download` (and `cjpg_download`)
+  returns the folder, and `cjsg_parse` reads it, so the return annotation of
+  these `*_download` methods is `list | str`.
+- The resumed session requests the first missing page and reads the total in
+  it. If the total changed since the stored pages were read, a `UserWarning`
+  says so: the portal keeps indexing, and the pages may repeat or skip items
+  across the sessions. Use a new folder for a fresh snapshot.
+- When a request fails after some page is stored, `ColetaParcialError.resultado`
+  holds every table in the folder, from this session and earlier ones, and the
+  message says to repeat the same call. Interrupting with Ctrl-C also keeps
+  what was stored.
+- With the split by date (`auto_chunk`), the first session fixes the end of a
+  search without `data_*_fim` (today) in the folder, so a resume on another
+  day rebuilds the same windows; what the portal adds after that end is left
+  out. The count of each visited window is stored, and a resume does not
+  request it again.
+- Two runs cannot share a folder at the same time: the second raises
+  `ValueError`.
+
 ## Pre-scraping count (`count_only`)
 
 Empirical legal research often benefits from a quick estimate of how many

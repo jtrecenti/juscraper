@@ -11,10 +11,10 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas import AutoChunkMixin, PaginasMixin, TamanhoPagina
+from ...schemas import AutoChunkMixin, PaginasMixin, RetomadaMixin, TamanhoPagina
 
 
-class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin):
+class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaMixin):
     """Filtros aceitos por :meth:`ComunicaCNJScraper.listar_comunicacoes`.
 
     Campos:

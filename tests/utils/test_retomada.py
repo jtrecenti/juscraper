@@ -1,0 +1,287 @@
+"""A pasta de ``retomada=`` e o laço comum com ela (``utils/pagination/retomada.py``).
+
+As páginas são dicionários de mentira: ``{"pagina": n, "itens": [...]}``, e o
+parse vira cada item numa linha. Os contratos por tribunal ficam em
+``tests/<sigla>/test_cjsg_retomada_contract.py``.
+"""
+from __future__ import annotations
+
+import json
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.schemas import PaginasMixin, RetomadaMixin
+from juscraper.utils.pagination import (
+    Contagem,
+    Retomada,
+    abrir_retomada,
+    baixar_paginas_pedidas,
+    identidade_da_busca,
+    identificar_selecao,
+    selecao_de_paginas,
+    tabela_da_retomada,
+)
+from juscraper.utils.pagination.retomada import INDICE, MANIFESTO
+
+POR_PAGINA = 2
+
+
+class _Entrada(PaginasMixin, RetomadaMixin):
+    pesquisa: str = "dano"
+
+
+def _pagina(numero: int, total: int = 5) -> dict:
+    inicio = (numero - 1) * POR_PAGINA
+    itens = [f"doc{i}" for i in range(inicio, min(inicio + POR_PAGINA, total))]
+    return {"pagina": numero, "total": total, "itens": itens}
+
+
+def _parse(paginas: list[dict]) -> pd.DataFrame:
+    linhas = [{"id": item, "pagina": p["pagina"], "data": date(2024, 1, 1) if item != "doc1" else pd.NaT}
+              for p in paginas for item in p["itens"]]
+    return pd.DataFrame(linhas, columns=["id", "pagina", "data"])
+
+
+def _contagem(pagina: dict) -> Contagem:
+    total = pagina["total"]
+    return Contagem(n_pags=-(-total // POR_PAGINA), n_resultados=total)
+
+
+def _itens(pagina: dict) -> tuple[int, list[str]]:
+    return len(pagina["itens"]), pagina["itens"]
+
+
+class _Portal:
+    """O ``buscar`` de mentira: conta as páginas pedidas e falha nas de ``falhar``."""
+
+    def __init__(self, total: int = 5, falhar: tuple[int, ...] = ()) -> None:
+        self.total = total
+        self.falhar = set(falhar)
+        self.pedidas: list[int] = []
+
+    def __call__(self, pagina: int) -> dict:
+        self.pedidas.append(pagina)
+        if pagina in self.falhar:
+            raise ConnectionError(f"página {pagina}")
+        return _pagina(pagina, self.total)
+
+
+def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:
+    """Baixa como o ``cjsg_download`` + ``cjsg_parse`` de um raspador: abre a pasta, roda o laço e lê a pasta."""
+    inp = _Entrada(paginas=paginas, retomada=pasta, **extra)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        brutos = baixar_paginas_pedidas(
+            inp.paginas_normalizadas, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
+            itens_da_pagina=_itens, retomada=retomada,
+        )
+    assert brutos == []
+    return tabela_da_retomada(str(pasta), _parse)
+
+
+def test_coleta_com_retomada_da_o_mesmo_resultado(tmp_path):
+    portal = _Portal()
+    df = _baixar(tmp_path / "coleta", portal)
+
+    esperado = _parse([_pagina(n) for n in (1, 2, 3)])
+    pd.testing.assert_frame_equal(df, esperado)
+    assert portal.pedidas == [1, 2, 3]
+    assert repr(df.loc[1, "data"]) == "NaT"  # a data ausente volta NaT, como no parse, e não None
+
+
+def test_interrupcao_e_retomada_sem_repetir_pagina(tmp_path):
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+    assert list(erro.value.resultado["id"]) == ["doc0", "doc1", "doc2", "doc3"]
+    assert "mesma retomada=" in str(erro.value)
+
+    portal = _Portal()
+    df = _baixar(tmp_path, portal)
+
+    assert portal.pedidas == [3]
+    pd.testing.assert_frame_equal(df, _parse([_pagina(n) for n in (1, 2, 3)]))
+
+
+def test_falha_da_primeira_requisicao_com_paginas_de_outra_sessao_e_coleta_parcial(tmp_path):
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+
+    assert len(erro.value.resultado) == 4
+
+
+def test_falha_sem_pagina_gravada_relanca_com_nota_da_pasta(tmp_path):
+    with pytest.raises(ConnectionError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(1,)))
+    assert any("mesma retomada=" in nota for nota in erro.value.__notes__)
+
+
+def test_coleta_completa_nao_requisita(tmp_path):
+    _baixar(tmp_path, _Portal())
+    portal = _Portal()
+
+    _baixar(tmp_path, portal)
+
+    assert portal.pedidas == []
+
+
+def test_parametros_diferentes_levantam_antes_de_requisitar(tmp_path):
+    _baixar(tmp_path, _Portal(), paginas=[1, 2])
+    portal = _Portal()
+
+    with pytest.raises(ValueError, match="paginas"):
+        _baixar(tmp_path, portal, paginas=[1, 2, 3])
+    with pytest.raises(ValueError, match="pesquisa"):
+        _baixar(tmp_path, portal, paginas=[1, 2], pesquisa="outra")
+    assert portal.pedidas == []
+
+
+def test_selecao_equivalente_e_a_mesma_busca(tmp_path):
+    _baixar(tmp_path, _Portal(), paginas=2)
+    portal = _Portal()
+
+    _baixar(tmp_path, portal, paginas=range(1, 3))
+
+    assert portal.pedidas == []
+
+
+def test_ordem_pedida_e_preservada(tmp_path):
+    df = _baixar(tmp_path, _Portal(), paginas=[3, 1])
+
+    assert list(df["pagina"].drop_duplicates()) == [3, 1]
+
+
+def test_total_que_muda_avisa_e_segue(tmp_path):
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+
+    with pytest.warns(UserWarning, match="mudou de 5 para 7"):
+        df = _baixar(tmp_path, _Portal(total=7))
+
+    assert len(df) == 7
+
+
+def test_pagina_nova_que_repete_uma_gravada_levanta(tmp_path):
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+
+    class _Repete(_Portal):
+        def __call__(self, pagina: int) -> dict:
+            return {**_pagina(2), "pagina": pagina}
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Repete())
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+
+
+def test_linha_cortada_e_tabela_ausente_sao_pedidas_de_novo(tmp_path):
+    _baixar(tmp_path, _Portal())
+    indice = tmp_path / INDICE
+    linhas = indice.read_text(encoding="utf-8").splitlines()
+    indice.write_text("\n".join([*linhas[:-1], linhas[-1][:10]]) + "\n", encoding="utf-8")
+    primeira = json.loads(linhas[0])
+    (tmp_path / primeira["arquivo"]).unlink()
+    portal = _Portal()
+
+    df = _baixar(tmp_path, portal)
+
+    assert sorted(portal.pedidas) == [1, 3]
+    assert len(df) == 5
+
+
+def test_pasta_com_outros_arquivos_levanta(tmp_path):
+    (tmp_path / "outro.txt").write_text("x")
+    with pytest.raises(ValueError, match="não é de uma retomada"):
+        _baixar(tmp_path, _Portal())
+
+
+def test_pasta_em_uso_levanta(tmp_path):
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"), pytest.raises(ValueError, match="em uso"):
+        Retomada(tmp_path, identidade_da_busca(inp, tribunal="TESTE", metodo="cjsg"))
+
+
+def test_versao_diferente_avisa(tmp_path):
+    _baixar(tmp_path, _Portal(), paginas=[1])
+    manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
+    manifesto["juscraper"] = "0.0.1"
+    (tmp_path / MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
+
+    with pytest.warns(UserWarning, match="0.0.1"):
+        _baixar(tmp_path, _Portal(), paginas=[1])
+
+
+def test_sem_retomada_nada_muda():
+    inp = _Entrada()
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is None
+    brutos = baixar_paginas_pedidas(
+        None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0, itens_da_pagina=_itens,
+    )
+    assert [p["pagina"] for p in brutos] == [1, 2, 3]
+
+
+def test_pagina_1_aberta_antes_do_laco(tmp_path):
+    """Com ``pagina_1`` (portal que abre a busca nela), a página 1 gravada não é regravada nem conferida de novo."""
+    inp = _Entrada(retomada=tmp_path)
+    for portal in (_Portal(falhar=(3,)), _Portal()):
+        with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+            try:
+                baixar_paginas_pedidas(
+                    None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
+                    pagina_1=_pagina(1), itens_da_pagina=_itens, retomada=retomada,
+                )
+            except ColetaParcialError:
+                assert portal.pedidas == [2, 3]
+    assert portal.pedidas == [3]
+    assert len(tabela_da_retomada(tmp_path, _parse)) == 5
+
+
+def test_tabela_da_retomada_sem_pagina_le_a_busca_vazia(tmp_path):
+    df = _baixar(tmp_path, _Portal(total=0))
+    pd.testing.assert_frame_equal(df, _parse([]))
+
+
+def test_tabela_da_retomada_de_pasta_que_nao_e_retomada(tmp_path):
+    with pytest.raises(ValueError, match="não é uma pasta de retomada"):
+        tabela_da_retomada(tmp_path, _parse)
+
+
+@pytest.mark.parametrize(
+    ("paginas", "esperado"),
+    [(None, None), (3, {"inicio": 1, "fim": 4, "passo": 1}), (range(1, 4), {"inicio": 1, "fim": 4, "passo": 1}),
+     ([3, 1, 3], [3, 1])],
+)
+def test_identificar_selecao(paginas, esperado):
+    assert identificar_selecao(selecao_de_paginas(paginas)) == esperado
+
+
+def test_sem_pyarrow_levanta_antes_de_criar_a_pasta(tmp_path, mocker):
+    mocker.patch("juscraper.utils.pagination.retomada.find_spec", return_value=None)
+    with pytest.raises(ImportError, match=r"juscraper\[retomada\]"):
+        _baixar(tmp_path / "nova", _Portal())
+    assert not (tmp_path / "nova").exists()
+
+
+def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
+    """O portal que mistura número e texto numa coluna (TJDFT, ``codigoClasseCnj``) não quebra a gravação."""
+    def _parse_misto(paginas: list[dict]) -> pd.DataFrame:
+        linhas = [{"id": item, "classe": 198 if item.endswith(("0", "2", "4")) else "198", "nada": None}
+                  for p in paginas for item in p["itens"]]
+        return pd.DataFrame(linhas, columns=["id", "classe", "nada"])
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        baixar_paginas_pedidas(
+            None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_misto, sleep_time=0,
+            itens_da_pagina=_itens, retomada=retomada,
+        )
+
+    df = tabela_da_retomada(tmp_path, _parse_misto)
+
+    pd.testing.assert_frame_equal(df, _parse_misto([_pagina(n) for n in (1, 2, 3)]))
+    assert list(df["classe"]) == [198, "198", 198, "198", 198]

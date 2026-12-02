@@ -15,6 +15,8 @@ Atual:
 - :class:`AutoChunkMixin` — flag de Input (familia eSAJ; cjsg + cjpg).
 - :class:`CountOnlyMixin` — flag de Input que muda o tipo de retorno para
   ``int`` (familia eSAJ cjsg + TJSP cjpg). Refs #92.
+- :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
+  cujo download passa pelo laco de paginas comum ou pela divisao por data).
 - :class:`OutputRelatoriaMixin` — colunas de Output (>= 10 parsers cjsg
   concretos).
 - :class:`OutputDataPublicacaoMixin` — coluna de Output (>= 9 parsers).
@@ -23,6 +25,7 @@ Atual:
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -164,6 +167,18 @@ class AutoChunkMixin(BaseModel):
     """
 
     auto_chunk: bool = True
+
+
+class RetomadaMixin(BaseModel):
+    """Pasta opcional ``retomada`` da coleta retomável.
+
+    Com ela, cada página lida vai para a pasta, e repetir a chamada com os
+    mesmos parâmetros e a mesma pasta baixa só o que falta
+    (:mod:`juscraper.utils.pagination.retomada`). Só a herdam os métodos
+    cujo download passa pelo laço de páginas comum ou pela divisão por data.
+    """
+
+    retomada: str | Path | None = None
 
 
 class CountOnlyMixin(BaseModel):

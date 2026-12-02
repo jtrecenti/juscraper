@@ -18,6 +18,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 from ...utils.texto import para_ascii
@@ -31,7 +32,7 @@ _COLUNA_DO_CODIGO = {
 }
 
 
-class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJRS ``cjsg`` / ``cjsg_download``.
 
     Endpoint GSA (Google Search Appliance) com paginacao por offset.
