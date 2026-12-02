@@ -141,35 +141,36 @@ class _Lote:
         self.falhas_de_captcha_seguidas = 0
         return html, None
 
-    def avisar(self, falhas: list[tuple[str, str]], metodo: str) -> None:
-        """Um ``UserWarning`` resumido com as falhas ``(pagina, motivo)``.
 
-        Se o lote parou pelo captcha, o aviso diz quantas paginas ficaram sem consulta.
-        """
-        motivos = {motivo for _, motivo in falhas}
-        frases = [
-            f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
-            "de partes no recurso, com partes=None."
-        ]
-        if self.sem_consulta:
-            frases.append(
-                f"O captcha falhou em {MAX_FALHAS_DE_CAPTCHA_SEGUIDAS} paginas seguidas (recusado em todas as "
-                "tentativas, ou HTTP 401 mesmo depois de aceito), e o lote parou: "
-                f"{self.sem_consulta} pagina(s) ficaram sem consulta, com {MOTIVO_CAPTCHA_ESGOTADO}."
-            )
-        if MOTIVO_NAO_ENCONTRADO in motivos:
-            frases.append(f'{MOTIVO_NAO_ENCONTRADO}: o portal respondeu "Nenhum processo encontrado".')
-        if motivos - {MOTIVO_NAO_ENCONTRADO}:
-            frases.append("Rode o cposg de novo mais tarde para os que falharam.")
-        avisar_falhas([f"{pagina}: {motivo}" for pagina, motivo in falhas], metodo, "consulta(s)", " ".join(frases))
+def _avisar(falhas: list[tuple[str, str]], sem_consulta: int, metodo: str) -> None:
+    """Um ``UserWarning`` resumido com as falhas ``(pagina, motivo)``.
+
+    Com ``sem_consulta`` (o lote parou pelo captcha), o aviso diz quantas paginas ficaram sem consulta.
+    """
+    motivos = {motivo for _, motivo in falhas}
+    frases = [
+        f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
+        "de partes no recurso, com partes=None."
+    ]
+    if sem_consulta:
+        frases.append(
+            f"O captcha falhou em {MAX_FALHAS_DE_CAPTCHA_SEGUIDAS} paginas seguidas (recusado em todas as "
+            "tentativas, ou HTTP 401 mesmo depois de aceito), e o lote parou: "
+            f"{sem_consulta} pagina(s) ficaram sem consulta, com {MOTIVO_CAPTCHA_ESGOTADO}."
+        )
+    if MOTIVO_NAO_ENCONTRADO in motivos:
+        frases.append(f'{MOTIVO_NAO_ENCONTRADO}: o portal respondeu "Nenhum processo encontrado".')
+    if motivos - {MOTIVO_NAO_ENCONTRADO}:
+        frases.append("Rode o cposg de novo mais tarde para os que falharam.")
+    avisar_falhas([f"{pagina}: {motivo}" for pagina, motivo in falhas], metodo, "consulta(s)", " ".join(frases))
 
 
 def cposg_download(
     numeros: list[str],
     request_fn: RequestFn,
-    sleep_time: float = 1.0,
     *,
-    metodo: str = "TJMGScraper.cposg_download",
+    sleep_time: float = 1.0,
+    metodo: str,
 ) -> list[dict]:
     """Baixa resultado + partes de cada numero.
 
@@ -219,5 +220,5 @@ def cposg_download(
             "motivo_falha": motivo,
             "motivo_falha_partes": motivos_partes,
         })
-    lote.avisar(falhas, metodo)
+    _avisar(falhas, lote.sem_consulta, metodo)
     return out

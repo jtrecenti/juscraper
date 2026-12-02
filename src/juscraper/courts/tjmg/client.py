@@ -331,11 +331,10 @@ class TJMGScraper(HTTPScraper):
 
         Returns:
             Uma linha por recurso, com as colunas descritas em :meth:`cposg`.
-                O parse não avisa: o aviso das falhas sai no download. O item
-                gravado antes de ``motivo_falha`` existir sai com o motivo
-                lido da página de resultado (``nao_encontrado`` ou
-                ``resposta_inesperada``), e as falhas de requisição dele, com
-                ``None``.
+                O parse não avisa: o aviso das falhas sai no download. Com a
+                página de resultado, o motivo sai dela; sem a página, do
+                ``motivo_falha`` do item (``None`` no item gravado antes dessa
+                chave existir).
         """
         return _cposg_parse(raw)
 

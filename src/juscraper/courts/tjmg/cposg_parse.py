@@ -48,8 +48,18 @@ def format_numero_tjmg(digits: str) -> str:
 
 
 def extract_partes_ids(html: str) -> list[str]:
-    """Numeros TJMG (17 digitos) com link de partes/advogados, na ordem da pagina."""
-    return list(dict.fromkeys(_PARTES_LINK_RE.findall(html)))
+    """Numeros TJMG (17 digitos) do link de partes/advogados de cada recurso, na ordem da pagina.
+
+    O mesmo link que :func:`parse_resultado` liga ao recurso (``_partes_id``):
+    o primeiro de cada bloco com a numeracao unica.
+    """
+    links = (_PARTES_LINK_RE.search(block) for block, _ in _blocos_de_recurso(html))
+    return list(dict.fromkeys(m.group(1) for m in links if m))
+
+
+def _blocos_de_recurso(html: str) -> list[tuple[str, str]]:
+    """``(bloco, CNJ)`` de cada bloco da pagina de resultado com a numeracao unica; os demais nao sao recurso."""
+    return [(block, m.group(1)) for block in _BLOCK_SEP.split(html)[1:] if (m := _CNJ_RE.search(block))]
 
 
 def motivo_do_resultado(html: str) -> str | None:
@@ -58,22 +68,22 @@ def motivo_do_resultado(html: str) -> str | None:
     ``nao_encontrado`` e o aviso "Nenhum processo encontrado" do portal.
     ``resposta_inesperada`` e a pagina sem esse aviso e sem bloco com a
     numeracao unica (manutencao, formulario, pagina de outro tipo), que antes
-    saia como numero nao encontrado.
+    saia como numero nao encontrado. Recurso e o mesmo bloco que
+    :func:`parse_resultado` le.
     """
     if _NOT_FOUND_RE.search(html):
         return MOTIVO_NAO_ENCONTRADO
-    if not any(_CNJ_RE.search(block) for block in _BLOCK_SEP.split(html)[1:]):
+    if not _blocos_de_recurso(html):
         return MOTIVO_RESPOSTA_INESPERADA
     return None
 
 
 def parse_resultado(html: str) -> list[dict]:
-    """Extrai um dict por recurso da pagina ``proc_resultado2.jsp``."""
+    """Extrai um dict por recurso (bloco com a numeracao unica) da pagina ``proc_resultado2.jsp``."""
     if _NOT_FOUND_RE.search(html):
         return []
     rows = []
-    for block in _BLOCK_SEP.split(html)[1:]:
-        cnj = _CNJ_RE.search(block)
+    for block, cnj in _blocos_de_recurso(html):
         link = _PARTES_LINK_RE.search(block)
         interno = re.search(r"MERO TJMG:\s*(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})", block)
         if interno:
@@ -85,7 +95,7 @@ def parse_resultado(html: str) -> list[dict]:
         # O aviso de segredo aparece logo apos o cabecalho, antes do proximo bloco.
         segredo = link is None and bool(_SEGREDO_RE.search(block))
         rows.append({
-            "processo": cnj.group(1) if cnj else None,
+            "processo": cnj,
             "processo_interno": processo_interno,
             "segredo_justica": segredo,
             "situacao": _field_by_id(block, "campoStatus"),
@@ -150,33 +160,37 @@ def parse_partes(html: str) -> list[dict]:
     return partes
 
 
+def _linhas_do_item(item: dict) -> list[dict]:
+    """Linhas de um item de :func:`cposg_download`: uma por recurso, ou a do numero sem recurso."""
+    html = item.get("resultado")
+    recursos = parse_resultado(html) if html else []
+    if not recursos:
+        motivo = motivo_do_resultado(html) if html else item.get("motivo_falha")
+        return [{"id_cnj": item["id_cnj"], COLUNA_MOTIVO_FALHA: motivo}]
+    partes = item.get("partes", {})
+    motivos_partes = item.get("motivo_falha_partes") or {}
+    rows = []
+    for rec in recursos:
+        partes_id = rec.pop("_partes_id")
+        partes_html = partes.get(partes_id) if partes_id else None
+        rec["partes"] = parse_partes(partes_html) if partes_html else None
+        rows.append({"id_cnj": item["id_cnj"], **rec, COLUNA_MOTIVO_FALHA: motivos_partes.get(partes_id)})
+    return rows
+
+
 def cposg_parse(raw: list[dict]) -> pd.DataFrame:
     """Transforma a saida de :func:`cposg_download` em DataFrame (uma linha por recurso).
 
     O numero sem recurso (nao encontrado ou consulta que falhou) vira uma
     linha so com ``id_cnj`` e ``motivo_falha``, para distinguir "consultado
-    mas ausente" de "nunca consultado". O motivo vem do item do download
-    (``motivo_falha``); no item sem a chave, gravado antes dela, sai da
-    pagina, por :func:`motivo_do_resultado`. No recurso, ``motivo_falha`` e o
+    mas ausente" de "nunca consultado". Com a pagina de resultado, o motivo
+    sai dela, por :func:`motivo_do_resultado`; sem a pagina, do
+    ``motivo_falha`` do item. No recurso, ``motivo_falha`` e o
     da pagina de partes (``motivo_falha_partes`` do item), e ``partes`` fica
     ``None``. Recurso em segredo de justica vem com ``segredo_justica=True``,
     ``partes=None`` e ``motivo_falha=None``. O parse nao avisa: o aviso das
     falhas sai no download.
     """
-    rows: list[dict] = []
-    for item in raw:
-        html = item.get("resultado")
-        recursos = parse_resultado(html) if html else []
-        if not recursos:
-            motivo = item.get("motivo_falha") or (motivo_do_resultado(html) if html else None)
-            rows.append({"id_cnj": item["id_cnj"], COLUNA_MOTIVO_FALHA: motivo})
-            continue
-        motivos_partes = item.get("motivo_falha_partes") or {}
-        for rec in recursos:
-            partes_id = rec.pop("_partes_id")
-            partes_html = item.get("partes", {}).get(partes_id) if partes_id else None
-            rec["partes"] = parse_partes(partes_html) if partes_html else None
-            rows.append({"id_cnj": item["id_cnj"], **rec, COLUNA_MOTIVO_FALHA: motivos_partes.get(partes_id)})
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame([row for item in raw for row in _linhas_do_item(item)])
     coerce_br_date_columns(df, ["data_cadastramento", "data_distribuicao"])
     return df

@@ -67,11 +67,12 @@ EXPECTED_COLUMNS = {
 }
 
 
-def _add(url: str, numero: str, sample: str, status: int = 200) -> None:
+def _add(url: str, numero: str, sample: str = "", status: int = 200, *, corpo: bytes | None = None) -> None:
+    """Página ``sample`` da pasta ``cposg`` (ou ``corpo``, já montado) para o ``numero`` consultado."""
     responses.add(
         responses.GET,
         url,
-        body=load_sample_bytes("tjmg", f"cposg/{sample}.html"),
+        body=load_sample_bytes("tjmg", f"cposg/{sample}.html") if corpo is None else corpo,
         status=status,
         content_type="text/html; charset=ISO-8859-1",
         match=[matchers.query_param_matcher({"listaProcessos": numero})],
@@ -198,15 +199,20 @@ def test_cposg_not_found_keeps_id_cnj_row(scraper):
     assert "Rode o cposg de novo" not in str(avisos[0].message)
 
 
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        pytest.param(
+            load_sample_bytes("tjmg", "cposg/resultado_single.html").replace(b"0000359-79.2020.8.13.0205", b""),
+            id="bloco-sem-numeracao-unica",
+        ),
+        pytest.param(load_sample_bytes("tjmg", "cjsg/form_acordao.html"), id="formulario-do-cjsg"),
+    ],
+)
 @responses.activate
-def test_cposg_resultado_fora_do_formato_sai_resposta_inesperada(scraper):
-    """Página de outro tipo no lugar do resultado (aqui, o formulário real do ``cjsg``) não vira número ausente."""
-    responses.add(
-        responses.GET,
-        RESULTADO_URL,
-        body=load_sample_bytes("tjmg", "cjsg/form_acordao.html"),
-        content_type="text/html; charset=ISO-8859-1",
-    )
+def test_cposg_resultado_sem_recurso_sai_resposta_inesperada(scraper, corpo):
+    """Página sem bloco com a numeração única não é recurso nem número ausente: ``resposta_inesperada``, sem partes."""
+    _add(RESULTADO_URL, "00003597920208130205", corpo=corpo)
 
     with pytest.warns(UserWarning, match="processo 00003597920208130205: resposta_inesperada"):
         df = scraper.cposg("0000359-79.2020.8.13.0205")
