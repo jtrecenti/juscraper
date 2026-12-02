@@ -20,6 +20,7 @@ from ...core.failures import (
     e_token_invalido,
     exemplos_do_aviso,
     motivo_falha,
+    status_http,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.parse_utils import juntar_tabelas
@@ -108,8 +109,7 @@ def _descrever_causa(exc: Exception) -> str:
     """Resume a falha de transporte para a mensagem do erro, com o status HTTP quando houver."""
     if isinstance(exc, RetryExhaustedError):
         return f"HTTP {exc.status_code} em todas as {exc.attempts} tentativas"
-    status = getattr(getattr(exc, "response", None), "status_code", None)
-    if isinstance(exc, requests.HTTPError) and status is not None:
+    if (status := status_http(exc)) is not None:
         return f"HTTP {status}"
     if _e_timeout_de_leitura(exc):
         return "timeout"

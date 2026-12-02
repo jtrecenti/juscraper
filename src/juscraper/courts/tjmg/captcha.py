@@ -86,16 +86,15 @@ def resolver_captcha(
     Raises:
         RuntimeError: O pacote opcional ``txtcaptcha`` não está instalado.
     """
-    exigir_txtcaptcha(
-        RuntimeError(
-            "TJMG requires txtcaptcha to decode its image captcha. "
-            "Install it with `pip install juscraper[tjmg]`."
-        )
+    ausente = RuntimeError(
+        "TJMG requires txtcaptcha to decode its image captcha. "
+        "Install it with `pip install juscraper[tjmg]`."
     )
+    exigir_txtcaptcha(ausente)  # antes da rede: sem o pacote, nenhum código seria lido
 
     for attempt in range(1, max_attempts + 1):
         img = request_fn("GET", f"{portal.imagem_url}?{time.time()}", perfil=portal.perfil).content
-        code = decifrar_captcha(img, prefixo="tjmg_captcha_", mask="[0-9]", length=5)
+        code = decifrar_captcha(img, ausente=ausente, prefixo="tjmg_captcha_", mask="[0-9]", length=5)
         resp = request_fn(
             "POST",
             portal.validar_url,

@@ -360,7 +360,7 @@ enable_error_code = ["ignore-without-code"]
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
 # instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs).
 [[tool.mypy.overrides]]
-module = ["browser_cookie3", "nbconvert.*"]
+module = ["browser_cookie3", "nbconvert.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

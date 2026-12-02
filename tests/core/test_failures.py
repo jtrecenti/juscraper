@@ -38,6 +38,7 @@ from juscraper.core.failures import (
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
+    status_http,
 )
 
 
@@ -221,6 +222,20 @@ def test_e_token_invalido(exc, esperado):
 def test_e_status(exc, status, esperado):
     """Só o ``HTTPError`` com resposta e o status pedido; o ``RetryExhaustedError`` não é ``HTTPError``."""
     assert e_status(exc, status) is esperado
+    assert e_status(exc, 500, status) is esperado
+
+
+@pytest.mark.parametrize(
+    ("exc", "esperado"),
+    [
+        (_http_error(503), 503),
+        (requests.HTTPError("sem resposta"), None),
+        (RetryExhaustedError(503, 3), None),
+        (requests.Timeout(), None),
+    ],
+)
+def test_status_http(exc, esperado):
+    assert status_http(exc) == esperado
 
 
 @pytest.mark.parametrize(

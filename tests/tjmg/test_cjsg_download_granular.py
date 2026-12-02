@@ -277,36 +277,28 @@ def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
     assert _jsessionid(session) == "WWW5"
 
 
-class TestSolveCaptchaTempFile:
-    """``resolver_captcha`` entrega a imagem a ``core.captcha.decifrar_captcha``.
+def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(mocker):
+    """O arquivo temporário seguro (#271) é conferido em ``tests/core/test_captcha.py``; aqui, o que o TJMG passa."""
+    seen: dict[str, Any] = {}
 
-    O arquivo temporário seguro da issue #271 (CWE-377) e a limpeza são
-    conferidos em ``tests/core/test_captcha.py``; aqui ficam o que o TJMG
-    passa: o prefixo ``tjmg_captcha_`` e o ``mask``/``length`` do captcha de
-    5 dígitos.
-    """
+    def fake_decrypt(paths, **kwargs):
+        seen["basename"] = Path(paths[0]).name
+        seen["kwargs"] = kwargs
+        return ["12345"]
 
-    def test_passa_prefixo_e_mascara_do_tjmg(self, mocker):
-        seen: dict[str, Any] = {}
+    fake = MagicMock()
+    fake.decrypt = fake_decrypt
+    mocker.patch.dict(sys.modules, {"txtcaptcha": fake})
 
-        def fake_decrypt(paths, **kwargs):
-            seen["basename"] = Path(paths[0]).name
-            seen["kwargs"] = kwargs
-            return ["12345"]
+    img_resp = MagicMock()
+    img_resp.content = b"\x89PNG\r\n\x1a\n fake png bytes"
+    dwr_resp = MagicMock()
+    dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
+    request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
+    assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
 
-        fake = MagicMock()
-        fake.decrypt = fake_decrypt
-        mocker.patch.dict(sys.modules, {"txtcaptcha": fake})
-
-        img_resp = MagicMock()
-        img_resp.content = b"\x89PNG\r\n\x1a\n fake png bytes"
-        dwr_resp = MagicMock()
-        dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
-        request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
-        assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
-
-        assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
-        assert seen["basename"].startswith("tjmg_captcha_")
+    assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
+    assert seen["basename"].startswith("tjmg_captcha_")
 
 
 # ---------------------------------------------------------------------------

@@ -6,41 +6,41 @@ criação atômica, nome imprevisível e sem seguir symlink criado antes no
 diretório temporário (#271, CWE-377). O arquivo sai do disco depois da
 leitura, mesmo quando ela falha.
 
-Cada raspador confere antes o pacote com :func:`exigir_txtcaptcha`, com a
-exceção e a mensagem que já publica, antes de ir à rede.
+Sem o pacote, sai o erro que cada raspador publica (``ausente``), com o que
+instalar na mensagem.
 """
 from __future__ import annotations
 
-import importlib
 import tempfile
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 
-def _importar_txtcaptcha() -> ModuleType:
-    """O pacote ``txtcaptcha``, importado só quando um captcha vai ser lido (extra opcional)."""
-    return importlib.import_module("txtcaptcha")
+def exigir_txtcaptcha(ausente: Exception) -> ModuleType:
+    """O módulo ``txtcaptcha``; levanta ``ausente`` (encadeando o ``ImportError``) quando ele não está instalado.
 
-
-def exigir_txtcaptcha(ausente: Exception) -> None:
-    """Levanta ``ausente`` (encadeando o ``ImportError``) quando o ``txtcaptcha`` não está instalado.
+    O raspador que precisa falhar antes de ir à rede chama esta função
+    primeiro; :func:`decifrar_captcha` a chama de novo.
 
     Args:
         ausente: O erro que o raspador publica para o pacote ausente, com o
             que instalar na mensagem.
     """
     try:
-        _importar_txtcaptcha()
+        import txtcaptcha  # noqa: PLC0415 - extra opcional
     except ImportError as exc:
         raise ausente from exc
+    return cast(ModuleType, txtcaptcha)  # o pacote não tem tipos (override do mypy)
 
 
-def decifrar_captcha(png: bytes, *, prefixo: str = "captcha_", **opcoes: Any) -> str:
+def decifrar_captcha(png: bytes, *, ausente: Exception, prefixo: str = "captcha_", **opcoes: Any) -> str:
     """Lê o texto do captcha na imagem ``png`` com ``txtcaptcha.decrypt``.
 
     Args:
         png: Os bytes da imagem.
+        ausente: O erro levantado quando o ``txtcaptcha`` não está instalado
+            (ver :func:`exigir_txtcaptcha`).
         prefixo: Início do nome do arquivo temporário, que identifica o
             raspador no diretório temporário.
         **opcoes: Repassadas a ``txtcaptcha.decrypt``, como ``mask`` e
@@ -48,12 +48,8 @@ def decifrar_captcha(png: bytes, *, prefixo: str = "captcha_", **opcoes: Any) ->
 
     Returns:
         A primeira leitura devolvida pelo ``txtcaptcha``.
-
-    Raises:
-        ImportError: O ``txtcaptcha`` não está instalado; o raspador o confere
-            antes por :func:`exigir_txtcaptcha`.
     """
-    txtcaptcha = _importar_txtcaptcha()
+    txtcaptcha = exigir_txtcaptcha(ausente)
     with tempfile.NamedTemporaryFile(mode="wb", prefix=prefixo, suffix=".png", delete=False) as arquivo:
         arquivo.write(png)
         caminho = Path(arquivo.name)

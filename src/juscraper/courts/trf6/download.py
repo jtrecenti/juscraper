@@ -31,7 +31,7 @@ import requests
 
 from juscraper import __version__
 
-from ...core.captcha import decifrar_captcha, exigir_txtcaptcha
+from ...core.captcha import decifrar_captcha
 from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
 from ...utils.pagination import PaginaEsperada
 
@@ -130,13 +130,8 @@ def solve_captcha(captcha_b64: str) -> str:
     Raises:
         ImportError: The optional ``txtcaptcha`` package is not installed.
     """
-    exigir_txtcaptcha(
-        ImportError(
-            "TRF6 requires the optional `txtcaptcha` package "
-            "(`uv pip install txtcaptcha`)."
-        )
-    )
-    return decifrar_captcha(base64.b64decode(captcha_b64), prefixo="trf6_captcha_")
+    ausente = ImportError("TRF6 requires the optional `txtcaptcha` package (`uv pip install txtcaptcha`).")
+    return decifrar_captcha(base64.b64decode(captcha_b64), ausente=ausente, prefixo="trf6_captcha_")
 
 
 def build_search_payload(numero_processo: str, captcha_text: str) -> dict[str, str]:

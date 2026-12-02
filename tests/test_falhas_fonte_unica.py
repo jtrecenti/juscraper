@@ -46,16 +46,20 @@ def test_except_do_lote_usa_constante_e_nao_tupla_escrita_a_mao(modulo):
     assert tuplas == []
 
 
+def _getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
+    """O objeto de ``getattr(<objeto>, "<atributo>", ...)``; ``None`` quando ``no`` não é essa chamada."""
+    if not isinstance(no, ast.Call) or nome_chamado(no) != "getattr" or len(no.args) < 2:
+        return None
+    nome = no.args[1]
+    return no.args[0] if isinstance(nome, ast.Constant) and nome.value == atributo else None
+
+
 def _le_motivo(no: ast.Attribute | ast.Call, erro: str) -> bool:
     """``<erro>.motivo`` ou ``getattr(<erro>, "motivo", ...)``."""
     if isinstance(no, ast.Attribute):
         return no.attr == "motivo" and isinstance(no.value, ast.Name) and no.value.id == erro
-    if nome_chamado(no) != "getattr" or len(args := no.args) < 2:
-        return False
-    return (
-        isinstance(args[0], ast.Name) and args[0].id == erro
-        and isinstance(args[1], ast.Constant) and args[1].value == "motivo"
-    )
+    objeto = _getattr_de(no, "motivo")
+    return isinstance(objeto, ast.Name) and objeto.id == erro
 
 
 def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
@@ -138,14 +142,6 @@ def test_erro_com_motivo_sem_subclasse_define_o_motivo():
     assert sem_motivo == []
 
 
-def _getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
-    """O objeto de ``getattr(<objeto>, "<atributo>", ...)``; ``None`` quando ``no`` não é essa chamada."""
-    if not isinstance(no, ast.Call) or nome_chamado(no) != "getattr" or len(no.args) < 2:
-        return None
-    nome = no.args[1]
-    return no.args[0] if isinstance(nome, ast.Constant) and nome.value == atributo else None
-
-
 def _le_status_da_resposta(no: ast.AST) -> bool:
     """``<x>.response.status_code`` ou ``getattr(getattr(<x>, "response", ...), "status_code", ...)``."""
     if isinstance(no, ast.Attribute):
@@ -154,28 +150,13 @@ def _le_status_da_resposta(no: ast.AST) -> bool:
     return resposta is not None and _getattr_de(resposta, "response") is not None
 
 
-_COMPARA_STATUS = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)
-
-
 def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
-    """Linhas que testam o status lido da resposta de uma exceção.
-
-    São a comparação (``==``, ``!=``, ``in``, ``not in``) com o status e o
-    ``<status> if <x>.response is not None else ...``, que o guarda numa
-    variável para comparar depois (a forma do TJMG).
-    """
-    linhas = []
-    for no in ast.walk(arvore):
-        if isinstance(no, ast.Compare) and all(isinstance(op, _COMPARA_STATUS) for op in no.ops):
-            if any(_le_status_da_resposta(lado) for lado in (no.left, *no.comparators)):
-                linhas.append(no.lineno)
-        elif isinstance(no, ast.IfExp) and _le_status_da_resposta(no.body):
-            linhas.append(no.lineno)
-    return linhas
+    """Linhas que leem o status da resposta de uma exceção, em vez de chamar ``status_http`` ou ``e_status``."""
+    return [no.lineno for no in ast.walk(arvore) if isinstance(no, ast.expr) and _le_status_da_resposta(no)]
 
 
 def test_status_do_http_error_so_por_e_status():
-    """Fora de ``core/failures.py``, o status de um ``HTTPError`` capturado se lê por ``e_status``.
+    """Fora de ``core/failures.py``, o status de um ``HTTPError`` capturado se lê por ``e_status`` ou ``status_http``.
 
     O PDPJ, o JusBR, o TJMG, o DataJud, o eSAJ e o ``e_token_invalido``
     tinham cada um o seu ``exc.response is not None and exc.response.status_code == N``.
@@ -188,13 +169,12 @@ def test_status_do_http_error_so_por_e_status():
 
 
 def test_gate_do_status_ve_cada_forma():
-    """O gate acha o atributo, o ``getattr`` duplo, o ``in`` e o ``IfExp``, mas não o status de uma resposta direta."""
+    """O gate acha o atributo e o ``getattr`` duplo, mas não o status de uma resposta direta."""
     codigo = '''
 exc.response is not None and exc.response.status_code == 404
-getattr(getattr(exc, "response", None), "status_code", None) != 401
-exc.response.status_code in RETRYABLE_STATUSES
+status = getattr(getattr(exc, "response", None), "status_code", None)
 status = exc.response.status_code if exc.response is not None else None
 resp.status_code == 403
-f"HTTP {exc.response.status_code}"
+getattr(resp, "status_code", None)
 '''
-    assert sorted(_status_lido_a_mao(ast.parse(codigo))) == [2, 3, 4, 5]
+    assert sorted(_status_lido_a_mao(ast.parse(codigo))) == [2, 3, 4]
