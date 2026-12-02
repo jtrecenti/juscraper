@@ -29,9 +29,9 @@ from typing import ClassVar
 import pandas as pd
 
 from ...core.lote import DownloadEmLote, baixar_em_lote
-from .acordao import COLUNA_CAMINHO_ACORDAO, EntradaInvalidaError, codigo_da_linha
+from .acordao import COLUNA_CAMINHO_ACORDAO, codigo_da_linha
 from .base import EsajSearchScraper
-from .pasta import DocumentoIndisponivelError, DocumentoNaoPdfError, conteudo_pdf, gravar_pdf
+from .pasta import DocumentoNaoPdfError, conteudo_pdf, gravar_pdf
 
 logger = logging.getLogger("juscraper._esaj.acordao_cjsg")
 
@@ -41,7 +41,6 @@ _CODIGO = re.compile(r"[0-9]+")
 _LOTE_ACORDAO_CJSG = DownloadEmLote(
     origem="cjsg",
     colunas=("cd_acordao", "cd_foro"),
-    erros_com_motivo=(DocumentoIndisponivelError, EntradaInvalidaError),
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logger,
