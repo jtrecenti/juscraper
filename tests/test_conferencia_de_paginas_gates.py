@@ -54,11 +54,11 @@ from __future__ import annotations
 
 import ast
 import re
-from pathlib import Path
 
 import pytest
 
-RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
+from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, nome_chamado
+
 PASTAS = ("courts", "aggregators")
 
 _CHAVES_DE_CONTAGEM = re.compile(
@@ -147,71 +147,64 @@ def _default_de_contagem(no: ast.expr | ast.stmt) -> str | None:
     return None
 
 
-def defaults_de_contagem(codigo: str) -> list[tuple[int, str]]:
+def _arvore(codigo: str | ast.AST) -> ast.AST:
+    """O metateste passa o texto; a varredura do pacote, a árvore de :func:`arvores_do_pacote`."""
+    return ast.parse(codigo) if isinstance(codigo, str) else codigo
+
+
+def defaults_de_contagem(codigo: str | ast.AST) -> list[tuple[int, str]]:
     """Lista ``(linha, forma)`` de cada default de contagem no código."""
-    nos = (no for no in ast.walk(ast.parse(codigo)) if isinstance(no, ast.expr | ast.stmt))
+    nos = (no for no in ast.walk(_arvore(codigo)) if isinstance(no, ast.expr | ast.stmt))
     return sorted((no.lineno, forma) for no in nos if (forma := _default_de_contagem(no)))
 
 
-def _chamadas(codigo: str, nome: str) -> list[ast.Call]:
+def _chamadas(codigo: str | ast.AST, nome: str) -> list[ast.Call]:
     """As chamadas a ``nome`` (``nome(...)`` ou ``modulo.nome(...)``) no código."""
-    return [
-        no
-        for no in ast.walk(ast.parse(codigo))
-        if isinstance(no, ast.Call) and (getattr(no.func, "id", None) or getattr(no.func, "attr", None)) == nome
-    ]
+    return [no for no in ast.walk(_arvore(codigo)) if isinstance(no, ast.Call) and nome_chamado(no) == nome]
 
 
-def _argumentos(chamada: ast.Call, argumento: str) -> list[ast.expr]:
-    """Os valores passados em ``argumento=`` na chamada."""
-    return [k.value for k in chamada.keywords if k.arg == argumento]
-
-
-def _none(valor: ast.expr) -> bool:
+def _none(valor: ast.expr | None) -> bool:
     return isinstance(valor, ast.Constant) and valor.value is None
 
 
-def baixar_sem_itens_da_pagina(codigo: str) -> list[int]:
+def baixar_sem_itens_da_pagina(codigo: str | ast.AST) -> list[int]:
     """Linhas das chamadas a ``baixar_paginas_pedidas`` sem ``itens_da_pagina=`` (ou com o ``None`` literal)."""
     return sorted(
         chamada.lineno
         for chamada in _chamadas(codigo, "baixar_paginas_pedidas")
-        if all(_none(valor) for valor in _argumentos(chamada, "itens_da_pagina"))  # ausente também
+        if (valor := argumento_nomeado(chamada, "itens_da_pagina")) is None or _none(valor)
     )
 
 
-def contagem_sem_resultados(codigo: str) -> list[int]:
+def contagem_sem_resultados(codigo: str | ast.AST) -> list[int]:
     """Linhas das chamadas a ``Contagem`` com ``n_resultados=None`` literal."""
     return sorted(
         chamada.lineno
         for chamada in _chamadas(codigo, "Contagem")
-        if any(_none(valor) for valor in _argumentos(chamada, "n_resultados"))
+        if _none(argumento_nomeado(chamada, "n_resultados"))
     )
 
 
 def _leitura_a_mao(chamada: ast.Call) -> int:
     """Quantas leituras à mão a chamada faz: 1 para ``contagem_json``/``itens_json``; os leitores em ``lambda``."""
-    nome = getattr(chamada.func, "id", None) or getattr(chamada.func, "attr", None) or ""
+    nome = nome_chamado(chamada) or ""
     if nome in ("contagem_json", "itens_json"):
         return 1
-    return sum(
-        isinstance(valor, ast.Lambda) for leitor in _LEITORES.get(nome, ()) for valor in _argumentos(chamada, leitor)
-    )
+    return sum(isinstance(argumento_nomeado(chamada, leitor), ast.Lambda) for leitor in _LEITORES.get(nome, ()))
 
 
-def leitura_json_a_mao(codigo: str) -> list[int]:
+def leitura_json_a_mao(codigo: str | ast.AST) -> list[int]:
     """Linhas de ``contagem_json``/``itens_json`` e dos leitores em ``lambda`` de :data:`_LEITORES`, uma por leitura."""
-    chamadas = (no for no in ast.walk(ast.parse(codigo)) if isinstance(no, ast.Call))
+    chamadas = (no for no in ast.walk(_arvore(codigo)) if isinstance(no, ast.Call))
     return sorted(chamada.lineno for chamada in chamadas for _ in range(_leitura_a_mao(chamada)))
 
 
 def _achados(regra) -> dict[str, list]:
-    achados = {}
-    for pasta in PASTAS:
-        for arquivo in sorted((RAIZ_PACOTE / pasta).rglob("*.py")):
-            if encontrados := regra(arquivo.read_text(encoding="utf-8")):
-                achados[arquivo.relative_to(RAIZ_PACOTE).as_posix()] = encontrados
-    return achados
+    return {
+        caminho: encontrados
+        for caminho, arvore in arvores_do_pacote().items()
+        if caminho.split("/", 1)[0] in PASTAS and (encontrados := regra(arvore))
+    }
 
 
 def _divergencias(achados: dict[str, list], excecoes: dict[str, tuple[int, str]]) -> dict[str, str]:
