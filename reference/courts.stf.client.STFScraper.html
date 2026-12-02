@@ -294,9 +294,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>RuntimeError</code></td>
-<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.</td>
+<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos.</td>
 </tr>
 <tr class="even">
+<td></td>
+<td><code>WafChallengeError</code></td>
+<td>Quando o WAF desafia de novo logo depois da renovação do cookie <code>aws-waf-token</code>, ou quando o cookie não pôde ser obtido (navegador ausente, cookie não emitido no prazo). Subclasse de <code>BotChallengeBlockedError</code>, não de <code>RuntimeError</code>.</td>
+</tr>
+<tr class="odd">
 <td></td>
 <td><code>ImportError</code></td>
 <td>Quando o WAF desafia e o Playwright não está instalado.</td>
@@ -411,9 +416,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>RuntimeError</code></td>
-<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.</td>
+<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos.</td>
 </tr>
 <tr class="odd">
+<td></td>
+<td><code>WafChallengeError</code></td>
+<td>Quando o WAF desafia de novo logo depois da renovação do cookie <code>aws-waf-token</code>, ou quando o cookie não pôde ser obtido (navegador ausente, cookie não emitido no prazo). Subclasse de <code>BotChallengeBlockedError</code>, não de <code>RuntimeError</code>.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>ImportError</code></td>
 <td>Quando o WAF desafia e o Playwright não está instalado.</td>

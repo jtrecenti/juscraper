@@ -182,7 +182,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>courts.tjmg.client.TJMGScraper</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper(sleep_time<span class="op">=</span><span class="fl">1.0</span>, <span class="op">*</span>, politica<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador do Tribunal de Justiça de Minas Gerais.</p>
-<p>A busca de jurisprudência do TJMG pede um captcha de imagem com 5 dígitos, que o raspador resolve com o <code>txtcaptcha &lt;https://github.com/jtrecenti/txtcaptcha&gt;</code>_. O portal marca o captcha como validado uma vez por sessão, então a paginação reaproveita a mesma sessão HTTP depois da primeira resolução.</p>
+<p>A busca de jurisprudência do TJMG pede um captcha de imagem com 5 dígitos, que o raspador resolve com o <code>txtcaptcha &lt;https://github.com/jtrecenti/txtcaptcha&gt;</code>_. O portal marca o captcha como validado uma vez por sessão, então a paginação reaproveita a mesma sessão HTTP depois da primeira resolução. A consulta de 2a instância (<code>cposg</code>) pede o mesmo captcha em parte do dia. Quando a validação expira (HTTP 401), o raspador resolve o captcha de novo e repete o pedido.</p>
 <p>Os dois portais derrubam conexões e travam respostas de forma intermitente (#440). Os perfis HTTP <code>"cjsg"</code> e <code>"cposg"</code> repetem a requisição em timeout, conexão derrubada (<code>ConnectionResetError</code>, <code>ChunkedEncodingError</code>) e status 403, 429, 500, 502, 503 e 504, e são ajustáveis com <code>politica=</code> no construtor.</p>
 <section id="attributes" class="level2">
 <h2 class="anchored" data-anchor-id="attributes">Attributes</h2>
@@ -516,7 +516,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjmg.client.TJMGScraper.cposg">cposg</h3>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>courts.tjmg.client.TJMGScraper.cposg(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Consulta processos de 2o grau do TJMG, com partes e advogados.</p>
-<p>Usa a consulta processual pública de 2a instância (<code>www4.tjmg.jus.br/juridico/sf</code>), que não tem captcha. Um CNJ pode ter vários recursos (apelação, embargos, agravo…); cada recurso vira uma linha.</p>
+<p>Usa a consulta processual pública de 2a instância (<code>www4.tjmg.jus.br/juridico/sf</code>). Em parte do dia, o portal pede o captcha numérico do TJMG e responde HTTP 401 até a sessão validá-lo; o raspador o resolve com o <code>txtcaptcha</code> (extra <code>[tjmg]</code>), como no <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code>cjsg</code></a>, e repete a página. Um CNJ pode ter vários recursos (apelação, embargos, agravo…); cada recurso vira uma linha.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -565,6 +565,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>ValueError</code></td>
 <td>Quando um número não tem 17 nem 20 dígitos.</td>
 </tr>
+<tr class="odd">
+<td></td>
+<td><code>RuntimeError</code></td>
+<td>Quando o portal pede o captcha e o pacote opcional <code>txtcaptcha</code> não está instalado.</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -589,7 +594,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: Quando alguma consulta falha: timeout, erro de conexão ou status retryable (403, 429, 5xx) que persistem após as retentativas, ou outro erro HTTP, que não é repetido. A mensagem lista os números afetados. Falha na página de resultado gera a linha só com <code>id_cnj</code>, igual a um número não encontrado; falha na de partes deixa <code>partes=None</code>.</p>
+<p><code>UserWarning</code>: Quando alguma consulta falha: timeout, erro de conexão ou status retryable (403, 429, 5xx) que persistem após as retentativas, captcha recusado em todas as tentativas, ou outro erro HTTP, que não é repetido. A mensagem lista os números afetados. Falha na página de resultado gera a linha só com <code>id_cnj</code>, igual a um número não encontrado; falha na de partes deixa <code>partes=None</code>. Com o captcha falhando em 3 páginas seguidas (recusado em todas as tentativas, ou HTTP 401 mesmo depois de aceito), o lote para: as páginas seguintes saem sem dados e sem requisição, e o aviso diz que o lote parou e lista também os números que ficaram sem consulta.</p>
 </section>
 <section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
 <h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
