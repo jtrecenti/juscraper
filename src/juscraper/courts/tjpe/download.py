@@ -36,7 +36,14 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.params import data_usuario_iso, ler_data_usuario, to_br_date
 
-from .parse import arvore_da_pagina, cjsg_parse, documentos_da_pagina, is_results_page, recusa_da_busca
+from .parse import (
+    CELULA_DO_DOCUMENTO,
+    arvore_da_pagina,
+    cjsg_parse,
+    documentos_da_pagina,
+    is_results_page,
+    recusa_da_busca,
+)
 from .schemas import InputCJSGTJPE, TipoDecisao
 
 logger = logging.getLogger(__name__)
@@ -665,11 +672,12 @@ class _PaginaDaDivisao:
         if self.documentos is None or len(self.documentos) == len(self._indices):
             return self.html
         ficaram = {self._indices[id(documento)] for documento in self.documentos}
+        retiradas = set(self._indices.values()) - ficaram
         soup = arvore_da_pagina(self.html)
-        for indice in set(self._indices.values()) - ficaram:
-            for celula in soup.find_all("td", id=re.compile(rf":resultadoDataTable:{indice}:")):
-                if celula.parent is not None:
-                    celula.parent.decompose()
+        for celula in soup.find_all("td", id=CELULA_DO_DOCUMENTO):
+            achado = CELULA_DO_DOCUMENTO.search(str(celula["id"]))
+            if achado and achado.group(1) in retiradas and celula.parent is not None:
+                celula.parent.decompose()
         return str(soup)
 
 

@@ -73,14 +73,14 @@ def recusa_da_busca(html: str, soup: Tag | None = None) -> str | None:
 # Cada célula de um documento da lista leva no id o índice dele na tabela
 # (``j_id81:resultadoDataTable:6:j_id130``): a dos campos, a do título e a dos
 # botões, com o link "Íntegra do Acórdão" (``...:6:inteiroTeor``).
-_CELULA_DO_DOCUMENTO = re.compile(r":resultadoDataTable:(\d+):")
+CELULA_DO_DOCUMENTO = re.compile(r":resultadoDataTable:(\d+):")
 _URL_DO_PORTAL = "https://www.tjpe.jus.br"
 
 
 def _indice_na_tabela(elemento: Tag) -> str | None:
     """O índice do documento na tabela da lista, pela célula que contém ``elemento``; ``None`` fora dela."""
-    celula = elemento.find_parent("td", id=_CELULA_DO_DOCUMENTO)
-    achado = _CELULA_DO_DOCUMENTO.search(str(celula["id"])) if celula else None
+    celula = elemento.find_parent("td", id=CELULA_DO_DOCUMENTO)
+    achado = CELULA_DO_DOCUMENTO.search(str(celula["id"])) if celula else None
     return achado.group(1) if achado else None
 
 
@@ -111,13 +111,13 @@ def _tabelas_dos_documentos(soup: Tag) -> list[Tag]:
 _SEM_VALOR = "-"
 
 
-def _valor_da_linha(row: Tag) -> str:
-    """Texto da célula de valor, com os espaços colapsados; ``""`` sem célula, em branco ou com o "-" do portal."""
+def _valor_da_linha(row: Tag) -> str | None:
+    """Texto da célula de valor, com os espaços colapsados; ``None`` sem célula, em branco ou com o "-" do portal."""
     value_td = row.find("td")
     if not value_td:
-        return ""
+        return None
     valor = " ".join(value_td.get_text(separator=" ", strip=True).split())
-    return "" if valor == _SEM_VALOR else valor
+    return valor if valor and valor != _SEM_VALOR else None
 
 
 def _parse_result_table(table: Tag) -> dict:
@@ -135,7 +135,7 @@ def _parse_result_table(table: Tag) -> dict:
         label_el = rows[i].find("label")
         field_name = FIELD_MAP.get(label_el.get_text(strip=True)) if label_el else None
         if field_name and i + 1 < len(rows):
-            valor = _valor_da_linha(rows[i + 1]) or None
+            valor = _valor_da_linha(rows[i + 1])
             if valor is not None or field_name not in result:  # o rótulo repetido em branco não apaga o valor
                 result[field_name] = valor
             i += 2
@@ -174,7 +174,7 @@ def documentos_da_pagina(html: str, soup: Tag | None = None) -> list[tuple[str, 
     """As decisões de uma página de resultados (HTML ou XML da paginação), com o índice de cada uma na tabela.
 
     A página é lida uma vez. Os campos e o link do inteiro teor de cada decisão
-    saem das células com o índice dela no id (:data:`_CELULA_DO_DOCUMENTO`),
+    saem das células com o índice dela no id (:data:`CELULA_DO_DOCUMENTO`),
     sem parear por posição: o documento sem o link não passa o seguinte para ele.
 
     Args:
@@ -210,11 +210,6 @@ def documentos_da_pagina(html: str, soup: Tag | None = None) -> list[tuple[str, 
     return documentos
 
 
-def linhas_da_pagina(html: str) -> list[dict]:
-    """As decisões de uma página de resultados (:func:`documentos_da_pagina`), sem o índice."""
-    return [documento for _, documento in documentos_da_pagina(html)]
-
-
 def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
     """Parse a list of raw HTML pages from cjsg_download into a DataFrame.
 
@@ -245,7 +240,7 @@ def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> 
             tabela de resultados, como o formulário de busca
             (:func:`documentos_da_pagina`).
     """
-    all_results = [linha for html in raw_pages for linha in linhas_da_pagina(html)]
+    all_results = [documento for html in raw_pages for _, documento in documentos_da_pagina(html)]
     if not all_results:
         return pd.DataFrame(columns=_COLUNAS_BUSCA_VAZIA[tipo_decisao])
     df = pd.DataFrame(all_results)

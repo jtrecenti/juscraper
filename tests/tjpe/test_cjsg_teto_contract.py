@@ -130,12 +130,13 @@ def test_divisao_le_cada_pagina_da_lista_uma_vez(mocker, monkeypatch):
     _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
     _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
     _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
-    leituras_da_lista = []
+    # Toda leitura da página, inclusive a de um helper fora do TJPE (a contagem de ``utils.pagination``).
+    leituras_da_lista = 0
     iniciar = bs4.BeautifulSoup.__init__
 
     def contar(self, markup="", *args, **kwargs):
-        if "resultadoDataTable" in str(markup):
-            leituras_da_lista.append(len(str(markup)))
+        nonlocal leituras_da_lista
+        leituras_da_lista += "resultadoDataTable" in str(markup)
         iniciar(self, markup, *args, **kwargs)
 
     monkeypatch.setattr(bs4.BeautifulSoup, "__init__", contar)
@@ -144,7 +145,7 @@ def test_divisao_le_cada_pagina_da_lista_uma_vez(mocker, monkeypatch):
         brutos = _cjsg_download()
 
     assert len(brutos) == 1
-    assert len(leituras_da_lista) == 1
+    assert leituras_da_lista == 1
 
 
 @responses.activate(registry=OrderedRegistry)
