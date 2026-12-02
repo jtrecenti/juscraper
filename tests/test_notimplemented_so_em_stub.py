@@ -17,7 +17,7 @@ import ast
 
 import pytest
 
-from tests._ast_do_pacote import arquivos_do_pacote, e_stub, levanta_not_implemented, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote, e_stub, levanta_not_implemented, nos_com_escopo
 
 # (caminho relativo a src/juscraper, nome qualificado da função) -> motivo.
 EXCECOES = {
@@ -34,17 +34,21 @@ def raises_fora_de_stub(codigo: str) -> list[tuple[int, str]]:
     classes e funções que a envolvem; raise fora de função sai como
     ``<módulo>``.
     """
+    return _raises_fora_de_stub(ast.parse(codigo))
+
+
+def _raises_fora_de_stub(arvore: ast.Module) -> list[tuple[int, str]]:
     return [
         (no.lineno, escopo)
-        for escopo, no, funcao in nos_com_escopo(ast.parse(codigo))
+        for escopo, no, funcao in nos_com_escopo(arvore)
         if levanta_not_implemented(no) and not (funcao is not None and e_stub(funcao))
     ]
 
 
 def _achados_do_pacote() -> dict[tuple[str, str], int]:
     achados: dict[tuple[str, str], int] = {}
-    for arquivo, caminho in arquivos_do_pacote():
-        for linha, funcao in raises_fora_de_stub(arquivo.read_text(encoding="utf-8")):
+    for caminho, arvore in arvores_do_pacote().items():
+        for linha, funcao in _raises_fora_de_stub(arvore):
             achados.setdefault((caminho, funcao), linha)
     return achados
 

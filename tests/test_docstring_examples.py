@@ -11,14 +11,13 @@ mesmo acontece com ``>>>`` em texto livre ou no cabeçalho NumPy
 """
 
 import ast
-from pathlib import Path
 
 import griffe
 import pytest
 
 from tests._api_publicada import pacote as carregar_pacote
+from tests._ast_do_pacote import arvores_do_pacote
 
-RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 CABECALHO = "Examples: Exemplo"
 _NOS_COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -64,8 +63,7 @@ def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
 
 def _violacoes_do_pacote() -> list[str]:
     violacoes = []
-    for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
-        arvore = ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
+    for relativo, arvore in arvores_do_pacote().items():
         for no in ast.walk(arvore):
             if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
                 continue
@@ -77,7 +75,7 @@ def _violacoes_do_pacote() -> list[str]:
             ):
                 continue
             for deslocamento, motivo in problemas_da_docstring(primeiro.value.value):
-                caminho = arquivo.relative_to(RAIZ_PACOTE.parents[1])
+                caminho = f"src/juscraper/{relativo}"
                 violacoes.append(f"{caminho}:{primeiro.value.lineno + deslocamento}: {motivo}")
     return violacoes
 
