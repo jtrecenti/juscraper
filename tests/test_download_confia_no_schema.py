@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._ast_do_pacote import nome_chamado
+from tests._ast_do_pacote import argumento_nomeado, nome_chamado
 
 RAIZ_TESTES = Path(__file__).parent
 _ERROS_DE_ENTRADA = frozenset({"TypeError", "ValueError", "ValidationError"})
@@ -59,7 +59,8 @@ def _espera_erro_de_entrada(no: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
         if nome_chamado(filho) != "raises":
             continue
         assert isinstance(filho, ast.Call)
-        esperados = filho.args[:1] + [kw.value for kw in filho.keywords if kw.arg == "expected_exception"]
+        por_nome = argumento_nomeado(filho, "expected_exception")
+        esperados = filho.args[:1] + ([por_nome] if por_nome is not None else [])
         for esperado in esperados:
             tipos = esperado.elts if isinstance(esperado, ast.Tuple) else [esperado]
             if any(_nome_do_tipo(tipo) in aceitos for tipo in tipos):
