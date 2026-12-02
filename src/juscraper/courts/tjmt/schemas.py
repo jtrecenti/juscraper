@@ -6,7 +6,6 @@ com ``extra="forbid"`` herdado de :class:`SearchBase`.
 """
 from __future__ import annotations
 
-import unicodedata
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
@@ -21,6 +20,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
+from ...utils.texto import sem_acento
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJMTScraper``.
 TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
@@ -39,13 +39,11 @@ CODIGOS_TIPO_PROCESSO = {"Criminal": "1", "Civel": "2", "Cível": "2"}
 def normalizar_nome(valor: str) -> str:
     """O nome de relator, órgão julgador ou classe como a API o casa.
 
-    Junta os espaços, tira os acentos e passa a maiúsculas. NFD, e não NFKD:
-    os nomes da API mantêm "ª" e "º" ("2ª CAMARA").
+    Junta os espaços, tira os acentos e passa a maiúsculas. Com
+    :func:`~juscraper.utils.texto.sem_acento`, e não ``para_ascii``: os nomes
+    da API mantêm "ª" e "º" ("2ª CAMARA").
     """
-    junto = " ".join(valor.strip().split())
-    return "".join(
-        char for char in unicodedata.normalize("NFD", junto) if not unicodedata.combining(char)
-    ).upper()
+    return sem_acento(" ".join(valor.strip().split())).upper()
 
 
 def _recusar_identificador(valor: str, nome: str) -> None:

@@ -1,7 +1,6 @@
 """Downloads raw results from the TJRR jurisprudence search (JSF/PrimeFaces)."""
 import re
 import time
-import unicodedata
 
 from bs4 import BeautifulSoup, Tag
 
@@ -16,6 +15,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
+from juscraper.utils.texto import sem_acento
 
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
@@ -168,15 +168,12 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
 def _norm_relator_key(s: str) -> str:
     """Normaliza nome regimental para lookup: tira diacriticos e baixa caixa.
 
-    NFD separa cada caractere acentuado em base + combining mark
-    (``"Á"`` -> ``"A" + U+0301``); o filtro descarta os marks. Depois
+    :func:`~juscraper.utils.texto.sem_acento` tira os acentos. Depois
     ``casefold()`` baixa a caixa de forma agressiva (mais correta que
     ``lower()`` em casos como ``"ß"``). Continua sendo igualdade exata —
     nao habilita substring ou fuzzy.
     """
-    nfd = unicodedata.normalize("NFD", s)
-    no_diacritics = "".join(c for c in nfd if not unicodedata.combining(c))
-    return no_diacritics.casefold()
+    return sem_acento(s).casefold()
 
 
 def _resolve_relator_values(
