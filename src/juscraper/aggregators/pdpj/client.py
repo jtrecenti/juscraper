@@ -25,6 +25,7 @@ from ...core.failures import (
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
+    e_status,
     e_token_invalido,
     motivo_falha,
 )
@@ -44,7 +45,6 @@ from .download import (
     ProcessoAusenteError,
     buscar_conteudo,
     confirmador_de_ausencia,
-    e_status,
     fetch_contar,
     fetch_documento_binario,
     fetch_documento_texto,

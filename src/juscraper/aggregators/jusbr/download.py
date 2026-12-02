@@ -19,6 +19,7 @@ from typing import Any
 import requests
 
 from ...core.exceptions import InvalidJSONResponseError
+from ...core.failures import e_status
 from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
@@ -67,7 +68,7 @@ def fetch_process_list(
     try:
         response = request_fn("GET", url, perfil="listagem")
     except requests.HTTPError as exc:
-        if exc.response is not None and exc.response.status_code == _STATUS_CNJ_INEXISTENTE:
+        if e_status(exc, _STATUS_CNJ_INEXISTENTE):
             logger.info("CNJ %s inexistente na listagem (HTTP 404).", cnj_cleaned)
             return {"content": []}
         raise

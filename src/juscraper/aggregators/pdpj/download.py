@@ -25,7 +25,7 @@ import pandas as pd
 import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_token_invalido, motivo_falha
+from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_status, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
 from ...core.parse_utils import corpo_json, exigir_json
 
@@ -51,11 +51,6 @@ _MENSAGEM_SEM_REGISTRO = "encontrados registros"
 """Trecho da ``message`` do 404 da ``pesquisa``, "Não foram encontrados registros"."""
 
 
-def e_status(exc: BaseException, status: int) -> bool:
-    """Diz se ``exc`` é o ``HTTPError`` de ``status``."""
-    return isinstance(exc, requests.HTTPError) and exc.response is not None and exc.response.status_code == status
-
-
 def _e_sem_registro(exc: requests.HTTPError) -> bool:
     """Diz se o erro é o 404 da ``pesquisa`` com o corpo medido, ``{code, message}``.
 
@@ -63,6 +58,7 @@ def _e_sem_registro(exc: requests.HTTPError) -> bool:
     gateway, página HTML) viraria busca vazia na ``pesquisa`` e processo
     ausente na confirmação do 500.
     """
+    # ``exc.response is None`` já sai ``False`` em ``e_status``; o teste repetido só estreita o tipo para o mypy.
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
     corpo = corpo_json(exc.response)

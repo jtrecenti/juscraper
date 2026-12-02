@@ -271,13 +271,25 @@ def motivo_falha_ou_inesperada(exc: BaseException) -> str:
     return MOTIVO_RESPOSTA_INESPERADA
 
 
+def status_http(exc: BaseException) -> int | None:
+    """O status da resposta de ``exc`` quando ele é ``HTTPError``; ``None`` para outra exceção e sem resposta."""
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        return exc.response.status_code
+    return None
+
+
+def e_status(exc: BaseException, *status: int) -> bool:
+    """Diz se ``exc`` é o ``HTTPError`` de um dos ``status`` (ver :func:`status_http`).
+
+    Um conjunto de status entra desempacotado, como
+    ``e_status(exc, *RETRYABLE_STATUSES)``.
+    """
+    return status_http(exc) in status
+
+
 def e_token_invalido(exc: BaseException) -> bool:
     """Diz se ``exc`` é o ``HTTPError`` de :data:`STATUS_TOKEN_INVALIDO`."""
-    return (
-        isinstance(exc, requests.HTTPError)
-        and exc.response is not None
-        and exc.response.status_code == STATUS_TOKEN_INVALIDO
-    )
+    return e_status(exc, STATUS_TOKEN_INVALIDO)
 
 
 def resumir_falhas(falhas: list[str], descricao: str) -> str:
