@@ -46,7 +46,7 @@ from ...utils.params import (
     to_br_date,
     validate_intervalo_datas,
 )
-from .download import _CHROME_HEADERS, _ESAJ_HEADERS, download_cjsg_pages, fetch_cjsg_first_page
+from .download import _CHROME_HEADERS, _ESAJ_HEADERS, citar_pasta, download_cjsg_pages, fetch_cjsg_first_page
 from .forms import build_cjsg_form_body
 from .parse import CJSG_RESULTADOS_POR_PAGINA, cjsg_n_pags, cjsg_n_results, cjsg_parse_manager, parse_arvore
 from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
@@ -284,9 +284,7 @@ def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.D
         return parse(path)
     except Exception as erro:
         manter = True
-        pasta = str(Path(path).resolve())
-        if pasta not in str(erro):
-            erro.add_note(f"Os arquivos baixados ficaram em {pasta}.")
+        citar_pasta(erro, path)
         raise
     finally:
         if not manter:
@@ -518,8 +516,9 @@ class EsajSearchScraper(HTTPScraper):
         """Pesquisa jurisprudência de segundo grau do tribunal (CJSG).
 
         Delega para :meth:`cjsg_download` + :meth:`cjsg_parse` e remove o
-        diretório temporário antes de retornar. Se a leitura falha, o
-        diretório fica, e o erro diz o caminho dele.
+        diretório temporário antes de retornar. Se a leitura falha, ou o
+        download depois de gravar alguma página, o diretório fica, e o erro
+        diz o caminho dele.
 
         O filtro ``data_julgamento_*`` é aplicado pelo portal. No TJSP, parte
         dos acórdãos de 2019 e 2021 casa com ele no dia seguinte ao da
@@ -739,7 +738,8 @@ class EsajSearchScraper(HTTPScraper):
 
         Faz o GET inicial, extrai o número de páginas, paga o resto e salva todos os
         HTMLs em disco. Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
-        lista completa.
+        lista completa. Se o download falha depois de gravar alguma página, o
+        diretório fica, e o erro leva o caminho dele numa nota.
 
         Args:
             pesquisa: Termo livre buscado.

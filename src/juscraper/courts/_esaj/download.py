@@ -24,9 +24,11 @@ abaixo no nível de módulo.
 from __future__ import annotations
 
 import logging
+import shutil
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -65,17 +67,36 @@ _CHROME_HEADERS = {
 }
 
 
-def pasta_da_chamada(download_path: str, endpoint: str) -> Path:
+def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
+    """Põe no ``erro`` uma nota com o caminho absoluto de ``pasta``, se a mensagem ainda não o traz."""
+    caminho = str(Path(pasta).resolve())
+    if caminho not in str(erro):
+        erro.add_note(f"Os arquivos baixados ficaram em {caminho}.")
+
+
+@contextmanager
+def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
     """Pasta nova ``<download_path>/<endpoint>/<AAAAMMDDhhmmss>_<sufixo>`` para um download.
 
     Própria de cada chamada: a do mesmo segundo leria as páginas desta, e o
     ``cjsg``/``cjpg`` que mantém a pasta da leitura que falhou a apagaria com
-    a outra.
+    a outra. Se o download para depois de gravar alguma página, inclusive
+    por ``KeyboardInterrupt``, a pasta fica, e o erro leva o caminho dela
+    numa nota: as páginas custaram pedidos ao portal. Vazia, ela sai.
     """
     raiz = Path(download_path) / endpoint
     raiz.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
-    return Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
+    pasta = Path(tempfile.mkdtemp(prefix=f"{timestamp}_", dir=raiz))
+    try:
+        yield pasta
+    except BaseException as erro:
+        # ``is_dir``: se a pasta sumiu no meio, o erro do download segue sendo o levantado.
+        if pasta.is_dir() and any(pasta.iterdir()):
+            citar_pasta(erro, pasta)
+        else:
+            shutil.rmtree(pasta, ignore_errors=True)
+        raise
 
 
 def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisao: str) -> str:
@@ -165,8 +186,6 @@ def download_cjsg_pages(
     base_url = scraper.BASE_URL
     tipo_decisao = inp.tipo_decisao
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    path = pasta_da_chamada(download_path, "cjsg")
-
     link_cjsg = f"{base_url}cjsg/resultadoCompleta.do"
 
     logger.info("Submetendo formulário de busca...")
@@ -174,51 +193,55 @@ def download_cjsg_pages(
 
     n_pags = get_n_pags_callback(first_html)
 
-    if n_pags == 0:
-        with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
-            fp.write(first_html)
-        logger.info("Nenhum resultado encontrado para a busca.")
-        return str(path)
+    with pasta_da_chamada(download_path, "cjsg") as path:
+        if n_pags == 0:
+            with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
+                fp.write(first_html)
+            logger.info("Nenhum resultado encontrado para a busca.")
+            return str(path)
 
-    # A página 1 vem sempre no primeiro GET, porque dela sai o total, mas só
-    # é gravada se foi pedida: o parse lê todos os arquivos do diretório, e
-    # ``paginas=[2]`` traria as linhas dela junto. As pedidas além do total
-    # vão para o log.
-    validas = paginas_no_intervalo(inp.paginas_normalizadas, n_pags, tribunal=scraper.tribunal_name)
-    if 1 in validas:
-        with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
-            fp.write(first_html)
-    paginas_list = [p for p in validas if p != 1]
-    logger.info("Total de páginas: %s. Baixando: %s", n_pags, len(validas))
-    if not paginas_list:
-        return str(path)
+        # A página 1 vem sempre no primeiro GET, porque dela sai o total, mas só
+        # é gravada se foi pedida: o parse lê todos os arquivos do diretório, e
+        # ``paginas=[2]`` traria as linhas dela junto. As pedidas além do total
+        # vão para o log.
+        validas = paginas_no_intervalo(inp.paginas_normalizadas, n_pags, tribunal=scraper.tribunal_name)
+        paginas_list = [p for p in validas if p != 1]
+        logger.info("Total de páginas: %s. Baixando: %s", n_pags, len(validas))
 
-    # Cada página gravada tem de ser de resultados, com linhas dentro do total
-    # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
-    conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
-    if 1 in validas:
-        primeira = BeautifulSoup(first_html, "html.parser")
-        conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
-    progresso = tqdm(
-        paginas_list, desc=f"Baixando CJSG {scraper.tribunal_name}", total=len(validas), initial=int(1 in validas),
-    )
-    for pag in progresso:
-        time.sleep(scraper.sleep_time)
-        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
-            "GET",
-            f"{base_url}cjsg/trocaDePagina.do",
-            params={"tipoDeDecisao": tipo_param, "pagina": pag},
-            perfil="cjsg",
-            headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
+        # Cada página gravada tem de ser de resultados, com linhas dentro do total
+        # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+        # Conferida antes de gravada: a pasta do download que falha fica, e o
+        # parse dela não pode ler a página recusada.
+        conferencia = ConferenciaDePaginas(scraper.tribunal_name, n_pags=n_pags, itens="acórdãos")
+        if 1 in validas:
+            if paginas_list:  # Sozinha, a página 1 não tem com quem ser comparada.
+                primeira = BeautifulSoup(first_html, "html.parser")
+                conferencia.conferir(1, cjsg_n_itens(primeira), chaves=cjsg_chaves(primeira))
+            with (path / "cjsg_00001.html").open("w", encoding="latin1") as fp:
+                fp.write(first_html)
+        if not paginas_list:
+            return str(path)
+
+        progresso = tqdm(
+            paginas_list, desc=f"Baixando CJSG {scraper.tribunal_name}", total=len(validas), initial=int(1 in validas),
         )
-        resp.encoding = "latin1"
-        soup = BeautifulSoup(resp.text, "html.parser")
-        _raise_page_error(soup)
-        conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
-        with (path / f"cjsg_{pag:05d}.html").open("w", encoding="latin1") as fp:
-            fp.write(resp.text)
+        for pag in progresso:
+            time.sleep(scraper.sleep_time)
+            resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+                "GET",
+                f"{base_url}cjsg/trocaDePagina.do",
+                params={"tipoDeDecisao": tipo_param, "pagina": pag},
+                perfil="cjsg",
+                headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
+            )
+            resp.encoding = "latin1"
+            soup = BeautifulSoup(resp.text, "html.parser")
+            _raise_page_error(soup)
+            conferencia.conferir(pag, cjsg_n_itens(soup), chaves=cjsg_chaves(soup), url=resp.url)
+            with (path / f"cjsg_{pag:05d}.html").open("w", encoding="latin1") as fp:
+                fp.write(resp.text)
 
-    return str(path)
+        return str(path)
 
 
 __all__ = ["download_cjsg_pages", "fetch_cjsg_first_page"]

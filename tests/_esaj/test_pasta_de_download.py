@@ -1,4 +1,4 @@
-"""A pasta de download do ``cjsg`` e do ``cjpg`` do eSAJ fica quando a leitura falha.
+"""A pasta de download do ``cjsg`` e do ``cjpg`` do eSAJ fica quando a leitura ou o download falha.
 
 ``EsajSearchScraper._run_search`` baixa, lê e apaga a pasta. A mensagem do
 erro de leitura (``_esaj/parse.py::ler_diretorio``) cita os arquivos perdidos;
@@ -16,10 +16,11 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts._esaj import cjpg_parse as esaj_cjpg_parse
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.cjpg_download import cjpg_download
+from juscraper.courts._esaj.download import pasta_da_chamada
 from juscraper.courts.tjms.client import TJMSScraper
 from tests._helpers import falhar_leitura_em, load_sample_bytes
 from tests.tjms.test_cjpg_contract import _add_pesquisar, _add_trocar_de_pagina
@@ -154,6 +155,89 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
     assert not pastas[0].exists()
     assert not pastas[2].exists()
     assert isinstance(excecao.value.resultado, pd.DataFrame)
+
+
+def test_auto_chunk_cita_a_pasta_da_janela_cujo_download_falhou(tmp_path, mocker):
+    """A nota do download que falha entra no resumo do auto-chunk, que mostra só o ``repr`` de cada janela."""
+    html = load_sample_bytes("tjms", "cjsg/results_normal_page_01.html")
+    pastas: list[Path] = []
+
+    def baixar(**_kwargs):
+        with pasta_da_chamada(str(tmp_path), "cjsg") as pasta:
+            pastas.append(pasta)
+            (pasta / "cjsg_00001.html").write_bytes(html)
+            if len(pastas) == 2:
+                raise ValueError("captcha na página 2")
+            return str(pasta)
+
+    mocker.patch.object(TJMSScraper, "cjsg_download", side_effect=baixar)
+
+    with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
+        jus.scraper("tjms", download_path=str(tmp_path)).cjsg(
+            "dano moral", data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024"
+        )
+
+    assert f"captcha na página 2') Os arquivos baixados ficaram em {pastas[1].resolve()}." in str(excecao.value)
+    assert (pastas[1] / "cjsg_00001.html").exists()
+    assert not pastas[0].exists()
+    assert not pastas[2].exists()
+
+
+@responses.activate
+def test_download_do_cjsg_que_falha_mantem_a_pasta_com_as_paginas_gravadas(tmp_path, mocker):
+    """A página 2 repete a 1 e o download para: a página 1 fica, e o erro diz onde."""
+    mocker.patch("time.sleep")
+    _add_post("dano moral")
+    _add_get(1, "cjsg/results_normal_page_01.html")
+    _add_get(2, "cjsg/results_normal_page_01.html")
+
+    with pytest.raises(PaginaInesperadaError) as excecao:
+        jus.scraper("tjms", download_path=str(tmp_path)).cjsg("dano moral", paginas=range(1, 3))
+
+    pasta = _pasta_unica(tmp_path / "cjsg")
+    assert excecao.value.__notes__ == [f"Os arquivos baixados ficaram em {pasta.resolve()}."]
+    assert [p.name for p in pasta.iterdir()] == ["cjsg_00001.html"]
+
+
+def _cjpg_com_falha_no_download(tmp_path, mocker, paginas):
+    mocker.patch("time.sleep")
+    _registrar_cjpg()
+    mocker.patch("juscraper.courts._esaj.cjpg_download._baixar_pagina", side_effect=OSError("disco cheio"))
+    with pytest.raises(OSError, match="disco cheio") as excecao:
+        jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=paginas)
+    return excecao.value
+
+
+@responses.activate
+def test_download_do_cjpg_que_falha_mantem_a_pasta_com_a_pagina_gravada(tmp_path, mocker):
+    erro = _cjpg_com_falha_no_download(tmp_path, mocker, range(1, 3))
+
+    pasta = _pasta_unica(tmp_path / "cjpg")
+    assert erro.__notes__ == [f"Os arquivos baixados ficaram em {pasta.resolve()}."]
+    assert [p.name for p in pasta.iterdir()] == ["cjpg_00001.html"]
+
+
+@responses.activate
+def test_download_do_cjpg_que_falha_sem_pagina_gravada_apaga_a_pasta(tmp_path, mocker):
+    """Sem nenhuma página gravada, a pasta vazia sai e o erro não cita nada."""
+    erro = _cjpg_com_falha_no_download(tmp_path, mocker, [2])
+
+    assert list((tmp_path / "cjpg").iterdir()) == []
+    assert not getattr(erro, "__notes__", None)
+
+
+def _interromper_depois_da_pagina_1(download_path: Path) -> None:
+    with pasta_da_chamada(str(download_path), "cjsg") as pasta:
+        (pasta / "cjsg_00001.html").write_text("x")
+        raise KeyboardInterrupt
+
+
+def test_interrupcao_no_download_mantem_a_pasta_com_as_paginas_gravadas(tmp_path):
+    """Ctrl+C na página 1500 do ``cjsg_download`` não apaga as 1499 já baixadas."""
+    with pytest.raises(KeyboardInterrupt) as excecao:
+        _interromper_depois_da_pagina_1(tmp_path)
+    pasta = _pasta_unica(tmp_path / "cjsg")
+    assert excecao.value.__notes__ == [f"Os arquivos baixados ficaram em {pasta.resolve()}."]
 
 
 def test_cjpg_download_usa_pasta_propria_por_chamada(tmp_path, mocker):

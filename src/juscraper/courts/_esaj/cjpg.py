@@ -120,8 +120,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretório temporário antes de retornar; se a leitura falha, o
-        diretório fica, e o erro diz o caminho dele. Diferente do CJSG, aqui
+        o diretório temporário antes de retornar; se a leitura falha, ou o
+        download depois de gravar alguma página, o diretório fica, e o erro
+        diz o caminho dele. Diferente do CJSG, aqui
         ``pesquisa`` aceita string vazia — o usuário pode buscar só por
         filtros (ex.: todas as decisões de uma vara especifica num
         intervalo de datas).
@@ -308,7 +309,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
         CJPG admite busca aberta com ``pesquisa=""``). Roda o hook
         ``_validate_pesquisa`` sobre o valor validado, para que o
         ``QueryTooLongError`` do TJSP propague. Aceita os mesmos parâmetros de
-        :meth:`cjpg`; veja lá a lista completa.
+        :meth:`cjpg`; veja lá a lista completa. Se o download falha depois de
+        gravar alguma página, o diretório fica, e o erro leva o caminho dele
+        numa nota.
 
         Args:
             pesquisa: Termo livre. Default ``""``. No TJSP, limite

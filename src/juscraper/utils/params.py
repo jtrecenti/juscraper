@@ -536,7 +536,11 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
     if dedup_key in df.columns:
         df = df.drop_duplicates(subset=[dedup_key], keep="first").reset_index(drop=True)
     if falhas:
-        resumo = resumir_falhas([f"{i} a {f}: {exc!r}" for i, f, exc in falhas], f"de {len(windows)} janela(s)")
+        # As notas entram no resumo, porque ``repr`` não as mostra (como a da pasta que ficou).
+        resumo = resumir_falhas(
+            [f"{i} a {f}: {exc!r} {' '.join(getattr(exc, '__notes__', []))}".rstrip() for i, f, exc in falhas],
+            f"de {len(windows)} janela(s)",
+        )
         raise ColetaParcialError(
             f"auto_chunk: {resumo} As {len(windows) - len(falhas)} janela(s) que passaram, e o que as "
             "janelas com falha parcial leram, estão no atributo .resultado do erro; .falhas lista todas "
