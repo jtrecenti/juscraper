@@ -330,6 +330,11 @@ def _datas_da_janela(inicio: str | None, fim: str | None) -> dict[str, str]:
     return {"dataJulgamentoInicial": to_br_date(inicio) or "", "dataJulgamentoFinal": to_br_date(fim) or ""}
 
 
+def _chave_da_lista(extra: dict[str, str]) -> tuple[tuple[str, str], ...]:
+    """A lista de uma página pelos parâmetros que ela acrescenta à busca (datas da janela e categoria)."""
+    return tuple(sorted(extra.items()))
+
+
 @dataclass
 class _Consulta:
     """Os pedidos de uma busca: a página 1 de cada lista guarda o total que as seguintes mandam.
@@ -347,14 +352,14 @@ class _Consulta:
     def pagina(self, html: str, extra: dict[str, str], numero: int) -> _Pagina:
         """A página lida; a 1 de uma lista guarda o total dela, e o erro do banco (``ORA-20000``) levanta."""
         if numero == 1 and (total := _total_da_pagina(html)) is not None:
-            self.totais[tuple(sorted(extra.items()))] = total
+            self.totais[_chave_da_lista(extra)] = total
         if total_da_busca_categorizada(html) is None:
             levantar_se_sem_lista(html)
         return _Pagina(html, extra)
 
     def pedir_pagina(self, extra: dict[str, str], numero: int) -> _Pagina:
         # As páginas seguintes mandam o total lido na página 1 da lista, pedida antes delas.
-        total = self.totais[tuple(sorted(extra.items()))] if numero > 1 else 1
+        total = self.totais[_chave_da_lista(extra)] if numero > 1 else 1
         return self.pagina(self.pedir(numero, total, extra), extra, numero)
 
     def pedir_da_lista(self, extra: dict[str, str], numero: int) -> _Pagina:

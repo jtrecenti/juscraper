@@ -286,7 +286,7 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     if paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total):
         return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira)
     listas = busca.listas_da_janela(primeira)  # antes da contagem: o gancho levanta na página que não é índice
-    laco = _LacoComum(busca, paginas, total_do_indice=_contar(busca, primeira, "da busca"))
+    laco = _LacoComum(busca, paginas, total_do_indice=_exigir_total(busca, total, "da busca"))
     return laco.baixar_lista(buscar, primeira) if listas is None else laco.baixar_listas(listas)
 
 
@@ -355,9 +355,9 @@ class _LacoComum(Generic[_Pagina]):
             return []
         nomes = [_nome_da_lista(lista, posicao, len(listas)) for posicao, lista in enumerate(listas)]
         baixadas: list[_Pagina] = []
+        varias = len(listas) > 1
         for posicao, lista in enumerate(listas):
             seguintes = nomes[posicao + 1:]
-            varias = len(listas) > 1
             baixadas.extend(self._baixar_do_indice(lista, nomes[posicao], seguintes, baixadas, varias=varias))
         return baixadas
 
@@ -619,7 +619,11 @@ class _Coleta(Generic[_Pagina]):
 
 def _contar(busca: BuscaComTeto[_Pagina], primeira: _Pagina, onde: str) -> int:
     """O total que ``busca.contar_resultados`` lê na primeira página; levanta sem ele."""
-    total = busca.contar_resultados(primeira)
+    return _exigir_total(busca, busca.contar_resultados(primeira), onde)
+
+
+def _exigir_total(busca: BuscaComTeto, total: int | None, onde: str) -> int:
+    """``total``, lido na primeira página ``onde``; levanta quando ela não o traz."""
     if total is None:
         raise PaginaInesperadaError(
             f"{busca.tribunal}: a primeira página {onde} não traz a contagem de resultados; a busca não "
