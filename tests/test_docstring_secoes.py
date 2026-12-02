@@ -13,11 +13,11 @@ seção ``Warns`` e não há seção Google para aliases.
 """
 
 import ast
-import unicodedata
 
 import griffe
 import pytest
 
+from juscraper.utils.texto import para_ascii
 from tests._ast_do_pacote import arvores_do_pacote
 from tests.test_docstring_examples import _NOS_COM_DOCSTRING, _linhas_sem_margem, _recuo
 
@@ -40,8 +40,7 @@ SECOES_TRADUZIDAS = {
 
 
 def _normalizar(nome: str) -> str:
-    sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
-    return sem_acento.strip().lower()
+    return para_ascii(nome).strip().lower()
 
 
 def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:

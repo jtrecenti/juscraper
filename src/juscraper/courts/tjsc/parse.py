@@ -8,6 +8,7 @@ from bs4.element import Tag
 from juscraper.core.avisos import avisar
 from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto
 from juscraper.utils.cnj import format_cnj
+from juscraper.utils.texto import sem_acento
 
 _FIELD_MAP = {
     "PROCESSO": "processo",
@@ -24,20 +25,6 @@ _FIELD_MAP = {
 # Campos de texto longo. O portal os mostra com ``white-space: pre-line``
 # (classe ``quebraLinha``): o ``\r\n`` do texto separa os parágrafos.
 _CAMPOS_TEXTO_LONGO = frozenset({"ementa", "decisao"})
-
-_LABEL_REPLACEMENTS = str.maketrans({
-    "Ã": "A",
-    "Õ": "O",
-    "Ó": "O",
-    "Ç": "C",
-    "É": "E",
-    "Á": "A",
-})
-
-
-def _normalize_label(label: str) -> str:
-    """Normalize only the accented characters historically accepted by TJSC."""
-    return label.translate(_LABEL_REPLACEMENTS)
 
 
 def _valor_do_rotulo(rotulo: Tag) -> Tag | None:
@@ -60,8 +47,8 @@ def _valor_do_rotulo(rotulo: Tag) -> Tag | None:
 
 
 def _resolve_field(label: str) -> str | None:
-    """Resolve exact and partial labels after normalizing accents."""
-    normalized_label = _normalize_label(label)
+    """Resolve exact and partial labels after removing accents."""
+    normalized_label = sem_acento(label)
     direct_match = _FIELD_MAP.get(normalized_label)
     if direct_match:
         return direct_match
