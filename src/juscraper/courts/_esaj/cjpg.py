@@ -8,6 +8,7 @@ de cada tribunal: o de 120 caracteres é do TJSP.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, ClassVar, Literal, overload
 
 import numpy as np
@@ -359,7 +360,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         )
         return path
 
-    def cjpg_parse(self, path: str) -> pd.DataFrame:
+    def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjpg_download`.
 
         Página que falha num diretório levanta ``ColetaParcialError``, com o

@@ -426,8 +426,9 @@ def exigir_json(resposta: requests.Response, forma: type = object, *, url: str |
     Args:
         resposta: A resposta a ler.
         forma: Tipo exigido do topo do JSON (``dict``, ``list``). O JSON de
-            outro tipo levanta o mesmo erro: para quem consome, os dois são "o
-            corpo não é o JSON esperado". Sem ele, qualquer JSON passa.
+            outro tipo levanta o mesmo erro, com ``forma_errada=True`` e a
+            mensagem de JSON fora da forma esperada. Sem ele, qualquer JSON
+            passa.
         url: Endereço que vai no erro. ``None`` usa ``resposta.url``.
 
     Raises:
@@ -438,5 +439,5 @@ def exigir_json(resposta: requests.Response, forma: type = object, *, url: str |
     except ValueError as exc:  # ``json.JSONDecodeError`` herda de ``ValueError``
         raise InvalidJSONResponseError.da_resposta(resposta, url=url) from exc
     if not isinstance(dados, forma):
-        raise InvalidJSONResponseError.da_resposta(resposta, url=url)
+        raise InvalidJSONResponseError.fora_da_forma(resposta, url=url)
     return dados

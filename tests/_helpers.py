@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from importlib import import_module
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import pytest
@@ -27,6 +27,7 @@ from responses import matchers
 
 from juscraper import _SCRAPERS
 from juscraper.courts._esaj.processo import parse_cursor
+from tests.schemas._registro import modulos
 
 _SAMPLES_ROOT = Path(__file__).parent
 
@@ -73,9 +74,18 @@ def classes_publicadas() -> dict[type, bool]:
     return classes
 
 
-def subclasses(classe: type[object]) -> list[type]:
+_T = TypeVar("_T")
+
+
+def subclasses(classe: type[_T]) -> list[type[_T]]:
     """``classe`` e todas as subclasses dela, em qualquer nível."""
     return [classe, *(sub for direta in classe.__subclasses__() for sub in subclasses(direta))]
+
+
+def excecoes_do_pacote(base: type[_T]) -> list[type[_T]]:
+    """``base`` e as subclasses dela definidas em ``juscraper``, com o pacote inteiro importado."""
+    list(modulos())  # importa o pacote inteiro, para ``subclasses`` ver todas as exceções
+    return [classe for classe in subclasses(base) if classe.__module__.startswith("juscraper.")]
 
 
 def classe_da_sigla(sigla: str) -> type:

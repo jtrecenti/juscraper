@@ -11,7 +11,9 @@ import ast
 
 import pytest
 
+from juscraper.core.failures import ErroComMotivo
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
+from tests._helpers import excecoes_do_pacote
 
 MODULOS_DO_EXCEPT_POR_LINHA = [
     "core/lote.py",
@@ -85,9 +87,8 @@ def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
 def test_motivo_da_excecao_so_em_failures():
     """Fora de ``core/failures.py``, o lote chama ``motivo_falha_ou_inesperada`` em vez de escolher o motivo.
 
-    O ``ErroDeGravacaoError`` e o atributo de classe ``motivo`` das exceções de
-    domínio já tiveram uma cópia da regra em ``core/lote.py`` e outra em
-    ``tjsp/_falhas.py``.
+    O ``ErroDeGravacaoError`` e o ``motivo`` da ``ErroComMotivo`` já tiveram uma cópia da regra em
+    ``core/lote.py`` e outra em ``tjsp/_falhas.py``.
     """
     fora = [
         f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
@@ -112,3 +113,26 @@ consulta.motivo
 isinstance(*par)
 '''
     assert sorted(_escolhas_de_motivo(ast.parse(codigo))) == [4, 7, 9, 10]
+
+
+def test_motivo_de_classe_so_em_erro_com_motivo():
+    """Exceção com ``motivo`` de classe herda ``ErroComMotivo``.
+
+    ``motivo_falha_ou_inesperada`` e os lotes leem o motivo pela base: sem
+    ela, o ``motivo`` seria ignorado, e a linha sairia ``resposta_inesperada``
+    ou derrubaria o lote.
+    """
+    sem_base = [
+        f"{c.__module__}.{c.__qualname__}" for c in excecoes_do_pacote(BaseException)
+        if isinstance(vars(c).get("motivo"), str) and not issubclass(c, ErroComMotivo)
+    ]
+    assert sem_base == []
+
+
+def test_erro_com_motivo_sem_subclasse_define_o_motivo():
+    """A ``ErroComMotivo`` sem subclasse é levantada e define o próprio ``motivo``; a base de família usa o da base."""
+    sem_motivo = [
+        f"{c.__module__}.{c.__qualname__}" for c in excecoes_do_pacote(ErroComMotivo)
+        if not c.__subclasses__() and not any("motivo" in vars(k) for k in c.__mro__ if k is not ErroComMotivo)
+    ]
+    assert sem_motivo == []

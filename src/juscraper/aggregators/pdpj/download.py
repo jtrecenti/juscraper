@@ -79,14 +79,12 @@ def fetch_processo_existe(
     """Indica se o processo existe na base do Data Lake (endpoint ``/existe``).
 
     Raises:
-        InvalidJSONResponseError: Quando o corpo não é ``true`` nem ``false``.
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou é JSON que não
+            é ``true`` nem ``false``.
     """
     url = f"{base_url}/processos/{numero_processo}/existe"
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
-    body = response.text.strip().lower()
-    if body not in ("true", "false"):
-        raise InvalidJSONResponseError.da_resposta(response)
-    return body == "true"
+    return exigir_json(response, bool)
 
 
 def fetch_processo_detalhes(
@@ -105,7 +103,7 @@ def fetch_processo_detalhes(
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     detalhes: list[dict[str, Any]] = exigir_json(response, list)
     if not all(isinstance(item, dict) for item in detalhes):
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return detalhes
 
 
@@ -234,7 +232,7 @@ def fetch_pesquisa(
     if "content" in data and content is None and zero:
         return {**data, "content": []}
     if not isinstance(content, list):
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return data
 
 
@@ -297,9 +295,8 @@ def confirmador_de_ausencia(
     return gancho
 
 
-def _contagem(response: requests.Response) -> int | None:
+def _contagem(data: object) -> int | None:
     """Extrai o total das formas aceitas, ``42`` ou ``{"total": 42}``, inteiro não negativo."""
-    data = corpo_json(response)
     if isinstance(data, dict):
         data = data.get("total")
     # ``bool`` herda de ``int``: ``true`` não é contagem.
@@ -317,12 +314,13 @@ def fetch_contar(
     """Total de processos que casam com ``params`` (``/processos:contar``).
 
     Raises:
-        InvalidJSONResponseError: Quando o corpo não traz um inteiro.
+        InvalidJSONResponseError: Quando o corpo não é JSON, ou é JSON que não
+            traz um inteiro.
     """
     response = request_fn("GET", f"{base_url}/processos:contar", params=params, perfil=PERFIL_LISTAGEM)
-    total = _contagem(response)
+    total = _contagem(exigir_json(response))
     if total is None:
-        raise InvalidJSONResponseError.da_resposta(response)
+        raise InvalidJSONResponseError.fora_da_forma(response)
     return total
 
 

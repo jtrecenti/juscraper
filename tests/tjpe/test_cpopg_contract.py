@@ -78,11 +78,11 @@ def _form(status: int = 200):
     )
 
 
-def _desafio(method: str = responses.GET, url: str = LIST_URL):
+def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str = ""):
     responses.add(
         method,
         url,
-        body=load_sample("tjpe", "cpopg/waf_challenge.html"),
+        body=load_sample("tjpe", "cpopg/waf_challenge.html").replace("<head>", "<head>" + head_extra, 1),
         status=202,
         content_type="text/html; charset=UTF-8",
     )
@@ -216,9 +216,11 @@ def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe, obter):
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
 
 
+# O desafio real tem 2,4 KB; o ``<head>`` alongado leva as marcas para além dos 4 KB.
+@pytest.mark.parametrize("head_extra", ["", "<meta name='x' content='y'>" * 200], ids=["real", "head longo"])
 @responses.activate
-def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter):
-    _desafio()
+def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter, head_extra):
+    _desafio(head_extra=head_extra)
     _form()
     _busca()
     _detalhe()

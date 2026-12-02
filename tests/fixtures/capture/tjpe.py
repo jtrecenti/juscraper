@@ -7,6 +7,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjpe relator_invalido
     python -m tests.fixtures.capture.tjpe data_julgamento
     python -m tests.fixtures.capture.tjpe eletronico
+    python -m tests.fixtures.capture.tjpe um_documento
 
 Saves raw HTML/XML responses under ``tests/tjpe/samples/cjsg/``. TJPE's
 flow is JSF/RichFaces-based and spans **three different XHTML endpoints**
@@ -66,9 +67,19 @@ Scenarios (the first three per the umbrella issue, #197):
   ``eletronico_pagina_02.xml``, gravados só depois de conferidos
   (:func:`capture_eletronico`).
 
+- **um_documento** — 3 chamadas (GET + POST consulta=escolha + POST
+  escolha), com ``tipo_decisao="todos"``: a escolha traz "Nenhum documento
+  encontrado" nos acórdãos e o link no singular, "1 documento encontrado",
+  nas monocráticas. Files: ``um_documento_escolha.html``,
+  ``um_documento_resultado.html``, gravados só depois de conferidos
+  (:func:`capture_um_documento`).
+
 The capture installs a response hook on the scraper's ``Session`` and
-classifies each response by URL path + HTTP method + scenario. Samples are
-byte-identical to what the live backend served.
+classifies each response by URL path + HTTP method + scenario. Os cenários
+de :data:`CENARIOS` gravam os bytes da resposta (``resp.content``), como o
+portal os serviu. Os de :data:`ESPECIAIS` gravam o texto que o raspador lê
+(``resp.text``, decodificado pelo ``apparent_encoding``), recodificado em
+UTF-8.
 """
 from __future__ import annotations
 
@@ -203,6 +214,12 @@ def _conferir_eletronico(html: str, onde: str) -> pd.DataFrame:
 DATA_JULGAMENTO = ("dano", date(2025, 1, 15))
 
 
+def _filtros_do_dia(dia: date) -> dict[str, str]:
+    """Filtros da busca eletrônica com data de julgamento só no ``dia``."""
+    texto_dia = dia.strftime("%d/%m/%Y")
+    return {"data_julgamento_inicio": texto_dia, "data_julgamento_fim": texto_dia, "meio_tramitacao": "ELETRONICO"}
+
+
 def capture_data_julgamento() -> None:
     """Grava ``data_julgamento_resultado.html``: a busca com termo e data de julgamento.
 
@@ -218,9 +235,7 @@ def capture_data_julgamento() -> None:
         RuntimeError: A resposta não passa na conferência; nada é gravado.
     """
     pesquisa, dia = DATA_JULGAMENTO
-    texto_dia = dia.strftime("%d/%m/%Y")
-    filtros = {"data_julgamento_inicio": texto_dia, "data_julgamento_fim": texto_dia, "meio_tramitacao": "ELETRONICO"}
-    html, _ = _busca(jus.scraper("tjpe").session, pesquisa, **filtros)()
+    html, _ = _busca(jus.scraper("tjpe").session, pesquisa, **_filtros_do_dia(dia))()
     total = extract_total_docs(html) if is_results_page(html) else None
     if not total:
         raise RuntimeError("[tjpe] a busca com data não trouxe a página de resultados; nada foi gravado")
@@ -268,6 +283,39 @@ def _escolha(session: requests.Session, pesquisa: str, **filtros: str) -> tuple[
     if not is_escolha_page(html):
         raise RuntimeError(f"[tjpe] a busca {pesquisa!r} {filtros} não devolveu a escolha; nada foi gravado")
     return html, viewstate, contagens_da_escolha(html)
+
+
+#: Busca do cenário ``um_documento``: no dia, nenhum acórdão eletrônico e uma
+#: monocrática só (01/12/2026).
+UM_DOCUMENTO = ("inventário", date(2025, 1, 15))
+
+
+def capture_um_documento() -> None:
+    """Grava ``um_documento_escolha.html`` e ``um_documento_resultado.html``: um tipo com 1 documento.
+
+    É a busca com ``tipo_decisao="todos"`` e ``meio_tramitacao="ELETRONICO"``.
+    Na escolha, o portal escreve o link no singular, "1 documento encontrado"
+    (01/12/2026); o cabeçalho da página de resultados continua no plural,
+    "Documentos encontrados: 1". As páginas são conferidas pelo texto, sem
+    os testes do raspador, antes de gravadas: a escolha com os acórdãos
+    zerados e o link singular das monocráticas, e a página de resultados com
+    a contagem 1 e uma decisão.
+
+    Raises:
+        RuntimeError: Uma página não passa na conferência; nada é gravado.
+    """
+    pesquisa, dia = UM_DOCUMENTO
+    session = jus.scraper("tjpe").session
+    escolha, viewstate = _busca(session, pesquisa, tipo_decisao="todos", **_filtros_do_dia(dia))()
+    if escolha.count("1 documento encontrado</a>") != 1 or escolha.count("Nenhum documento encontrado") != 1:
+        raise RuntimeError("[tjpe] a escolha não traz um tipo zerado e o outro com 1 documento; nada foi gravado")
+    resultado, _ = step3_choose_tipo(request_fn_da_sessao(session), viewstate, escolha, "Decisões Monocráticas")
+    if extract_total_docs(resultado) != 1 or len(cjsg_parse([resultado], tipo_decisao="monocraticas")) != 1:
+        raise RuntimeError("[tjpe] a página de resultados não traz 1 documento; nada foi gravado")
+    pasta = samples_dir_for("tjpe", "cjsg")
+    dump(pasta / "um_documento_escolha.html", escolha.encode("utf-8"))
+    dump(pasta / "um_documento_resultado.html", resultado.encode("utf-8"))
+    logger.info("[tjpe/um_documento] -> um_documento_escolha.html, um_documento_resultado.html")
 
 
 #: Busca do cenário ``escolha_teto``: em 01/12/2026, 1.000 acórdãos eletrônicos
@@ -348,6 +396,7 @@ ESPECIAIS = {
     "relator_invalido": capture_relator_invalido,
     "data_julgamento": capture_data_julgamento,
     "eletronico": capture_eletronico,
+    "um_documento": capture_um_documento,
 }
 
 

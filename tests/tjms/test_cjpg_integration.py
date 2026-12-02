@@ -1,4 +1,4 @@
-"""Integração do ``cjpg``, de ``baixar_sentencas`` e das árvores de 1º grau do TJMS contra o portal (#487).
+"""Integração do ``cjpg``, do download da sentença e das árvores de 1º grau do TJMS contra o portal (#487).
 
 O ``esaj.tjms.jus.br`` não responde a IP de datacenter: rodar de IP
 residencial, com ``uv run pytest tests/tjms/test_cjpg_integration.py -m integration``.
@@ -40,6 +40,15 @@ def test_baixar_sentencas_da_primeira_linha_do_cjpg(scraper: TJMSScraper, cjpg_d
     resultado = scraper.baixar_sentencas(cjpg_dano_moral.head(1))
     assert resultado["motivo_falha"].tolist() == [None]
     assert Path(resultado["caminho_sentenca"].iloc[0]).read_bytes().startswith(b"%PDF")
+
+
+@pytest.mark.integration
+def test_baixar_sentenca_pelos_codigos_da_primeira_linha(scraper: TJMSScraper, cjpg_dano_moral, tmp_path):
+    linha = cjpg_dano_moral.iloc[0]
+    caminho = scraper.baixar_sentenca(
+        linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio=str(tmp_path)
+    )
+    assert Path(caminho).read_bytes().startswith(b"%PDF")
 
 
 @pytest.mark.integration
