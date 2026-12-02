@@ -1061,7 +1061,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>path</td>
-<td><code>str</code></td>
+<td><code>str</code> | <code>Path</code></td>
 <td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva.</td>
 <td><em>required</em></td>
 </tr>
@@ -1083,6 +1083,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
 <td>Uma linha por processo; vazio quando o diretório não tem arquivo HTML ou nenhuma página traz resultados.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-5" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>BuscaRecusadaError</code></td>
+<td>O arquivo é a recusa do eSAJ, com a mensagem do portal; num diretório, a falha da página vai para o <code>ColetaParcialError</code> ou o <code>ValueError</code> de <code>cjpg_parse_manager</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1127,8 +1146,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-5" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
+<section id="raises-6" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1239,8 +1258,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-6" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
+<section id="raises-7" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-7">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1306,7 +1325,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>path</td>
-<td><code>str</code></td>
+<td><code>str</code> | <code>Path</code></td>
 <td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva.</td>
 <td><em>required</em></td>
 </tr>
@@ -1327,7 +1346,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão; vazio quando nenhum arquivo pôde ser lido.</td>
+<td>Uma linha por acórdão; vazio quando o diretório não tem arquivo HTML ou nenhuma página traz resultados.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-8" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-8">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Quando parte dos arquivos de um diretório não pode ser lida; <code>.resultado</code> traz o DataFrame das páginas lidas.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando nenhum arquivo de um diretório pode ser lido.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>FileNotFoundError</code></td>
+<td>Quando <code>path</code> não existe.</td>
 </tr>
 </tbody>
 </table>
@@ -1389,8 +1437,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-7" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-7">Raises</h4>
+<section id="raises-9" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-9">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1556,8 +1604,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-8" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-8">Raises</h4>
+<section id="raises-10" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-10">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1627,8 +1675,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-9" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-9">Raises</h4>
+<section id="raises-11" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-11">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1786,8 +1834,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-10" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-10">Raises</h4>
+<section id="raises-12" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-12">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1862,8 +1910,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-11" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-11">Raises</h4>
+<section id="raises-13" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1939,8 +1987,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-12" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-12">Raises</h4>
+<section id="raises-14" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2015,8 +2063,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-13" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
+<section id="raises-15" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-15">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2117,8 +2165,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-14" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
+<section id="raises-16" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-16">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">

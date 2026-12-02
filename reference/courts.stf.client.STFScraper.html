@@ -283,15 +283,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td></td>
-<td><code>PaginaInesperadaError</code></td>
-<td>Quando a resposta da busca não é objeto JSON com <code>result</code> (página de manutenção ou do proxy, corpo de erro). Subclasse de <code>ValueError</code>.</td>
+<td><code>InvalidJSONResponseError</code></td>
+<td>Quando o corpo da busca não é JSON (página de manutenção ou do proxy) depois das novas tentativas do perfil <code>cjsg</code>, ou é JSON que não é objeto (sem nova tentativa), com a URL, o status e o começo do corpo. Subclasse de <code>ValueError</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
-<td><code>RuntimeError</code></td>
-<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos.</td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando o objeto JSON da busca vem sem <code>result</code> (corpo de erro). Subclasse de <code>ValueError</code>.</td>
 </tr>
 <tr class="odd">
+<td></td>
+<td><code>RuntimeError</code></td>
+<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>ImportError</code></td>
 <td>Quando o WAF desafia e o Playwright não está instalado.</td>
@@ -395,15 +400,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td></td>
-<td><code>PaginaInesperadaError</code></td>
-<td>Quando a resposta da busca não é objeto JSON com <code>result</code> (página de manutenção ou do proxy, corpo de erro). Subclasse de <code>ValueError</code>.</td>
+<td><code>InvalidJSONResponseError</code></td>
+<td>Quando o corpo da busca não é JSON (página de manutenção ou do proxy) depois das novas tentativas do perfil <code>cjsg</code>, ou é JSON que não é objeto (sem nova tentativa), com a URL, o status e o começo do corpo. Subclasse de <code>ValueError</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
-<td><code>RuntimeError</code></td>
-<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos.</td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Quando o objeto JSON da busca vem sem <code>result</code> (corpo de erro), com a página pedida. Subclasse de <code>ValueError</code>.</td>
 </tr>
 <tr class="even">
+<td></td>
+<td><code>RuntimeError</code></td>
+<td>Quando a busca retorna uma resposta parcial por timeout ou shards falhos, ou quando o WAF desafia de novo logo depois da renovação do cookie.</td>
+</tr>
+<tr class="odd">
 <td></td>
 <td><code>ImportError</code></td>
 <td>Quando o WAF desafia e o Playwright não está instalado.</td>

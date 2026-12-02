@@ -307,6 +307,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>ValidationError</code></td>
 <td>Quando um filtro tem formato inválido.</td>
 </tr>
+<tr class="odd">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Quando parte das páginas baixadas não pode ser lida; <code>.resultado</code> traz o DataFrame das páginas lidas. Ver <a href="../reference/courts.tjal.client.TJALScraper.html#juscraper.courts.tjal.client.TJALScraper.cjsg_parse"><code>cjsg_parse</code></a>.</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -455,7 +460,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>path</td>
-<td><code>str</code></td>
+<td><code>str</code> | <code>Path</code></td>
 <td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva.</td>
 <td><em>required</em></td>
 </tr>
@@ -476,7 +481,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão; vazio quando nenhum arquivo pôde ser lido.</td>
+<td>Uma linha por acórdão; vazio quando o diretório não tem arquivo HTML ou nenhuma página traz resultados.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Quando parte dos arquivos de um diretório não pode ser lida; <code>.resultado</code> traz o DataFrame das páginas lidas.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando nenhum arquivo de um diretório pode ser lido.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>FileNotFoundError</code></td>
+<td>Quando <code>path</code> não existe.</td>
 </tr>
 </tbody>
 </table>
@@ -508,8 +542,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-2" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<section id="raises-3" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -584,8 +618,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-3" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
+<section id="raises-4" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-4">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -661,8 +695,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-4" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-4">Raises</h4>
+<section id="raises-5" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">

@@ -385,9 +385,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TJMTResponseError</code></td>
-<td>A API respondeu com erro ou num formato inesperado.</td>
+<td>A API respondeu com erro no envelope ou sem a lista ou a contagem de resultados. A mensagem traz a URL, o status e o começo do corpo.</td>
 </tr>
 <tr class="even">
+<td></td>
+<td><code>TJMTJSONInvalidoError</code></td>
+<td>Subclasse de <code>TJMTResponseError</code> e de <code>InvalidJSONResponseError</code> (<code>json_invalido</code> em <code>motivo_falha</code>), quando o corpo não é JSON, também depois das novas tentativas, ou é JSON que não é objeto.</td>
+</tr>
+<tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando uma requisição falha depois de a busca ter sido dividida por data. <code>.resultado</code> traz o DataFrame do que foi baixado, também em <code>cjsg_download</code>, e a mensagem diz o intervalo que falta.</td>
