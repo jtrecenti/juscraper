@@ -3,7 +3,7 @@
 Colunas produzidas por :func:`cposg_parse` (uma linha por recurso):
 ``id_cnj``, ``processo``, ``processo_interno``, ``segredo_justica``,
 ``situacao``, ``secretaria``, ``classe``, ``assunto``, ``orgao_julgador``,
-``data_cadastramento``, ``data_distribuicao`` e ``partes``.
+``data_cadastramento``, ``data_distribuicao``, ``partes`` e ``motivo_falha``.
 
 ``partes`` e uma lista de dicts ``{"tipo", "nome", "baixa", "advogados"}``,
 onde ``advogados`` e uma lista de ``{"oab", "nome"}``. ``oab`` vem como o
@@ -17,6 +17,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 
+from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.parse_utils import clean_html, coerce_br_date_columns
 from juscraper.utils.cnj import CNJ_FORMATADO
 
@@ -49,6 +50,21 @@ def format_numero_tjmg(digits: str) -> str:
 def extract_partes_ids(html: str) -> list[str]:
     """Numeros TJMG (17 digitos) com link de partes/advogados, na ordem da pagina."""
     return list(dict.fromkeys(_PARTES_LINK_RE.findall(html)))
+
+
+def motivo_do_resultado(html: str) -> str | None:
+    """Motivo de falha da pagina ``proc_resultado2.jsp`` que nao traz recurso; ``None`` quando traz.
+
+    ``nao_encontrado`` e o aviso "Nenhum processo encontrado" do portal.
+    ``resposta_inesperada`` e a pagina sem esse aviso e sem bloco com a
+    numeracao unica (manutencao, formulario, pagina de outro tipo), que antes
+    saia como numero nao encontrado.
+    """
+    if _NOT_FOUND_RE.search(html):
+        return MOTIVO_NAO_ENCONTRADO
+    if not any(_CNJ_RE.search(block) for block in _BLOCK_SEP.split(html)[1:]):
+        return MOTIVO_RESPOSTA_INESPERADA
+    return None
 
 
 def parse_resultado(html: str) -> list[dict]:
@@ -137,23 +153,30 @@ def parse_partes(html: str) -> list[dict]:
 def cposg_parse(raw: list[dict]) -> pd.DataFrame:
     """Transforma a saida de :func:`cposg_download` em DataFrame (uma linha por recurso).
 
-    Numeros sem resultado (nao encontrados ou falha de rede) viram uma linha
-    so com ``id_cnj``, para distinguir "consultado mas ausente" de
-    "nunca consultado". Recursos em segredo de justica vem com
-    ``segredo_justica=True`` e ``partes=None``; ``partes=None`` com
-    ``segredo_justica=False`` indica falha ao baixar a pagina de partes.
+    O numero sem recurso (nao encontrado ou consulta que falhou) vira uma
+    linha so com ``id_cnj`` e ``motivo_falha``, para distinguir "consultado
+    mas ausente" de "nunca consultado". O motivo vem do item do download
+    (``motivo_falha``); no item sem a chave, gravado antes dela, sai da
+    pagina, por :func:`motivo_do_resultado`. No recurso, ``motivo_falha`` e o
+    da pagina de partes (``motivo_falha_partes`` do item), e ``partes`` fica
+    ``None``. Recurso em segredo de justica vem com ``segredo_justica=True``,
+    ``partes=None`` e ``motivo_falha=None``. O parse nao avisa: o aviso das
+    falhas sai no download.
     """
     rows: list[dict] = []
     for item in raw:
-        recursos = parse_resultado(item["resultado"]) if item.get("resultado") else []
+        html = item.get("resultado")
+        recursos = parse_resultado(html) if html else []
         if not recursos:
-            rows.append({"id_cnj": item["id_cnj"]})
+            motivo = item.get("motivo_falha") or (motivo_do_resultado(html) if html else None)
+            rows.append({"id_cnj": item["id_cnj"], COLUNA_MOTIVO_FALHA: motivo})
             continue
+        motivos_partes = item.get("motivo_falha_partes") or {}
         for rec in recursos:
             partes_id = rec.pop("_partes_id")
             partes_html = item.get("partes", {}).get(partes_id) if partes_id else None
             rec["partes"] = parse_partes(partes_html) if partes_html else None
-            rows.append({"id_cnj": item["id_cnj"], **rec})
+            rows.append({"id_cnj": item["id_cnj"], **rec, COLUNA_MOTIVO_FALHA: motivos_partes.get(partes_id)})
     df = pd.DataFrame(rows)
     coerce_br_date_columns(df, ["data_cadastramento", "data_distribuicao"])
     return df
