@@ -115,7 +115,7 @@ def test_cjsg_relator_lookup_is_case_and_accent_insensitive(mocker, user_input):
     """Variantes de caixa/acento resolvem para o mesmo bean (refs #158 follow-up).
 
     O backend so reconhece o bean opaco serializado; a normalizacao
-    ``_norm_relator_key`` (NFD + remove combining + casefold) traduz
+    ``_norm_relator_key`` (``sem_acento`` + casefold) traduz
     o input do usuario para o canonical e injeta sempre o mesmo value.
     """
     mocker.patch("time.sleep")

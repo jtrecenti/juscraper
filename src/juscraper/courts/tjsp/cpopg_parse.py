@@ -1,6 +1,5 @@
 """Parses downloaded files from the first-degree procedural query."""
 import re
-import unicodedata
 from pathlib import Path
 
 import pandas as pd
@@ -12,6 +11,7 @@ from tqdm import tqdm
 from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
 from ...utils.cnj import CNJ_FORMATADO_RE
+from ...utils.texto import sem_acento
 from .._esaj.parse import FALHAS_DE_LEITURA
 from .._esaj.pasta import documento_vinculado
 from ._falhas import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
@@ -53,9 +53,9 @@ _BARE_LAWYER_LABEL = re.compile(r'Advogad[oa]:')
 def _normalize_field_name(label: str) -> str:
     """Convert a Portuguese label like 'Processo principal' to 'processo_principal'."""
     text = label.strip().rstrip(":").lower()
-    # Tira só os acentos (NFD separa a letra da marca); "º" e "ª" não são
-    # acento e saem com o resto dos símbolos, sem virar "o" e "a".
-    text = ''.join(char for char in unicodedata.normalize('NFD', text) if not unicodedata.combining(char))
+    # Tira só os acentos; "º" e "ª" não são acento e saem com o resto dos
+    # símbolos, sem virar "o" e "a" (o que ``para_ascii`` faria).
+    text = sem_acento(text)
     text = re.sub(r'[^a-z0-9\s]', '', text)
     return re.sub(r'\s+', '_', text.strip())
 
