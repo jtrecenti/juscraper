@@ -20,7 +20,7 @@ import responses
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
 from juscraper.core.parse_utils import corpo_json, exigir_json
-from tests._ast_do_pacote import arquivos_do_pacote, arvores_do_pacote, nome_chamado, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
 
 URL = "https://portal.test/api/busca"
 HTML = "<html><body>Sistema em manutencao</body></html>"
@@ -71,8 +71,8 @@ def _leituras(arvore: ast.AST) -> list[tuple[str, int]]:
 def _leituras_de_corpo() -> tuple[tuple[str, str, int], ...]:
     return tuple(
         (caminho, escopo, linha)
-        for arquivo, caminho in arquivos_do_pacote()
-        for escopo, linha in _leituras(ast.parse(arquivo.read_text(encoding="utf-8")))
+        for caminho, arvore in arvores_do_pacote().items()
+        for escopo, linha in _leituras(arvore)
     )
 
 
