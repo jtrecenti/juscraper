@@ -38,6 +38,7 @@ from tests.tjpe.test_cjsg_contract import (
     BOTAO_MONOCRATICAS,
     CONSULTA_URL,
     DOIS_TIPOS,
+    RESULTADO_URL,
     _add_get_consulta,
     _add_post_escolha,
 )
@@ -47,14 +48,14 @@ ACORDAOS = ("acordaos", BOTAO_ACORDAOS, "cjsg/janela_resultado.html", 4)
 MONOCRATICAS = ("monocraticas", BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html", 1)
 
 
-def _add_busca(inicio: str, fim: str, escolha: str) -> None:
-    """GET da consulta e POST da busca com os dois tipos, as datas e o meio físico, respondido com ``escolha``."""
+def _add_busca(inicio: str, fim: str, escolha: str, meio: str = "FISICO") -> None:
+    """GET da consulta e POST da busca com os dois tipos, as datas e o ``meio``, respondido com ``escolha``."""
     _add_get_consulta()
     corpo = {
         **DOIS_TIPOS,
         f"{FORM}:j_id59InputDate": inicio,
         f"{FORM}:periodoFimInputDate": fim,
-        f"{FORM}:selectMeioTramitacao": "FISICO",
+        f"{FORM}:selectMeioTramitacao": meio,
     }
     responses.add(
         responses.POST,
@@ -124,6 +125,48 @@ def test_busca_abaixo_do_teto_nao_divide(mocker):
 
     assert len(df) == 4
     assert len(responses.calls) == 3
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_busca_abaixo_do_teto_sem_paginas_guarda_o_que_baixou(mocker):
+    """Abaixo do teto, a busca vai ao laço comum: a página 2 que falha levanta ``ColetaParcialError`` com a 1."""
+    mocker.patch("time.sleep")
+    _add_busca("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    _add_lista(BOTAO_ACORDAOS, "cjsg/simples_resultado.html")
+    responses.add(responses.POST, RESULTADO_URL, status=404)
+
+    with pytest.raises(ColetaParcialError, match="a página 2 falhou") as erro:
+        _cjsg()
+
+    assert len(erro.value.resultado) == 5
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_todos_no_teto_sem_acordao_nas_janelas_refaz_com_as_monocraticas(mocker):
+    """Em ``"todos"``, a busca no teto busca os acórdãos; sem acórdão em janela nenhuma, refaz com as monocráticas.
+
+    A escolha no teto não diz se a busca tem acórdão. No dia 15/01/2025, a
+    escolha de "inventário" nos eletrônicos tem só uma monocrática.
+    """
+    mocker.patch("time.sleep")
+    for botao in (None, BOTAO_MONOCRATICAS):
+        _add_busca("14/01/2025", "15/01/2025", "cjsg/escolha_teto.html", meio="ELETRONICO")
+        _add_busca("15/01/2025", "15/01/2025", "cjsg/um_documento_escolha.html", meio="ELETRONICO")
+        if botao:
+            _add_lista(botao, "cjsg/um_documento_resultado.html")
+        _add_busca("14/01/2025", "14/01/2025", "cjsg/no_results_todos.html", meio="ELETRONICO")
+
+    with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram 1"):
+        df = jus.scraper("tjpe").cjsg(
+            "inventário",
+            data_julgamento_inicio="14/01/2025",
+            data_julgamento_fim="15/01/2025",
+            meio_tramitacao="ELETRONICO",
+            tipo_decisao="todos",
+        )
+
+    assert len(df) == 1
+    assert df["decisao"].notna().all()
 
 
 @responses.activate(registry=OrderedRegistry)

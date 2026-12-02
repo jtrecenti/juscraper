@@ -523,12 +523,20 @@ def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -
     return _Escolha(html, vs, contagens_da_escolha(html))
 
 
+_ACORDAOS = _ROTULO_DO_TIPO["acordaos"]
+_MONOCRATICAS = _ROTULO_DO_TIPO["monocraticas"]
+
+
 def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha) -> str:
-    """O tipo a baixar: o pedido; em ``"todos"``, os acórdãos, ou as monocráticas sem acórdão."""
+    """O tipo a baixar: o pedido; em ``"todos"``, os acórdãos, ou as monocráticas sem acórdão.
+
+    Na busca no teto, os acórdãos zerados na escolha não dizem que a busca
+    não tem acórdão: o teto pode ter sido preenchido pelas monocráticas, e a
+    divisão vai atrás dos acórdãos (:func:`_baixar_dividindo_todos`).
+    """
     if tipo_decisao != "todos":
         return _ROTULO_DO_TIPO[tipo_decisao]
-    acordaos = _ROTULO_DO_TIPO["acordaos"]
-    return _ROTULO_DO_TIPO["monocraticas"] if escolha.contagens.get(acordaos, 0) == 0 else acordaos
+    return _ACORDAOS if escolha.contagens.get(_ACORDAOS) or escolha.no_teto else _MONOCRATICAS
 
 
 def cjsg_download(
@@ -548,7 +556,8 @@ def cjsg_download(
     O portal entrega no máximo :data:`MAX_RESULTS` documentos por busca,
     somados os dois tipos. Com ``paginas=None`` e ``inp.auto_chunk``, a busca
     que chega ao teto é dividida por data de julgamento e baixada inteira
-    (:func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+    (:func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`); a
+    que não chega vai ao laço de páginas comum.
 
     Args:
         inp: Filtros validados da busca (datas já no formato do formulário;
@@ -596,8 +605,11 @@ def cjsg_download(
     if not escolha.contagens.get(rotulo) and not escolha.no_teto:
         ao_vazio(inp.pesquisa)
         return []
-    if paginas is None and inp.auto_chunk:
-        return _baixar_dividindo(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
+    if paginas is None and inp.auto_chunk and escolha.no_teto:
+        baixadas = _baixar_dividindo_todos(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
+        if not baixadas:
+            ao_vazio(inp.pesquisa)
+        return baixadas
     if not escolha.contagens.get(rotulo):
         avisar(
             f"TJPE: a busca chegou ao teto de {MAX_RESULTS} documentos, somados acórdãos e monocráticas, e "
@@ -649,31 +661,50 @@ class _PaginaDaDivisao:
     contagem: int | None
     documentos: list[dict] | None = None
     lista: Callable[[int], "_PaginaDaDivisao"] | None = None
-    _lidos: list[dict] = field(default_factory=list)
+    # O índice de cada documento lido na tabela da lista, pela identidade da linha.
+    _indices: dict[int, str] = field(default_factory=dict)
 
     @classmethod
     def da_lista(cls, html: str, contagem: int | None = None) -> "_PaginaDaDivisao":
-        """Página da lista, com os documentos lidos dela."""
-        documentos = linhas_da_pagina(html) if is_results_page(html) else None
-        return cls(html, contagem, documentos, _lidos=list(documentos or ()))
+        """Página da lista, com os documentos lidos dela, um a um, pelas células de cada um."""
+        if not is_results_page(html):
+            return cls(html, contagem)
+        soup = _arvore(html)
+        documentos: list[dict] = []
+        indices: dict[int, str] = {}
+        for indice in dict.fromkeys(_INDICE_NA_TABELA.findall(html)):
+            linhas = [celula.parent for celula in soup.find_all("td", id=_celulas_do_documento(indice))]
+            for documento in linhas_da_pagina("".join(str(linha) for linha in linhas)):
+                documentos.append(documento)
+                indices[id(documento)] = indice
+        return cls(html, contagem, documentos, _indices=indices)
 
     def texto(self) -> str:
         """O HTML da página sem os documentos que a divisão retirou, que :func:`cjsg_parse` lê."""
-        if self.documentos is None or len(self.documentos) == len(self._lidos):
+        if self.documentos is None or len(self.documentos) == len(self._indices):
             return self.html
-        ficaram = {id(documento) for documento in self.documentos}
-        retirados = [posicao for posicao, documento in enumerate(self._lidos) if id(documento) not in ficaram]
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-            soup = BeautifulSoup(self.html, "html.parser")
-        # As células de um documento têm o índice dele no id: "j_id81:resultadoDataTable:6:j_id100".
-        indices = list(dict.fromkeys(re.findall(r":resultadoDataTable:(\d+):", self.html)))
-        for posicao in retirados:
-            padrao = re.compile(rf":resultadoDataTable:{indices[posicao]}:")
-            for celula in soup.find_all("td", id=padrao):
+        ficaram = {self._indices[id(documento)] for documento in self.documentos}
+        soup = _arvore(self.html)
+        for indice in set(self._indices.values()) - ficaram:
+            for celula in soup.find_all("td", id=_celulas_do_documento(indice)):
                 if celula.parent is not None:
                     celula.parent.decompose()
         return str(soup)
+
+
+# As células de um documento da lista têm o índice dele no id: "j_id81:resultadoDataTable:6:j_id100".
+_INDICE_NA_TABELA = re.compile(r':resultadoDataTable:(\d+):[^"]*"')
+
+
+def _celulas_do_documento(indice: str) -> re.Pattern[str]:
+    return re.compile(rf":resultadoDataTable:{indice}:")
+
+
+def _arvore(html: str) -> BeautifulSoup:
+    """O HTML da lista, ou o XML da paginação, lido como HTML."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
+        return BeautifulSoup(html, "html.parser")
 
 
 def _contagem_na_divisao(pagina: _PaginaDaDivisao) -> int | None:
@@ -696,15 +727,31 @@ def _data_do_documento(documento: dict) -> date | None:
     return ler_data_usuario(documento.get("data_julgamento"))
 
 
-def _baixar_dividindo(
+def _baixar_dividindo_todos(
     inp: InputCJSGTJPE, escolha: _Escolha, rotulo: str, *, request_fn: RequestFn, sleep_time: float
+) -> list[str]:
+    """:func:`_baixar_dividindo`; em ``"todos"`` sem acórdão em janela nenhuma, de novo com as monocráticas.
+
+    A escolha da busca no teto não diz se ela tem acórdão (:func:`_rotulo_pedido`):
+    só a divisão inteira diz. A segunda divisão abre de novo a busca original.
+    """
+    baixadas = _baixar_dividindo(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
+    if baixadas or inp.tipo_decisao != "todos" or rotulo == _MONOCRATICAS:
+        return baixadas
+    time.sleep(sleep_time)
+    return _baixar_dividindo(inp, None, _MONOCRATICAS, request_fn=request_fn, sleep_time=sleep_time)
+
+
+def _baixar_dividindo(
+    inp: InputCJSGTJPE, escolha: _Escolha | None, rotulo: str, *, request_fn: RequestFn, sleep_time: float
 ) -> list[str]:
     """Baixa a busca inteira, dividida por data de julgamento quando chega ao teto.
 
     Cada janela abre a sua sessão (:func:`_abrir_busca`): a escolha dá a
     soma dos dois tipos, que decide a divisão, e a lista do tipo pedido sai
     pelo gancho ``listas_da_janela``, contada e conferida como uma janela.
-    ``escolha`` é a da busca original, já aberta, e não é pedida de novo.
+    ``escolha`` é a da busca original, já aberta, e não é pedida de novo;
+    ``None`` abre a busca original outra vez.
 
     Raises:
         ColetaParcialError: Uma requisição falha depois da divisão, com o
@@ -712,7 +759,7 @@ def _baixar_dividindo(
     """
     inicio = _iso(inp.data_julgamento_inicio)
     fim = _iso(inp.data_julgamento_fim)
-    guardadas = {(inicio, fim): escolha}
+    guardadas = {(inicio, fim): escolha} if escolha else {}
 
     def lista(sessao: _Escolha) -> Callable[[int], _PaginaDaDivisao]:
         paginar: list[Callable[[int], str]] = []
@@ -849,7 +896,7 @@ def _levantar_parcial_dos_meios(
             return
     if parcial is not None:
         partes.append(parcial.resultado)
-        mensagem = f"{parcial} Essa é a busca com meio_tramitacao={meio!r}, que vale nas páginas a pedir de novo."
+        mensagem = f"{parcial} Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo."
         falhas, causa = parcial.falhas, parcial.__cause__
     else:
         mensagem = (
