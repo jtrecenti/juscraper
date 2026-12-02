@@ -1,6 +1,5 @@
 """Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
 import re
-import unicodedata
 from collections import deque
 from collections.abc import Callable, Iterator
 from urllib.parse import urljoin, urlparse
@@ -12,21 +11,15 @@ from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario
+from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_tabela
-from .schemas import InputCJSGTJMT
+from .schemas import CODIGOS_TIPO_PROCESSO, MAX_RESULTS, InputCJSGTJMT, normalizar_nome
 
 PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
 PORTAL_HOST = "jurisprudencia.tjmt.jus.br"
 PRODUCTION_API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia"
 MAX_CONFIG_RESOURCES = 32
-# A API devolve no máximo os 10.000 primeiros resultados de uma consulta.
-# Medido em 04/11/2026: quando indicePagina * quantidadePagina +
-# quantidadePagina passa de 10.000, a resposta é HTTP 500 com corpo vazio
-# (com 10 por página, o índice 999 responde e o 1000 falha; com 100, o 99
-# responde e o 100 falha).
-MAX_RESULTS = 10_000
 # Início das janelas quando a busca dividida por data não informa
 # ``data_publicacao_inicio``: o mesmo piso que a biblioteca dá à busca que só
 # informa a data final (``OPEN_ENDED_DATE_FLOOR``). Medido em 29/11/2026: sem termo, nenhum acórdão até
@@ -267,39 +260,9 @@ def _validate_response(data: dict, resp: requests.Response, resposta: RespostaJs
     )
 
 
-def _normalize_text_filter(value: str | int | None, name: str) -> str | None:
-    """Normaliza nome textual de relator, órgão julgador ou classe."""
-    if value is None or value == "":
-        return None
-    if isinstance(value, int):
-        raise TypeError(f"{name} deve ser um nome textual, não um identificador numérico.")
-    if not isinstance(value, str):
-        raise TypeError(f"{name} deve ser informado como texto.")
-    normalized = " ".join(value.strip().split())
-    normalized = "".join(
-        # NFD, não NFKD: os nomes da API mantêm "ª" e "º" ("2ª CAMARA").
-        char for char in unicodedata.normalize("NFD", normalized)
-        if not unicodedata.combining(char)
-    ).upper()
-    if normalized.isdigit():
-        raise ValueError(f"{name} não aceita identificadores numéricos.")
-    return normalized or None
-
-
-def _normalize_nome_unico(value: str | None, name: str) -> str | None:
-    """Normaliza ``relator`` ou ``orgao_julgador`` e recusa nome com vírgula.
-
-    Medido em 16/11/2026: a API parte ``fqRelator`` e ``fqOrgaoJulgador`` na
-    vírgula e soma os resultados de cada parte (dois relatores com 1 e 152
-    resultados devolveram 153). Nenhum nome das facetas tem vírgula, então
-    ela só pode vir de um engano, que filtraria por outros nomes.
-    """
-    if isinstance(value, str) and "," in value:
-        raise ValueError(
-            f"{name} não aceita vírgula: a API do TJMT a lê como separador de nomes "
-            "e somaria os resultados de cada parte. Informe um nome por consulta."
-        )
-    return _normalize_text_filter(value, name)
+def _nome_da_api(value: str | None) -> str | None:
+    """O nome de relator, órgão julgador ou classe na forma da API (:func:`normalizar_nome`); vazio não filtra."""
+    return normalizar_nome(value or "") or None
 
 
 # Vírgula de largura inteira (U+FF0C). Medido em 16/11/2026 em
@@ -309,60 +272,22 @@ def _normalize_nome_unico(value: str | None, name: str) -> str | None:
 _VIRGULA_NO_NOME = "\uff0c"
 
 
-def _normalize_classe(value: str | list[str] | None) -> str | None:
-    """Normaliza um nome de classe, ou uma lista deles, para ``fqTipoProcesso``.
+def _classe_da_api(value: str | list[str] | None) -> str | None:
+    """Um nome de classe, ou uma lista deles, para ``fqTipoProcesso``.
 
     Medido em 16/11/2026: a API parte ``fqTipoProcesso`` na vírgula e soma as
     classes (37.389 + 1.727 = 39.116 em "dano moral"). A lista vai separada
     por vírgula, e a vírgula de dentro de um nome, como
-    :data:`_VIRGULA_NO_NOME`. Só a lista aceita nome com vírgula: numa string,
-    ela tanto pode ser do nome quanto de uma lista escrita como texto, que
-    devolveria busca vazia.
+    :data:`_VIRGULA_NO_NOME`.
     """
-    if isinstance(value, str):
-        if "," in value:
-            raise ValueError(
-                "classe em texto não aceita vírgula. Para várias classes, passe uma lista "
-                '(classe=["Apelação Cível", "Agravo de Instrumento"]); para uma classe com vírgula '
-                "no nome, passe-a dentro de uma lista."
-            )
-        return _normalize_text_filter(value, "classe")
-    if value is None:
-        return None
-    nomes = [_normalize_text_filter(nome, "classe") for nome in value]
-    if not any(nomes):
-        raise ValueError("classe recebeu uma lista sem nomes; use None para não filtrar.")
+    if value is None or isinstance(value, str):
+        return _nome_da_api(value)
+    nomes = (_nome_da_api(nome) for nome in value)
     return ",".join(nome.replace(",", _VIRGULA_NO_NOME) for nome in nomes if nome)
 
 
-def _normalize_tipo_processo(value: str | None) -> str | None:
-    """Converte o tipo público de processo para o código da API."""
-    if value is None or value == "":
-        return None
-    if not isinstance(value, str):
-        raise TypeError("tipo_processo deve ser informado como texto.")
-    try:
-        return {"Criminal": "1", "Civel": "2", "Cível": "2"}[value]
-    except KeyError as exc:
-        raise ValueError(f"tipo_processo desconhecido: {value}.") from exc
-
-
-def _to_tjmt_date(value: object) -> str | None:
-    """A data do usuário em ISO, por :func:`ler_data_usuario`; ``None`` e ``""`` passam intactos."""
-    if value is None:
-        return None
-    if value == "":
-        return ""
-    lida = ler_data_usuario(value)
-    if lida is not None:
-        return lida.isoformat()
-    if not isinstance(value, str):
-        raise TypeError(f"Data deve ser texto ou data, recebido: {value!r}.")
-    raise ValueError(f"Data inválida para o TJMT: {value!r}.")
-
-
-def _to_end_of_day(value: object) -> str | None:
-    """Converte a data final inclusiva no último instante desse dia.
+def _to_end_of_day(fim: str | None) -> str | None:
+    """A data final inclusiva, em ISO, no último instante desse dia.
 
     A API compara ``periodoDataAte`` com o instante informado, inclusive, e lê
     uma data sem hora como meia-noite. Enviar só o dia perderia o que foi
@@ -375,49 +300,25 @@ def _to_end_of_day(value: object) -> str | None:
     precisão de 100 ns do ``DateTime`` do .NET, cobre o dia pedido inteiro e
     nada além dele.
     """
-    normalized = _to_tjmt_date(value)
-    if not normalized:
-        return normalized
-    return f"{normalized}T23:59:59.9999999"
-
-
-def _validate_page_size(quantidade: int) -> None:
-    """Valida o tamanho de página contra o domínio aceito pela API."""
-    if isinstance(quantidade, bool) or not isinstance(quantidade, int):
-        raise TypeError("tamanho_pagina deve ser um inteiro positivo.")
-    if quantidade < 1:
-        raise ValueError("tamanho_pagina deve ser maior que zero.")
-    if quantidade > MAX_RESULTS:
-        raise ValueError(
-            f"tamanho_pagina deve ser no máximo {MAX_RESULTS}, o teto de resultados "
-            "que a API do TJMT devolve por consulta."
-        )
-
-
-def _validate_download_inputs(quantidade: int, tipo_consulta: str) -> None:
-    """Valida tamanho de página e tipo antes de iniciar requisições HTTP."""
-    _validate_page_size(quantidade)
-    if tipo_consulta not in _RESPOSTAS:
-        raise ValueError(f"Tipo de consulta não suportado pelo TJMT: {tipo_consulta}.")
+    return f"{fim}T23:59:59.9999999" if fim else fim
 
 
 def _filtros_da_api(inp: InputCJSGTJMT) -> dict[str, str]:
     """Os parâmetros de relator, órgão julgador, tipo de processo e classe, só os informados.
 
     ``relator``, ``orgao_julgador`` e ``classe`` normalizados
-    (:func:`_normalize_nome_unico`, :func:`_normalize_classe`);
-    ``tipo_processo`` no código da API (:func:`_normalize_tipo_processo`).
-    Levanta ``TypeError`` ou ``ValueError`` do primeiro valor inválido, nesta
-    ordem, antes de qualquer requisição.
+    (:func:`_nome_da_api`, :func:`_classe_da_api`); ``tipo_processo`` no
+    código da API (:data:`~juscraper.courts.tjmt.schemas.CODIGOS_TIPO_PROCESSO`).
+    Os valores já vêm validados pelo schema.
     """
     filtros = {
-        "fqRelator": _normalize_nome_unico(inp.relator, "relator"),
-        "fqOrgaoJulgador": _normalize_nome_unico(inp.orgao_julgador, "orgao_julgador"),
-        "tipoProcesso": _normalize_tipo_processo(inp.tipo_processo),
+        "fqRelator": _nome_da_api(inp.relator),
+        "fqOrgaoJulgador": _nome_da_api(inp.orgao_julgador),
+        "tipoProcesso": CODIGOS_TIPO_PROCESSO.get(inp.tipo_processo or ""),
         # O nome engana: no portal, ``fqTipoProcesso`` é a faceta de classe
         # (``facetTipoProcesso``) e filtra por ``nomeClasse``. ``fqClasse``
         # pertence a outro endpoint do bundle e é ignorado em ``/consulta``.
-        "fqTipoProcesso": _normalize_classe(inp.classe),
+        "fqTipoProcesso": _classe_da_api(inp.classe),
     }
     return {chave: valor for chave, valor in filtros.items() if valor is not None}
 
@@ -494,11 +395,12 @@ def cjsg_download(
             resultados é dividida por data de publicação (ver
             ``auto_chunk``). ``tipo_consulta`` é ``"Acordao"`` ou
             ``"DecisaoMonocratica"``; ``tamanho_pagina``, no máximo
-            ``MAX_RESULTS``. As datas de publicação (fim inclusivo) vão em
-            ISO (:func:`_to_tjmt_date`); ``relator``, ``orgao_julgador``,
-            ``tipo_processo`` e ``classe`` são normalizados por
-            :func:`_filtros_da_api`, que recusa nome com vírgula e tipo de
-            processo desconhecido. Com
+            ``MAX_RESULTS``. As datas de publicação (fim inclusivo) chegam
+            em ISO, como ``apply_input_pipeline_search`` as entrega (o
+            ``BACKEND_DATE_FORMAT`` do schema); ``relator``, ``orgao_julgador``,
+            ``tipo_processo`` e ``classe`` vão na forma da API
+            (:func:`_filtros_da_api`). A validação de entrada é toda do
+            schema: aqui não se confere de novo. Com
             ``paginas_normalizadas`` ``None``, ``auto_chunk`` divide por data
             de publicação a busca que passa de ``MAX_RESULTS`` (ver
             :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
@@ -541,14 +443,11 @@ def cjsg_download(
             baixado.
     """
     quantidade = inp.tamanho_pagina
-    _validate_download_inputs(quantidade, inp.tipo_consulta)
 
     # A API responde HTTP 500 além do teto; a página pedida além dele é
     # recusada aqui, antes de qualquer requisição.
     paginas = inp.paginas_normalizadas
     recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade, tribunal="TJMT")
-    data_inicio = _to_tjmt_date(inp.data_publicacao_inicio)
-    data_fim = _to_tjmt_date(inp.data_publicacao_fim)
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
     cfg = _initial_api_config(request_fn, api_config_provider)
@@ -580,4 +479,6 @@ def cjsg_download(
         parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
         sleep_time=sleep_time,
     )
-    return baixar_com_teto(busca, paginas, data_inicio, data_fim, auto_chunk=inp.auto_chunk)
+    return baixar_com_teto(
+        busca, paginas, inp.data_publicacao_inicio, inp.data_publicacao_fim, auto_chunk=inp.auto_chunk
+    )
