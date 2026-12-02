@@ -823,6 +823,7 @@ __all__ = [
     "apply_input_pipeline_search",
     "coerce_brazilian_date",
     "converter_intervalo_usuario",
+    "data_usuario_iso",
     "exigir_algum_criterio",
     "fill_open_ended_dates",
     "informado",
