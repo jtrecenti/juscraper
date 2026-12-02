@@ -9,6 +9,7 @@ import re
 
 import pytest
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.falcao import client as falcao_client
@@ -135,7 +136,7 @@ def test_aviso_da_divisao_cita_o_agregador(falcao, monkeypatch):
 
 
 def test_resume_sem_checkpoint_dir_diz_o_que_falta(falcao):
-    with pytest.raises(ValueError, match=r"^resume=True exige checkpoint_dir\.$"):
+    with pytest.raises(ValidationError, match=r"resume=True exige checkpoint_dir\."):
         falcao.listar_decisoes("dano moral", resume=True)
 
 
@@ -152,7 +153,7 @@ def test_data_juntada_fim_antes_do_piso_explica_o_inicio_enviado(falcao):
         "o início que a busca envia quando só o limite superior é informado."
     )
 
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
+    with pytest.raises(ValidationError, match=re.escape(mensagem)):
         falcao.listar_decisoes("dano moral", data_juntada_fim="1899-12-31")
 
 

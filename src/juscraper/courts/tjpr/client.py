@@ -13,16 +13,7 @@ from juscraper.utils.params import apply_input_pipeline_search, normalize_pesqui
 
 from .download import cjsg_download
 from .parse import cjsg_parse
-from .schemas import InputCJSGTJPR
-
-
-def _validar_incluir_corte_idh(valor: object) -> None:
-    # A opção só vale no parse, e o parser usa a verdade do Python: ``"false"``
-    # a ligaria. Daí a checagem aqui, com o contrato do ``StrictBool`` de
-    # ``InputCJSGTJPR``, e a recusa em ``cjsg_download``, cujo schema a
-    # aceitaria e a ignoraria.
-    if not isinstance(valor, bool):
-        raise TypeError(f"incluir_corte_idh deve ser bool, recebeu {type(valor).__name__}.")
+from .schemas import InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
 class TJPRScraper(HTTPScraper):
@@ -136,7 +127,7 @@ class TJPRScraper(HTTPScraper):
             "TJPRScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
-            kwargs=kwargs,
+            kwargs={**kwargs, "incluir_corte_idh": incluir_corte_idh},
             conferir_pesquisa=True,
             **datas,
         )
@@ -145,7 +136,7 @@ class TJPRScraper(HTTPScraper):
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
             # Sem ``request_fn``: a leitura do parcial não faz requisição.
-            ler_parcial=lambda paginas: cjsg_parse(paginas, inp.pesquisa, incluir_corte_idh=incluir_corte_idh),
+            ler_parcial=lambda paginas: cjsg_parse(paginas, inp.pesquisa, incluir_corte_idh=inp.incluir_corte_idh),
         )
         return brutos
 
@@ -175,7 +166,7 @@ class TJPRScraper(HTTPScraper):
             PaginaInesperadaError: Quando um HTML não é página de resultados
                 (a da intranet, uma página de erro), como no download.
         """
-        _validar_incluir_corte_idh(incluir_corte_idh)
+        exigir_bool_incluir_corte_idh(incluir_corte_idh)
         return cjsg_parse(
             resultados_brutos,
             criterio,
@@ -269,7 +260,6 @@ class TJPRScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJPR`: fonte dos filtros aceitos.
         """
-        _validar_incluir_corte_idh(incluir_corte_idh)
         pesquisa_resolved = normalize_pesquisa(pesquisa)
         brutos = self._baixar(
             pesquisa_resolved,

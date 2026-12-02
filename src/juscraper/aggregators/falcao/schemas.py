@@ -20,9 +20,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import ClassVar
 
-from pydantic import ConfigDict, field_validator
+from pydantic import ConfigDict, field_validator, model_validator
 
 from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, SearchBase
+from .download import DATA_INICIO_PISO
 
 COLECOES: tuple[str, ...] = (
     "acordaos",
@@ -147,6 +148,26 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
                 f"ordenacao invalida: {v!r}. Aceitas: {', '.join(ORDENACOES)}."
             )
         return v
+
+    @model_validator(mode="after")
+    def _resume_exige_checkpoint(self) -> InputListarDecisoesFalcao:
+        if self.resume and self.checkpoint_dir is None:
+            raise ValueError("resume=True exige checkpoint_dir.")
+        return self
+
+    @model_validator(mode="after")
+    def _fim_depois_do_piso(self) -> InputListarDecisoesFalcao:
+        """Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
+
+        As duas datas chegam em ISO (o client as converte antes do schema), que ordena como texto.
+        """
+        fim = self.data_juntada_fim
+        if self.data_juntada_inicio is None and fim is not None and fim < DATA_INICIO_PISO:
+            raise ValueError(
+                f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
+                "o início que a busca envia quando só o limite superior é informado."
+            )
+        return self
 
 
 class OutputListarDecisoesFalcao(OutputCJSGBase):

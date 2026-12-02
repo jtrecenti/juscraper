@@ -28,6 +28,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses import matchers
 
 import juscraper as jus
@@ -203,9 +204,12 @@ def test_cposg_kwarg_desconhecido_texto_canonico(scraper):
     )
 
 
-def test_cposg_rejects_invalid_length(scraper):
-    with pytest.raises(ValueError, match="17 digitos"):
-        scraper.cposg("123")
+@pytest.mark.parametrize("metodo", ["cposg", "cposg_download"])
+def test_cposg_rejects_invalid_length(scraper, mocker, metodo):
+    pedido = mocker.patch.object(scraper, "_request_with_retry")
+    with pytest.raises(ValidationError, match="17 digitos"):
+        getattr(scraper, metodo)(["0000359-79.2020.8.13.0205", "123"])
+    pedido.assert_not_called()
 
 
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)

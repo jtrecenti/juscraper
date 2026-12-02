@@ -472,8 +472,6 @@ class FalcaoScraper(HTTPScraper):
         recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
         dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != _SEM_DATA_DE_JUNTADA
         if inp.checkpoint_dir is None:
-            if inp.resume:
-                raise ValueError("resume=True exige checkpoint_dir.")
             if base is None:
                 # Os métodos públicos só omitem ``base`` com checkpoint_dir; Path(None) levantaria o mesmo TypeError.
                 raise TypeError("_baixar sem checkpoint_dir exige base.")
@@ -763,14 +761,6 @@ class FalcaoScraper(HTTPScraper):
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, metodo, schema_cls=InputListarDecisoesFalcao)
             raise
-        # Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
-        # As duas datas já estão validadas em ISO, que ordena como texto.
-        fim = inp.data_juntada_fim
-        if inp.data_juntada_inicio is None and fim is not None and fim < DATA_INICIO_PISO:
-            raise ValueError(
-                f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
-                "o início que a busca envia quando só o limite superior é informado."
-            )
         # A coleta integral e a retomável não usam a relevância, que varia (ver ``listar_decisoes``).
         integral_ou_retomavel = inp.paginas_normalizadas is None or inp.checkpoint_dir is not None
         if inp.ordenacao is None and inp.colecao != _SEM_DATA_DE_JUNTADA and integral_ou_retomavel:

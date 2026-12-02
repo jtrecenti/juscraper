@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import AfterValidator, BeforeValidator, Field
+from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
 from ...schemas import DataJulgamentoMixin, DataPublicacaoMixin, InteiroSemBool, OutputCJSGBase, SearchBase
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
@@ -45,7 +45,7 @@ FILTROS_SEM_MONOCRATICAS: tuple[str, ...] = ("orgao_julgador", "ementa", "indexa
 FILTROS_SO_ACORDAOS: tuple[str, ...] = ("numero_classe", "sistema_interamericano", "legislacao")
 
 #: Filtros que o formulário de cada base não tem, recusados por
-#: :func:`validar_combinacoes`.
+#: :class:`InputCJSGTRF3`.
 _FILTROS_AUSENTES: dict[str, tuple[str, ...]] = {
     "acordaos": (),
     "turmas_recursais": FILTROS_SO_ACORDAOS,
@@ -130,8 +130,7 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
 
     ``pesquisa`` pode ser vazia quando outro critério (número, filtro ou datas)
     for informado; sem nenhum critério o portal recusa a busca. Essas regras de
-    combinação ficam em :func:`validar_combinacoes`, chamada pelo client depois
-    do modelo.
+    combinação ficam no ``model_validator`` do modelo.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
@@ -152,42 +151,39 @@ class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     legislacao: str | None = None
     tamanho_pagina: Literal[10, 30, 50] = 10
 
+    @model_validator(mode="after")
+    def _combinacoes_do_formulario(self) -> InputCJSGTRF3:
+        """Recusa combinações que o formulário do portal não consegue expressar.
 
-def validar_combinacoes(inp: InputCJSGTRF3) -> None:
-    """Rejeita combinações que o formulário do portal não consegue expressar.
+        Filtro de texto só com espaços conta como não informado
+        (:func:`~juscraper.utils.params.informado`: ``build_cjsg_payload`` apara
+        relator, classe e órgão, e ``"   "`` chega ao portal como campo vazio),
+        tanto na recusa de filtro que a base não tem quanto na exigência de critério.
 
-    Roda depois do pydantic (o modelo já resolveu aliases e coagiu as datas) e
-    antes de qualquer requisição. Levanta :class:`ValueError` simples, e não
-    ``ValidationError``, porque o problema é a combinação de campos válidos.
-
-    Filtro de texto só com espaços conta como não informado
-    (:func:`~juscraper.utils.params.informado`: ``build_cjsg_payload`` apara
-    relator, classe e órgão, e ``"   "`` chega ao portal como campo vazio),
-    tanto na recusa de filtro que a base não tem quanto na exigência de critério.
-
-    Raises:
-        ValueError: Datas de julgamento e de publicação juntas; filtro que o
-            formulário da base não tem; nenhum critério de pesquisa.
-    """
-    tem_julgamento = bool(inp.data_julgamento_inicio or inp.data_julgamento_fim)
-    tem_publicacao = bool(inp.data_publicacao_inicio or inp.data_publicacao_fim)
-    if tem_julgamento and tem_publicacao:
-        raise ValueError(
-            "TRF3 cjsg: o formulário filtra por um só tipo de data. Passe "
-            "data_julgamento_* ou data_publicacao_*, não os dois."
+        Raises:
+            ValueError: Datas de julgamento e de publicação juntas; filtro que o
+                formulário da base não tem; nenhum critério de pesquisa.
+        """
+        tem_julgamento = bool(self.data_julgamento_inicio or self.data_julgamento_fim)
+        tem_publicacao = bool(self.data_publicacao_inicio or self.data_publicacao_fim)
+        if tem_julgamento and tem_publicacao:
+            raise ValueError(
+                "TRF3 cjsg: o formulário filtra por um só tipo de data. Passe "
+                "data_julgamento_* ou data_publicacao_*, não os dois."
+            )
+        recusados = [nome for nome in _FILTROS_AUSENTES[self.base] if informado(getattr(self, nome))]
+        if recusados:
+            raise ValueError(
+                f"TRF3 cjsg: a base {self.base!r} não aceita o(s) filtro(s) "
+                f"{', '.join(recusados)}; o formulário dessa base não tem esses campos."
+            )
+        exigir_algum_criterio(
+            "TRF3 cjsg",
+            "Sem critério, o portal recusa a busca.",
+            pesquisa=self.pesquisa,
+            **{nome: getattr(self, nome) for nome in _CRITERIOS},
         )
-    recusados = [nome for nome in _FILTROS_AUSENTES[inp.base] if informado(getattr(inp, nome))]
-    if recusados:
-        raise ValueError(
-            f"TRF3 cjsg: a base {inp.base!r} não aceita o(s) filtro(s) "
-            f"{', '.join(recusados)}; o formulário dessa base não tem esses campos."
-        )
-    exigir_algum_criterio(
-        "TRF3 cjsg",
-        "Sem critério, o portal recusa a busca.",
-        pesquisa=inp.pesquisa,
-        **{nome: getattr(inp, nome) for nome in _CRITERIOS},
-    )
+        return self
 
 
 class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

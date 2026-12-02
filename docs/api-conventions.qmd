@@ -47,10 +47,8 @@ text filter that combines with it.
 
 Some portals refuse a search without a term or without any field filled
 in. juscraper checks those requirements before any request and raises
-`ValueError` naming the parameters that would satisfy the portal: a
-`ValidationError` (a subclass of `ValueError`) where the schema checks
-them, a plain `ValueError` in TRF3 and ComunicaCNJ. A `pesquisa` with only
-spaces counts as missing.
+`ValidationError` (a subclass of `ValueError`) naming the parameters that
+would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 
 | Tribunal and method | What the portal requires |
 |---|---|

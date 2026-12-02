@@ -2,6 +2,7 @@
 import pandas as pd
 import pytest
 import requests
+from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
@@ -13,14 +14,18 @@ def datajud():
     return jus.scraper("datajud", verbose=0)
 
 
-class TestRaisesValueError:
-    def test_invalid_tribunal_raises(self, datajud):
-        with pytest.raises(ValueError, match="não encontrado nos mappings"):
+class TestRecusaSemRede:
+    def test_invalid_tribunal_raises(self, datajud, mocker):
+        pedido = mocker.patch.object(datajud, "_request_with_retry")
+        with pytest.raises(ValidationError, match="não encontrado nos mappings"):
             datajud.listar_processos(tribunal="XPTO_INEXISTENTE")
+        pedido.assert_not_called()
 
-    def test_missing_required_params_raises(self, datajud):
-        with pytest.raises(ValueError, match=r"tribunal.*numero_processo"):
+    def test_missing_required_params_raises(self, datajud, mocker):
+        pedido = mocker.patch.object(datajud, "_request_with_retry")
+        with pytest.raises(ValidationError, match=r"tribunal.*numero_processo"):
             datajud.listar_processos()
+        pedido.assert_not_called()
 
 
 class TestEmitsWarnings:

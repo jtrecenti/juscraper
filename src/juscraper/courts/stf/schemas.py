@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...schemas import BuscarEm, DataJulgamentoMixin, DataPublicacaoMixin, OutputCJSGBase, PaginasMixin, TamanhoPagina
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
@@ -43,6 +43,12 @@ class InputListarDecisoesSTF(PaginasMixin, _InputFiltrosSTF):
     tamanho_pagina: TamanhoPagina = Field(default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA)
     checkpoint_dir: str | Path | None = None
     resume: bool = False
+
+    @model_validator(mode="after")
+    def _resume_exige_checkpoint(self) -> InputListarDecisoesSTF:
+        if self.resume and self.checkpoint_dir is None:
+            raise ValueError("resume=True exige checkpoint_dir.")
+        return self
 
 
 class InputContarDecisoesSTF(_InputFiltrosSTF):

@@ -97,8 +97,6 @@ class Checkpoint:
     """Persiste páginas antes do manifesto, com uma única escrita por diretório."""
 
     def __init__(self, directory: str | Path | None, *, resume: bool, identity: dict) -> None:
-        if resume and directory is None:
-            raise ValueError("resume=True exige checkpoint_dir.")
         self.directory = Path(directory) if directory is not None else None
         self.memory: dict[str, list[dict]] = {}
         self.manifest = Manifest(version=1, identity=identity, reference_time=utc_now(), root=Window())

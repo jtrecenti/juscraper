@@ -846,11 +846,35 @@ Modelos de endpoints diferentes herdam da base apropriada e de mixins, não de o
 
 Usar `juscraper.utils.params.apply_input_pipeline_search` como referência para buscas: resolver aliases e validações específicas antes de instanciar o pydantic; construir o payload a partir do modelo validado. Essa ordem preserva os avisos de deprecação e as exceções específicas, em vez de transformá-los em erros genéricos do schema. `raise_on_extra_kwargs` converte a exceção em `TypeError` apenas quando todos os erros são `extra_forbidden`; nos demais casos, o chamador relança o `ValidationError` original. Os contratos de filtros de eSAJ exercitam essa ordem. Para limites de janela e coerção de datas, consultar a implementação do pipeline e a configuração do scraper.
 
-### O download confia no `inp` validado
+### A validação de entrada fica no schema
 
-O download e os builders de payload recebem o `inp` já validado pelo método público e não conferem a entrada de novo: validação de entrada fica só no schema. Tipo, faixa (`Field(ge=..., le=...)`), domínio (`Literal` ou `field_validator`) e regra entre campos (`model_validator`) vão no modelo, com teste em `tests/<sigla>/test_cjsg_schema.py` e a recusa pelo método público no contrato do tribunal. O download só leva o valor validado à forma do portal (maiúsculas, código da API, data no formato do backend). Ficam no download os erros sobre a resposta do portal (envelope com erro, opção que o formulário não tem, nome ambíguo entre as opções lidas) e o teto de páginas da paginação (`recusar_alem_do_teto`).
+O client, o download e os builders de payload recebem o `inp` já validado pelo método público e não conferem a entrada de novo: validação de entrada fica só no schema. Tipo, faixa (`Field(ge=..., le=...)`), domínio (`Literal` ou `field_validator`) e regra entre campos (`model_validator`) vão no modelo, e a recusa sai como `ValidationError`, subclasse de `ValueError`. A recusa que já era `TypeError` continua `TypeError`: o validator `mode="before"` a levanta, e o pydantic não a converte em `ValidationError` (`incluir_corte_idh` do TJPR, `codigos_decisao` do TSE). A mensagem que orienta (o `cjpg` para quem pede `core="pje1g"` no TJES) vai no próprio validator, com `mode="before"` quando precisa vir antes do erro de tipo; entre validadores do mesmo modelo, o que diz o que falta num caso específico vem antes do genérico (no DataJud, `query` sem `tribunal` antes de "informe `tribunal` ou `numero_processo`"). O client só lê os kwargs, monta o `inp` e despacha; o download só leva o valor validado à forma do portal (maiúsculas, código da API, data no formato do backend).
 
-`tests/test_download_confia_no_schema.py` reprova o teste que monta o `inp` com `model_construct` (que pula o schema) e espera `TypeError`, `ValueError` ou `ValidationError`: essa recusa o usuário nunca alcança, e o teste mantinha viva a validação duplicada no download (TJMT, até o PR que trouxe esta regra). `model_construct` continua válido para montar payload sem validação ou para provocar erro do portal com outro tipo de exceção; o erro que o download levanta com `ValueError` (teto de páginas, opção ambígua) se testa com o `inp` montado pelo construtor, que valida. Limites do gate estão na docstring dele.
+Ficam fora do schema, cada um com o motivo:
+
+- **Resposta do portal:** envelope com erro, opção que o formulário não tem, nome ambíguo entre as opções lidas (TRF3), o teto de páginas da paginação (`recusar_alem_do_teto`) e o limite de registros por busca da API do STF. São erros da resposta ou do portal, não da entrada.
+- **Argumento que o método não aceita:** `TypeError` de nome desconhecido com dica de onde o argumento vale, como `incluir_corte_idh` em `TJPRScraper.cjsg_download`, `diretorio` em `FalcaoScraper.listar_decisoes` e `recusar_kwargs_sem_efeito`. Segue a regra do kwarg desconhecido.
+- **Argumento sem schema:** construtor (`timeout`, `max_captcha_*`, `politica`), setter (`TJSPScraper.set_method`), método de parse (`htmls` e `id_cnj_list` do mesmo tamanho, `incluir_corte_idh` em `TJPRScraper.cjsg_parse`, que chama a mesma função do validator do schema), catálogo sem schema (`tribunal` dos catálogos do TSE, `tree_key` das árvores do eSAJ).
+- **Estado do raspador ou do disco:** `diretorio` dentro de `download_path` no `cpopg` do TJSP, checkpoint gravado com a busca dividida no Falcão, `checkpoint_dir` com `diretorio` no Falcão (o `diretorio` é destino do download, fora do schema, como o `session=`).
+- **Datas do usuário:** o caminho de `converter_intervalo_usuario` e `validate_intervalo_datas`, inclusive a conferência antes de o auto-chunk do eSAJ dividir a busca (ver **`BACKEND_DATE_FORMAT` é só formato de saída**).
+
+Pendente, ainda fora do estado-alvo:
+
+- **TJSP `cpopg`/`cposg`:** `InputCPOPGTJSP` e `InputCPOSGTJSP` não estão ligados aos métodos, e `download_pecas` sem `baixar_movimentacoes` (`validar_download_pecas`) e sem `diretorio` ficam no client. O wiring precisa manter a falha por linha do CNJ inválido, que o `id_cnj: str | list[str]` do schema recusaria no lote inteiro.
+- **TSE `baixar_inteiros_teores`:** `InputBaixarInteirosTeoresTSE` repete a recusa do código solto no lugar da coleção, mas não está ligado ao método. O wiring passa a recusar `diretorio` que não é `str` (um `Path`, hoje aceito).
+- **TJSP, limite de 120 caracteres de `pesquisa`:** fica em `validate_pesquisa_length`, que levanta `QueryTooLongError`, exceção pública. No schema, o erro sairia como `ValidationError`, e mudar o tipo é decisão de API.
+- **STM:** `_clausula_do_termo`, tratado no PR do campo `tudo` (#702).
+
+Pronto, para cada regra de entrada nova ou movida:
+
+1. A regra está num validator do schema, e nenhum `raise ValueError` ou `raise TypeError` do client ou do download a repete.
+2. `tests/<sigla>/test_<endpoint>_schema.py` testa a recusa e a aceitação pelo schema.
+3. O contrato do tribunal testa a recusa pelo método público sem rede: `_request_with_retry` trocado por mock e `assert_not_called()`, ou `len(responses.calls) == 0`.
+4. A troca de tipo de exceção ou de mensagem visível está no `CHANGELOG.md`, em `[Unreleased]` > **Changed**.
+
+Duas guardas seguram a regra. `tests/test_entrada_validada_no_schema.py` reprova, em `courts/` e `aggregators/`, o `if` que lê `inp.<campo>` (ou um nome atribuído a partir dele, também na função aninhada) e levanta `ValueError` ou `TypeError`; o valor que volta de uma requisição não conta como derivado do `inp`, e a exceção deliberada fica em `PERMITIDOS`, com o motivo. Escapam dela a regra sobre o argumento cru, antes do schema (o `core` do TJES e o `tribunal` do DataJud eram assim), e o ajudante que recebe o campo com outro nome; a revisão cobre esses casos.
+
+`tests/test_download_confia_no_schema.py` reprova o teste que monta o `inp` com `model_construct` (que pula o schema) e espera `TypeError`, `ValueError` ou `ValidationError`: essa recusa o usuário nunca alcança, e o teste mantinha viva a validação duplicada no download (TJMT, até o PR que trouxe esta regra). `model_construct` continua válido para montar payload sem validação ou para provocar erro do portal com outro tipo de exceção; o erro que o download levanta com `ValueError` (teto de páginas, opção ambígua) se testa com o `inp` montado pelo construtor, que valida. Limites das duas guardas estão nas docstrings delas.
 
 ### `session=` fica fora do schema pydantic (decisão #185)
 

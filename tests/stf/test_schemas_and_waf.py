@@ -4,6 +4,7 @@ import sys
 import pytest
 from pydantic import ValidationError
 
+import juscraper as jus
 from juscraper.courts.stf._waf import obter_waf_token
 from juscraper.courts.stf.schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
@@ -26,6 +27,23 @@ def test_defaults():
 def test_contar_nao_aceita_tamanho_pagina():
     with pytest.raises(ValidationError):
         InputContarDecisoesSTF.model_validate({"pesquisa": "*", "tamanho_pagina": 10})
+
+
+def test_resume_sem_checkpoint_dir_e_recusado():
+    with pytest.raises(ValidationError, match=r"resume=True exige checkpoint_dir\."):
+        InputListarDecisoesSTF(pesquisa="*", resume=True)
+
+
+def test_resume_com_checkpoint_dir_passa(tmp_path):
+    assert InputListarDecisoesSTF(pesquisa="*", resume=True, checkpoint_dir=tmp_path).resume
+
+
+def test_listar_decisoes_recusa_resume_sem_checkpoint_dir_sem_rede(mocker):
+    scraper = jus.scraper("stf")
+    pedido = mocker.patch.object(scraper, "_request_with_retry")
+    with pytest.raises(ValidationError, match=r"resume=True exige checkpoint_dir\."):
+        scraper.listar_decisoes("dano moral", resume=True)
+    pedido.assert_not_called()
 
 
 def test_sem_playwright_orienta_a_instalar_o_extra(mocker):
