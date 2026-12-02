@@ -76,20 +76,32 @@ def test_sem_acento(texto: str, esperado: str) -> None:
     assert sem_acento(texto) == esperado
 
 
-_DECOMPOSICAO = {"normalize", "combining"}
+_FORMAS_QUE_TIRAM_ACENTO = {"NFD", "NFKD"}
 
 
-def _usa_decomposicao(no: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom]:
-    """``unicodedata.normalize``/``combining``, pelo atributo ou por ``from unicodedata import``."""
+def _tira_acento_a_mao(no: ast.AST) -> TypeGuard[ast.Call | ast.Attribute | ast.ImportFrom | ast.Import]:
+    """Decomposição NFD/NFKD, ``combining`` ou ``unicodedata`` importado com outro nome.
+
+    NFC e NFKC compõem o texto sem tirar acento e ficam liberadas. O apelido
+    (``import unicodedata as ud``) é reprovado por esconder as chamadas.
+    """
+    if isinstance(no, ast.Import):
+        return any(alias.name == "unicodedata" and alias.asname for alias in no.names)
+    if isinstance(no, ast.ImportFrom):
+        return no.module == "unicodedata" and any(alias.name == "combining" for alias in no.names)
     if isinstance(no, ast.Attribute):
-        return no.attr in _DECOMPOSICAO and isinstance(no.value, ast.Name) and no.value.id == "unicodedata"
-    if isinstance(no, ast.ImportFrom) and no.module == "unicodedata":
-        return any(alias.name in _DECOMPOSICAO for alias in no.names)
-    return False
+        return no.attr == "combining" and isinstance(no.value, ast.Name) and no.value.id == "unicodedata"
+    if not isinstance(no, ast.Call) or not no.args:
+        return False
+    chamada = ast.unparse(no.func)
+    forma = no.args[0]
+    return chamada in {"unicodedata.normalize", "normalize"} and (
+        not isinstance(forma, ast.Constant) or forma.value in _FORMAS_QUE_TIRAM_ACENTO
+    )
 
 
 def test_decomposicao_unicode_so_em_utils_texto() -> None:
-    """``unicodedata.normalize`` e ``unicodedata.combining`` só aparecem em ``utils/texto.py``.
+    """A decomposição que tira acento (NFD, NFKD, ``combining``) só aparece em ``utils/texto.py``.
 
     Remover acento é :func:`sem_acento` (NFD, mantém "ª" e "º"); levar a ASCII
     é :func:`para_ascii` (NFKD). A mesma remoção já esteve escrita à mão no
@@ -100,6 +112,6 @@ def test_decomposicao_unicode_so_em_utils_texto() -> None:
         for modulo, arvore in arvores_do_pacote().items()
         if modulo != "utils/texto.py"
         for no in ast.walk(arvore)
-        if _usa_decomposicao(no)
+        if _tira_acento_a_mao(no)
     ]
     assert fora == []
