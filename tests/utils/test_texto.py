@@ -1,10 +1,18 @@
-"""Testes de :func:`juscraper.utils.texto.para_ascii`, que substitui o ``unidecode``."""
+"""Testes de :mod:`juscraper.utils.texto`.
 
+:func:`~juscraper.utils.texto.para_ascii` substitui o ``unidecode``;
+:func:`~juscraper.utils.texto.sem_acento` é a fonte única da remoção de
+acentos, conferida pelo gate no fim deste arquivo.
+"""
+
+import ast
 import unicodedata
+from typing import TypeGuard
 
 import pytest
 
-from juscraper.utils.texto import para_ascii
+from juscraper.utils.texto import para_ascii, sem_acento
+from tests._ast_do_pacote import arvores_do_pacote
 
 #: Blocos em que ``para_ascii`` promete o mesmo resultado do ``unidecode``:
 #: Latin-1, Latin Extended-A, Pontuação Geral e os símbolos avulsos da tabela.
@@ -46,3 +54,52 @@ def test_para_ascii_igual_ao_unidecode_nos_blocos_cobertos() -> None:
 )
 def test_para_ascii(texto: str, esperado: str) -> None:
     assert para_ascii(texto) == esperado
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("Órgão julgador", "Orgao julgador"),
+        ("CRISTÓVÃO SUTER", "CRISTOVAO SUTER"),
+        ("àâêôüÀÂÊÔÜ", "aaeouAAEOU"),
+        ("Ação", "Acao"),
+        ("DECISÃO", "DECISAO"),
+        # "ª" e "º" não são acento: ficam (``para_ascii`` daria "2a" e "no").
+        ("2ª Câmara Cível", "2ª Camara Civel"),
+        ("nº do processo", "nº do processo"),
+        # Caixa, aspas e travessões ficam como estão.
+        ("“Cível” – ß", "“Civel” – ß"),
+        ("", ""),
+    ],
+)
+def test_sem_acento(texto: str, esperado: str) -> None:
+    assert sem_acento(texto) == esperado
+
+
+_DECOMPOSICAO = {"normalize", "combining"}
+
+
+def _usa_decomposicao(no: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom]:
+    """``unicodedata.normalize``/``combining``, pelo atributo ou por ``from unicodedata import``."""
+    if isinstance(no, ast.Attribute):
+        return no.attr in _DECOMPOSICAO and isinstance(no.value, ast.Name) and no.value.id == "unicodedata"
+    if isinstance(no, ast.ImportFrom) and no.module == "unicodedata":
+        return any(alias.name in _DECOMPOSICAO for alias in no.names)
+    return False
+
+
+def test_decomposicao_unicode_so_em_utils_texto() -> None:
+    """``unicodedata.normalize`` e ``unicodedata.combining`` só aparecem em ``utils/texto.py``.
+
+    Remover acento é :func:`sem_acento` (NFD, mantém "ª" e "º"); levar a ASCII
+    é :func:`para_ascii` (NFKD). A mesma remoção já esteve escrita à mão no
+    TJMT, no TJRR e no cpopg do TJSP.
+    """
+    fora = [
+        f"{modulo}:{no.lineno}"
+        for modulo, arvore in arvores_do_pacote().items()
+        if modulo != "utils/texto.py"
+        for no in ast.walk(arvore)
+        if _usa_decomposicao(no)
+    ]
+    assert fora == []
