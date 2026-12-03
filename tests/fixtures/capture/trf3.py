@@ -4,7 +4,7 @@ Rodar a partir da raiz do repositório::
 
     uv run python -m tests.fixtures.capture.trf3
 
-Passa pelos helpers de produção em :mod:`juscraper.courts.trf3.download`
+Passa pelos helpers de produção em :mod:`juscraper.courts._pje_api.download`
 (``baixar_processo``, ``baixar_documento``) com um ``request_fn`` que grava
 cada resposta crua. Se a API mudar de forma, a captura quebra antes de os
 samples ficarem velhos.
@@ -21,23 +21,14 @@ documento do cenário ``paginado`` do ``cpopg``.
 """
 from __future__ import annotations
 
-import json
 import logging
-import time
 from pathlib import Path
 from typing import Any
 
-import requests
-
 import juscraper as jus
-from juscraper.courts.trf3.download import (
-    BASE_URL_1G,
-    BASE_URL_2G,
-    PROCESSOS_PATH,
-    baixar_documento,
-    baixar_processo,
-    buscar_processo,
-)
+from juscraper.courts._pje_api.download import baixar_documento, baixar_processo, buscar_processo
+from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
+from tests.fixtures.capture._pje_api import gravador
 
 logger = logging.getLogger(__name__)
 
@@ -67,33 +58,7 @@ CENARIOS: dict[str, list[tuple[str, str]]] = {
         ("sem_resultado", "5003536-21.2025.4.03.6342"),
     ],
 }
-BASE_URLS = {"cpopg": BASE_URL_1G, "cposg": BASE_URL_2G}
-
-
-def _nome_arquivo(cenario: str, url: str, params: dict[str, Any] | None) -> str:
-    """Deriva o nome do sample a partir da rota pedida."""
-    caminho = url.split(PROCESSOS_PATH, 1)[1].strip("/")
-    if not caminho:
-        return f"{cenario}_busca.json"
-    recurso = caminho.split("/")[-1]
-    if params and "page" in params:
-        return f"{cenario}_{recurso}_page_{params['page']}.json"
-    return f"{cenario}_{recurso}.json"
-
-
-def _gravador(scraper, cenario: str, dest: Path):
-    """``request_fn`` que delega ao retry do scraper e grava a resposta JSON."""
-
-    def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
-        resp: requests.Response = scraper._request_with_retry(method, url, **kwargs)  # pylint: disable=protected-access
-        nome = _nome_arquivo(cenario, url, kwargs.get("params"))
-        corpo = json.dumps(resp.json(), ensure_ascii=False, indent=1) + "\n"
-        (dest / nome).write_text(corpo, encoding="utf-8")
-        logger.info("[trf3]   %s", nome)
-        time.sleep(0.5)
-        return resp
-
-    return request_fn
+APLICACOES = {"cpopg": APLICACAO_1G, "cposg": APLICACAO_2G}
 
 
 def capturar_endpoint(scraper, endpoint: str) -> dict[str, Any]:
@@ -105,13 +70,13 @@ def capturar_endpoint(scraper, endpoint: str) -> dict[str, Any]:
     brutos: dict[str, Any] = {}
     for cenario, cnj in CENARIOS[endpoint]:
         logger.info("[trf3] %s/%s: %s", endpoint, cenario, cnj)
-        request_fn = _gravador(scraper, cenario, dest)
+        request_fn = gravador(scraper, cenario, dest, logger)
         if cenario == "sem_resultado":
-            busca = buscar_processo(request_fn, BASE_URLS[endpoint], cnj)
+            busca = buscar_processo(request_fn, APLICACOES[endpoint], cnj)
             if busca["result"]:
                 raise RuntimeError(f"[trf3] {cnj} deveria não ter resultado em {endpoint}")
             continue
-        bruto = baixar_processo(request_fn, BASE_URLS[endpoint], cnj)
+        bruto = baixar_processo(request_fn, APLICACOES[endpoint], cnj)
         if bruto is None:
             raise RuntimeError(f"[trf3] {cnj} sem resultado em {endpoint}; escolha outro CNJ")
         brutos[cenario] = bruto
@@ -130,7 +95,7 @@ def main() -> None:
     bruto = brutos_1g["paginado"]
     id_documento = bruto["documentos"][0]["result"][0]["id"]
     request_fn = scraper._request_with_retry  # pylint: disable=protected-access
-    pdf = baixar_documento(request_fn, BASE_URL_1G, id_documento, bruto["busca"]["idProcesso"])
+    pdf = baixar_documento(request_fn, APLICACAO_1G, id_documento, bruto["busca"]["idProcesso"])
     pecas = SAMPLES / "cpopg_pecas"
     pecas.mkdir(parents=True, exist_ok=True)
     (pecas / "documento.pdf").write_bytes(pdf)

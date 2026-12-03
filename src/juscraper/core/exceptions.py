@@ -231,9 +231,11 @@ class ExtraAusenteError(_RecriaSemInit, ImportError):
         super().__init__(f"{mensagem} {complemento}" if complemento else mensagem, name=pacote)
 
     def __setstate__(self, state: object) -> None:
-        """Restaura também o ``name`` do ``ImportError``, que não fica no ``__dict__``."""
+        """Restaura também ``name`` e ``msg`` do ``ImportError``, que não ficam no ``__dict__``."""
         super().__setstate__(state)
-        self.name = self.pacote
+        # ``getattr``: um estado sem ``pacote`` (pickle de antes dele) não quebra a leitura.
+        self.name = getattr(self, "pacote", None)
+        self.msg = str(self.args[0]) if self.args else ""
 
 
 class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):

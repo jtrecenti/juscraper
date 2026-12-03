@@ -94,8 +94,9 @@ def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
     assert copia.args == erro.args
     assert vars(copia) == vars(erro)
     assert str(copia) == str(erro)
-    # O ``name`` do ``ImportError`` não fica no ``__dict__``.
+    # ``name`` e ``msg`` do ``ImportError`` não ficam no ``__dict__``.
     assert getattr(copia, "name", None) == getattr(erro, "name", None)
+    assert getattr(copia, "msg", None) == getattr(erro, "msg", None)
 
 
 @pytest.mark.parametrize(
