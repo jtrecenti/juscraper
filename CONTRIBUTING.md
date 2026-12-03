@@ -120,7 +120,7 @@ A perna marcada com `cobertura` na matriz mede a cobertura, publica o total e a 
 
 ### Marker `anti_bot` — bloqueio anti-bot esperado (refs #292)
 
-A consulta pública PJe de TRF1, TRF3 e TRF5 fica atrás do bot manager Akamai. De IPs de datacenter/CI o portal devolve `HTTP 403 Access Denied`, que o scraper detecta como `BotChallengeBlockedError` (bloqueio session-wide); o `cpopg` encerra o lote, registra as linhas com `motivo_falha` `bloqueio_anti_bot` e emite `BloqueioAntiBotWarning` (subclasse de `UserWarning`). Isso é **falha ambiental** — depende do IP do cliente, passa de IP residencial — e não regressão de código. O marker `anti_bot` distingue os dois casos sem esconder regressão real.
+A consulta pública PJe de TRF3 e TRF5 fica atrás do bot manager Akamai (a do TRF1 ficava até a troca para a API JSON, em novembro de 2026). De IPs de datacenter/CI o portal devolve `HTTP 403 Access Denied`, que o scraper detecta como `BotChallengeBlockedError` (bloqueio session-wide); o `cpopg` encerra o lote, registra as linhas com `motivo_falha` `bloqueio_anti_bot` e emite `BloqueioAntiBotWarning` (subclasse de `UserWarning`). Isso é **falha ambiental** — depende do IP do cliente, passa de IP residencial — e não regressão de código. O marker `anti_bot` distingue os dois casos sem esconder regressão real.
 
 O `tests/conftest.py` registra um hook (`pytest_runtest_makereport`, `wrapper=True`) que, **apenas** para testes marcados `anti_bot`, converte em `xfail` o `BotChallengeBlockedError` e o `BloqueioAntiBotWarning`, que o `filterwarnings = error` da suíte promove a exceção. O hook reconhece o aviso pela categoria, não pelo texto, que cita só as primeiras falhas. Qualquer outra exceção — parser quebrado, schema rejeitando input antes válido, coluna renomeada — continua falhando vermelho, e de IP residencial (sem bloqueio) o teste passa normal. Diferente do `xfail(strict=False)` cego de TJAP (Turnstile) e TJRR (PrimeFaces), que são bloqueios *permanentes*: o Akamai é *condicional ao IP*, então o teste só vira xfail quando o bloqueio de fato acontece.
 
@@ -220,7 +220,7 @@ Medição ao vivo demorada roda em segundo plano desde o início, com `python -u
 
 Código comum, como `core/` e `utils/`, não aponta tribunal; nesse caso, e antes de versão ou depois de refatoração ampla, rodar a execução completa: `uv run pytest tests -m "integration and not release"` e os notebooks pelo comando de **Notebooks como sanity check**.
 
-De IP residencial os testes `anti_bot` também passam, então `-m integration` os inclui; um bloqueio Akamai ainda vira `xfail` (ver **Marker `anti_bot`**). Uma falha que já existia na `main` aparece também na branch: para saber se a quebra veio da mudança, rodar o mesmo comando na `main` e comparar.
+De IP residencial os testes `anti_bot` também passam, então `-m integration` os inclui; um bloqueio Akamai ainda vira `xfail` (ver **Marker `anti_bot`**). Uma falha que já existia na `main` aparece também na branch: para saber se a quebra veio da mudança, rodar o mesmo comando na `main` e comparar. Rodar as duas ao mesmo tempo, uma vez cada (dois comandos em segundo plano, cada um na sua worktree), e não em sequência: com o Akamai do TRF3 segurando as requisições, cada rodada do `cpopg` leva minutos em timeouts e novas tentativas, e o resultado varia entre rodadas (em 01/12/2026, três rodadas seguidas da branch e da `main` levaram 15 min e deram `xfail` e `timeout` alternados nos dois lados).
 
 ### Workflow `Integração` (disparo manual)
 
