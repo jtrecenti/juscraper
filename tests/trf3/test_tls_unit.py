@@ -16,7 +16,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.trf3._tls import TLSNavegadorAdapter
+from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from tests.trf3._cjsg_mock import add_search, corpo_busca

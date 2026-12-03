@@ -946,7 +946,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 Batch methods keep one row per requested item even when the item fails, and
 say why in the `motivo_falha` column (`None` when the item was read). This
 holds for TJSP `cpopg` (table `basicos`) and `cposg`; for `cpopg` of TRF1,
-TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF3; for `baixar_acordaos`,
+TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1 and TRF3; for `baixar_acordaos`,
 `baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
@@ -965,7 +965,7 @@ partial Elasticsearch response.
 | `resposta_inesperada` | A page outside the known format, a compressed body that does not decompress, or another error without its own reason. |
 | `nao_pdf` | The PDF endpoint answered with something else; nothing was written. |
 | `sem_acordao` | The process was found, but without an accessible acórdão on that date. |
-| `bloqueio_anti_bot` | A bot manager (Akamai, CloudFront, AWS WAF, F5) challenged or blocked the request. |
+| `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
 | `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores` and TJSP `cpopg`/`cposg`. |
@@ -985,8 +985,8 @@ subclass. Wait a few minutes or switch networks, and ask again
 only for the failed rows. The values live in
 `juscraper.core.failures.MOTIVOS_FALHA`.
 
-TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF3
-`cposg(..., download_pecas=True)`, also add
+TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF1 and
+TRF3 `cposg(..., download_pecas=True)`, also add
 `pecas_falhas`, a list per process of `{"id": ..., "motivo_falha": ...}` for
 the documents that failed; a failed document does not change the process's
 `motivo_falha`. In TRF1, TRF3, TRF5 and TJPE, an error writing a document to disk

@@ -8,15 +8,15 @@ descrita em :mod:`juscraper.courts._pje_api.download`. O endereço antigo
 do 1º grau em 15/11/2026 está na docstring de
 :meth:`juscraper.courts.trf3.client.TRF3Scraper.cpopg`. A aplicação manda o
 cabeçalho ``x-pagina-origem`` em toda chamada, e o Akamai na frente do portal
-segura sem resposta as requisições sem TLS de navegador, por isso a sessão usa
-o transporte de :mod:`._tls`.
+segura sem resposta as requisições sem TLS de navegador, por isso as duas
+instalações declaram ``tls_navegador`` e a sessão usa o transporte de
+:mod:`juscraper.core.tls_navegador`.
 """
 from __future__ import annotations
 
 import requests
 
-from .._pje_api.download import AplicacaoPJe
-from .._pje_api.download import guarda_akamai as _guarda_akamai
+from .._pje_api.download import AplicacaoPJe, guarda_anti_bot
 
 #: Sigla usada nas mensagens de erro e de log.
 TRIBUNAL = "TRF3"
@@ -24,8 +24,8 @@ TRIBUNAL = "TRF3"
 BASE_URL_1G = "https://pje1g-consultapublica.trf3.jus.br"
 BASE_URL_2G = "https://pje2g-consultapublica.trf3.jus.br"
 
-APLICACAO_1G = AplicacaoPJe(TRIBUNAL, BASE_URL_1G, origem_url=BASE_URL_1G)
-APLICACAO_2G = AplicacaoPJe(TRIBUNAL, BASE_URL_2G, origem_url=BASE_URL_2G)
+APLICACAO_1G = AplicacaoPJe(TRIBUNAL, BASE_URL_1G, origem_url=BASE_URL_1G, tls_navegador=True)
+APLICACAO_2G = AplicacaoPJe(TRIBUNAL, BASE_URL_2G, origem_url=BASE_URL_2G, tls_navegador=True)
 
 
 def guarda_akamai(resp: requests.Response) -> None:
@@ -33,4 +33,4 @@ def guarda_akamai(resp: requests.Response) -> None:
 
     Usada pelo ``cjsg``; a consulta processual usa a guarda da família.
     """
-    _guarda_akamai(resp, TRIBUNAL)
+    guarda_anti_bot(resp, TRIBUNAL)

@@ -6,7 +6,7 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 import pandas as pd
 import pytest
@@ -289,6 +289,7 @@ def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
         status_code = 403
         url = busca_url(BASE_URL_1G)
         content = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
+        headers: ClassVar[dict[str, str]] = {}
 
     guarda_akamai(FakeResp())  # type: ignore[arg-type]
 

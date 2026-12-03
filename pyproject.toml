@@ -96,7 +96,8 @@ waf = [
     "playwright>=1.49",
 ]
 tls = [
-    # TLS de navegador (curl_cffi) na consulta processual do TRF3, cujo Akamai não responde ao `requests`.
+    # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
+    # que não respondem ao `requests`.
     "curl_cffi>=0.7",
 ]
 stf = [

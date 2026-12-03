@@ -1,0 +1,53 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "movimento": "Juntada de Informação de Prevenção",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": false,
+   "dataAtualizacao": "29/11/2023 20:20:38",
+   "idDocumento": "LbkM8TuhenDHWUjy9kopZwXPqQiarKdNhnp4ge3yFncxfZkDDP3S7XkXYoxUWvjeAszJ"
+  },
+  {
+   "movimento": "Recebidos os autos",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "29/11/2023 11:29:49",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Recebido pelo Distribuidor",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "29/11/2023 11:29:49",
+   "idDocumento": null
+  },
+  {
+   "movimento": "Distribuído por sorteio",
+   "movimentoExcluido": false,
+   "textoMovimentoExcluido": null,
+   "documento": null,
+   "documentoExcluido": false,
+   "documentoPendenteCiencia": true,
+   "dataAtualizacao": "29/11/2023 11:29:48",
+   "idDocumento": null
+  }
+ ],
+ "pageInfo": {
+  "current": 3,
+  "last": 3,
+  "size": 15,
+  "count": 34
+ }
+}

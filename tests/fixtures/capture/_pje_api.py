@@ -1,6 +1,7 @@
 """Helpers de captura comuns aos tribunais da família :mod:`juscraper.courts._pje_api`.
 
-Usados por ``tests/fixtures/capture/trf1.py`` e ``trf3.py``. Cada requisição
+Usados por ``tests/fixtures/capture/trf1.py`` e ``trf3.py``, que chamam
+:func:`capturar_endpoint` com os cenários de cada endpoint. Cada requisição
 passa pelos helpers de produção com um ``request_fn`` que grava a resposta
 crua num arquivo com o nome que :mod:`tests._pje_api` lê:
 
@@ -20,7 +21,7 @@ from typing import Any
 
 import requests
 
-from juscraper.courts._pje_api.download import PROCESSOS_PATH
+from juscraper.courts._pje_api.download import PROCESSOS_PATH, AplicacaoPJe, baixar_processo, buscar_processo
 
 
 def nome_arquivo(cenario: str, url: str, params: dict[str, Any] | None) -> str:
@@ -48,3 +49,42 @@ def gravador(scraper: Any, cenario: str, dest: Path, logger: logging.Logger) -> 
         return resp
 
     return request_fn
+
+
+def capturar_endpoint(
+    scraper: Any,
+    app: AplicacaoPJe,
+    cenarios: list[tuple[str, str]],
+    dest: Path,
+    logger: logging.Logger,
+) -> dict[str, Any]:
+    """Captura os cenários de um endpoint em ``dest`` e devolve os brutos de cada um.
+
+    ``cenarios`` traz ``(nome do cenário, CNJ formatado)``. O cenário
+    ``sem_resultado`` grava só a busca, que precisa vir vazia; os demais
+    precisam ser achados. Os JSON antigos de ``dest`` são apagados antes.
+
+    Raises:
+        RuntimeError: Cenário ``sem_resultado`` com resultado, ou outro
+            cenário sem resultado.
+    """
+    dest.mkdir(parents=True, exist_ok=True)
+    for antigo in dest.glob("*.json"):
+        antigo.unlink()
+    tag = f"[{app.tribunal.lower()}] {dest.name}"
+    brutos: dict[str, Any] = {}
+    for cenario, cnj in cenarios:
+        logger.info("%s/%s: %s", tag, cenario, cnj)
+        request_fn = gravador(scraper, cenario, dest, logger)
+        if cenario == "sem_resultado":
+            if buscar_processo(request_fn, app, cnj)["result"]:
+                raise RuntimeError(f"{tag}: {cnj} deveria não ter resultado")
+            continue
+        bruto = baixar_processo(request_fn, app, cnj)
+        if bruto is None:
+            raise RuntimeError(f"{tag}: {cnj} sem resultado; escolha outro CNJ")
+        brutos[cenario] = bruto
+        for recurso in ("movimentacoes", "documentos", "poloAtivo", "poloPassivo"):
+            info = bruto[recurso][0]["pageInfo"] if bruto[recurso] else "falhou"
+            logger.info("%s   %s: %s", tag, recurso, info)
+    return brutos

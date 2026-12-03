@@ -1,9 +1,10 @@
 """Base dos raspadores da consulta pública do PJe que consome a API JSON ``/v1``.
 
-A subclasse declara a instalação de 1º grau (:attr:`PJeAPIScraper.APLICACAO_1G`),
-a sigla e o schema de entrada; o ``cpopg`` e o par ``cpopg_download``/
-``cpopg_parse`` ficam aqui. O TRF3 acrescenta o ``cposg`` (2º grau) e o TLS de
-navegador; o TRF1 usa a base como está.
+A subclasse declara as instalações de 1º e 2º grau
+(:attr:`PJeAPIScraper.APLICACAO_1G` e :attr:`PJeAPIScraper.APLICACAO_2G`), a
+sigla e os schemas de entrada; o ``cpopg``, o ``cposg`` e os pares
+``*_download``/``*_parse`` ficam aqui. A instalação que declara
+``tls_navegador`` recebe o transporte de :mod:`juscraper.core.tls_navegador`.
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ from ...core.failures import (
     motivo_falha_ou_inesperada,
 )
 from ...core.http import HTTPScraper
+from ...core.tls_navegador import montar_tls_navegador
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
@@ -59,19 +61,24 @@ def _id_documento(doc: object) -> object:
 
 
 class PJeAPIScraper(HTTPScraper):
-    """Consulta processual de 1º grau na consulta pública do PJe (API JSON).
+    """Consulta processual de 1º e 2º grau na consulta pública do PJe (API JSON).
 
     A subclasse define :attr:`TRIBUNAL_NAME`, :attr:`APLICACAO_1G`,
-    :attr:`INPUT_CPOPG` e os perfis HTTP ``"api"`` (busca e detalhe) e
-    ``"documento"`` (PDF das peças) em ``perfis_http``.
+    :attr:`APLICACAO_2G`, :attr:`INPUT_CPOPG`, :attr:`INPUT_CPOSG` e os perfis
+    HTTP ``"api"`` (busca e detalhe) e ``"documento"`` (PDF das peças) em
+    ``perfis_http``.
     """
 
     #: Sigla do tribunal: logger ``juscraper.<sigla>``, barra de progresso e mensagens.
     TRIBUNAL_NAME: str = ""
     #: Instalação consultada pelo ``cpopg``.
     APLICACAO_1G: ClassVar[AplicacaoPJe]
+    #: Instalação consultada pelo ``cposg``.
+    APLICACAO_2G: ClassVar[AplicacaoPJe]
     #: Schema dos argumentos do ``cpopg`` (``extra="forbid"``).
     INPUT_CPOPG: type[CnjInputBase]
+    #: Schema dos argumentos do ``cposg`` (``extra="forbid"``).
+    INPUT_CPOSG: type[CnjInputBase]
 
     def __init__(
         self,
@@ -91,8 +98,11 @@ class PJeAPIScraper(HTTPScraper):
         self._logger = self.APLICACAO_1G.logger
 
     def _configure_session(self, session: requests.Session) -> None:
-        """Cabeçalhos de uma chamada XHR do Chrome."""
+        """Cabeçalhos de uma chamada XHR do Chrome e TLS de navegador nas instalações que o exigem."""
         session.headers.update(API_HEADERS)
+        bases = [app.api_url for app in (self.APLICACAO_1G, self.APLICACAO_2G) if app.tls_navegador]
+        if bases:
+            montar_tls_navegador(session, bases)
 
     # --- internos -------------------------------------------------------
 
@@ -108,9 +118,10 @@ class PJeAPIScraper(HTTPScraper):
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
         return [clean_cnj(c) for c in raw]
 
-    # Gancho: o TRF3 escolhe a instalação de 2º grau pelo endpoint; a base só tem o ``cpopg``.
-    def _alvo(self, endpoint: str) -> tuple[type[CnjInputBase], AplicacaoPJe]:  # noqa: ARG002
-        """Schema de entrada e instalação que atendem o ``endpoint``."""
+    def _alvo(self, endpoint: str) -> tuple[type[CnjInputBase], AplicacaoPJe]:
+        """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
+        if endpoint == "cposg":
+            return self.INPUT_CPOSG, self.APLICACAO_2G
         return self.INPUT_CPOPG, self.APLICACAO_1G
 
     def _baixar(
@@ -471,3 +482,92 @@ class PJeAPIScraper(HTTPScraper):
             >>> df = trf1.cpopg("0000000-00.0000.0.00.0000")
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
+
+    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
+        """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
+
+        Mesmo retorno e mesmos avisos de :meth:`cpopg_download`, consultando a
+        aplicação de 2º grau. Os argumentos são os de :meth:`cposg`, mas não
+        baixa peças: ``download_pecas=True`` ou um ``diretorio`` levantam
+        ``TypeError``.
+
+        Returns:
+            Lista alinhada à entrada, com o dicionário de envelopes JSON de
+                cada processo ou ``None``.
+        """
+        return self._download("cposg", "cposg_download", id_cnj, **kwargs)
+
+    def cposg_parse(self, brutos: list[dict[str, Any] | None], id_cnj_list: list[str]) -> pd.DataFrame:
+        """Transforma a saída de :meth:`cposg_download` num DataFrame, uma linha por CNJ.
+
+        Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha``.
+
+        Args:
+            brutos: Lista devolvida por :meth:`cposg_download`, com um
+                dicionário de envelopes JSON ou ``None`` por CNJ.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``.
+
+        Returns:
+            Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
+                ``motivo_falha``.
+
+        Raises:
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
+            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
+        """
+        return self._parse(brutos, id_cnj_list, "cposg_parse")
+
+    def cposg(
+        self,
+        id_cnj: str | list[str],
+        *,
+        download_pecas: bool = False,
+        diretorio: str | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame:
+        """Consulta processos de 2º grau na consulta pública do PJe.
+
+        O CNJ do recurso costuma ser o mesmo do processo de origem; a consulta
+        de 2º grau devolve o recurso (apelação, agravo, remessa) que tramita
+        no tribunal com esse número. Se a busca devolver mais de um processo
+        com o número pedido, só o primeiro é consultado, e o logger
+        ``juscraper.<sigla>`` (``juscraper.trf1``, ``juscraper.trf3``) avisa
+        quantos a busca devolveu; nas consultas observadas a busca devolveu
+        no máximo um.
+
+        No TRF1 e no TRF3, exige o extra ``juscraper[tls]``: a API de 2º grau
+        só responde a clientes com TLS de navegador (Cloudflare no TRF1,
+        Akamai no TRF3).
+
+        Args:
+            id_cnj: CNJ único ou lista, com ou sem máscara.
+            download_pecas: Se ``True``, baixa o PDF de cada documento listado
+                no processo, logo depois dos dados do processo. Só por nome.
+                Default ``False``.
+            diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
+                Quando omitido, usa ``download_path`` do construtor. Só tem
+                efeito com ``download_pecas=True``.
+            **kwargs: Nenhum outro argumento é aceito; nome desconhecido
+                levanta ``TypeError``.
+
+        Returns:
+            DataFrame com as mesmas colunas e o mesmo tratamento de falhas de
+                :meth:`cpopg`. No 2º grau, ``orgao_julgador_colegiado`` traz a
+                turma, e o CNJ sem recurso no 2º grau sai como linha só com
+                ``id_cnj`` e ``motivo_falha`` ``None``.
+
+        Raises:
+            TypeError: Kwarg desconhecido.
+            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+                instalado.
+
+        Avisos:
+            ``UserWarning``: ``diretorio`` sem ``download_pecas=True``. A
+            consulta segue, sem as peças.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf1 = jus.scraper("trf1")
+            >>> df = trf1.cposg("0000000-00.0000.0.00.0000")
+        """
+        return self._consulta("cposg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)

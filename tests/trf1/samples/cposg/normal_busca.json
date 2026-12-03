@@ -1,0 +1,35 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "idProcesso": "GLGO3OPBs3axvIIQY9t3o41-GYdiSuvT19LguvjCUHUo2brdneqrbh9wUJwYN2cpWg",
+   "numeroProcesso": "1008828-35.2021.4.01.3502",
+   "classe": "APELAÇÃO CÍVEL",
+   "classeSigla": "ApCiv",
+   "assunto": "Sem registro na ANVISA",
+   "ultimaMovimentacao": null,
+   "partes": {
+    "poloAtivo": {
+     "nomeParte": "ALTAIR DA SILVA JUNQUEIRA",
+     "qntOutros": 0,
+     "sigiloso": false,
+     "suspenso": false
+    },
+    "poloPassivo": {
+     "nomeParte": "ESTADO DE GOIAS",
+     "qntOutros": 2,
+     "sigiloso": false,
+     "suspenso": false
+    }
+   }
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 30,
+  "count": 1
+ }
+}

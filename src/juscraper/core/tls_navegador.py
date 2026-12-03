@@ -1,18 +1,22 @@
-"""Transporte com TLS de navegador para a consulta pública do PJe do TRF3.
+"""Transporte com TLS de navegador (``curl_cffi``) para portais cujo anti-bot filtra pela impressão digital TLS.
 
-O Akamai na frente de ``pje1g-consultapublica`` e ``pje2g-consultapublica``
-filtra pela impressão digital TLS/HTTP2 do cliente: uma requisição do
-``requests`` fica sem resposta até o timeout, inclusive de IP residencial,
-enquanto a mesma requisição feita com a impressão digital do Chrome responde
-(diagnóstico no PR #398). :class:`TLSNavegadorAdapter` é um adapter do
-``requests`` que entrega a requisição ao ``curl_cffi`` imitando o Chrome. A
-sessão do raspador continua sendo uma ``requests.Session``, e o retry e os
-motivos de falha de :class:`~juscraper.core.http.HTTPScraper` não mudam.
+Alguns portais só respondem a clientes com a impressão digital TLS/HTTP2 de um
+navegador. O Akamai na frente da consulta pública do PJe do TRF3
+(``pje1g-consultapublica`` e ``pje2g-consultapublica``) deixa a requisição do
+``requests`` sem resposta até o timeout, inclusive de IP residencial
+(diagnóstico no PR #398). O Cloudflare na frente da consulta pública de 2º
+grau do TRF1 (``pje2g-consultapublica.trf1.jus.br``) responde 403 com o
+desafio ``cf-mitigated: challenge`` ao ``requests`` e 200 à mesma requisição
+com a impressão digital do Chrome (medido em 02/12/2026).
+:class:`TLSNavegadorAdapter` é um adapter do ``requests`` que entrega a
+requisição ao ``curl_cffi`` imitando o Chrome. A sessão do raspador continua
+sendo uma ``requests.Session``, e o retry e os motivos de falha de
+:class:`~juscraper.core.http.HTTPScraper` não mudam.
 
 O ``curl_cffi`` é o extra opcional ``juscraper[tls]``. Ele só é importado na
-primeira requisição: sem o extra, o raspador é criado, e a primeira consulta
-do ``cpopg``/``cposg`` levanta ``ImportError`` com a instrução de instalação.
-O ``cjsg`` usa o adapter quando o extra está instalado
+primeira requisição: sem o extra, o raspador é criado, e a primeira
+requisição que passa pelo adapter levanta ``ImportError`` com a instrução de
+instalação. O ``cjsg`` do TRF3 usa o adapter quando o extra está instalado
 (:func:`tls_navegador_disponivel`) e, sem ele, segue com o ``requests``, que o
 portal de jurisprudência atende de IP residencial, mas não de IP de
 datacenter.
@@ -42,8 +46,8 @@ IMPERSONATE = "chrome"
 _CABECALHOS_DO_CURL = frozenset({"connection", "accept-encoding", "content-length", "host"})
 
 MENSAGEM_SEM_EXTRA = (
-    "A consulta processual do TRF3 (cpopg e cposg) precisa do curl_cffi: o Akamai do portal "
-    "não responde a clientes sem TLS de navegador. Instale com `pip install 'juscraper[tls]'`."
+    "Esta consulta precisa do curl_cffi: o anti-bot do portal só responde a clientes com TLS de "
+    "navegador. Instale com `pip install 'juscraper[tls]'`."
 )
 
 
