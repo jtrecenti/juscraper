@@ -44,6 +44,7 @@ uv run pre-commit run --files <arquivos>    # antes de concluir uma alteração
 | Conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida) | `CONTRIBUTING.md` > **Contagem de páginas e resultados em HTML** > **Conferência de cada resposta** |
 | Raspador novo ou que passa a paginar: casos em `tests/<sigla>/_conferencia.py` | `CONTRIBUTING.md` > **Conferência de cada resposta** (gate de comportamento) |
 | Samples, integração, CI, rodar testes localmente | `CONTRIBUTING.md` > **Tests** (com **Rodar os testes localmente** e **Integração local**) |
+| `cjsg` do TJPE (área fechada) | `CONTRIBUTING.md` > **`cjsg` do TJPE** |
 | Lint, tipos e complexidade | `CONTRIBUTING.md` > **Política de lint e adoção gradual** (com **Gate de tipos**) e **Complexidade de código (lizard + complexipy)** |
 
 ## API pública e changelog

@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import warnings
 from datetime import date
+from typing import Any
 
+import bs4
 import pytest
 import requests
 import responses
@@ -72,15 +74,19 @@ def _add_lista(botao: str, lista: str) -> None:
     _add_post_escolha(lista, match=[urlencoded_body_subset_matcher({botao: botao})])
 
 
+_FILTROS: dict[str, Any] = {
+    "data_julgamento_inicio": "12/01/2010",
+    "data_julgamento_fim": "13/01/2010",
+    "meio_tramitacao": "FISICO",
+}
+
+
 def _cjsg(tipo_decisao: TipoDecisao = "acordaos", **kwargs):
-    return jus.scraper("tjpe").cjsg(
-        "dano moral",
-        data_julgamento_inicio="12/01/2010",
-        data_julgamento_fim="13/01/2010",
-        meio_tramitacao="FISICO",
-        tipo_decisao=tipo_decisao,
-        **kwargs,
-    )
+    return jus.scraper("tjpe").cjsg("dano moral", tipo_decisao=tipo_decisao, **_FILTROS, **kwargs)
+
+
+def _cjsg_download(tipo_decisao: TipoDecisao = "acordaos"):
+    return jus.scraper("tjpe").cjsg_download("dano moral", tipo_decisao=tipo_decisao, **_FILTROS)
 
 
 @pytest.mark.parametrize(("tipo_decisao", "botao", "lista", "n_linhas"), [ACORDAOS, MONOCRATICAS])
@@ -98,10 +104,11 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
     _add_lista(botao, lista)
     _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
 
-    # Além do aviso da divisão, o de que as janelas somam menos que o teto: a escolha no teto é de outra busca.
+    # Além do aviso da divisão, o de que as janelas somam menos que o teto (a escolha no teto é de outra busca),
+    # com a soma das listas baixadas, só do tipo pedido, separada da contagem da escolha.
     with (
         pytest.warns(UserWarning, match="pelo menos 1000 resultados.*dividida por data_julgamento"),
-        pytest.warns(UserWarning, match="somaram 5"),
+        pytest.warns(UserWarning, match=f"somaram 5.* as listas baixadas das janelas somaram {n_linhas} documentos"),
     ):
         df = _cjsg(tipo_decisao)
 
@@ -110,6 +117,36 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
     if tipo_decisao == "acordaos":
         assert set(df["data_julgamento"]) == {date(2010, 1, 13)}
     assert len(responses.calls) == 7
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_divisao_le_cada_pagina_da_lista_uma_vez(mocker, monkeypatch):
+    """Na divisão, cada página da lista é lida uma vez: documentos, índices e total saem da mesma árvore.
+
+    Antes, a página era lida inteira, de novo em pedaços, um por documento, e
+    outra vez para o total: seis leituras da página 1 de quatro acórdãos.
+    """
+    mocker.patch("time.sleep")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+    _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
+    # Toda leitura da página, inclusive a de um helper fora do TJPE (a contagem de ``utils.pagination``).
+    leituras_da_lista = 0
+    iniciar = bs4.BeautifulSoup.__init__
+
+    def contar(self, markup="", *args, **kwargs):
+        nonlocal leituras_da_lista
+        leituras_da_lista += "resultadoDataTable" in str(markup)
+        iniciar(self, markup, *args, **kwargs)
+
+    monkeypatch.setattr(bs4.BeautifulSoup, "__init__", contar)
+
+    with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram"):
+        brutos = _cjsg_download()
+
+    assert len(brutos) == 1
+    assert leituras_da_lista == 1
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -142,31 +179,27 @@ def test_busca_abaixo_do_teto_sem_paginas_guarda_o_que_baixou(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_todos_no_teto_sem_acordao_nas_janelas_refaz_com_as_monocraticas(mocker):
-    """Em ``"todos"``, a busca no teto busca os acórdãos; sem acórdão em janela nenhuma, refaz com as monocráticas.
+def test_todos_no_teto_baixa_os_dois_tipos_de_cada_janela(mocker):
+    """Em ``"todos"``, cada janela baixa os acórdãos e depois as monocráticas, na sessão da escolha da janela.
 
-    A escolha no teto não diz se a busca tem acórdão. No dia 15/01/2025, a
-    escolha de "inventário" nos eletrônicos tem só uma monocrática.
+    O dia 13 tem 4 acórdãos e 1 monocrática; a escolha das monocráticas vai
+    com o ViewState da escolha do dia (``j_id2``). As janelas somam 5, as
+    linhas baixadas.
     """
     mocker.patch("time.sleep")
-    for botao in (None, BOTAO_MONOCRATICAS):
-        _add_busca_com_datas("14/01/2025", "15/01/2025", "cjsg/escolha_teto.html", meio="ELETRONICO")
-        _add_busca_com_datas("15/01/2025", "15/01/2025", "cjsg/um_documento_escolha.html", meio="ELETRONICO")
-        if botao:
-            _add_lista(botao, "cjsg/um_documento_resultado.html")
-        _add_busca_com_datas("14/01/2025", "14/01/2025", "cjsg/no_results_todos.html", meio="ELETRONICO")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    for botao, lista in ((BOTAO_ACORDAOS, "cjsg/janela_resultado.html"), MONOCRATICAS[1:3]):
+        corpo = {botao: botao, "javax.faces.ViewState": "j_id2"}
+        _add_post_escolha(lista, match=[urlencoded_body_subset_matcher(corpo)])
+    _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
 
-    with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram 1"):
-        df = jus.scraper("tjpe").cjsg(
-            "inventário",
-            data_julgamento_inicio="14/01/2025",
-            data_julgamento_fim="15/01/2025",
-            meio_tramitacao="ELETRONICO",
-            tipo_decisao="todos",
-        )
+    with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram 5"):
+        df = _cjsg("todos")
 
-    assert len(df) == 1
-    assert df["decisao"].notna().all()
+    assert df["acordao"].notna().tolist() == [True] * 4 + [False]
+    assert df["decisao"].notna().tolist() == [False] * 4 + [True]
+    assert len(responses.calls) == 8
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -257,6 +290,43 @@ def test_auto_chunk_false_com_o_tipo_zerado_no_teto_avisa_do_teto(mocker):
 
     assert df.empty
     assert not any("Nenhum documento encontrado" in str(aviso.message) for aviso in avisos)
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_todos_no_teto_com_um_tipo_zerado_avisa_do_tipo_que_fica_fora(mocker):
+    """Em ``"todos"`` com ``paginas``, a escolha no teto sem monocráticas baixa os acórdãos e avisa delas.
+
+    Zerado no teto não diz que a busca não tem monocráticas: o teto pode ter
+    sido preenchido pelos acórdãos.
+    """
+    mocker.patch("time.sleep")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+
+    with pytest.warns(UserWarning, match="nenhum dos que o portal entrega é de Decisões Monocráticas"):
+        df = _cjsg("todos", paginas=1)
+
+    assert len(df) == 4
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_todos_no_teto_sem_divisao_avisa_do_teto_uma_vez(mocker):
+    """Com ``auto_chunk=False``, as duas listas da busca no teto dão um aviso de teto só, e não um por tipo."""
+    mocker.patch("time.sleep")
+    escolha = load_sample("tjpe", "cjsg/escolha_janela.html")
+    assert escolha.count("4 documentos encontrados") == 1
+    _add_get_consulta()
+    no_teto = escolha.replace("4 documentos encontrados", "999 documentos encontrados")
+    responses.add(responses.POST, CONSULTA_URL, body=no_teto)
+    _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+    _add_lista(BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html")
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        df = _cjsg("todos", auto_chunk=False)
+
+    assert len(df) == 5
+    assert sum("parou no teto" in str(aviso.message) for aviso in avisos) == 1
 
 
 @pytest.mark.parametrize("auto_chunk", [True, False])

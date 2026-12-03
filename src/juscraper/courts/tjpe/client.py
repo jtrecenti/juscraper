@@ -373,10 +373,11 @@ class TJPEScraper(HTTPScraper):
                 de um tipo só perdia documentos: em janeiro de 2010, "dano
                 moral" nos físicos dava 38 acórdãos, e pela escolha 39, os
                 mesmos e mais um (01/12/2026). Com ``"todos"``, vêm os
-                acórdãos; se a busca não tiver acórdão, as decisões
-                monocráticas. Sem ``meio_tramitacao``, essa escolha vale para
-                cada meio: os físicos podem vir como monocráticas e os
-                eletrônicos como acórdãos.
+                acórdãos e depois as monocráticas de cada busca (de cada meio
+                e de cada janela da divisão por data), baixados na mesma
+                sessão; ``paginas`` vale para cada tipo (``paginas=1`` traz
+                até 5 acórdãos e 5 monocráticas por meio). As linhas de
+                acórdão têm ``acordao``, e as de monocrática, ``decisao``.
             auto_chunk: Default ``True``. O portal entrega no máximo 1000
                 documentos por busca, somados acórdãos e monocráticas, e só
                 depois separa os tipos: a contagem de um tipo só pode ficar
@@ -422,21 +423,26 @@ class TJPEScraper(HTTPScraper):
                 da paginação sem a lista de resultados (sessão JSF expirada);
                 quando a página de resultados vem sem o cabeçalho "Documentos
                 encontrados: N" ou com mais documentos que ele; quando a
-                primeira página de uma busca de várias não vem cheia; ou
-                quando uma página dentro do total vem sem documentos ou
-                repete outra. Subclasse de ``ValueError``; com outra página
+                primeira página de uma busca de várias não vem cheia; quando
+                uma página dentro do total vem sem documentos ou repete
+                outra; ou quando a lista de um tipo de decisão vem com
+                blocos do outro tipo. Subclasse de ``ValueError``; com outra página
                 pedida já baixada, vem dentro do ``ColetaParcialError``.
             ColetaParcialError: Quando uma página falha depois de outra já
                 baixada, inclusive quando a busca dos eletrônicos falha depois
                 da dos físicos, ou quando uma requisição falha depois da
-                divisão por data de ``auto_chunk``. ``resultado`` traz as linhas já lidas dos dois
-                meios, e a mensagem diz o ``meio_tramitacao`` e as páginas a
-                pedir de novo.
+                divisão por data de ``auto_chunk``, ou quando, com ``"todos"``,
+                a lista das monocráticas falha depois da dos acórdãos.
+                ``resultado`` traz as linhas já lidas, e a mensagem diz o
+                ``meio_tramitacao`` ou o ``tipo_decisao`` e as páginas a pedir
+                de novo.
 
         Avisos:
             ``UserWarning``: Quando a busca chega ao teto de 1000
                 documentos: na primeira divisão por data, ou, com
-                ``auto_chunk=False``, porque a coleta para no teto.
+                ``auto_chunk=False``, porque a coleta para no teto; e, sem
+                divisão, quando o tipo pedido vem zerado na escolha no teto
+                e fica fora do resultado.
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado" (sem ``meio_tramitacao``, nos dois meios); o
                 resultado sai vazio. Com a pesquisa fora do ar,
@@ -455,7 +461,12 @@ class TJPEScraper(HTTPScraper):
                 delas sai em ``decisao``, coluna que só existe quando a
                 busca traz monocráticas (nos acórdãos, o texto sai em
                 ``acordao``). O portal não publica ``orgao_julgador`` nem
-                ``data_julgamento`` das monocráticas.
+                ``data_julgamento`` das monocráticas, nem a
+                ``data_publicacao`` dos processos eletrônicos, que sai
+                ``NaT``: as monocráticas eletrônicas ficam sem data. O
+                campo que o portal mostra como "-" sai ``None``.
+                ``processo`` vem como o portal o mostra, com a classe junto
+                do número.
 
         Examples: Exemplo
             >>> import juscraper as jus

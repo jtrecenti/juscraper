@@ -8,6 +8,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjpe data_julgamento
     python -m tests.fixtures.capture.tjpe eletronico
     python -m tests.fixtures.capture.tjpe um_documento
+    python -m tests.fixtures.capture.tjpe todos
 
 Saves raw HTML/XML responses under ``tests/tjpe/samples/cjsg/``. TJPE's
 flow is JSF/RichFaces-based and spans **three different XHTML endpoints**
@@ -73,6 +74,12 @@ Scenarios (the first three per the umbrella issue, #197):
   nas monocráticas. Files: ``um_documento_escolha.html``,
   ``um_documento_resultado.html``, gravados só depois de conferidos
   (:func:`capture_um_documento`).
+
+- **todos** — 4 chamadas (GET + POST consulta com os dois tipos + POST
+  escolha dos acórdãos + POST escolha das monocráticas, com o ViewState da
+  escolha): a segunda escolha na mesma sessão, como o raspador faz em
+  ``tipo_decisao="todos"``. File: ``todos_monocraticas_mesma_sessao.html``
+  (:func:`capture_todos`).
 
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by URL path + HTTP method + scenario. Os cenários
@@ -389,8 +396,45 @@ def capture_janela() -> None:
     logger.info("[tjpe/janela] -> %s", ", ".join(paginas))
 
 
+def capture_todos() -> None:
+    """Grava a lista das monocráticas escolhida na mesma sessão, depois da dos acórdãos (``tipo_decisao="todos"``).
+
+    O raspador escolhe o segundo tipo com o ViewState da página de escolha,
+    depois de abrir a lista do primeiro. File:
+    ``todos_monocraticas_mesma_sessao.html``, gravado só depois de conferido:
+    a escolha do dia de :data:`JANELA` traz os dois tipos abaixo do teto, a
+    lista dos acórdãos vem primeiro, e a das monocráticas, pedida na mesma
+    sessão, traz os documentos que a escolha contou, sem bloco de acórdão.
+
+    Raises:
+        RuntimeError: Uma página não passa na conferência; nada é gravado.
+    """
+    pesquisa, dia = JANELA
+    texto_dia = dia.strftime("%d/%m/%Y")
+    filtros = {"data_julgamento_inicio": texto_dia, "data_julgamento_fim": texto_dia, "meio_tramitacao": "FISICO"}
+    session = jus.scraper("tjpe").session
+    request_fn = request_fn_da_sessao(session)
+    escolha, viewstate, contagens = _escolha(session, pesquisa, **filtros)
+    if not 0 < sum(contagens.values()) < MAX_RESULTS or 0 in contagens.values():
+        raise RuntimeError(f"[tjpe] a janela não tem os dois tipos abaixo do teto: {contagens}; nada foi gravado")
+    listas: dict[str, pd.DataFrame] = {}
+    html = ""
+    for rotulo in ("Acórdãos", "Decisões Monocráticas"):
+        html, _ = step3_choose_tipo(request_fn, viewstate, escolha, rotulo)
+        listas[rotulo] = df = cjsg_parse([html], tipo_decisao="todos")
+        if extract_total_docs(html) != contagens[rotulo] or len(df) != contagens[rotulo]:
+            raise RuntimeError(
+                f"[tjpe] a lista de {rotulo} não traz os {contagens[rotulo]} documentos; nada foi gravado"
+            )
+    if listas["Decisões Monocráticas"]["decisao"].isna().any() or "acordao" in listas["Decisões Monocráticas"]:
+        raise RuntimeError("[tjpe] a segunda escolha não devolveu só monocráticas; nada foi gravado")
+    dump(samples_dir_for("tjpe", "cjsg") / "todos_monocraticas_mesma_sessao.html", html.encode("utf-8"))
+    logger.info("[tjpe/todos] -> todos_monocraticas_mesma_sessao.html (%s)", contagens)
+
+
 #: Cenários gravados fora do raspador, cada um com a sua conferência.
 ESPECIAIS = {
+    "todos": capture_todos,
     "escolha_teto": capture_escolha_teto,
     "janela": capture_janela,
     "relator_invalido": capture_relator_invalido,
