@@ -159,7 +159,7 @@ def _avisar(falhas: list[tuple[str, str]], sem_consulta: int, metodo: str) -> No
             f"{sem_consulta} pagina(s) ficaram sem consulta, com {MOTIVO_CAPTCHA_ESGOTADO}."
         )
     if MOTIVO_NAO_ENCONTRADO in motivos:
-        frases.append(f'{MOTIVO_NAO_ENCONTRADO}: o portal respondeu "Nenhum processo encontrado".')
+        frases.append(f"{MOTIVO_NAO_ENCONTRADO}: o portal diz nao ter o numero.")
     if motivos - {MOTIVO_NAO_ENCONTRADO}:
         frases.append("Rode o cposg de novo mais tarde para os que falharam.")
     avisar_falhas([f"{pagina}: {motivo}" for pagina, motivo in falhas], metodo, "consulta(s)", " ".join(frases))

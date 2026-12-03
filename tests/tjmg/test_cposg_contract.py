@@ -195,7 +195,7 @@ def test_cposg_not_found_keeps_id_cnj_row(scraper):
         df = scraper.cposg("1234567-89.2020.8.13.0024")
 
     assert df.to_dict(orient="records") == [{"id_cnj": "12345678920208130024", "motivo_falha": "nao_encontrado"}]
-    assert "Nenhum processo encontrado" in str(avisos[0].message)
+    assert "o portal diz nao ter o numero" in str(avisos[0].message)
     assert "Rode o cposg de novo" not in str(avisos[0].message)
 
 
