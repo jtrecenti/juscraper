@@ -20,6 +20,7 @@ from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import ConferenciaDePaginas, Paginas, paginas_no_intervalo
 from .cjpg_parse import MARCA_PAGINA_NAO_BAIXADA, cjpg_chaves, cjpg_n_itens, cjpg_n_pags
+from .download import pasta_da_chamada
 from .parse import _raise_page_error
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
@@ -224,28 +225,28 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     )
     sigla = _sigla(u_base, tribunal)
     n_pags = _extract_page_count(r0, download_path, sigla)
-    timestamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
-    path = Path(download_path) / "cjpg" / timestamp
-    path.mkdir(parents=True, exist_ok=True)
+    with pasta_da_chamada(download_path, "cjpg") as path:
+        if n_pags == 0:
+            _save_page(path, 1, r0.text)
+            return str(path)
 
-    if n_pags == 0:
-        _save_page(path, 1, r0.text)
+        paginas_list = _normalize_pages(paginas, n_pags, u_base, tribunal=sigla)
+        # Cada página gravada tem de ser de resultados, com linhas dentro do total
+        # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+        conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
+
+        first_page_in_range = 1 in paginas_list
+        if first_page_in_range:
+            primeira = BeautifulSoup(r0.text, "html.parser")
+            conferencia.conferir(1, cjpg_n_itens(primeira), chaves=cjpg_chaves(primeira))
+            _save_page(path, 1, r0.text)
+
+        remaining = [p for p in paginas_list if p > 1]
+        progresso = tqdm(
+            remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)
+        )
+        for page in progresso:
+            time.sleep(sleep_time)
+            u = f"{u_base}cjpg/trocarDePagina.do?pagina={page}&conversationId="
+            _save_page(path, page, _conferida(conferencia, page, _baixar_pagina(session, u, page, sleep_time)))
         return str(path)
-
-    paginas_list = _normalize_pages(paginas, n_pags, u_base, tribunal=sigla)
-    # Cada página gravada tem de ser de resultados, com linhas dentro do total
-    # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
-    conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
-
-    first_page_in_range = 1 in paginas_list
-    if first_page_in_range:
-        _save_page(path, 1, r0.text)
-        primeira = BeautifulSoup(r0.text, "html.parser")
-        conferencia.conferir(1, cjpg_n_itens(primeira), chaves=cjpg_chaves(primeira))
-
-    remaining = [p for p in paginas_list if p > 1]
-    for page in tqdm(remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)):
-        time.sleep(sleep_time)
-        u = f"{u_base}cjpg/trocarDePagina.do?pagina={page}&conversationId="
-        _save_page(path, page, _conferida(conferencia, page, _baixar_pagina(session, u, page, sleep_time)))
-    return str(path)

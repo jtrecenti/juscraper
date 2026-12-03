@@ -1,12 +1,16 @@
 """Tests for the parameter normalization utilities."""
+import copy
 import itertools
+import pickle
 import warnings
+from datetime import timedelta
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
+from juscraper.core.parse_utils import ler_data_br
 from juscraper.utils import params
 from juscraper.utils.params import (
     iter_date_windows,
@@ -175,7 +179,7 @@ class TestValidateIntervaloDatas:
         # A dica aponta para cjsg()/cjpg(), que é onde há auto-chunk; *_download não divide.
         with pytest.raises(ValueError, match=r"use cjsg\(\)/cjpg\(\) com auto_chunk=True"):
             validate_intervalo_datas("01/01/2013", "01/01/2014", max_anos=1, rotulo="data_julgamento")
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(ValueError, match="data_publicacao") as exc_info:
             validate_intervalo_datas("01/01/2013", "01/01/2014", max_anos=1, rotulo="data_publicacao")
         assert "auto_chunk" not in str(exc_info.value)
 
@@ -253,12 +257,10 @@ class TestIterDateWindows:
         # Última termina no fim.
         assert windows[-1][1] == "31/12/2024"
         # Janelas não-sobrepostas (cada início > fim anterior).
-        from datetime import datetime
         for prev, nxt in itertools.pairwise(windows):
-            assert prev[1] is not None and nxt[0] is not None
-            prev_fim = datetime.strptime(prev[1], "%d/%m/%Y")
-            nxt_ini = datetime.strptime(nxt[0], "%d/%m/%Y")
-            assert (nxt_ini - prev_fim).days == 1
+            prev_fim, nxt_ini = ler_data_br(prev[1]), ler_data_br(nxt[0])
+            assert prev_fim is not None
+            assert nxt_ini == prev_fim + timedelta(days=1)
 
     def test_custom_max_dias(self):
         # 32 dias > 31 → divide em duas janelas.
@@ -301,10 +303,10 @@ class TestIterDateWindows:
 
     @pytest.mark.parametrize("inicio", ["01/01/2010", "29/02/2012", "01/03/2015", "15/07/2019"])
     def test_max_anos_toda_janela_fica_antes_do_aniversario(self, inicio):
-        from datetime import datetime, timedelta
-        fmt = "%d/%m/%Y"
         windows = list(iter_date_windows(inicio, "31/12/2026", max_anos=1))
-        datas = [(datetime.strptime(str(i), fmt), datetime.strptime(str(f), fmt)) for i, f in windows]
+        lidas = [(ler_data_br(i), ler_data_br(f)) for i, f in windows]
+        datas = [(dt_i, dt_f) for dt_i, dt_f in lidas if dt_i is not None and dt_f is not None]
+        assert len(datas) == len(windows)
         for dt_i, dt_f in datas:
             # 29/02 conta como 28/02 no ano seguinte, o aniversário mais cedo possível.
             assert dt_f < dt_i.replace(year=dt_i.year + 1, day=28 if (dt_i.month, dt_i.day) == (2, 29) else dt_i.day)
@@ -351,7 +353,7 @@ class TestRunChunkedSearch:
         assert len(w) == 0
 
     def test_open_ended_passthrough(self):
-        def fetch(i, f):
+        def fetch(_i, _f):
             return pd.DataFrame({"cd_acordao": ["x"]})
 
         df = run_chunked_search(
@@ -364,7 +366,7 @@ class TestRunChunkedSearch:
 
     def test_multi_window_concat_and_dedup(self):
         # 3 anos → 3 janelas. Entre elas há um cd_acordao duplicado: dedup mantém o primeiro.
-        def fetch(i, f):
+        def fetch(i, _f):
             # Cada janela retorna 2 linhas; linha "shared" aparece em todas.
             return pd.DataFrame({"cd_acordao": [f"only-{i}", "shared"]})
 
@@ -380,7 +382,7 @@ class TestRunChunkedSearch:
 
     def test_dedup_pela_chave_mantem_a_primeira_janela(self):
         """A mesma decisão volta em outra janela com outra coluna diferente; fica a da primeira."""
-        def fetch(i, f):
+        def fetch(i, _f):
             return pd.DataFrame({"cd_acordao": ["shared"], "janela": [i]})
 
         df = run_chunked_search(
@@ -392,7 +394,7 @@ class TestRunChunkedSearch:
         """A busca vazia traz as colunas da busca com resultados, todas ``object``; fora da junção."""
         cheia = pd.DataFrame({"cd_acordao": ["a"], "n": [1], "data": pd.to_datetime(["2023-01-01"])})
 
-        def fetch(i, f):
+        def fetch(i, _f):
             return cheia if i == "01/01/2023" else pd.DataFrame(columns=["data", "n", "cd_acordao"])
 
         df = run_chunked_search(
@@ -401,7 +403,7 @@ class TestRunChunkedSearch:
         pd.testing.assert_frame_equal(df, cheia)
 
     def test_todas_as_janelas_sem_resultado_trazem_as_colunas_da_busca_vazia(self):
-        def fetch(i, f):
+        def fetch(_i, _f):
             return pd.DataFrame(columns=["cd_acordao", "ementa"])
 
         df = run_chunked_search(
@@ -411,7 +413,7 @@ class TestRunChunkedSearch:
         assert list(df.columns) == ["cd_acordao", "ementa"]
 
     def test_multi_window_partial_failure_raises_with_partial(self):
-        def fetch(i, f):
+        def fetch(i, _f):
             if i == "01/01/2023":
                 raise RuntimeError("boom")
             return pd.DataFrame({"cd_acordao": [f"a-{i}"]})
@@ -432,7 +434,7 @@ class TestRunChunkedSearch:
 
     def test_falha_numa_janela_e_busca_vazia_na_outra_traz_as_colunas_da_vazia(self):
         """Só uma tabela chega à junção, e a vazia dela dá as colunas do resultado parcial."""
-        def fetch(i, f):
+        def fetch(i, _f):
             if i == "01/01/2023":
                 raise RuntimeError("boom")
             return pd.DataFrame(columns=["cd_acordao", "ementa"])
@@ -446,7 +448,7 @@ class TestRunChunkedSearch:
 
     def test_janela_com_coleta_parcial_entra_no_resultado_com_o_que_leu(self):
         """Janela que leu parte das páginas (cjpg do TJSP, #460) é falha, mas o lido não se perde."""
-        def fetch(i, f):
+        def fetch(i, _f):
             if i == "01/01/2023":
                 raise ColetaParcialError(
                     "1 página perdida", resultado=pd.DataFrame({"cd_acordao": ["lida-2023"]}), falhas=[],
@@ -466,8 +468,6 @@ class TestRunChunkedSearch:
         assert [(i, f) for i, f, _ in erro.falhas] == [("01/01/2023", "31/12/2023")]
 
     def test_coleta_parcial_sobrevive_a_pickle_e_copy(self):
-        import copy
-        import pickle
         falhas: list[tuple[str | None, str | None, Exception]] = [("01/01/2013", "31/12/2013", RuntimeError("boom"))]
         erro = ColetaParcialError("x", resultado=pd.DataFrame({"cd_acordao": ["a"]}), falhas=falhas)
         for clone in (pickle.loads(pickle.dumps(erro)), copy.copy(erro)):
@@ -477,9 +477,6 @@ class TestRunChunkedSearch:
 
     def test_coleta_parcial_com_retry_esgotado_sobrevive_a_pickle(self):
         # RetryExhaustedError é a falha mais comum de janela (5xx até o fim dos retries).
-        import pickle
-
-        from juscraper.core.exceptions import RetryExhaustedError
         falhas: list[tuple[str | None, str | None, Exception]] = [
             ("01/01/2013", "31/12/2013", RetryExhaustedError(503, 5)),
         ]
@@ -489,7 +486,7 @@ class TestRunChunkedSearch:
         assert (exc.status_code, exc.attempts, str(exc)) == (503, 5, str(falhas[0][2]))
 
     def test_all_windows_fail_raises_with_empty_partial(self):
-        def fetch(i, f):
+        def fetch(_i, _f):
             raise RuntimeError("always fails")
 
         with pytest.raises(ColetaParcialError, match="3 de 3 janela") as exc_info:
@@ -505,7 +502,7 @@ class TestRunChunkedSearch:
         assert "cd_acordao" in exc_info.value.resultado.columns
 
     def test_multi_window_with_paginas_raises(self):
-        def fetch(i, f):
+        def fetch(_i, _f):
             return pd.DataFrame({"cd_acordao": ["a"]})
 
         with pytest.raises(ValueError, match=r"auto_chunk.*paginas"):
@@ -519,7 +516,7 @@ class TestRunChunkedSearch:
 
     def test_single_window_with_paginas_ok(self):
         # Janela curta: paginas pode coexistir (orquestrador é noop).
-        def fetch(i, f):
+        def fetch(_i, _f):
             return pd.DataFrame({"cd_acordao": ["a"]})
 
         df = run_chunked_search(
@@ -534,7 +531,7 @@ class TestRunChunkedSearch:
     def test_dedup_key_missing_skips_dedup(self):
         # Coluna ausente: parser não emitiu o key (e.g. tipo_decisao=monocratica).
         # Concatenação ocorre mas dedup é pulado.
-        def fetch(i, f):
+        def fetch(i, _f):
             return pd.DataFrame({"outra": [f"v-{i}"]})
 
         df = run_chunked_search(
