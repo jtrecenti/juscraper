@@ -1,4 +1,4 @@
-"""Transliteração de texto para ASCII, sem dependência externa."""
+"""Remoção de acentos e transliteração de texto para ASCII, sem dependência externa."""
 
 import unicodedata
 
@@ -144,3 +144,28 @@ def para_ascii(texto: str) -> str:
     """
     decomposto = unicodedata.normalize("NFKD", texto.translate(_SIMBOLOS))
     return decomposto.encode("ascii", "ignore").decode("ascii")
+
+
+def sem_acento(texto: str) -> str:
+    """Tira os acentos de ``texto`` e mantém o resto como está.
+
+    A decomposição NFD separa a letra da marca de acento (``"Á"`` vira ``"A"``
+    mais o acento agudo combinante), e a marca é descartada; a cedilha também
+    é marca e sai (``"ç"`` vira ``"c"``). Ao contrário de :func:`para_ascii`,
+    que decompõe por NFKD e troca os símbolos, ``"ª"`` e ``"º"`` ficam como
+    estão (``"2ª CÂMARA"`` vira ``"2ª CAMARA"``), assim como aspas, travessões
+    e a caixa das letras.
+
+    Args:
+        texto: texto de onde tirar os acentos.
+
+    Returns:
+        O texto sem as marcas de acento.
+
+    Examples: Exemplo
+        >>> sem_acento("2ª Câmara Cível")
+        '2ª Camara Civel'
+        >>> para_ascii("2ª Câmara Cível")
+        '2a Camara Civel'
+    """
+    return "".join(char for char in unicodedata.normalize("NFD", texto) if not unicodedata.combining(char))
