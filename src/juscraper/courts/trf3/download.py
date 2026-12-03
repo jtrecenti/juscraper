@@ -14,9 +14,7 @@ instalações declaram ``tls_navegador`` e a sessão usa o transporte de
 """
 from __future__ import annotations
 
-import requests
-
-from .._pje_api.download import AplicacaoPJe, guarda_anti_bot
+from .._pje_api.download import AplicacaoPJe
 
 #: Sigla usada nas mensagens de erro e de log.
 TRIBUNAL = "TRF3"
@@ -26,11 +24,3 @@ BASE_URL_2G = "https://pje2g-consultapublica.trf3.jus.br"
 
 APLICACAO_1G = AplicacaoPJe(TRIBUNAL, BASE_URL_1G, origem_url=BASE_URL_1G, tls_navegador=True)
 APLICACAO_2G = AplicacaoPJe(TRIBUNAL, BASE_URL_2G, origem_url=BASE_URL_2G, tls_navegador=True)
-
-
-def guarda_akamai(resp: requests.Response) -> None:
-    """Levanta :class:`~juscraper.core.exceptions.BotChallengeBlockedError` no 403 do Akamai do TRF3.
-
-    Usada pelo ``cjsg``; a consulta processual usa a guarda da família.
-    """
-    guarda_anti_bot(resp, TRIBUNAL)

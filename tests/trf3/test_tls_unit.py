@@ -2,7 +2,7 @@
 
 O ``curl_cffi`` é extra opcional e não está no ambiente do CI: os testes
 injetam um módulo falso em ``sys.modules``. A fixture ``_sem_tls_navegador`` de
-``tests/trf3/conftest.py`` desliga o adapter no raspador; os testes que o
+``tests/conftest.py`` desliga o adapter no raspador; os testes que o
 querem montado pedem ``tls_real``.
 """
 from __future__ import annotations

@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+from functools import partial
 
 import requests
 from bs4 import BeautifulSoup, Tag
@@ -41,9 +42,10 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
+from .._pje_api.download import guarda_anti_bot
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3, _chave_caso
-from .download import guarda_akamai
+from .download import TRIBUNAL
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
 
@@ -546,7 +548,7 @@ def cjsg_download_manager(
     """
     payload = build_cjsg_payload(inp)
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
-    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": guarda_akamai}
+    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}
 
     aba = request_fn("GET", index_url, **comum)
     aba.encoding = "utf-8"

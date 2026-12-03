@@ -32,9 +32,8 @@ import sys
 from pathlib import Path
 
 import juscraper as jus
-from juscraper.courts._pje_api.download import baixar_documento
 from juscraper.courts.trf1.client import APLICACAO_1G, APLICACAO_2G
-from tests.fixtures.capture._pje_api import capturar_endpoint
+from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca
 
 logger = logging.getLogger("juscraper.capture.trf1")
 
@@ -77,14 +76,7 @@ def main(endpoints: list[str]) -> None:
     if "cpopg" not in brutos:
         return
 
-    paginado = brutos["cpopg"]["paginado"]
-    id_documento = paginado["documentos"][0]["result"][0]["id"]
-    request_fn = scraper._request_with_retry  # noqa: SLF001 (retry do raspador, como em gravador)
-    pdf = baixar_documento(request_fn, APLICACAO_1G, id_documento, paginado["busca"]["idProcesso"])
-    pecas = SAMPLES / "cpopg_pecas"
-    pecas.mkdir(parents=True, exist_ok=True)
-    (pecas / "documento.pdf").write_bytes(pdf)
-    logger.info("cpopg_pecas/documento.pdf (%d bytes)", len(pdf))
+    capturar_peca(scraper, APLICACAO_1G, brutos["cpopg"]["paginado"], SAMPLES / "cpopg_pecas" / "documento.pdf", logger)
 
 
 if __name__ == "__main__":

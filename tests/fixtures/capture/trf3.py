@@ -25,9 +25,8 @@ import logging
 from pathlib import Path
 
 import juscraper as jus
-from juscraper.courts._pje_api.download import baixar_documento
 from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
-from tests.fixtures.capture._pje_api import capturar_endpoint
+from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca
 
 logger = logging.getLogger(__name__)
 
@@ -66,14 +65,7 @@ def main() -> None:
     brutos_1g = capturar_endpoint(scraper, APLICACOES["cpopg"], CENARIOS["cpopg"], SAMPLES / "cpopg", logger)
     capturar_endpoint(scraper, APLICACOES["cposg"], CENARIOS["cposg"], SAMPLES / "cposg", logger)
 
-    bruto = brutos_1g["paginado"]
-    id_documento = bruto["documentos"][0]["result"][0]["id"]
-    request_fn = scraper._request_with_retry  # pylint: disable=protected-access
-    pdf = baixar_documento(request_fn, APLICACAO_1G, id_documento, bruto["busca"]["idProcesso"])
-    pecas = SAMPLES / "cpopg_pecas"
-    pecas.mkdir(parents=True, exist_ok=True)
-    (pecas / "documento.pdf").write_bytes(pdf)
-    logger.info("[trf3] cpopg_pecas/documento.pdf (%s bytes)", len(pdf))
+    capturar_peca(scraper, APLICACAO_1G, brutos_1g["paginado"], SAMPLES / "cpopg_pecas" / "documento.pdf", logger)
 
 
 if __name__ == "__main__":

@@ -151,14 +151,15 @@ def test_cposg_download_pecas_pede_o_pdf_ao_2o_grau(tmp_path) -> None:
     assert Path(row["pecas"][0]).read_bytes() == b"%PDF-1.4 peca"
 
 
+@pytest.mark.parametrize("status", [403, 503])
 @responses.activate
-def test_cposg_desafio_do_cloudflare_encerra_o_lote_como_bloqueio() -> None:
-    """O 403 com ``cf-mitigated: challenge`` é bloqueio anti-bot: o lote para sem novos pedidos."""
+def test_cposg_desafio_do_cloudflare_encerra_o_lote_como_bloqueio(status: int) -> None:
+    """O desafio com ``cf-mitigated: challenge`` (403 ou 503) é bloqueio anti-bot: o lote para sem novos pedidos."""
     responses.add(
         responses.GET,
         busca_url(API_URL_2G),
         body=_DESAFIO_CLOUDFLARE,
-        status=403,
+        status=status,
         content_type="text/html",
         headers={"cf-mitigated": "challenge"},
     )

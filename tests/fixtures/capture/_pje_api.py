@@ -21,7 +21,13 @@ from typing import Any
 
 import requests
 
-from juscraper.courts._pje_api.download import PROCESSOS_PATH, AplicacaoPJe, baixar_processo, buscar_processo
+from juscraper.courts._pje_api.download import (
+    PROCESSOS_PATH,
+    AplicacaoPJe,
+    baixar_documento,
+    baixar_processo,
+    buscar_processo,
+)
 
 
 def nome_arquivo(cenario: str, url: str, params: dict[str, Any] | None) -> str:
@@ -88,3 +94,15 @@ def capturar_endpoint(
             info = bruto[recurso][0]["pageInfo"] if bruto[recurso] else "falhou"
             logger.info("%s   %s: %s", tag, recurso, info)
     return brutos
+
+
+def capturar_peca(
+    scraper: Any, app: AplicacaoPJe, bruto: dict[str, Any], destino: Path, logger: logging.Logger
+) -> None:
+    """Grava em ``destino`` o PDF do primeiro documento do processo ``bruto``."""
+    id_documento = bruto["documentos"][0]["result"][0]["id"]
+    # Passa pelo retry do próprio raspador, que não é público.
+    pdf = baixar_documento(scraper._request_with_retry, app, id_documento, bruto["busca"]["idProcesso"])  # noqa: SLF001
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(pdf)
+    logger.info("[%s] %s (%d bytes)", app.tribunal.lower(), destino.relative_to(destino.parents[1]), len(pdf))

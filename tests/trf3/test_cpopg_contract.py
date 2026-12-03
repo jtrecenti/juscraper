@@ -282,8 +282,8 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
-    """403 sem as marcas do Akamai segue como erro HTTP, não como bloqueio."""
-    from juscraper.courts.trf3.download import guarda_akamai
+    """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
+    from juscraper.courts._pje_api.download import guarda_anti_bot
 
     class FakeResp:
         status_code = 403
@@ -291,7 +291,7 @@ def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
         content = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
         headers: ClassVar[dict[str, str]] = {}
 
-    guarda_akamai(FakeResp())  # type: ignore[arg-type]
+    guarda_anti_bot(FakeResp(), "TRF3")  # type: ignore[arg-type]
 
 
 @responses.activate

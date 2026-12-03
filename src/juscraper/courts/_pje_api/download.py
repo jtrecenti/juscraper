@@ -157,13 +157,15 @@ def guarda_anti_bot(resp: requests.Response, tribunal: str) -> None:
 
     Reconhece o ``Access Denied`` e a página do sensor de bot do Akamai (TRF3)
     e o desafio do Cloudflare (2º grau do TRF1), que vem com o cabeçalho
-    ``cf-mitigated: challenge`` e a página "Just a moment...". Um 403 com
+    ``cf-mitigated: challenge`` e a página "Just a moment...". O cabeçalho
+    vale em qualquer status: o Cloudflare também desafia com 503. Um 403 com
     outro corpo segue para o retry do ``HTTPScraper``.
     """
     _check_bot_challenge(resp, tribunal)
-    if resp.status_code != 403:
-        return
-    if _MARCA_SENSOR_AKAMAI in resp.content or resp.headers.get("cf-mitigated") == "challenge":
+    # Só a família _pje_api fala com o Cloudflare hoje; com um segundo portal, o
+    # predicado do cabeçalho sobe para o core, ao lado de core/waf.py.
+    desafio_cloudflare = resp.headers.get("cf-mitigated") == "challenge"
+    if desafio_cloudflare or (resp.status_code == 403 and _MARCA_SENSOR_AKAMAI in resp.content):
         raise BotChallengeBlockedError(tribunal, resp.url)
 
 
