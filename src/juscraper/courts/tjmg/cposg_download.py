@@ -49,6 +49,14 @@ PARTES_URL = f"{BASE}/proc_partes_advogados2.jsp"
 ENCODING = "iso-8859-1"
 
 
+SINAL_NAO_ENCONTRADO = "o portal diz nao ter o numero"
+"""Sinal do ``nao_encontrado`` no aviso do ``cposg``.
+
+É o aviso "Nenhum processo encontrado" do portal, lido por
+:func:`~.cposg_parse.motivo_do_resultado`.
+"""
+
+
 PERFIL_CPOSG = "cposg"
 """Perfil HTTP das paginas de resultado e de partes do ``cposg`` e do captcha delas."""
 
@@ -165,7 +173,7 @@ def _avisar(falhas: list[tuple[str, str]], sem_consulta: int, metodo: str) -> No
         metodo,
         "consulta(s)",
         " ".join(frases),
-        sinal_nao_encontrado="o portal diz nao ter o numero",
+        sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
     )
 
 

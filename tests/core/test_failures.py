@@ -144,7 +144,7 @@ def test_avisar_falhas_fecha_com_a_consequencia_pedida():
 def test_avisar_falhas_explica_o_nao_encontrado_com_o_sinal_do_chamador():
     """Com ``nao_encontrado`` na lista, o aviso acaba com o sinal que o scraper passou."""
     falhas = ["processo 1: timeout", "processo 2: nao_encontrado"]
-    with pytest.warns(UserWarning, match=r"Veja a coluna x\. nao_encontrado: a fonte diz 404\.$"):
+    with pytest.warns(UserWarning, match=r"nao_encontrado\. nao_encontrado: a fonte diz 404\. Veja a coluna x\.$"):
         avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado="a fonte diz 404")
 
 

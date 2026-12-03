@@ -338,17 +338,17 @@ def avisar_falhas(
             resultado.
         sinal_nao_encontrado: O sinal da fonte que dá :data:`MOTIVO_NAO_ENCONTRADO`,
             sem ponto final, como ``"o portal diz nao ter o numero"``. Quando
-            alguma entrada termina nesse motivo, o aviso acaba com
-            ``"nao_encontrado: <sinal>."``. O texto é do scraper, que documenta
-            o sinal; ``None`` não acrescenta nada.
+            alguma entrada termina nesse motivo, ``"nao_encontrado: <sinal>."``
+            entra logo depois da lista de falhas, antes de ``consequencia``. O
+            texto é do scraper, que documenta o sinal; ``None`` não acrescenta nada.
     """
     if not falhas:
         return
     bloqueio = any(MOTIVO_BLOQUEIO_ANTI_BOT in falha for falha in falhas)
-    mensagem = f"{metodo}: {resumir_falhas(falhas, descricao)} {consequencia}"
+    frases = [f"{metodo}: {resumir_falhas(falhas, descricao)}"]
     if sinal_nao_encontrado and any(falha.endswith(f": {MOTIVO_NAO_ENCONTRADO}") for falha in falhas):
-        mensagem += f" {MOTIVO_NAO_ENCONTRADO}: {sinal_nao_encontrado}."
-    avisar(mensagem, BloqueioAntiBotWarning if bloqueio else UserWarning)
+        frases.append(f"{MOTIVO_NAO_ENCONTRADO}: {sinal_nao_encontrado}.")
+    avisar(" ".join([*frases, consequencia]), BloqueioAntiBotWarning if bloqueio else UserWarning)
 
 
 def anotar_falhas_anteriores(erro: BaseException, falhas: list[str], descricao: str) -> None:

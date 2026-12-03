@@ -94,7 +94,7 @@ def test_excecao_com_motivo_vira_linha_com_o_motivo_da_classe_e_o_lote_segue():
 def test_lote_passa_o_sinal_do_nao_encontrado_ao_aviso():
     lote = dataclasses.replace(LOTE, sinal_nao_encontrado="a fonte diz 404")
 
-    with pytest.warns(UserWarning, match=r"2: nao_encontrado\. .* nao_encontrado: a fonte diz 404\.$"):
+    with pytest.warns(UserWarning, match=r"2: nao_encontrado\. nao_encontrado: a fonte diz 404\. As linhas"):
         baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({2: _ErroDeOutraArea("x")}, []), lote, "R.baixar")
 
 
