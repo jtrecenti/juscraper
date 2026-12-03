@@ -11,7 +11,7 @@ motivos de falha de :class:`~juscraper.core.http.HTTPScraper` não mudam.
 
 O ``curl_cffi`` é o extra opcional ``juscraper[tls]``. Ele só é importado na
 primeira requisição: sem o extra, o raspador é criado, e a primeira consulta
-do ``cpopg``/``cposg`` levanta ``ImportError`` com a instrução de instalação.
+do ``cpopg``/``cposg`` levanta ``ExtraAusenteError`` com a instrução de instalação.
 O ``cjsg`` usa o adapter quando o extra está instalado
 (:func:`tls_navegador_disponivel`) e, sem ele, segue com o ``requests``, que o
 portal de jurisprudência atende de IP residencial, mas não de IP de
@@ -28,6 +28,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
+from ...core.exceptions import ExtraAusenteError
+
 if TYPE_CHECKING:
     from curl_cffi.requests import HttpMethod, ProxySpec
     from curl_cffi.requests import Response as CurlResponse
@@ -40,11 +42,6 @@ IMPERSONATE = "chrome"
 # impressão digital (``Connection`` não existe em HTTP/2) ou desligaria a
 # descompressão automática do corpo.
 _CABECALHOS_DO_CURL = frozenset({"connection", "accept-encoding", "content-length", "host"})
-
-MENSAGEM_SEM_EXTRA = (
-    "A consulta processual do TRF3 (cpopg e cposg) precisa do curl_cffi: o Akamai do portal "
-    "não responde a clientes sem TLS de navegador. Instale com `pip install 'juscraper[tls]'`."
-)
 
 
 class TLSNavegadorAdapter(HTTPAdapter):
@@ -77,7 +74,7 @@ class TLSNavegadorAdapter(HTTPAdapter):
         e ``proxies`` seguem para o ``curl_cffi``.
 
         Raises:
-            ImportError: Quando o ``curl_cffi`` (extra ``juscraper[tls]``) não está instalado.
+            ExtraAusenteError: Quando o ``curl_cffi`` (extra ``juscraper[tls]``) não está instalado.
             requests.ConnectTimeout: Timeout ao conectar.
             requests.ReadTimeout: A transferência passou do ``timeout``.
             requests.ConnectionError: Outro erro de transporte (conexão, proxy,
@@ -149,18 +146,24 @@ def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
 
 
 def _importar_curl_cffi() -> ModuleType:
-    """O módulo ``curl_cffi.requests``, ou ``ImportError`` com a instrução de instalação."""
+    """O módulo ``curl_cffi.requests``, ou ``ExtraAusenteError`` com a instrução de instalação."""
     try:
         return importlib.import_module("curl_cffi.requests")
     except ImportError as exc:
-        raise ImportError(MENSAGEM_SEM_EXTRA) from exc
+        raise ExtraAusenteError(
+            "curl_cffi",
+            "tls",
+            uso="a consulta processual (cpopg e cposg)",
+            tribunal="TRF3",
+            complemento="O Akamai do portal não responde a clientes sem TLS de navegador.",
+        ) from exc
 
 
 def tls_navegador_disponivel() -> bool:
     """Diz se o ``curl_cffi`` (extra ``juscraper[tls]``) pode ser importado."""
     try:
         _importar_curl_cffi()
-    except ImportError:
+    except ExtraAusenteError:
         return False
     return True
 

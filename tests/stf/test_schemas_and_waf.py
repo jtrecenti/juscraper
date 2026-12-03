@@ -1,9 +1,9 @@
 """Schema domain checks and WAF token helper for STF."""
-import sys
 
 import pytest
 from pydantic import ValidationError
 
+from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.courts.stf._waf import obter_waf_token
 from juscraper.courts.stf.schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
@@ -28,7 +28,7 @@ def test_contar_nao_aceita_tamanho_pagina():
         InputContarDecisoesSTF.model_validate({"pesquisa": "*", "tamanho_pagina": 10})
 
 
-def test_sem_playwright_orienta_a_instalar_o_extra(mocker):
-    mocker.patch.dict(sys.modules, {"playwright": None, "playwright.sync_api": None})
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
+    extra_ausente("playwright.sync_api")
+    with pytest.raises(ExtraAusenteError, match=r"^STF: .*juscraper\[waf\]"):
         obter_waf_token()

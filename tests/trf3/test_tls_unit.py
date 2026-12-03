@@ -16,6 +16,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.courts.trf3._tls import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
@@ -256,11 +257,10 @@ def test_erro_de_configuracao_do_curl_sobe_como_veio(curl_falso):
 
 
 @pytest.mark.usefixtures("tls_real")
-def test_sem_o_extra_cposg_levanta_import_error_com_a_instalacao(monkeypatch):
-    monkeypatch.setitem(sys.modules, "curl_cffi", None)
-    monkeypatch.setitem(sys.modules, "curl_cffi.requests", None)
+def test_sem_o_extra_cposg_levanta_extra_ausente_com_a_instalacao(extra_ausente):
+    extra_ausente("curl_cffi.requests")
 
-    with pytest.raises(ImportError, match=r"juscraper\[tls\]"):
+    with pytest.raises(ExtraAusenteError, match=r"^TRF3: .*`curl_cffi`.*juscraper\[tls\]"):
         jus.scraper("trf3").cposg("5021122-65.2018.4.03.6100")
 
 
@@ -285,10 +285,9 @@ def test_cjsg_usa_o_tls_do_chrome_com_o_extra_e_fecha_a_sessao(curl_falso):
 
 @pytest.mark.usefixtures("tls_real")
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_sem_o_extra_segue_com_requests(monkeypatch):
-    """Sem o extra, o ``cjsg`` não levanta ``ImportError``: a busca sai pelo ``requests``."""
-    monkeypatch.setitem(sys.modules, "curl_cffi", None)
-    monkeypatch.setitem(sys.modules, "curl_cffi.requests", None)
+def test_cjsg_sem_o_extra_segue_com_requests(extra_ausente):
+    """Sem o extra, o ``cjsg`` não levanta ``ExtraAusenteError``: a busca sai pelo ``requests``."""
+    extra_ausente("curl_cffi.requests")
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
 
     df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)

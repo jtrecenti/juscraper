@@ -181,7 +181,7 @@ class STFScraper(HTTPScraper):
                 cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
                 ausente, cookie não emitido no prazo). Subclasse de
                 ``BotChallengeBlockedError``, não de ``RuntimeError``.
-            ImportError: Quando o WAF desafia e o Playwright não está instalado.
+            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Uma linha por documento, com ``processo``, ``classe``,
@@ -247,7 +247,7 @@ class STFScraper(HTTPScraper):
                 cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
                 ausente, cookie não emitido no prazo). Subclasse de
                 ``BotChallengeBlockedError``, não de ``RuntimeError``.
-            ImportError: Quando o WAF desafia e o Playwright não está instalado.
+            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha e
