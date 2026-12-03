@@ -373,10 +373,11 @@ class TJPEScraper(HTTPScraper):
                 de um tipo só perdia documentos: em janeiro de 2010, "dano
                 moral" nos físicos dava 38 acórdãos, e pela escolha 39, os
                 mesmos e mais um (01/12/2026). Com ``"todos"``, vêm os
-                acórdãos; se a busca não tiver acórdão, as decisões
-                monocráticas. Sem ``meio_tramitacao``, essa escolha vale para
-                cada meio: os físicos podem vir como monocráticas e os
-                eletrônicos como acórdãos.
+                acórdãos e depois as monocráticas de cada busca (de cada meio
+                e de cada janela da divisão por data), baixados na mesma
+                sessão; ``paginas`` vale para cada tipo (``paginas=1`` traz
+                até 5 acórdãos e 5 monocráticas por meio). As linhas de
+                acórdão têm ``acordao``, e as de monocrática, ``decisao``.
             auto_chunk: Default ``True``. O portal entrega no máximo 1000
                 documentos por busca, somados acórdãos e monocráticas, e só
                 depois separa os tipos: a contagem de um tipo só pode ficar

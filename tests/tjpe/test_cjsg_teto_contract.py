@@ -178,31 +178,27 @@ def test_busca_abaixo_do_teto_sem_paginas_guarda_o_que_baixou(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_todos_no_teto_sem_acordao_nas_janelas_refaz_com_as_monocraticas(mocker):
-    """Em ``"todos"``, a busca no teto busca os acórdãos; sem acórdão em janela nenhuma, refaz com as monocráticas.
+def test_todos_no_teto_baixa_os_dois_tipos_de_cada_janela(mocker):
+    """Em ``"todos"``, cada janela baixa os acórdãos e depois as monocráticas, na sessão da escolha da janela.
 
-    A escolha no teto não diz se a busca tem acórdão. No dia 15/01/2025, a
-    escolha de "inventário" nos eletrônicos tem só uma monocrática.
+    O dia 13 tem 4 acórdãos e 1 monocrática; a escolha das monocráticas vai
+    com o ViewState da escolha do dia (``j_id2``). As janelas somam 5, as
+    linhas baixadas.
     """
     mocker.patch("time.sleep")
-    for botao in (None, BOTAO_MONOCRATICAS):
-        _add_busca_com_datas("14/01/2025", "15/01/2025", "cjsg/escolha_teto.html", meio="ELETRONICO")
-        _add_busca_com_datas("15/01/2025", "15/01/2025", "cjsg/um_documento_escolha.html", meio="ELETRONICO")
-        if botao:
-            _add_lista(botao, "cjsg/um_documento_resultado.html")
-        _add_busca_com_datas("14/01/2025", "14/01/2025", "cjsg/no_results_todos.html", meio="ELETRONICO")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+    for botao, lista in ((BOTAO_ACORDAOS, "cjsg/janela_resultado.html"), MONOCRATICAS[1:3]):
+        corpo = {botao: botao, "javax.faces.ViewState": "j_id2"}
+        _add_post_escolha(lista, match=[urlencoded_body_subset_matcher(corpo)])
+    _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
 
-    with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram 1"):
-        df = jus.scraper("tjpe").cjsg(
-            "inventário",
-            data_julgamento_inicio="14/01/2025",
-            data_julgamento_fim="15/01/2025",
-            meio_tramitacao="ELETRONICO",
-            tipo_decisao="todos",
-        )
+    with pytest.warns(UserWarning, match="dividida por data_julgamento"), pytest.warns(UserWarning, match="somaram 5"):
+        df = _cjsg("todos")
 
-    assert len(df) == 1
-    assert df["decisao"].notna().all()
+    assert df["acordao"].notna().tolist() == [True] * 4 + [False]
+    assert df["decisao"].notna().tolist() == [False] * 4 + [True]
+    assert len(responses.calls) == 8
 
 
 @responses.activate(registry=OrderedRegistry)
