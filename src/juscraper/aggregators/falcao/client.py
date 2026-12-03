@@ -258,7 +258,7 @@ class FalcaoScraper(HTTPScraper):
                   ser usado sozinho; só com o limite superior, a busca
                   envia ``dataInicio=1900-01-01``, porque o backend
                   rejeita ``dataFim`` sozinho; limite superior anterior a
-                  essa data levanta ``ValueError``.
+                  essa data levanta ``ValidationError``.
                 * ``checkpoint_dir`` (str | Path | None): Diretório de páginas e
                   manifesto da coleta retomável. Diretório ocupado exige
                   ``resume=True``; nunca é sobrescrito por coleta nova.
@@ -301,9 +301,10 @@ class FalcaoScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (inclusive
                 ``diretorio``, que só :meth:`listar_decisoes_download` aceita).
-            ValidationError: Quando ``pesquisa`` falta ou um filtro tem valor
+            ValidationError: Quando ``pesquisa`` falta, um filtro tem valor
                 inválido (``colecao``/``tamanho_pagina``/``ordenacao`` fora do
-                domínio).
+                domínio), ``data_juntada_fim`` sozinho é anterior a
+                1900-01-01 ou ``resume=True`` vem sem ``checkpoint_dir``.
             ValueError: Quando uma data é inválida, o intervalo está
                 invertido ou o backend recusa a busca (403 com mensagem).
                 Também quando ``checkpoint_dir`` está ocupado sem
