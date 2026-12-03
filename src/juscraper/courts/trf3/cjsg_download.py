@@ -24,11 +24,13 @@ from __future__ import annotations
 import logging
 import math
 import re
+from functools import partial
 
 import requests
 from bs4 import BeautifulSoup, Tag
 
 from ...core.http import RequestFn
+from ...core.tls_navegador import montar_tls_navegador, tls_navegador_disponivel
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -40,10 +42,10 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
-from ._tls import montar_tls_navegador, tls_navegador_disponivel
+from .._pje_api.download import guarda_anti_bot
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3, _chave_caso
-from .download import guarda_akamai
+from .download import TRIBUNAL
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
 
@@ -96,9 +98,9 @@ def build_cjsg_session() -> requests.Session:
     """Cria a sessão isolada de uma busca, com os cabeçalhos de navegador.
 
     Com o extra ``juscraper[tls]`` instalado, monta o transporte com TLS do
-    Chrome (:mod:`._tls`). Sem ele, a sessão fica com o ``requests``, que o
-    Akamai do portal atende de IP residencial, mas deixa sem resposta até o
-    timeout de IP de datacenter (medido em 15/11/2026).
+    Chrome (:mod:`juscraper.core.tls_navegador`). Sem ele, a sessão fica com
+    o ``requests``, que o Akamai do portal atende de IP residencial, mas deixa
+    sem resposta até o timeout de IP de datacenter (medido em 15/11/2026).
     """
     session = requests.Session()
     session.headers.update(CJSG_HEADERS)
@@ -546,7 +548,7 @@ def cjsg_download_manager(
     """
     payload = build_cjsg_payload(inp)
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
-    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": guarda_akamai}
+    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}
 
     aba = request_fn("GET", index_url, **comum)
     aba.encoding = "utf-8"

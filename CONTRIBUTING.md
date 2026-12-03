@@ -120,7 +120,7 @@ A perna marcada com `cobertura` na matriz mede a cobertura, publica o total e a 
 
 ### Marker `anti_bot` — bloqueio anti-bot esperado (refs #292)
 
-A consulta pública PJe de TRF3 e TRF5 fica atrás do bot manager Akamai (a do TRF1 ficava até a troca para a API JSON, em novembro de 2026). De IPs de datacenter/CI o portal devolve `HTTP 403 Access Denied`, que o scraper detecta como `BotChallengeBlockedError` (bloqueio session-wide); o `cpopg` encerra o lote, registra as linhas com `motivo_falha` `bloqueio_anti_bot` e emite `BloqueioAntiBotWarning` (subclasse de `UserWarning`). Isso é **falha ambiental** — depende do IP do cliente, passa de IP residencial — e não regressão de código. O marker `anti_bot` distingue os dois casos sem esconder regressão real.
+A consulta pública PJe de TRF3 e TRF5 fica atrás do bot manager Akamai (a do TRF1 ficava até a troca para a API JSON, em novembro de 2026), e a de 2º grau do TRF1 fica atrás do Cloudflare, que responde 403 com o cabeçalho `cf-mitigated: challenge` a cliente sem TLS de navegador. De IPs de datacenter/CI o portal devolve `HTTP 403 Access Denied` (ou o desafio do Cloudflare), que o scraper detecta como `BotChallengeBlockedError` (bloqueio session-wide); o `cpopg` encerra o lote, registra as linhas com `motivo_falha` `bloqueio_anti_bot` e emite `BloqueioAntiBotWarning` (subclasse de `UserWarning`). Isso é **falha ambiental** — depende do IP do cliente, passa de IP residencial — e não regressão de código. O marker `anti_bot` distingue os dois casos sem esconder regressão real.
 
 O `tests/conftest.py` registra um hook (`pytest_runtest_makereport`, `wrapper=True`) que, **apenas** para testes marcados `anti_bot`, converte em `xfail` o `BotChallengeBlockedError` e o `BloqueioAntiBotWarning`, que o `filterwarnings = error` da suíte promove a exceção. O hook reconhece o aviso pela categoria, não pelo texto, que cita só as primeiras falhas. Qualquer outra exceção — parser quebrado, schema rejeitando input antes válido, coluna renomeada — continua falhando vermelho, e de IP residencial (sem bloqueio) o teste passa normal. Diferente do `xfail(strict=False)` cego de TJAP (Turnstile) e TJRR (PrimeFaces), que são bloqueios *permanentes*: o Akamai é *condicional ao IP*, então o teste só vira xfail quando o bloqueio de fato acontece.
 
@@ -194,7 +194,7 @@ Os testes marcados `integration` e os notebooks rodam localmente, de IP residenc
 Ao mexer num tribunal ou agregador, rodar antes do PR os testes de integração, o notebook e o teste `release` dele:
 
 ```bash
-uv sync --extra dev --extra docs --extra waf --extra tls  # TJMG e TRF6: ver a nota do extra [captcha] em Notebooks; tls: TRF3
+uv sync --extra dev --extra docs --extra waf --extra tls  # TJMG e TRF6: ver a nota do extra [captcha] em Notebooks; tls: TRF3 e cposg do TRF1
 uv run playwright install chromium               # navegador do extra waf (STF, TJPE)
 uv run pytest tests/<nome> -m integration
 uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300
@@ -213,6 +213,7 @@ No TJTO, esperar 15 minutos entre um comando e o seguinte. O AWS WAF do portal d
 Antes de rodar vários tribunais, sondar cada portal com `curl -s -o /dev/null -w "%{http_code}" -m 15 <url>` e rodar só os que respondem, um tribunal por comando e em segundo plano. Com o portal fora do ar, cada teste espera o timeout em todas as tentativas: em 26/11/2026, com o TRF3 fora, uma rodada de 9 tribunais levou 12m45s. Exceções à sonda:
 
 - TRF3: o Akamai só responde a TLS de navegador, e o `curl` comum dá `HTTP/2 INTERNAL_ERROR` (código 000) mesmo com o portal no ar. O `cpopg` exige o extra `tls`; sem ele, `tests/trf3/test_cpopg_integration.py` falha na hora com `ExtraAusenteError`, de propósito. Para não mexer no ambiente: `uv run --with curl_cffi pytest -m integration tests/trf3/test_cpopg_integration.py`.
+- TRF1 `cposg`: o 2º grau (`pje2g-consultapublica.trf1.jus.br`) fica atrás do Cloudflare, que responde ao `curl` comum com 403 e o desafio `cf-mitigated: challenge` mesmo com o portal no ar. Como no TRF3, o `cposg` exige o extra `tls` (sem ele, `ExtraAusenteError`; `uv run --with curl_cffi pytest -m integration tests/trf1/test_cposg_integration.py`). O 1º grau responde ao `curl` comum.
 - TJTO: o `curl` na raiz devolve 403 mesmo sem bloqueio. Disparar a integração em segundo plano logo que os testes offline passarem e fazer a revisão enquanto ela roda; se vier `BotChallengeBlockedError`, a espera de 15 minutos fica sobreposta a outro trabalho.
 - Falcão: o IP é bloqueado por horas depois de poucas chamadas, e o perfil `listagem` retenta. Sondar com `jus.scraper("falcao", politica={"listagem": {"max_retries": 0, "timeout": 20}})` ou com `curl -m 20` no `SEARCH_URL` de `falcao/download.py`.
 
@@ -400,7 +401,7 @@ O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run m
    - `DataFrame.isetitem` com `Series` (`core/base.py`);
    - `pd.to_datetime` com `object` (`courts/tjmt/parse.py`).
 
-   Ao subir o `pandas-stubs`, o `warn_unused_ignores` acusa o limite que deixou de existir. Fora do pandas, o único limite é o `verify` do `curl_cffi`, tipado só como `bool`, que recebe também o caminho de um bundle de CA (`courts/trf3/_tls.py`).
+   Ao subir o `pandas-stubs`, o `warn_unused_ignores` acusa o limite que deixou de existir. Fora do pandas, o único limite é o `verify` do `curl_cffi`, tipado só como `bool`, que recebe também o caminho de um bundle de CA (`core/tls_navegador.py`).
 6. **Os tipos públicos aceitam o inteiro do numpy que a execução aceita.** O parâmetro que recebe inteiro do numpy por contrato (validado com `numbers.Integral`, como em `exigir_inteiro_positivo`, ou com teste de `np.int64`) é anotado `int | np.integer`: `paginas`, `RequestPolicy.max_retries`, os limites de captcha do TRF6, `max_renovacoes_falhas_seguidas` (TRFs e TJPE) e os códigos de decisão do TSE, que aceitam também o `float` de valor inteiro. `SupportsIndex` aceitaria `bool`, que esses parâmetros recusam. O parâmetro `float` já aceita `np.float64`, subclasse de `float`. Limites: o inteiro do numpy num parâmetro `float` (`timeout`, `base_backoff`) passa em execução, mas não no mypy, que promove `int` a `float` e não `np.integer` (converter com `float()`); e o campo validado só pelo pydantic, que no modo lax também converte `np.int64`, `"3"` e `3.0`, mantém o tipo canônico na assinatura.
 
 **Iterar rápido.** O hook `mypy` em todos os arquivos leva cerca de 2 minutos; com dezenas de erros a corrigir, rodar no laço o `mypy` do próprio ambiente do hook (em `~/.cache/pre-commit/`), com `git ls-files '*.py' '*.pyi' | grep -v '^tests/.*/samples/'` e o `.mypy_cache` quente, que leva cerca de 6 s por rodada. O `pre-commit run mypy --all-files` fica para a conferência final e para depois de cada merge da `main`. Para não rodar o mypy duas vezes, `SKIP=mypy uv run pre-commit run --files <arquivos>` e depois `uv run pre-commit run mypy --all-files`.

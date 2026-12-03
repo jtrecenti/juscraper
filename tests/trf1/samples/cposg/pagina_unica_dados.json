@@ -1,0 +1,17 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": {
+  "numeroProcesso": "1045907-05.2026.4.01.0000",
+  "dataDistribuicao": "2026-11-23T19:33:40.887",
+  "classeJudicial": "AGRAVO DE INSTRUMENTO (202)",
+  "assunto": "DIREITO ADMINISTRATIVO E OUTRAS MATÉRIAS DE DIREITO PÚBLICO (9985) - Atos Administrativos (9997) - Infração Administrativa (10022) - Multas e demais Sanções (10023) \nDIREITO PROCESSUAL CIVIL E DO TRABALHO (8826) - Tutela Provisória (9192) - Tutela de Urgência (12416)",
+  "jurisdicao": "Tribunal Regional Federal da 1ª Região",
+  "orgaoJulgador": "Gab. 16 - DESEMBARGADOR FEDERAL FLAVIO JARDIM",
+  "orgaoJulgadorColegiado": "6ª Turma",
+  "endereco": "Praça dos Tribunais Superiores Bloco A, BRASíLIA - DF - CEP: 70070-900",
+  "enderecoOrgaoJulgadorColegiado": "Praça dos Tribunais Superiores Bloco A, BRASíLIA - DF - CEP: 70070-900",
+  "numeroProcessoReferencia": null
+ }
+}

@@ -1,18 +1,22 @@
-"""Transporte com TLS de navegador para a consulta pública do PJe do TRF3.
+"""Transporte com TLS de navegador (``curl_cffi``) para portais cujo anti-bot filtra pela impressão digital TLS.
 
-O Akamai na frente de ``pje1g-consultapublica`` e ``pje2g-consultapublica``
-filtra pela impressão digital TLS/HTTP2 do cliente: uma requisição do
-``requests`` fica sem resposta até o timeout, inclusive de IP residencial,
-enquanto a mesma requisição feita com a impressão digital do Chrome responde
-(diagnóstico no PR #398). :class:`TLSNavegadorAdapter` é um adapter do
-``requests`` que entrega a requisição ao ``curl_cffi`` imitando o Chrome. A
-sessão do raspador continua sendo uma ``requests.Session``, e o retry e os
-motivos de falha de :class:`~juscraper.core.http.HTTPScraper` não mudam.
+Alguns portais só respondem a clientes com a impressão digital TLS/HTTP2 de um
+navegador. O Akamai na frente da consulta pública do PJe do TRF3
+(``pje1g-consultapublica`` e ``pje2g-consultapublica``) deixa a requisição do
+``requests`` sem resposta até o timeout, inclusive de IP residencial
+(diagnóstico no PR #398). O Cloudflare na frente da consulta pública de 2º
+grau do TRF1 (``pje2g-consultapublica.trf1.jus.br``) responde 403 com o
+desafio ``cf-mitigated: challenge`` ao ``requests`` e 200 à mesma requisição
+com a impressão digital do Chrome (medido em 02/12/2026).
+:class:`TLSNavegadorAdapter` é um adapter do ``requests`` que entrega a
+requisição ao ``curl_cffi`` imitando o Chrome. A sessão do raspador continua
+sendo uma ``requests.Session``, e o retry e os motivos de falha de
+:class:`~juscraper.core.http.HTTPScraper` não mudam.
 
 O ``curl_cffi`` é o extra opcional ``juscraper[tls]``. Ele só é importado na
-primeira requisição: sem o extra, o raspador é criado, e a primeira consulta
-do ``cpopg``/``cposg`` levanta ``ExtraAusenteError`` com a instrução de instalação.
-O ``cjsg`` usa o adapter quando o extra está instalado
+primeira requisição: sem o extra, o raspador é criado, e a primeira
+requisição que passa pelo adapter levanta ``ExtraAusenteError`` com a
+instrução de instalação. O ``cjsg`` do TRF3 usa o adapter quando o extra está instalado
 (:func:`tls_navegador_disponivel`) e, sem ele, segue com o ``requests``, que o
 portal de jurisprudência atende de IP residencial, mas não de IP de
 datacenter.
@@ -28,7 +32,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
-from ...core.exceptions import ExtraAusenteError
+from .exceptions import ExtraAusenteError
 
 if TYPE_CHECKING:
     from curl_cffi.requests import HttpMethod, ProxySpec
@@ -61,9 +65,15 @@ class TLSNavegadorAdapter(HTTPAdapter):
     aumenta o limite.
     """
 
-    def __init__(self) -> None:
-        """Cria o adapter sem importar o ``curl_cffi``; a sessão nasce na primeira requisição."""
+    def __init__(self, tribunal: str | None = None) -> None:
+        """Cria o adapter sem importar o ``curl_cffi``; a sessão nasce na primeira requisição.
+
+        Args:
+            tribunal: Sigla que abre a mensagem do ``ExtraAusenteError`` quando
+                o extra falta.
+        """
         super().__init__()
+        self._tribunal = tribunal
         self._sessao_curl: CurlSession | None = None
 
     def send(self, request: requests.PreparedRequest, *_args: object, **kwargs: object) -> requests.Response:
@@ -80,7 +90,7 @@ class TLSNavegadorAdapter(HTTPAdapter):
             requests.ConnectionError: Outro erro de transporte (conexão, proxy,
                 stream HTTP/2 reiniciado, corpo incompleto).
         """
-        curl = _importar_curl_cffi()
+        curl = _importar_curl_cffi(self._tribunal)
         if self._sessao_curl is None:
             self._sessao_curl = curl.Session(impersonate=IMPERSONATE)
         proxies = kwargs.get("proxies")
@@ -145,7 +155,7 @@ def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
     )
 
 
-def _importar_curl_cffi() -> ModuleType:
+def _importar_curl_cffi(tribunal: str | None = None) -> ModuleType:
     """O módulo ``curl_cffi.requests``, ou ``ExtraAusenteError`` com a instrução de instalação."""
     try:
         return importlib.import_module("curl_cffi.requests")
@@ -153,9 +163,9 @@ def _importar_curl_cffi() -> ModuleType:
         raise ExtraAusenteError(
             "curl_cffi",
             "tls",
-            uso="a consulta processual (cpopg e cposg)",
-            tribunal="TRF3",
-            complemento="O Akamai do portal não responde a clientes sem TLS de navegador.",
+            uso="esta consulta",
+            tribunal=tribunal,
+            complemento="O anti-bot do portal não responde a clientes sem TLS de navegador.",
         ) from exc
 
 
@@ -168,8 +178,11 @@ def tls_navegador_disponivel() -> bool:
     return True
 
 
-def montar_tls_navegador(session: requests.Session, bases: list[str]) -> None:
-    """Monta :class:`TLSNavegadorAdapter` em ``session`` para as URLs que começam com cada base."""
-    adapter = TLSNavegadorAdapter()
+def montar_tls_navegador(session: requests.Session, bases: list[str], tribunal: str | None = None) -> None:
+    """Monta :class:`TLSNavegadorAdapter` em ``session`` para as URLs que começam com cada base.
+
+    ``tribunal`` abre a mensagem do ``ExtraAusenteError`` quando o extra falta.
+    """
+    adapter = TLSNavegadorAdapter(tribunal)
     for base in bases:
         session.mount(base.rstrip("/") + "/", adapter)
