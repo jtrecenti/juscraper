@@ -25,12 +25,14 @@ MODULOS_DO_EXCEPT_POR_LINHA = [
     "courts/tjsp/cposg_parse.py",
     "courts/tjsp/_falhas.py",
     "courts/tjsp/_tentativas.py",
+    "courts/tjmg/cposg_download.py",
 ]
 """Módulos dos lotes de download e da leitura por arquivo que capturam pela constante da área.
 
 ``core/lote.py`` captura ``_FALHAS_DA_LINHA``; a leitura do eSAJ (``cjsg``,
 ``cjpg``, ``cpopg`` e ``cposg``), ``FALHAS_DE_LEITURA`` de ``_esaj/parse.py``;
-o download do TJSP, ``FALHAS_DO_PROCESSO`` de ``tjsp/_falhas.py``.
+o download do TJSP, ``FALHAS_DO_PROCESSO`` de ``tjsp/_falhas.py``; o ``cposg``
+do TJMG, ``FALHAS_DA_CONSULTA`` de ``tjmg/cposg_download.py``.
 """
 
 MOTIVO_SO_EM = "core/failures.py"

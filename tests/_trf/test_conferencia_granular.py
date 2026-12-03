@@ -31,15 +31,9 @@ from juscraper.courts._trf.download import (
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from tests._helpers import load_sample_bytes
 from tests._trf._samples import cpopg_html
+from tests._trf.trf1_jsf import TRF1JSFScraper
 
 FAMILIA = ("trf1", "trf5", "tjpe")
-
-
-class _TRF1JSF(TRFConsultaScraper):
-    """O portal JSF do TRF1, de onde vêm os samples ``tests/trf1/samples/cpopg``."""
-
-    BASE_URL = "https://pje1g-consultapublica.trf1.jus.br/consultapublica/"
-    TRIBUNAL_NAME = "TRF1"
 
 
 class _TRF5(TRFConsultaScraper):
@@ -49,7 +43,7 @@ class _TRF5(TRFConsultaScraper):
 
 # O raspador de cada tribunal da família, com o host dos samples.
 RASPADORES: dict[str, type[TRFConsultaScraper]] = {
-    "trf1": _TRF1JSF,
+    "trf1": TRF1JSFScraper,
     "trf5": _TRF5,
     "tjpe": TJPEConsultaPublicaScraper,
 }
@@ -228,7 +222,7 @@ def test_paginador_sem_as_coordenadas_do_post_levanta() -> None:
 @responses.activate
 def test_pagina_que_repete_a_anterior_levanta() -> None:
     """O paginador que devolve a página 2 também como página 3 não duplica linhas sem erro."""
-    scraper = _TRF1JSF(sleep_time=0)
+    scraper = TRF1JSFScraper(sleep_time=0)
     pagina_2 = load_sample_bytes("trf1", "cpopg/movs_page_2.html")
     for _ in range(2):
         responses.add(responses.POST, scraper.BASE_URL + DETAIL_PATH, body=pagina_2, content_type="text/xml")

@@ -35,9 +35,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/utils",
             "tests/propriedades",
             "tests/schemas",
-            "tests/test_params.py",
             "tests/test_deprecacao.py",
-            "tests/test_cnj.py",
             "tests/test_texto_normalizado.py",
             "tests/test_ementa_paragrafos.py",
             "tests/test_sleep_time_configuravel.py",
@@ -53,7 +51,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             # Leem o fonte ou listam as funções do pacote.
             "tests/core/test_leitura_json.py::test_json_cru_so_nos_helpers",
             "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            "tests/test_params.py::test_all_de_params_lista_todo_nome_publico",
+            "tests/utils/test_params_normalizacao.py::test_all_de_params_lista_todo_nome_publico",
             "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time",
             "tests/test_sleep_time_configuravel.py::test_time_sleep_sem_literal",
             # Conferem o arquivo apontado pelo aviso (stacklevel).

@@ -60,10 +60,11 @@ def test_diretorio_com_arquivo_com_erro_levanta_coleta_parcial(tmp_path, caplog)
     _gravar(tmp_path / "lote" / "ruim.html", _COM_ERRO)
     # Caminho relativo à pasta lida, para distinguir arquivos de mesmo nome em subpastas.
     perdida = re.escape(str(Path("lote", "ruim.html")))
+    esperado = rf"cjpg: 1 de 3 página\(s\) em {re.escape(str(tmp_path.resolve()))} falharam: {perdida}\."
 
     with (
         caplog.at_level(logging.ERROR, logger="juscraper._esaj.parse"),
-        pytest.raises(ColetaParcialError, match=rf"cjpg: 1 de 3 página\(s\) falharam: {perdida}\.") as excecao,
+        pytest.raises(ColetaParcialError, match=esperado) as excecao,
     ):
         cjpg_parse_manager(tmp_path)
 

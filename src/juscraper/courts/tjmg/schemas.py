@@ -100,9 +100,11 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     dicts ``{"tipo", "nome", "baixa", "advogados"}``; ``advogados`` e uma
     lista de ``{"oab", "nome"}``, com ``oab`` ``None`` quando ausente.
     Recursos em segredo de justica vem com ``segredo_justica=True`` e os
-    demais campos ``None``; ``partes=None`` com ``segredo_justica=False``
-    indica falha ao baixar as partes. Numeros nao encontrados geram uma
-    linha so com ``id_cnj`` (fora deste contrato).
+    demais campos ``None``. ``motivo_falha`` e ``None`` no recurso lido e,
+    quando a pagina de partes falhou, traz o motivo dela, com
+    ``partes=None`` (vocabulario em :data:`juscraper.core.failures.MOTIVOS_FALHA`).
+    O numero sem recurso (nao encontrado ou consulta que falhou) gera uma
+    linha so com ``id_cnj`` e ``motivo_falha`` (fora deste contrato).
     """
 
     processo: str
@@ -116,3 +118,4 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     data_cadastramento: datetime.date | None = None
     data_distribuicao: datetime.date | None = None
     partes: list[dict] | None = None
+    motivo_falha: str | None = None
