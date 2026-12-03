@@ -10,8 +10,8 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.courts.trf6 import download
 from juscraper.courts.trf6.download import DesafioF5Error, fetch_form, solve_captcha
+from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.trf6._mock import GET_URL, busca, form
 
 URL_DO_FORMULARIO = f"{GET_URL}?acao=processo_consulta_publica"
@@ -55,23 +55,17 @@ def test_desafio_f5_guarda_tribunal_url_e_bot_manager() -> None:
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("TRF6", URL_DO_FORMULARIO, "F5")
 
 
-def test_solve_captcha_decodifica_o_base64_e_passa_o_erro_do_trf6(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O PNG sai do base64 para ``decifrar_captcha``, com o ``ImportError`` do TRF6 para o pacote ausente.
+def test_solve_captcha_decodifica_o_base64_e_le_com_o_prefixo_do_trf6(txtcaptcha_falso: TxtcaptchaFalso) -> None:
+    """O PNG sai do base64 para o ``txtcaptcha``, sem máscara nem tamanho.
 
     O arquivo temporário seguro (#271) é conferido em ``tests/core/test_captcha.py``.
     """
-    vistos: list[tuple[bytes, dict[str, object]]] = []
-
-    def decifrar(png: bytes, **opcoes: object) -> str:
-        vistos.append((png, opcoes))
-        return "ab12"
-
-    monkeypatch.setattr(download, "decifrar_captcha", decifrar)
+    txtcaptcha_falso.resposta = ["ab12"]
     png = b"\x89PNG\r\n\x1a\nimagem do captcha"
 
     assert solve_captcha(base64.b64encode(png).decode()) == "ab12"
 
-    ((recebido, opcoes),) = vistos
-    assert recebido == png
-    assert opcoes["prefixo"] == "trf6_captcha_"
-    assert isinstance(opcoes["ausente"], ImportError)
+    (leitura,) = txtcaptcha_falso.chamadas
+    assert leitura.conteudo == png
+    assert leitura.opcoes == {}
+    assert leitura.caminho.name.startswith("trf6_captcha_")
