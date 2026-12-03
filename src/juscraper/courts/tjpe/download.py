@@ -859,8 +859,7 @@ def _baixar_dividindo(
         sleep_time=sleep_time,
         contagem_para_no_teto=True,
         data_do_item=_data_do_documento,
-        # A contagem de cada janela é a da escolha, com os dois tipos, mesmo quando só um é baixado.
-        nome_dos_itens="documentos, somados acórdãos e monocráticas",
+        nome_dos_itens="documentos",
         listas_da_janela=lambda pagina: pagina.listas,
     )
     return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim) if p.html]

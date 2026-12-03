@@ -140,7 +140,9 @@ def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
     segunda = _sem_linhas(load_sample_bytes("tjac", "cjsg/results_normal_page_02.html"))
     padrao = (
         r"^TJAC: a página 2 da busca veio sem acórdãos \(https://\S+\), mas deveria trazer acórdãos, "
-        r"porque está dentro do total de 697 páginas\.$"
+        r"porque está dentro do total de 697 páginas\."
+        # A nota (que o ``match`` do pytest lê) aponta a pasta com a página 1.
+        r"\nOs arquivos baixados ficaram em \S+\.$"
     )
     with pytest.raises(PaginaInesperadaError, match=padrao):
         _baixar_duas_paginas(tmp_path, "tjac", segunda)

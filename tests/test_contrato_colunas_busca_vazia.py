@@ -38,7 +38,6 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("tjsp", "cpopg"): _DETALHE,
     ("tjsp", "cposg"): _DETALHE,
     ("tjmg", "cposg"): _DETALHE,
-    ("trf1", "cpopg"): _DETALHE,
     ("trf5", "cpopg"): _DETALHE,
     ("tjpe", "cpopg"): _DETALHE,
     ("trf6", "cpopg"): _DETALHE,

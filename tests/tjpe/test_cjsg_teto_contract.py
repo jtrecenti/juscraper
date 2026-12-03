@@ -104,10 +104,11 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
     _add_lista(botao, lista)
     _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
 
-    # Além do aviso da divisão, o de que as janelas somam menos que o teto: a escolha no teto é de outra busca.
+    # Além do aviso da divisão, o de que as janelas somam menos que o teto (a escolha no teto é de outra busca),
+    # com a soma das listas baixadas, só do tipo pedido, separada da contagem da escolha.
     with (
         pytest.warns(UserWarning, match="pelo menos 1000 resultados.*dividida por data_julgamento"),
-        pytest.warns(UserWarning, match="1000 documentos, somados acórdãos e monocráticas, e as janelas .* somaram 5"),
+        pytest.warns(UserWarning, match=f"somaram 5.* as listas baixadas das janelas somaram {n_linhas} documentos"),
     ):
         df = _cjsg(tipo_decisao)
 

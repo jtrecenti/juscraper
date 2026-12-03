@@ -40,7 +40,7 @@ _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
 # escrever ``DD/MM/AAAA`` sem os helpers: nenhum lê a data crua do usuário.
 PERMITIDOS = {
     # Data do portal (ISO na resposta) escrita na tabela.
-    ("courts/trf3/parse.py", "_data_iso_para_br"),
+    ("courts/_pje_api/parse.py", "_data_iso_para_br"),
     # Instante de referência que a própria coleta gravou no checkpoint (as janelas o pydantic lê como ``date``).
     ("courts/stf/_checkpoint.py", "Checkpoint._carregar_manifesto"),
     # Limites da agregação devolvida pelo portal.
