@@ -227,6 +227,8 @@ class TJMGScraper(HTTPScraper):
                 data e em faixas longas.
             CaptchaEsgotadoError: O portal recusou o captcha em todas as
                 tentativas.
+            TxtcaptchaAusenteError: O pacote opcional ``txtcaptcha`` não está
+                instalado.
             PaginaInesperadaError: O formulário que abre a sessão do captcha
                 não veio; a página 1 não é a lista de acórdãos nem o aviso de
                 nenhum resultado, ou traz acórdãos sem o total; ou uma página
@@ -360,8 +362,8 @@ class TJMGScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValueError: Quando um número não tem 17 nem 20 dígitos.
-            RuntimeError: Quando o portal pede o captcha e o pacote opcional
-                ``txtcaptcha`` não está instalado.
+            TxtcaptchaAusenteError: Quando o portal pede o captcha e o pacote
+                opcional ``txtcaptcha`` não está instalado.
 
         Returns:
             Uma linha por recurso, com ``id_cnj``, ``processo``,

@@ -121,17 +121,13 @@ def extract_captcha_b64(form_html: str) -> str:
 
 
 def solve_captcha(captcha_b64: str) -> str:
-    """Decode the captcha PNG and read it with :func:`~juscraper.core.captcha.decifrar_captcha`.
-
-    ``txtcaptcha`` is imported lazily so it stays an optional dependency: users
-    who never call :class:`TRF6Scraper` don't pay the import cost (and
-    don't need the package installed).
+    """Decodifica o PNG do captcha e o lê com :func:`~juscraper.core.captcha.decifrar_captcha`.
 
     Raises:
-        ImportError: The optional ``txtcaptcha`` package is not installed.
+        TxtcaptchaAusenteError: O pacote opcional ``txtcaptcha`` não está
+            instalado.
     """
-    ausente = ImportError("TRF6 requires the optional `txtcaptcha` package (`uv pip install txtcaptcha`).")
-    return decifrar_captcha(base64.b64decode(captcha_b64), ausente=ausente, prefixo="trf6_captcha_")
+    return decifrar_captcha(base64.b64decode(captcha_b64), tribunal="TRF6")
 
 
 def build_search_payload(numero_processo: str, captcha_text: str) -> dict[str, str]:
