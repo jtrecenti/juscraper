@@ -41,7 +41,7 @@ def _abrir_sessao() -> None:
     add_dwr()
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
     """O GET que abre a sessão do captcha devolve a lista de outra busca, não o formulário."""
@@ -60,7 +60,7 @@ def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
     assert len(responses.calls) == 1
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_pagina_1_com_acordaos_sem_o_total_levanta(mocker):
     """Sample real da página 1 sem ``totalLinhas``: antes, o total valia 0 e a busca saía vazia."""
@@ -74,7 +74,7 @@ def test_pagina_1_com_acordaos_sem_o_total_levanta(mocker):
         jus.scraper("tjmg").cjsg("dano moral", paginas=1)
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_pagina_1_que_e_o_formulario_levanta(mocker):
     """A busca devolve o formulário, sem lista nem aviso: antes, saía como busca vazia."""
@@ -97,7 +97,7 @@ def test_pagina_1_que_e_o_formulario_levanta(mocker):
         ("results_normal_page_01.html", "repete os itens da página 1"),
     ],
 )
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
     """A página 2 que não passa na conferência é uma falha como a HTTP: a 1 fica no parcial."""
