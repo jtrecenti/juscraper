@@ -17,7 +17,7 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, TxtcaptchaAusenteError
 from juscraper.courts.trf6.parse import COLUNAS_DETALHE, parse_detail
 from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
 from tests.trf6._mock import CNJS, GET_URL, POST_URL, busca, form
@@ -422,19 +422,46 @@ def test_desafio_f5_tem_mensagem_propria():
 
 
 @responses.activate
-def test_cpopg_txtcaptcha_ausente_propaga(monkeypatch):
-    """Sem o ``txtcaptcha``, nenhum CNJ passaria: o ``ImportError`` sobe em vez de virar linha."""
+def test_cpopg_txtcaptcha_ausente_propaga(txtcaptcha_falso):
+    """Sem o ``txtcaptcha``, nenhum CNJ passaria: o erro sobe em vez de virar linha.
+
+    Ele também é ``ImportError``, o erro que o TRF6 levantava antes.
+    """
     form()
-    from juscraper.courts.trf6 import download
-
-    def sem_txtcaptcha(b64):
-        raise ImportError("txtcaptcha")
-
-    monkeypatch.setattr(download, "solve_captcha", sem_txtcaptcha)
+    txtcaptcha_falso.ausente()
 
     scraper = jus.scraper("trf6", sleep_time=0)
-    with pytest.raises(ImportError):
-        scraper.cpopg("10052295520234063801")
+    with pytest.raises(ImportError) as erro:
+        scraper.cpopg(["10052295520234063801", "00000000020994060000"])
+
+    assert isinstance(erro.value, TxtcaptchaAusenteError)
+    assert len(responses.calls) == 1  # só o formulário do primeiro CNJ
+
+
+@responses.activate
+def test_cpopg_leitura_vazia_do_captcha_vira_captcha_esgotado(txtcaptcha_falso):
+    """``decrypt`` sem leitura manda o código vazio, que o eproc recusa.
+
+    Antes, o ``IndexError`` virava ``resposta_inesperada``. Ao vivo, em
+    02/12/2026, o eproc respondeu ao código vazio com a mesma página do código
+    errado ("captcha) incorreto"), a do sample ``search_bad_captcha.html``.
+    """
+    for _ in range(3):
+        form()
+        responses.add(
+            responses.POST,
+            POST_URL,
+            body=load_sample_bytes("trf6", "cpopg/search_bad_captcha.html"),
+            match=[corpo_form_parcial_matcher({"txtInfraCaptcha": ""})],
+        )
+    txtcaptcha_falso.resposta = []
+
+    scraper = jus.scraper("trf6", sleep_time=0, max_captcha_attempts=3)
+    with pytest.warns(UserWarning, match="captcha_esgotado"):
+        df = scraper.cpopg("10052295520234063801")
+
+    assert list(df["motivo_falha"]) == ["captcha_esgotado"]
+    assert len(txtcaptcha_falso.chamadas) == 3
 
 
 def test_cpopg_parse_html_fora_do_formato_vira_linha(monkeypatch):

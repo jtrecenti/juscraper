@@ -64,7 +64,7 @@ def _consultas_da_busca() -> list[dict[str, list[str]]]:
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_erro_ora_levanta_logo_depois_da_pagina_1(mocker, metodo):
     """O ``cjsg_download`` sozinho também levanta, sem pedir outras páginas."""
@@ -93,7 +93,7 @@ _MUITOS_RESULTADOS = (
     [{"paginas": range(1, 4)}, {"paginas": None, "auto_chunk": False}],
     ids=["paginas-explicito", "auto_chunk-false"],
 )
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_muitos_resultados_levanta_value_error_logo_depois_da_pagina_1(mocker, metodo, selecao):
     """Sem a divisão por data, o aviso "muitos resultados" levanta ``ValueError`` sem pedir outras páginas.
@@ -118,7 +118,7 @@ def _add_busca_categorizada(repetitivos: str = "categorizada_repetitivos.html") 
     _add_busca("categorizada_acordaos_page_01.html", {"excluirRepetitivos": "true", "numeroRegistro": "1"})
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_busca_categorizada_segue_a_lista_de_cada_categoria(mocker):
     """``paginas`` vale para cada lista: a de repetitivos tem uma página, a de acórdãos, 253."""
@@ -148,7 +148,7 @@ def test_busca_categorizada_segue_a_lista_de_cada_categoria(mocker):
         assert consulta["linhasPorPagina"] == ["10"]
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_busca_categorizada_com_pagina_que_falha_guarda_as_listas_anteriores(mocker):
     mocker.patch("time.sleep")
@@ -169,7 +169,7 @@ def test_busca_categorizada_com_pagina_que_falha_guarda_as_listas_anteriores(moc
     assert isinstance(erro.value.__cause__, requests.ConnectionError)
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_busca_categorizada_abaixo_do_teto_com_paginas_none_guarda_as_listas_anteriores(mocker):
     """Com ``paginas=None``, a busca categorizada que cabe no teto não é dividida: a falha guarda o que veio."""
@@ -224,7 +224,7 @@ def test_busca_categorizada_com_lista_seguinte_que_falha_na_pagina_1(mocker):
     assert len(erro.value.resultado) == 1
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_lista_da_busca_categorizada_com_erro_do_banco_levanta(mocker):
     """A página 1 de cada lista passa pela mesma checagem da página 1 da busca."""
@@ -235,7 +235,7 @@ def test_lista_da_busca_categorizada_com_erro_do_banco_levanta(mocker):
         jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_erro_do_banco_numa_lista_seguinte_sobe_sem_virar_parcial(mocker):
     """Com a lista de repetitivos já baixada, o erro do banco na de acórdãos sobe como ``TJMGBuscaSemListaError``."""
@@ -249,7 +249,7 @@ def test_erro_do_banco_numa_lista_seguinte_sobe_sem_virar_parcial(mocker):
         jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_busca_categorizada_com_link_sem_parametro_proprio_levanta(mocker):
     """Sem o parâmetro que distingue a lista, segui-la repetiria a busca categorizada."""
@@ -308,7 +308,7 @@ _RECUSA_DO_FORMULARIO = (
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_recusa_do_formulario_levanta_com_a_mensagem_do_portal(mocker, metodo):
     """O formulário de volta com ``p.erro`` (sem palavras, 01/12/2026) sai com o texto do portal.
