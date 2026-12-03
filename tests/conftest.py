@@ -136,5 +136,5 @@ def txtcaptcha_falso(monkeypatch: pytest.MonkeyPatch) -> TxtcaptchaFalso:
 
 @pytest.fixture
 def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
-    """``extra_ausente("playwright.sync_api")`` faz o import do módulo (e dos pacotes acima) falhar no teste."""
+    """``extra_ausente("playwright.sync_api")`` faz o import do módulo falhar até o fim do teste."""
     return functools.partial(simular_extra_ausente, monkeypatch)
