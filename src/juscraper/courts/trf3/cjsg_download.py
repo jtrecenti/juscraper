@@ -306,14 +306,14 @@ def build_cjsg_payload(inp: InputCJSGTRF3) -> dict[str, str]:
     dropdown da aba e troca os dois campos pelos da opção que casa com o
     texto (:func:`_campos_orgao`). Esta função também não aplica as
     checagens do formulário (critério obrigatório, datas); as que importam
-    ficam em ``validar_combinacoes``.
+    ficam no schema (``InputCJSGTRF3``).
 
     O formulário tem um só par de datas (``data_inicial`` e ``data_final``) e
     o seletor ``data_tipo``. Com data de publicação em ``inp``, o par leva as
     datas de publicação e ``data_tipo`` vale ``"0"``; nos demais casos leva as
     de julgamento e vale ``"1"``, que na aba de monocráticas é a data da
-    decisão. ``validar_combinacoes`` recusa os dois tipos juntos antes de a
-    busca chegar aqui.
+    decisão. O schema recusa os dois tipos juntos antes de a busca chegar
+    aqui.
 
     Args:
         inp: Filtros da busca, como saem de ``apply_input_pipeline_search``.

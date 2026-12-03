@@ -34,7 +34,7 @@ from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
 from .cjsg_parse import cjsg_parse_manager
-from .cjsg_schemas import InputCJSGTRF3, validar_combinacoes
+from .cjsg_schemas import InputCJSGTRF3
 from .download import APLICACAO_1G, APLICACAO_2G, BASE_URL_1G, BASE_URL_2G, TRIBUNAL
 from .schemas import InputCpopgTRF3, InputCposgTRF3
 
@@ -398,7 +398,6 @@ class TRF3Scraper(PJeAPIScraper):
             conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
-        validar_combinacoes(inp)
         with build_cjsg_session() as session:
             return cjsg_download_manager(
                 inp,

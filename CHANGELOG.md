@@ -15,6 +15,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- A validação de entrada que ainda rodava no client passa para o schema pydantic do método, e a recusa passa a ser `ValidationError`, subclasse de `ValueError`, antes de qualquer requisição. `except ValueError` continua capturando, com a mesma mensagem dentro do `ValidationError`, nos casos que antes eram `ValueError`:
+  - TRF3 `cjsg`: datas de julgamento e de publicação juntas, filtro que a base não tem e busca sem critério.
+  - ComunicaCNJ `listar_comunicacoes`: sem `pesquisa` nem `numero_processo`.
+  - DataJud `listar_processos` e `contar_processos`: sigla de `tribunal` sem alias mapeado e busca sem `tribunal` nem `numero_processo`.
+  - Falcão `listar_decisoes` e `listar_decisoes_download`: `resume=True` sem `checkpoint_dir` e `data_juntada_fim` sozinho antes de 1900-01-01.
+  - STF `listar_decisoes`: `resume=True` sem `checkpoint_dir`.
+  - PDPJ `download_documents`: `with_text` e `with_binary` desligados, e `base_df` sem a coluna `id_documento` nem `detalhes`.
+  - TJES `cjsg` e `cjsg_download`: `core` fora dos cores de segundo grau (`pje1g` continua apontando o `cjpg`).
+  - TJMG `cposg` e `cposg_download`: número sem 17 nem 20 dígitos.
 - **BREAKING:** TRF1 `cpopg`, `cpopg_download` e `cpopg_parse` passam à API JSON da consulta pública do PJe (`pje1g-consultapublica.trf1.jus.br/consultapublica/api`), a mesma aplicação que o TRF3 adotou na 0.6.0, com o fluxo e as colunas do TRF3. Em novembro de 2026 o TRF1 tirou do ar o portal JSF (`.../ConsultaPublica/listView.seam` e o detalhe respondem 404), e todo CNJ saía como linha só com `id_cnj`; como o formato antigo não existe mais, as quebras vêm sem ciclo de aviso, salvo os dois nomes em `Deprecated`:
   - `cpopg_download` devolve, por CNJ, o dicionário com os envelopes JSON da API (chaves `busca`, `dados`, `poloAtivo`, `poloPassivo`, `outrosInteressados`, `movimentacoes` e `documentos`) no lugar do HTML do detalhe, e `cpopg_parse` recebe esses dicionários no parâmetro `brutos`. HTML salvo do portal antigo levanta `TypeError`; para migrar, baixe de novo com `cpopg_download`.
   - `cpopg(..., download_pecas=True)` grava `<diretorio>/<cnj>/<id>.pdf` (antes `<id>.html`), e o `id` de `documentos` e do nome do arquivo passa a ser o token opaco da API, no lugar do `idProcessoDoc` do PJe.
@@ -30,7 +39,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **BREAKING:** STF `listar_decisoes` e `contar_decisoes`: quando o AWS WAF desafia de novo logo depois da renovação do cookie `aws-waf-token`, ou quando o cookie não pôde ser obtido (navegador ausente, cookie não emitido no prazo), a busca levanta `WafChallengeError`, como o `cpopg` do TJPE, em vez de `RuntimeError`. `WafChallengeError` herda de `BotChallengeBlockedError`, não de `RuntimeError`: `except RuntimeError` deixa de capturá-lo. Migração: capture `WafChallengeError` ou `BotChallengeBlockedError` (de `juscraper.core.exceptions`). O `ImportError` do Playwright ausente (extra `juscraper[waf]`) não muda (refs #935).
 
-- A busca sem critério que o portal recusa levanta `ValueError` antes de qualquer requisição, com os parâmetros que bastam ao portal (`ValidationError`, subclasse dele, onde o schema confere; `ValueError` simples no TRF3 e no ComunicaCNJ). `pesquisa` só com espaços conta como ausente. Antes, a busca ia ao portal e o erro não dizia o motivo, ou o resultado saía vazio. Ver [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#searches-the-portal-refuses).
+- A busca sem critério que o portal recusa levanta `ValueError` antes de qualquer requisição, com os parâmetros que bastam ao portal (`ValidationError`, subclasse dele). `pesquisa` só com espaços conta como ausente. Antes, a busca ia ao portal e o erro não dizia o motivo, ou o resultado saía vazio. Ver [api-conventions](https://jtrecenti.github.io/juscraper/api-conventions.html#searches-the-portal-refuses).
 
   | Tribunal e método | O que o portal exige | Antes |
   | --- | --- | --- |

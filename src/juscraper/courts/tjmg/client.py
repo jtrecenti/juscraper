@@ -275,14 +275,7 @@ class TJMGScraper(HTTPScraper):
             raise_on_extra_kwargs(exc, "TJMGScraper.cposg")
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        numeros = [clean_cnj(c) for c in raw]
-        invalid = [n for n in numeros if len(n) not in (17, 20)]
-        if invalid:
-            raise ValueError(
-                "TJMG cposg aceita CNJ (20 digitos) ou numero TJMG (17 digitos); "
-                f"recebido: {invalid}"
-            )
-        return numeros
+        return [clean_cnj(c) for c in raw]
 
     def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any], metodo: str) -> list[dict]:
         """Corpo comum de :meth:`cposg_download` e :meth:`cposg`.
@@ -361,7 +354,7 @@ class TJMGScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando um número não tem 17 nem 20 dígitos.
+            ValidationError: Quando um número não tem 17 nem 20 dígitos.
             TxtcaptchaAusenteError: Quando o portal pede o captcha e o pacote
                 opcional ``txtcaptcha`` não está instalado.
 

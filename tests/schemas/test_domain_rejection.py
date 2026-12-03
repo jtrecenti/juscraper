@@ -165,7 +165,7 @@ _TAMANHO_PAGINA_CASES = [
     (InputCJSGTJMT, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputListarDecisoesSTF, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputListarDecisoesFalcao, "tamanho_pagina", {"pesquisa": "x"}, 5),
-    (InputListarProcessosDataJud, "tamanho_pagina", {}, 20),
+    (InputListarProcessosDataJud, "tamanho_pagina", {"tribunal": "TJSP"}, 20),
     (InputListarComunicacoesComunicaCNJ, "itens_por_pagina", {"pesquisa": "x"}, 5),
     (InputPesquisaPdpj, "itens_por_pagina", {}, 2),
 ]

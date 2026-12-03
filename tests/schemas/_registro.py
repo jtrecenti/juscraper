@@ -478,8 +478,9 @@ def _valor_neutro(anotacao: object) -> Any:
 
 
 #: Campos opcionais que o payload minimo informa assim mesmo: a busca sem termo
-#: nem filtro e recusada no schema do portal que exige um criterio (cjpg do eSAJ).
-_SEMPRE_INFORMADOS = frozenset({"pesquisa"})
+#: nem filtro e recusada no schema do portal que exige um criterio (cjpg do eSAJ),
+#: e o DataJud exige ``tribunal`` ou ``numero_processo`` para escolher o alias.
+_SEMPRE_INFORMADOS = frozenset({"pesquisa", "numero_processo"})
 
 
 def payload_minimo(schema: type[BaseModel]) -> dict[str, Any]:
