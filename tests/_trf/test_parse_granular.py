@@ -2,8 +2,9 @@
 
 O ramo ``ID: <id> - <data> - <descrição>`` dos documentos só aparece nos
 samples de ``tests/_trf/samples/cpopg/`` (PJe JSF capturado antes da troca
-do TRF3 para a API). As páginas do TRF1 e do TRF5 listam os documentos sem o
-prefixo ``ID:`` e caem no ramo que guarda só a descrição.
+do TRF3 para a API). As páginas do TRF1 (JSF capturado antes de o TRF1 trocar
+para a API) e do TRF5 listam os documentos sem o prefixo ``ID:`` e caem no
+ramo que guarda só a descrição.
 """
 from __future__ import annotations
 
