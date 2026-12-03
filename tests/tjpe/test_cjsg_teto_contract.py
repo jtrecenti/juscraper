@@ -291,6 +291,43 @@ def test_auto_chunk_false_com_o_tipo_zerado_no_teto_avisa_do_teto(mocker):
     assert not any("Nenhum documento encontrado" in str(aviso.message) for aviso in avisos)
 
 
+@responses.activate(registry=OrderedRegistry)
+def test_todos_no_teto_com_um_tipo_zerado_avisa_do_tipo_que_fica_fora(mocker):
+    """Em ``"todos"`` com ``paginas``, a escolha no teto sem monocráticas baixa os acórdãos e avisa delas.
+
+    Zerado no teto não diz que a busca não tem monocráticas: o teto pode ter
+    sido preenchido pelos acórdãos.
+    """
+    mocker.patch("time.sleep")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+
+    with pytest.warns(UserWarning, match="nenhum dos que o portal entrega é de Decisões Monocráticas"):
+        df = _cjsg("todos", paginas=1)
+
+    assert len(df) == 4
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_todos_no_teto_sem_divisao_avisa_do_teto_uma_vez(mocker):
+    """Com ``auto_chunk=False``, as duas listas da busca no teto dão um aviso de teto só, e não um por tipo."""
+    mocker.patch("time.sleep")
+    escolha = load_sample("tjpe", "cjsg/escolha_janela.html")
+    assert escolha.count("4 documentos encontrados") == 1
+    _add_get_consulta()
+    no_teto = escolha.replace("4 documentos encontrados", "999 documentos encontrados")
+    responses.add(responses.POST, CONSULTA_URL, body=no_teto)
+    _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+    _add_lista(BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html")
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        df = _cjsg("todos", auto_chunk=False)
+
+    assert len(df) == 5
+    assert sum("parou no teto" in str(aviso.message) for aviso in avisos) == 1
+
+
 @pytest.mark.parametrize("auto_chunk", [True, False])
 @responses.activate(registry=OrderedRegistry)
 def test_pagina_alem_do_teto_levanta_antes_da_requisicao(auto_chunk):

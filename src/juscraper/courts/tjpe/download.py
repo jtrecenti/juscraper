@@ -382,12 +382,12 @@ def step3_choose_tipo(
 ) -> tuple[str, str]:
     """POST to choose Acordaos or Decisoes Monocraticas; return (results HTML, ViewState).
 
-    A lista devolvida tem de ser a do ``tipo`` (:data:`_BLOCO_DO_TIPO`): em
+    A lista devolvida é conferida pelo tipo (:func:`_exigir_tipo`): em
     ``"todos"``, o segundo tipo é escolhido na mesma sessão, e a resposta que
     repetisse a lista do primeiro passaria pela conferência da página.
 
     Raises:
-        PaginaInesperadaError: A resposta não é a lista, ou é a lista do outro tipo.
+        PaginaInesperadaError: A resposta não é a lista, ou traz blocos do outro tipo.
     """
     button_id = extract_escolha_button_id(escolha_html, tipo)
 
@@ -398,17 +398,30 @@ def step3_choose_tipo(
     }
     resp = request_fn("POST", ESCOLHA_URL, data=data, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
-    html = exigir_pagina(resp.text, _ESCOLHA, pagina=1, url=ESCOLHA_URL)
-    if not _BLOCO_DO_TIPO[tipo].search(html):
-        raise PaginaInesperadaError(
-            f"{_ESCOLHA.tribunal} {_ESCOLHA.etapa}: a escolha de {tipo!r} devolveu uma lista sem os blocos desse "
-            "tipo, como a lista do outro tipo.",
-            tribunal=_ESCOLHA.tribunal,
-            etapa=_ESCOLHA.etapa,
-            pagina=1,
-            url=ESCOLHA_URL,
-        )
+    html = _exigir_tipo(exigir_pagina(resp.text, _ESCOLHA, pagina=1, url=ESCOLHA_URL), tipo, _ESCOLHA, 1, ESCOLHA_URL)
     return html, extract_viewstate(html)
+
+
+def _exigir_tipo(html: str, tipo: str, etapa: PaginaEsperada, pagina: int, url: str) -> str:
+    """Devolve a página da lista de ``tipo``; levanta se ela traz blocos do outro tipo (:data:`_BLOCO_DO_TIPO`).
+
+    Confere a ausência do rótulo do outro tipo, e não a presença do rótulo
+    do ``tipo``: o bloco sem o texto da decisão não reprova a página.
+
+    Raises:
+        PaginaInesperadaError: A página traz o rótulo do texto do outro tipo.
+    """
+    outro = _MONOCRATICAS if tipo == _ACORDAOS else _ACORDAOS
+    if _BLOCO_DO_TIPO[outro].search(html):
+        raise PaginaInesperadaError(
+            f"{etapa.tribunal} {etapa.etapa}: a lista de {tipo!r} veio com blocos de {outro!r}, como a lista do "
+            "outro tipo.",
+            tribunal=etapa.tribunal,
+            etapa=etapa.etapa,
+            pagina=pagina,
+            url=url,
+        )
+    return html
 
 
 def step4_paginate(
@@ -438,6 +451,19 @@ def step4_paginate(
     resp = request_fn("POST", RESULTADO_URL, data=data, headers=headers, perfil="cjsg")
     resp.encoding = resp.apparent_encoding
     return exigir_pagina(resp.text, _PAGINA, pagina=page_number, url=RESULTADO_URL)
+
+
+def _paginar_lista(
+    request_fn: RequestFn, viewstate: str, pagina_1: str, pesquisa: str | None, tipo: str
+) -> Callable[[int], str]:
+    """A página (1-based) da lista de ``tipo`` aberta em ``pagina_1``, conferida pelo tipo (:func:`_exigir_tipo`)."""
+    ids = extract_pagination_ids(pagina_1)
+
+    def paginar(pagina: int) -> str:
+        html = step4_paginate(request_fn, viewstate, ids, pesquisa or "", pagina)
+        return _exigir_tipo(html, tipo, _PAGINA, pagina, RESULTADO_URL)
+
+    return paginar
 
 
 #: Os meios de tramitação que a busca sem ``meio_tramitacao`` pede, nesta ordem.
@@ -627,12 +653,14 @@ def cjsg_download(
         if not divididas:
             ao_vazio(inp.pesquisa)
         return divididas
-    if not com_documentos:  # um tipo só, zerado na escolha no teto: os dois somados chegam a 1000
+    zerados = [rotulo for rotulo in rotulos if rotulo not in com_documentos]
+    if escolha.no_teto and zerados:  # zerado no teto não diz que o tipo não tem documento
         avisar(
             f"TJPE: a busca chegou ao teto de {MAX_RESULTS} documentos, somados acórdãos e monocráticas, e "
-            f"nenhum dos que o portal entrega é de {rotulos[0]}; o resultado sai vazio. Com paginas=None e "
-            "auto_chunk=True, a busca é dividida por data_julgamento e baixada inteira."
+            f"nenhum dos que o portal entrega é de {' nem de '.join(zerados)}, que fica fora do resultado. Com "
+            "paginas=None e auto_chunk=True, a busca é dividida por data_julgamento e baixada inteira."
         )
+    if not com_documentos:
         return []
 
     return _baixar_listas(request_fn, escolha, com_documentos, inp, sleep_time=sleep_time)
@@ -670,7 +698,10 @@ def _baixar_listas(
 def _baixar_lista(
     request_fn: RequestFn, escolha: _Escolha, rotulo: str, inp: InputCJSGTJPE, *, sleep_time: float
 ) -> list[str]:
-    """Escolhe o tipo ``rotulo`` na sessão da ``escolha`` e baixa as páginas pedidas da lista dele (passos 3 e 4)."""
+    """Escolhe o tipo ``rotulo`` na sessão da ``escolha`` e baixa as páginas pedidas da lista dele (passos 3 e 4).
+
+    O aviso da busca no teto sai uma vez por busca, na lista do primeiro tipo com documentos.
+    """
     paginas = inp.paginas_normalizadas
     time.sleep(sleep_time)
     results_html, vs = step3_choose_tipo(request_fn, escolha.viewstate, escolha.html, rotulo)
@@ -681,17 +712,18 @@ def _baixar_lista(
         n_linhas=_documentos(results_html)[0],
     )
     logger.info("TJPE: %d documents of %s found (%d pages)", contagem.n_resultados, rotulo, contagem.n_pags)
-    if escolha.no_teto:
+    primeiro = next(tipo for tipo in _rotulos_pedidos(inp.tipo_decisao) if escolha.contagens.get(tipo))
+    if escolha.no_teto and rotulo == primeiro:
         avisar_contagem_no_teto(_NO_TETO, paginas, escolha.soma, contagem.n_pags)
 
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
     # ``pagina_1``, e as demais saem de ``buscar``.
     return baixar_paginas_pedidas(
         paginas,
-        functools.partial(step4_paginate, request_fn, vs, extract_pagination_ids(results_html), inp.pesquisa),
+        _paginar_lista(request_fn, vs, results_html, inp.pesquisa, rotulo),
         contagem,
         tribunal="TJPE",
-        ler_parcial=cjsg_parse,
+        ler_parcial=functools.partial(cjsg_parse, tipo_decisao=inp.tipo_decisao),
         sleep_time=sleep_time,
         pagina_1=results_html,
         itens_da_pagina=_documentos,
@@ -788,12 +820,16 @@ def _baixar_dividindo(
 
         def pedir(pagina: int) -> _PaginaDaDivisao:
             nonlocal paginar
-            if paginar is not None:  # a página 1 já veio e abriu a paginação
-                return _PaginaDaDivisao.da_lista(paginar(pagina))
-            if not sessao.contagens.get(rotulo):
-                return _PaginaDaDivisao("", 0, [])
-            html, vs = step3_choose_tipo(request_fn, sessao.viewstate, sessao.html, rotulo)
-            paginar = functools.partial(step4_paginate, request_fn, vs, extract_pagination_ids(html), inp.pesquisa)
+            try:
+                if paginar is not None:  # a página 1 já veio e abriu a paginação
+                    return _PaginaDaDivisao.da_lista(paginar(pagina))
+                if not sessao.contagens.get(rotulo):
+                    return _PaginaDaDivisao("", 0, [])
+                html, vs = step3_choose_tipo(request_fn, sessao.viewstate, sessao.html, rotulo)
+            except Exception as exc:
+                exc.add_note(f"TJPE: falhou a página {pagina} da lista de {rotulo}.")
+                raise
+            paginar = _paginar_lista(request_fn, vs, html, inp.pesquisa, rotulo)
             return _PaginaDaDivisao.da_lista(html, primeira=True)
 
         return pedir

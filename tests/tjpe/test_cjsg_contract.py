@@ -559,6 +559,27 @@ def test_cjsg_todos_com_linha_de_acordaos_fora_do_formato_levanta_erro(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
+def test_cjsg_pagina_da_lista_com_blocos_do_outro_tipo_levanta(mocker):
+    """A página 2 das monocráticas que vem com acórdãos (a sessão que voltou à outra lista) levanta.
+
+    Vem dentro do ``ColetaParcialError``, com a página 1 das monocráticas.
+    """
+    mocker.patch("time.sleep")
+    _add_get_consulta()
+    _add_busca("cjsg/monocraticas_resultado.html", botao=BOTAO_MONOCRATICAS, escolha="cjsg/step_02_escolha.html")
+    _add_post_ajax("cjsg/step_04_pagina_02.xml")
+
+    with pytest.raises(ColetaParcialError) as erro:
+        jus.scraper("tjpe").cjsg(
+            "dano moral", paginas=[1, 2], tipo_decisao="monocraticas", meio_tramitacao="FISICO"
+        )
+
+    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
+    assert "veio com blocos de 'Acórdãos'" in str(erro.value.__cause__)
+    assert len(erro.value.resultado) == 5
+
+
+@responses.activate(registry=OrderedRegistry)
 def test_cjsg_recusa_do_formulario_traz_a_mensagem_do_portal(mocker):
     """Relator fora do dropdown: o POST devolve o formulário com a mensagem de validação do JSF (01/12/2026)."""
     mocker.patch("time.sleep")

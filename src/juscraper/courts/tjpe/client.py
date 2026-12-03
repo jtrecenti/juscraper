@@ -423,21 +423,26 @@ class TJPEScraper(HTTPScraper):
                 da paginação sem a lista de resultados (sessão JSF expirada);
                 quando a página de resultados vem sem o cabeçalho "Documentos
                 encontrados: N" ou com mais documentos que ele; quando a
-                primeira página de uma busca de várias não vem cheia; ou
-                quando uma página dentro do total vem sem documentos ou
-                repete outra. Subclasse de ``ValueError``; com outra página
+                primeira página de uma busca de várias não vem cheia; quando
+                uma página dentro do total vem sem documentos ou repete
+                outra; ou quando a lista de um tipo de decisão vem com
+                blocos do outro tipo. Subclasse de ``ValueError``; com outra página
                 pedida já baixada, vem dentro do ``ColetaParcialError``.
             ColetaParcialError: Quando uma página falha depois de outra já
                 baixada, inclusive quando a busca dos eletrônicos falha depois
                 da dos físicos, ou quando uma requisição falha depois da
-                divisão por data de ``auto_chunk``. ``resultado`` traz as linhas já lidas dos dois
-                meios, e a mensagem diz o ``meio_tramitacao`` e as páginas a
-                pedir de novo.
+                divisão por data de ``auto_chunk``, ou quando, com ``"todos"``,
+                a lista das monocráticas falha depois da dos acórdãos.
+                ``resultado`` traz as linhas já lidas, e a mensagem diz o
+                ``meio_tramitacao`` ou o ``tipo_decisao`` e as páginas a pedir
+                de novo.
 
         Avisos:
             ``UserWarning``: Quando a busca chega ao teto de 1000
                 documentos: na primeira divisão por data, ou, com
-                ``auto_chunk=False``, porque a coleta para no teto.
+                ``auto_chunk=False``, porque a coleta para no teto; e, sem
+                divisão, quando o tipo pedido vem zerado na escolha no teto
+                e fica fora do resultado.
             ``UserWarning``: Quando o portal responde "Nenhum documento
                 encontrado" (sem ``meio_tramitacao``, nos dois meios); o
                 resultado sai vazio. Com a pesquisa fora do ar,
