@@ -19,8 +19,8 @@ a do captcha aceito. O captcha errado de propósito não passa pelo
 são gravados como vieram, sem decodificar, e só depois de conferidas todas as
 respostas.
 
-Precisa do extra ``txtcaptcha`` (``uv pip install txtcaptcha``); o resolvedor
-baixa um modelo do HuggingFace na primeira chamada.
+Precisa do ``txtcaptcha``, do extra ``[tjmg]`` (``uv pip install -e ".[tjmg]"``);
+o resolvedor baixa um modelo do HuggingFace na primeira chamada.
 """
 from __future__ import annotations
 
@@ -121,7 +121,9 @@ def capturar_captcha_errado(scraper: TRF6Scraper) -> bytes:
 def main() -> None:
     """Grava os samples do ``cpopg`` do TRF6, só depois de conferir todas as respostas."""
     if importlib.util.find_spec("txtcaptcha") is None:
-        raise SystemExit("tests/fixtures/capture/trf6.py precisa do txtcaptcha (`uv pip install txtcaptcha`).")
+        raise SystemExit(
+            'tests/fixtures/capture/trf6.py precisa do txtcaptcha, do extra [tjmg] (`uv pip install -e ".[tjmg]"`).'
+        )
 
     scraper = TRF6Scraper(max_captcha_attempts=5)
     arquivos = capturar_consulta(scraper)

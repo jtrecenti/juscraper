@@ -10,7 +10,7 @@ import pytest
 
 from juscraper.core.avisos import avisar
 from juscraper.core.failures import avisar_falhas
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, importa_modulo
 
 
 def test_aviso_chamado_daqui_aponta_para_esta_linha():
@@ -41,12 +41,12 @@ def _emite_aviso_direto(no: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom
     # ``partial(warnings.warn, ...)`` também emitem sem passar por ``avisar``.
     if isinstance(no, ast.Attribute):
         return ast.unparse(no) in {"warnings.warn", "warnings.warn_explicit"}
-    if isinstance(no, ast.ImportFrom) and no.module == "warnings":
+    if not importa_modulo(no, "warnings"):
+        return False
+    if isinstance(no, ast.ImportFrom):
         return any(nome.name in {"warn", "warn_explicit", "*"} for nome in no.names)
-    if isinstance(no, ast.Import):
-        # ``import warnings as w`` esconderia ``w.warn`` da checagem acima.
-        return any(nome.name == "warnings" and nome.asname for nome in no.names)
-    return False
+    # ``import warnings as w`` esconderia ``w.warn`` da checagem acima.
+    return any(nome.name == "warnings" and nome.asname for nome in no.names)
 
 
 def test_nenhum_warnings_warn_fora_de_avisos():

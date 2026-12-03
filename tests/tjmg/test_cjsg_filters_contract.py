@@ -45,7 +45,7 @@ def _add_search(expected_query_subset: dict[str, str]):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_all_filters_land_in_request(mock_txtcaptcha, mocker):
+def test_cjsg_all_filters_land_in_request(txtcaptcha_falso, mocker):
     """All public filters propagate to the query string of the search GET."""
     mocker.patch("time.sleep")
     add_form()

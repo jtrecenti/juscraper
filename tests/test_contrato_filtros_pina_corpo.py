@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._ast_do_pacote import importa_modulo
+
 RAIZ_TESTES = Path(__file__).resolve().parent
 ATRIBUTOS_DA_REQUISICAO = {"body", "params"}
 # Helpers de tests/_helpers.py que leem o corpo ou a query da requisição enviada.
@@ -29,7 +31,7 @@ def importa_builder(arvore: ast.Module) -> bool:
     """``from juscraper... import build_*`` em qualquer ponto do módulo."""
     return any(
         isinstance(no, ast.ImportFrom)
-        and (no.module or "").startswith("juscraper")
+        and importa_modulo(no, "juscraper")
         and any(nome.name.startswith("build_") for nome in no.names)
         for no in ast.walk(arvore)
     )

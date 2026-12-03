@@ -182,6 +182,34 @@ class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
     """
 
 
+class TxtcaptchaAusenteError(_RecriaSemInit, ImportError, RuntimeError):
+    """O raspador precisa ler um captcha de imagem, e o ``txtcaptcha`` (extra ``[tjmg]``) não está instalado.
+
+    Levantada por :func:`juscraper.core.captcha.exigir_txtcaptcha`, com o
+    ``ImportError`` original encadeado. Não vira falha da linha: nenhuma
+    consulta seguinte passaria, e a mensagem diz o que instalar. Herda de
+    ``ImportError`` e de ``RuntimeError``, os erros que o TRF6 e o TJMG
+    levantavam antes dela, para que o ``except`` de quem já os capturava
+    continue valendo.
+
+    Attributes:
+        tribunal: Sigla do tribunal cujo captcha seria lido.
+    """
+
+    def __init__(self, tribunal: str) -> None:
+        """Monta a mensagem com o tribunal e o extra a instalar.
+
+        Args:
+            tribunal: Sigla do tribunal cujo captcha seria lido.
+        """
+        self.tribunal = tribunal
+        super().__init__(
+            f"{tribunal}: a leitura do captcha de imagem precisa do pacote opcional `txtcaptcha`. "
+            "Instale o extra que o traz: `pip install juscraper[tjmg]`.",
+            name="txtcaptcha",
+        )
+
+
 class BotChallengeBlockedError(_RecriaSemInit):
     """Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).
 
