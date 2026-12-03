@@ -24,6 +24,7 @@ from tqdm import tqdm
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
@@ -391,7 +392,7 @@ class _LacoComum(Generic[_Pagina]):
         def mensagem(falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
             faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
             texto = (
-                f"{busca.tribunal}: a página {falhou} da lista {nome} falhou ({exc!r}), e a busca parou. "
+                f"{busca.tribunal}: a página {falhou} da lista {nome} falhou ({descrever_erro(exc)}), e a busca parou. "
                 f"As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
                 f"da lista {nome}, faltam {faltam}"
             )
@@ -492,9 +493,9 @@ def baixar_dividindo_por_data(
             mais_antiga = (pendentes[0] if pendentes else janela)[0]
             raise ColetaParcialError(
                 f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
-                f"{janela[1]}: {exc!r}. O atributo .resultado do erro traz o que foi baixado, inclusive as "
-                f"páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: repita a "
-                f"busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, "
+                f"{janela[1]}: {descrever_erro(exc)}. O atributo .resultado do erro traz o que foi baixado, "
+                f"inclusive as páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: "
+                f"repita a busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, "
                 "retirando as linhas repetidas.",
                 resultado=busca.parse(_sem_repetidos(busca, coleta.janelas)),
                 falhas=[(str(janela[0]), str(janela[1]), exc)],

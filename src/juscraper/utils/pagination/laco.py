@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 from tqdm import tqdm
 
 from ...core.exceptions import ColetaParcialError
+from ...core.failures import descrever_erro
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
 from .selecao import Paginas, descrever_paginas, menor_pagina, paginas_no_intervalo
@@ -29,7 +30,7 @@ def mensagem_de_coleta_parcial(tribunal: str, faltando: Sequence[int], n_baixada
     mais (o bloqueio do WAF no TJTO) acrescenta ao fim.
     """
     return (
-        f"{tribunal}: a página {faltando[0]} falhou ({exc!r}), e a busca parou. "
+        f"{tribunal}: a página {faltando[0]} falhou ({descrever_erro(exc)}), e a busca parou. "
         f"As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
         f"faltam as páginas {descrever_paginas(faltando)}, que podem ser pedidas de novo com paginas=."
     )
@@ -215,8 +216,8 @@ class _Parcial(Generic[_Pagina]):
             resultado = self.ler(baixadas)
         except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança a da página
             exc.add_note(
-                f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas ({erro_de_leitura!r}); "
-                "o resultado parcial se perdeu."
+                f"As {len(baixadas)} página(s) baixadas antes não puderam ser lidas "
+                f"({descrever_erro(erro_de_leitura)}); o resultado parcial se perdeu."
             )
             return
         faltando = [pagina for pagina in restantes if pagina != self.inicial]

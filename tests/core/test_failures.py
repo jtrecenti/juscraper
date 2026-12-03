@@ -34,6 +34,7 @@ from juscraper.core.failures import (
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    descrever_erro,
     e_status,
     e_token_invalido,
     linhas_de_processos,
@@ -182,6 +183,14 @@ def test_pagina_inesperada_tem_motivo_resposta_inesperada():
 def test_avisar_falhas_sem_falha_nao_avisa(recwarn):
     avisar_falhas([], "Scraper.metodo", "download(s) de documento")
     assert len(recwarn) == 0
+
+
+def test_descrever_erro_traz_o_repr_e_as_notas():
+    erro = ValueError("x")
+    assert descrever_erro(erro) == "ValueError('x')"
+    erro.add_note("Primeira.")
+    erro.add_note("Segunda.")
+    assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda."
 
 
 def test_anotar_falhas_anteriores_so_com_falhas():

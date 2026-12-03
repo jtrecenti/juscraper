@@ -475,14 +475,17 @@ def test_paginas_unicas_devolve_range_sem_percorrer():
     assert paginas_unicas(P(paginas)) is paginas
 
 
-def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, **kwargs):
-    """``baixar_paginas_pedidas`` sobre páginas que são o próprio número; ``falhas`` levantam."""
+def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, nota=None, **kwargs):
+    """``baixar_paginas_pedidas`` sobre páginas que são o próprio número; ``falhas`` levantam, com ``nota``."""
     pedidas: list[int] = []
 
     def buscar(pagina: int) -> int:
         pedidas.append(pagina)
         if pagina in falhas:
-            raise ConnectionError(f"página {pagina}")
+            erro = ConnectionError(f"página {pagina}")
+            if nota:
+                erro.add_note(nota)
+            raise erro
         return pagina
 
     return pedidas, baixar_paginas_pedidas(
@@ -631,6 +634,24 @@ class TestColetaParcial:
         with pytest.raises(ConnectionError, match="página 3") as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
         assert "não puderam ser lidas (TypeError('item inesperado'))" in erro.value.__notes__[0]
+
+    def test_nota_do_erro_da_pagina_entra_na_mensagem(self):
+        """A nota (como a da pasta que ficou) sai na mensagem, que o ``{exc!r}`` não mostrava."""
+        with pytest.raises(ColetaParcialError) as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, nota="Os arquivos baixados ficaram em /tmp/x.")
+        assert "falhou (ConnectionError('página 3') Os arquivos baixados ficaram em /tmp/x.), e a busca" in str(
+            erro.value
+        )
+
+    def test_nota_do_erro_de_leitura_entra_na_nota_da_falha(self):
+        def ler_quebrado(_brutos):
+            erro = TypeError("item inesperado")
+            erro.add_note("cjsg_parse: é o item 1 da lista de páginas brutas.")
+            raise erro
+
+        with pytest.raises(ConnectionError) as erro:
+            _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
+        assert "(TypeError('item inesperado') cjsg_parse: é o item 1 da lista" in erro.value.__notes__[0]
 
     def test_falha_na_primeira_requisicao_sobe_como_veio(self):
         with pytest.raises(ConnectionError):

@@ -293,6 +293,17 @@ def e_token_invalido(exc: BaseException) -> bool:
     return e_status(exc, STATUS_TOKEN_INVALIDO)
 
 
+def descrever_erro(exc: BaseException) -> str:
+    """O ``repr`` de ``exc`` seguido das notas dele, para embutir o erro original numa mensagem.
+
+    ``{exc!r}`` e ``str(exc)`` não mostram as notas (``__notes__``), e elas
+    trazem o que o usuário precisa saber, como a pasta que ficou com os
+    arquivos baixados ou as falhas anteriores ao 401. Toda mensagem que cita
+    a exceção de uma janela, página ou busca a descreve por aqui.
+    """
+    return " ".join([repr(exc), *getattr(exc, "__notes__", [])])
+
+
 def resumir_falhas(falhas: list[str], descricao: str) -> str:
     """Contagem e alguns exemplos das falhas, para o aviso e para a nota do 401.
 

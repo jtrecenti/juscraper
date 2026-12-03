@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
-from ..core.failures import resumir_falhas
+from ..core.failures import descrever_erro, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 
 # As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
@@ -542,9 +542,8 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
     if dedup_key in df.columns:
         df = df.drop_duplicates(subset=[dedup_key], keep="first").reset_index(drop=True)
     if falhas:
-        # As notas entram no resumo, porque ``repr`` não as mostra (como a da pasta que ficou).
         resumo = resumir_falhas(
-            [f"{i} a {f}: {exc!r} {' '.join(getattr(exc, '__notes__', []))}".rstrip() for i, f, exc in falhas],
+            [f"{i} a {f}: {descrever_erro(exc)}" for i, f, exc in falhas],
             f"de {len(windows)} janela(s)",
         )
         raise ColetaParcialError(

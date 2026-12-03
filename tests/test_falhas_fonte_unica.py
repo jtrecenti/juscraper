@@ -180,3 +180,67 @@ resp.status_code == 403
 getattr(resp, "status_code", None)
 '''
     assert sorted(_status_lido_a_mao(ast.parse(codigo))) == [2, 3, 4]
+
+
+def _anotada_como_excecao(anotacao: ast.expr | None) -> bool:
+    """A anotação cita ``Exception``, ``BaseException`` ou uma classe ``...Error``."""
+    return anotacao is not None and any(
+        isinstance(no, ast.Name) and (no.id in {"Exception", "BaseException"} or no.id.endswith("Error"))
+        for no in ast.walk(anotacao)
+    )
+
+
+def _excecoes_por_repr(arvore: ast.Module) -> list[int]:
+    """Linhas que descrevem uma exceção por ``{<erro>!r}`` ou ``repr(<erro>)``, sem as notas.
+
+    A exceção é o nome de um ``except ... as <erro>`` da função (ou de uma que
+    a contém) ou um parâmetro anotado como exceção.
+    """
+    linhas = set()
+    for funcao in ast.walk(arvore):
+        if not isinstance(funcao, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        argumentos = [*funcao.args.posonlyargs, *funcao.args.args, *funcao.args.kwonlyargs]
+        excecoes = {arg.arg for arg in argumentos if _anotada_como_excecao(arg.annotation)}
+        excecoes |= {no.name for no in ast.walk(funcao) if isinstance(no, ast.ExceptHandler) and no.name}
+        for no in ast.walk(funcao):
+            if isinstance(no, ast.FormattedValue) and no.conversion == ord("r"):
+                valor = no.value
+            elif nome_chamado(no) == "repr" and isinstance(no, ast.Call) and no.args:
+                valor = no.args[0]
+            else:
+                continue
+            if isinstance(valor, ast.Name) and valor.id in excecoes:
+                linhas.add(no.lineno)
+    return sorted(linhas)
+
+
+def test_excecao_na_mensagem_so_por_descrever_erro():
+    """Fora de ``core/failures.py``, a mensagem que cita uma exceção a descreve por ``descrever_erro``.
+
+    ``{exc!r}`` não mostra as notas do erro, e elas trazem a pasta que ficou
+    com os arquivos baixados ou as falhas anteriores ao 401. O ``ColetaParcialError``
+    do laço de páginas, da divisão por data, do PDPJ e do TJPE as perdia.
+    """
+    fora = [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
+        for linha in _excecoes_por_repr(arvore)
+    ]
+    assert fora == []
+
+
+def test_gate_do_repr_ve_cada_forma():
+    """O gate acha o ``!r`` e o ``repr`` do erro capturado e do parâmetro de exceção, mas não de outro valor."""
+    codigo = '''
+def mensagem(pagina: int, exc: Exception, causa: BaseException | None) -> str:
+    return f"{pagina!r} {exc!r} {causa!r}"
+
+def baixar(valor):
+    try:
+        pedir(valor)
+    except ValueError as erro:
+        def dizer():
+            return f"{erro!r}"
+        raise RuntimeError(repr(erro) + repr(valor) + f"{valor!r} {erro}")
+'''
+    assert _excecoes_por_repr(ast.parse(codigo)) == [3, 10, 11]
