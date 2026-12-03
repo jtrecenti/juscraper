@@ -282,13 +282,13 @@ def extract_pagination_ids(html: str) -> tuple[str, str]:
 def extract_submit_id(search_html: str) -> str:
     """Extract the form submit button ID from the consulta.xhtml HTML.
 
-    The ID comes from a ``jsfcljs(..., {'<form>:<id>':'...'}...)>Pesquisar``
-    JavaScript call. Falls back to :data:`DEFAULT_SUBMIT_ID` quando o regex
-    nao casa (defensivo — historicamente estavel).
+    The ID comes from the ``onclick`` of the ``<a>Pesquisar</a>`` link:
+    ``jsfcljs(document.getElementById('<form>'),{'<form>:<id>':'...'},'')``.
+    Falls back to :data:`DEFAULT_SUBMIT_ID` quando o regex nao casa.
     """
     match = re.search(
-        r"jsfcljs\([^)]+\{'(formPesquisaJurisprudencia:[^']+)'"
-        r"[^)]*\)[^>]*>Pesquisar",
+        r"jsfcljs\(document\.getElementById\('formPesquisaJurisprudencia'\),"
+        r"\{'(formPesquisaJurisprudencia:[^']+)'[^>]*>Pesquisar<",
         search_html,
     )
     return match.group(1) if match else DEFAULT_SUBMIT_ID
