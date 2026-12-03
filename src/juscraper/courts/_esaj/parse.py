@@ -503,18 +503,20 @@ def ler_diretorio(
     # O caminho relativo, e não só o nome: o auto-chunk grava uma pasta por
     # janela, com os mesmos nomes de arquivo em cada uma.
     perdidas = [str(arquivo.relative_to(diretorio)) for arquivo, _ in falhas]
+    # Absoluta: no ``cjsg`` e no ``cjpg``, é a pasta que fica para reler a perdida.
+    pasta = diretorio.resolve()
     erro = falhas[0][1]
     # Com falha total, devolver vazio confundiria "o layout mudou e nada foi
     # lido" com "a busca não trouxe resultados".
     if not resultados:
         raise ValueError(
-            f"Nenhum dos {len(arquivos)} arquivo(s) em {diretorio} pôde ser "
+            f"Nenhum dos {len(arquivos)} arquivo(s) em {pasta} pôde ser "
             f"processado. Primeiro erro, em {perdidas[0]}: {erro}"
         ) from erro
     # Todas as páginas perdidas vão na mensagem, e não só os exemplos de
     # resumir_falhas: é por ela que se sabe quais baixar de novo.
     raise ColetaParcialError(
-        f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) falharam: "
+        f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) em {pasta} falharam: "
         f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {erro}. "
         f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
         ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",

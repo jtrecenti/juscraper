@@ -15,7 +15,7 @@ TJMG hits four endpoints in strict sequence per ``cjsg`` call:
 
 Pytest never decodes the real captcha: the contract patches
 ``txtcaptcha`` into ``sys.modules`` with a stub that returns a fixed
-5-digit code (fixture ``mock_txtcaptcha`` em ``conftest.py``). The
+5-digit code (fixture ``txtcaptcha_falso`` em ``conftest.py``). The
 captured PNG sample is shipped as-is to keep the contract close to live
 HTTP, but it's never read by the decoder under test.
 
@@ -72,7 +72,7 @@ def _add_search(sample_path: str, expected_query_subset: dict[str, str]):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_typical_com_paginacao(mock_txtcaptcha, mocker):
+def test_cjsg_typical_com_paginacao(txtcaptcha_falso, mocker):
     """Two-page query exercises ``numeroRegistro=1`` and ``numeroRegistro=11``."""
     mocker.patch("time.sleep")
     add_form()
@@ -96,7 +96,7 @@ def test_cjsg_typical_com_paginacao(mock_txtcaptcha, mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_single_page(mock_txtcaptcha, mocker):
+def test_cjsg_single_page(txtcaptcha_falso, mocker):
     """Single page scenario (one search GET)."""
     mocker.patch("time.sleep")
     add_form()
@@ -118,7 +118,7 @@ def test_cjsg_single_page(mock_txtcaptcha, mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_no_results(mock_txtcaptcha, mocker):
+def test_cjsg_no_results(txtcaptcha_falso, mocker):
     """Zero-hit query returns an empty DataFrame."""
     mocker.patch("time.sleep")
     add_form()
@@ -135,7 +135,7 @@ def test_cjsg_no_results(mock_txtcaptcha, mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_no_results_sem_a_pagina_1_pedida_nao_avisa_pagina_fora(mock_txtcaptcha, mocker, caplog):
+def test_cjsg_no_results_sem_a_pagina_1_pedida_nao_avisa_pagina_fora(txtcaptcha_falso, mocker, caplog):
     """Busca vazia com ``paginas=[2, 3]``: nada a baixar nem a avisar além de "nenhum resultado"."""
     mocker.patch("time.sleep")
     add_form()
@@ -151,7 +151,7 @@ def test_cjsg_no_results_sem_a_pagina_1_pedida_nao_avisa_pagina_fora(mock_txtcap
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_revalida_captcha_quando_sessao_expira(mock_txtcaptcha, mocker):
+def test_cjsg_revalida_captcha_quando_sessao_expira(txtcaptcha_falso, mocker):
     """HTTP 401 no meio da paginacao dispara nova validacao do captcha e repete a pagina."""
     mocker.patch("time.sleep")
     add_form()
@@ -177,7 +177,7 @@ def test_cjsg_revalida_captcha_quando_sessao_expira(mock_txtcaptcha, mocker):
 
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_retenta_falha_de_rede_na_paginacao(mock_txtcaptcha, mocker, falha):
+def test_cjsg_retenta_falha_de_rede_na_paginacao(txtcaptcha_falso, mocker, falha):
     """Conexao derrubada ou leitura lenta numa pagina ganha nova tentativa (#440)."""
     mocker.patch("time.sleep")
     add_form()
@@ -200,7 +200,7 @@ def test_cjsg_retenta_falha_de_rede_na_paginacao(mock_txtcaptcha, mocker, falha)
 
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_retenta_falha_de_rede_no_formulario(mock_txtcaptcha, mocker, falha):
+def test_cjsg_retenta_falha_de_rede_no_formulario(txtcaptcha_falso, mocker, falha):
     """O ``ReadTimeout`` do notebook (#440) vinha do formulario e do captcha."""
     mocker.patch("time.sleep")
     responses.add(responses.GET, FORM_URL, body=falha)
@@ -215,7 +215,7 @@ def test_cjsg_retenta_falha_de_rede_no_formulario(mock_txtcaptcha, mocker, falha
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_falha_de_rede_persistente_sobe_a_excecao_original(mock_txtcaptcha, mocker):
+def test_cjsg_falha_de_rede_persistente_sobe_a_excecao_original(txtcaptcha_falso, mocker):
     """Esgotadas as tentativas do perfil, a excecao de rede original sobe."""
     mocker.patch("time.sleep")
     for _ in range(TJMGScraper.perfis_http["cjsg"].max_retries):
@@ -237,7 +237,7 @@ def _falha_persistente_na_pagina(numero_registro: str) -> None:
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_falha_persistente_numa_pagina_guarda_as_anteriores(mock_txtcaptcha, mocker, metodo):
+def test_cjsg_falha_persistente_numa_pagina_guarda_as_anteriores(txtcaptcha_falso, mocker, metodo):
     """Pagina 3 falha de vez: as paginas 1 e 2 vem lidas em ``.resultado``, e a busca para."""
     mocker.patch("time.sleep")
     add_form()
@@ -260,7 +260,7 @@ def test_cjsg_falha_persistente_numa_pagina_guarda_as_anteriores(mock_txtcaptcha
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_falha_persistente_sem_pagina_baixada_sobe_a_excecao_original(mock_txtcaptcha, mocker):
+def test_cjsg_falha_persistente_sem_pagina_baixada_sobe_a_excecao_original(txtcaptcha_falso, mocker):
     """Sem pagina pedida ja baixada, nao ha parcial a guardar: a excecao de rede sobe."""
     mocker.patch("time.sleep")
     add_form()
@@ -281,7 +281,7 @@ def test_cjsg_falha_persistente_sem_pagina_baixada_sobe_a_excecao_original(mock_
     ],
 )
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_timeout_vem_do_perfil(mock_txtcaptcha, mocker, politica, timeout):
+def test_cjsg_timeout_vem_do_perfil(txtcaptcha_falso, mocker, politica, timeout):
     """Todas as requisicoes do cjsg usam o timeout do perfil, ajustavel por ``politica=``."""
     mocker.patch("time.sleep")
     add_form()

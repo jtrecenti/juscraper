@@ -250,7 +250,7 @@ def test_cjpg_pagina_que_falha_no_parse_levanta_coleta_parcial(tmp_path, mocker)
         match=[query_param_matcher({"pagina": "2", "conversationId": ""})],
     )
 
-    falha_na_pagina_2 = r"cjpg: 1 de 2 página\(s\) falharam: cjpg_00002\.html\."
+    falha_na_pagina_2 = r"cjpg: 1 de 2 página\(s\) em .+ falharam: cjpg_00002\.html\."
     with pytest.raises(ColetaParcialError, match=falha_na_pagina_2) as erro:
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("dano moral", paginas=range(1, 3))
 
@@ -259,7 +259,9 @@ def test_cjpg_pagina_que_falha_no_parse_levanta_coleta_parcial(tmp_path, mocker)
     # O parcial sai no formato do retorno completo, com ``None`` no texto ausente.
     pd.testing.assert_frame_equal(erro.value.resultado, _texto_ausente_como_none(erro.value.resultado))
     assert len(erro.value.falhas) == 1
-    assert not list(tmp_path.rglob("*.html"))
+    # A pasta fica para reler a página perdida, e a mensagem diz onde.
+    [perdida] = tmp_path.rglob("cjpg_00002.html")
+    assert f" em {perdida.parent.resolve()} falharam" in str(erro.value)
 
 
 @responses.activate(registry=OrderedRegistry)
