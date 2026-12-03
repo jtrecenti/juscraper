@@ -653,7 +653,7 @@ class TRF3Scraper(HTTPScraper):
                   ``"11ª Turma Recursal da Seção Judiciária de São Paulo"``)
                   ou pelo nome indexado da opção (``"TERCEIRA TURMA"``,
                   ``"11ª TURMA RECURSAL DE SÃO PAULO"``), sem diferença de
-                  caixa e de espaços. O valor da coluna ``orgao_julgador``
+                  acento, caixa e espaços. O valor da coluna ``orgao_julgador``
                   do resultado também serve: "1a. seção" vira "1A", como no
                   formulário, então ``"QUINTA TURMA - 1A. SEÇÃO"`` casa com
                   a opção ``QUINTA TURMA - 1a. SEÇÃO``. A busca manda o par

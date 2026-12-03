@@ -108,14 +108,15 @@ def test_cjsg_relator_lands_in_body(mocker):
         "Cristóvão Suter",      # caixa mista + com acento
         "CRISTÓVÃO SUTER",      # forma canonica
         "CRISTOVAO SUTER",      # UPPERCASE sem acento
+        "  Cristóvão   SUTER ",  # espaço duplo e nas pontas + acento + caixa mista
     ],
 )
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_relator_lookup_is_case_and_accent_insensitive(mocker, user_input):
-    """Variantes de caixa/acento resolvem para o mesmo bean (refs #158 follow-up).
+def test_cjsg_relator_lookup_ignora_caixa_acento_e_espacos(mocker, user_input):
+    """Variantes de caixa, acento e espaços resolvem para o mesmo bean (refs #158 follow-up).
 
-    O backend so reconhece o bean opaco serializado; a normalizacao
-    ``_norm_relator_key`` (``sem_acento`` + casefold) traduz
+    O backend so reconhece o bean opaco serializado; a
+    :func:`~juscraper.utils.texto.chave_de_comparacao` dos dois lados traduz
     o input do usuario para o canonical e injeta sempre o mesmo value.
     """
     mocker.patch("time.sleep")

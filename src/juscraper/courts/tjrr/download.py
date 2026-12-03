@@ -14,7 +14,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
-from juscraper.utils.texto import sem_acento
+from juscraper.utils.texto import chave_de_comparacao
 
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
@@ -164,36 +164,26 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
     }
 
 
-def _norm_relator_key(s: str) -> str:
-    """Normaliza nome regimental para lookup: tira diacriticos e baixa caixa.
-
-    :func:`~juscraper.utils.texto.sem_acento` tira os acentos. Depois
-    ``casefold()`` baixa a caixa de forma agressiva (mais correta que
-    ``lower()`` em casos como ``"ß"``). Continua sendo igualdade exata —
-    nao habilita substring ou fuzzy.
-    """
-    return sem_acento(s).casefold()
-
-
 def _resolve_relator_values(
     relator: list[str], relator_map: dict[str, str]
 ) -> list[str]:
     """Resolve regimental names to the opaque bean values expected by the form.
 
-    Match e exato apos normalizacao ``_norm_relator_key`` — o usuario pode
-    digitar ``"cristovao suter"``, ``"Cristóvão Suter"`` ou
+    Match e exato entre as chaves de
+    :func:`~juscraper.utils.texto.chave_de_comparacao` — o usuario pode
+    digitar ``"cristovao suter"``, ``"Cristóvão  Suter "`` ou
     ``"CRISTÓVÃO SUTER"`` e bate com o mesmo magistrado. Continua sendo
     igualdade (nao fuzzy/substring), entao nao ha risco de bater dois
     nomes pelo primeiro componente. ``ValueError`` lista os nomes
     **canonicos** (UPPERCASE com acento) para o usuario corrigir.
     """
     normalized_lookup = {
-        _norm_relator_key(name): value for name, value in relator_map.items()
+        chave_de_comparacao(name): value for name, value in relator_map.items()
     }
     resolved: list[str] = []
     unknown: list[str] = []
     for name in relator:
-        opaque = normalized_lookup.get(_norm_relator_key(name))
+        opaque = normalized_lookup.get(chave_de_comparacao(name))
         if opaque is None:
             unknown.append(name)
         else:

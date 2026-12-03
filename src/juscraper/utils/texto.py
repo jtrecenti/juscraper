@@ -1,4 +1,4 @@
-"""Remoção de acentos e transliteração de texto para ASCII, sem dependência externa."""
+"""Remoção de acentos, transliteração para ASCII e chave de comparação de texto, sem dependência externa."""
 
 import unicodedata
 
@@ -169,3 +169,35 @@ def sem_acento(texto: str) -> str:
         '2a Camara Civel'
     """
     return "".join(char for char in unicodedata.normalize("NFD", texto) if not unicodedata.combining(char))
+
+
+def chave_de_comparacao(texto: str) -> str:
+    """Forma de ``texto`` para comparar o que o usuário digita com um nome do portal.
+
+    Os dois lados passam por esta função e se comparam pela chave: em ASCII
+    (:func:`para_ascii`), com os espaços juntados e sem diferença de caixa.
+    Assim ``"cristovao  suter "`` casa com ``"CRISTÓVÃO SUTER"``, e
+    ``"guerrilha do araguaia"`` com ``“GUERRILHA DO ARAGUAIA”``: quem digita
+    não reproduz acentos, espaços duplos, aspas e travessões tipográficos que
+    os rótulos do portal trazem. ``"2ª"`` vira ``"2a"`` dos dois lados.
+
+    A chave só serve para comparar e não vai ao portal. Para mandar o texto
+    sem acento e com ``"ª"`` e ``"º"``, use :func:`sem_acento`; para levar o
+    texto a ASCII mantendo caixa e espaços, :func:`para_ascii`.
+
+    Args:
+        texto: texto digitado ou nome lido do portal.
+
+    Returns:
+        A chave de comparação; vazia quando ``texto`` não tem caractere com
+        equivalente em ASCII além de espaços.
+
+    Examples: Exemplo
+        >>> chave_de_comparacao("  CRISTÓVÃO   Suter ")
+        'cristovao suter'
+        >>> chave_de_comparacao("CASOS BRASILEIROS – PROVIDÊNCIAS")
+        'casos brasileiros - providencias'
+        >>> chave_de_comparacao("2ª Câmara") == chave_de_comparacao("2a camara")
+        True
+    """
+    return " ".join(para_ascii(texto).split()).casefold()

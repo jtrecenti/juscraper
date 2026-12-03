@@ -40,9 +40,10 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
+from ...utils.texto import chave_de_comparacao
 from ._tls import montar_tls_navegador, tls_navegador_disponivel
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
-from .cjsg_schemas import InputCJSGTRF3, _chave_caso
+from .cjsg_schemas import InputCJSGTRF3
 from .download import guarda_akamai
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
@@ -153,13 +154,13 @@ def _opcoes_orgao(html: str) -> list[tuple[str, str]]:
 
 
 def _chave_orgao(texto: str) -> str:
-    """Forma de comparação do órgão: troca de "1a. seção", espaços e caixa.
+    """Forma de comparação do órgão: troca de "1a. seção" e :func:`~juscraper.utils.texto.chave_de_comparacao`.
 
     A troca vem antes, para que o valor da coluna nos acórdãos antigos
     (``"QUINTA TURMA - 1A. SEÇÃO"``) e o ``data-val-jef`` da opção
     (``"QUINTA TURMA - 1a. SEÇÃO"``) cheguem à mesma chave.
     """
-    return " ".join(_orgao_indexado(texto).split()).casefold()
+    return chave_de_comparacao(_orgao_indexado(texto))
 
 
 def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str, str]:
@@ -174,7 +175,7 @@ def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str,
     opção só.
 
     O texto casa com o rótulo ou com o nome indexado de uma opção, sem
-    diferença de caixa e de espaços (:func:`_chave_orgao`).
+    diferença de acento, caixa e espaços (:func:`_chave_orgao`).
 
     Args:
         orgao: ``orgao_julgador`` do modelo.
@@ -251,7 +252,8 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
     """ID da opção do dropdown "Sistema Interamericano" cujo nome contém ``nome``.
 
     O nome completo de uma opção vale mesmo quando ele é trecho de outra; fora
-    disso, o trecho tem que aparecer em uma opção só (:func:`_chave_caso`).
+    disso, o trecho tem que aparecer em uma opção só. Os dois lados se
+    comparam pela :func:`~juscraper.utils.texto.chave_de_comparacao`.
 
     Raises:
         RuntimeError: A aba não trouxe o dropdown (layout mudado); o ID
@@ -266,9 +268,9 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
             f"Interamericano\"; não há como achar o ID de {nome!r}. Passe o ID "
             "numérico da opção."
         )
-    chave = _chave_caso(nome)
-    exatas = [op for op in opcoes if _chave_caso(op[0]) == chave]
-    casadas = exatas or [op for op in opcoes if chave in _chave_caso(op[0])]
+    chave = chave_de_comparacao(nome)
+    exatas = [op for op in opcoes if chave_de_comparacao(op[0]) == chave]
+    casadas = exatas or [op for op in opcoes if chave in chave_de_comparacao(op[0])]
     if len(casadas) == 1:
         return casadas[0][1]
     candidatas = casadas or opcoes
