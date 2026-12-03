@@ -17,7 +17,7 @@ import responses
 from responses import matchers
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G, baixar_documento, documento_download_url
 from tests._helpers import load_sample_bytes, urls_enviadas
 from tests.trf3._api import (
@@ -410,11 +410,12 @@ def test_download_pecas_bloqueio_akamai_encerra_o_lote(tmp_path) -> None:
 
 @responses.activate
 def test_download_pecas_dependencia_ausente_interrompe(tmp_path, mocker) -> None:
-    """``ImportError`` no download de uma peça sobe, como no download do processo, em vez de pular cada peça."""
+    """``ExtraAusenteError`` no download de uma peça sobe, como no download do processo, em vez de pular cada peça."""
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    mocker.patch("juscraper.courts.trf3.client.baixar_documento", side_effect=ImportError("sem módulo"))
+    erro = ExtraAusenteError("curl_cffi", "tls", uso="a consulta processual", tribunal="TRF3")
+    mocker.patch("juscraper.courts.trf3.client.baixar_documento", side_effect=erro)
 
-    with pytest.raises(ImportError, match="sem módulo"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[tls\]"):
         jus.scraper("trf3", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
 
 

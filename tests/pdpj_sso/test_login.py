@@ -27,6 +27,7 @@ from juscraper.aggregators._pdpj_sso.login import (
     _timeout_de_navegacao,
     obter_credencial_govbr,
 )
+from juscraper.core.exceptions import ExtraAusenteError
 from tests.pdpj_sso._jwt import token
 
 _SSO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth?client_id=x"
@@ -287,11 +288,18 @@ def test_janela_fechada_levanta(mocker):
     assert browser.processo.encerrado
 
 
-def test_sem_playwright_orienta_a_instalar_o_extra(mocker):
-    mocker.patch.dict(sys.modules, {"playwright": None, "playwright.sync_api": None})
+def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
+    extra_ausente("playwright.sync_api")
 
-    with pytest.raises(ImportError, match=r"juscraper\[govbr\]"):
+    with pytest.raises(ExtraAusenteError) as erro:
         obter_credencial_govbr()
+
+    assert str(erro.value) == (
+        "O login pelo gov.br precisa do pacote opcional `playwright`. "
+        "Instale o extra que o traz: `pip install 'juscraper[govbr]'`. "
+        "Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT."
+    )
+    assert erro.value.tribunal is None
 
 
 def test_localizar_navegador_usa_o_primeiro_instalado(mocker):

@@ -33,7 +33,7 @@ from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.base import recusar_kwargs_sem_efeito
-from ...core.exceptions import BotChallengeBlockedError
+from ...core.exceptions import BotChallengeBlockedError, ExtraAusenteError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
@@ -173,7 +173,7 @@ class TRF3Scraper(HTTPScraper):
         ele encerra o lote, e o CNJ bloqueado (nos envelopes ou nas peças) e os
         seguintes saem com ``bloqueio_anti_bot`` sem novos pedidos. Processo
         que a busca não acha sai com ``bruto`` ``None`` sem motivo.
-        ``ImportError`` propaga.
+        ``ExtraAusenteError`` (extra ``juscraper[tls]`` ausente) propaga.
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
@@ -381,7 +381,7 @@ class TRF3Scraper(HTTPScraper):
             time.sleep(self.sleep_time)
         try:
             content = baixar_documento(self._request_with_retry, base_url, id_documento, id_processo)
-        except (BotChallengeBlockedError, ImportError):
+        except (BotChallengeBlockedError, ExtraAusenteError):
             raise
         except Exception as exc:  # noqa: BLE001 (resiliência por peça)
             logger.warning("Erro ao baixar peça %s do %s: %s", id_documento, cnj, exc)
@@ -502,7 +502,7 @@ class TRF3Scraper(HTTPScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:
@@ -590,7 +590,7 @@ class TRF3Scraper(HTTPScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:

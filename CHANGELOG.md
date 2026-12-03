@@ -7,7 +7,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Extra `[captcha]`, com o `txtcaptcha` que o TJMG e o TRF6 usam para ler o captcha de imagem: `pip install 'juscraper[captcha]'`. O extra `[tjmg]` continua instalando o mesmo pacote, como alias, e quem já o usa não precisa mudar nada.
+
 ### Changed
+
+- Extra opcional ausente: os raspadores que importam um extra opcional levantam `ExtraAusenteError` (de `juscraper.core.exceptions`), com os atributos `pacote`, `extra` e `tribunal` e uma mensagem no mesmo formato em todos: quem precisou do pacote e o comando de instalação (`pip install 'juscraper[<extra>]'`). Vale para o Playwright do WAF (STF e TJPE, extra `[waf]`) e do login gov.br (`auth_govbr()` do JusBR e do PDPJ, extra `[govbr]`) e para o `curl_cffi` do `cpopg` e do `cposg` do TRF3 (extra `[tls]`). Antes, cada um levantava um `ImportError` com a própria mensagem. A exceção nova herda de `ImportError` (com `name` igual ao pacote), então o `except ImportError` de quem já capturava o erro antigo continua valendo. Nos lotes de consulta processual (TRF1, TRF3, TRF5, TRF6, TJPE e PDPJ), só o extra ausente interrompe o lote; outro `ImportError` vira linha com `motivo_falha="resposta_inesperada"`, como as demais falhas inesperadas.
 
 - `InvalidJSONResponseError` (e `TJMTJSONInvalidoError`, do TJMT): quando o corpo é JSON válido, mas fora da forma que o endpoint usa (lista no lugar de objeto, objeto sem a chave esperada, item que não é objeto), a mensagem passa a começar por "Resposta JSON fora da forma esperada em ..." em vez de "Resposta sem JSON válido em ...", que agora só descreve o corpo que não é JSON. O novo atributo `forma_errada` vale `True` nesse caso, e o novo `InvalidJSONResponseError.fora_da_forma(response, *, url=None)` monta esse erro a partir da resposta, com o mesmo contexto de `da_resposta`. O tipo, os demais atributos e o `motivo_falha` (`json_invalido`) não mudam.
 - PDPJ `existe`: o corpo passa a ser lido como JSON, e só os booleanos `true` e `false` valem, como nas respostas capturadas da API. Um corpo `TRUE` ou `True`, que antes contava como booleano, levanta `InvalidJSONResponseError` (com `str`) ou vira linha com `motivo_falha` `json_invalido` (com lista).
@@ -32,7 +38,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - O juscraper não depende mais do `unidecode` (GPLv2+). A transliteração para ASCII (nomes de coluna do eSAJ, caso do TRF3, seção do TJRS) passou a ser própria, com o mesmo resultado nos caracteres usados pelos portais. Quem usava o `unidecode` por tê-lo recebido do juscraper precisa instalá-lo à parte.
 - TJMT `cjsg` e `cjsg_download`: a entrada que o download recusava passa a ser recusada pelo schema, ainda antes de qualquer requisição, com `pydantic.ValidationError` (subclasse de `ValueError`, então `except ValueError` continua pegando) no lugar do `ValueError` simples: `tamanho_pagina` acima de 10.000, `relator`, `orgao_julgador` ou `classe` só com dígitos ou em texto com vírgula, `classe` em lista sem nomes e `tipo_processo` fora de `"Criminal"`, `"Civel"` e `"Cível"`. As mensagens são as mesmas, salvo a de `tamanho_pagina` acima de 10.000, que passa a ser a do pydantic ("less than or equal to 10000").
 - TRF3 `cjsg` e `cjsg_download`: `sistema_interamericano` sem letra nem número (como `"☃"`) levanta `ValidationError` antes de qualquer requisição; antes, `ValueError` depois de baixar o formulário da aba.
-- TJMG (`cjsg`, `cposg`) e TRF6 (`cpopg`): sem o `txtcaptcha` instalado, os dois levantam a mesma `TxtcaptchaAusenteError` (de `juscraper.core.exceptions`), com o tribunal e o que instalar na mensagem (`pip install juscraper[tjmg]`). Antes, o TJMG levantava `RuntimeError` e o TRF6, `ImportError`, que mandava instalar o pacote solto. A exceção nova herda de `ImportError` e de `RuntimeError`, então o `except` de quem já capturava o erro antigo continua valendo.
+- TJMG (`cjsg`, `cposg`) e TRF6 (`cpopg`): sem o `txtcaptcha` instalado, os dois levantam a mesma `TxtcaptchaAusenteError` (de `juscraper.core.exceptions`), com o tribunal e o que instalar na mensagem (`pip install 'juscraper[captcha]'`). Antes, o TJMG levantava `RuntimeError` e o TRF6, `ImportError`, que mandava instalar o pacote solto. A exceção nova herda de `ExtraAusenteError` (e, por ela, de `ImportError`) e de `RuntimeError`, então o `except` de quem já capturava o erro antigo continua valendo.
 
 ### Deprecated
 
