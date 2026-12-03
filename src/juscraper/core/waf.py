@@ -23,7 +23,7 @@ from typing import Any
 
 import requests
 
-from juscraper.core.exceptions import WafChallengeError
+from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
 
 WAF_COOKIE = "aws-waf-token"
 USER_AGENT = (
@@ -91,8 +91,8 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
     Raises:
         WafChallengeError: Quando o WAF desafia de novo logo depois da renovacao,
             ou quando ``renovar`` falha (navegador ausente, cookie nao emitido).
-        ImportError: Quando o Playwright nao esta instalado (extra ``juscraper[waf]``);
-            a mensagem ja ensina a instalar.
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra
+            ``juscraper[waf]``); a mensagem ja ensina a instalar.
     """
 
     def gancho(resp: requests.Response) -> None:
@@ -107,7 +107,7 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
         pass
     try:
         renovar()
-    except ImportError:
+    except ExtraAusenteError:
         raise
     except Exception as exc:
         # Navegador ausente ou cookie nao emitido valem para a sessao inteira;
@@ -132,14 +132,14 @@ def obter_waf_token(
         pagina: URL que o WAF protege; o desafio roda ao carrega-la.
         timeout: Segundos de espera pela pagina e pelo cookie. Default ``60``.
         tribunal: Nome usado nas mensagens de erro (ex.: ``"STF"``).
-        alternativa: Frase acrescentada ao ``ImportError`` para indicar
+        alternativa: Frase acrescentada ao ``ExtraAusenteError`` para indicar
             outro caminho sem Playwright (ex.: passar um cookie ja obtido).
 
     Returns:
         Valor do cookie ``aws-waf-token``.
 
     Raises:
-        ImportError: Quando o Playwright nao esta instalado (extra ``juscraper[waf]``).
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[waf]``).
         RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
     """
     # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter.
@@ -151,13 +151,10 @@ def _obtain_waf_token(pagina: str, timeout: float, tribunal: str, alternativa: s
     try:
         from playwright.sync_api import sync_playwright  # noqa: PLC0415 - extra [waf]
     except ImportError as exc:
-        mensagem = (
-            f"O raspador do {tribunal} precisa do Playwright para obter o cookie {WAF_COOKIE}. "
-            "Instale com `pip install 'juscraper[waf]'` seguido de `playwright install chromium`."
-        )
-        if alternativa:
-            mensagem = f"{mensagem} {alternativa}"
-        raise ImportError(mensagem) from exc
+        complemento = f"Depois, rode `playwright install chromium`. {alternativa}".rstrip()
+        raise ExtraAusenteError(
+            "playwright", "waf", uso=f"a obtenção do cookie {WAF_COOKIE}", tribunal=tribunal, complemento=complemento
+        ) from exc
 
     with sync_playwright() as pw:
         # channel="chromium" usa o headless novo do Chromium, que resolve o desafio;

@@ -111,12 +111,17 @@ def nome_qualificado(escopo: str, definicao: Funcao | ast.ClassDef) -> str:
     return definicao.name if escopo == MODULO else f"{escopo}.{definicao.name}"
 
 
+def nome_levantado(no: ast.AST) -> str | None:
+    """O nome da exceção em ``raise X`` ou ``raise X(...)``; ``None`` fora de ``raise`` ou sem nome simples."""
+    if not isinstance(no, ast.Raise):
+        return None
+    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
+    return alvo.id if isinstance(alvo, ast.Name) else None
+
+
 def levanta_not_implemented(no: ast.AST) -> TypeGuard[ast.Raise]:
     """``raise NotImplementedError`` ou ``raise NotImplementedError(...)``."""
-    if not isinstance(no, ast.Raise):
-        return False
-    alvo = no.exc.func if isinstance(no.exc, ast.Call) else no.exc
-    return isinstance(alvo, ast.Name) and alvo.id == "NotImplementedError"
+    return nome_levantado(no) == "NotImplementedError"
 
 
 def e_stub(funcao: Funcao) -> bool:

@@ -128,7 +128,7 @@ class TJPEScraper(HTTPScraper):
         Raises:
             TypeError: Kwarg desconhecido, ``download_pecas=True`` ou ``diretorio``.
             ValidationError: CNJ em formato inválido.
-            ImportError: O WAF desafiou e o Playwright não está instalado.
+            ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -219,7 +219,7 @@ class TJPEScraper(HTTPScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O WAF desafiou e o Playwright não está instalado,
+            ExtraAusenteError: O WAF desafiou e o Playwright não está instalado,
                 inclusive durante o download das peças.
 
         Avisos:

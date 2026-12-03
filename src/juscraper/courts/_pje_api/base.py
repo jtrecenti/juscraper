@@ -18,7 +18,7 @@ from tqdm import tqdm
 
 from ...core.base import recusar_kwargs_sem_efeito
 from ...core.download import gravar_arquivo
-from ...core.exceptions import BotChallengeBlockedError
+from ...core.exceptions import BotChallengeBlockedError, ExtraAusenteError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
@@ -124,7 +124,7 @@ class PJeAPIScraper(HTTPScraper):
         ele encerra o lote, e o CNJ bloqueado (nos envelopes ou nas peças) e os
         seguintes saem com ``bloqueio_anti_bot`` sem novos pedidos. Processo
         que a busca não acha sai com ``bruto`` ``None`` sem motivo.
-        ``ImportError`` propaga.
+        ``ExtraAusenteError`` (como o ``juscraper[tls]`` do TRF3) propaga.
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
@@ -342,7 +342,7 @@ class PJeAPIScraper(HTTPScraper):
             time.sleep(self.sleep_time)
         try:
             content = baixar_documento(self._request_with_retry, app, id_documento, id_processo)
-        except (BotChallengeBlockedError, ImportError):
+        except (BotChallengeBlockedError, ExtraAusenteError):
             raise
         except Exception as exc:  # noqa: BLE001 (resiliência por peça)
             self._logger.warning("Erro ao baixar peça %s do %s: %s", id_documento, cnj, exc)

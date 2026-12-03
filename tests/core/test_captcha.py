@@ -10,7 +10,7 @@ import tempfile
 import pytest
 
 from juscraper.core.captcha import decifrar_captcha, exigir_txtcaptcha
-from juscraper.core.exceptions import TxtcaptchaAusenteError
+from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError
 from tests._ast_do_pacote import arvores_do_pacote, importa_modulo
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 
@@ -63,6 +63,7 @@ def test_leitura_vazia_vira_codigo_vazio(txtcaptcha_falso: TxtcaptchaFalso, resp
 
 def test_sem_txtcaptcha_levanta_o_erro_comum(txtcaptcha_falso: TxtcaptchaFalso) -> None:
     """Um erro só, que é ``ImportError`` (o do TRF6) e ``RuntimeError`` (o do TJMG), com o que instalar."""
+    assert issubclass(TxtcaptchaAusenteError, ExtraAusenteError)
     assert issubclass(TxtcaptchaAusenteError, ImportError)
     assert issubclass(TxtcaptchaAusenteError, RuntimeError)
     txtcaptcha_falso.ausente()
@@ -73,7 +74,8 @@ def test_sem_txtcaptcha_levanta_o_erro_comum(txtcaptcha_falso: TxtcaptchaFalso) 
         assert erro.value.tribunal == "TRF6"
         assert erro.value.name == "txtcaptcha"
         assert str(erro.value).startswith("TRF6: ")
-        assert "pip install juscraper[tjmg]" in str(erro.value)
+        assert (erro.value.pacote, erro.value.extra) == ("txtcaptcha", "captcha")
+        assert "pip install 'juscraper[captcha]'" in str(erro.value)
         assert isinstance(erro.value.__cause__, ImportError)
     assert txtcaptcha_falso.chamadas == []
 
