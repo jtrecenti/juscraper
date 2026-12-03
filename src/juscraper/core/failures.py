@@ -14,7 +14,8 @@ JSON (``InvalidJSONResponseError`` e o ``requests.JSONDecodeError`` de
 ``Response.json()``) e JSON na forma errada (lista no lugar de objeto,
 contagem sem inteiro).
 ``nao_encontrado`` é o processo que a fonte declara ausente por um sinal medido
-dela; cada scraper documenta que sinal é esse.
+dela; cada scraper documenta que sinal é esse e o passa ao aviso agregado
+(``sinal_nao_encontrado`` de :func:`avisar_falhas`).
 ``bloqueio_anti_bot`` é o desafio ou bloqueio de um bot manager (Akamai,
 CloudFront, AWS WAF, F5) que derrubou a requisição da linha.
 ``captcha_esgotado`` é o captcha que o portal recusou em todas as tentativas.
@@ -51,7 +52,9 @@ MOTIVO_NAO_ENCONTRADO = "nao_encontrado"
 
 É motivo, e não resposta com motivo ``None``, porque nem todo método tem onde
 dizer "não encontrado": uma lista de documentos vazia se confundiria com
-processo sem peças. Entra no aviso agregado como os demais motivos.
+processo sem peças. Entra no aviso agregado como os demais motivos, e o
+scraper passa a :func:`avisar_falhas` a frase que diz qual sinal da fonte leu
+(``sinal_nao_encontrado``), em vez de montá-la à parte.
 """
 
 MOTIVO_SEM_ACORDAO = "sem_acordao"
@@ -316,6 +319,8 @@ def avisar_falhas(
     metodo: str,
     descricao: str,
     consequencia: str = "As linhas correspondentes saem com o conteúdo None.",
+    *,
+    sinal_nao_encontrado: str | None = None,
 ) -> None:
     """Emite um único ``UserWarning`` ao fim de uma coleta concluída.
 
@@ -331,14 +336,19 @@ def avisar_falhas(
         descricao: Ver :func:`resumir_falhas`.
         consequencia: Frase que fecha o aviso, dizendo onde a falha aparece no
             resultado.
+        sinal_nao_encontrado: O sinal da fonte que dá :data:`MOTIVO_NAO_ENCONTRADO`,
+            sem ponto final, como ``"o portal diz nao ter o numero"``. Quando
+            alguma entrada termina nesse motivo, o aviso acaba com
+            ``"nao_encontrado: <sinal>."``. O texto é do scraper, que documenta
+            o sinal; ``None`` não acrescenta nada.
     """
     if not falhas:
         return
     bloqueio = any(MOTIVO_BLOQUEIO_ANTI_BOT in falha for falha in falhas)
-    avisar(
-        f"{metodo}: {resumir_falhas(falhas, descricao)} {consequencia}",
-        BloqueioAntiBotWarning if bloqueio else UserWarning,
-    )
+    mensagem = f"{metodo}: {resumir_falhas(falhas, descricao)} {consequencia}"
+    if sinal_nao_encontrado and any(falha.endswith(f": {MOTIVO_NAO_ENCONTRADO}") for falha in falhas):
+        mensagem += f" {MOTIVO_NAO_ENCONTRADO}: {sinal_nao_encontrado}."
+    avisar(mensagem, BloqueioAntiBotWarning if bloqueio else UserWarning)
 
 
 def anotar_falhas_anteriores(erro: BaseException, falhas: list[str], descricao: str) -> None:

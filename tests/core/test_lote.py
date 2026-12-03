@@ -1,4 +1,5 @@
 """Contratos do laço comum dos downloads em lote (``juscraper.core.lote``)."""
+import dataclasses
 import logging
 
 import pandas as pd
@@ -88,6 +89,13 @@ def test_excecao_com_motivo_vira_linha_com_o_motivo_da_classe_e_o_lote_segue():
     assert df["motivo_falha"].iloc[1] == MOTIVO_NAO_ENCONTRADO
     assert df["motivo_falha"].take([0, 2]).isna().all()
     assert pedidos == [1, 2, 3]
+
+
+def test_lote_passa_o_sinal_do_nao_encontrado_ao_aviso():
+    lote = dataclasses.replace(LOTE, sinal_nao_encontrado="a fonte diz 404")
+
+    with pytest.warns(UserWarning, match=r"2: nao_encontrado\. .* nao_encontrado: a fonte diz 404\.$"):
+        baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({2: _ErroDeOutraArea("x")}, []), lote, "R.baixar")
 
 
 @pytest.mark.parametrize("erro", [OSError("Could not find a suitable TLS CA certificate bundle"), ValueError("x")])

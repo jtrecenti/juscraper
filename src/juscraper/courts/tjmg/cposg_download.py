@@ -158,11 +158,15 @@ def _avisar(falhas: list[tuple[str, str]], sem_consulta: int, metodo: str) -> No
             "tentativas, ou HTTP 401 mesmo depois de aceito), e o lote parou: "
             f"{sem_consulta} pagina(s) ficaram sem consulta, com {MOTIVO_CAPTCHA_ESGOTADO}."
         )
-    if MOTIVO_NAO_ENCONTRADO in motivos:
-        frases.append(f"{MOTIVO_NAO_ENCONTRADO}: o portal diz nao ter o numero.")
     if motivos - {MOTIVO_NAO_ENCONTRADO}:
         frases.append("Rode o cposg de novo mais tarde para os que falharam.")
-    avisar_falhas([f"{pagina}: {motivo}" for pagina, motivo in falhas], metodo, "consulta(s)", " ".join(frases))
+    avisar_falhas(
+        [f"{pagina}: {motivo}" for pagina, motivo in falhas],
+        metodo,
+        "consulta(s)",
+        " ".join(frases),
+        sinal_nao_encontrado="o portal diz nao ter o numero",
+    )
 
 
 def cposg_download(

@@ -141,6 +141,26 @@ def test_avisar_falhas_fecha_com_a_consequencia_pedida():
         avisar_falhas(["peça 1: http_404"], "Scraper.metodo", "download(s) de peça", "Veja a coluna x.")
 
 
+def test_avisar_falhas_explica_o_nao_encontrado_com_o_sinal_do_chamador():
+    """Com ``nao_encontrado`` na lista, o aviso acaba com o sinal que o scraper passou."""
+    falhas = ["processo 1: timeout", "processo 2: nao_encontrado"]
+    with pytest.warns(UserWarning, match=r"Veja a coluna x\. nao_encontrado: a fonte diz 404\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado="a fonte diz 404")
+
+
+@pytest.mark.parametrize(
+    ("falhas", "sinal"),
+    [
+        (["processo 1: timeout"], "a fonte diz 404"),
+        (["processo 2: nao_encontrado"], None),
+    ],
+    ids=["sem_nao_encontrado", "sem_sinal"],
+)
+def test_avisar_falhas_sem_nao_encontrado_ou_sem_sinal_nao_acrescenta_frase(falhas, sinal):
+    with pytest.warns(UserWarning, match=r"Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado=sinal)
+
+
 class _ComMotivo(RuntimeError, failures.ErroComMotivo):
     motivo = "limite_de_requisicoes"
 
