@@ -116,7 +116,7 @@ def test_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
     assert causa.pagina == 2
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_lista_acima_do_teto_medido_que_o_portal_listou_e_baixada(mocker):
     """O teto de 5.000 é medido entre os dois lados; a lista que o portal entregou acima dele sai, sem ``ValueError``.

@@ -189,7 +189,7 @@ def test_busca_categorizada_abaixo_do_teto_com_paginas_none_guarda_as_listas_ant
     assert len(erro.value.resultado) == 11
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_recusa_do_formulario_numa_lista_seguinte_sobe_sem_virar_parcial(mocker):
     """Com a lista de repetitivos já baixada, a recusa do portal na de acórdãos sobe como ``BuscaRecusadaError``."""
@@ -203,7 +203,7 @@ def test_recusa_do_formulario_numa_lista_seguinte_sobe_sem_virar_parcial(mocker)
         jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_busca_categorizada_com_lista_seguinte_que_falha_na_pagina_1(mocker):
     mocker.patch("time.sleep")
