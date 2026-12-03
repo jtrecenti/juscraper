@@ -946,7 +946,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 Batch methods keep one row per requested item even when the item fails, and
 say why in the `motivo_falha` column (`None` when the item was read). This
 holds for TJSP `cpopg` (table `basicos`) and `cposg`; for `cpopg` of TRF1,
-TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1 and TRF3; for `baixar_acordaos`,
+TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1, TRF3 and TJMG; for `baixar_acordaos`,
 `baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
@@ -984,6 +984,17 @@ item. Whenever a row has `bloqueio_anti_bot`, the warning comes as
 subclass. Wait a few minutes or switch networks, and ask again
 only for the failed rows. The values live in
 `juscraper.core.failures.MOTIVOS_FALHA`.
+
+A captcha that fails over and over also ends the batch. In TRF6 `cpopg`,
+after `max_captcha_esgotado_seguidos` CNJs in a row with `captcha_esgotado`
+(default 3); in TJMG `cposg`, after 3 pages in a row (result or parties page)
+whose captcha the portal refused, or that still answered HTTP 401 after an
+accepted captcha. The rest of the batch gets `captcha_esgotado` without a
+request, and the warning says the batch stopped. In TJMG `cposg`, one row is
+one appeal (`recurso`): a case number with no appeal gets a row with only
+`id_cnj` and `motivo_falha` (`nao_encontrado` when the portal answers
+"Nenhum processo encontrado"), and an appeal whose parties page failed keeps
+its data, with `partes=None` and the reason in `motivo_falha`.
 
 TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF1 and
 TRF3 `cposg(..., download_pecas=True)`, also add
