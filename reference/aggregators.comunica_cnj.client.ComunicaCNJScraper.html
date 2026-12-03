@@ -300,25 +300,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td></td>
-<td><code>ValueError</code></td>
-<td>Quando nem <code>pesquisa</code> nem <code>numero_processo</code> são informados.</td>
+<td><code>ValidationError</code></td>
+<td>Quando um filtro tem formato inválido, ou quando nem <code>pesquisa</code> nem <code>numero_processo</code> são informados.</td>
 </tr>
 <tr class="odd">
-<td></td>
-<td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido.</td>
-</tr>
-<tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
 <td>Quando o intervalo de datas é inválido (fim antes de início, formato divergente do backend).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>Quando uma resposta não traz a lista <code>items</code> (resposta de erro da API, corpo que não é JSON), a primeira não traz a contagem <code>count</code>, uma página dentro do total vem sem comunicações ou repete os <code>id</code> de outra. Herda de <code>ValueError</code>; depois de outra página lida, vem no <code>ColetaParcialError</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
 <td>Quando uma requisição falha depois de outra página lida, ou depois da divisão por data de <code>auto_chunk</code>; <code>.resultado</code> traz o que foi baixado.</td>

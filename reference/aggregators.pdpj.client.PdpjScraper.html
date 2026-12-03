@@ -785,19 +785,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando <code>base_df</code> não é um DataFrame ou <code>max_docs_per_process</code> e negativo.</td>
+<td>Quando <code>base_df</code> não é um DataFrame ou não tem coluna <code>id_documento</code> nem <code>detalhes</code>, quando <code>max_docs_per_process</code> é negativo ou quando <code>with_text</code> e <code>with_binary</code> são ambos <code>False</code>.</td>
 </tr>
 <tr class="even">
-<td></td>
-<td><code>ValueError</code></td>
-<td>Quando <code>with_text</code> e <code>with_binary</code> são ambos <code>False</code>, ou quando <code>base_df</code> não tem coluna <code>id_documento</code> nem <code>detalhes</code>.</td>
-</tr>
-<tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
 <td>Quando a API responde 401 (token ausente, expirado ou inválido). O erro atinge o lote inteiro, então propaga e as linhas já baixadas se perdem; as falhas anteriores ao 401 vão numa nota do próprio erro (<code>__notes__</code>), não no <code>UserWarning</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td></td>
 <td><code>ErroSsoPdpj</code></td>
 <td>Quando o SSO do PJe recusa ou não consegue renovar o token no meio do lote. Propaga como o 401, com as falhas anteriores numa nota do erro.</td>
