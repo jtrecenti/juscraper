@@ -26,7 +26,7 @@ from tqdm import tqdm
 
 from ...core.base import exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.download import gravar_arquivo
-from ...core.exceptions import BotChallengeBlockedError
+from ...core.exceptions import BotChallengeBlockedError, ExtraAusenteError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
@@ -324,7 +324,7 @@ class TRFConsultaScraper(HTTPScraper):
         pedidos; os anteriores ficam com detalhe e peças. Processo ausente da
         consulta pública sai com ``html`` ``None`` sem motivo. Uma peça que falha fora do
         bloqueio vai para a lista de peças que falharam, com o motivo, e as
-        demais seguem. ``ImportError`` (extra ``juscraper[waf]`` ausente)
+        demais seguem. ``ExtraAusenteError`` (extra ``juscraper[waf]`` ausente)
         propaga. O lote também é encerrado pelo teto de renovações da sessão
         (:meth:`_sessao_recusada_sempre`).
         """
@@ -602,7 +602,7 @@ class TRFConsultaScraper(HTTPScraper):
                     self.TRIBUNAL_NAME, doc_id, cnj, exc,
                 )
                 return _encerrar_pecas(html, MOTIVO_BLOQUEIO_ANTI_BOT, paths, falhas, documentos[i:])
-            except ImportError:
+            except ExtraAusenteError:
                 raise
             except Exception as exc:  # noqa: BLE001 — resiliência por peça
                 logger.warning("Erro ao baixar peça %s do %s: %s", doc_id, cnj, exc)

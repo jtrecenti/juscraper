@@ -17,7 +17,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
@@ -191,6 +191,15 @@ def test_tls_de_navegador_so_no_2o_grau(tls_real) -> None:  # noqa: ARG001 (fixt
     session = jus.scraper("trf1").session
     assert isinstance(session.get_adapter(busca_url(API_URL_2G)), TLSNavegadorAdapter)
     assert not isinstance(session.get_adapter(busca_url(API_URL_1G)), TLSNavegadorAdapter)
+
+
+@pytest.mark.usefixtures("tls_real")
+def test_sem_o_extra_cposg_levanta_extra_ausente_com_o_trf1(extra_ausente) -> None:
+    """Sem o ``curl_cffi``, o ``cposg`` levanta ``ExtraAusenteError`` aberto pela sigla do TRF1."""
+    extra_ausente("curl_cffi.requests")
+
+    with pytest.raises(ExtraAusenteError, match=r"^TRF1: .*`curl_cffi`.*juscraper\[tls\]"):
+        jus.scraper("trf1", sleep_time=0).cposg(CNJ_APELACAO)
 
 
 def test_cposg_parse_recusa_entrada_que_nao_e_dicionario() -> None:

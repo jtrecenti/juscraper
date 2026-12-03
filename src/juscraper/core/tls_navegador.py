@@ -15,8 +15,8 @@ sendo uma ``requests.Session``, e o retry e os motivos de falha de
 
 O ``curl_cffi`` é o extra opcional ``juscraper[tls]``. Ele só é importado na
 primeira requisição: sem o extra, o raspador é criado, e a primeira
-requisição que passa pelo adapter levanta ``ImportError`` com a instrução de
-instalação. O ``cjsg`` do TRF3 usa o adapter quando o extra está instalado
+requisição que passa pelo adapter levanta ``ExtraAusenteError`` com a
+instrução de instalação. O ``cjsg`` do TRF3 usa o adapter quando o extra está instalado
 (:func:`tls_navegador_disponivel`) e, sem ele, segue com o ``requests``, que o
 portal de jurisprudência atende de IP residencial, mas não de IP de
 datacenter.
@@ -32,6 +32,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
+from .exceptions import ExtraAusenteError
+
 if TYPE_CHECKING:
     from curl_cffi.requests import HttpMethod, ProxySpec
     from curl_cffi.requests import Response as CurlResponse
@@ -44,11 +46,6 @@ IMPERSONATE = "chrome"
 # impressão digital (``Connection`` não existe em HTTP/2) ou desligaria a
 # descompressão automática do corpo.
 _CABECALHOS_DO_CURL = frozenset({"connection", "accept-encoding", "content-length", "host"})
-
-MENSAGEM_SEM_EXTRA = (
-    "Esta consulta precisa do curl_cffi: o anti-bot do portal só responde a clientes com TLS de "
-    "navegador. Instale com `pip install 'juscraper[tls]'`."
-)
 
 
 class TLSNavegadorAdapter(HTTPAdapter):
@@ -68,9 +65,15 @@ class TLSNavegadorAdapter(HTTPAdapter):
     aumenta o limite.
     """
 
-    def __init__(self) -> None:
-        """Cria o adapter sem importar o ``curl_cffi``; a sessão nasce na primeira requisição."""
+    def __init__(self, tribunal: str | None = None) -> None:
+        """Cria o adapter sem importar o ``curl_cffi``; a sessão nasce na primeira requisição.
+
+        Args:
+            tribunal: Sigla que abre a mensagem do ``ExtraAusenteError`` quando
+                o extra falta.
+        """
         super().__init__()
+        self._tribunal = tribunal
         self._sessao_curl: CurlSession | None = None
 
     def send(self, request: requests.PreparedRequest, *_args: object, **kwargs: object) -> requests.Response:
@@ -81,13 +84,13 @@ class TLSNavegadorAdapter(HTTPAdapter):
         e ``proxies`` seguem para o ``curl_cffi``.
 
         Raises:
-            ImportError: Quando o ``curl_cffi`` (extra ``juscraper[tls]``) não está instalado.
+            ExtraAusenteError: Quando o ``curl_cffi`` (extra ``juscraper[tls]``) não está instalado.
             requests.ConnectTimeout: Timeout ao conectar.
             requests.ReadTimeout: A transferência passou do ``timeout``.
             requests.ConnectionError: Outro erro de transporte (conexão, proxy,
                 stream HTTP/2 reiniciado, corpo incompleto).
         """
-        curl = _importar_curl_cffi()
+        curl = _importar_curl_cffi(self._tribunal)
         if self._sessao_curl is None:
             self._sessao_curl = curl.Session(impersonate=IMPERSONATE)
         proxies = kwargs.get("proxies")
@@ -152,25 +155,34 @@ def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
     )
 
 
-def _importar_curl_cffi() -> ModuleType:
-    """O módulo ``curl_cffi.requests``, ou ``ImportError`` com a instrução de instalação."""
+def _importar_curl_cffi(tribunal: str | None = None) -> ModuleType:
+    """O módulo ``curl_cffi.requests``, ou ``ExtraAusenteError`` com a instrução de instalação."""
     try:
         return importlib.import_module("curl_cffi.requests")
     except ImportError as exc:
-        raise ImportError(MENSAGEM_SEM_EXTRA) from exc
+        raise ExtraAusenteError(
+            "curl_cffi",
+            "tls",
+            uso="esta consulta",
+            tribunal=tribunal,
+            complemento="O anti-bot do portal não responde a clientes sem TLS de navegador.",
+        ) from exc
 
 
 def tls_navegador_disponivel() -> bool:
     """Diz se o ``curl_cffi`` (extra ``juscraper[tls]``) pode ser importado."""
     try:
         _importar_curl_cffi()
-    except ImportError:
+    except ExtraAusenteError:
         return False
     return True
 
 
-def montar_tls_navegador(session: requests.Session, bases: list[str]) -> None:
-    """Monta :class:`TLSNavegadorAdapter` em ``session`` para as URLs que começam com cada base."""
-    adapter = TLSNavegadorAdapter()
+def montar_tls_navegador(session: requests.Session, bases: list[str], tribunal: str | None = None) -> None:
+    """Monta :class:`TLSNavegadorAdapter` em ``session`` para as URLs que começam com cada base.
+
+    ``tribunal`` abre a mensagem do ``ExtraAusenteError`` quando o extra falta.
+    """
+    adapter = TLSNavegadorAdapter(tribunal)
     for base in bases:
         session.mount(base.rstrip("/") + "/", adapter)

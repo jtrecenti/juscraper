@@ -6,13 +6,11 @@ portal fica em ``tests/stf/`` e ``tests/tjpe/``.
 """
 from __future__ import annotations
 
-import sys
-
 import pytest
 import requests
 import responses
 
-from juscraper.core.exceptions import WafChallengeError
+from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
 from juscraper.core.http import HTTPScraper
 from juscraper.core.waf import WAF_COOKIE, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
 
@@ -60,22 +58,23 @@ def test_eh_desafio_waf(status, corpo, headers, esperado):
     assert eh_desafio_waf(_resposta(status, corpo, headers)) is esperado
 
 
-def test_sem_playwright_cita_o_tribunal_e_o_extra(mocker):
-    mocker.patch.dict(sys.modules, {"playwright": None, "playwright.sync_api": None})
+def test_sem_playwright_cita_o_tribunal_e_o_extra(extra_ausente):
+    extra_ausente("playwright.sync_api")
 
-    with pytest.raises(ImportError) as caught:
+    with pytest.raises(ExtraAusenteError) as caught:
         obter_waf_token("https://exemplo.invalid/", tribunal="TJPE")
 
-    mensagem = str(caught.value)
-    assert "TJPE" in mensagem
-    assert "juscraper[waf]" in mensagem
-    assert "jus.scraper" not in mensagem
+    assert (caught.value.pacote, caught.value.extra, caught.value.tribunal) == ("playwright", "waf", "TJPE")
+    assert str(caught.value) == (
+        f"TJPE: a obtenção do cookie {WAF_COOKIE} precisa do pacote opcional `playwright`. "
+        "Instale o extra que o traz: `pip install 'juscraper[waf]'`. Depois, rode `playwright install chromium`."
+    )
 
 
-def test_alternativa_entra_na_mensagem(mocker):
-    mocker.patch.dict(sys.modules, {"playwright": None, "playwright.sync_api": None})
+def test_alternativa_entra_na_mensagem(extra_ausente):
+    extra_ausente("playwright.sync_api")
 
-    with pytest.raises(ImportError, match="passe um cookie"):
+    with pytest.raises(ExtraAusenteError, match=r"chromium`\. Ou passe um cookie\.$"):
         obter_waf_token("https://exemplo.invalid/", tribunal="STF", alternativa="Ou passe um cookie.")
 
 
@@ -170,14 +169,17 @@ def test_falha_ao_obter_o_cookie_levanta_waf_challenge_error_com_o_motivo(probe)
 
 
 @responses.activate
-def test_sem_playwright_o_import_error_sobe_como_esta(probe):
+def test_sem_playwright_o_extra_ausente_sobe_como_esta(probe):
     responses.add(responses.GET, URL, status=202, headers={"x-amzn-waf-action": "challenge"})
+    erro = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie", tribunal="TJX")
 
     def renovar():
-        raise ImportError("Instale com `pip install 'juscraper[waf]'`")
+        raise erro
 
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError) as info:
         _buscar(probe, renovar=renovar)
+
+    assert info.value is erro
 
 
 @responses.activate

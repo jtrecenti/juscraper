@@ -6,13 +6,16 @@ module). Fixtures are kept here so pytest picks them up automatically.
 """
 from __future__ import annotations
 
+import functools
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
+from tests._extra_ausente import simular_extra_ausente
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.helpers import DATA_ALVO_BR, DATA_ALVO_FIM_BR, DATA_ALVO_FIM_ISO, DATA_ALVO_ISO
 
@@ -149,3 +152,9 @@ def data_alvo_fim_iso() -> str:
 def txtcaptcha_falso(monkeypatch: pytest.MonkeyPatch) -> TxtcaptchaFalso:
     """``txtcaptcha`` falso em ``sys.modules``, com o registro das leituras; ``.ausente()`` simula o pacote ausente."""
     return TxtcaptchaFalso(monkeypatch)
+
+
+@pytest.fixture
+def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """``extra_ausente("playwright.sync_api")`` faz o import do módulo falhar até o fim do teste."""
+    return functools.partial(simular_extra_ausente, monkeypatch)
