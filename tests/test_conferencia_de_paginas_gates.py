@@ -21,6 +21,12 @@ regra:
   positiva vira busca vazia. O mypy já exige ``n_resultados`` na
   :class:`~juscraper.utils.pagination.Contagem`; o gate pega o ``None``
   escrito, que só vale para o portal que não publica o total.
+* **Índice de listas fora do ponto de entrada comum.** O portal cuja busca
+  responde com um índice de listas (``listas_da_janela`` na ``BuscaComTeto``)
+  chama ``baixar_com_teto``, que escolhe entre a divisão por data e o laço
+  comum com as mesmas conferências. ``baixar_dividindo_por_data`` ou
+  ``baixar_paginas_pedidas`` chamados no mesmo módulo são a decisão à mão
+  entre os dois caminhos, cada um com a sua conferência.
 * **Resposta JSON lida à mão.** O portal JSON declara a ``RespostaJson`` e
   lê contagem, itens e chaves só por ela (CONTRIBUTING > Seleção de páginas >
   **Definição de pronto da paginação**): ``contagem_json`` e ``itens_json`` chamados no
@@ -102,6 +108,17 @@ EXCECOES_LEITURA_JSON = {
         "contagem nem a lista de itens; essas saem da RespostaJson",
     ),
 }
+
+EXCECOES_INDICE_FORA_DO_COMUM = {
+    "courts/tjpe/download.py": (
+        2,
+        "a migração do cjsg para baixar_com_teto espera a sessão \"TJPE cjsg: fechamento\", que mexe no mesmo "
+        "arquivo; sai daqui no PR seguinte",
+    ),
+}
+
+#: Os laços que contornam ``baixar_com_teto`` no módulo que declara um índice de listas.
+_LACOS_FORA_DO_COMUM = ("baixar_dividindo_por_data", "baixar_paginas_pedidas")
 
 #: Os leitores que, passados como ``lambda``, são a resposta lida à mão.
 _LEITORES = {"BuscaComTeto": ("itens", "contar_resultados", "chave"), "baixar_paginas_pedidas": ("itens_da_pagina",)}
@@ -185,6 +202,13 @@ def contagem_sem_resultados(codigo: str | ast.AST) -> list[int]:
     )
 
 
+def indice_fora_do_comum(codigo: str | ast.AST) -> list[int]:
+    """Linhas dos laços de :data:`_LACOS_FORA_DO_COMUM` no código que passa ``listas_da_janela=`` à ``BuscaComTeto``."""
+    if not any(argumento_nomeado(chamada, "listas_da_janela") for chamada in _chamadas(codigo, "BuscaComTeto")):
+        return []
+    return sorted(chamada.lineno for nome in _LACOS_FORA_DO_COMUM for chamada in _chamadas(codigo, nome))
+
+
 def _leitura_a_mao(chamada: ast.Call) -> int:
     """Quantas leituras à mão a chamada faz: 1 para ``contagem_json``/``itens_json``; os leitores em ``lambda``."""
     nome = nome_chamado(chamada) or ""
@@ -244,6 +268,29 @@ def test_contagem_com_n_resultados():
         "o portal que não publica o total, em EXCECOES_N_RESULTADOS com o motivo. "
         f"Divergências: {divergencias}"
     )
+
+
+def test_indice_de_listas_pelo_ponto_de_entrada_comum():
+    divergencias = _divergencias(_achados(indice_fora_do_comum), EXCECOES_INDICE_FORA_DO_COMUM)
+    assert not divergencias, (
+        "Módulo com listas_da_janela na BuscaComTeto chama baixar_dividindo_por_data ou baixar_paginas_pedidas: "
+        "chame baixar_com_teto(busca, paginas, inicio, fim, auto_chunk=, primeira=), que decide entre a divisão "
+        "e o laço comum e segue o índice nos dois (CONTRIBUTING > Seleção de páginas). Arquivo corrigido sai de "
+        f"EXCECOES_INDICE_FORA_DO_COMUM. Divergências: {divergencias}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("codigo", "esperado"),
+    [
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_dividindo_por_data(b, i, f)\n", [2]),
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_paginas_pedidas(p, b, c)\n", [2]),
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_com_teto(b, p, i, f, auto_chunk=a)\n", []),
+        ("b = BuscaComTeto(itens=f)\nbaixar_dividindo_por_data(b, i, f)\n", []),
+    ],
+)
+def test_indice_fora_do_comum(codigo, esperado):
+    assert indice_fora_do_comum(codigo) == esperado
 
 
 def test_portal_json_le_pela_resposta():
