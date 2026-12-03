@@ -174,7 +174,7 @@ class TRF3Scraper(PJeAPIScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:
@@ -262,7 +262,7 @@ class TRF3Scraper(PJeAPIScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:

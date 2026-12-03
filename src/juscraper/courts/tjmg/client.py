@@ -346,7 +346,7 @@ class TJMGScraper(HTTPScraper):
         Usa a consulta processual pública de 2a instância
         (``www4.tjmg.jus.br/juridico/sf``). Em parte do dia, o portal pede o
         captcha numérico do TJMG e responde HTTP 401 até a sessão validá-lo; o
-        raspador o resolve com o ``txtcaptcha`` (extra ``[tjmg]``), como no
+        raspador o resolve com o ``txtcaptcha`` (extra ``[captcha]``), como no
         :meth:`cjsg`, e repete a página. Um CNJ pode ter vários recursos
         (apelação, embargos, agravo...); cada recurso vira uma linha.
 

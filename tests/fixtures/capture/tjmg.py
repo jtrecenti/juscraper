@@ -2,7 +2,7 @@
 
 Run from repo root::
 
-    uv pip install -e ".[tjmg]"    # txtcaptcha, required for live captcha decoding
+    uv pip install -e ".[captcha]"    # txtcaptcha, required for live captcha decoding
     python -m tests.fixtures.capture.tjmg
     python -m tests.fixtures.capture.tjmg teto   # only the two cap samples
     python -m tests.fixtures.capture.tjmg sem_palavras   # only the form's refusal
@@ -43,7 +43,7 @@ The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
 is mocked out — the pytest contracts use the ``txtcaptcha_falso`` fixture.
 Capture, however, runs against the real backend and needs the real
-``txtcaptcha`` installed locally (the optional ``[tjmg]`` extra).
+``txtcaptcha`` installed locally (the optional ``[captcha]`` extra, also installed by its ``[tjmg]`` alias).
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Leitura de captcha de imagem pelo ``txtcaptcha``, o extra opcional ``[tjmg]``.
+"""Leitura de captcha de imagem pelo ``txtcaptcha``, do extra opcional ``[captcha]`` (alias ``[tjmg]``).
 
 O ``txtcaptcha`` lê a imagem de um arquivo, e não de bytes, então a imagem
 passa por um arquivo temporário criado por ``tempfile.NamedTemporaryFile``:
