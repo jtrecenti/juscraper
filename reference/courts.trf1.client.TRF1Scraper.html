@@ -161,6 +161,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.cpopg" id="toc-juscraper.courts.trf1.client.TRF1Scraper.cpopg" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.cpopg">cpopg</a></li>
   <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download" id="toc-juscraper.courts.trf1.client.TRF1Scraper.cpopg_download" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download">cpopg_download</a></li>
   <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse" id="toc-juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse">cpopg_parse</a></li>
+  <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.cposg" id="toc-juscraper.courts.trf1.client.TRF1Scraper.cposg" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.cposg">cposg</a></li>
+  <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.cposg_download" id="toc-juscraper.courts.trf1.client.TRF1Scraper.cposg_download" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.cposg_download">cposg_download</a></li>
+  <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.cposg_parse" id="toc-juscraper.courts.trf1.client.TRF1Scraper.cposg_parse" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.cposg_parse">cposg_parse</a></li>
   <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.set_download_path" id="toc-juscraper.courts.trf1.client.TRF1Scraper.set_download_path" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.set_download_path">set_download_path</a></li>
   <li><a href="#juscraper.courts.trf1.client.TRF1Scraper.set_verbose" id="toc-juscraper.courts.trf1.client.TRF1Scraper.set_verbose" class="nav-link" data-scroll-target="#juscraper.courts.trf1.client.TRF1Scraper.set_verbose">set_verbose</a></li>
   </ul></li>
@@ -183,7 +186,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    max_renovacoes_falhas_seguidas<span class="op">=</span>_NAO_INFORMADO,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Raspador do TRF1: consulta pública do PJe (1º grau).</p>
+<p>Raspador do TRF1: consulta pública do PJe (1º e 2º grau).</p>
+<p><code>cpopg</code> consulta o 1º grau com o <code>requests</code>. <code>cposg</code> consulta o 2º grau com TLS de navegador e exige o extra <code>juscraper[tls]</code>.</p>
 <p>Perfis HTTP ajustáveis com <code>politica=</code>: <code>"api"</code> (busca e detalhe, timeout de leitura de 60 s) e <code>"documento"</code> (PDF das peças, timeout de leitura de 120 s), sem nova tentativa em timeout ou erro de conexão.</p>
 <section id="attributes" class="level2">
 <h2 class="anchored" data-anchor-id="attributes">Attributes</h2>
@@ -225,10 +229,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</td>
 </tr>
 <tr class="even">
+<td><a href="#juscraper.courts.trf1.client.TRF1Scraper.cposg">cposg</a></td>
+<td>Consulta processos de 2º grau na consulta pública do PJe.</td>
+</tr>
+<tr class="odd">
+<td><a href="#juscraper.courts.trf1.client.TRF1Scraper.cposg_download">cposg_download</a></td>
+<td>Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.</td>
+</tr>
+<tr class="even">
+<td><a href="#juscraper.courts.trf1.client.TRF1Scraper.cposg_parse">cposg_parse</a></td>
+<td>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, uma linha por CNJ.</td>
+</tr>
+<tr class="odd">
 <td><a href="#juscraper.courts.trf1.client.TRF1Scraper.set_download_path">set_download_path</a></td>
 <td>Define a pasta dos downloads.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#juscraper.courts.trf1.client.TRF1Scraper.set_verbose">set_verbose</a></td>
 <td>Define o nível de detalhe das mensagens do raspador.</td>
 </tr>
@@ -449,12 +465,218 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 </section>
 </section>
-<section id="juscraper.courts.trf1.client.TRF1Scraper.set_download_path" class="level3">
-<h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.set_download_path">set_download_path</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Define a pasta dos downloads.</p>
+<section id="juscraper.courts.trf1.client.TRF1Scraper.cposg" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cposg">cposg</h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cposg(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    id_cnj,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    download_pecas<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Consulta processos de 2º grau na consulta pública do PJe.</p>
+<p>O CNJ do recurso costuma ser o mesmo do processo de origem; a consulta de 2º grau devolve o recurso (apelação, agravo, remessa) que tramita no tribunal com esse número. Se a busca devolver mais de um processo com o número pedido, só o primeiro é consultado, e o logger <code>juscraper.&lt;sigla&gt;</code> (<code>juscraper.trf1</code>, <code>juscraper.trf3</code>) avisa quantos a busca devolveu; nas consultas observadas a busca devolveu no máximo um.</p>
+<p>No TRF1 e no TRF3, exige o extra <code>juscraper[tls]</code>: a API de 2º grau só responde a clientes com TLS de navegador (Cloudflare no TRF1, Akamai no TRF3).</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>id_cnj</td>
+<td><code>str</code> | <code>list</code>[<code>str</code>]</td>
+<td>CNJ único ou lista, com ou sem máscara.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>download_pecas</td>
+<td><code>bool</code></td>
+<td>Se <code>True</code>, baixa o PDF de cada documento listado no processo, logo depois dos dados do processo. Só por nome. Default <code>False</code>.</td>
+<td><code>False</code></td>
+</tr>
+<tr class="odd">
+<td>diretorio</td>
+<td><code>str</code> | None</td>
+<td>Onde gravar as peças, em <code>&lt;diretorio&gt;/&lt;cnj&gt;/&lt;id&gt;.pdf</code>. Quando omitido, usa <code>download_path</code> do construtor. Só tem efeito com <code>download_pecas=True</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>**kwargs</td>
+<td><code>Any</code></td>
+<td>Nenhum outro argumento é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td><code>{}</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-3" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-3">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>DataFrame com as mesmas colunas e o mesmo tratamento de falhas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>. No 2º grau, <code>orgao_julgador_colegiado</code> traz a turma, e o CNJ sem recurso no 2º grau sai como linha só com <code>id_cnj</code> e <code>motivo_falha</code> <code>None</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Kwarg desconhecido.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ExtraAusenteError</code></td>
+<td>O extra <code>juscraper[tls]</code> (<code>curl_cffi</code>) não está instalado (subclasse de <code>ImportError</code>).</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="avisos-1" class="level4 doc-section doc-section-avisos">
+<h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos-1">Avisos</h4>
+<p><code>UserWarning</code>: <code>diretorio</code> sem <code>download_pecas=True</code>. A consulta segue, sem as peças.</p>
+</section>
+<section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> trf1 <span class="op">=</span> jus.scraper(<span class="st">"trf1"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> trf1.cposg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+</section>
+<section id="juscraper.courts.trf1.client.TRF1Scraper.cposg_download" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cposg_download">cposg_download</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cposg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.</p>
+<p>Mesmo retorno e mesmos avisos de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a>, consultando a aplicação de 2º grau. Os argumentos são os de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg"><code>cposg</code></a>, mas não baixa peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>.</p>
+<section id="returns-4" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-4">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None]</td>
+<td>Lista alinhada à entrada, com o dicionário de envelopes JSON de cada processo ou <code>None</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="juscraper.courts.trf1.client.TRF1Scraper.cposg_parse" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cposg_parse">cposg_parse</h3>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cposg_parse(brutos, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, uma linha por CNJ.</p>
+<p>Como <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a>, sem a coluna <code>motivo_falha</code>.</p>
+<section id="parameters-3" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>brutos</td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None]</td>
+<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>id_cnj_list</td>
+<td><code>list</code>[<code>str</code>]</td>
+<td>CNJs na mesma ordem de <code>brutos</code>.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-5" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-5">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>Uma linha por CNJ, com as colunas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg"><code>cposg</code></a>, exceto <code>motivo_falha</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-3" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Item de <code>brutos</code> que não é dicionário nem <code>None</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValueError</code></td>
+<td><code>brutos</code> e <code>id_cnj_list</code> de tamanhos diferentes.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="juscraper.courts.trf1.client.TRF1Scraper.set_download_path" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.set_download_path">set_download_path</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Define a pasta dos downloads.</p>
+<section id="parameters-4" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -474,19 +696,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_download_path(<span class="st">"dados/tjrs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-2" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-2">Exemplo</h4>
+<div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_download_path(<span class="st">"dados/tjrs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 </section>
 <section id="juscraper.courts.trf1.client.TRF1Scraper.set_verbose" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.set_verbose">set_verbose</h3>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.set_verbose(verbose)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.set_verbose(verbose)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define o nível de detalhe das mensagens do raspador.</p>
-<section id="parameters-3" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
+<section id="parameters-5" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -506,11 +728,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="exemplo-2" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-2">Exemplo</h4>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_verbose(<span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-3" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-3">Exemplo</h4>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_verbose(<span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 
 
 </section>
