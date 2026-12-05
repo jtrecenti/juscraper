@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -232,7 +232,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.stf.client.STFScraper.contar_decisoes">contar_decisoes</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.stf.client.STFScraper.contar_decisoes(pesquisa<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.</p>
-<p>Uma requisição com <code>size=0</code>. Aceita os mesmos filtros de <a href="../reference/courts.stf.client.STFScraper.html#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code>listar_decisoes</code></a>, exceto <code>tamanho_pagina</code>, <code>checkpoint_dir</code> e <code>resume</code>.</p>
+<p>Uma requisição com <code>size=0</code>. Aceita os mesmos filtros de <a href="../reference/courts.stf.client.STFScraper.html#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code>listar_decisoes</code></a>, exceto <code>tamanho_pagina</code> e <code>retomada</code>.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -343,7 +343,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.</p>
-<p>Com <code>paginas=None</code>, divide buscas acima do teto em janelas de datas disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e IDs, sem garantir snapshot: alterações que conservam o total podem passar. Checkpoints retomam janelas completas como observações datadas; uma janela incompleta reinicia na página 1, sem unir tentativas.</p>
+<p>Com <code>paginas=None</code>, divide buscas acima do teto em janelas de datas disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e IDs, sem garantir snapshot: alterações que conservam o total podem passar. A <code>retomada</code> retoma janelas completas como observações datadas; uma janela incompleta reinicia na página 1, sem unir tentativas.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -371,7 +371,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos pelo schema <code>InputListarDecisoesSTF</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>base</code> (Literal[“decisoes”, “acordaos”]): <code>"decisoes"</code> (monocráticas, default) ou <code>"acordaos"</code>. Backend: <code>post_filter</code> em <code>base</code>. * <code>classe</code> (str | list[str] | None): Sigla da classe processual (ex.: <code>"Rcl"</code>). Backend: <code>processo_classe_processual_unificada_classe_sigla.keyword</code>. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”]): Onde procurar <code>pesquisa</code>. <code>"ementa"</code> (default) busca nos campos que o portal usa por padrão: a ementa e também o texto da decisão, a indexação, as partes e outros dados do documento, sem o inteiro teor. <code>"inteiro_teor"</code> soma a esses campos o inteiro teor, como a opção “pesquisar no inteiro teor” do portal. Outro valor levanta <code>ValidationError</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos. * <code>tamanho_pagina</code> (int): Documentos por página, de 1 a 250. Default <code>250</code>. * <code>checkpoint_dir</code> (str | Path | None): Diretório opcional de páginas e manifesto. Sem ele, não grava arquivos. Diretório ocupado exige retomada compatível, nunca é sobrescrito por coleta nova. * <code>resume</code> (bool): Retoma o checkpoint compatível. Default <code>False</code>.</td>
+<td>Filtros aceitos pelo schema <code>InputListarDecisoesSTF</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>base</code> (Literal[“decisoes”, “acordaos”]): <code>"decisoes"</code> (monocráticas, default) ou <code>"acordaos"</code>. Backend: <code>post_filter</code> em <code>base</code>. * <code>classe</code> (str | list[str] | None): Sigla da classe processual (ex.: <code>"Rcl"</code>). Backend: <code>processo_classe_processual_unificada_classe_sigla.keyword</code>. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”]): Onde procurar <code>pesquisa</code>. <code>"ementa"</code> (default) busca nos campos que o portal usa por padrão: a ementa e também o texto da decisão, a indexação, as partes e outros dados do documento, sem o inteiro teor. <code>"inteiro_teor"</code> soma a esses campos o inteiro teor, como a opção “pesquisar no inteiro teor” do portal. Outro valor levanta <code>ValidationError</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos. * <code>tamanho_pagina</code> (int): Documentos por página, de 1 a 250. Default <code>250</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável, com as páginas e o manifesto. Sem ela, não grava arquivos. A pasta com a coleta da mesma busca é retomada; a vazia ou ausente começa uma coleta nova; a de outra busca, ou com outros arquivos, levanta <code>ValueError</code> e nunca é sobrescrita. <code>checkpoint_dir</code> é o nome antigo, deprecado, e <code>resume</code> é deprecado e ignorado (os dois com <code>DeprecationWarning</code>).</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -401,7 +401,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Página além do teto, dia saturado, contagem inexata ou alterada, IDs inválidos ou checkpoint incompatível/corrompido.</td>
+<td>Página além do teto, dia saturado, contagem inexata ou alterada, IDs inválidos, ou pasta de <code>retomada</code> de outra busca, corrompida ou com outros arquivos.</td>
 </tr>
 <tr class="even">
 <td></td>
