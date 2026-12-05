@@ -23,7 +23,7 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from ...core.parse_utils import juntar_tabelas, normalizar_texto
+from ...core.parse_utils import juntar_tabelas, normalizar_texto, traduzir_c1_cp1252
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 from ...utils.texto import para_ascii
 from .processo import mensagem_do_esaj
@@ -50,14 +50,6 @@ _TYPO_FIXES = {
 
 # "Relator(a):" vira ``relator``, e não ``relatora`` (#713).
 _GENDER_MARKER_RE = re.compile(r"\s*\(a\)")
-
-# O eSAJ declara iso-8859-1, mas manda windows-1252: o travessão "–" chega
-# como o byte 0x96, que o latin-1 lê como o caractere de controle U+0096.
-_C1_PARA_CP1252 = {
-    byte: bytes([byte]).decode("cp1252")
-    for byte in range(0x80, 0xA0)
-    if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)  # sem caractere no windows-1252
-}
 
 _ERROR_CLASS_RE = re.compile(r"error|erro|mensagem.*erro", re.I)
 _FORM_ID_RE = re.compile(r"form|consulta", re.I)
@@ -280,7 +272,11 @@ def _normalize_key(label: str) -> str:
 
 
 def _read_html(path: str | Path) -> str:
-    r"""Lê o HTML salvo com os caracteres do windows-1252 (ver ``_C1_PARA_CP1252``).
+    r"""Lê o HTML salvo com os caracteres do windows-1252.
+
+    O eSAJ declara iso-8859-1, mas manda windows-1252: o travessão "–" chega
+    como o byte 0x96, que o latin-1 lê como o controle U+0096, e
+    :func:`~juscraper.core.parse_utils.traduzir_c1_cp1252` o devolve.
 
     O ``\r\n`` das respostas do eSAJ sai do texto em :func:`normalizar_texto`,
     aplicada à ementa e aos demais campos.
@@ -290,7 +286,7 @@ def _read_html(path: str | Path) -> str:
         texto = raw.decode("utf-8")
     except UnicodeDecodeError:
         texto = raw.decode("latin1")
-    return texto.translate(_C1_PARA_CP1252)
+    return traduzir_c1_cp1252(texto)
 
 
 def _extract_process_metadata(details_table: Tag, data: dict) -> None:
