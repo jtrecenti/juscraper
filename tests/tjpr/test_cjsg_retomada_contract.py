@@ -17,10 +17,7 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, query_param_subset_matcher
-from tests._pyarrow import requer_pyarrow
 from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
-
-pytestmark = requer_pyarrow
 
 PESQUISA = "dano moral"
 PAGINAS = range(1, 3)

@@ -217,8 +217,7 @@ class TJMGScraper(HTTPScraper):
                   páginas que faltam: na busca categorizada, a lista completa
                   não é pedida de novo, e na dividida por data, nem a janela
                   completa. Cada retomada abre a sessão do captcha e pede a
-                  página 1 da busca. Exige o pyarrow
-                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  página 1 da busca. Detalhes em
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:

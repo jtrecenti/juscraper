@@ -702,10 +702,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # interrupted at page 30,000...
 df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 ```
 
-- It needs pyarrow, which stores each page as a Parquet table:
-  `pip install 'juscraper[retomada]'`. The extra also requires numpy 2 and
-  pandas 2.2.2 or newer, because pyarrow 23 does not load with numpy 1. The
-  check happens before any request.
+- Each page is stored as a Parquet table with pyarrow, a dependency of
+  juscraper. With numpy 1, pin `pyarrow<26`: pyarrow 26 needs numpy 2.
 - It works in every method whose pages go through the shared page loop or
   the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
@@ -717,10 +715,12 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
   `retomada`, and `resume` is deprecated and ignored: a folder holding the
   same search always resumes.
-- An empty or missing folder starts a collection; a folder holding the same
-  search resumes it; a folder holding another search (any other parameter,
-  including `paginas`) raises `ValueError` before any request, listing the
-  parameters that differ. Nothing in the folder is deleted or overwritten. A
+- An empty or missing folder starts a collection (so does one holding only
+  the lock and the temporary manifest a crashed first session leaves); a
+  folder holding the same search resumes it; a folder holding another search
+  (any other parameter, including `paginas`) raises `PastaRecusadaError`, a
+  `ValueError`, before any request, listing the parameters that differ, and
+  so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
   collection already complete returns what is in the folder without any
   request.
 - What is stored is the table each page yields, the same rows and columns the

@@ -17,11 +17,9 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from tests._helpers import PortalComTeto
-from tests._pyarrow import requer_pyarrow
 from tests.tjba.test_cjsg_auto_chunk_contract import HOJE, POR_PAGINA, TETO, _decisoes
 
 pytestmark = [
-    requer_pyarrow,
     pytest.mark.filterwarnings(
         "ignore:.*Ela será dividida por:UserWarning", "ignore:.*só entrega os 15 primeiros:UserWarning"
     ),
