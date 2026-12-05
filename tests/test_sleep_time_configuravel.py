@@ -15,7 +15,7 @@ import pytest
 import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests._helpers import classe_da_sigla, subclasses
 
 SLEEP_TIME = 0.25
@@ -90,9 +90,9 @@ def _funcoes_e_dataclasses(arvore: ast.Module) -> Alvos:
     O campo anotado no corpo da classe é o parâmetro do ``__init__`` de uma
     dataclass, como ``BuscaComTeto``.
     """
-    metodos = {id(m) for c in ast.walk(arvore) if isinstance(c, ast.ClassDef) for m in c.body}
+    metodos = {id(m) for c in nos_da_arvore(arvore) if isinstance(c, ast.ClassDef) for m in c.body}
     alvos: Alvos = {}
-    for no in ast.walk(arvore):
+    for no in nos_da_arvore(arvore):
         if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and id(no) not in metodos:
             args = no.args
             posicionais = [a.arg for a in (*args.posonlyargs, *args.args)]
@@ -106,7 +106,7 @@ def _funcoes_e_dataclasses(arvore: ast.Module) -> Alvos:
 def _apelidos(arvore: ast.Module) -> dict[str, str]:
     """``{apelido: nome}`` de cada ``from ... import nome as apelido`` do módulo."""
     return {
-        a.asname: a.name for no in ast.walk(arvore) if isinstance(no, ast.ImportFrom) for a in no.names if a.asname
+        a.asname: a.name for no in nos_da_arvore(arvore) if isinstance(no, ast.ImportFrom) for a in no.names if a.asname
     }
 
 
@@ -127,7 +127,7 @@ def test_funcoes_e_raspadores_internos_recebem_o_sleep_time_de_quem_chama():
     sem_sleep_time = []
     for rel, arvore in arvores.items():
         apelidos = _apelidos(arvore)
-        for no in ast.walk(arvore):
+        for no in nos_da_arvore(arvore):
             if not isinstance(no, ast.Call) or (nome := _nome_chamado(no)) is None:
                 continue
             nome = apelidos.get(nome, nome)
@@ -147,7 +147,7 @@ def test_time_sleep_sem_literal():
     literais = [
         f"{rel}:{no.lineno}"
         for rel, arvore in arvores_do_pacote().items()
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if isinstance(no, ast.Call)
         and isinstance(no.func, ast.Attribute)
         and no.func.attr == "sleep"

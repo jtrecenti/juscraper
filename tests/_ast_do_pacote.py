@@ -3,8 +3,10 @@
 Os testes que varrem o pacote precisam das mesmas duas coisas: os arquivos do
 pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
 qualificado do escopo em que está. A leitura do pacote (:func:`arvores_do_pacote`),
-a busca de argumento nomeado (:func:`argumento_nomeado`) e a de import de um
-módulo (:func:`importa_modulo`) passam por aqui.
+os nós de cada módulo (:func:`nos_da_arvore` e :func:`nos_com_escopo`, caminhados
+uma vez por processo), o nome solto ou de atributo (:func:`nome_de`), a busca de
+argumento nomeado (:func:`argumento_nomeado`) e a de import de um módulo
+(:func:`importa_modulo`) passam por aqui.
 """
 
 import ast
@@ -36,12 +38,26 @@ def arvores_do_pacote() -> dict[str, ast.Module]:
     }
 
 
-def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
+@functools.cache
+def nos_da_arvore(arvore: ast.AST) -> tuple[ast.AST, ...]:
+    """Os nós de ``arvore`` na ordem de :func:`ast.walk`, caminhados uma vez por processo; só para leitura.
+
+    O gate que lê o módulo inteiro usa este em vez de ``ast.walk(arvore)``: o
+    pacote tem ~155 mil nós, e cada gate que caminhava de novo gastava ~0,15 s
+    nisso. A árvore é a chave do cache, pela identidade. Subárvore (o corpo de
+    um ``except``, uma função) continua com ``ast.walk``.
+    """
+    return tuple(ast.walk(arvore))
+
+
+@functools.cache
+def nos_com_escopo(arvore: ast.AST) -> tuple[tuple[str, ast.AST, Funcao | None], ...]:
     """Cada nó de ``arvore`` com o nome qualificado do escopo e a função mais interna que o contém.
 
     O nome junta as classes e funções que envolvem o nó (``"C.m"``), ou é
     ``"<módulo>"`` fora delas. A definição de classe ou função sai com o nome
-    de quem a contém, e o corpo dela, com o nome dela.
+    de quem a contém, e o corpo dela, com o nome dela. Como em
+    :func:`nos_da_arvore`, a caminhada sai uma vez por processo para cada árvore.
     """
 
     def visitar(
@@ -56,7 +72,7 @@ def nos_com_escopo(arvore: ast.AST) -> Iterator[tuple[str, ast.AST, Funcao | Non
             else:
                 yield from visitar(filho, nomes, funcao)
 
-    yield from visitar(arvore, (), None)
+    return tuple(visitar(arvore, (), None))
 
 
 def nomes_publicos(arvore: ast.Module) -> set[str]:
@@ -72,11 +88,24 @@ def nomes_publicos(arvore: ast.Module) -> set[str]:
     return {nome for nome in nomes if not nome.startswith("_")}
 
 
+def nome_de(no: ast.AST) -> str | None:
+    """O nome solto (``OSError``) ou o atributo (``download.ErroDeGravacaoError`` dá ``ErroDeGravacaoError``).
+
+    ``None`` quando ``no`` não é ``ast.Name`` nem ``ast.Attribute``.
+    """
+    if isinstance(no, ast.Name):
+        return no.id
+    return no.attr if isinstance(no, ast.Attribute) else None
+
+
+def nomes_em(no: ast.AST) -> set[str]:
+    """Os nomes de :func:`nome_de` em ``no`` e nos nós dentro dele."""
+    return {nome for filho in ast.walk(no) if (nome := nome_de(filho))}
+
+
 def nome_chamado(no: ast.AST) -> str | None:
     """O nome da função chamada em ``no`` (``f(...)`` ou ``x.f(...)``); ``None`` quando não é chamada."""
-    if not isinstance(no, ast.Call):
-        return None
-    return no.func.attr if isinstance(no.func, ast.Attribute) else getattr(no.func, "id", None)
+    return nome_de(no.func) if isinstance(no, ast.Call) else None
 
 
 def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.ImportFrom]:
