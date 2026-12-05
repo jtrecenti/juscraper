@@ -12,13 +12,13 @@ from typing import Any
 
 import pandas as pd
 
-from ...core.failures import COLUNA_MOTIVO_FALHA
+from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
 from .parse import COLUNAS_PROCESSO
 
 
 def linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
     """Linha de ``cpopg`` sem tramitacao: processo ausente ou consulta que falhou."""
-    return {**dict.fromkeys(COLUNAS_PROCESSO), "processo": cnj, "status_consulta": status_consulta}
+    return linha_com_colunas({"processo": cnj, "status_consulta": status_consulta}, COLUNAS_PROCESSO)
 
 
 def linha_processo(cnj: str) -> dict[str, Any]:
