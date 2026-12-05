@@ -146,7 +146,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
             identificador) não contam, e ``()`` dispensa a conferência de
             repetição.
         itens: O que ``itens_da_pagina`` conta, para a mensagem.
-        retomada: A pasta da coleta retomável (:func:`abrir_retomada`). Cada
+        retomada: A pasta da coleta retomável (:func:`baixar_com_retomada`). Cada
             página conferida vai para ela como ``ler_parcial([pagina])``, que
             tem de ser a tabela do método público, e a página já gravada numa
             sessão anterior não é pedida de novo nem espera ``sleep_time``;

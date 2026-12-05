@@ -443,7 +443,11 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     @cached_property
     def resultado(self) -> pd.DataFrame:
         """O DataFrame do que foi coletado antes da falha, lido no primeiro acesso quando o erro guarda a leitura."""
-        return self._ler_resultado()
+        lido = self._ler_resultado()
+        # Guardado antes de soltar a leitura, que prende a coleta: outro acesso já acha o valor.
+        self.__dict__["resultado"] = lido
+        self.__dict__.pop("_ler_resultado", None)
+        return lido
 
     def ajustar_resultado(self, ajuste: Callable[[pd.DataFrame], pd.DataFrame]) -> None:
         """Troca ``resultado`` por ``ajuste(resultado)``; com a leitura ainda por fazer, o ajuste vem depois dela.
@@ -472,7 +476,7 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
             try:
                 atributos["resultado"] = self.resultado
             except Exception as falha:  # noqa: BLE001 - qualquer falha da leitura vai na cópia, que a relança no acesso
-                atributos["_ler_resultado"] = partial(_relancar, falha)
+                atributos["_ler_resultado"] = partial(_relancar, falha.with_traceback(None))
         return recriar, args, (atributos, causa)
 
 

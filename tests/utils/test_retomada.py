@@ -18,7 +18,6 @@ from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     Contagem,
     Retomada,
-    abrir_retomada,
     baixar_com_retomada,
     baixar_paginas_pedidas,
     identidade_da_busca,
@@ -27,7 +26,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 from juscraper.utils.pagination import retomada as retomada_mod
-from juscraper.utils.pagination.retomada import INDICE, MANIFESTO
+from juscraper.utils.pagination.retomada import INDICE, MANIFESTO, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._pyarrow import requer_pyarrow
 

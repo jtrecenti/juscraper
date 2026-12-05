@@ -27,7 +27,6 @@ from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
 from .retomada import (
     PastaDeRetomada,
     Retomada,
-    abrir_retomada,
     baixar_com_retomada,
     identidade_da_busca,
     tabela_da_retomada,
@@ -57,7 +56,6 @@ __all__ = [
     "RespostaJson",
     "Retomada",
     "SelecaoBruta",
-    "abrir_retomada",
     "avisar_contagem_no_teto",
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
