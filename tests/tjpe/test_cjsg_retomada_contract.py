@@ -19,13 +19,11 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from tests._pyarrow import requer_pyarrow
 from tests.tjpe.test_cjsg_contract import BOTAO_ACORDAOS, BOTAO_MONOCRATICAS, CONSULTA_URL, RESULTADO_URL
 from tests.tjpe.test_cjsg_meios_contract import _add_busca
 from tests.tjpe.test_cjsg_teto_contract import _add_busca_com_datas, _add_lista, _cjsg
 
 pytestmark = [
-    requer_pyarrow,
     pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning", "ignore:.*somaram:UserWarning"),
 ]
 

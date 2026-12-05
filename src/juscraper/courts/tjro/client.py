@@ -128,8 +128,7 @@ class TJROScraper(HTTPScraper):
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada página lida vai para ela, e repetir a
                   chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Exige o pyarrow
-                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  páginas que faltam. Detalhes em
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:

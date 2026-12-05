@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PaginaInesperadaError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
 from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     Contagem,
@@ -25,12 +25,10 @@ from juscraper.utils.pagination import (
     selecao_de_paginas,
     tabela_da_retomada,
 )
+from juscraper.utils.pagination import _parquet as parquet_mod
 from juscraper.utils.pagination import retomada as retomada_mod
 from juscraper.utils.pagination.retomada import INDICE, MANIFESTO, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
-from tests._pyarrow import requer_pyarrow
-
-pytestmark = requer_pyarrow
 
 POR_PAGINA = 2
 
@@ -271,14 +269,6 @@ def test_identificar_selecao(paginas, esperado):
     assert identificar_selecao(selecao_de_paginas(paginas)) == esperado
 
 
-def test_sem_pyarrow_levanta_antes_de_criar_a_pasta(tmp_path, extra_ausente):
-    extra_ausente("pyarrow")
-    with pytest.raises(ExtraAusenteError, match=r"TESTE: a retomada .*juscraper\[retomada\]") as erro:
-        _baixar(tmp_path / "nova", _Portal())
-    assert (erro.value.pacote, erro.value.extra) == ("pyarrow", "retomada")
-    assert not (tmp_path / "nova").exists()
-
-
 def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
     """O portal que mistura número e texto numa coluna (TJDFT, ``codigoClasseCnj``) não quebra a gravação."""
     def _parse_misto(paginas: list[dict]) -> pd.DataFrame:
@@ -375,7 +365,7 @@ def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
     """A falha da página sobe no erro; a da leitura da pasta, só no acesso a ``.resultado``, com uma nota."""
     with pytest.raises(ColetaParcialError):
         _baixar(tmp_path, _Portal(falhar=(3,)))
-    mocker.patch.object(retomada_mod, "_juntar", side_effect=MemoryError("pasta grande"))
+    mocker.patch.object(parquet_mod, "juntar", side_effect=MemoryError("pasta grande"))
 
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
@@ -384,12 +374,12 @@ def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
     assert "página 3" in str(erro.value.__cause__)
     with pytest.raises(MemoryError) as leitura:
         _ = erro.value.resultado
-    assert any("não puderam ser lidas" in nota for nota in leitura.value.__notes__)
+    assert any("não pôde ser lido" in nota for nota in leitura.value.__notes__)
 
 
 def test_resultado_le_a_pasta_so_no_acesso(tmp_path, mocker):
     """O erro sobe sem ler as tabelas; o primeiro acesso a ``.resultado`` as lê, e os seguintes usam a leitura."""
-    juntar = mocker.spy(retomada_mod, "_juntar")
+    juntar = mocker.spy(parquet_mod, "juntar")
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
     juntar.assert_not_called()
@@ -425,7 +415,7 @@ def test_resultado_preguicoso_vai_no_pickle_e_aceita_ajuste(tmp_path):
 
 def test_pickle_com_leitura_que_falha_leva_o_erro_e_relanca_no_acesso(tmp_path, mocker):
     """A falha da leitura não derruba o pickle: a cópia leva a mensagem e a causa, e o acesso relança a leitura."""
-    mocker.patch.object(retomada_mod, "_juntar", side_effect=OSError("parquet truncado"))
+    mocker.patch.object(parquet_mod, "juntar", side_effect=OSError("parquet truncado"))
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
 
@@ -483,17 +473,6 @@ def test_linha_cortada_nao_engole_a_seguinte(tmp_path):
     _baixar(tmp_path, portal)
 
     assert portal.pedidas == []
-
-
-def test_pyarrow_que_nao_carrega_diz_o_motivo(tmp_path, mocker):
-    """O pyarrow 23 instalado com o numpy 1 não carrega: a mensagem diz por quê, além do extra a instalar."""
-    mocker.patch(
-        "juscraper.utils.pagination.retomada.import_module",
-        side_effect=ImportError("pyarrow requires NumPy 2.0 or newer, found 1.26.4"),
-    )
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[retomada\].*não carregou: pyarrow requires NumPy 2\.0"):
-        _baixar(tmp_path / "nova", _Portal())
-    assert not (tmp_path / "nova").exists()
 
 
 def _laco(retomada, portal: _Portal, parse=_parse) -> None:

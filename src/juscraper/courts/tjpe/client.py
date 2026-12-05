@@ -418,8 +418,7 @@ class TJPEScraper(HTTPScraper):
                   completa não é aberta de novo. Sem ``meio_tramitacao``, cada
                   meio grava na sua parte da pasta. Cada retomada abre de novo
                   a busca de cada meio (três requisições), para ler o total
-                  de agora. Exige o pyarrow
-                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  de agora. Detalhes em
                   ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:

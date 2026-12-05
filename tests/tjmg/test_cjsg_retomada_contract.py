@@ -20,12 +20,10 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmg import download
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests._pyarrow import requer_pyarrow
 from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
 from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO, _Portal
 
 pytestmark = [
-    requer_pyarrow,
     pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning"),
     pytest.mark.usefixtures("txtcaptcha_falso"),
 ]
