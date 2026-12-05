@@ -198,11 +198,14 @@ def test_pagina_1_fora_do_tamanho_nao_fica_no_checkpoint(falcao, tmp_path):
 
 
 @responses.activate
-@pytest.mark.parametrize("preparo", ["ausente", "vazia"])
+@pytest.mark.parametrize("preparo", ["ausente", "vazia", "so_o_temporario_do_manifesto"])
 def test_pasta_ausente_ou_vazia_comeca_uma_coleta_nova(falcao, tmp_path, preparo):
     checkpoint = tmp_path / "coleta"
-    if preparo == "vazia":
+    if preparo != "ausente":
         checkpoint.mkdir()
+    if preparo == "so_o_temporario_do_manifesto":
+        # A primeira sessão morreu antes de trocar o manifesto temporário.
+        (checkpoint / "manifest.tmp").write_text("{", encoding="utf-8")
     _register("acordaos", total=10, pagina=1)
 
     falcao.listar_decisoes_download("dano moral", retomada=checkpoint)

@@ -93,6 +93,11 @@ def _sync_directory(path: Path) -> None:
         os.close(fd)
 
 
+def _alheios(directory: Path) -> bool:
+    """Se a pasta tem arquivos além da trava e de manifestos temporários do próprio checkpoint."""
+    return any(p.name != ".lock" and not p.match("manifest-*.tmp") for p in directory.iterdir())
+
+
 class Checkpoint:
     """Persiste páginas antes do manifesto, com uma única escrita por diretório."""
 
@@ -115,17 +120,19 @@ class Checkpoint:
         import fcntl  # noqa: PLC0415 - só em Unix
 
         path = directory / "manifest.json"
-        retomar = path.exists()
         directory.mkdir(parents=True, exist_ok=True)
         _sync_directory(directory.parent)
         ocupada = "A pasta de retomada tem arquivos que não são de uma coleta do STF; use uma pasta vazia ou nova."
-        if not retomar and any(p.name != ".lock" for p in directory.iterdir()):
+        # Antes da trava, só para não criar o .lock na pasta alheia.
+        if not path.exists() and _alheios(directory):
             raise ValueError(ocupada)
         self._lock = (directory / ".lock").open("a", encoding="utf-8")
         try:
             fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise ValueError("A pasta de retomada já está em uso.") from exc
+        # Com a trava, ninguém mais grava na pasta: o manifesto decide se retoma.
+        retomar = path.exists()
         if retomar:
             try:
                 self._carregar_manifesto(path, identity)
@@ -134,8 +141,11 @@ class Checkpoint:
                     f"A pasta de retomada guarda outra busca ou tem o checkpoint corrompido: {exc}"
                 ) from exc
         else:
-            if any(p.name != ".lock" for p in directory.iterdir()):
+            if _alheios(directory):
                 raise ValueError(ocupada)
+            # Manifesto temporário de uma primeira sessão interrompida antes de trocá-lo.
+            for temporario in directory.glob("manifest-*.tmp"):
+                temporario.unlink()
             self.save()
 
     def _carregar_manifesto(self, path: Path, identity: dict) -> None:

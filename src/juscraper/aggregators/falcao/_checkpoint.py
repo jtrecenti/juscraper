@@ -59,7 +59,11 @@ def _divisao_valida(divisao: object) -> bool:
 def _abrir(diretorio: Path, identidade: dict) -> tuple[int | None, dict | None]:
     """Cria o checkpoint na pasta vazia ou ausente, ou valida o existente; devolve o total e a divisão anterior."""
     if not (diretorio / MANIFESTO).exists():
-        if diretorio.exists() and (not diretorio.is_dir() or any(diretorio.iterdir())):
+        # O temporário do manifesto sobra se a primeira sessão morreu antes de trocá-lo.
+        temporario = (diretorio / MANIFESTO).with_suffix(".tmp")
+        if diretorio.exists() and (
+            not diretorio.is_dir() or any(arquivo != temporario for arquivo in diretorio.iterdir())
+        ):
             raise ValueError(
                 f"A pasta de retomada {diretorio} tem arquivos que não são de uma coleta do Falcao; "
                 "use uma pasta vazia ou nova."
