@@ -425,3 +425,66 @@ def test_pyarrow_que_nao_carrega_diz_o_motivo(tmp_path, mocker):
     with pytest.raises(ExtraAusenteError, match=r"juscraper\[retomada\].*não carregou: pyarrow requires NumPy 2\.0"):
         _baixar(tmp_path / "nova", _Portal())
     assert not (tmp_path / "nova").exists()
+
+
+def _laco(retomada, portal: _Portal, parse=_parse) -> None:
+    baixar_paginas_pedidas(
+        None, portal, _contagem, tribunal="TESTE", ler_parcial=parse, sleep_time=0, itens_da_pagina=_itens,
+        retomada=retomada,
+    )
+
+
+def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
+    """Cada parte (lista do índice, meio de tramitação) tem os seus totais e páginas; a pasta as junta na ordem."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        _laco(retomada.parte("Eletrônicos"), _Portal(total=3))
+        fisicos = _Portal(total=5, falhar=(3,))
+        with pytest.raises(ColetaParcialError) as erro:
+            _laco(retomada.parte("Físicos"), fisicos)
+        assert len(erro.value.resultado) == 3 + 4  # a pasta inteira: as duas partes
+        assert retomada.parte("Eletrônicos").tem_itens()
+        assert not retomada.parte("Outra").tem_itens()
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        eletronicos, fisicos = _Portal(total=3), _Portal(total=5)
+        _laco(retomada.parte("Eletrônicos"), eletronicos)
+        _laco(retomada.parte("Físicos"), fisicos)
+
+    assert eletronicos.pedidas == []  # completa pelos totais da parte
+    assert fisicos.pedidas == [1, 3]
+    esperado = pd.concat([_parse([_pagina(n, 3) for n in (1, 2)]), _parse([_pagina(n) for n in (1, 2, 3)])])
+    pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, _parse), esperado.reset_index(drop=True))
+    assert {caminho.parent.name for caminho in tmp_path.rglob("*.parquet")} == {"Eletronicos", "Fisicos"}
+
+
+def test_data_ausente_de_uma_pagina_volta_nat_ao_juntar(tmp_path):
+    """A página sem a coluna de data (os eletrônicos do TJPE) volta com NaT nela, como no parse das páginas juntas."""
+    def _parse_sem_data_na_2(paginas: list[dict]) -> pd.DataFrame:
+        df = _parse(paginas)
+        return df.drop(columns="data") if all(p["pagina"] == 2 for p in paginas) else df
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        _laco(retomada, _Portal(), _parse_sem_data_na_2)
+
+    df = tabela_da_retomada(tmp_path, _parse)
+
+    assert [repr(valor) for valor in df["data"]] == ["datetime.date(2024, 1, 1)", "NaT", "NaT", "NaT",
+                                                       "datetime.date(2024, 1, 1)"]
+
+
+def test_coluna_datetime_em_segundos_volta_na_mesma_unidade(tmp_path):
+    """O Parquet não tem segundos: a coluna ``datetime64[s]`` (o ``to_datetime`` do pandas 3) voltaria em ms."""
+    def _parse_com_hora(paginas: list[dict]) -> pd.DataFrame:
+        df = _parse(paginas)
+        return df.assign(hora=pd.Series(pd.to_datetime(["2025-01-15"] * len(df)), dtype="datetime64[s]"))
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        _laco(retomada, _Portal(), _parse_com_hora)
+
+    esperado = _parse_com_hora([_pagina(n) for n in (1, 2, 3)])
+    pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, _parse), esperado)

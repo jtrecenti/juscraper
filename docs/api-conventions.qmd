@@ -707,11 +707,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   pandas 2.2.2 or newer, because pyarrow 23 does not load with numpy 1. The
   check happens before any request.
 - It works in every method whose pages go through the shared page loop or
-  the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMT, TJPA,
-  TJPB, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and TRF3, the
-  `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`. Not yet in
-  the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS), nor in TJMG and TJPE.
-  STF and Falcão keep their own `checkpoint_dir` and `resume`.
+  the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
+  TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
+  TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
+  Not yet in the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS). STF and
+  Falcão keep their own `checkpoint_dir` and `resume`.
 - An empty or missing folder starts a collection; a folder holding the same
   search resumes it; a folder holding another search (any other parameter,
   including `paginas`) raises `ValueError` before any request, listing the
@@ -745,6 +745,15 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   another day rebuilds the same windows; what the portal adds after that end
   is left out. The count of each visited window is stored, and a resume does not
   request it again.
+- A search that answers with an index of lists (the categorized search of
+  TJMG, one list per category; the window of TJPE, whose list of the asked
+  decision type is opened from the type choice) stores each list apart, with
+  its own count: a resume skips the lists already complete, and, in the split
+  by date, the windows whose lists are all complete, without requesting their
+  index. Without `meio_tramitacao`, each of the two TJPE searches (physical
+  and electronic) has its own part of the folder. A resume still opens the
+  search itself to read the current total: in TJMG, the captcha session and
+  page 1; in TJPE, three requests for each search.
 - Two runs cannot share a folder at the same time: the second raises
   `ValueError`.
 

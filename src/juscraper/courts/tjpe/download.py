@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import date
+from typing import TYPE_CHECKING
 
 import pandas as pd
 from bs4 import BeautifulSoup, Tag
@@ -38,6 +39,9 @@ from juscraper.utils.params import data_usuario_iso, ler_data_usuario, to_br_dat
 
 from .parse import arvore_da_pagina, cjsg_parse, is_results_page, linhas_da_pagina, recusa_da_busca
 from .schemas import InputCJSGTJPE, TipoDecisao
+
+if TYPE_CHECKING:
+    from juscraper.utils.pagination import Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -529,6 +533,7 @@ def cjsg_download(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     ao_vazio: Callable[[str | None], None] = _avisar_busca_vazia,
+    retomada: "Retomada | None" = None,
 ) -> list[str]:
     """Download raw HTML pages from the TJPE jurisprudence search.
 
@@ -559,6 +564,9 @@ def cjsg_download(
             "Nenhum documento encontrado" ao tipo pedido, numa busca abaixo
             do teto; o padrão avisa. :func:`cjsg_download_dos_meios` anota o
             meio vazio e avisa só quando os dois voltam assim.
+        retomada: A pasta da coleta retomável (ou a parte dela do meio). O
+            laço comum grava nela; a divisão, na parte do tipo pedido
+            (:func:`_baixar_dividindo_todos`). Com ela, o retorno é vazio.
 
     Returns a list of HTML strings, one per page.
 
@@ -586,8 +594,10 @@ def cjsg_download(
         ao_vazio(inp.pesquisa)
         return []
     if paginas is None and inp.auto_chunk and escolha.no_teto:
-        baixadas = _baixar_dividindo_todos(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
-        if not baixadas:
+        baixadas = _baixar_dividindo_todos(
+            inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada
+        )
+        if not _achou(baixadas, retomada):
             ao_vazio(inp.pesquisa)
         return baixadas
     if not escolha.contagens.get(rotulo):
@@ -623,7 +633,13 @@ def cjsg_download(
         pagina_1=results_html,
         itens_da_pagina=_documentos,
         itens="documentos",
+        retomada=retomada,
     )
+
+
+def _achou(baixadas: list[str], retomada: "Retomada | None") -> bool:
+    """Se a coleta trouxe documento: nas páginas devolvidas ou, com ``retomada``, nas gravadas na pasta."""
+    return bool(baixadas) or (retomada is not None and retomada.tem_itens())
 
 
 @dataclass(eq=False)
@@ -701,23 +717,39 @@ def _data_do_documento(documento: dict) -> date | None:
     return ler_data_usuario(documento.get("data_julgamento"))
 
 
-def _baixar_dividindo_todos(
-    inp: InputCJSGTJPE, escolha: _Escolha, rotulo: str, *, request_fn: RequestFn, sleep_time: float
+def _baixar_dividindo_todos(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo e a pasta da retomada
+    inp: InputCJSGTJPE,
+    escolha: _Escolha,
+    rotulo: str,
+    *,
+    request_fn: RequestFn,
+    sleep_time: float,
+    retomada: "Retomada | None" = None,
 ) -> list[str]:
     """:func:`_baixar_dividindo`; em ``"todos"`` sem acórdão em janela nenhuma, de novo com as monocráticas.
 
     A escolha da busca no teto não diz se ela tem acórdão (:func:`_rotulo_pedido`):
     só a divisão inteira diz. A segunda divisão abre de novo a busca original.
+    Com ``retomada``, cada divisão grava na parte do tipo dela: as duas
+    visitam as mesmas janelas, com listas diferentes.
     """
-    baixadas = _baixar_dividindo(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
-    if baixadas or inp.tipo_decisao != "todos" or rotulo == _MONOCRATICAS:
+    parte = None if retomada is None else retomada.parte(rotulo)
+    baixadas = _baixar_dividindo(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time, retomada=parte)
+    if _achou(baixadas, parte) or inp.tipo_decisao != "todos" or rotulo == _MONOCRATICAS:
         return baixadas
     time.sleep(sleep_time)
-    return _baixar_dividindo(inp, None, _MONOCRATICAS, request_fn=request_fn, sleep_time=sleep_time)
+    parte = None if retomada is None else retomada.parte(_MONOCRATICAS)
+    return _baixar_dividindo(inp, None, _MONOCRATICAS, request_fn=request_fn, sleep_time=sleep_time, retomada=parte)
 
 
-def _baixar_dividindo(
-    inp: InputCJSGTJPE, escolha: _Escolha | None, rotulo: str, *, request_fn: RequestFn, sleep_time: float
+def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo e a pasta da retomada
+    inp: InputCJSGTJPE,
+    escolha: _Escolha | None,
+    rotulo: str,
+    *,
+    request_fn: RequestFn,
+    sleep_time: float,
+    retomada: "Retomada | None" = None,
 ) -> list[str]:
     """Baixa a busca inteira, dividida por data de julgamento quando chega ao teto.
 
@@ -725,7 +757,8 @@ def _baixar_dividindo(
     soma dos dois tipos, que decide a divisão, e a lista do tipo pedido sai
     pelo gancho ``listas_da_janela``, contada e conferida como uma janela.
     ``escolha`` é a da busca original, já aberta, e não é pedida de novo;
-    ``None`` abre a busca original outra vez.
+    ``None`` abre a busca original outra vez. Com ``retomada``, as páginas vão
+    para a pasta, e o retorno é vazio.
 
     Raises:
         ColetaParcialError: Uma requisição falha depois da divisão, com o
@@ -778,10 +811,12 @@ def _baixar_dividindo(
         nome_dos_itens="documentos",
         listas_da_janela=lambda pagina: [pagina.lista] if pagina.lista else [],
     )
-    return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim) if p.html]
+    return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim, retomada=retomada) if p.html]
 
 
-def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list[str]:
+def cjsg_download_dos_meios(
+    inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: "Retomada | None" = None
+) -> list[str]:
     """Baixa a busca do meio de tramitação pedido ou, sem ele, a dos dois meios, uma depois da outra.
 
     Sem ``meio_tramitacao``, a opção "Ambos" do formulário nem sempre junta
@@ -800,6 +835,10 @@ def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada requisição depois da
             primeira, inclusive entre as duas buscas.
+        retomada: A pasta da coleta retomável. Sem meio, cada um grava na
+            sua parte dela (:meth:`~juscraper.utils.pagination.Retomada.parte`);
+            a falha com página gravada levanta ``ColetaParcialError`` com a
+            pasta inteira. Com ela, o retorno é vazio.
 
     Returns:
         As páginas HTML do primeiro meio e depois as do segundo.
@@ -814,7 +853,7 @@ def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_
             ``ValueError`` etc.), como em :func:`cjsg_download`.
     """
     if inp.meio_tramitacao:  # "" seria a opção "Ambos", a que perde processos
-        return cjsg_download(inp, request_fn=request_fn, sleep_time=sleep_time)
+        return cjsg_download(inp, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada)
     baixadas: list[str] = []
     vazios: list[str | None] = []
     for posicao, meio in enumerate(MEIOS_DE_TRAMITACAO):
@@ -826,14 +865,33 @@ def cjsg_download_dos_meios(inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_
                 request_fn=request_fn,
                 sleep_time=sleep_time,
                 ao_vazio=vazios.append,
+                retomada=None if retomada is None else retomada.parte(meio),
             )
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
             seguinte = MEIOS_DE_TRAMITACAO[posicao + 1] if posicao + 1 < len(MEIOS_DE_TRAMITACAO) else None
-            _levantar_parcial_dos_meios(exc, baixadas, meio, seguinte, inp.tipo_decisao)
+            if retomada is not None:
+                _levantar_parcial_da_pasta(exc, retomada, meio, inp.tipo_decisao)
+            else:
+                _levantar_parcial_dos_meios(exc, baixadas, meio, seguinte, inp.tipo_decisao)
             raise
     if len(vazios) == len(MEIOS_DE_TRAMITACAO):
         _avisar_busca_vazia(inp.pesquisa, " nos dois meios de tramitação")
     return baixadas
+
+
+def _levantar_parcial_da_pasta(exc: Exception, retomada: "Retomada", meio: str, tipo_decisao: TipoDecisao) -> None:
+    """Com ``retomada``, levanta o ``ColetaParcialError`` da pasta inteira, se há página gravada de algum meio.
+
+    O ``ColetaParcialError`` da coleta de um meio já é o da pasta, e quem
+    chamou o relança como veio: a mensagem manda repetir a mesma chamada,
+    e não pedir o meio que falta.
+    """
+    if isinstance(exc, ColetaParcialError):
+        return
+    vazia = functools.partial(cjsg_parse, [], tipo_decisao=tipo_decisao)
+    erro = retomada.coleta_parcial(exc, vazia, f"Parou na busca com meio_tramitacao={meio!r}.")
+    if erro is not None:
+        raise erro from exc
 
 
 def _levantar_parcial_dos_meios(
