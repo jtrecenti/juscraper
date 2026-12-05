@@ -12,7 +12,7 @@ import ast
 import pytest
 
 from juscraper.core.failures import MOTIVOS_FALHA, ErroComMotivo
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
+from tests._ast_do_pacote import Funcao, argumento_nomeado, arvores_do_pacote, nome_chamado
 from tests._helpers import excecoes_do_pacote
 
 MODULOS_DO_EXCEPT_POR_LINHA = [
@@ -256,10 +256,10 @@ def _encerramento_de_pecas(arvore: ast.Module) -> list[int]:
     """
     return [
         no.lineno for no in ast.walk(arvore)
-        if (isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef) and no.name.endswith("encerrar_pecas"))
+        if (isinstance(no, Funcao) and no.name.endswith("encerrar_pecas"))
         or (isinstance(no, ast.Call) and (
-            any(k.arg == "encerradas" for k in no.keywords)
-            or (len(no.args) >= 5 and _nomes(no.func) & _CONSTRUTORES_DA_CONSULTA)
+            argumento_nomeado(no, "encerradas") is not None
+            or (len(no.args) >= 5 and nome_chamado(no) in _CONSTRUTORES_DA_CONSULTA)
         ))
     ]
 

@@ -8,6 +8,7 @@ navegador; o TRF1 usa a base como está.
 from __future__ import annotations
 
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -17,8 +18,6 @@ from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.base import recusar_kwargs_sem_efeito
-from ...core.download import gravar_arquivo
-from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -27,10 +26,9 @@ from ...core.failures import (
     consultar_processo,
     linha_com_colunas,
     linhas_de_processos,
-    motivo_falha_ou_inesperada,
 )
 from ...core.http import HTTPScraper
-from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, encerrar_pecas
+from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
@@ -236,25 +234,11 @@ class PJeAPIScraper(HTTPScraper):
             return _Consulta(bruto, None, [], [])
         id_processo, documentos = alvo
         proc_dir = Path(base_dir) / cnj
-        paths: list[str] = []
-        falhas: list[dict[str, Any]] = []
-        for i, doc in enumerate(documentos):
-            try:
-                resultado = self._baixar_peca(cnj, doc, proc_dir, app, id_processo)
-                if isinstance(resultado, dict):
-                    falhas.append(resultado)
-                    continue
-                path, content = resultado
-                # Cria também a pasta do processo. ``_baixar_peca`` não deixa
-                # subir ``OSError``, então o daqui é sempre erro de disco.
-                gravar_arquivo(content, path)
-            except (BotChallengeBlockedError, OSError) as exc:
-                return encerrar_pecas(
-                    _Consulta(bruto, None, paths, falhas), [_id_documento(d) for d in documentos[i:]], exc,
-                    rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=self._logger,
-                )
-            paths.append(str(path))
-        return _Consulta(bruto, None, paths, falhas)
+        pecas = [
+            (_id_documento(doc), partial(self._baixar_peca, cnj, doc, proc_dir, app, id_processo))
+            for doc in documentos
+        ]
+        return baixar_pecas(bruto, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=self._logger)
 
     def _documentos_do_processo(self, cnj: str, bruto: dict[str, Any]) -> tuple[str, list[object]] | None:
         """``idProcesso`` e documentos de um processo; ``None`` quando não há peças a baixar.
@@ -276,16 +260,14 @@ class PJeAPIScraper(HTTPScraper):
     def _baixar_peca(
         self, cnj: str, doc: object, proc_dir: Path, app: AplicacaoPJe, id_processo: str
     ) -> tuple[Path, bytes] | dict[str, Any]:
-        """Baixa o PDF de um documento e devolve o caminho e o conteúdo, ou a falha da peça.
+        """O caminho e o PDF de um documento, ou a falha da peça pulada (para ``baixar_pecas``).
 
         O ``id`` do documento vem do servidor e vira nome de arquivo: ``id``
         ausente ou recusado por :func:`token_valido` (alfabeto ou comprimento)
         sai ``resposta_inesperada`` antes de qualquer requisição, e o caminho
-        final ainda é conferido contra o diretório do processo. Bloqueio
-        anti-bot e dependência ausente sobem; os demais erros saem com o
-        motivo. Quem chama grava o conteúdo com
-        :func:`~juscraper.core.download.gravar_arquivo`, que cria a pasta do
-        processo e não deixa arquivo truncado.
+        final ainda é conferido contra o diretório do processo. Os erros do
+        pedido sobem para ``baixar_pecas``, que dá o motivo da peça e grava o
+        conteúdo com :func:`~juscraper.core.download.gravar_arquivo`.
         """
         id_documento = _id_documento(doc)
         falha = {"id": id_documento, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
@@ -299,14 +281,7 @@ class PJeAPIScraper(HTTPScraper):
         # Pausa também antes da 1ª peça, que vem logo depois dos envelopes.
         if self.sleep_time:
             time.sleep(self.sleep_time)
-        try:
-            content = baixar_documento(self._request_with_retry, app, id_documento, id_processo)
-        except (BotChallengeBlockedError, ImportError):
-            raise
-        except Exception as exc:  # noqa: BLE001 (resiliência por peça)
-            self._logger.warning("Erro ao baixar peça %s do %s: %s", id_documento, cnj, exc)
-            return {"id": id_documento, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
-        return path, content
+        return path, baixar_documento(self._request_with_retry, app, id_documento, id_processo)
 
     # --- API pública ----------------------------------------------------
 

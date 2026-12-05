@@ -15,6 +15,7 @@ import logging
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
@@ -25,8 +26,6 @@ from pydantic import ValidationError
 from tqdm import tqdm
 
 from ...core.base import exigir_inteiro_positivo, recusar_kwargs_sem_efeito
-from ...core.download import gravar_arquivo
-from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -35,10 +34,9 @@ from ...core.failures import (
     consultar_processo,
     linha_com_colunas,
     linhas_de_processos,
-    motivo_falha_ou_inesperada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, encerrar_pecas
+from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
@@ -542,7 +540,7 @@ class TRFConsultaScraper(HTTPScraper):
         """A consulta de um processo com as peças.
 
         O bloqueio anti-bot e o erro ao gravar uma peça param as peças do
-        processo (:func:`~juscraper.core.pecas.encerrar_pecas`), e a consulta
+        processo (:func:`~juscraper.core.pecas.baixar_pecas`), e a consulta
         sai com ``bloqueio_anti_bot`` ou ``erro_de_gravacao``; o lote segue no
         erro de gravação.
 
@@ -552,40 +550,16 @@ class TRFConsultaScraper(HTTPScraper):
         ``sleep_time``.
         """
         proc_dir = Path(base_dir) / cnj
-        paths: list[str] = []
-        falhas: list[dict[str, Any]] = []
-        documentos = extract_documento_urls(html)
         sessao = _SessaoDasPecas()
-        for i, (ca, doc_id) in enumerate(documentos):
-            path = proc_dir / f"{doc_id}.html"
-            try:
-                content = self._baixar_peca(cnj, ca, doc_id, sessao)
-                if isinstance(content, dict):
-                    falhas.append(content)
-                    continue
-                # ``_baixar_peca`` não deixa subir ``OSError``: o daqui é erro
-                # de disco, que tende a se repetir nas peças seguintes.
-                gravar_arquivo(content, path)
-            except (BotChallengeBlockedError, OSError) as exc:
-                return encerrar_pecas(
-                    _Consulta(html, None, paths, falhas), [d for _, d in documentos[i:]], exc,
-                    rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=logger,
-                )
-            paths.append(str(path))
-        return _Consulta(html, None, paths, falhas)
 
-    def _baixar_peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes | dict[str, Any]:
-        """O conteúdo da peça, ou a falha dela com o motivo; bloqueio anti-bot e ``ImportError`` sobem."""
-        try:
+        def pedir(ca: str, doc_id: str) -> tuple[Path, bytes] | dict[str, Any]:
             content = self._peca(cnj, ca, doc_id, sessao)
-        except (BotChallengeBlockedError, ImportError):
-            raise
-        except Exception as exc:  # noqa: BLE001 — resiliência por peça
-            logger.warning("Erro ao baixar peça %s do %s: %s", doc_id, cnj, exc)
-            return {"id": doc_id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
-        if content is None:
-            return {"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
-        return content
+            if content is None:
+                return {"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
+            return proc_dir / f"{doc_id}.html", content
+
+        pecas = [(doc_id, partial(pedir, ca, doc_id)) for ca, doc_id in extract_documento_urls(html)]
+        return baixar_pecas(html, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=logger)
 
     def _peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes | None:
         """O conteúdo da peça ``doc_id``, renovando a sessão uma vez por processo se ela expirou.
