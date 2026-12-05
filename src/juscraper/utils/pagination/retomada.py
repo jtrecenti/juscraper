@@ -416,7 +416,8 @@ class Retomada:
         if mensagem:
             texto = f"{texto} {mensagem}"
         # Os nomes, já no índice: a lista guardada no erro custa só as referências.
-        pasta, arquivos = self.pasta, self._indice.arquivos(self.manifesto.get("ordem"))
+        # Absoluta: o acesso pode vir depois de um ``os.chdir``.
+        pasta, arquivos = self.pasta.absolute(), self._indice.arquivos(self.manifesto.get("ordem"))
 
         def ler() -> pd.DataFrame:
             try:

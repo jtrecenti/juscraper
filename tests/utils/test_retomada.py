@@ -400,6 +400,16 @@ def test_resultado_le_a_pasta_so_no_acesso(tmp_path, mocker):
     assert list(primeiro["id"]) == ["doc0", "doc1", "doc2", "doc3"]
 
 
+def test_resultado_le_a_pasta_relativa_depois_de_mudar_de_diretorio(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar("coleta", _Portal(falhar=(3,)))
+    (tmp_path / "outro").mkdir()
+    monkeypatch.chdir(tmp_path / "outro")
+
+    assert len(erro.value.resultado) == 4
+
+
 def test_resultado_preguicoso_vai_no_pickle_e_aceita_ajuste(tmp_path):
     """O ajuste de quem relança o erro espera a leitura; o pickle lê a pasta antes e leva a tabela ajustada."""
     with pytest.raises(ColetaParcialError) as erro:

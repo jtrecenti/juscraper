@@ -18,7 +18,8 @@ O parcial do ``ColetaParcialError`` se ajusta por ``ajustar_resultado``:
 acesso (``test_parcial_se_ajusta_sem_ler``).
 
 Fragilidade: o gate vê só o argumento escrito na chamada pelo nome; o
-``retomada=None`` literal passa. O contrato de retomada de cada tipo de
+``retomada=None`` literal passa. O do parcial vê só a atribuição simples
+(``x.resultado = ...``): ``setattr`` e a atribuição anotada passam. O contrato de retomada de cada tipo de
 portal (``tests/<sigla>/test_cjsg_retomada_contract.py``) confere o efeito.
 """
 from __future__ import annotations

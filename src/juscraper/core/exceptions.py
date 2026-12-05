@@ -481,8 +481,8 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
 
 
 def _relancar(erro: BaseException) -> pd.DataFrame:
-    """O ``resultado`` da cópia de um ``ColetaParcialError`` cuja leitura falhou: a mesma falha."""
-    raise erro
+    """O ``resultado`` da cópia de um ``ColetaParcialError`` cuja leitura falhou: a mesma falha, sem acumular frames."""
+    raise erro.with_traceback(None)
 
 
 class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
