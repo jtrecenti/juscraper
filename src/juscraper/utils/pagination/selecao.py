@@ -135,7 +135,7 @@ def pagina_pedida(paginas: Paginas | None, pagina: int) -> bool:
     return pedidas is None or pagina in pedidas
 
 
-def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str) -> list[int]:
+def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str, avisar: bool = True) -> list[int]:
     """As páginas pedidas dentro de ``1..n_pags``, na ordem pedida e sem repetição; as demais vão para o log.
 
     ``paginas=None`` vale todas, de 1 a ``n_pags``. Uma página repetida é
@@ -145,6 +145,8 @@ def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str)
     As páginas de fora saem num aviso só, no logger do tribunal
     (``juscraper.<sigla>``), onde já saía antes de o filtro virar helper:
     ``paginas=1000`` numa busca de 7 páginas gera uma linha, não 993.
+    ``avisar=False`` não as registra: a conferência que antecede o laço, que
+    registra as suas.
     """
     pedidas = _pedidas(paginas)
     if pedidas is None:
@@ -158,7 +160,7 @@ def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str)
         validas = [pagina for pagina in unicas if 1 <= pagina <= n_pags]
         fora = [pagina for pagina in unicas if not 1 <= pagina <= n_pags]
         primeiras_fora, n_fora = fora[:_PAGINAS_FORA_NO_AVISO], len(fora)
-    if n_fora:
+    if n_fora and avisar:
         _avisar_paginas_fora(primeiras_fora, n_fora, n_pags, tribunal)
     return validas
 

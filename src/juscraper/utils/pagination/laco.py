@@ -278,18 +278,9 @@ class _ColetaRetomavel(Generic[_Pagina]):
     def _validas(self, n_pags: int) -> list[int]:
         return paginas_no_intervalo(self.paginas, n_pags, tribunal=self.tribunal)
 
-    def _previstas(self) -> tuple[int, list[int]] | None:
-        """O total da sessão anterior e as páginas pedidas dentro dele; ``None`` na primeira sessão."""
-        if self.retomada.totais is None:
-            return None
-        n_pags = self.retomada.totais[0]
-        if self.teto is not None:
-            n_pags = min(n_pags, self.teto)
-        return n_pags, self._validas(n_pags)
-
     def baixar(self, pagina_1: _Pagina | None) -> None:
         """Baixa e grava as páginas que faltam; sem página que falte pelos totais gravados, não requisita nada."""
-        previstas = self._previstas()
+        previstas = _previstas(self.retomada, self.paginas, self.teto, tribunal=self.tribunal)
         abertura = (1, pagina_1) if pagina_1 is not None else self._abrir(previstas)
         if abertura is None:
             return
@@ -328,7 +319,7 @@ class _ColetaRetomavel(Generic[_Pagina]):
         retomada. ``None``, sem requisição, quando os totais gravados dizem
         que não falta página.
         """
-        if previstas is not None and all(pagina in self.gravadas for pagina in previstas[1]):
+        if _completa(previstas, self.gravadas):
             return None
         inicial = menor_pagina(self.paginas)
         return inicial, self._pedir(inicial, primeira=True)
@@ -361,3 +352,30 @@ class _ColetaRetomavel(Generic[_Pagina]):
         erro = self.retomada.coleta_parcial(exc, lambda: self.ler_parcial([]))
         if erro is not None:
             raise erro from exc
+
+
+def _previstas(
+    retomada: Retomada, paginas: Paginas | None, teto: int | None, *, tribunal: str, avisar: bool = True
+) -> tuple[int, list[int]] | None:
+    """O total da sessão anterior e as páginas pedidas dentro dele; ``None`` na primeira sessão."""
+    if retomada.totais is None:
+        return None
+    n_pags = retomada.totais[0]
+    if teto is not None:
+        n_pags = min(n_pags, teto)
+    return n_pags, paginas_no_intervalo(paginas, n_pags, tribunal=tribunal, avisar=avisar)
+
+
+def _completa(previstas: tuple[int, list[int]] | None, gravadas: dict[int, PaginaGravada]) -> bool:
+    return previstas is not None and all(pagina in gravadas for pagina in previstas[1])
+
+
+def coleta_completa(retomada: Retomada, paginas: Paginas | None, teto: int | None, *, tribunal: str) -> bool:
+    """Se os totais gravados na ``retomada`` dizem que nenhuma das ``paginas`` falta, sem requisição.
+
+    É o teste com que :func:`baixar_paginas_pedidas` não pede nada; serve a
+    quem precisa de uma requisição antes do laço (a página 1 de uma lista do
+    índice) e a pula quando a coleta já está completa.
+    """
+    previstas = _previstas(retomada, paginas, teto, tribunal=tribunal, avisar=False)  # o laço avisa das de fora
+    return _completa(previstas, retomada.gravadas())
