@@ -27,6 +27,7 @@ from ...core.failures import (
     consultar_em_lote,
     consultar_processo,
     exemplos_do_aviso,
+    linha_com_colunas,
     linhas_de_processos,
 )
 from ...core.http import timeout_em_tupla, timeout_valido
@@ -41,12 +42,8 @@ logger = logging.getLogger("juscraper.trf6")
 
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
-
-    A linha não lida traz só ``id_cnj`` (e ``motivo_falha``); sem o preenchimento,
-    um lote sem nenhuma linha lida sairia sem as colunas do detalhe.
-    """
-    return pd.DataFrame([{**dict.fromkeys(COLUNAS_DETALHE), **row} for row in rows])
+    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
+    return pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
 
 
 def _detalhe_conferido(html: str) -> dict[str, Any]:
