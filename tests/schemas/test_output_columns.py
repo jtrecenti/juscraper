@@ -373,6 +373,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("falcao", "listar_decisoes"): Leitura(
         _colecao_falcao, _documentos_falcao, pasta="pesquisa",
+        ignorar={
+            "erro_400_passageiro.json": "corpo do HTTP 400 passageiro do backend, que levanta (ou é repetido) "
+                                        "no download e não chega ao parser",
+        },
     ),
     ("pdpj", "cpopg"): Leitura(
         _detalhes_jusbr,

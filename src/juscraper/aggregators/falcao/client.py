@@ -61,7 +61,9 @@ from .download import (
     DATA_INICIO_PISO,
     DATA_INICIO_PISO_DATE,
     DEFAULT_HEADERS,
+    FALHA_PASSAGEIRA,
     SEARCH_URL,
+    FalhaPassageiraDoBackendError,
     build_pesquisa_params,
     gerar_session_id,
     identidade_da_busca,
@@ -83,6 +85,18 @@ _SEM_DATA_DE_JUNTADA = "precedentes"
 
 # Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.
 _ORDEM_DE_COLETA = "menos_recente"
+
+# Pedidos de uma página contra o 400 passageiro (``FALHA_PASSAGEIRA``). Em 05/12/2026 ele veio em 15 de
+# 32 pedidos: com 20 tentativas, a chance de uma página falhar em todas é da ordem de 1 em 3 milhões, e a
+# coleta de 1000 páginas passa. O orçamento é próprio, e não o ``max_retries`` do perfil ``listagem``:
+# subir este para 20 faria cada 5xx esperar o backoff exponencial 19 vezes.
+_TENTATIVAS_NA_FALHA_PASSAGEIRA = 20
+
+# Espera mínima, em segundos, antes da repetição ``n`` (1-based): ``min(n, teto)``, ou ``sleep_time`` se maior.
+# Não depende de ``sleep_time``, que pode ser zero: 20 pedidos seguidos gastariam a cota de um backend que
+# bloqueia o IP por horas. Só com o 400 passageiro, uma página espera no pior caso 1 + 2 + 3 + 4 + 5 * 15 = 85 s
+# antes de levantar; cada pedido ainda passa pelo perfil ``listagem``, que repete à parte o 5xx e o 429 curto.
+_ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA = 5
 
 _PESQUISA = PaginaEsperada(
     "Falcao",
@@ -334,7 +348,14 @@ class FalcaoScraper(HTTPScraper):
                 na primeira janela da divisão, antes de qualquer outra
                 baixada: levanta sem o ``ColetaParcialError``.
             requests.HTTPError: Quando o backend bloqueia o IP por excesso
-                de requisições (429 com espera de horas).
+                de requisições (429 com espera de horas) ou recusa a busca
+                com HTTP 400 (a mensagem traz as do backend). O 400
+                passageiro ``Request execution cancelled``, que o backend
+                devolve ao acaso a qualquer busca, é repetido até 20 vezes
+                por página, com espera crescente de 1 a 5 s (ou
+                ``sleep_time``, se maior) entre os pedidos; persistindo,
+                levanta ``FalhaPassageiraDoBackendError``, subclasse de
+                ``requests.HTTPError``.
             BaseException: Falhas de coleta, parsing ou interrupção manual
                 são propagadas com nota sobre as páginas preservadas, se houver.
 
@@ -742,13 +763,43 @@ class FalcaoScraper(HTTPScraper):
         return build_pesquisa_params(inp, session_id=self.session_id, pagina=pagina)
 
     def _buscar_pagina(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:
-        with self._intervalo.pedido(self.sleep_time):
-            resp = self._request_with_retry(
-                "GET", SEARCH_URL, params=self._params(inp, pagina), perfil="listagem", on_response=verificar_resposta,
-            )
+        resp = self._pedir_repetindo_a_falha_passageira(self._params(inp, pagina), pagina)
         # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
         # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
         return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
+
+    def _pedir_repetindo_a_falha_passageira(self, params: dict, pagina: int) -> requests.Response:
+        """O pedido da página, repetido enquanto o backend responde o 400 passageiro.
+
+        Todo pedido da busca passa por aqui (página única, coleta integral,
+        divisão por data, retomada e download). O primeiro espera ``sleep_time``,
+        como qualquer pedido; a repetição ``n`` espera
+        ``min(n, _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA)`` segundos, ou ``sleep_time``
+        se maior. As demais falhas seguem o perfil ``listagem``.
+        Persistindo em :data:`_TENTATIVAS_NA_FALHA_PASSAGEIRA` pedidos, levanta
+        :class:`FalhaPassageiraDoBackendError`.
+        """
+        intervalo, resposta = self.sleep_time, None
+        for tentativa in range(1, _TENTATIVAS_NA_FALHA_PASSAGEIRA + 1):
+            try:
+                with self._intervalo.pedido(intervalo):
+                    return self._request_with_retry(
+                        "GET", SEARCH_URL, params=params, perfil="listagem", on_response=verificar_resposta,
+                    )
+            except FalhaPassageiraDoBackendError as erro:
+                resposta = erro.response
+                # INFO, e não WARNING: em 05/12/2026 quase metade dos pedidos passava por aqui.
+                logger.info(
+                    "Falcao: HTTP 400 %r na página %d (pedido %d/%d).",
+                    FALHA_PASSAGEIRA, pagina, tentativa, _TENTATIVAS_NA_FALHA_PASSAGEIRA,
+                )
+                intervalo = max(self.sleep_time, min(tentativa, _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA))
+        raise FalhaPassageiraDoBackendError(
+            f"O backend do Falcao respondeu HTTP 400 {FALHA_PASSAGEIRA!r} em {_TENTATIVAS_NA_FALHA_PASSAGEIRA} "
+            f"pedidos seguidos da página {pagina}. A falha é do backend, não dos filtros: repita a chamada "
+            "mais tarde (com retomada=, só as páginas que faltam são pedidas).",
+            response=resposta,
+        )
 
     @staticmethod
     def _validar_input(

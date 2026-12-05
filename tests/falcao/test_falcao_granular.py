@@ -7,6 +7,7 @@ import requests
 
 from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import (
+    FalhaPassageiraDoBackendError,
     build_pesquisa_params,
     gerar_session_id,
     identidade_da_busca,
@@ -297,10 +298,35 @@ def test_verificar_resposta_429_longo_vira_httperror():
     assert erro.value.response is resp
 
 
+def test_verificar_resposta_400_passageiro_vira_falha_passageira():
+    """O corpo real do 400 que o backend devolve ao acaso (captura de 05/12/2026)."""
+    corpo = load_sample("falcao", "pesquisa/erro_400_passageiro.json").encode()
+    resp = _resposta(400, corpo, **{"Content-Type": "application/json"})
+    with pytest.raises(FalhaPassageiraDoBackendError, match="Request execution cancelled") as erro:
+        verificar_resposta(resp)
+    assert isinstance(erro.value, requests.HTTPError)
+    assert erro.value.response is resp
+
+
+def test_verificar_resposta_outro_400_json_vira_httperror_com_a_mensagem():
+    resp = _resposta(400, b'{"userMessage":"Erro","developerMessage":"For input string: \\"\\""}',
+                     **{"Content-Type": "application/json"})
+    with pytest.raises(requests.HTTPError, match=r"recusou a busca \(HTTP 400\): Erro Em ") as erro:
+        verificar_resposta(resp)
+    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
+    assert "For input string" not in str(erro.value)
+    assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
+    assert erro.value.response is resp
+
+
 @pytest.mark.parametrize(
     "status,headers,corpo",
     [
         (200, {}, b""),
+        # 400 sem JSON, ou JSON sem as mensagens do backend: segue para o ``raise_for_status``.
+        (400, {"Content-Type": "text/html"}, b"<html>Bad Request</html>"),
+        (400, {"Content-Type": "application/json"}, b'{"erro": 1}'),
+        (400, {"Content-Type": "application/json"}, b'{"developerMessage": "outro"}'),
         (429, {"x-rate-limit-retry-after-seconds": "30"}, b""),
         (429, {}, b""),
         (403, {"Server": "Apache", "Content-Type": "text/html"}, b'["lista"]'),

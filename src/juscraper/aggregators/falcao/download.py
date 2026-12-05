@@ -18,6 +18,9 @@ Guardas do backend descobertas por engenharia reversa (ver ``schemas.py``):
   ``x-rate-limit-retry-after-seconds`` na casa das horas (observado: 20880 s,
   cerca de 5h48). Retentar com backoff de segundos nao adianta; ver
   :func:`verificar_resposta`.
+- HTTP 400 passageiro: o backend responde ao acaso 400 com
+  ``developerMessage`` :data:`FALHA_PASSAGEIRA`, a qualquer busca, e o mesmo
+  pedido repetido passa. Ver :class:`FalhaPassageiraDoBackendError`.
 """
 from __future__ import annotations
 
@@ -56,6 +59,13 @@ DEFAULT_HEADERS: dict[str, str] = {
     ),
 }
 
+# ``developerMessage`` do 400 que o backend devolve ao acaso, em menos de 0,1 s, a qualquer busca.
+# Medido em 05/12/2026: 15 de 32 pedidos, com e sem ``ordenacao``, data e filtro, nas cinco
+# coleções; o mesmo pedido repetido 1 s depois passou, depois de no máximo 3 falhas seguidas.
+# Os pedidos caem em nós diferentes do backend (cada um com seu ``JSESSIONID`` e sua cota), e é
+# a mensagem do cliente Elasticsearch de um nó que cancelou a consulta.
+FALHA_PASSAGEIRA = "Request execution cancelled"
+
 # Espera acima da qual um 429 deixa de ser retentado: o retry do
 # ``HTTPScraper`` espera segundos, e o bloqueio do Falcao dura horas.
 _ESPERA_MAXIMA_RETRY = 60
@@ -83,6 +93,16 @@ _FILTROS_CSV: dict[str, str] = {
 }
 
 
+class FalhaPassageiraDoBackendError(requests.HTTPError):
+    """HTTP 400 com ``developerMessage`` :data:`FALHA_PASSAGEIRA`: falha do backend, não da busca.
+
+    ``FalcaoScraper._pedir_repetindo_a_falha_passageira`` (``client.py``)
+    repete o pedido; esta exceção só chega a quem chama quando a falha persiste em todas as
+    tentativas. É ``requests.HTTPError``, o erro que o 400 levantava antes, com a resposta em
+    ``.response``.
+    """
+
+
 def gerar_session_id() -> str:
     """Gera um ``sessionId`` no formato que o frontend usa (``_`` + 7 base36).
 
@@ -99,7 +119,8 @@ def verificar_resposta(resp: requests.Response) -> None:
 
     ``HTTPScraper._request_with_retry`` repete 403 e 429 porque, em outros
     backends, sao transitorios. No Falcao ha tres respostas que repetir nao
-    muda, e cada uma vira um erro que diz o que fazer:
+    muda, e cada uma vira um erro que diz o que fazer, e um 400 que repetir
+    resolve:
 
     - 403 HTML servido pelo CloudFront (UA fora do padrao, IP bloqueado):
       :class:`BotChallengeBlockedError`, que o marker ``anti_bot`` dos testes
@@ -109,15 +130,21 @@ def verificar_resposta(resp: requests.Response) -> None:
     - 429 com ``x-rate-limit-retry-after-seconds`` acima de
       :data:`_ESPERA_MAXIMA_RETRY`: ``requests.HTTPError`` dizendo quanto
       tempo falta para o IP ser liberado.
+    - 400 JSON com ``developerMessage`` :data:`FALHA_PASSAGEIRA`:
+      :class:`FalhaPassageiraDoBackendError`, que o client repete.
+      Os demais 400 JSON com ``userMessage`` (``dataFim`` sozinho dava
+      ``For input string: ""``) viram ``requests.HTTPError`` com ela na
+      mensagem, sem retry, como o 400 já era; o ``developerMessage`` fica em
+      ``.response``.
 
     Nas esperas curtas, adapta o cabeçalho próprio para ``Retry-After``,
     consumido pelo retry do core, se o backend não enviou o cabeçalho padrão.
     """
+    _verificar_400(resp)
     if resp.status_code == 403:
         content_type = resp.headers.get("Content-Type", "")
         if "json" in content_type:
-            corpo = corpo_json(resp)
-            mensagem = corpo.get("userMessage") if isinstance(corpo, dict) else None
+            mensagem = _do_envelope(resp, "userMessage")
             if mensagem:
                 raise ValueError(f"O backend do Falcao recusou a busca: {mensagem}")
             return
@@ -139,6 +166,32 @@ def verificar_resposta(resp: requests.Response) -> None:
                 response=resp,
             )
         resp.headers.setdefault("Retry-After", str(max(0, espera)))
+
+
+def _do_envelope(resp: requests.Response, chave: str) -> object:
+    """O campo ``chave`` do envelope de erro do backend (``userMessage``, ``developerMessage``), ou ``None``."""
+    corpo = corpo_json(resp)
+    return corpo.get(chave) if isinstance(corpo, dict) else None
+
+
+def _verificar_400(resp: requests.Response) -> None:
+    """Levanta o 400 JSON do backend com as mensagens dele; o 400 sem JSON segue para ``raise_for_status``."""
+    if resp.status_code != 400:
+        return
+    if _do_envelope(resp, "developerMessage") == FALHA_PASSAGEIRA:
+        raise FalhaPassageiraDoBackendError(
+            f"O backend do Falcao falhou ao executar a busca (HTTP 400, {FALHA_PASSAGEIRA!r}) em {resp.url}. "
+            "A falha é do backend, não dos filtros, e some ao repetir o pedido.",
+            response=resp,
+        )
+    # Como no 403, só a ``userMessage`` vai à mensagem; o texto interno (``developerMessage``) fica em ``.response``.
+    mensagem = _do_envelope(resp, "userMessage")
+    if mensagem:
+        raise requests.HTTPError(
+            f"O backend do Falcao recusou a busca (HTTP 400): {mensagem} Em {resp.url}. O detalhe técnico do "
+            "backend, se houver, está em erro.response.json()['developerMessage'].",
+            response=resp,
+        )
 
 
 def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
