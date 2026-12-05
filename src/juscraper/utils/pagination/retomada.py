@@ -3,9 +3,10 @@
 A pasta de ``retomada=`` guarda:
 
 - ``manifest.json``: o formato, a identidade da busca (tribunal, método e os
-  parâmetros validados, com o hash), a versão do juscraper que a criou, os
-  totais lidos na última sessão, a ordem das páginas pedidas e, na busca
-  dividida por data, o fim fixado das janelas;
+  parâmetros validados), os ``*_fim`` que o pipeline preencheu com hoje na
+  primeira sessão, a versão do juscraper que a criou, os totais lidos na
+  última sessão, a ordem das páginas pedidas e, na busca dividida por data, o
+  fim fixado das janelas;
 - ``indice.jsonl``: uma linha por página concluída (com quantos itens e as
   chaves dela, para a conferência de repetição) e, na busca dividida, uma por
   janela visitada (com o total dela). O arquivo só recebe linhas no fim;
@@ -23,7 +24,6 @@ do raspador, que devolve então a pasta; o ``*_parse`` a lê por
 """
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import os
@@ -43,6 +43,7 @@ from .selecao import identificar_selecao
 
 if TYPE_CHECKING:
     import pandas as pd
+    import pyarrow as pa
     from pydantic import BaseModel
 
     from .conferencia import ItensDaPagina
@@ -66,6 +67,23 @@ def identidade_da_busca(inp: BaseModel, *, tribunal: str, metodo: str) -> dict[s
     busca = inp.model_dump(mode="json", exclude={"retomada", "paginas"})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
     return {"tribunal": tribunal, "metodo": metodo, "busca": busca}
+
+
+def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
+    """Os ``*_fim`` que a primeira sessão da pasta preencheu com hoje; vazio sem pasta ou manifesto.
+
+    O pipeline de parâmetros os põe no lugar de hoje, para a retomada em
+    outro dia repetir a mesma busca. O manifesto ilegível dá vazio aqui e
+    levanta ao abrir a pasta (:class:`Retomada`).
+    """
+    if pasta is None:
+        return {}
+    try:
+        manifesto = json.loads((Path(pasta) / MANIFESTO).read_text(encoding="utf-8"))
+        fins = manifesto.get("fins_abertos") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {str(chave): str(valor) for chave, valor in fins.items()} if isinstance(fins, dict) else {}
 
 
 def chave_canonica(chave: Hashable) -> Hashable:
@@ -93,11 +111,6 @@ def _versao() -> str:
         return metadata.version("juscraper")
     except metadata.PackageNotFoundError:  # pragma: no cover - instalação sem metadados
         return "desconhecida"
-
-
-def _hash(identidade: dict) -> str:
-    texto = json.dumps(identidade, ensure_ascii=False, sort_keys=True)
-    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
 
 def exigir_pyarrow() -> None:
@@ -147,14 +160,25 @@ class _Indice:
         arquivo = pasta / INDICE
         if not arquivo.exists():
             return
-        for linha in arquivo.read_text(encoding="utf-8").splitlines():
+        texto = arquivo.read_text(encoding="utf-8")
+        if texto and not texto.endswith("\n"):
+            # A linha cortada por uma queda fica sozinha: a próxima gravação não cola nela.
+            with arquivo.open("a", encoding="utf-8") as indice:
+                indice.write("\n")
+        # Uma listagem só, e não um ``exists()`` por linha: em pasta sincronizada, cada consulta custa caro.
+        gravados = {
+            arquivo.relative_to(pasta).as_posix()
+            for sub in ("paginas", "janelas")
+            for arquivo in (pasta / sub).rglob("*.parquet")
+        }
+        for linha in texto.splitlines():
             try:
                 registro = json.loads(linha)
             except ValueError:
                 continue  # a linha cortada por uma queda no meio da gravação: a página é pedida de novo
             if "total" in registro:
                 self.janelas.setdefault(registro["janela"], registro["total"])
-            elif (pasta / registro["arquivo"]).exists():
+            elif registro["arquivo"] in gravados:
                 gravada = PaginaGravada(registro["itens"], tuple(registro["chaves"]), registro["arquivo"])
                 self.paginas[(registro["janela"], registro["pagina"])] = gravada
 
@@ -189,15 +213,23 @@ class Retomada:
             uma retomada, o manifesto está corrompido ou outra execução a usa.
     """
 
-    def __init__(self, pasta: Path, identidade: dict[str, Any]) -> None:
+    def __init__(self, pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str, str] | None = None) -> None:
         """Abre a pasta, trava-a e confere o manifesto, antes de qualquer requisição."""
         exigir_pyarrow()
         self.pasta = pasta
         self.identidade = identidade
+        self.fins_abertos = dict(fins_abertos or {})
         self.tribunal: str = identidade["tribunal"]
         self._trava: TextIO | None = None
         if pasta.exists() and not pasta.is_dir():
             raise ValueError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
+        if pasta.is_dir() and not (pasta / MANIFESTO).exists():
+            ocupada = sorted(p.name for p in pasta.iterdir() if p.name != TRAVA)
+            if ocupada:
+                raise ValueError(
+                    f"A pasta {pasta} tem arquivos ({', '.join(ocupada[:3])}) e não é de uma retomada: "
+                    "use uma pasta vazia ou nova."
+                )
         pasta.mkdir(parents=True, exist_ok=True)
         self._trava = (pasta / TRAVA).open("a", encoding="utf-8")
         try:
@@ -205,12 +237,12 @@ class Retomada:
         except OSError as exc:
             self.fechar()
             raise ValueError(f"A pasta de retomada {pasta} já está em uso por outra execução.") from exc
+        self._indice = _Indice(pasta)
         try:
             self.manifesto = self._abrir_manifesto()
         except BaseException:
             self.fechar()
             raise
-        self._indice = _Indice(pasta)
         anterior = self.manifesto.get("juscraper")
         if self._indice.paginas and anterior != _versao():
             avisar(
@@ -236,37 +268,35 @@ class Retomada:
     def _abrir_manifesto(self) -> dict[str, Any]:
         arquivo = self.pasta / MANIFESTO
         if not arquivo.exists():
-            ocupada = sorted(p.name for p in self.pasta.iterdir() if p.name != TRAVA)
-            if ocupada:
-                raise ValueError(
-                    f"A pasta {self.pasta} tem arquivos ({', '.join(ocupada[:3])}) e não é de uma retomada: "
-                    "use uma pasta vazia ou nova."
-                )
-            manifesto: dict[str, Any] = {
-                "formato": FORMATO,
-                "identidade": self.identidade,
-                "hash": _hash(self.identidade),
-                "juscraper": _versao(),
-                "totais": None,
-                "ordem": None,
-                "divisao": None,
-            }
-            self.manifesto = manifesto
-            self._gravar_manifesto()
-            return manifesto
+            return self._novo_manifesto()
         try:
-            manifesto = json.loads(arquivo.read_text(encoding="utf-8"))
+            manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
             formato, anterior = manifesto["formato"], manifesto["identidade"]
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise ValueError(f"Manifesto de retomada corrompido em {arquivo}: {exc!r}") from exc
         if formato != FORMATO:
             raise ValueError(f"A pasta {self.pasta} é de outro formato de retomada ({formato}); use outra pasta.")
-        if anterior != self.identidade:
-            raise ValueError(
-                f"A pasta de retomada {self.pasta} guarda outra busca ({_diferencas(anterior, self.identidade)}). "
-                "Repita os mesmos parâmetros, inclusive paginas, ou use outra pasta."
-            )
-        return manifesto
+        if anterior == self.identidade:
+            return manifesto
+        if not self._indice.paginas and not self._indice.janelas:
+            return self._novo_manifesto()  # nada baixado: a chamada anterior parou antes, e esta recomeça
+        raise ValueError(
+            f"A pasta de retomada {self.pasta} guarda outra busca ({_diferencas(anterior, self.identidade)}). "
+            "Repita os mesmos parâmetros, inclusive paginas, ou use outra pasta."
+        )
+
+    def _novo_manifesto(self) -> dict[str, Any]:
+        self.manifesto = {
+            "formato": FORMATO,
+            "identidade": self.identidade,
+            "fins_abertos": self.fins_abertos,
+            "juscraper": _versao(),
+            "totais": None,
+            "ordem": None,
+            "divisao": None,
+        }
+        self._gravar_manifesto()
+        return self.manifesto
 
     def _gravar_manifesto(self) -> None:
         conteudo = json.dumps(self.manifesto, ensure_ascii=False, indent=2).encode("utf-8")
@@ -297,12 +327,11 @@ class Retomada:
         else:
             arquivo = f"janelas/{janela}/{pagina:05d}.parquet"
         gravar_arquivo(_em_parquet(tabela), self.pasta / arquivo)
-        n_itens, chaves = (None, []) if lidos is None else lidos
-        canonicas = [chave_canonica(chave) for chave in chaves]
+        n_itens, chaves = (None, []) if lidos is None else lidos  # chaves já canônicas (chaves_canonicas)
         self._acrescentar(
-            {"pagina": pagina, "janela": janela, "itens": n_itens, "chaves": canonicas, "arquivo": arquivo}
+            {"pagina": pagina, "janela": janela, "itens": n_itens, "chaves": list(chaves), "arquivo": arquivo}
         )
-        self._indice.paginas[(janela, pagina)] = PaginaGravada(n_itens, tuple(canonicas), arquivo)
+        self._indice.paginas[(janela, pagina)] = PaginaGravada(n_itens, tuple(chaves), arquivo)
 
     def total_da_janela(self, janela: str) -> int | None:
         """O total que a janela informou na sessão que a visitou; ``None`` se ela ainda não foi visitada."""
@@ -380,7 +409,15 @@ class Retomada:
         )
         if mensagem:
             texto = f"{texto} {mensagem}"
-        return ColetaParcialError(texto, resultado=self.tabela(vazia), falhas=[(None, None, exc)])
+        try:
+            resultado = self.tabela(vazia)
+        except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha da leitura; quem chamou relança a da página
+            exc.add_note(
+                f"As páginas gravadas em {self.pasta} não puderam ser lidas ({erro_de_leitura!r}); repita a mesma "
+                "chamada, com a mesma retomada=, para baixar só as que faltam."
+            )
+            return None
+        return ColetaParcialError(texto, resultado=resultado, falhas=[(None, None, exc)])
 
 
 def _diferencas(anterior: dict[str, Any], atual: dict[str, Any]) -> str:
@@ -398,19 +435,23 @@ def _em_parquet(tabela: pd.DataFrame) -> bytes:
     """A tabela em Parquet; a coluna que o Arrow recusa vai como JSON, valor a valor.
 
     O Arrow exige um tipo por coluna, e o portal às vezes mistura (o TJDFT
-    devolve ``codigoClasseCnj`` ora número, ora texto). Essa coluna vai
-    como texto JSON, com o nome em :data:`COLUNAS_JSON` nos metadados, e
-    :func:`_ler_tabela` devolve cada valor com o tipo original.
+    devolve ``codigoClasseCnj`` ora número, ora texto); a coluna de listas
+    ou dicionários (``destinatarios`` do ComunicaCNJ) voltaria do Arrow como
+    ``ndarray`` e com as chaves de toda a coluna em cada dicionário. Essas
+    colunas vão como texto JSON, com o nome em :data:`COLUNAS_JSON` nos
+    metadados, e :func:`_para_pandas` devolve cada valor como era.
     """
     import pyarrow as pa  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
     import pyarrow.parquet as pq  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
 
-    em_json = []
-    for coluna in [nome for nome, tipo in tabela.dtypes.items() if tipo.kind == "O"]:
-        try:
-            pa.array(tabela[coluna], from_pandas=True)
-        except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError):
-            em_json.append(coluna)
+    recusas = (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError)
+    try:  # o caso comum: o Arrow aceita a tabela, e só as colunas aninhadas vão em JSON
+        arrow = pa.Table.from_pandas(tabela, preserve_index=False)
+        em_json = [campo.name for campo in arrow.schema if pa.types.is_nested(campo.type)]
+    except recusas:  # alguma coluna de tipos misturados: confere uma a uma
+        em_json = [
+            coluna for coluna, tipo in tabela.dtypes.items() if tipo.kind == "O" and _recusada(tabela[coluna], recusas)
+        ]
     if em_json:
         tabela = tabela.assign(**{
             str(coluna): tabela[coluna].map(
@@ -418,15 +459,24 @@ def _em_parquet(tabela: pd.DataFrame) -> bytes:
             )
             for coluna in em_json
         })
-    arrow = pa.Table.from_pandas(tabela, preserve_index=False)
-    if em_json:
+        arrow = pa.Table.from_pandas(tabela, preserve_index=False)
         arrow = arrow.replace_schema_metadata({**(arrow.schema.metadata or {}), COLUNAS_JSON: json.dumps(em_json)})
     dados = io.BytesIO()
     pq.write_table(arrow, dados)
     return dados.getvalue()
 
 
-def _ler_tabela(arquivo: Path) -> pd.DataFrame:
+def _recusada(coluna: pd.Series, recusas: tuple[type[Exception], ...]) -> bool:
+    """Se a coluna vai em JSON: o Arrow a recusa (tipos misturados) ou a leria aninhada."""
+    import pyarrow as pa  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
+
+    try:
+        return bool(pa.types.is_nested(pa.array(coluna, from_pandas=True).type))
+    except recusas:
+        return True
+
+
+def _para_pandas(lida: pa.Table) -> pd.DataFrame:
     """A tabela gravada, como o parse a entrega.
 
     O Parquet guarda a coluna de ``date`` como ``date32``, e a leitura
@@ -435,9 +485,7 @@ def _ler_tabela(arquivo: Path) -> pd.DataFrame:
     """
     import pandas as pd  # noqa: PLC0415 - o pacote de paginação não carrega o pandas no import
     import pyarrow as pa  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
-    import pyarrow.parquet as pq  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
 
-    lida = pq.read_table(arquivo)
     tabela: pd.DataFrame = lida.to_pandas()
     for coluna in json.loads((lida.schema.metadata or {}).get(COLUNAS_JSON, b"[]")):
         tabela[coluna] = tabela[coluna].map(lambda valor: None if valor is None else json.loads(valor))
@@ -448,13 +496,28 @@ def _ler_tabela(arquivo: Path) -> pd.DataFrame:
 
 
 def _juntar(arquivos: Iterable[Path], vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação não carrega o pandas no import
+    """As tabelas dos ``arquivos``, juntas na ordem; ``vazia()`` sem arquivo.
 
-    tabelas = [_ler_tabela(arquivo) for arquivo in arquivos]
-    if not tabelas:
+    As páginas seguidas de schema igual (o caso comum) se juntam em Arrow e
+    passam ao pandas de uma vez: numa pasta de centenas de milhares de
+    páginas, converter página a página custava o dobro do tempo.
+    """
+    import pyarrow as pa  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
+    import pyarrow.parquet as pq  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
+
+    from ...core.parse_utils import juntar_tabelas  # noqa: PLC0415 - carrega o pandas, que o pacote adia
+
+    grupos: list[list[pa.Table]] = []
+    for arquivo in arquivos:
+        lida = pq.read_table(arquivo)
+        if grupos and grupos[-1][-1].schema.equals(lida.schema, check_metadata=True):
+            grupos[-1].append(lida)
+        else:
+            grupos.append([lida])
+    if not grupos:
         return vazia()
-    com_linhas = [tabela for tabela in tabelas if len(tabela)] or tabelas[:1]
-    return pd.concat(com_linhas, ignore_index=True)
+    tabelas = [_para_pandas(pa.concat_tables(grupo)) for grupo in grupos]
+    return juntar_tabelas(tabelas, tabelas[0])
 
 
 @contextmanager
@@ -470,7 +533,9 @@ def abrir_retomada(inp: BaseModel, *, tribunal: str, metodo: str) -> Iterator[Re
     if pasta is None:
         yield None
         return
-    retomada = Retomada(Path(pasta), identidade_da_busca(inp, tribunal=tribunal, metodo=metodo))
+    retomada = Retomada(
+        Path(pasta), identidade_da_busca(inp, tribunal=tribunal, metodo=metodo), getattr(inp, "fins_abertos", None)
+    )
     try:
         yield retomada
     except BaseException as erro:

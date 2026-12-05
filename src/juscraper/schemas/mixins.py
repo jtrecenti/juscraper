@@ -27,7 +27,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, field_validator
 
 from ..utils.pagination import selecao_de_paginas
 from .types import InteiroSemBool, PaginasNormalizadas
@@ -179,6 +179,21 @@ class RetomadaMixin(BaseModel):
     """
 
     retomada: str | Path | None = None
+    _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    @property
+    def fins_abertos(self) -> dict[str, str]:
+        """Os ``*_fim`` que o pipeline preencheu (a busca só com início), com o valor posto.
+
+        A primeira sessão os grava no manifesto, e o pipeline das sessões
+        seguintes os repõe no lugar de hoje: a retomada em outro dia repete
+        a mesma busca.
+        """
+        return self._fins_abertos
+
+    def registrar_fins_abertos(self, fins: dict[str, str]) -> None:
+        """Chamado pelo pipeline de parâmetros com os ``*_fim`` que ele preencheu."""
+        self._fins_abertos = dict(fins)
 
 
 class CountOnlyMixin(BaseModel):

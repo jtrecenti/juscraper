@@ -724,18 +724,26 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   uninterrupted one. With `retomada`, `cjsg_download` (and `cjpg_download`)
   returns the folder, and `cjsg_parse` reads it, so the return annotation of
   these `*_download` methods is `list | str`.
-- The resumed session requests the first missing page and reads the total in
-  it. If the total changed since the stored pages were read, a `UserWarning`
-  says so: the portal keeps indexing, and the pages may repeat or skip items
-  across the sessions. Use a new folder for a fresh snapshot.
+- The resumed session requests the first requested page again, only to read
+  the current total (one extra request per session, so a total that shrank
+  never leaves the resume asking for a page past the end). If the total
+  changed since the stored pages were read, a `UserWarning` says so: the
+  portal keeps indexing, and the pages may repeat or skip items across the
+  sessions. Use a new folder for a fresh snapshot.
+- A search with only `data_*_inicio` gets `data_*_fim` = today. The folder
+  stores that end, and a resume on another day uses it instead of the new
+  today, so it repeats the same search.
+- A folder whose earlier call stopped before storing anything (a refused
+  argument, a failed first request) takes a new search.
 - When a request fails after some page is stored, `ColetaParcialError.resultado`
   holds every table in the folder, from this session and earlier ones, and the
   message says to repeat the same call. Interrupting with Ctrl-C also keeps
   what was stored.
-- With the split by date (`auto_chunk`), the first session fixes the end of a
-  search without `data_*_fim` (today) in the folder, so a resume on another
-  day rebuilds the same windows; what the portal adds after that end is left
-  out. The count of each visited window is stored, and a resume does not
+- With the split by date (`auto_chunk`), the search goes to the portal as
+  asked, also without an end date, but the first session fixes in the folder
+  the end (today) that closes the windows it splits into, so a resume on
+  another day rebuilds the same windows; what the portal adds after that end
+  is left out. The count of each visited window is stored, and a resume does not
   request it again.
 - Two runs cannot share a folder at the same time: the second raises
   `ValueError`.

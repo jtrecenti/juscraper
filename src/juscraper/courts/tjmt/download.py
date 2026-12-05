@@ -386,7 +386,7 @@ def montar_busca(
     api_config_provider: Callable[..., dict[str, str]] | None = None,
     sleep_time: float = 1.0,
 ) -> BuscaComTeto[dict]:
-    """A busca de ``inp`` na API de jurisprudência do TJMT, pronta para :func:`cjsg_download`.
+    """A busca de ``inp`` na API de jurisprudência do TJMT, pronta para :func:`baixar_cjsg`.
 
     Recusa antes de qualquer requisição a página pedida além do teto, lê a
     configuração da API e a aplica à sessão.
@@ -458,7 +458,7 @@ def montar_busca(
     )
 
 
-def cjsg_download(inp: InputCJSGTJMT, busca: BuscaComTeto[dict], *, retomada: Retomada | None = None) -> list:
+def baixar_cjsg(inp: InputCJSGTJMT, busca: BuscaComTeto[dict], *, retomada: Retomada | None = None) -> list:
     """Baixa resultados JSON brutos da API de jurisprudência do TJMT.
 
     Args:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Generic, TypeVar
 
@@ -19,7 +19,7 @@ from .teto import limitar_ao_teto, recusar_alem_do_teto
 if TYPE_CHECKING:
     import pandas as pd
 
-    from .retomada import Retomada
+    from .retomada import PaginaGravada, Retomada
 
 _Pagina = TypeVar("_Pagina")
 
@@ -49,6 +49,17 @@ def _conferidor(
         conferencia.conferir_itens(pagina, itens_da_pagina(conteudo))
 
     return conferir
+
+
+def _nova_conferencia(tribunal: str, lida: Contagem, n_pags: int, itens: str) -> ConferenciaDePaginas:
+    """A conferência das páginas da sessão, pelo total lido (com e sem retomada)."""
+    return ConferenciaDePaginas(
+        tribunal,
+        n_pags=n_pags,
+        n_resultados=lida.n_resultados,
+        itens=itens,
+        resultados_por_pagina=lida.resultados_por_pagina,
+    )
 
 
 def _conferir_primeira(
@@ -176,13 +187,7 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum; ganchos de página f
     if teto is not None:
         n_pags = limitar_ao_teto(paginas, n_pags, teto, tribunal=tribunal)
     validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
-    conferencia = ConferenciaDePaginas(
-        tribunal,
-        n_pags=n_pags,
-        n_resultados=lida.n_resultados,
-        itens=itens,
-        resultados_por_pagina=lida.resultados_por_pagina,
-    )
+    conferencia = _nova_conferencia(tribunal, lida, n_pags, itens)
     conferir = _conferidor(conferencia, itens_da_pagina)
     _conferir_primeira(conferir, inicial, first, validas, fixa=pagina_1 is not None)
     parcial = _Parcial(mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal), ler_parcial, inicial, first)
@@ -251,34 +256,24 @@ class _Parcial(Generic[_Pagina]):
         raise ColetaParcialError(mensagem, resultado=resultado, falhas=[(None, None, exc)]) from exc
 
 
+@dataclass
 class _ColetaRetomavel(Generic[_Pagina]):
     """:func:`baixar_paginas_pedidas` com ``retomada``: grava cada página e pula as gravadas."""
 
-    def __init__(  # noqa: PLR0913 - os argumentos de baixar_paginas_pedidas
-        self,
-        retomada: Retomada,
-        paginas: Paginas | None,
-        buscar: Callable[[int], _Pagina],
-        contagem: Contagem | Callable[[_Pagina], Contagem],
-        *,
-        tribunal: str,
-        ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-        sleep_time: float,
-        teto: int | None,
-        itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None,
-        itens: str,
-    ) -> None:
-        self.retomada = retomada
-        self.paginas = paginas
-        self.buscar = buscar
-        self.contagem = contagem
-        self.tribunal = tribunal
-        self.ler_parcial = ler_parcial
-        self.sleep_time = sleep_time
-        self.teto = teto
-        self.itens_da_pagina = itens_da_pagina
-        self.itens = itens
-        self.gravadas = retomada.gravadas()
+    retomada: Retomada
+    paginas: Paginas | None
+    buscar: Callable[[int], _Pagina]
+    contagem: Contagem | Callable[[_Pagina], Contagem]
+    tribunal: str
+    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame]
+    sleep_time: float
+    teto: int | None
+    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
+    itens: str
+    gravadas: dict[int, PaginaGravada] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.gravadas = self.retomada.gravadas()
 
     def _validas(self, n_pags: int) -> list[int]:
         return paginas_no_intervalo(self.paginas, n_pags, tribunal=self.tribunal)
@@ -306,29 +301,36 @@ class _ColetaRetomavel(Generic[_Pagina]):
             n_pags = limitar_ao_teto(self.paginas, n_pags, self.teto, tribunal=self.tribunal)
         validas = previstas[1] if previstas is not None and previstas[0] == n_pags else self._validas(n_pags)
         self.retomada.ordenar(validas)
-        conferencia = ConferenciaDePaginas(
-            self.tribunal,
-            n_pags=n_pags,
-            n_resultados=lida.n_resultados,
-            itens=self.itens,
-            resultados_por_pagina=lida.resultados_por_pagina,
-        )
-        for pagina in validas:
-            if pagina in self.gravadas:
-                conferencia.registrar(pagina, self.gravadas[pagina].chaves)
+        conferencia = self._conferencia(lida, n_pags, validas, pagina_1)
         faltam = [pagina for pagina in validas if pagina not in self.gravadas]
         for pagina in tqdm(faltam, desc=f"Baixando páginas {self.tribunal}", disable=len(faltam) <= 1):
             self._gravar(pagina, first if pagina == inicial else self._pedir(pagina), conferencia)
 
-    def _abrir(self, previstas: tuple[int, list[int]] | None) -> tuple[int, _Pagina] | None:
-        """A primeira requisição: a primeira página que falta, ou a menor pedida na primeira sessão.
+    def _conferencia(
+        self, lida: Contagem, n_pags: int, validas: list[int], pagina_1: _Pagina | None
+    ) -> ConferenciaDePaginas:
+        """A conferência da sessão, já com as chaves das páginas gravadas e da ``pagina_1`` fora da seleção."""
+        conferencia = _nova_conferencia(self.tribunal, lida, n_pags, self.itens)
+        for pagina in validas:
+            if pagina in self.gravadas:
+                conferencia.registrar(pagina, self.gravadas[pagina].chaves)
+        if pagina_1 is not None and 1 not in validas and self.itens_da_pagina is not None:
+            # Como no laço sem retomada: a página 1 fixa pega a página pedida que a repete.
+            conferencia.conferir_itens(1, chaves_canonicas(self.itens_da_pagina(pagina_1)))
+        return conferencia
 
-        ``None`` quando os totais gravados dizem que não falta página.
+    def _abrir(self, previstas: tuple[int, list[int]] | None) -> tuple[int, _Pagina] | None:
+        """A primeira requisição, a da menor página pedida, que traz o total de agora.
+
+        Já gravada, ela só conta: não é gravada de novo. Pedir a primeira
+        página que falta seria uma requisição a menos, mas, se o total
+        encolheu, ela pode estar além do fim, e a coleta falharia em toda
+        retomada. ``None``, sem requisição, quando os totais gravados dizem
+        que não falta página.
         """
-        pendentes = None if previstas is None else [p for p in previstas[1] if p not in self.gravadas]
-        if pendentes == []:
+        if previstas is not None and all(pagina in self.gravadas for pagina in previstas[1]):
             return None
-        inicial = pendentes[0] if pendentes else menor_pagina(self.paginas)
+        inicial = menor_pagina(self.paginas)
         return inicial, self._pedir(inicial, primeira=True)
 
     def _gravar(self, pagina: int, conteudo: _Pagina, conferencia: ConferenciaDePaginas) -> None:

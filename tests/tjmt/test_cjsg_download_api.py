@@ -14,7 +14,7 @@ from juscraper.courts.tjmt.download import (
     PRODUCTION_API_URL,
     TJMTConfigError,
     TJMTResponseError,
-    cjsg_download,
+    baixar_cjsg,
     montar_busca,
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
@@ -26,7 +26,7 @@ TOKEN = "synthetic-token"
 
 
 def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
-    """A entrada de ``cjsg_download`` validada pelo schema, com as datas já em ISO.
+    """A entrada de ``baixar_cjsg`` validada pelo schema, com as datas já em ISO.
 
     O download confia na entrada validada; a recusa de entrada inválida se
     confere pelo método público, mais abaixo.
@@ -35,8 +35,8 @@ def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
 
 
 def _baixar(inp: InputCJSGTJMT, **acesso: Any) -> list:
-    """``cjsg_download`` da busca que ``montar_busca`` monta para ``inp`` com ``acesso``."""
-    return cjsg_download(inp, montar_busca(inp, **acesso))
+    """``baixar_cjsg`` da busca que ``montar_busca`` monta para ``inp`` com ``acesso``."""
+    return baixar_cjsg(inp, montar_busca(inp, **acesso))
 
 
 class _RequestRecorder:

@@ -12,7 +12,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download, montar_busca
+from .download import PRODUCTION_API_URL, _get_api_config, baixar_cjsg, montar_busca
 from .parse import cjsg_tabela
 from .schemas import InputCJSGTJMT, TipoConsulta
 
@@ -120,7 +120,7 @@ class TJMTScraper(HTTPScraper):
                 api_config_provider=self._get_cached_api_config,
                 sleep_time=self.sleep_time,
             )
-            brutos = cjsg_download(inp, busca, retomada=retomada)
+            brutos = baixar_cjsg(inp, busca, retomada=retomada)
         return brutos if retomada is None else retomada.caminho
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str = "Acordao") -> pd.DataFrame:

@@ -260,7 +260,7 @@ def cjsg_download_manager(
 
     Returns:
         O HTML de cada página, na ordem pedida; vazio com ``retomada``, cujas
-        tabelas ficam na pasta.
+            tabelas ficam na pasta.
     """
     def buscar(pagina: int) -> str:
         resp = request_fn(

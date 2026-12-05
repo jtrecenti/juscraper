@@ -662,7 +662,7 @@ def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
 
 def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     portal = _Portal(_um_por_dia(25), teto=6)
-    portal.falhar_em = (None, HOJE, 1)
+    portal.falhar_em = (None, None, 1)
     with pytest.raises(ConnectionError, match="portal caiu"):
         _baixar_na_pasta(portal, tmp_path)
 
@@ -670,6 +670,10 @@ def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     portal = _Portal(_um_por_dia(25), teto=6)
     _baixar_na_pasta(portal, tmp_path)
 
-    # O fim fixado na primeira sessão vale na retomada, e não o hoje dela.
-    assert portal.pedidos[0] == (None, HOJE, 1)
-    assert all(fim is not None and fim <= HOJE for _, fim, _ in portal.pedidos)
+    # A busca vai como pedida, sem data final; o fim fixado na primeira sessão, e não o hoje
+    # da retomada, fecha as janelas em que ela se parte.
+    assert portal.pedidos[0] == (None, None, 1)
+    filhas = portal.pedidos[1:]
+    assert filhas
+    assert max(fim for _, fim, _ in filhas if fim is not None) == HOJE
+    assert all(fim is not None for _, fim, _ in filhas)

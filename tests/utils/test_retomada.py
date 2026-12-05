@@ -7,7 +7,7 @@ parse vira cada item numa linha. Os contratos por tribunal ficam em
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pandas as pd
 import pytest
@@ -25,6 +25,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 from juscraper.utils.pagination.retomada import INDICE, MANIFESTO
+from juscraper.utils.params import apply_input_pipeline_search
 
 POR_PAGINA = 2
 
@@ -100,7 +101,7 @@ def test_interrupcao_e_retomada_sem_repetir_pagina(tmp_path):
     portal = _Portal()
     df = _baixar(tmp_path, portal)
 
-    assert portal.pedidas == [3]
+    assert portal.pedidas == [1, 3]  # a página 1 de novo, só para ler o total de agora
     pd.testing.assert_frame_equal(df, _parse([_pagina(n) for n in (1, 2, 3)]))
 
 
@@ -197,6 +198,7 @@ def test_pasta_com_outros_arquivos_levanta(tmp_path):
     (tmp_path / "outro.txt").write_text("x")
     with pytest.raises(ValueError, match="não é de uma retomada"):
         _baixar(tmp_path, _Portal())
+    assert [p.name for p in tmp_path.iterdir()] == ["outro.txt"]  # nem a trava fica
 
 
 def test_pasta_em_uso_levanta(tmp_path):
@@ -237,7 +239,7 @@ def test_pagina_1_aberta_antes_do_laco(tmp_path):
                 )
             except ColetaParcialError:
                 assert portal.pedidas == [2, 3]
-    assert portal.pedidas == [3]
+    assert portal.pedidas == [3]  # com pagina_1, o total já veio nela
     assert len(tabela_da_retomada(tmp_path, _parse)) == 5
 
 
@@ -285,3 +287,126 @@ def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
 
     pd.testing.assert_frame_equal(df, _parse_misto([_pagina(n) for n in (1, 2, 3)]))
     assert list(df["classe"]) == [198, "198", 198, "198", 198]
+
+
+class _EntradaComData(PaginasMixin, RetomadaMixin):
+    pesquisa: str = "dano"
+    data_julgamento_inicio: str | None = None
+    data_julgamento_fim: str | None = None
+
+
+def _entrada_no_dia(pasta, dia: date, mocker, **datas) -> _EntradaComData:
+    """A entrada como o pipeline de parâmetros a monta no ``dia``, com o ``*_fim`` aberto preenchido."""
+
+    class _Relogio(datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ARG003 - assinatura de datetime.now
+            return datetime(dia.year, dia.month, dia.day, 12, tzinfo=UTC)
+
+    mocker.patch("juscraper.utils.params.datetime", _Relogio)
+    with pytest.warns(UserWarning, match="não foi informada"):
+        return apply_input_pipeline_search(
+            _EntradaComData, "teste", pesquisa="dano", paginas=None, kwargs={"retomada": pasta}, **datas
+        )
+
+
+def test_fim_aberto_retoma_em_outro_dia_com_o_fim_da_primeira_sessao(tmp_path, mocker):
+    """A busca só com início ganha ``*_fim`` = hoje; no dia seguinte, a retomada repete o fim da primeira sessão."""
+    inp = _entrada_no_dia(tmp_path, date(2026, 12, 1), mocker, data_julgamento_inicio="01/01/2020")
+    assert inp.data_julgamento_fim == "01/12/2026"
+    with pytest.raises(ColetaParcialError), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        baixar_paginas_pedidas(None, _Portal(falhar=(3,)), _contagem, tribunal="TESTE", ler_parcial=_parse,
+                               sleep_time=0, itens_da_pagina=_itens, retomada=retomada)
+
+    inp = _entrada_no_dia(tmp_path, date(2026, 12, 2), mocker, data_julgamento_inicio="01/01/2020")
+    assert inp.data_julgamento_fim == "01/12/2026"
+    portal = _Portal()
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        baixar_paginas_pedidas(None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
+                               itens_da_pagina=_itens, retomada=retomada)
+    assert portal.pedidas == [1, 3]
+
+    # O fim informado e diferente é outra busca.
+    nova = _EntradaComData(retomada=tmp_path, data_julgamento_inicio="01/01/2020", data_julgamento_fim="02/12/2026")
+    with pytest.raises(ValueError, match="data_julgamento_fim"), abrir_retomada(nova, tribunal="TESTE", metodo="cjsg"):
+        pass
+
+
+def test_pasta_sem_pagina_aceita_outra_busca(tmp_path):
+    """A chamada que parou antes de baixar algo (argumento recusado, falha da 1ª página) não prende a pasta."""
+    with pytest.raises(ConnectionError):
+        _baixar(tmp_path, _Portal(falhar=(1,)), paginas=[1, 2])
+    portal = _Portal()
+
+    df = _baixar(tmp_path, portal, paginas=[1])
+
+    assert portal.pedidas == [1]
+    assert len(df) == 2
+
+
+def test_coluna_de_listas_e_dicionarios_volta_como_era(tmp_path):
+    def _parse_aninhado(paginas: list[dict]) -> pd.DataFrame:
+        linhas = [{"id": item, "destinatarios": [{"nome": item}] if item != "doc1" else [{"nome": "x", "polo": "A"}]}
+                  for p in paginas for item in p["itens"]]
+        return pd.DataFrame(linhas, columns=["id", "destinatarios"])
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        baixar_paginas_pedidas(None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_aninhado,
+                               sleep_time=0, itens_da_pagina=_itens, retomada=retomada)
+
+    df = tabela_da_retomada(tmp_path, _parse_aninhado)
+
+    pd.testing.assert_frame_equal(df, _parse_aninhado([_pagina(n) for n in (1, 2, 3)]))
+    assert df.loc[0, "destinatarios"] == [{"nome": "doc0"}]
+
+
+def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+    mocker.patch.object(Retomada, "tabela", side_effect=MemoryError("pasta grande"))
+
+    with pytest.raises(ConnectionError, match="página 3") as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+
+    assert any("não puderam ser lidas" in nota for nota in erro.value.__notes__)
+
+
+def test_total_que_encolheu_nao_prende_a_retomada(tmp_path):
+    """Com o total menor, a página que faltava pode estar além do fim: a retomada lê o total na menor pedida."""
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(total=7, falhar=(3,)))  # 4 páginas; gravadas 1 e 2
+
+    portal = _Portal(total=4, falhar=(3, 4))  # agora 2 páginas: a 3 e a 4 nem existem
+    with pytest.warns(UserWarning, match="mudou de 7 para 4"):
+        df = _baixar(tmp_path, portal)
+
+    assert portal.pedidas == [1]
+    assert len(df) == 4
+
+
+def test_pagina_1_fora_da_selecao_e_conferida(tmp_path):
+    """Como no laço sem retomada, a página pedida que repete a ``pagina_1`` levanta."""
+    class _Ignora(_Portal):
+        def __call__(self, pagina: int) -> dict:
+            return {**_pagina(1), "pagina": pagina}
+
+    inp = _Entrada(retomada=tmp_path, paginas=[2])
+    with pytest.raises(PaginaInesperadaError), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        baixar_paginas_pedidas(inp.paginas_normalizadas, _Ignora(), _contagem, tribunal="TESTE",
+                               ler_parcial=_parse, sleep_time=0, pagina_1=_pagina(1), itens_da_pagina=_itens,
+                               retomada=retomada)
+
+
+def test_linha_cortada_nao_engole_a_seguinte(tmp_path):
+    with pytest.raises(ColetaParcialError):
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+    indice = tmp_path / INDICE
+    texto = indice.read_text(encoding="utf-8")
+    indice.write_text(texto + texto.splitlines()[0][:10], encoding="utf-8")  # queda no meio de uma linha
+
+    _baixar(tmp_path, _Portal())
+    portal = _Portal()
+    _baixar(tmp_path, portal)
+
+    assert portal.pedidas == []

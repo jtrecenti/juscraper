@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import requests
 
-from juscraper.courts.tjmt.download import PRODUCTION_API_URL, cjsg_download, montar_busca
+from juscraper.courts.tjmt.download import PRODUCTION_API_URL, baixar_cjsg, montar_busca
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from tests._conferencia import CasoDeConferencia, json_do_sample, lista_vazia, responder, sem_chave, um_item_a_menos
 
@@ -21,7 +21,7 @@ def _baixar(*respostas, paginas, quantidade=1):
         api_config_provider=lambda **_: {"api_url": PRODUCTION_API_URL, "token": "token-falso"},
         sleep_time=0,
     )
-    return cjsg_download(inp, busca)
+    return baixar_cjsg(inp, busca)
 
 
 CASOS = (

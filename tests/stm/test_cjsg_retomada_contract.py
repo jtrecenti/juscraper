@@ -25,7 +25,7 @@ def _add_page(pagina: int, *, falha: bool = False) -> None:
 
 @responses.activate
 def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
-    """A falha na página 3 guarda 1 e 2; a retomada pede só a 3, e o resultado é o da coleta sem retomada."""
+    """A falha na página 3 guarda 1 e 2; a retomada pede a 1 (total) e a 3; igual à coleta sem retomada."""
     mocker.patch("time.sleep")
     stm = jus.scraper("stm", sleep_time=0)
     for pagina in (1, 2, 3):
@@ -43,10 +43,11 @@ def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
     assert "mesma retomada=" in str(erro.value)
     responses.reset()
 
+    _add_page(1)
     _add_page(3)
     df = jus.scraper("stm", sleep_time=0).cjsg(PESQUISA, retomada=pasta)
 
-    assert [params_enviados(call.request)["start"] for call in responses.calls] == ["200"]
+    assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "200"]
     pd.testing.assert_frame_equal(df, sem_retomada)
 
 
