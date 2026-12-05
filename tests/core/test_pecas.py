@@ -8,7 +8,7 @@ import pytest
 import requests
 
 from juscraper.core.download import erro_de_gravacao
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, ExtraAusenteError
 from juscraper.core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas, encerrar_pecas
 
 LOGGER = logging.getLogger("juscraper.teste")
@@ -128,6 +128,11 @@ def test_baixar_pecas_para_no_bloqueio_e_no_erro_ao_gravar(tmp_path):
     )
 
 
-def test_baixar_pecas_deixa_subir_import_error():
-    with pytest.raises(ImportError, match="txtcaptcha"):
-        baixar_pecas(None, [("a", _peca(erro=ImportError("txtcaptcha")))], rotulo="TRF5, processo 1", logger=LOGGER)
+def test_baixar_pecas_deixa_subir_o_extra_ausente():
+    """Só o extra ausente interrompe; outro ``ImportError`` fica na peça, como as falhas inesperadas."""
+    extra = ExtraAusenteError("curl_cffi", "tls", uso="o download das peças", tribunal="TRF3")
+    with pytest.raises(ExtraAusenteError):
+        baixar_pecas(None, [("a", _peca(erro=extra))], rotulo="TRF3, processo 1", logger=LOGGER)
+
+    consulta = baixar_pecas(None, [("a", _peca(erro=ImportError("x")))], rotulo="TRF3, processo 1", logger=LOGGER)
+    assert consulta.pecas_falhas == [{"id": "a", "motivo_falha": "resposta_inesperada"}]

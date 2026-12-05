@@ -7,9 +7,21 @@ e wrapper trivial (``download → parse``).
 """
 from __future__ import annotations
 
-from pydantic import StrictBool
+from pydantic import StrictBool, field_validator
 
 from ...schemas import DataJulgamentoMixin, DataPublicacaoMixin, OutputCJSGBase, OutputRelatoriaMixin, SearchBase
+
+
+def exigir_bool_incluir_corte_idh(valor: object) -> None:
+    """Recusa ``incluir_corte_idh`` que não é ``bool``, com ``TypeError``.
+
+    O parser usa a verdade do Python, e ``"false"`` ligaria a opção. Chamada
+    pelo validator de :class:`InputCJSGTJPR` e por ``TJPRScraper.cjsg_parse``,
+    que não tem schema. ``TypeError`` não vira ``ValidationError`` no pydantic,
+    e o tipo levantado continua o de antes do schema.
+    """
+    if not isinstance(valor, bool):
+        raise TypeError(f"incluir_corte_idh deve ser bool, recebeu {type(valor).__name__}.")
 
 
 class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
@@ -24,10 +36,16 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
     fluxo JSP (session, jsessionid, etc.), nao parte da API publica.
 
     ``incluir_corte_idh`` so vale para ``cjsg``: nao entra na requisicao, e
-    ``cjsg_download`` o recusa (ver ``client._validar_incluir_corte_idh``).
+    ``cjsg_download`` o recusa com ``TypeError``.
     """
 
     incluir_corte_idh: StrictBool = False
+
+    @field_validator("incluir_corte_idh", mode="before")
+    @classmethod
+    def _incluir_corte_idh_bool(cls, valor: object) -> object:
+        exigir_bool_incluir_corte_idh(valor)
+        return valor
 
 
 class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):

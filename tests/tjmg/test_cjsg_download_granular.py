@@ -259,7 +259,7 @@ class TestSolveCaptcha:
         txtcaptcha_falso.ausente()
         request_fn = MagicMock()
         # Também é ``RuntimeError``, o erro que o TJMG levantava antes.
-        with pytest.raises(RuntimeError, match=r"TJMG: .*pip install juscraper\[tjmg\]") as erro:
+        with pytest.raises(RuntimeError, match=r"TJMG: .*pip install 'juscraper\[captcha\]'") as erro:
             resolver_captcha(request_fn, CAPTCHA_CJSG)
         assert isinstance(erro.value, TxtcaptchaAusenteError)
         # O import e a primeira coisa: nenhum request foi disparado.

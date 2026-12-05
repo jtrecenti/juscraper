@@ -1,12 +1,12 @@
 """Downloads raw results from the TJES jurisprudence search."""
-from typing import Any, Final, get_args
+from typing import Any, Final
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas, paginas_declaradas_json
 
 from .parse import cjsg_parse
-from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES
+from .schemas import InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -20,7 +20,6 @@ CORES = {
 }
 
 DEFAULT_CORE: Final = "pje2g"
-CJSG_CORES = frozenset(get_args(CoreCJSG))
 CJPG_CORE = "pje1g"
 DEFAULT_PER_PAGE = 20
 

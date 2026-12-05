@@ -1,7 +1,7 @@
 """Peças baixadas junto com a consulta de um processo (``download_pecas=True``).
 
-Comum ao ``cpopg`` da família ``_trf`` (TRF5, TJPE) e à família
-``_pje_api`` (``cpopg`` do TRF1, ``cpopg`` e ``cposg`` do TRF3): o resultado da consulta de um
+Comum ao ``cpopg`` da família ``_trf`` (TRF5, TJPE) e ao ``cpopg`` e ao
+``cposg`` da família ``_pje_api`` (TRF1, TRF3): o resultado da consulta de um
 CNJ com as peças, o laço que baixa e grava as peças de um processo, o
 encerramento delas num bloqueio ou num erro ao gravar, e o aviso das peças que
 falharam sozinhas.
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Generic, NamedTuple, TypeVar
 
 from .download import gravar_arquivo
-from .exceptions import BotChallengeBlockedError
+from .exceptions import BotChallengeBlockedError, ExtraAusenteError
 from .failures import COLUNA_MOTIVO_FALHA, avisar_falhas, motivo_falha_ou_inesperada
 
 _Bruto = TypeVar("_Bruto")
@@ -55,7 +55,7 @@ def baixar_pecas(
     seguintes continuam. O bloqueio anti-bot, ao pedir, e o erro ao gravar
     (:func:`~juscraper.core.download.gravar_arquivo`, que cria a pasta do
     processo) param as peças do processo (:func:`encerrar_pecas`).
-    ``ImportError`` (dependência ausente) sobe.
+    ``ExtraAusenteError`` (extra opcional não instalado) sobe.
 
     Args:
         bruto: O que o download do processo devolveu, que segue na consulta.
@@ -86,10 +86,10 @@ def baixar_pecas(
 def _pedir_peca(
     id_peca: object, pedir: BaixarPeca, rotulo: str, logger: logging.Logger
 ) -> tuple[Path, bytes] | dict[str, Any]:
-    """O que ``pedir`` devolve, ou a falha da peça com o motivo do erro; bloqueio anti-bot e ``ImportError`` sobem."""
+    """O que ``pedir`` devolve, ou a falha da peça com o motivo do erro; bloqueio e extra ausente sobem."""
     try:
         return pedir()
-    except (BotChallengeBlockedError, ImportError):
+    except (BotChallengeBlockedError, ExtraAusenteError):
         raise
     except Exception as exc:  # noqa: BLE001 — resiliência por peça: a falha vai para pecas_falhas
         logger.warning("Erro ao baixar peça %s (%s): %s", id_peca, rotulo, exc)

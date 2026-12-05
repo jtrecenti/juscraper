@@ -9,7 +9,7 @@ servindo TRF5 e TJPE. O fluxo da consulta é o da família
 :mod:`juscraper.courts._pje_api`, que o TRF1 também usa; as instalações do
 TRF3 ficam em :mod:`juscraper.courts.trf3.download`. As requisições à consulta passam pelo
 ``curl_cffi`` com TLS do Chrome (extra ``juscraper[tls]``,
-:mod:`juscraper.courts.trf3._tls`).
+:mod:`juscraper.core.tls_navegador`).
 
 ``cjsg`` pesquisa jurisprudência em ``web.trf3.jus.br/jurisprudencia``, uma
 aplicação ASP.NET separada do PJe, também atrás do Akamai. Não usa a sessão
@@ -26,17 +26,15 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
-import requests
 
 from ...core.http import RequestPolicy
 from ...schemas import CnjInputBase
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
-from ._tls import montar_tls_navegador
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
 from .cjsg_parse import cjsg_parse_manager
-from .cjsg_schemas import InputCJSGTRF3, validar_combinacoes
+from .cjsg_schemas import InputCJSGTRF3
 from .download import APLICACAO_1G, APLICACAO_2G, BASE_URL_1G, BASE_URL_2G, TRIBUNAL
 from .schemas import InputCpopgTRF3, InputCposgTRF3
 
@@ -92,20 +90,6 @@ class TRF3Scraper(PJeAPIScraper):
     INPUT_CPOPG: type[CnjInputBase] = InputCpopgTRF3
     INPUT_CPOSG: type[CnjInputBase] = InputCposgTRF3
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = _PERFIS_HTTP
-
-    def _configure_session(self, session: requests.Session) -> None:
-        """Cabeçalhos de uma chamada XHR do Chrome e TLS de navegador nas duas aplicações da consulta.
-
-        O ``cjsg`` usa sessão própria e não passa por aqui.
-        """
-        super()._configure_session(session)
-        montar_tls_navegador(session, [self.APLICACAO_1G.api_url, self.APLICACAO_2G.api_url])
-
-    def _alvo(self, endpoint: str) -> tuple[type[CnjInputBase], AplicacaoPJe]:
-        """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
-        if endpoint == "cposg":
-            return self.INPUT_CPOSG, self.APLICACAO_2G
-        return self.INPUT_CPOPG, self.APLICACAO_1G
 
     def cpopg(
         self,
@@ -174,7 +158,7 @@ class TRF3Scraper(PJeAPIScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:
@@ -190,40 +174,6 @@ class TRF3Scraper(PJeAPIScraper):
             :class:`InputCpopgTRF3`: schema dos argumentos aceitos.
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
-
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
-        """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
-
-        Mesmo retorno e mesmos avisos de :meth:`cpopg_download`, consultando a
-        aplicação de 2º grau. Os argumentos são os de :meth:`cposg`, mas não
-        baixa peças: ``download_pecas=True`` ou um ``diretorio`` levantam
-        ``TypeError``.
-
-        Returns:
-            Lista alinhada à entrada, com o dicionário de envelopes JSON de
-                cada processo ou ``None``.
-        """
-        return self._download("cposg", "cposg_download", id_cnj, **kwargs)
-
-    def cposg_parse(self, brutos: list[dict[str, Any] | None], id_cnj_list: list[str]) -> pd.DataFrame:
-        """Transforma a saída de :meth:`cposg_download` num DataFrame, uma linha por CNJ.
-
-        Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha``.
-
-        Args:
-            brutos: Lista devolvida por :meth:`cposg_download`, com um
-                dicionário de envelopes JSON ou ``None`` por CNJ.
-            id_cnj_list: CNJs na mesma ordem de ``brutos``.
-
-        Returns:
-            Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
-                ``motivo_falha``.
-
-        Raises:
-            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
-        """
-        return self._parse(brutos, id_cnj_list, "cposg_parse")
 
     def cposg(
         self,
@@ -262,7 +212,7 @@ class TRF3Scraper(PJeAPIScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:
@@ -448,7 +398,6 @@ class TRF3Scraper(PJeAPIScraper):
             conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
-        validar_combinacoes(inp)
         with build_cjsg_session() as session:
             return cjsg_download_manager(
                 inp,

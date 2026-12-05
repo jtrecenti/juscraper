@@ -1,0 +1,85 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "id": "lTS2lcKlH6epvo7FyrE7WA9gw3HQ8q_-DyuOVshiSn3g-AUPTXEuLOqUy9_ub3bEFqBa",
+   "descricao": "11/06/2025 11:41:39 - CERTIDÃO DE TRÂNSITO EM JULGADO (CERTIDÃO DE TRÂNSITO EM JULGADO)",
+   "mostrarComprovante": true,
+   "binario": false
+  },
+  {
+   "id": "6FmiFH_ltb1TR5jOktUJUDrurskEu7fISvrx4Er_Zl0RuUTGvfueCmyh5tKNRMNC78uI",
+   "descricao": "11/04/2025 15:36:05 - ACÓRDÃO (ACÓRDÃO)",
+   "mostrarComprovante": true,
+   "binario": false
+  },
+  {
+   "id": "JShBfDIUUyIomubFT5WgrummwHS6qgVnwvf-JmnA1WBgtyP5xBUEcxgQH5ZuSPO5YqIl",
+   "descricao": "01/04/2025 18:55:42 - CERTIDÃO DE JULGAMENTO (CERTIDÃO DE JULGAMENTO COLEGIADO)",
+   "mostrarComprovante": true,
+   "binario": false
+  },
+  {
+   "id": "pS2ryVK-DsolwF__kKwmxek6Gpiee-Vfn8klu3Jotf18rAlZ883Rbgv8n9jnwQmkdNzs",
+   "descricao": "11/04/2025 15:36:06 - EMENTA (EMENTA)",
+   "mostrarComprovante": true,
+   "binario": false
+  },
+  {
+   "id": "Pg3RnAPmRvUCPlYLPQoHzxRelvH_nnGGw-G5ONsVQG1n6njPxQhzTLs4mAvXRWm9TWe-",
+   "descricao": "11/04/2025 15:36:05 - VOTO (VOTO)",
+   "mostrarComprovante": true,
+   "binario": false
+  },
+  {
+   "id": "pxK9bH3SdfB8_XWYM1k-gXWTz3FriuYH8wNrxCn-etCdWdCPxQKISAwvqnEl4sEAG91o",
+   "descricao": "11/04/2025 15:36:07 - RELATÓRIO (RELATÓRIO)",
+   "mostrarComprovante": true,
+   "binario": false
+  },
+  {
+   "id": "MO6DqMmjCEXxOH6d4Grh6ifUfSjjrBTctYyw1C6BEqSGmMHvmOtHAQWspJag0qUWRTqy",
+   "descricao": "08/06/2024 20:14:40 - DESPACHO (DESPACHO)",
+   "mostrarComprovante": true,
+   "binario": false
+  },
+  {
+   "id": "xmXItgaTlH0yKMEc3z9AyHZWkZfUH-VpkP3ASVnPRngDoeIvg7E1nkaoQ-zc_pciFg9p",
+   "descricao": "17/08/2023 14:20:52 - DESPACHO (DESPACHO)",
+   "mostrarComprovante": false,
+   "binario": false
+  },
+  {
+   "id": "PMT1Xx7Sjf4J5eM6RolGndvUY_nzGv-XWVJd3nuxqY3uNSaYCHBJ_xeK-hPjpRrhFoB4",
+   "descricao": "06/12/2022 09:19:57 - SENTENÇA TIPO A (SENTENÇA TIPO A)",
+   "mostrarComprovante": false,
+   "binario": false
+  },
+  {
+   "id": "kO111D_2rC-1nHIPiWdZnK_P6F1Bysbgma184_dcnMEgva9PtvwgjeIH3giUfuoSZdRr",
+   "descricao": "31/05/2022 10:25:28 - ATO ORDINATÓRIO (ATO ORDINATÓRIO)",
+   "mostrarComprovante": false,
+   "binario": false
+  },
+  {
+   "id": "W6mdUk5kWsVZRVAVzc4aMCB4MuMpMy5i40E5LXDULK5qxOGoF5Q74Od8jL16MT813nGT",
+   "descricao": "13/01/2022 14:07:46 - ATO ORDINATÓRIO (ATO ORDINATÓRIO)",
+   "mostrarComprovante": false,
+   "binario": false
+  },
+  {
+   "id": "b9RJsLo1q26P115dIBCfvOUIuR5f51AJxvB2b5QZhJPE21g2C7jcj-D-grjbMdNzCpk8",
+   "descricao": "07/01/2022 15:12:39 - DECISÃO (DECISÃO)",
+   "mostrarComprovante": false,
+   "binario": false
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 15,
+  "count": 12
+ }
+}

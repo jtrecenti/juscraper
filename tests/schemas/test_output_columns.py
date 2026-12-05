@@ -424,7 +424,7 @@ LEITURAS |= {
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
     **dict.fromkeys(
-        [("trf1", "cpopg"), ("trf3", "cpopg"), ("trf3", "cposg")],
+        [("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")],
         "o bruto do parser junta várias respostas JSON por processo (dados, partes, "
         "movimentações, documentos); colunas fixas em _pje_api/parse.py, conferidas por test_output_parity",
     ),

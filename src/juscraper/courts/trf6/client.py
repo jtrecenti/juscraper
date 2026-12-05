@@ -154,7 +154,7 @@ class TRF6Scraper(BaseScraper):
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada.
 
         Regras de falha e de bloqueio anti-bot em :meth:`cpopg`. ``TxtcaptchaAusenteError``
-        (``txtcaptcha`` ausente), um ``ImportError``, propaga.
+        (``txtcaptcha`` ausente), um ``ExtraAusenteError``, propaga.
         """
         return consultar_em_lote(
             tqdm(cnjs, desc="TRF6 cpopg"),

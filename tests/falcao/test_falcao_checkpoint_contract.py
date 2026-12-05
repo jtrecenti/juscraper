@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -196,7 +197,7 @@ def test_pagina_1_fora_do_tamanho_nao_fica_no_checkpoint(falcao, tmp_path):
 
 @responses.activate
 def test_resume_sem_checkpoint_dir_falha_antes_de_requisitar(falcao):
-    with pytest.raises(ValueError, match="resume=True exige checkpoint_dir"):
+    with pytest.raises(ValidationError, match="resume=True exige checkpoint_dir"):
         falcao.listar_decisoes("dano moral", resume=True)
     assert len(responses.calls) == 0
 

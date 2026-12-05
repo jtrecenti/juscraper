@@ -26,7 +26,7 @@ def obter_waf_token(timeout: float = 60.0) -> str:
         Valor do cookie ``aws-waf-token``.
 
     Raises:
-        ImportError: Quando o Playwright nao esta instalado (extra ``juscraper[waf]``).
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[waf]``).
         RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
     """
     return waf.obter_waf_token(

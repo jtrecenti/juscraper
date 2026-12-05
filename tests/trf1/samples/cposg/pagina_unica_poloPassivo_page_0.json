@@ -1,0 +1,23 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "participante": "AGÊNCIA NACIONAL DE TRANSPORTES TERRESTRES- ANTT - CNPJ: 04.898.488/0001-77 (AGRAVADO)",
+   "nome": "AGÊNCIA NACIONAL DE TRANSPORTES TERRESTRES- ANTT",
+   "tipo": "AGRAVADO",
+   "procuradoria": "Procuradoria-Regional Federal da 1ª Região",
+   "procuradoriaDomicilio": false,
+   "situacao": "Ativo",
+   "principal": true,
+   "segredoJustica": false
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 10,
+  "count": 1
+ }
+}
