@@ -18,7 +18,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
 from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.download import extract_documento_urls
@@ -40,6 +40,7 @@ DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLog
 # Corpo da peça: o download só grava os bytes, sem ler o conteúdo, então
 # qualquer HTML serve.
 DOCUMENTO = b"<html><body><p>Despacho</p></body></html>"
+SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
 # O processo de ``search_one_result.html`` e ``detail_normal.html``
 # (``FOUND_CNJ`` do script de captura).
 CNJ = "00147006920218172370"
@@ -307,12 +308,12 @@ def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
 def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _desafio()
 
-    # Sem a propagação, o ImportError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg(CNJ)
 
 
@@ -320,7 +321,7 @@ def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
 def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mocker, tmp_path):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _form()
     _busca()
@@ -328,7 +329,7 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     _desafio(url=DOC_URL)
 
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
 
 
@@ -479,11 +480,11 @@ def test_cpopg_download_bloqueado_pelo_waf_sai_none_com_aviso_do_metodo(tjpe, ob
 def test_cpopg_download_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=ImportError("Instale com `pip install 'juscraper[waf]'`"),
+        side_effect=SEM_PLAYWRIGHT,
     )
     _desafio()
 
-    with pytest.raises(ImportError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
         tjpe.cpopg_download(CNJ)
 
 

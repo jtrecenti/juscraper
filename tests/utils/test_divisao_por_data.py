@@ -12,6 +12,7 @@ import pytest
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao_por_data import (
     BuscaComTeto,
+    ListaDoIndice,
     RespostaInesperadaDaDivisaoError,
     baixar_com_teto,
     baixar_dividindo_por_data,
@@ -276,9 +277,9 @@ def test_janela_com_indice_de_listas_baixa_cada_lista_sem_a_pagina_do_indice():
         corte = (pagina - 1) * POR_PAGINA
         return {"total": len(selecionados), "itens": selecionados[corte:corte + POR_PAGINA]}
 
-    def listas_da_janela(pagina: dict) -> list:
+    def listas_da_janela(pagina: dict) -> list | None:
         if "janela" not in pagina:
-            return []
+            return None
         return [functools.partial(buscar_lista, pagina["janela"], lista) for lista in ("a", "b")]
 
     paginas = baixar_dividindo_por_data(
@@ -677,3 +678,251 @@ def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     assert filhas
     assert max(fim for _, fim, _ in filhas if fim is not None) == HOJE
     assert all(fim is not None for _, fim, _ in filhas)
+
+
+class _PortalComIndice(_Portal):
+    """Responde à busca e a cada janela com o índice das listas, sem itens, como a escolha do TJPE.
+
+    Cada item tem a ``"lista"`` em que sai. O índice conta todos os itens da
+    janela, e oferece só as ``pedidas`` que têm item nela: a lista sem item
+    não é pedida.
+    """
+
+    def __init__(self, itens: list[dict], teto: int, pedidas: tuple[str, ...] = ("a", "b")):
+        super().__init__(itens, teto)
+        self.pedidas = pedidas
+        self.pedidos_de_lista: list[tuple[str, int]] = []
+        self.falhar_na_lista: tuple[str, int] | None = None
+        self.recusar_lista: str | None = None
+
+    def _na_janela(self, janela: tuple[str | None, str | None], lista: str | None = None) -> list[dict]:
+        inicio, fim = _data(janela[0]), _data(janela[1])
+
+        def na_janela(item: dict) -> bool:
+            if (inicio, fim) == (None, None):
+                return True
+            return item["data"] is not None and (inicio or date.min) <= item["data"] <= (fim or date.max)
+
+        return [item for item in self.itens if (lista is None or item["lista"] == lista) and na_janela(item)]
+
+    def buscar(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
+        assert pagina == 1, "o índice não pagina"
+        self.pedidos.append((_data(inicio), _data(fim), pagina))
+        return {"total": len(self._na_janela((inicio, fim))), "janela": (inicio, fim)}
+
+    def lista(self, janela: tuple[str | None, str | None], nome: str, pagina: int) -> dict:
+        self.pedidos_de_lista.append((nome, pagina))
+        if (nome, pagina) == self.falhar_na_lista:
+            raise ConnectionError("portal caiu")
+        if (nome, pagina) == (self.recusar_lista, 1):
+            raise _RecusaDoPortal("busca recusada")
+        selecionados = self._na_janela(janela, nome)
+        corte = (pagina - 1) * POR_PAGINA
+        return {"total": len(selecionados), "itens": selecionados[corte:corte + POR_PAGINA]}
+
+    def listas_da_janela(self, pagina: dict) -> list:
+        janela = pagina["janela"]
+        return [
+            ListaDoIndice(nome, functools.partial(self.lista, janela, nome))
+            for nome in self.pedidas
+            if self._na_janela(janela, nome)
+        ]
+
+    def busca(self, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
+        return replace(
+            _busca(self, sleep_time),
+            buscar=self.buscar,
+            listas_da_janela=self.listas_da_janela,
+            nome_dos_itens="documentos",
+            recusas=(_RecusaDoPortal,),
+        )
+
+
+class _RecusaDoPortal(Exception):
+    """A recusa da busca, que sobe como veio da página 1 de uma lista."""
+
+
+def _itens_em_listas(n: int, *, em_b: int) -> list[dict]:
+    """``n`` itens, um por dia a partir de ``PISO``; os ``em_b`` mais antigos saem na lista "b", os demais na "a"."""
+    return [{**item, "lista": "b" if item["id"] < em_b else "a"} for item in _um_por_dia(n)]
+
+
+def test_janela_sem_lista_a_pedir_nao_pede_nem_espera_o_intervalo(mocker):
+    """A janela cujo índice não oferece lista não faz pedido nenhum além do índice, nem a pausa antes dele.
+
+    Antes, o índice sem lista era baixado como se fosse a própria lista, e a
+    coleta parava; o TJPE fingia a lista vazia, com uma pausa a mais por janela.
+    """
+    sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
+    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6, pedidas=("a",))
+
+    paginas = baixar_com_teto(portal.busca(sleep_time=0.5), None, None, None, auto_chunk=True)
+
+    assert sorted(_ids(paginas)) == list(range(6, 12))
+    assert {nome for nome, _ in portal.pedidos_de_lista} == {"a"}
+    n_pedidos = len(portal.pedidos) + len(portal.pedidos_de_lista)
+    assert [chamada.args for chamada in sleep.call_args_list] == [(0.5,)] * (n_pedidos - 1)
+
+
+def test_aviso_final_separa_a_contagem_do_indice_da_das_listas_baixadas():
+    itens = [*_itens_em_listas(12, em_b=6), {"id": 100, "data": None, "lista": "a"}]
+    portal = _PortalComIndice(itens, teto=6, pedidas=("a",))
+
+    with pytest.warns(UserWarning, match="informou 13 resultados") as avisos:
+        baixar_com_teto(portal.busca(), None, None, None, auto_chunk=True)
+
+    final = str(avisos[-1].message)
+    assert "as janelas de data_julgamento somaram 12" in final
+    assert "as listas baixadas das janelas somaram 6 documentos" in final
+
+
+def test_divisao_nao_pede_de_novo_a_primeira_pagina_ja_baixada():
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    primeira = portal.buscar(None, None, 1)
+
+    paginas = baixar_com_teto(portal.busca(), None, None, None, auto_chunk=True, primeira=primeira)
+
+    assert sorted(_ids(paginas)) == list(range(12))
+    assert portal.pedidos.count((None, None, 1)) == 1
+
+
+def test_laco_comum_baixa_as_paginas_pedidas_de_cada_lista_do_indice():
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    primeira = portal.buscar(None, None, 1)
+
+    paginas = baixar_com_teto(
+        portal.busca(), selecao_de_paginas([1, 2]), None, None, auto_chunk=True, primeira=primeira
+    )
+
+    assert _ids(paginas) == [9, 8, 7, 6, 4, 3, 2, 1]
+    assert portal.pedidos == [(None, None, 1)]
+    assert portal.pedidos_de_lista == [("a", 1), ("a", 2), ("b", 1), ("b", 2)]
+
+
+@pytest.mark.parametrize(
+    ("falha", "mensagem", "n_linhas"),
+    [
+        (("b", 2), r"página 2 da lista 'b' falhou.*da lista 'b', faltam as páginas \[2\]\.$", 6),
+        (("b", 1), r"página 1 da lista 'b' falhou.*da lista 'b', faltam a lista inteira\.$", 4),
+        (("a", 2), r"página 2 da lista 'a'.*faltam as páginas \[2\], e as listas seguintes, 'b', não", 2),
+    ],
+)
+def test_laco_comum_falha_numa_lista_guarda_o_que_veio(falha, mensagem, n_linhas):
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.falhar_na_lista = falha
+
+    with pytest.raises(ColetaParcialError, match=mensagem) as erro:
+        baixar_com_teto(portal.busca(), selecao_de_paginas([1, 2]), None, None, auto_chunk=True)
+
+    assert len(erro.value.resultado) == n_linhas
+    assert isinstance(erro.value.__cause__, ConnectionError)
+
+
+def test_laco_comum_recusa_na_pagina_1_de_uma_lista_sobe_como_veio():
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.recusar_lista = "b"
+
+    with pytest.raises(_RecusaDoPortal):
+        baixar_com_teto(portal.busca(), selecao_de_paginas([1]), None, None, auto_chunk=True)
+
+
+def test_laco_comum_com_indice_no_teto_e_sem_lista_avisa_que_sai_vazio():
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=10), teto=6, pedidas=("a",))
+
+    with pytest.warns(UserWarning, match="nenhum deles está nas listas pedidas, e o resultado sai vazio"):
+        assert baixar_com_teto(portal.busca(), None, None, None, auto_chunk=False) == []
+
+    assert portal.pedidos_de_lista == []
+
+
+def test_indice_que_cabe_no_teto_vai_ao_laco_comum_e_guarda_as_listas_anteriores():
+    """Com ``paginas=None``, a busca com índice só é dividida acima do teto; a que cabe vai ao laço comum."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.falhar_na_lista = ("b", 2)
+
+    with pytest.raises(ColetaParcialError, match="página 2 da lista 'b' falhou") as erro:
+        baixar_com_teto(portal.busca(), None, None, None, auto_chunk=True)
+
+    assert list(erro.value.resultado["id"]) == [9, 8, 7, 6, 5, 4, 3]  # a lista "a" inteira e a página 1 da "b"
+    assert portal.pedidos == [(None, None, 1)]
+
+
+def test_laco_comum_sem_lista_acima_do_teto_nao_tem_teto_de_paginas():
+    """O portal que lista a busca inteira ou nada: a lista que ele listou acima do teto sai inteira."""
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=4)
+
+    paginas = baixar_com_teto(
+        replace(portal.busca(), lista_acima_do_teto=False), selecao_de_paginas(range(1, 4)), None, None, auto_chunk=True
+    )
+
+    assert sorted(_ids(paginas)) == list(range(10))
+
+
+# ------------------------------------------------- retomada com a página 1 já baixada
+
+def _na_pasta(pasta) -> Retomada:
+    return Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+
+
+@pytest.mark.parametrize("auto_chunk", [True, False])
+def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_chunk):
+    """Na divisão e no laço comum, a página 1 que o raspador já abriu vai para a pasta sem novo pedido."""
+    esperado = _ids(_baixar(_Portal(_um_por_dia(25), teto=6), fim=HOJE))
+    portal = _Portal(_um_por_dia(25), teto=6)
+    primeira = portal.buscar(None, None, 1)
+    retomada = _na_pasta(tmp_path)
+    paginas = None if auto_chunk else selecao_de_paginas(range(1, 4))
+    try:
+        devolvidas = baixar_com_teto(
+            _busca(portal), paginas, None, None, auto_chunk=auto_chunk, primeira=primeira, retomada=retomada
+        )
+    finally:
+        retomada.fechar()
+
+    assert devolvidas == []
+    assert portal.pedidos.count((None, None, 1)) == 1
+    ids = tabela_da_retomada(tmp_path, _busca(portal).parse)["id"].tolist()
+    assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
+
+
+def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_path):
+    """Na retomada, o total da janela raiz vem da pasta; a primeira já baixada não é pedida nem anuncia a divisão."""
+    _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
+    portal = _Portal(_um_por_dia(25), teto=6)
+    retomada = _na_pasta(tmp_path)
+    try:
+        baixar_com_teto(
+            _busca(portal), None, None, None, auto_chunk=True,
+            primeira=portal.buscar(None, None, 1), retomada=retomada,
+        )
+    finally:
+        retomada.fechar()
+
+    assert portal.pedidos == [(None, None, 1)]  # só o da página já baixada
+
+
+def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
+    portal = _Portal([], teto=6)
+    retomada = _na_pasta(tmp_path)
+    try:
+        baixar_com_teto(
+            _busca(portal), selecao_de_paginas([1]), None, None, auto_chunk=False,
+            primeira=portal.buscar(None, None, 1), retomada=retomada,
+        )
+    finally:
+        retomada.fechar()
+
+    assert portal.pedidos == [(None, None, 1)]
+    assert list(tmp_path.rglob("*.parquet"))
+
+
+@pytest.mark.parametrize("auto_chunk", [True, False])
+def test_retomada_recusa_a_busca_com_indice_de_listas(tmp_path, auto_chunk):
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=20)
+    retomada = _na_pasta(tmp_path)
+    try:
+        with pytest.raises(TypeError, match="listas por janela não aceita retomada"):
+            baixar_com_teto(portal.busca(), None, None, None, auto_chunk=auto_chunk, retomada=retomada)
+    finally:
+        retomada.fechar()

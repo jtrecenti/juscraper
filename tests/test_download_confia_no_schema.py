@@ -1,7 +1,7 @@
 """Gate: teste não usa ``model_construct`` para alcançar recusa de entrada no download.
 
-Regra em ``CONTRIBUTING.md`` > **Schemas pydantic** > **O download confia no
-``inp`` validado**. O ``inp`` chega ao download já validado pelo método
+Regra em ``CONTRIBUTING.md`` > **Schemas pydantic** > **A validação de
+entrada fica no schema**. O ``inp`` chega ao download já validado pelo método
 público; validação de entrada fica só no schema. ``model_construct`` pula o
 schema, e o teste que monta o ``inp`` com ele e espera ``TypeError``,
 ``ValueError`` ou ``ValidationError`` confere uma recusa que o usuário nunca

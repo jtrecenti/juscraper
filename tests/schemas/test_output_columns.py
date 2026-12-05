@@ -338,7 +338,6 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjsc", "cjsg"): _PAGINAS,
     ("tjto", "cjsg"): Leitura(ignorar={"ementa_*.json": "resposta do cjsg_ementa, outro endpoint"}),
     ("tjto", "cjpg"): _PAGINAS,
-    ("trf1", "cpopg"): _PJE_CPOPG,
     ("trf5", "cpopg"): Leitura(_detalhe_com_cnj, ignorar={**_PJE_CPOPG.ignorar, **_PJE_ACESSO_NEGADO}),
     ("tjpe", "cpopg"): Leitura(
         _detalhe_com_cnj,
@@ -424,13 +423,10 @@ LEITURAS |= {
 
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
-    ("trf3", "cpopg"): (
+    **dict.fromkeys(
+        [("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")],
         "o bruto do parser junta várias respostas JSON por processo (dados, partes, "
-        "movimentações, documentos); colunas fixas em trf3/parse.py, conferidas por test_output_parity"
-    ),
-    ("trf3", "cposg"): (
-        "o bruto do parser junta várias respostas JSON por processo; colunas fixas em "
-        "trf3/parse.py, conferidas por test_output_parity"
+        "movimentações, documentos); colunas fixas em _pje_api/parse.py, conferidas por test_output_parity",
     ),
     ("jusbr", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
@@ -455,7 +451,6 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     ("tjsp", "cpopg"): "devolve 4 DataFrames; o Output cobre só o pivot (id_cnj)",
     ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot",
-    ("trf1", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no docstring",

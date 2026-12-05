@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PaginaInesperadaError
 from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     Contagem,
@@ -262,10 +262,11 @@ def test_identificar_selecao(paginas, esperado):
     assert identificar_selecao(selecao_de_paginas(paginas)) == esperado
 
 
-def test_sem_pyarrow_levanta_antes_de_criar_a_pasta(tmp_path, mocker):
-    mocker.patch("juscraper.utils.pagination.retomada.find_spec", return_value=None)
-    with pytest.raises(ImportError, match=r"juscraper\[retomada\]"):
+def test_sem_pyarrow_levanta_antes_de_criar_a_pasta(tmp_path, extra_ausente):
+    extra_ausente("pyarrow")
+    with pytest.raises(ExtraAusenteError, match=r"TESTE: a retomada .*juscraper\[retomada\]") as erro:
         _baixar(tmp_path / "nova", _Portal())
+    assert (erro.value.pacote, erro.value.extra) == ("pyarrow", "retomada")
     assert not (tmp_path / "nova").exists()
 
 

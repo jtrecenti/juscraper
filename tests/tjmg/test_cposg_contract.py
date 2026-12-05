@@ -28,11 +28,13 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses import matchers
 
 import juscraper as jus
+from juscraper.core.failures import EXEMPLOS_NO_AVISO
 from juscraper.courts.tjmg.client import TJMGScraper
-from juscraper.courts.tjmg.cposg_parse import parse_partes
+from juscraper.courts.tjmg.cposg_parse import cposg_parse, parse_partes
 from juscraper.courts.tjmg.schemas import OutputCPOSGTJMG
 from tests._helpers import (
     assert_unknown_kwarg_raises,
@@ -62,14 +64,16 @@ EXPECTED_COLUMNS = {
     "data_cadastramento",
     "data_distribuicao",
     "partes",
+    "motivo_falha",
 }
 
 
-def _add(url: str, numero: str, sample: str, status: int = 200) -> None:
+def _add(url: str, numero: str, sample: str = "", status: int = 200, *, corpo: bytes | None = None) -> None:
+    """Página ``sample`` da pasta ``cposg`` (ou ``corpo``, já montado) para o ``numero`` consultado."""
     responses.add(
         responses.GET,
         url,
-        body=load_sample_bytes("tjmg", f"cposg/{sample}.html"),
+        body=load_sample_bytes("tjmg", f"cposg/{sample}.html") if corpo is None else corpo,
         status=status,
         content_type="text/html; charset=ISO-8859-1",
         match=[matchers.query_param_matcher({"listaProcessos": numero})],
@@ -110,6 +114,7 @@ def test_cposg_single_returns_partes_and_advogados(scraper):
         "advogados": [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}],
     }
     assert [p["tipo"] for p in row["partes"]] == ["Apelante", "Apelado", "Vítima"]
+    assert row["motivo_falha"] is None
     for record in df.to_dict(orient="records"):
         OutputCPOSGTJMG.model_validate(record)
 
@@ -178,17 +183,43 @@ def test_cposg_segredo_skips_partes_request(scraper):
     assert len(df) == 4
     assert df["segredo_justica"].all()
     assert df["partes"].isna().all()
+    assert df["motivo_falha"].isna().all()
     assert len(responses.calls) == 1
 
 
 @responses.activate
 def test_cposg_not_found_keeps_id_cnj_row(scraper):
+    """'Nenhum processo encontrado' sai ``nao_encontrado``, com aviso que não manda repetir a consulta."""
     _add(RESULTADO_URL, "12345678920208130024", "resultado_not_found")
 
-    df = scraper.cposg("1234567-89.2020.8.13.0024")
+    with pytest.warns(UserWarning, match="processo 12345678920208130024: nao_encontrado") as avisos:
+        df = scraper.cposg("1234567-89.2020.8.13.0024")
 
-    assert len(df) == 1
-    assert df.iloc[0]["id_cnj"] == "12345678920208130024"
+    assert df.to_dict(orient="records") == [{"id_cnj": "12345678920208130024", "motivo_falha": "nao_encontrado"}]
+    assert "o portal diz nao ter o numero" in str(avisos[0].message)
+    assert "Rode o cposg de novo" not in str(avisos[0].message)
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        pytest.param(
+            load_sample_bytes("tjmg", "cposg/resultado_single.html").replace(b"0000359-79.2020.8.13.0205", b""),
+            id="bloco-sem-numeracao-unica",
+        ),
+        pytest.param(load_sample_bytes("tjmg", "cjsg/form_acordao.html"), id="formulario-do-cjsg"),
+    ],
+)
+@responses.activate
+def test_cposg_resultado_sem_recurso_sai_resposta_inesperada(scraper, corpo):
+    """Página sem bloco com a numeração única não é recurso nem número ausente: ``resposta_inesperada``, sem partes."""
+    _add(RESULTADO_URL, "00003597920208130205", corpo=corpo)
+
+    with pytest.warns(UserWarning, match="processo 00003597920208130205: resposta_inesperada"):
+        df = scraper.cposg("0000359-79.2020.8.13.0205")
+
+    assert df.to_dict(orient="records") == [{"id_cnj": "00003597920208130205", "motivo_falha": "resposta_inesperada"}]
+    assert len(responses.calls) == 1
 
 
 def test_cposg_rejects_unknown_kwarg(scraper):
@@ -203,9 +234,12 @@ def test_cposg_kwarg_desconhecido_texto_canonico(scraper):
     )
 
 
-def test_cposg_rejects_invalid_length(scraper):
-    with pytest.raises(ValueError, match="17 digitos"):
-        scraper.cposg("123")
+@pytest.mark.parametrize("metodo", ["cposg", "cposg_download"])
+def test_cposg_rejects_invalid_length(scraper, mocker, metodo):
+    pedido = mocker.patch.object(scraper, "_request_with_retry")
+    with pytest.raises(ValidationError, match="17 digitos"):
+        getattr(scraper, metodo)(["0000359-79.2020.8.13.0205", "123"])
+    pedido.assert_not_called()
 
 
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)
@@ -228,10 +262,10 @@ def test_cposg_warns_when_retries_exhausted(scraper, mocker):
     for _ in range(TENTATIVAS):
         responses.add(responses.GET, RESULTADO_URL, body=requests.Timeout("lento"))
 
-    with pytest.warns(UserWarning, match="1 consulta"):
+    with pytest.warns(UserWarning, match="1 consulta.*processo 00003597920208130205: timeout"):
         df = scraper.cposg("0000359-79.2020.8.13.0205")
 
-    assert list(df.columns) == ["id_cnj"]
+    assert df.to_dict(orient="records") == [{"id_cnj": "00003597920208130205", "motivo_falha": "timeout"}]
 
 
 @responses.activate
@@ -254,6 +288,7 @@ def test_cposg_500_persistente_no_resultado_nao_aborta_lote(scraper, mocker):
     assert sum("12345678920208130024" in url for url in urls_enviadas()) == TENTATIVAS
     assert list(df["id_cnj"]) == ["12345678920208130024", "00003597920208130205"]
     assert pd.isna(df.iloc[0]["processo"])
+    assert list(df["motivo_falha"]) == ["retry_esgotado_500", None]
     assert df.iloc[1]["processo_interno"] == "1.0000.26.408376-7/001"
 
 
@@ -265,13 +300,15 @@ def test_cposg_500_persistente_nas_partes_mantem_recurso(scraper, mocker):
     for _ in range(TENTATIVAS):
         responses.add(responses.GET, PARTES_URL, status=500)
 
-    with pytest.warns(UserWarning, match="10000264083767001"):
+    with pytest.warns(UserWarning, match="partes do recurso 10000264083767001: retry_esgotado_500"):
         df = scraper.cposg("0000359-79.2020.8.13.0205")
 
     row = df.iloc[0]
     assert row["processo_interno"] == "1.0000.26.408376-7/001"
     assert not row["segredo_justica"]
     assert row["partes"] is None
+    assert row["motivo_falha"] == "retry_esgotado_500"
+    OutputCPOSGTJMG.model_validate(row.to_dict())
 
 
 @responses.activate
@@ -479,7 +516,7 @@ def _add_captcha(*, recusado: bool = False) -> None:
     add_dwr(BASE, "cposg", dwr.replace(b'"0","0",true', b'"0","0",false') if recusado else dwr)
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
     """401 no resultado: resolve o captcha (DWR 3) na mesma sessao e repete a pagina."""
@@ -498,7 +535,7 @@ def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
     assert "instanceId=0" in corpo
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_resolve_captcha_e_repete_partes_no_401(scraper):
     """A validacao que expira entre o resultado e as partes tambem e refeita."""
@@ -514,7 +551,7 @@ def test_cposg_resolve_captcha_e_repete_partes_no_401(scraper):
     assert len(chamadas_para("isCaptchaValid.dwr")) == 1
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_captcha_recusado_vira_falha_do_numero_sem_abortar_lote(scraper, mocker):
     """Captcha recusado nas 3 tentativas: o numero sai sem dados, com aviso, e o lote segue."""
@@ -530,10 +567,11 @@ def test_cposg_captcha_recusado_vira_falha_do_numero_sem_abortar_lote(scraper, m
     assert len(chamadas_para("isCaptchaValid.dwr")) == 3
     assert list(df["id_cnj"]) == ["12345678920208130024", "00003597920208130205"]
     assert pd.isna(df.iloc[0]["processo"])
+    assert list(df["motivo_falha"]) == ["captcha_esgotado", None]
     assert df.iloc[1]["processo_interno"] == "1.0000.26.408376-7/001"
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_401_que_persiste_apos_revalidar_vira_falha_do_numero(scraper, mocker):
     """Captcha aceito e 401 de novo: depois de 2 revalidacoes, o numero sai sem dados, com aviso."""
@@ -541,10 +579,10 @@ def test_cposg_401_que_persiste_apos_revalidar_vira_falha_do_numero(scraper, moc
     _add_401(RESULTADO_URL, "00003597920208130205")
     _add_captcha()
 
-    with pytest.warns(UserWarning, match="00003597920208130205"):
+    with pytest.warns(UserWarning, match="processo 00003597920208130205: http_401"):
         df = scraper.cposg("0000359-79.2020.8.13.0205")
 
-    assert list(df.columns) == ["id_cnj"]
+    assert df.to_dict(orient="records") == [{"id_cnj": "00003597920208130205", "motivo_falha": "http_401"}]
     assert len(chamadas_para("proc_resultado2.jsp")) == 3
     assert len(chamadas_para("isCaptchaValid.dwr")) == 2
 
@@ -565,7 +603,7 @@ NUMEROS_401 = ["12345678920208130024", "12345678920208130025", "1234567892020813
         pytest.param(False, 9, 6, id="401-persiste-apos-captcha-aceito"),
     ],
 )
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_falha_de_captcha_em_paginas_seguidas_para_o_lote(
     scraper, mocker, recusado, pedidos_de_resultado, validacoes
@@ -576,17 +614,19 @@ def test_cposg_falha_de_captcha_em_paginas_seguidas_para_o_lote(
         _add_401(RESULTADO_URL, numero)
     _add_captcha(recusado=recusado)
 
-    with pytest.warns(UserWarning, match=r"lote parou.*\['12345678920208130027'\]") as avisos:
+    with pytest.warns(UserWarning, match=r"lote parou: 1 pagina\(s\) ficaram sem consulta") as avisos:
         df = scraper.cposg(NUMEROS_401)
 
     assert len(avisos) == 1
     assert list(df["id_cnj"]) == NUMEROS_401
+    motivo = "captcha_esgotado" if recusado else "http_401"
+    assert list(df["motivo_falha"]) == [motivo] * 3 + ["captcha_esgotado"]
     assert not any(NUMEROS_401[3] in url for url in urls_enviadas())
     assert len(chamadas_para("proc_resultado2.jsp")) == pedidos_de_resultado
     assert len(chamadas_para("isCaptchaValid.dwr")) == validacoes
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_falhas_de_captcha_seguidas_contam_paginas_de_partes(scraper, mocker):
     """As paginas de partes contam: 2 partes e 1 resultado seguidos param o lote antes do numero seguinte."""
@@ -597,15 +637,16 @@ def test_cposg_falhas_de_captcha_seguidas_contam_paginas_de_partes(scraper, mock
     _add_401(RESULTADO_URL, NUMEROS_401[0])
     _add_captcha(recusado=True)
 
-    with pytest.warns(UserWarning, match=r"lote parou.*\['12345678920208130025'\]"):
+    with pytest.warns(UserWarning, match=r"lote parou: 1 pagina\(s\) ficaram sem consulta"):
         df = scraper.cposg(["5000344-57.2025.8.13.0461", NUMEROS_401[0], NUMEROS_401[1]])
 
     assert not any(NUMEROS_401[1] in url for url in urls_enviadas())
     assert list(df["processo_interno"].iloc[:2]) == ["1.0000.26.149284-7/001", "1.0000.26.149284-7/002"]
     assert df["partes"].iloc[:2].isna().all()
+    assert list(df["motivo_falha"]) == ["captcha_esgotado"] * 4
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_sucesso_entre_falhas_de_captcha_zera_a_contagem(scraper, mocker):
     """Duas falhas de captcha, um sucesso e outra falha: o lote vai ate o fim, com o aviso comum."""
@@ -626,7 +667,7 @@ def test_cposg_sucesso_entre_falhas_de_captcha_zera_a_contagem(scraper, mocker):
     assert df.loc[df["id_cnj"] == "00003597920208130205", "processo_interno"].item() == "1.0000.26.408376-7/001"
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_falha_que_nao_e_de_captcha_zera_a_contagem(scraper, mocker):
     """Duas falhas de captcha, um 500 persistente e outra falha de captcha: o lote vai ate o fim."""
@@ -644,7 +685,7 @@ def test_cposg_falha_que_nao_e_de_captcha_zera_a_contagem(scraper, mocker):
     assert any(NUMEROS_401[3] in url for url in urls_enviadas())
 
 
-@pytest.mark.usefixtures("mock_txtcaptcha")
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_terceira_falha_de_captcha_na_ultima_pagina_nao_diz_que_o_lote_parou(scraper, mocker):
     """Sem pagina deixada de lado, o aviso e o comum, mesmo com 3 falhas de captcha seguidas no fim."""
@@ -657,3 +698,83 @@ def test_cposg_terceira_falha_de_captcha_na_ultima_pagina_nao_diz_que_o_lote_par
         scraper.cposg(NUMEROS_401[:3])
 
     assert "lote parou" not in str(avisos[0].message)
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate
+def test_cposg_aviso_do_lote_que_parou_resume_os_numeros(scraper, mocker):
+    """Lote grande parado cedo: o aviso cita os primeiros números e conta os demais, que saem ``captcha_esgotado``."""
+    mocker.patch("time.sleep")
+    numeros = [f"123456789202081300{n:02d}" for n in range(10)]
+    for numero in numeros[:3]:
+        _add_401(RESULTADO_URL, numero)
+    _add_captcha(recusado=True)
+
+    with pytest.warns(UserWarning, match=r"lote parou: 7 pagina\(s\)") as avisos:
+        df = scraper.cposg(numeros)
+
+    mensagem = str(avisos[0].message)
+    assert "10 consulta(s) falharam" in mensagem
+    assert f"e mais {len(numeros) - EXEMPLOS_NO_AVISO}" in mensagem
+    assert not any(numero in mensagem for numero in numeros[EXEMPLOS_NO_AVISO:])
+    assert list(df["motivo_falha"]) == ["captcha_esgotado"] * len(numeros)
+    assert len(chamadas_para("proc_resultado2.jsp")) == 3
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate
+def test_cposg_falha_de_transporte_do_captcha_nao_para_o_lote(scraper, mocker):
+    """A imagem do captcha com 500 persistente é falha de transporte: não conta para o disjuntor (limite conhecido)."""
+    mocker.patch("time.sleep")
+    for numero in NUMEROS_401:
+        _add_401(RESULTADO_URL, numero)
+    responses.add(responses.GET, f"{BASE}/captcha.svl", status=500)
+
+    with pytest.warns(UserWarning, match="4 consulta") as avisos:
+        df = scraper.cposg(NUMEROS_401)
+
+    assert "lote parou" not in str(avisos[0].message)
+    assert list(df["motivo_falha"]) == ["retry_esgotado_500"] * 4
+    assert len(chamadas_para("proc_resultado2.jsp")) == 4
+    assert not chamadas_para("isCaptchaValid.dwr")
+
+
+# ---------------------------------------------------------------------------
+# motivo_falha: do download ao parse
+# ---------------------------------------------------------------------------
+
+
+@responses.activate
+def test_cposg_download_leva_os_motivos_e_o_parse_os_le(scraper, mocker):
+    """O fluxo em duas etapas devolve a mesma coluna ``motivo_falha`` do ``cposg``."""
+    mocker.patch("time.sleep")
+    _add(RESULTADO_URL, "12345678920208130024", "resultado_not_found")
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    for _ in range(TENTATIVAS):
+        responses.add(responses.GET, PARTES_URL, status=500)
+
+    with pytest.warns(UserWarning, match="TJMGScraper.cposg_download: 2 consulta"):
+        raw = scraper.cposg_download(["1234567-89.2020.8.13.0024", "0000359-79.2020.8.13.0205"])
+
+    assert [(item["motivo_falha"], item["motivo_falha_partes"]) for item in raw] == [
+        ("nao_encontrado", {}),
+        (None, {"10000264083767001": "retry_esgotado_500"}),
+    ]
+    df = scraper.cposg_parse(raw)
+    assert list(df["motivo_falha"]) == ["nao_encontrado", "retry_esgotado_500"]
+
+
+def test_cposg_parse_le_item_sem_motivo_pela_pagina():
+    """Item gravado antes de ``motivo_falha`` existir: o motivo sai da página de resultado."""
+    nao_encontrado = load_sample("tjmg", "cposg/resultado_not_found.html", encoding="iso-8859-1")
+    single = load_sample("tjmg", "cposg/resultado_single.html", encoding="iso-8859-1")
+    raw: list[dict] = [
+        {"id_cnj": "1", "resultado": nao_encontrado, "partes": {}},
+        {"id_cnj": "2", "resultado": None, "partes": {}},
+        {"id_cnj": "3", "resultado": single, "partes": {"10000264083767001": None}},
+    ]
+
+    df = cposg_parse(raw)
+
+    assert df["motivo_falha"].iloc[0] == "nao_encontrado"
+    assert df["motivo_falha"].iloc[1:].isna().all()

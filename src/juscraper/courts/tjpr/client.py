@@ -14,16 +14,7 @@ from juscraper.utils.params import apply_input_pipeline_search, normalize_pesqui
 
 from .download import cjsg_download
 from .parse import ajustar_tabela_gravada, cjsg_parse
-from .schemas import InputCJSGTJPR
-
-
-def _validar_incluir_corte_idh(valor: object) -> None:
-    # A opção só vale no parse, e o parser usa a verdade do Python: ``"false"``
-    # a ligaria. Daí a checagem aqui, com o contrato do ``StrictBool`` de
-    # ``InputCJSGTJPR``, e a recusa em ``cjsg_download``, cujo schema a
-    # aceitaria e a ignoraria.
-    if not isinstance(valor, bool):
-        raise TypeError(f"incluir_corte_idh deve ser bool, recebeu {type(valor).__name__}.")
+from .schemas import InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
 class TJPRScraper(HTTPScraper):
@@ -192,7 +183,7 @@ class TJPRScraper(HTTPScraper):
                 ``retomada`` coletada sem as linhas da Corte IDH (por
                 :meth:`cjsg_download`, ou por :meth:`cjsg` sem a opção).
         """
-        _validar_incluir_corte_idh(incluir_corte_idh)
+        exigir_bool_incluir_corte_idh(incluir_corte_idh)
         tabela = tabela_da_retomada(
             resultados_brutos,
             lambda paginas: cjsg_parse(
@@ -302,7 +293,6 @@ class TJPRScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJPR`: fonte dos filtros aceitos.
         """
-        _validar_incluir_corte_idh(incluir_corte_idh)
         pesquisa_resolved = normalize_pesquisa(pesquisa)
         brutos = self._baixar(
             pesquisa_resolved,

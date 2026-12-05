@@ -156,8 +156,8 @@ class TRF6Scraper(BaseScraper):
     def _baixar(self, cnjs: list[str]) -> list[_Consulta]:
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada.
 
-        Regras de falha e de bloqueio anti-bot em :meth:`cpopg`. ``ImportError``
-        (``txtcaptcha`` ausente) propaga.
+        Regras de falha e de bloqueio anti-bot em :meth:`cpopg`. ``TxtcaptchaAusenteError``
+        (``txtcaptcha`` ausente), um ``ExtraAusenteError``, propaga.
         """
         return consultar_em_lote(
             tqdm(cnjs, desc="TRF6 cpopg"),
@@ -302,8 +302,8 @@ class TRF6Scraper(BaseScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando ``id_cnj`` não é texto nem lista de textos.
-            ImportError: Quando o pacote opcional ``txtcaptcha``, que resolve o
-                captcha, não está instalado.
+            TxtcaptchaAusenteError: Quando o pacote opcional ``txtcaptcha``,
+                que resolve o captcha, não está instalado.
 
         Returns:
             Uma linha por processo, com as colunas descritas acima.

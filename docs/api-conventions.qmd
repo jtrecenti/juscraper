@@ -47,10 +47,8 @@ text filter that combines with it.
 
 Some portals refuse a search without a term or without any field filled
 in. juscraper checks those requirements before any request and raises
-`ValueError` naming the parameters that would satisfy the portal: a
-`ValidationError` (a subclass of `ValueError`) where the schema checks
-them, a plain `ValueError` in TRF3 and ComunicaCNJ. A `pesquisa` with only
-spaces counts as missing.
+`ValidationError` (a subclass of `ValueError`) naming the parameters that
+would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 
 | Tribunal and method | What the portal requires |
 |---|---|
@@ -248,12 +246,12 @@ scraper.cjsg(pesquisa="teste", paginas=1) # downloads page 1 only
 scraper.cjsg(pesquisa="teste", paginas=3) # downloads pages 1-3
 ```
 
-### TRF3 `cpopg_parse`: from `htmls` to `brutos`
+### TRF1 and TRF3 `cpopg_parse`: from `htmls` to `brutos`
 
-The TRF3 public portal stopped serving the JSF detail page, so `cpopg_download` now returns one dict of JSON API envelopes per CNJ instead of HTML. `cpopg_parse` takes those dicts as `brutos`; `htmls=` raises `TypeError`, and HTML saved from the old portal must be downloaded again.
+The TRF1 and TRF3 public portals stopped serving the JSF detail page, so `cpopg_download` now returns one dict of JSON API envelopes per CNJ instead of HTML. `cpopg_parse` takes those dicts as `brutos`, and HTML saved from the old portal must be downloaded again. In TRF3, `htmls=` raises `TypeError`; in TRF1, where `htmls` was the parameter's name until the switch, it still works with a `DeprecationWarning` until 0.8.0.
 
 ```python
-# Before
+# Before (same for trf1)
 htmls = trf3.cpopg_download(cnjs)
 df = trf3.cpopg_parse(htmls=htmls, id_cnj_list=cnjs)
 
@@ -1005,7 +1003,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 Batch methods keep one row per requested item even when the item fails, and
 say why in the `motivo_falha` column (`None` when the item was read). This
 holds for TJSP `cpopg` (table `basicos`) and `cposg`; for `cpopg` of TRF1,
-TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF3; for `baixar_acordaos`,
+TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1, TRF3 and TJMG; for `baixar_acordaos`,
 `baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
@@ -1024,7 +1022,7 @@ partial Elasticsearch response.
 | `resposta_inesperada` | A page outside the known format, a compressed body that does not decompress, or another error without its own reason. |
 | `nao_pdf` | The PDF endpoint answered with something else; nothing was written. |
 | `sem_acordao` | The process was found, but without an accessible acórdão on that date. |
-| `bloqueio_anti_bot` | A bot manager (Akamai, CloudFront, AWS WAF, F5) challenged or blocked the request. |
+| `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
 | `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores` and TJSP `cpopg`/`cposg`. |
@@ -1044,21 +1042,34 @@ subclass. Wait a few minutes or switch networks, and ask again
 only for the failed rows. The values live in
 `juscraper.core.failures.MOTIVOS_FALHA`.
 
-TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF3
-`cposg(..., download_pecas=True)`, also add
+A captcha that fails over and over also ends the batch. In TRF6 `cpopg`,
+after `max_captcha_esgotado_seguidos` CNJs in a row with `captcha_esgotado`
+(default 3); in TJMG `cposg`, after 3 pages in a row (result or parties page)
+whose captcha the portal refused, or that still answered HTTP 401 after an
+accepted captcha. The rest of the batch gets `captcha_esgotado` without a
+request, and the warning says the batch stopped. In TJMG `cposg`, one row is
+one appeal (`recurso`): a case number with no appeal gets a row with only
+`id_cnj` and `motivo_falha` (`nao_encontrado` when the portal answers
+"Nenhum processo encontrado"), and an appeal whose parties page failed keeps
+its data, with `partes=None` and the reason in `motivo_falha`.
+
+TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF1 and
+TRF3 `cposg(..., download_pecas=True)`, also add
 `pecas_falhas`, a list per process of `{"id": ..., "motivo_falha": ...}` for
 the documents that failed; a failed document does not change the process's
-`motivo_falha`. In TRF1, TRF5 and TJPE, an error writing a document to disk
+`motivo_falha`. In TRF1, TRF3, TRF5 and TJPE, an error writing a document to disk
 (disk full, no permission) stops that process's documents: it and the ones
 not yet requested go to `pecas_falhas`, the row keeps the detail with
-`motivo_falha` `resposta_inesperada`, and the batch goes on. When the PJe
-session expires in the middle of a process's documents, the session is renewed
-once per process and the remaining documents are requested in the new one.
-In the TRF1, TRF5 and TJPE `cpopg` and `cpopg_download`, renewed sessions
-that come back expired `max_renovacoes_falhas_seguidas` times in a row
+`motivo_falha` `resposta_inesperada`, and the batch goes on. In TRF5 and
+TJPE, when the PJe session expires in the middle of a process's documents, the
+session is renewed once per process and the remaining documents are requested
+in the new one. In their `cpopg` and `cpopg_download`, renewed sessions that
+come back expired `max_renovacoes_falhas_seguidas` times in a row
 (constructor argument, default 2, `None` turns it off) end the batch: the
 following rows get `resposta_inesperada` (`None` in `cpopg_download`) without
-a request.
+a request. TRF1 and TRF3 query the JSON API, which has no session to renew:
+TRF1 still accepts `max_renovacoes_falhas_seguidas`, ignored with a
+`DeprecationWarning` until 0.8.0, with no replacement.
 
 Methods whose unit of work has no row to carry the reason (a page, a date
 window, an alias) raise `juscraper.core.exceptions.ColetaParcialError`

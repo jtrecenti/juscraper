@@ -31,14 +31,13 @@ import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from importlib import metadata
-from importlib.util import find_spec
+from importlib import import_module, metadata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
-from ...core.exceptions import ColetaParcialError
+from ...core.exceptions import ColetaParcialError, ExtraAusenteError
 from .selecao import identificar_selecao
 
 if TYPE_CHECKING:
@@ -113,16 +112,17 @@ def _versao() -> str:
         return "desconhecida"
 
 
-def exigir_pyarrow() -> None:
-    """Levanta ``ImportError`` com a instalação a fazer quando falta o pyarrow, que grava o Parquet.
+def exigir_pyarrow(tribunal: str | None = None) -> None:
+    """Levanta ``ExtraAusenteError`` com a instalação a fazer quando falta o pyarrow, que grava o Parquet.
 
     Chamada ao abrir a pasta, antes de qualquer requisição.
     """
-    if find_spec("pyarrow") is None:
-        raise ImportError(
-            "retomada= grava cada página em Parquet e precisa do pyarrow. "
-            "Instale com: pip install 'juscraper[retomada]' (ou pip install pyarrow)."
-        )
+    try:
+        import_module("pyarrow")  # extra opcional `retomada`: só confere a instalação
+    except ImportError as exc:
+        raise ExtraAusenteError(
+            "pyarrow", "retomada", uso="a retomada (retomada=), que grava cada página em Parquet,", tribunal=tribunal
+        ) from exc
 
 
 def _travar(arquivo: TextIO) -> None:
@@ -208,14 +208,14 @@ class Retomada:
         identidade: A busca (:func:`identidade_da_busca`).
 
     Raises:
-        ImportError: Sem o pyarrow.
+        ExtraAusenteError: Sem o pyarrow (subclasse de ``ImportError``).
         ValueError: A pasta guarda outra busca, tem arquivos que não são de
             uma retomada, o manifesto está corrompido ou outra execução a usa.
     """
 
     def __init__(self, pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str, str] | None = None) -> None:
         """Abre a pasta, trava-a e confere o manifesto, antes de qualquer requisição."""
-        exigir_pyarrow()
+        exigir_pyarrow(identidade.get("tribunal"))
         self.pasta = pasta
         self.identidade = identidade
         self.fins_abertos = dict(fins_abertos or {})

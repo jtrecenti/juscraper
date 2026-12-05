@@ -512,3 +512,22 @@ class PortalComTeto:
         if self.falhar and self.falhar(pedido if filtro is None else filtro):
             raise requests.ConnectionError("portal caiu")
         self.pedidos.append(pedido)
+
+
+def falhar_leitura_em(
+    monkeypatch: pytest.MonkeyPatch, modulo: object, nome: str, *ruins: str, erro: type[Exception] = AttributeError
+) -> None:
+    """Faz o leitor de um arquivo ``modulo.nome`` levantar ``erro`` nos arquivos ``ruins``.
+
+    O default é o ``AttributeError`` da marcação ilegível, que perde só o
+    arquivo. Cada item de ``ruins`` é o fim do caminho, como
+    ``cjsg_00002.html`` ou ``janela_2/cjsg_00002.html``.
+    """
+    ler = getattr(modulo, nome)
+
+    def ler_ou_falhar(caminho: str | Path) -> Any:
+        if any(Path(caminho).as_posix().endswith(f"/{ruim}") for ruim in ruins):
+            raise erro("'NoneType' object has no attribute 'find'")
+        return ler(caminho)
+
+    monkeypatch.setattr(modulo, nome, ler_ou_falhar)

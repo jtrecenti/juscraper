@@ -24,11 +24,13 @@ from __future__ import annotations
 import logging
 import math
 import re
+from functools import partial
 
 import requests
 from bs4 import BeautifulSoup, Tag
 
 from ...core.http import RequestFn
+from ...core.tls_navegador import montar_tls_navegador, tls_navegador_disponivel
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -41,10 +43,10 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
-from ._tls import montar_tls_navegador, tls_navegador_disponivel
+from .._pje_api.download import guarda_anti_bot
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3, _chave_caso
-from .download import guarda_akamai
+from .download import TRIBUNAL
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
 
@@ -97,9 +99,9 @@ def build_cjsg_session() -> requests.Session:
     """Cria a sessão isolada de uma busca, com os cabeçalhos de navegador.
 
     Com o extra ``juscraper[tls]`` instalado, monta o transporte com TLS do
-    Chrome (:mod:`._tls`). Sem ele, a sessão fica com o ``requests``, que o
-    Akamai do portal atende de IP residencial, mas deixa sem resposta até o
-    timeout de IP de datacenter (medido em 15/11/2026).
+    Chrome (:mod:`juscraper.core.tls_navegador`). Sem ele, a sessão fica com
+    o ``requests``, que o Akamai do portal atende de IP residencial, mas deixa
+    sem resposta até o timeout de IP de datacenter (medido em 15/11/2026).
     """
     session = requests.Session()
     session.headers.update(CJSG_HEADERS)
@@ -305,14 +307,14 @@ def build_cjsg_payload(inp: InputCJSGTRF3) -> dict[str, str]:
     dropdown da aba e troca os dois campos pelos da opção que casa com o
     texto (:func:`_campos_orgao`). Esta função também não aplica as
     checagens do formulário (critério obrigatório, datas); as que importam
-    ficam em ``validar_combinacoes``.
+    ficam no schema (``InputCJSGTRF3``).
 
     O formulário tem um só par de datas (``data_inicial`` e ``data_final``) e
     o seletor ``data_tipo``. Com data de publicação em ``inp``, o par leva as
     datas de publicação e ``data_tipo`` vale ``"0"``; nos demais casos leva as
     de julgamento e vale ``"1"``, que na aba de monocráticas é a data da
-    decisão. ``validar_combinacoes`` recusa os dois tipos juntos antes de a
-    busca chegar aqui.
+    decisão. O schema recusa os dois tipos juntos antes de a busca chegar
+    aqui.
 
     Args:
         inp: Filtros da busca, como saem de ``apply_input_pipeline_search``.
@@ -550,7 +552,7 @@ def cjsg_download_manager(
     """
     payload = build_cjsg_payload(inp)
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
-    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": guarda_akamai}
+    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}
 
     aba = request_fn("GET", index_url, **comum)
     aba.encoding = "utf-8"

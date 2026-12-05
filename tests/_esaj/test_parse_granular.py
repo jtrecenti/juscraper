@@ -28,7 +28,7 @@ from juscraper.courts._esaj.parse import (
     cjsg_parse_manager,
 )
 from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
-from tests._helpers import load_sample
+from tests._helpers import falhar_leitura_em, load_sample
 
 _TESTS = Path(__file__).parents[1]
 
@@ -661,14 +661,7 @@ class TestCJSGParseManager:
     @staticmethod
     def _falhar_em(monkeypatch, *ruins):
         """Faz o parser de um arquivo levantar o ``AttributeError`` da marcação ilegível nos arquivos ``ruins``."""
-        ler = _parse_single_page
-
-        def ler_ou_falhar(caminho):
-            if Path(caminho).name in ruins:
-                raise AttributeError("'NoneType' object has no attribute 'find'")
-            return ler(caminho)
-
-        monkeypatch.setattr(esaj_parse, "_parse_single_page", ler_ou_falhar)
+        falhar_leitura_em(monkeypatch, esaj_parse, "_parse_single_page", *ruins)
 
     def test_diretorio_com_arquivo_ilegivel_levanta_coleta_parcial(self, tmp_path, monkeypatch):
         """Página perdida não some do resultado: o erro sobe com as lidas em ``.resultado``, como no cjpg.
@@ -685,7 +678,9 @@ class TestCJSGParseManager:
 
         # O caminho relativo distingue a página perdida entre as pastas das janelas.
         perdida = re.escape(str(Path("janela_2", "ruim.html")))
-        with pytest.raises(ColetaParcialError, match=rf"cjsg: 1 de 3 página\(s\) falharam: {perdida}\.") as excecao:
+        pasta = re.escape(str(tmp_path.resolve()))
+        esperado = rf"cjsg: 1 de 3 página\(s\) em {pasta} falharam: {perdida}\."
+        with pytest.raises(ColetaParcialError, match=esperado) as excecao:
             cjsg_parse_manager(str(tmp_path))
 
         uma_pagina = _parse_single_page(tmp_path / "cjsg_00001.html")

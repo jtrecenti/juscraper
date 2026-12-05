@@ -22,7 +22,6 @@ from pydantic import ValidationError
 
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import ler_data_iso, tabela
-from ...utils.cnj import clean_cnj
 from ...utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data, leitores_json
 from ...utils.pagination import (
     Contagem,
@@ -36,7 +35,7 @@ from ...utils.pagination import (
     menor_pagina,
     tabela_da_retomada,
 )
-from ...utils.params import converter_intervalo_usuario, informado, normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import RESPOSTA, ler_resposta, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ
@@ -61,20 +60,6 @@ _LISTA = PaginaEsperada(
     descricao="a lista de comunicações (JSON com 'items')",
     motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
 )
-
-
-def _exigir_pesquisa_ou_numero(pesquisa: str | None, numero_processo: str | None) -> None:
-    """Levanta antes do schema e da rede quando falta o filtro principal.
-
-    O schema aceita os dois vazios (``pesquisa`` tem o tipo canônico ``str``,
-    com ``""`` como ausência), então a exigência de um dos dois mora aqui.
-    """
-    # Número sem dígitos iria como ``numeroProcesso=""``, e termo só com espaços
-    # como ``texto=   ``: as duas, uma consulta sem filtro.
-    if not informado(pesquisa) and not (numero_processo and clean_cnj(numero_processo)):
-        raise ValueError(
-            "ComunicaCNJScraper.listar_comunicacoes(): informe pesquisa, numero_processo ou os dois."
-        )
 
 
 class ComunicaCNJScraper(HTTPScraper):
@@ -178,9 +163,8 @@ class ComunicaCNJScraper(HTTPScraper):
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando nem ``pesquisa`` nem ``numero_processo`` são
-                informados.
-            ValidationError: Quando um filtro tem formato inválido.
+            ValidationError: Quando um filtro tem formato inválido, ou quando
+                nem ``pesquisa`` nem ``numero_processo`` são informados.
             ValueError: Quando o intervalo de datas é inválido (fim antes
                 de início, formato divergente do backend).
             PaginaInesperadaError: Quando uma resposta não traz a lista
@@ -206,7 +190,6 @@ class ComunicaCNJScraper(HTTPScraper):
             :class:`InputListarComunicacoesComunicaCNJ` -- schema pydantic
             e a fonte da verdade dos filtros aceitos.
         """
-        _exigir_pesquisa_ou_numero(pesquisa, kwargs.get("numero_processo"))
         # Aceita ``DD/MM/YYYY`` na entrada por conveniencia, mas a API
         # espera o ``BACKEND_DATE_FORMAT`` do schema (ISO ``YYYY-MM-DD``).
         converter_intervalo_usuario(

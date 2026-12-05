@@ -11,7 +11,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
+from .download import CJPG_CORE, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
 from .parse import cjsg_parse
 from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES, OrdenacaoCJSG
 
@@ -80,11 +80,6 @@ class TJESScraper(HTTPScraper):
             Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
                 que :meth:`cjsg_parse` lê.
         """
-        if core not in CJSG_CORES:
-            raise ValueError(
-                f"cjsg nao suporta core='{core}'. Use um de: {', '.join(sorted(CJSG_CORES))}. "
-                "Para primeiro grau (pje1g), use cjpg()."
-            )
         inp = apply_input_pipeline_search(
             InputCJSGTJES,
             "TJESScraper.cjsg_download()",
@@ -192,8 +187,8 @@ class TJESScraper(HTTPScraper):
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos, inclusive
                 ``data_publicacao_*``.
-            ValidationError: Para os demais erros de validação do schema.
-            ValueError: Quando ``core`` não é um dos cores de segundo grau (para
+            ValidationError: Para os demais erros de validação do schema,
+                inclusive ``core`` fora dos cores de segundo grau (para
                 ``pje1g``, usar :meth:`cjpg`).
 
         Returns:

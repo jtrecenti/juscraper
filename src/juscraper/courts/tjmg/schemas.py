@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -22,6 +22,7 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     SearchBase,
 )
+from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
 
@@ -79,6 +80,18 @@ class InputCPOSGTJMG(CnjInputBase):
     Mascara e opcional.
     """
 
+    @field_validator("id_cnj")
+    @classmethod
+    def _vinte_ou_dezessete_digitos(cls, id_cnj: str | list[str]) -> str | list[str]:
+        numeros = [clean_cnj(numero) for numero in ([id_cnj] if isinstance(id_cnj, str) else id_cnj)]
+        invalidos = [numero for numero in numeros if len(numero) not in (17, 20)]
+        if invalidos:
+            raise ValueError(
+                "TJMG cposg aceita CNJ (20 digitos) ou numero TJMG (17 digitos); "
+                f"recebido: {invalidos}"
+            )
+        return id_cnj
+
 
 class OutputCPOSGTJMG(OutputCnjConsultaBase):
     """Colunas de uma linha do DataFrame de :meth:`TJMGScraper.cposg` (uma por recurso).
@@ -87,9 +100,11 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     dicts ``{"tipo", "nome", "baixa", "advogados"}``; ``advogados`` e uma
     lista de ``{"oab", "nome"}``, com ``oab`` ``None`` quando ausente.
     Recursos em segredo de justica vem com ``segredo_justica=True`` e os
-    demais campos ``None``; ``partes=None`` com ``segredo_justica=False``
-    indica falha ao baixar as partes. Numeros nao encontrados geram uma
-    linha so com ``id_cnj`` (fora deste contrato).
+    demais campos ``None``. ``motivo_falha`` e ``None`` no recurso lido e,
+    quando a pagina de partes falhou, traz o motivo dela, com
+    ``partes=None`` (vocabulario em :data:`juscraper.core.failures.MOTIVOS_FALHA`).
+    O numero sem recurso (nao encontrado ou consulta que falhou) gera uma
+    linha so com ``id_cnj`` e ``motivo_falha`` (fora deste contrato).
     """
 
     processo: str
@@ -103,3 +118,4 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     data_cadastramento: datetime.date | None = None
     data_distribuicao: datetime.date | None = None
     partes: list[dict] | None = None
+    motivo_falha: str | None = None

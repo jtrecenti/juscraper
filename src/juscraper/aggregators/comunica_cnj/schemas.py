@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...schemas import AutoChunkMixin, PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...utils.cnj import clean_cnj
+from ...utils.params import informado
 
 
 class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaMixin):
@@ -35,8 +37,8 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
         auto_chunk: Com ``paginas=None``, divide por data de disponibilizacao
             a busca cuja contagem para no teto de 10000 (default ``True``).
 
-    Pelo menos um de ``pesquisa`` e ``numero_processo`` e exigido; o client
-    confere antes do schema.
+    Pelo menos um de ``pesquisa`` e ``numero_processo`` e exigido; o
+    ``numero_processo`` sem digitos conta como ausente.
 
     Os nomes ``data_inicio``/``data_fim`` ficaram **fora** do canonico de
     proposito: o ComunicaCNJ filtra por data de disponibilizacao, e o nome
@@ -61,6 +63,19 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
         extra="forbid",
         arbitrary_types_allowed=True,
     )
+
+    @model_validator(mode="after")
+    def _exige_pesquisa_ou_numero(self) -> InputListarComunicacoesComunicaCNJ:
+        """Recusa a busca sem termo e sem número, que a API atenderia sem filtro.
+
+        Número sem dígitos iria como ``numeroProcesso=""``, e termo só com
+        espaços como ``texto=   ``: as duas, uma consulta sem filtro.
+        """
+        if not informado(self.pesquisa) and not (self.numero_processo and clean_cnj(self.numero_processo)):
+            raise ValueError(
+                "ComunicaCNJScraper.listar_comunicacoes(): informe pesquisa, numero_processo ou os dois."
+            )
+        return self
 
 
 class OutputListarComunicacoesComunicaCNJ(BaseModel):

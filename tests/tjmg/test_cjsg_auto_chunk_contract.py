@@ -47,7 +47,7 @@ _REPETITIVOS = "categorizada_repetitivos.html"
 # O aviso da primeira divisão tem teste próprio; nos demais é esperado.
 pytestmark = [
     pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning"),
-    pytest.mark.usefixtures("mock_txtcaptcha"),
+    pytest.mark.usefixtures("txtcaptcha_falso"),
 ]
 
 

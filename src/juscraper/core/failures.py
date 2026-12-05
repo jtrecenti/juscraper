@@ -37,6 +37,7 @@ from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
+    ExtraAusenteError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
     RetryExhaustedError,
@@ -366,15 +367,15 @@ def consultar_processo(
 
     O bloqueio anti-bot sai :data:`MOTIVO_BLOQUEIO_ANTI_BOT`, que encerra o
     lote em :func:`consultar_em_lote`; outro erro sai pelo
-    :func:`motivo_falha_ou_inesperada`. ``ImportError`` (extra ausente)
-    propaga. ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu.
+    :func:`motivo_falha_ou_inesperada`. ``ExtraAusenteError`` (extra
+    ausente) propaga. ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu.
     """
     try:
         return buscar(cnj), None
     except BotChallengeBlockedError as exc:
         logger.warning("%s: bloqueio anti-bot em %s; o lote para aqui: %s", tribunal, cnj, exc)
         return None, MOTIVO_BLOQUEIO_ANTI_BOT
-    except ImportError:
+    except ExtraAusenteError:
         raise
     except Exception as exc:  # noqa: BLE001 — resiliência por item
         logger.warning("Erro ao consultar %s: %s", cnj, exc)

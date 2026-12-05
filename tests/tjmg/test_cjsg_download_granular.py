@@ -8,14 +8,12 @@ projeto ja segue esse padrao (ver ``tests/jusbr/test_download_granular.py``
 e ``tests/trf1/test_cpopg_contract.py``).
 
 O caminho feliz de ``resolver_captcha`` (PNG -> decrypt -> DWR) ja e
-exercido em ``test_cjsg_contract.py``; aqui cobrimos so o caso de borda
-do lazy import (``txtcaptcha`` ausente -> ``RuntimeError`` descritivo),
-conforme pedido explicito da issue #159.
+exercido em ``test_cjsg_contract.py``; aqui cobrimos os casos de borda:
+``txtcaptcha`` ausente (``TxtcaptchaAusenteError``, issue #159) e leitura
+vazia.
 """
 from __future__ import annotations
 
-import sys
-from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -23,9 +21,9 @@ import pytest
 import requests
 import responses
 
-from juscraper.core.exceptions import CaptchaEsgotadoError
+from juscraper.core.exceptions import CaptchaEsgotadoError, TxtcaptchaAusenteError
 from juscraper.core.failures import MOTIVO_CAPTCHA_ESGOTADO, motivo_falha_ou_inesperada
-from juscraper.courts.tjmg.captcha import resolver_captcha
+from juscraper.courts.tjmg.captcha import exigir_captcha, resolver_captcha
 from juscraper.courts.tjmg.download import (
     CAPTCHA_CJSG,
     SEARCH_URL,
@@ -252,20 +250,37 @@ class TestSolveCaptcha:
     """Caso de borda do lazy import: ``txtcaptcha`` ausente.
 
     O caminho feliz ja e coberto pelos contratos de ``cjsg`` em
-    ``test_cjsg_contract.py``, que mockam ``sys.modules["txtcaptcha"]``
-    via fixture ``mock_txtcaptcha``. Duplicar aqui exigiria reconstruir
-    ``OrderedRegistry`` com os 3 GETs de PNG + 1 POST DWR; e redundante.
+    ``test_cjsg_contract.py``, que usam a fixture ``txtcaptcha_falso``.
+    Duplicar aqui exigiria reconstruir ``OrderedRegistry`` com os 3 GETs de
+    PNG + 1 POST DWR; e redundante.
     """
 
-    def test_raises_runtime_error_quando_txtcaptcha_ausente(self, mocker):
-        # ``sys.modules["txtcaptcha"] = None`` faz ``import txtcaptcha``
-        # levantar ``ImportError`` em Python 3 (sentinela documentada).
-        mocker.patch.dict(sys.modules, {"txtcaptcha": None})
+    def test_txtcaptcha_ausente_levanta_o_erro_comum_antes_da_rede(self, txtcaptcha_falso):
+        txtcaptcha_falso.ausente()
         request_fn = MagicMock()
-        with pytest.raises(RuntimeError, match="TJMG requires txtcaptcha"):
+        # Também é ``RuntimeError``, o erro que o TJMG levantava antes.
+        with pytest.raises(RuntimeError, match=r"TJMG: .*pip install 'juscraper\[captcha\]'") as erro:
             resolver_captcha(request_fn, CAPTCHA_CJSG)
+        assert isinstance(erro.value, TxtcaptchaAusenteError)
         # O import e a primeira coisa: nenhum request foi disparado.
         request_fn.assert_not_called()
+
+
+def test_leitura_vazia_do_captcha_vai_ao_dwr_e_esgota_as_tentativas(txtcaptcha_falso):
+    """Sem leitura, o código vazio vai ao DWR, que o recusa, até ``CaptchaEsgotadoError``.
+
+    O DWR recusou o código vazio como um errado ao vivo, em 02/12/2026.
+    """
+    txtcaptcha_falso.resposta = []
+    img_resp = MagicMock(content=b"\x89PNG\r\n\x1a\n fake png bytes")
+    recusa = MagicMock(text="dwr.engine._remoteHandleCallback('0','0',false);")
+    request_fn = MagicMock(side_effect=[img_resp, recusa] * 3)
+
+    with pytest.raises(CaptchaEsgotadoError):
+        exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123")
+
+    corpos = [c.kwargs["data"] for c in request_fn.call_args_list if c.args[0] == "POST"]
+    assert corpos == [CAPTCHA_CJSG.corpo_dwr("", "JSID123")] * 3
 
 
 def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
@@ -277,19 +292,8 @@ def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
     assert _jsessionid(session) == "WWW5"
 
 
-def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(mocker):
+def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(txtcaptcha_falso):
     """O arquivo temporário seguro (#271) é conferido em ``tests/core/test_captcha.py``; aqui, o que o TJMG passa."""
-    seen: dict[str, Any] = {}
-
-    def fake_decrypt(paths, **kwargs):
-        seen["basename"] = Path(paths[0]).name
-        seen["kwargs"] = kwargs
-        return ["12345"]
-
-    fake = MagicMock()
-    fake.decrypt = fake_decrypt
-    mocker.patch.dict(sys.modules, {"txtcaptcha": fake})
-
     img_resp = MagicMock()
     img_resp.content = b"\x89PNG\r\n\x1a\n fake png bytes"
     dwr_resp = MagicMock()
@@ -297,8 +301,10 @@ def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(mocker):
     request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
     assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
 
-    assert seen["kwargs"] == {"mask": "[0-9]", "length": 5}
-    assert seen["basename"].startswith("tjmg_captcha_")
+    (leitura,) = txtcaptcha_falso.chamadas
+    assert leitura.conteudo == img_resp.content
+    assert leitura.opcoes == {"mask": "[0-9]", "length": 5}
+    assert leitura.caminho.name.startswith("tjmg_captcha_")
 
 
 # ---------------------------------------------------------------------------

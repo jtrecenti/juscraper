@@ -23,7 +23,7 @@ LACOS = ("baixar_paginas_pedidas", "baixar_com_teto", "baixar_dividindo_por_data
 
 # caminho -> (chamadas sem ``retomada=``, motivo)
 EXCECOES: dict[str, tuple[int, str]] = {
-    "courts/tjmg/download.py": (2, "várias listas por janela (busca categorizada): fora da retomada comum"),
+    "courts/tjmg/download.py": (1, "índice de listas (busca categorizada): fora da retomada comum"),
     "courts/tjpe/download.py": (2, "várias listas por janela (acórdãos e monocráticas): fora da retomada comum"),
     "aggregators/falcao/client.py": (1, "checkpoint próprio (checkpoint_dir/resume)"),
 }

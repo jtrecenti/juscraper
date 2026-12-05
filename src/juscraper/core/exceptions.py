@@ -182,6 +182,86 @@ class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
     """
 
 
+class ExtraAusenteError(_RecriaSemInit, ImportError):
+    """Falta o pacote de um extra opcional do juscraper (``pip install 'juscraper[<extra>]'``).
+
+    Quem importa um extra opcional captura o ``ImportError`` do import e
+    levanta esta exceção com ``from exc``; ``raise ImportError(...)`` escrito
+    à mão não passa no gate de ``tests/core/test_extra_ausente.py``. Não vira
+    falha da linha: nenhuma consulta seguinte passaria, e a mensagem diz o que
+    instalar. Os lotes e o WAF a deixam propagar por ``except ExtraAusenteError``.
+    Herda de ``ImportError``, o erro levantado antes dela, e ``name`` é o
+    pacote que falta.
+
+    Attributes:
+        pacote: Módulo que não pôde ser importado (``"playwright"``).
+        extra: Extra do juscraper que o traz (``"waf"``).
+        tribunal: Sigla do tribunal que precisou do pacote, ou ``None``
+            quando o uso não é de um tribunal só (o login pelo gov.br).
+    """
+
+    def __init__(
+        self,
+        pacote: str,
+        extra: str,
+        *,
+        uso: str,
+        tribunal: str | None = None,
+        complemento: str = "",
+    ) -> None:
+        """Monta a mensagem comum com o uso, o pacote e o extra a instalar.
+
+        Args:
+            pacote: Módulo que não pôde ser importado.
+            extra: Extra do juscraper que o traz.
+            uso: O que precisa do pacote, em minúscula (``"a leitura do
+                captcha de imagem"``); abre a mensagem.
+            tribunal: Sigla do tribunal, que vai no começo da mensagem.
+            complemento: Frase acrescentada ao fim, como um passo a mais
+                da instalação ou outro caminho sem o extra.
+        """
+        self.pacote = pacote
+        self.extra = extra
+        self.tribunal = tribunal
+        sujeito = f"{tribunal}: {uso}" if tribunal else uso[:1].upper() + uso[1:]
+        mensagem = (
+            f"{sujeito} precisa do pacote opcional `{pacote}`. "
+            f"Instale o extra que o traz: `pip install 'juscraper[{extra}]'`."
+        )
+        super().__init__(f"{mensagem} {complemento}" if complemento else mensagem, name=pacote)
+
+    def __setstate__(self, state: object) -> None:
+        """Restaura também ``name`` e ``msg`` do ``ImportError``, que não ficam no ``__dict__``."""
+        super().__setstate__(state)
+        # ``getattr``: um estado sem ``pacote`` (pickle de antes dele) não quebra a leitura.
+        self.name = getattr(self, "pacote", None)
+        self.msg = str(self.args[0]) if self.args else ""
+
+
+class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):
+    """O raspador precisa ler um captcha de imagem, e o ``txtcaptcha`` (extra ``[captcha]``) não está instalado.
+
+    Levantada por :func:`juscraper.core.captcha.exigir_txtcaptcha`, com o
+    ``ImportError`` original encadeado. Herda de :class:`ExtraAusenteError`,
+    que é ``ImportError`` (o erro que o TRF6 levantava antes dela), e de
+    ``RuntimeError`` (o do TJMG), para que o ``except`` de quem já os
+    capturava continue valendo.
+
+    Attributes:
+        tribunal: Sigla do tribunal cujo captcha seria lido.
+    """
+
+    tribunal: str
+
+    def __init__(self, tribunal: str) -> None:
+        """Monta a mensagem com o tribunal e o extra a instalar.
+
+        Args:
+            tribunal: Sigla do tribunal cujo captcha seria lido.
+        """
+        super().__init__("txtcaptcha", "captcha", uso="a leitura do captcha de imagem", tribunal=tribunal)
+
+
 class BotChallengeBlockedError(_RecriaSemInit):
     """Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).
 
