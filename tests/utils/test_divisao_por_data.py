@@ -1069,3 +1069,66 @@ def test_retomada_com_indice_da_o_mesmo_resultado_sem_retomada_com_repetidos_ent
 
     assert len(esperado) == len(set(esperado)) == 12
     assert df["id"].tolist() == esperado
+
+
+@requer_pyarrow
+def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_levanta_sem_baixar_de_novo(tmp_path):
+    """A busca que coube no teto e agora passa dele não é dividida: a divisão baixaria de novo o que a pasta tem."""
+    portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
+    portal.falhar_na_lista = ("b", 2)
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path)
+
+    portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
+    with pytest.raises(ValueError, match=r"passou do teto.*use outra pasta"):
+        _indice_na_pasta(portal, tmp_path)
+
+    assert portal.pedidos == [(None, None, 1)]
+    assert portal.pedidos_de_lista == []
+
+
+@requer_pyarrow
+def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path):
+    """A busca dividida que agora cabe no teto segue nas mesmas janelas, sem baixar de novo pelo laço comum."""
+    esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
+                                    None, None, None, auto_chunk=True))
+    completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    _indice_na_pasta(completo, tmp_path / "completo")
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path / "pasta")
+
+    class _QueEncolheu(_PortalComIndice):
+        def buscar(self, inicio, fim, pagina):
+            resposta = super().buscar(inicio, fim, pagina)
+            return {**resposta, "total": 5} if (inicio, fim) == (None, None) else resposta
+
+    portal = _QueEncolheu(_itens_em_listas(12, em_b=6), teto=6)
+    df = _indice_na_pasta(portal, tmp_path / "pasta")
+
+    assert df["id"].tolist() == esperado
+    janelas = {(inicio, fim) for inicio, fim, _ in completo.pedidos}
+    assert {(inicio, fim) for inicio, fim, _ in portal.pedidos} <= janelas
+
+
+@requer_pyarrow
+def test_divisao_com_indice_retomada_mantem_os_itens_sem_chave(tmp_path):
+    """O item sem chave de uma janela completa na pasta não tira das seguintes os seus iguais sem chave."""
+    def itens() -> list[dict]:
+        lista = _itens_em_listas(12, em_b=6)
+        lista[0]["id"] = lista[-1]["id"] = None  # o mais recente e o mais antigo, em janelas diferentes
+        return lista
+
+    esperado = baixar_com_teto(_PortalComIndice(itens(), teto=6).busca(), None, None, None, auto_chunk=True)
+    completo = _PortalComIndice(itens(), teto=6)
+    _indice_na_pasta(completo, tmp_path / "completo")
+    portal = _PortalComIndice(itens(), teto=6)
+    portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path / "pasta")
+
+    df = _indice_na_pasta(_PortalComIndice(itens(), teto=6), tmp_path / "pasta")
+
+    assert len(df) == sum(len(pagina["itens"]) for pagina in esperado) == 12
+    assert df["id"].isna().sum() == 2

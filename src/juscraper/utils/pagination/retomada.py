@@ -212,10 +212,11 @@ class _Indice:
                 registro = json.loads(linha)
             except ValueError:
                 continue  # a linha cortada por uma queda no meio da gravação: a página é pedida de novo
+            # O total e as listas de uma janela valem pelo último registro: a sessão que os relê e acha outros os grava.
             if "total" in registro:
-                self.janelas.setdefault(registro["janela"], registro["total"])
+                self.janelas[registro["janela"]] = registro["total"]
             elif "listas" in registro:
-                self.listas.setdefault(registro["janela"], registro["listas"])
+                self.listas[registro["janela"]] = registro["listas"]
             elif registro["arquivo"] in gravados:
                 gravada = PaginaGravada(registro["itens"], tuple(registro["chaves"]), registro["arquivo"])
                 self.paginas[(registro["janela"], registro["pagina"])] = gravada
@@ -355,6 +356,7 @@ class Retomada:
             "totais": {},
             "ordem": {},
             "divisao": None,
+            "caminhos": {},
         }
         self._gravar_manifesto()
         return self.manifesto
@@ -413,10 +415,14 @@ class Retomada:
     def registrar_janela(self, janela: str, total: int) -> None:
         """Registra o total da janela visitada, que decide se ela se parte, antes de gravar as páginas dela.
 
-        Vale também para a lista de uma janela (``janela/lista``), com o total que a lista informou.
+        Vale também para a lista de uma janela (``janela/lista``), com o total
+        que a lista informou. A janela visitada não volta a ser contada (a
+        divisão usa o total gravado); a lista incompleta, sim, porque a página
+        1 dela é pedida de novo, e o total novo substitui o gravado: é ele que
+        decide as páginas baixadas e, depois, se a lista está completa.
         """
         chave = self._chave(janela) or ""
-        if chave not in self._indice.janelas:
+        if self._indice.janelas.get(chave) != total:
             self._acrescentar({"janela": chave, "total": total})
             self._indice.janelas[chave] = total
             self._indice.partes.setdefault(chave, len(self._indice.partes))
@@ -429,9 +435,14 @@ class Retomada:
         return self._indice.listas.get(self._chave(janela) or "")
 
     def registrar_listas(self, janela: str, listas: list[str | None]) -> None:
-        """Registra as listas do índice da janela (:meth:`listas`), para a retomada pular a janela completa."""
+        """Registra as listas do índice da janela (:meth:`listas`), para a retomada pular a janela completa.
+
+        O índice relido com outras listas (uma que o portal criou depois)
+        substitui o gravado, para que a janela só passe por completa com todas
+        as listas de agora.
+        """
         chave = self._chave(janela) or ""
-        if chave not in self._indice.listas:
+        if self._indice.listas.get(chave) != listas:
             self._acrescentar({"janela": chave, "listas": listas})
             self._indice.listas[chave] = listas
 
@@ -481,6 +492,35 @@ class Retomada:
             self._gravar_manifesto()
             return fim
         return str(divisao["fim"])
+
+    def manter_divisao(self, *, dividir: bool) -> bool:
+        """Se a coleta desta parte é dividida por data: o caminho da sessão que começou a pasta, ou ``dividir``.
+
+        A busca que cruza o teto entre as sessões não troca de caminho, porque
+        o novo baixaria de novo, em outras partes da pasta, o que o anterior já
+        gravou. A dividida segue dividida: a busca original tem o total
+        gravado e se parte nas mesmas janelas. A baixada sem divisão que agora
+        passa do teto levanta, se já tem item gravado.
+
+        Raises:
+            ValueError: A busca baixada sem divisão passou do teto e precisa
+                ser dividida.
+        """
+        caminhos = self.manifesto.setdefault("caminhos", {})
+        parte = self._chave() or ""
+        anterior = caminhos.get(parte)
+        if anterior == "divisao":
+            return True
+        if anterior == "laco" and dividir and self.tem_itens():
+            raise ValueError(
+                f"{self.tribunal}: a busca passou do teto desde a sessão que começou a pasta {self.pasta}, que a "
+                "baixava sem divisão; dividida por data, ela baixaria de novo o que já está na pasta. Para a "
+                "busca de agora inteira, use outra pasta."
+            )
+        if anterior != (caminho := "divisao" if dividir else "laco"):
+            caminhos[parte] = caminho
+            self._gravar_manifesto()
+        return dividir
 
     # ------------------------------------------------------------------ leitura
 

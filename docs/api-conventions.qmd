@@ -754,6 +754,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   and electronic) has its own part of the folder. A resume still opens the
   search itself to read the current total: in TJMG, the captcha session and
   page 1; in TJPE, three requests for each search.
+- A folder keeps the path its first session took, even if the total crosses
+  the cap between sessions: a split search stays split, in the same windows,
+  and a search downloaded without the split that now passes the cap raises
+  `ValueError` (splitting it would download again, apart, what the folder
+  already has; use another folder for the current search).
 - Two runs cannot share a folder at the same time: the second raises
   `ValueError`.
 

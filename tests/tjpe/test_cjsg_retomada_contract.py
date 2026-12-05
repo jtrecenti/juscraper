@@ -182,3 +182,17 @@ def test_parametro_diferente_na_mesma_pasta_levanta_antes_da_busca(tmp_path):
 
     with _sessao(), pytest.raises(ValueError, match="tipo_decisao"):
         _meios(tmp_path, meio_tramitacao="FISICO", tipo_decisao="todos")
+
+
+def test_busca_que_passa_do_teto_na_retomada_levanta_sem_dividir(tmp_path):
+    """A busca baixada sem divisão que agora chega ao teto não é dividida: baixaria de novo o que a pasta tem."""
+    with _sessao():
+        _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
+        _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+        assert len(_cjsg(retomada=tmp_path)) == 4
+
+    with _sessao() as rsps:
+        _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+        with pytest.raises(ValueError, match="passou do teto"):
+            _cjsg(retomada=tmp_path)
+        assert len(rsps.calls) == 2

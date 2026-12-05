@@ -515,16 +515,17 @@ def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -
     return _Escolha(html, vs, contagens_da_escolha(html))
 
 
-def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha) -> str:
+def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha, *, dividir: bool = False) -> str:
     """O tipo a baixar: o pedido; em ``"todos"``, os acórdãos, ou as monocráticas sem acórdão.
 
-    Na busca no teto, os acórdãos zerados na escolha não dizem que a busca
-    não tem acórdão: o teto pode ter sido preenchido pelas monocráticas, e a
-    divisão vai atrás dos acórdãos (:func:`_baixar_dividindo_todos`).
+    Na busca no teto, ou na dividida, os acórdãos zerados na escolha não
+    dizem que a busca não tem acórdão: o teto pode ter sido preenchido pelas
+    monocráticas, e a divisão vai atrás dos acórdãos
+    (:func:`_baixar_dividindo_todos`).
     """
     if tipo_decisao != "todos":
         return _ROTULO_DO_TIPO[tipo_decisao]
-    return _ACORDAOS if escolha.contagens.get(_ACORDAOS) or escolha.no_teto else _MONOCRATICAS
+    return _ACORDAOS if escolha.contagens.get(_ACORDAOS) or escolha.no_teto or dividir else _MONOCRATICAS
 
 
 def cjsg_download(
@@ -589,11 +590,14 @@ def cjsg_download(
     paginas = inp.paginas_normalizadas
     recusar_alem_do_teto(paginas, _PAGINAS_NO_TETO, tribunal="TJPE")
     escolha = _abrir_busca(request_fn, inp, sleep_time)
-    rotulo = _rotulo_pedido(inp.tipo_decisao, escolha)
-    if not escolha.contagens.get(rotulo) and not escolha.no_teto:
+    dividir = paginas is None and inp.auto_chunk and escolha.no_teto
+    if retomada is not None:  # a escolha da sessão que começou a pasta
+        dividir = retomada.manter_divisao(dividir=dividir)
+    rotulo = _rotulo_pedido(inp.tipo_decisao, escolha, dividir=dividir)
+    if not escolha.contagens.get(rotulo) and not escolha.no_teto and not dividir:
         ao_vazio(inp.pesquisa)
         return []
-    if paginas is None and inp.auto_chunk and escolha.no_teto:
+    if dividir:
         baixadas = _baixar_dividindo_todos(
             inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada
         )

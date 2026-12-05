@@ -355,7 +355,7 @@ class _ColetaRetomavel(Generic[_Pagina]):
 
 
 def _previstas(
-    retomada: Retomada, paginas: Paginas | None, teto: int | None, *, tribunal: str
+    retomada: Retomada, paginas: Paginas | None, teto: int | None, *, tribunal: str, avisar: bool = True
 ) -> tuple[int, list[int]] | None:
     """O total da sessão anterior e as páginas pedidas dentro dele; ``None`` na primeira sessão."""
     if retomada.totais is None:
@@ -363,7 +363,7 @@ def _previstas(
     n_pags = retomada.totais[0]
     if teto is not None:
         n_pags = min(n_pags, teto)
-    return n_pags, paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
+    return n_pags, paginas_no_intervalo(paginas, n_pags, tribunal=tribunal, avisar=avisar)
 
 
 def _completa(previstas: tuple[int, list[int]] | None, gravadas: dict[int, PaginaGravada]) -> bool:
@@ -377,4 +377,5 @@ def coleta_completa(retomada: Retomada, paginas: Paginas | None, teto: int | Non
     quem precisa de uma requisição antes do laço (a página 1 de uma lista do
     índice) e a pula quando a coleta já está completa.
     """
-    return _completa(_previstas(retomada, paginas, teto, tribunal=tribunal), retomada.gravadas())
+    previstas = _previstas(retomada, paginas, teto, tribunal=tribunal, avisar=False)  # o laço avisa das de fora
+    return _completa(previstas, retomada.gravadas())

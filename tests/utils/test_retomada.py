@@ -460,6 +460,56 @@ def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
     assert {caminho.parent.name for caminho in tmp_path.rglob("*.parquet")} == {"Eletronicos", "Fisicos"}
 
 
+def test_total_e_listas_da_janela_valem_pelo_ultimo_registro(tmp_path):
+    """A lista recontada e o índice relido com outra lista substituem o gravado, também na pasta reaberta."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.registrar_janela("j/b", 40)
+        retomada.registrar_listas("j", ["a", "b"])
+        retomada.registrar_janela("j/b", 70)
+        retomada.registrar_listas("j", ["a", "b", "c"])
+        retomada.registrar_listas("j", ["a", "b", "c"])  # igual: não grava de novo
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert retomada.total_da_janela("j/b") == 70
+        assert retomada.listas("j") == ["a", "b", "c"]
+    assert len((tmp_path / INDICE).read_text(encoding="utf-8").splitlines()) == 4
+
+
+@pytest.mark.parametrize(
+    ("primeira", "segunda", "esperado"),
+    [(False, False, False), (True, False, True), (False, True, ValueError), (True, True, True)],
+)
+def test_manter_divisao_fica_com_o_caminho_da_primeira_sessao(tmp_path, primeira, segunda, esperado):
+    """A dividida segue dividida; a baixada sem divisão, com item gravado, levanta quando passa a dividir."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        meio = retomada.parte("Físicos")
+        assert meio.manter_divisao(dividir=primeira) is primeira
+        meio.gravar(1, _parse([_pagina(1)]), (1, ["x"]), janela="2025-01-01_2025-01-31" if primeira else None)
+        assert retomada.parte("Eletrônicos").manter_divisao(dividir=segunda) is segunda  # outra parte, outro caminho
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        if esperado is ValueError:
+            with pytest.raises(ValueError, match="passou do teto"):
+                retomada.parte("Físicos").manter_divisao(dividir=segunda)
+        else:
+            assert retomada.parte("Físicos").manter_divisao(dividir=segunda) is esperado
+
+
+def test_manter_divisao_sem_item_gravado_troca_de_caminho(tmp_path):
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert retomada.manter_divisao(dividir=False) is False
+        assert retomada.manter_divisao(dividir=True) is True
+        assert retomada.manter_divisao(dividir=False) is True
+
+
 def test_data_ausente_de_uma_pagina_volta_nat_ao_juntar(tmp_path):
     """A página sem a coluna de data (os eletrônicos do TJPE) volta com NaT nela, como no parse das páginas juntas."""
     def _parse_sem_data_na_2(paginas: list[dict]) -> pd.DataFrame:

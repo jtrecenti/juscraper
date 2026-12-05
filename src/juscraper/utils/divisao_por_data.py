@@ -124,7 +124,9 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
             parte da pasta (:meth:`~juscraper.utils.pagination.Retomada.parte`),
             com os seus totais: a lista completa não é pedida, nem a página 1
             dela, e a falha numa lista, com página gravada, levanta
-            ``ColetaParcialError`` com a pasta inteira.
+            ``ColetaParcialError`` com a pasta inteira. A escolha entre a
+            divisão e o laço comum fica a da primeira sessão
+            (:meth:`~juscraper.utils.pagination.Retomada.manter_divisao`).
 
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
@@ -138,7 +140,10 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     # em que a falha numa lista guarda as anteriores.
     primeira = buscar(1) if primeira is None else primeira
     total = busca.contar_resultados(primeira)
-    if paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total):
+    dividir = paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total)
+    if retomada is not None:
+        dividir = retomada.manter_divisao(dividir=dividir)
+    if dividir:
         return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
     listas = busca.listas_da_janela(primeira)  # antes da contagem: o gancho levanta na página que não é índice
     laco = _LacoComum(busca, paginas, total_do_indice=_exigir_total(busca, total, "da busca"), retomada=retomada)
@@ -691,7 +696,7 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
         gravadas = self.retomada.gravadas(parte)
         if any(pagina not in gravadas for pagina in range(1, self.busca.paginas_ao_alcance(total) + 1)):
             return None
-        return total, {chave for gravada in gravadas.values() for chave in gravada.chaves}
+        return total, {chave for gravada in gravadas.values() for chave in gravada.chaves} - {None, ""}
 
     def _completas(self, chave: str, nomes: list[str | None]) -> set[Hashable] | None:
         """As chaves dos itens da janela, sem requisição, se todas as listas gravadas dela estão completas."""
