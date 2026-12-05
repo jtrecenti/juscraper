@@ -16,11 +16,12 @@ _FALHAS_DA_EMENTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, TJPREme
 
 #: Texto que o portal mostra no lugar da ementa ainda não liberada ao público.
 EMENTA_PENDENTE = "Conteúdo pendente de análise e liberação para consulta pública."
+_CHAVE_EMENTA_PENDENTE = chave_de_comparacao(EMENTA_PENDENTE)
 
 
 def _ementa_pendente(texto: str) -> bool:
     """Diz se ``texto`` é o aviso do portal de ementa não liberada, e não uma ementa."""
-    return chave_de_comparacao(texto) == chave_de_comparacao(EMENTA_PENDENTE)
+    return chave_de_comparacao(texto) == _CHAVE_EMENTA_PENDENTE
 
 
 def _extract_processo(dados_td: Tag) -> str:

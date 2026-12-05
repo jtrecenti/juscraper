@@ -181,9 +181,11 @@ def chave_de_comparacao(texto: str) -> str:
     não reproduz acentos, espaços duplos, aspas e travessões tipográficos que
     os rótulos do portal trazem. ``"2ª"`` vira ``"2a"`` dos dois lados.
 
-    A chave só serve para comparar e não vai ao portal. Para mandar o texto
-    sem acento e com ``"ª"`` e ``"º"``, use :func:`sem_acento`; para levar o
-    texto a ASCII mantendo caixa e espaços, :func:`para_ascii`.
+    A chave serve para comparar; o valor que vai ao portal é o do lado do
+    portal, salvo quando ele já está na forma da chave (a seção do TJRS,
+    ``"civel"`` ou ``"crime"``). Para mandar o texto sem acento e com ``"ª"``
+    e ``"º"``, use :func:`sem_acento`; para levar o texto a ASCII mantendo
+    caixa e espaços, :func:`para_ascii`.
 
     Args:
         texto: texto digitado ou nome lido do portal.

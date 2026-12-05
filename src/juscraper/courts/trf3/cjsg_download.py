@@ -128,6 +128,11 @@ def _texto_campo(valor: str | None, molde: str) -> str:
 _PRIMEIRA_SECAO_RE = re.compile(r"1a\.\s+se[cç][aã]o", re.IGNORECASE)
 
 
+#: A mesma troca sobre a chave de comparação, já em ASCII, minúsculas e com
+#: os espaços juntados (:func:`_chave_orgao`).
+_PRIMEIRA_SECAO_NA_CHAVE_RE = re.compile(r"1a\. secao")
+
+
 def _orgao_indexado(orgao: str | None) -> str:
     return _PRIMEIRA_SECAO_RE.sub("1A", orgao or "")
 
@@ -161,7 +166,7 @@ def _chave_orgao(texto: str) -> str:
     o ``data-val-jef`` da opção (``"QUINTA TURMA - 1a. SEÇÃO"``) cheguem à
     mesma chave, ``"quinta turma - 1a"``.
     """
-    return _PRIMEIRA_SECAO_RE.sub("1a", chave_de_comparacao(texto))
+    return _PRIMEIRA_SECAO_NA_CHAVE_RE.sub("1a", chave_de_comparacao(texto))
 
 
 def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str, str]:

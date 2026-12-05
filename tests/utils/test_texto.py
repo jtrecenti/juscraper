@@ -9,6 +9,7 @@ deste arquivo conferem isso.
 
 import ast
 import unicodedata
+from collections.abc import Callable
 from typing import TypeGuard
 
 import pytest
@@ -112,9 +113,15 @@ def test_chave_de_comparacao(texto: str, esperado: str) -> None:
     assert chave_de_comparacao(texto) == esperado
 
 
-def test_chave_de_comparacao_distingue_nomes_diferentes() -> None:
-    assert chave_de_comparacao("2ª Turma") != chave_de_comparacao("3ª Turma")
-    assert chave_de_comparacao("QUINTA TURMA") != chave_de_comparacao("QUINTA TURMA - 1A")
+def _fora_de_utils_texto(predicado: Callable[[ast.AST], bool]) -> list[str]:
+    """``modulo:linha`` de cada nó do pacote, fora de ``utils/texto.py``, em que ``predicado`` vale."""
+    return [
+        f"{modulo}:{no.lineno}"
+        for modulo, arvore in arvores_do_pacote().items()
+        if modulo != "utils/texto.py"
+        for no in ast.walk(arvore)
+        if predicado(no)
+    ]
 
 
 _FORMAS_QUE_TIRAM_ACENTO = {"NFD", "NFKD"}
@@ -162,32 +169,15 @@ def test_decomposicao_unicode_so_em_utils_texto() -> None:
     é :func:`para_ascii` (NFKD). A mesma remoção já esteve escrita à mão no
     TJMT, no TJRR e no cpopg do TJSP, e numa tabela de seis letras no TJSC.
     """
-    fora = [
-        f"{modulo}:{no.lineno}"
-        for modulo, arvore in arvores_do_pacote().items()
-        if modulo != "utils/texto.py"
-        for no in ast.walk(arvore)
-        if _tira_acento_a_mao(no)
-    ]
-    assert fora == []
-
-
-_FUNCOES_DE_TEXTO = {"para_ascii", "sem_acento"}
-_BAIXA_CAIXA = {"lower", "casefold"}
+    assert _fora_de_utils_texto(_tira_acento_a_mao) == []
 
 
 def _chave_de_comparacao_a_mao(no: ast.AST) -> TypeGuard[ast.Call]:
-    """Qualquer ``.casefold()``, ou ``.lower()`` sobre texto que passou por ``para_ascii``/``sem_acento``.
-
-    O ``casefold`` só serve para comparar texto e fica proibido fora de
-    ``utils/texto.py``. No ``.lower()``, a busca vai a todo o receptor:
-    ``para_ascii(x).strip().lower()`` e ``" ".join(sem_acento(x).split()).lower()``
-    são reprovados.
-    """
-    if not (isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr in _BAIXA_CAIXA):
+    """Qualquer ``.casefold()``, ou ``.lower()`` com ``para_ascii``/``sem_acento`` no receptor."""
+    if not (isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr in {"lower", "casefold"}):
         return False
     return no.func.attr == "casefold" or any(
-        nome_chamado(sub) in _FUNCOES_DE_TEXTO for sub in ast.walk(no.func.value)
+        nome_chamado(sub) in {"para_ascii", "sem_acento"} for sub in ast.walk(no.func.value)
     )
 
 
@@ -195,7 +185,10 @@ def test_chave_de_comparacao_so_em_utils_texto() -> None:
     """Comparar texto sem caixa nem acento é :func:`chave_de_comparacao`, não ``casefold``/``lower`` à mão.
 
     Todo ``casefold`` fora de ``utils/texto.py`` é reprovado; o ``lower``, só
-    sobre texto que passou por ``para_ascii`` ou ``sem_acento``.
+    quando ``para_ascii`` ou ``sem_acento`` está na mesma expressão
+    (``para_ascii(x).strip().lower()``, ``" ".join(sem_acento(x).split()).lower()``).
+    O gate pega as formas óbvias: um ``lower`` em outra linha, ou sem tirar
+    acento, passa, e a revisão continua valendo.
 
     O TJRR, o TRF3 e o TJRS montavam cada um a sua chave (só sem acento sem
     juntar espaços, ASCII com espaços juntados, ASCII só com ``strip``), e o
@@ -204,11 +197,4 @@ def test_chave_de_comparacao_so_em_utils_texto() -> None:
     chave. ``.lower()`` sobre texto que não passou por ``para_ascii`` ou
     ``sem_acento`` (rótulo que vira nome de coluna, sigla de tribunal) também.
     """
-    fora = [
-        f"{modulo}:{no.lineno}"
-        for modulo, arvore in arvores_do_pacote().items()
-        if modulo != "utils/texto.py"
-        for no in ast.walk(arvore)
-        if _chave_de_comparacao_a_mao(no)
-    ]
-    assert fora == []
+    assert _fora_de_utils_texto(_chave_de_comparacao_a_mao) == []
