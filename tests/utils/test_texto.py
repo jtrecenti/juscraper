@@ -113,7 +113,7 @@ def test_chave_de_comparacao(texto: str, esperado: str) -> None:
     assert chave_de_comparacao(texto) == esperado
 
 
-def _fora_de_utils_texto(predicado: Callable[[ast.AST], bool]) -> list[str]:
+def _fora_de_utils_texto(predicado: Callable[[ast.AST], TypeGuard[ast.expr | ast.stmt]]) -> list[str]:
     """``modulo:linha`` de cada nó do pacote, fora de ``utils/texto.py``, em que ``predicado`` vale."""
     return [
         f"{modulo}:{no.lineno}"
