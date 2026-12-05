@@ -281,7 +281,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>relator</td>
 <td><code>list</code> | None</td>
-<td>Lista de nomes regimentais de magistrados (ex.: <code>["ALMIRO PADILHA", "ERICK LINHARES"]</code>). O backend usa um <code>SelectManyCheckbox</code> (<code>menuinicial:relatorList</code>) cujos values são beans Java serializados; o scraper baixa o form GET inicial e resolve cada nome regimental para o bean correspondente. Match insensível a caixa e diacrítico — <code>"cristovao suter"</code>, <code>"Cristóvão Suter"</code> e <code>"CRISTÓVÃO SUTER"</code> resolvem para o mesmo magistrado. <code>ValueError</code> se algum nome não bater (a mensagem lista os nomes na forma canônica: UPPERCASE com acento). Refs #158.</td>
+<td>Lista de nomes regimentais de magistrados (ex.: <code>["ALMIRO PADILHA", "ERICK LINHARES"]</code>). O backend usa um <code>SelectManyCheckbox</code> (<code>menuinicial:relatorList</code>) cujos values são beans Java serializados; o scraper baixa o form GET inicial e resolve cada nome regimental para o bean correspondente. Match sem diferença de acento, caixa e espaços — <code>"cristovao suter"</code>, <code>" Cristóvão  Suter "</code> e <code>"CRISTÓVÃO SUTER"</code> resolvem para o mesmo magistrado. <code>ValueError</code> se algum nome não bater (a mensagem lista os nomes na forma canônica: UPPERCASE com acento). Refs #158.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
