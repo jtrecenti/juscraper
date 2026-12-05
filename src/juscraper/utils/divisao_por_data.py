@@ -4,27 +4,27 @@ Para o portal que limita a quantidade de resultados: as janelas saem da
 contagem que ele informa. O portal que limita o tamanho do intervalo de datas
 (eSAJ, 1 ano) usa janelas fixas, em :func:`juscraper.utils.params.run_chunked_search`.
 
-O raspador declara a busca uma vez (:class:`BuscaComTeto`, com
-:func:`leitores_json` no portal JSON) e chama :func:`baixar_com_teto`, que
+O raspador declara a busca uma vez (:class:`~juscraper.utils.busca_com_teto.BuscaComTeto`,
+também importável daqui, com :func:`leitores_json` no portal JSON) e chama :func:`baixar_com_teto`, que
 escolhe entre a divisão e o laço de páginas comum com os mesmos ganchos,
 inclusive no portal cuja busca responde com um índice de listas (``listas_da_janela``).
 """
 from __future__ import annotations
 
+import copy
 import functools
 import math
 import time
-from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Hashable
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
-import pandas as pd
 from tqdm import tqdm
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -33,13 +33,13 @@ from juscraper.utils.pagination import (
     RespostaJson,
     avisar_contagem_no_teto,
     baixar_paginas_pedidas,
-    contagem_pelos_resultados,
     descrever_paginas,
     menor_pagina,
     pagina_pedida,
     recusar_alem_do_teto,
 )
-from juscraper.utils.pagination.retomada import chave_canonica, chave_da_janela, chaves_canonicas
+from juscraper.utils.pagination.laco import coleta_completa
+from juscraper.utils.pagination.retomada import chave_canonica, chave_da_janela, chaves_canonicas, chaves_das_listas
 from juscraper.utils.params import IntervaloDeDatas
 
 if TYPE_CHECKING:
@@ -60,148 +60,6 @@ class RespostaInesperadaDaDivisaoError(RuntimeError):
     """
 
 
-@dataclass(frozen=True)
-class BuscaComTeto(Generic[_Pagina]):
-    """O que :func:`baixar_dividindo_por_data` precisa saber de uma busca e do portal que a corta.
-
-    Attributes:
-        tribunal: Sigla, para os avisos e a barra de progresso.
-        rotulo: Nome do filtro de data que divide a busca, sem sufixo (``"data_julgamento"``).
-        teto: Quantos resultados o portal entrega de uma busca.
-        por_pagina: Resultados por página.
-        piso: Início das janelas quando a busca não tem data inicial.
-        buscar: ``buscar(inicio, fim, pagina)`` pede a página 1-based da busca
-            restrita à janela. As datas vão em ``AAAA-MM-DD``, com os dois
-            limites inclusivos; ``None`` é o limite que quem chamou deixou
-            aberto, e só aparece na busca original.
-        contar_resultados: Lê numa página o total de resultados da busca;
-            ``None`` quando a página não o traz (página de erro), e a coleta
-            levanta :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
-        itens: A lista, mutável, dos resultados de uma página; ``None`` quando
-            a página não é de resultados. Cada página baixada passa por
-            :class:`~juscraper.utils.pagination.ConferenciaDePaginas`.
-        chave: O identificador estável de um resultado; também confere que a
-            página não repete outra da mesma janela.
-        parse: Transforma páginas em DataFrame, para o resultado parcial.
-        sleep_time: Segundos de espera entre requisições.
-        contagem_para_no_teto: A contagem do portal para em ``teto``
-            (ComunicaCNJ, Falcão e TJPA), em vez de trazer o total inteiro. A janela com a
-            contagem no teto pode ter mais resultados e é dividida, e os avisos
-            dizem "pelo menos". Sem o total real, não há a conferência de que
-            as janelas somam no máximo o dobro da busca: ``data_do_item``
-            faz esse papel. O portal serve a última página parcial, e o
-            alcance é o próprio teto.
-        data_do_item: A data do filtro num resultado, ou ``None`` quando ele
-            não a traz. Com ela, o item da primeira página de uma janela
-            criada pela divisão que cai fora dela interrompe a coleta: o
-            portal ignorou o filtro de data.
-        nome_dos_itens: O que ``itens`` lista, para as mensagens do laço comum
-            (:func:`baixar_com_teto`).
-        paginas_declaradas: Lê numa página os totais de páginas que o portal
-            declara, conferidos com a contagem no laço comum (``totais_links``
-            de :func:`~juscraper.utils.pagination.contagem_pelos_resultados`).
-        anunciar_divisao: Se a primeira divisão emite o ``UserWarning`` com o
-            total e as requisições da coleta. ``False`` na retomada de uma coleta
-            dividida, que já o emitiu: o número seria o da busca inteira, não o
-            do que falta.
-        lista_acima_do_teto: Se o portal lista os primeiros resultados da busca
-            que passa do teto. ``False`` quando ele só dá a contagem, sem lista
-            nenhuma (TJMG, "muitos resultados (N)"): o dia que sozinho passa do
-            teto não é baixado, com ``UserWarning``, e os avisos não falam em
-            baixar até o teto.
-        listas_da_janela: Para o portal que responde à busca, ou à janela,
-            com um índice de listas em vez da lista: lê na primeira página as
-            listas a baixar, cada uma uma função que pede a página (1-based)
-            dela; :class:`ListaDoIndice` dá nome à lista, para as mensagens.
-            ``None`` quando a página já é a lista; ``[]`` quando o índice não
-            tem lista a pedir, e a janela não pede mais nada. Levanta quando a
-            página não é índice nem lista (a recusa do portal, no laço comum).
-            A página do índice não entra no resultado: ``contar_resultados``
-            lê nela o total que decide a divisão, e cada lista é contada e
-            conferida na página 1 dela, como uma janela, inclusive pela
-            ``data_do_item`` nas janelas que a divisão criou. As listas somam
-            o total do índice, ou menos quando só parte do que ele conta é
-            pedida. No laço comum (:func:`baixar_com_teto`), ``paginas`` vale
-            para cada lista.
-        recusas: As exceções com que o portal recusa a busca, que no laço
-            comum sobem como vieram da página 1 de uma lista, sem virar
-            ``ColetaParcialError`` com as listas anteriores: como na página 1
-            da busca, quem chamou refaz a busca com outros filtros.
-    """
-
-    tribunal: str
-    rotulo: str
-    teto: int
-    por_pagina: int
-    piso: date
-    buscar: Callable[[str | None, str | None, int], _Pagina]
-    contar_resultados: Callable[[_Pagina], int | None]
-    itens: Callable[[_Pagina], list | None]
-    chave: Callable[[Any], Hashable]
-    parse: Callable[[list[_Pagina]], pd.DataFrame]
-    sleep_time: float
-    contagem_para_no_teto: bool = False
-    data_do_item: Callable[[Any], date | None] | None = None
-    nome_dos_itens: str = "resultados"
-    paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
-    anunciar_divisao: bool = True
-    lista_acima_do_teto: bool = True
-    listas_da_janela: Callable[[_Pagina], list[Callable[[int], _Pagina]] | None] | None = None
-    recusas: tuple[type[Exception], ...] = ()
-
-    def __post_init__(self) -> None:
-        """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
-        if self.contagem_para_no_teto and self.data_do_item is None:
-            raise TypeError("BuscaComTeto: contagem_para_no_teto exige data_do_item.")
-
-    @property
-    def alcance(self) -> int:
-        """Quantos resultados as páginas inteiras dentro do teto alcançam (9.990 com 30 por página).
-
-        Com a contagem que para no teto, o portal serve a última página
-        parcial (ComunicaCNJ), e o alcance é o teto.
-        """
-        if self.contagem_para_no_teto:
-            return self.teto
-        return self.teto - self.teto % self.por_pagina
-
-    def passa_do_alcance(self, total: int) -> bool:
-        """Se a janela de ``total`` resultados pode ter mais do que o portal entrega, e precisa ser dividida."""
-        return total >= self.teto if self.contagem_para_no_teto else total > self.alcance
-
-    def descrever(self, total: int) -> str:
-        """``total`` para os avisos: "pelo menos 10000" quando a contagem parou no teto."""
-        return f"pelo menos {total}" if self.contagem_para_no_teto and total >= self.teto else str(total)
-
-    def paginas_ao_alcance(self, total: int) -> int:
-        """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""
-        return math.ceil(min(total, self.alcance) / self.por_pagina)
-
-    def n_itens(self, pagina: _Pagina) -> int | None:
-        """Quantos itens tem a página; ``None`` quando ela não é de resultados."""
-        itens = self.itens(pagina)
-        return None if itens is None else len(itens)
-
-    def itens_da_pagina(self, pagina: _Pagina) -> tuple[int, list[Hashable]] | None:
-        """Quantos itens tem a página e o identificador de cada um, numa leitura só.
-
-        ``None`` quando a página não é de resultados. É o gancho ``itens_da_pagina`` de
-        :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`.
-        """
-        itens = self.itens(pagina)
-        return None if itens is None else (len(itens), [self.chave(item) for item in itens])
-
-    def contagem(self, pagina: _Pagina) -> Contagem[int]:
-        """Os totais da busca, lidos na primeira página do laço comum e conferidos com os itens dela."""
-        return contagem_pelos_resultados(
-            self.contar_resultados(pagina),
-            resultados_por_pagina=self.por_pagina,
-            totais_links=self.paginas_declaradas(pagina) if self.paginas_declaradas else (),
-            tribunal=self.tribunal,
-            n_linhas=self.n_itens(pagina),
-        )
-
-
 class LeitoresJson(TypedDict):
     """Os leitores de :class:`BuscaComTeto` no portal JSON: ``BuscaComTeto(**leitores_json(_RESPOSTA), ...)``."""
 
@@ -213,21 +71,6 @@ class LeitoresJson(TypedDict):
 def leitores_json(resposta: RespostaJson) -> LeitoresJson:
     """``contar_resultados``, ``itens`` e ``chave`` lidos nos caminhos de ``resposta``, os mesmos do laço comum."""
     return LeitoresJson(contar_resultados=resposta.n_resultados, itens=resposta.lista, chave=resposta.chave_de)
-
-
-@dataclass(frozen=True)
-class ListaDoIndice(Generic[_Pagina]):
-    """Uma lista do índice (``BuscaComTeto.listas_da_janela``) com nome, para as mensagens da coleta parcial.
-
-    Chamada como a função que embrulha: ``lista(pagina)`` pede a página (1-based) dela.
-    """
-
-    nome: str
-    pedir: Callable[[int], _Pagina]
-
-    def __call__(self, pagina: int) -> _Pagina:
-        """A página (1-based) da lista."""
-        return self.pedir(pagina)
 
 
 def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a página que o raspador já abriu
@@ -276,8 +119,14 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
             teto (:func:`~juscraper.utils.pagination.recusar_alem_do_teto`),
             para que o erro venha antes de qualquer requisição.
         retomada: A pasta da coleta retomável, repassada ao caminho escolhido;
-            com ela, o retorno é vazio e as tabelas ficam na pasta. Não vale
-            com ``busca.listas_da_janela`` (``TypeError``).
+            com ela, o retorno é vazio e as tabelas ficam na pasta. Com
+            ``busca.listas_da_janela``, no laço comum, cada lista grava na sua
+            parte da pasta (:meth:`~juscraper.utils.pagination.Retomada.parte`),
+            com os seus totais: a lista completa não é pedida, nem a página 1
+            dela, e a falha numa lista, com página gravada, levanta
+            ``ColetaParcialError`` com a pasta inteira. A escolha entre a
+            divisão e o laço comum fica a da primeira sessão
+            (:meth:`~juscraper.utils.pagination.Retomada.manter_divisao`).
 
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
@@ -287,22 +136,18 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
         if paginas is None and auto_chunk:
             return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
         return _LacoComum(busca, paginas, retomada=retomada).baixar_lista(buscar, primeira)
-    _recusar_retomada_com_listas(busca, retomada)
     # Com índice, a página 1 decide: só a busca que passa do teto vai à divisão; a que cabe, ao laço comum,
     # em que a falha numa lista guarda as anteriores.
     primeira = buscar(1) if primeira is None else primeira
     total = busca.contar_resultados(primeira)
-    if paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total):
-        return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira)
-    listas = busca.listas_da_janela(primeira)  # antes da contagem: o gancho levanta na página que não é índice
-    laco = _LacoComum(busca, paginas, total_do_indice=_exigir_total(busca, total, "da busca"))
-    return laco.baixar_lista(buscar, primeira) if listas is None else laco.baixar_listas(listas)
-
-
-def _recusar_retomada_com_listas(busca: BuscaComTeto, retomada: Retomada | None) -> None:
-    """A busca que responde com um índice de listas (``busca.listas_da_janela``) não grava na pasta."""
+    dividir = paginas is None and auto_chunk and total is not None and busca.passa_do_alcance(total)
     if retomada is not None:
-        raise TypeError(f"{busca.tribunal}: a busca com listas por janela não aceita retomada.")
+        dividir = retomada.manter_divisao(dividir=dividir)
+    if dividir:
+        return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
+    listas = busca.listas_da_janela(primeira)  # antes da contagem: o gancho levanta na página que não é índice
+    laco = _LacoComum(busca, paginas, total_do_indice=_exigir_total(busca, total, "da busca"), retomada=retomada)
+    return laco.baixar_lista(buscar, primeira) if listas is None else laco.baixar_listas(listas)
 
 
 class _LacoComum(Generic[_Pagina]):
@@ -348,11 +193,11 @@ class _LacoComum(Generic[_Pagina]):
         das demais como fora do intervalo; com ``retomada``, ela vai para a
         pasta pelo laço comum.
         """
-        busca, baixadas = self.busca, anteriores or []
+        busca, baixadas, retomada = self.busca, anteriores or [], self.retomada
         contagem: Contagem[int] | Callable[[_Pagina], Contagem[int]] = self._contagem
         if primeira is not None:
             contagem = lida or self._contagem(primeira)
-            if contagem.n_resultados == 0 and self.retomada is None:
+            if contagem.n_resultados == 0 and retomada is None:
                 _conferir(busca, ConferenciaDePaginas(busca.tribunal, n_pags=1, n_resultados=0), 1, primeira)
                 return [primeira] if pagina_pedida(self.paginas, 1) else []
         return baixar_paginas_pedidas(
@@ -367,21 +212,33 @@ class _LacoComum(Generic[_Pagina]):
             mensagem_parcial=mensagem_parcial,
             itens_da_pagina=busca.itens_da_pagina,
             itens=busca.nome_dos_itens,
-            retomada=self.retomada,
+            retomada=retomada,
         )
 
     def baixar_listas(self, listas: list[Callable[[int], _Pagina]]) -> list[_Pagina]:
-        """Baixa cada lista do índice, uma depois da outra; o índice sem lista não pede nada."""
+        """Baixa cada lista do índice, uma depois da outra; o índice sem lista não pede nada.
+
+        Com ``retomada``, cada lista vai para a sua parte da pasta (:func:`_chaves_na_pasta`).
+        """
         if not listas:
             self._avisar_sem_lista()
             return []
         nomes = [_nome_da_lista(lista, posicao, len(listas)) for posicao, lista in enumerate(listas)]
+        lacos = [self._na_parte(chave) for chave in _chaves_na_pasta(listas)]
         baixadas: list[_Pagina] = []
         varias = len(listas) > 1
         for posicao, lista in enumerate(listas):
             seguintes = nomes[posicao + 1:]
-            baixadas.extend(self._baixar_do_indice(lista, nomes[posicao], seguintes, baixadas, varias=varias))
+            baixadas.extend(lacos[posicao].baixar_do_indice(lista, nomes[posicao], seguintes, baixadas, varias=varias))
         return baixadas
+
+    def _na_parte(self, chave: str) -> _LacoComum[_Pagina]:
+        """Este laço, com a ``retomada`` na parte ``chave`` da pasta; sem ``retomada``, ele mesmo."""
+        if self.retomada is None:
+            return self
+        laco = copy.copy(self)
+        laco.retomada = self.retomada.parte(chave)
+        return laco
 
     def _avisar_sem_lista(self) -> None:
         """Avisa quando o índice sem lista a pedir está no teto: as listas podem ter sido cortadas nele."""
@@ -393,7 +250,7 @@ class _LacoComum(Generic[_Pagina]):
                 f"paginas=None e auto_chunk=True, a busca é dividida por {busca.rotulo} e baixada inteira."
             )
 
-    def _baixar_do_indice(
+    def baixar_do_indice(
         self,
         lista: Callable[[int], _Pagina],
         nome: str,
@@ -406,9 +263,16 @@ class _LacoComum(Generic[_Pagina]):
 
         A página que falha encerra a coleta: as listas seguintes não são
         pedidas. ``paginas=`` vale para todas as listas, e a mensagem de uma
-        lista entre várias não sugere pedir de novo só as que faltam.
+        lista entre várias não sugere pedir de novo só as que faltam. Com
+        ``retomada`` (a parte da pasta da lista), a lista que os totais
+        gravados dão como completa não é pedida, e a falha com página gravada
+        levanta a coleta parcial da pasta.
         """
         busca = self.busca
+        if self.retomada is not None and coleta_completa(
+            self.retomada, self.paginas, self.teto, tribunal=busca.tribunal
+        ):
+            return []
 
         def mensagem(falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
             faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
@@ -437,15 +301,40 @@ class _LacoComum(Generic[_Pagina]):
         except ColetaParcialError:
             raise
         except Exception as exc:  # vai para ColetaParcialError se uma lista anterior já trouxe páginas
-            if not anteriores or (pagina == 1 and isinstance(exc, busca.recusas)):
-                raise
-            texto = mensagem(pagina, None, len(anteriores), exc)
-            raise ColetaParcialError(texto, resultado=busca.parse(anteriores), falhas=[(None, None, exc)]) from exc
+            if pagina != 1 or not isinstance(exc, busca.recusas):
+                texto = functools.partial(mensagem, pagina, None, len(anteriores), exc)
+                self._levantar_parcial(exc, nome, anteriores, texto)
+            raise
+
+    def _levantar_parcial(
+        self, exc: Exception, nome: str, anteriores: list[_Pagina], mensagem: Callable[[], str]
+    ) -> None:
+        """Levanta o ``ColetaParcialError`` da falha numa lista, se há o que guardar; senão volta, e quem relança.
+
+        Com ``retomada``, a coleta parcial da pasta inteira; sem ela, a das
+        listas anteriores, com a ``mensagem`` da lista.
+        """
+        busca = self.busca
+        if self.retomada is not None:
+            self.retomada.levantar_parcial(exc, lambda: busca.parse([]), f"Parou na lista {nome}.")
+        elif anteriores:
+            raise ColetaParcialError(mensagem(), resultado=busca.parse(anteriores), falhas=[(None, None, exc)]) from exc
 
 
 def _nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
     """O nome da lista para as mensagens: o da :class:`ListaDoIndice`, ou a posição dela no índice."""
     return repr(lista.nome) if isinstance(lista, ListaDoIndice) else f"{posicao + 1} de {n_listas}"
+
+
+def _chaves_na_pasta(listas: list[Callable[[int], Any]]) -> list[str]:
+    """As chaves das listas do índice na pasta da retomada: o nome da :class:`ListaDoIndice` ou a posição.
+
+    O nome, e não a posição, para que a lista nova que o portal ofereça numa
+    retomada não tome a pasta de outra.
+    """
+    return chaves_das_listas([
+        lista.nome if isinstance(lista, ListaDoIndice) else str(posicao + 1) for posicao, lista in enumerate(listas)
+    ])
 
 
 def baixar_dividindo_por_data(
@@ -498,7 +387,10 @@ def baixar_dividindo_por_data(
       e a página gravada não é pedida de novo. O aviso da primeira divisão
       sai só na sessão que a decide. O retorno é vazio, e a falha com página
       gravada, desta sessão ou de outra, levanta ``ColetaParcialError`` com
-      todas elas. Não vale com ``busca.listas_da_janela`` (``TypeError``).
+      todas elas. Com ``busca.listas_da_janela``, as listas que o índice da
+      janela ofereceu vão para a pasta com a janela, e cada lista, com o seu
+      total e as suas páginas: a janela cujas listas estão todas completas não
+      é pedida de novo, nem o índice dela, e a lista completa também não.
 
     Raises:
         ColetaParcialError: Quando uma requisição falha depois de a busca ter
@@ -569,21 +461,18 @@ def _baixar_na_pasta(
     A busca vai ao portal como pedida, também sem data final; o fim fixado
     na pasta só fecha a janela aberta que se parte.
     """
-    if busca.listas_da_janela is not None:
-        _recusar_retomada_com_listas(busca, retomada)
-    coleta = _ColetaNaPasta(busca, retomada, _data(retomada.fixar_fim(fim or hoje().isoformat())), primeira)
+    fim_fixado = retomada.fixar_fim(fim or hoje().isoformat())
+    coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     while pendentes:
         janela = pendentes.pop()
         try:
             pendentes.extend(coleta.visitar(janela))
         except Exception as exc:
-            erro = retomada.coleta_parcial(
+            retomada.levantar_parcial(
                 exc, lambda: busca.parse([]), f"Parou na janela de {busca.rotulo} de {janela[0]} a {janela[1]}."
             )
-            if erro is None:
-                raise
-            raise erro from exc
+            raise
     _avisar_diferenca(coleta)
 
 
@@ -752,9 +641,77 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
     def _baixar_janela(
         self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina | None, total: int
     ) -> None:
-        """Confere e grava as páginas da janela que faltam na pasta."""
-        busca = self.busca
+        """Confere e grava as páginas da janela que faltam na pasta, lista a lista no portal com índice.
+
+        Os itens desta janela só entram nos vistos no fim dela: a retirada dos
+        repetidos vale entre janelas, e não entre as listas de uma janela.
+        """
         chave = _chave(janela)
+        if self.busca.listas_da_janela is None:
+            self._vistas.update(self._gravar_lista(janela, chave, buscar, primeira, total))
+            return
+        gravadas = self.retomada.listas(chave)
+        completas = None if gravadas is None else self._completas(chave, gravadas)
+        if completas is None:  # o índice ainda não foi lido, ou falta alguma lista: ele é pedido
+            completas = self._baixar_do_indice(janela, chave, buscar, primeira, total)
+        self._vistas.update(completas)
+
+    def _baixar_do_indice(
+        self, janela: IntervaloDeDatas, chave: str, buscar: Callable[[int], _Pagina], primeira: _Pagina | None,
+        total: int,
+    ) -> set[Hashable]:
+        """Lê o índice da janela, grava as listas dele e baixa as que faltam; devolve as chaves dos itens."""
+        busca = self.busca
+        if primeira is None:  # o total veio da pasta, e o índice não foi pedido nesta sessão
+            primeira = self._pedir(buscar, 1)
+        listas = busca.listas_da_janela(primeira) if busca.listas_da_janela else None
+        if listas is None:  # a página da janela já é a lista
+            self.retomada.registrar_listas(chave, [None])
+            return self._gravar_lista(janela, chave, buscar, primeira, total)
+        nomes = _chaves_na_pasta(listas)
+        self.retomada.registrar_listas(chave, list(nomes))
+        na_janela: set[Hashable] = set()
+        for nome, lista in zip(nomes, listas, strict=True):
+            parte = f"{chave}/{nome}"
+            if (completa := self._completa(parte)) is not None:
+                na_janela |= self._somar_lista(*completa)
+                continue
+            primeira_da_lista = self._pedir(lista, 1)
+            if self.dividiu:  # o índice não traz itens: a data é conferida na lista
+                _conferir_datas(busca, janela, primeira_da_lista)
+            total_da_lista = _contar(busca, primeira_da_lista, f"de uma lista da janela de {janela[0]} a {janela[1]}")
+            self.retomada.registrar_janela(parte, total_da_lista)
+            na_janela |= self._gravar_lista(janela, parte, lista, primeira_da_lista, total_da_lista)
+        return na_janela
+
+    def _completa(self, parte: str) -> tuple[int, set[Hashable]] | None:
+        """O total gravado da lista e as chaves dos itens dela, se todas as páginas estão na pasta; senão ``None``."""
+        total = self.retomada.total_da_janela(parte)
+        if total is None:
+            return None
+        gravadas = self.retomada.gravadas(parte)
+        if any(pagina not in gravadas for pagina in range(1, self.busca.paginas_ao_alcance(total) + 1)):
+            return None
+        return total, {chave for gravada in gravadas.values() for chave in gravada.chaves} - {None, ""}
+
+    def _completas(self, chave: str, nomes: list[str | None]) -> set[Hashable] | None:
+        """As chaves dos itens da janela, sem requisição, se todas as listas gravadas dela estão completas."""
+        completas = [self._completa(chave if nome is None else f"{chave}/{nome}") for nome in nomes]
+        if any(completa is None for completa in completas):
+            return None
+        return {item for completa in completas if completa is not None for item in self._somar_lista(*completa)}
+
+    def _somar_lista(self, total: int, chaves: set[Hashable]) -> set[Hashable]:
+        """Soma o total da lista já completa na pasta, para o aviso final, e devolve as chaves dela."""
+        self.soma_das_listas += total
+        return chaves
+
+    def _gravar_lista(
+        self, janela: IntervaloDeDatas, parte: str, buscar: Callable[[int], _Pagina], primeira: _Pagina | None,
+        total: int,
+    ) -> set[Hashable]:
+        """Confere e grava as páginas da lista (a janela, ou uma lista dela) que faltam; devolve as chaves lidas."""
+        busca = self.busca
         self.soma_das_listas += total
         conferencia = ConferenciaDePaginas(
             busca.tribunal,
@@ -762,16 +719,16 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
             n_resultados=total,
             resultados_por_pagina=busca.por_pagina,
         )
-        gravadas = self.retomada.gravadas(chave)
-        na_janela: set[Hashable] = set()
+        gravadas = self.retomada.gravadas(parte)
+        na_lista: set[Hashable] = set()
         for pagina, gravada in gravadas.items():
             conferencia.registrar(pagina, gravada.chaves)
-            na_janela.update(gravada.chaves)
+            na_lista.update(gravada.chaves)
         faltam = [pagina for pagina in range(1, busca.paginas_ao_alcance(total) + 1) if pagina not in gravadas]
         for pagina in tqdm(faltam, desc=_descricao_da_barra(busca, janela), disable=len(faltam) <= 1):
             conteudo = primeira if pagina == 1 and primeira is not None else self._pedir(buscar, pagina)
-            na_janela.update(self._gravar_pagina(pagina, conteudo, conferencia, chave))
-        self._vistas.update(na_janela - {None, ""})
+            na_lista.update(self._gravar_pagina(pagina, conteudo, conferencia, parte))
+        return na_lista - {None, ""}
 
     def _gravar_pagina(
         self, pagina: int, conteudo: _Pagina, conferencia: ConferenciaDePaginas, chave: str

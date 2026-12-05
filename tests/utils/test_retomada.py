@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PaginaInesperadaError, PastaRecusadaError
 from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     Contagem,
@@ -494,3 +494,161 @@ def test_pyarrow_que_nao_carrega_diz_o_motivo(tmp_path, mocker):
     with pytest.raises(ExtraAusenteError, match=r"juscraper\[retomada\].*não carregou: pyarrow requires NumPy 2\.0"):
         _baixar(tmp_path / "nova", _Portal())
     assert not (tmp_path / "nova").exists()
+
+
+def _laco(retomada, portal: _Portal, parse=_parse) -> None:
+    baixar_paginas_pedidas(
+        None, portal, _contagem, tribunal="TESTE", ler_parcial=parse, sleep_time=0, itens_da_pagina=_itens,
+        retomada=retomada,
+    )
+
+
+def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
+    """Cada parte (lista do índice, meio de tramitação) tem os seus totais e páginas; a pasta as junta na ordem."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        _laco(retomada.parte("Eletrônicos"), _Portal(total=3))
+        fisicos = _Portal(total=5, falhar=(3,))
+        with pytest.raises(ColetaParcialError) as erro:
+            _laco(retomada.parte("Físicos"), fisicos)
+        assert len(erro.value.resultado) == 3 + 4  # a pasta inteira: as duas partes
+        assert retomada.parte("Eletrônicos").tem_itens()
+        assert not retomada.parte("Outra").tem_itens()
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        eletronicos, fisicos = _Portal(total=3), _Portal(total=5)
+        _laco(retomada.parte("Eletrônicos"), eletronicos)
+        _laco(retomada.parte("Físicos"), fisicos)
+
+    assert eletronicos.pedidas == []  # completa pelos totais da parte
+    assert fisicos.pedidas == [1, 3]
+    esperado = pd.concat([_parse([_pagina(n, 3) for n in (1, 2)]), _parse([_pagina(n) for n in (1, 2, 3)])])
+    pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, _parse), esperado.reset_index(drop=True))
+    assert {caminho.parent.name for caminho in tmp_path.rglob("*.parquet")} == {"Eletronicos", "Fisicos"}
+
+
+def test_total_e_listas_da_janela_valem_pelo_ultimo_registro(tmp_path):
+    """A lista recontada e o índice relido com outra lista substituem o gravado, também na pasta reaberta."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.registrar_janela("j/b", 40)
+        retomada.registrar_listas("j", ["a", "b"])
+        retomada.registrar_janela("j/b", 70)
+        retomada.registrar_listas("j", ["a", "b", "c"])
+        retomada.registrar_listas("j", ["a", "b", "c"])  # igual: não grava de novo
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert retomada.total_da_janela("j/b") == 70
+        assert retomada.listas("j") == ["a", "b", "c"]
+    assert len((tmp_path / INDICE).read_text(encoding="utf-8").splitlines()) == 4
+
+
+@pytest.mark.parametrize(
+    ("primeira", "segunda", "esperado"),
+    [(False, False, False), (True, False, True), (False, True, ValueError), (True, True, True)],
+)
+def test_manter_divisao_fica_com_o_caminho_da_primeira_sessao(tmp_path, primeira, segunda, esperado):
+    """A dividida segue dividida; a baixada sem divisão, com item gravado, levanta quando passa a dividir."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        meio = retomada.parte("Físicos")
+        assert meio.manter_divisao(dividir=primeira) is primeira
+        meio.gravar(1, _parse([_pagina(1)]), (1, ["x"]), janela="2025-01-01_2025-01-31" if primeira else None)
+        assert retomada.parte("Eletrônicos").manter_divisao(dividir=segunda) is segunda  # outra parte, outro caminho
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        if esperado is ValueError:
+            with pytest.raises(ValueError, match="passou do teto"):
+                retomada.parte("Físicos").manter_divisao(dividir=segunda)
+        else:
+            assert retomada.parte("Físicos").manter_divisao(dividir=segunda) is esperado
+
+
+def test_manter_divisao_sem_item_gravado_troca_de_caminho(tmp_path):
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert retomada.manter_divisao(dividir=False) is False
+        assert retomada.manter_divisao(dividir=True) is True
+        assert retomada.manter_divisao(dividir=False) is True
+
+
+def test_data_ausente_de_uma_pagina_volta_nat_ao_juntar(tmp_path):
+    """A página sem a coluna de data (os eletrônicos do TJPE) volta com NaT nela, como no parse das páginas juntas."""
+    def _parse_sem_data_na_2(paginas: list[dict]) -> pd.DataFrame:
+        df = _parse(paginas)
+        return df.drop(columns="data") if all(p["pagina"] == 2 for p in paginas) else df
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        _laco(retomada, _Portal(), _parse_sem_data_na_2)
+
+    df = tabela_da_retomada(tmp_path, _parse)
+
+    assert [repr(valor) for valor in df["data"]] == ["datetime.date(2024, 1, 1)", "NaT", "NaT", "NaT",
+                                                       "datetime.date(2024, 1, 1)"]
+
+
+def test_coluna_datetime_em_segundos_volta_na_mesma_unidade(tmp_path):
+    """O Parquet não tem segundos: a coluna ``datetime64[s]`` (o ``to_datetime`` do pandas 3) voltaria em ms."""
+    def _parse_com_hora(paginas: list[dict]) -> pd.DataFrame:
+        df = _parse(paginas)
+        return df.assign(hora=pd.Series(pd.to_datetime(["2025-01-15"] * len(df)), dtype="datetime64[s]"))
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        _laco(retomada, _Portal(), _parse_com_hora)
+
+    esperado = _parse_com_hora([_pagina(n) for n in (1, 2, 3)])
+    pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, _parse), esperado)
+
+
+def test_coluna_datetime_com_fuso_volta_como_era(tmp_path):
+    """A coluna com fuso não passa pela troca de unidade, que a recusaria (``astype`` sem fuso)."""
+    def _parse_com_fuso(paginas: list[dict]) -> pd.DataFrame:
+        df = _parse(paginas)
+        return df.assign(hora=pd.to_datetime(["2025-01-15T10:00"] * len(df), utc=True))
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        _laco(retomada, _Portal(), _parse_com_fuso)
+
+    esperado = _parse_com_fuso([_pagina(n) for n in (1, 2, 3)])
+    pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, _parse), esperado)
+
+
+def test_chaves_das_listas_nao_dependem_da_ordem_entre_nomes_diferentes():
+    """``"A/B"`` e ``"A_B"`` dão a mesma chave simples: o sufixo vem do nome, e a ordem do índice não as troca."""
+    chaves = retomada_mod.chaves_das_listas(["A/B", "A_B", "Outra"])
+    trocadas = retomada_mod.chaves_das_listas(["A_B", "A/B", "Outra"])
+
+    assert len(set(chaves)) == 3
+    assert chaves[:2] == trocadas[1::-1]
+    assert chaves[2] == "Outra"
+    assert retomada_mod.chaves_das_listas(["", ""]) == ["_", "_-2"]  # nome igual: só a posição separa
+
+
+def test_pasta_recusada_no_meio_da_coleta_nao_vira_coleta_parcial(tmp_path):
+    """A recusa da pasta (o caminho que mudou) sobe como veio: repetir a chamada não a resolve."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.gravar(1, _parse([_pagina(1)]), (2, ["doc0", "doc1"]))
+        recusa = PastaRecusadaError("use outra pasta")
+        assert retomada.coleta_parcial(recusa, lambda: _parse([])) is None
+        assert retomada.coleta_parcial(ConnectionError("x"), lambda: _parse([])) is not None
+
+
+def test_pasta_de_outro_formato_levanta(tmp_path):
+    _baixar(tmp_path, _Portal())
+    manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
+    (tmp_path / MANIFESTO).write_text(json.dumps({**manifesto, "formato": 1}), encoding="utf-8")
+
+    with pytest.raises(PastaRecusadaError, match="outro formato"):
+        _baixar(tmp_path, _Portal())
