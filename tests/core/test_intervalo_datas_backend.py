@@ -15,7 +15,7 @@ from __future__ import annotations
 import ast
 import re
 
-from tests._ast_do_pacote import RAIZ_PACOTE, arvores_do_pacote, nome_chamado, nos_com_escopo
+from tests._ast_do_pacote import RAIZ_PACOTE, arvores_do_pacote, nome_chamado, nos_com_escopo, nos_da_arvore
 
 # Hora no limite (``T00:00``, `` 23:59:59``, ``T23:59:59.9999999``), forma compacta do
 # DataJud (``000000``, ``235959``) e arredondamento de data do Elasticsearch (``||/d``).
@@ -37,7 +37,7 @@ def _docstrings(arvore: ast.Module) -> set[int]:
     tipos = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
     return {
         id(no.body[0].value)
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if isinstance(no, tipos) and no.body and isinstance(no.body[0], ast.Expr)
     }
 
@@ -86,7 +86,7 @@ def test_ponto_permitido_traz_a_medicao_ao_lado():
     for caminho, funcao in PERMITIDOS:
         fonte = (RAIZ_PACOTE / caminho).read_text(encoding="utf-8")
         definicao = next(
-            no for no in ast.walk(arvores_do_pacote()[caminho])
+            no for no in nos_da_arvore(arvores_do_pacote()[caminho])
             if isinstance(no, ast.FunctionDef) and no.name == funcao
         )
         if not re.search(r"medido em \d{2}/\d{2}/\d{4}", ast.get_source_segment(fonte, definicao) or "", re.I):

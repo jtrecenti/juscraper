@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._ast_do_pacote import argumento_nomeado, nome_chamado
+from tests._ast_do_pacote import argumento_nomeado, nome_chamado, nome_de
 
 RAIZ_TESTES = Path(__file__).parent
 _ERROS_DE_ENTRADA = frozenset({"TypeError", "ValueError", "ValidationError"})
@@ -38,13 +38,6 @@ def _chama_model_construct(no: ast.AST) -> bool:
 
 def _nomes_chamados(no: ast.AST) -> set[str]:
     return {nome for filho in ast.walk(no) if (nome := nome_chamado(filho))}
-
-
-def _nome_do_tipo(no: ast.expr) -> str | None:
-    """``ValueError`` e ``pydantic.ValidationError`` dão o nome da classe; o resto, ``None``."""
-    if isinstance(no, ast.Name):
-        return no.id
-    return no.attr if isinstance(no, ast.Attribute) else None
 
 
 def _espera_erro_de_entrada(no: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
@@ -63,7 +56,7 @@ def _espera_erro_de_entrada(no: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
         esperados = filho.args[:1] + ([por_nome] if por_nome is not None else [])
         for esperado in esperados:
             tipos = esperado.elts if isinstance(esperado, ast.Tuple) else [esperado]
-            if any(_nome_do_tipo(tipo) in aceitos for tipo in tipos):
+            if any(nome_de(tipo) in aceitos for tipo in tipos):
                 return True
     return False
 

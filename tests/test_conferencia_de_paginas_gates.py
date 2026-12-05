@@ -60,10 +60,11 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Iterable
 
 import pytest
 
-from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, nome_chamado
+from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, nome_chamado, nos_da_arvore
 
 PASTAS = ("courts", "aggregators")
 
@@ -164,20 +165,20 @@ def _default_de_contagem(no: ast.expr | ast.stmt) -> str | None:
     return None
 
 
-def _arvore(codigo: str | ast.AST) -> ast.AST:
-    """O metateste passa o texto; a varredura do pacote, a árvore de :func:`arvores_do_pacote`."""
-    return ast.parse(codigo) if isinstance(codigo, str) else codigo
+def _nos(codigo: str | ast.AST) -> Iterable[ast.AST]:
+    """Os nós do código: o metateste passa o texto; a varredura do pacote, a árvore de :func:`arvores_do_pacote`."""
+    return ast.walk(ast.parse(codigo)) if isinstance(codigo, str) else nos_da_arvore(codigo)
 
 
 def defaults_de_contagem(codigo: str | ast.AST) -> list[tuple[int, str]]:
     """Lista ``(linha, forma)`` de cada default de contagem no código."""
-    nos = (no for no in ast.walk(_arvore(codigo)) if isinstance(no, ast.expr | ast.stmt))
+    nos = (no for no in _nos(codigo) if isinstance(no, ast.expr | ast.stmt))
     return sorted((no.lineno, forma) for no in nos if (forma := _default_de_contagem(no)))
 
 
 def _chamadas(codigo: str | ast.AST, nome: str) -> list[ast.Call]:
     """As chamadas a ``nome`` (``nome(...)`` ou ``modulo.nome(...)``) no código."""
-    return [no for no in ast.walk(_arvore(codigo)) if isinstance(no, ast.Call) and nome_chamado(no) == nome]
+    return [no for no in _nos(codigo) if isinstance(no, ast.Call) and nome_chamado(no) == nome]
 
 
 def _none(valor: ast.expr | None) -> bool:
@@ -219,7 +220,7 @@ def _leitura_a_mao(chamada: ast.Call) -> int:
 
 def leitura_json_a_mao(codigo: str | ast.AST) -> list[int]:
     """Linhas de ``contagem_json``/``itens_json`` e dos leitores em ``lambda`` de :data:`_LEITORES`, uma por leitura."""
-    chamadas = (no for no in ast.walk(_arvore(codigo)) if isinstance(no, ast.Call))
+    chamadas = (no for no in _nos(codigo) if isinstance(no, ast.Call))
     return sorted(chamada.lineno for chamada in chamadas for _ in range(_leitura_a_mao(chamada)))
 
 
