@@ -94,7 +94,8 @@ _TENTATIVAS_NA_FALHA_PASSAGEIRA = 20
 
 # Espera mínima, em segundos, antes da repetição ``n`` (1-based): ``min(n, teto)``, ou ``sleep_time`` se maior.
 # Não depende de ``sleep_time``, que pode ser zero: 20 pedidos seguidos gastariam a cota de um backend que
-# bloqueia o IP por horas. No pior caso, uma página espera 1 + 2 + 3 + 4 + 5 * 15 = 85 s antes de levantar.
+# bloqueia o IP por horas. Só com o 400 passageiro, uma página espera no pior caso 1 + 2 + 3 + 4 + 5 * 15 = 85 s
+# antes de levantar; cada pedido ainda passa pelo perfil ``listagem``, que repete à parte o 5xx e o 429 curto.
 _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA = 5
 
 _PESQUISA = PaginaEsperada(
@@ -772,12 +773,13 @@ class FalcaoScraper(HTTPScraper):
 
         Todo pedido da busca passa por aqui (página única, coleta integral,
         divisão por data, retomada e download). O primeiro espera ``sleep_time``,
-        como qualquer pedido; a repetição ``n`` espera ``min(n, 5)`` segundos, ou
-        ``sleep_time`` se maior. As demais falhas seguem o perfil ``listagem``.
+        como qualquer pedido; a repetição ``n`` espera
+        ``min(n, _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA)`` segundos, ou ``sleep_time``
+        se maior. As demais falhas seguem o perfil ``listagem``.
         Persistindo em :data:`_TENTATIVAS_NA_FALHA_PASSAGEIRA` pedidos, levanta
         :class:`FalhaPassageiraDoBackendError`.
         """
-        intervalo = self.sleep_time
+        intervalo, resposta = self.sleep_time, None
         for tentativa in range(1, _TENTATIVAS_NA_FALHA_PASSAGEIRA + 1):
             try:
                 with self._intervalo.pedido(intervalo):
@@ -785,20 +787,19 @@ class FalcaoScraper(HTTPScraper):
                         "GET", SEARCH_URL, params=params, perfil="listagem", on_response=verificar_resposta,
                     )
             except FalhaPassageiraDoBackendError as erro:
-                if tentativa == _TENTATIVAS_NA_FALHA_PASSAGEIRA:
-                    raise FalhaPassageiraDoBackendError(
-                        f"O backend do Falcao respondeu HTTP 400 {FALHA_PASSAGEIRA!r} em {tentativa} pedidos "
-                        f"seguidos da página {pagina}. A falha é do backend, não dos filtros: repita a chamada "
-                        "mais tarde (com retomada=, só as páginas que faltam são pedidas).",
-                        response=erro.response,
-                    ) from erro
+                resposta = erro.response
                 # INFO, e não WARNING: em 05/12/2026 quase metade dos pedidos passava por aqui.
                 logger.info(
-                    "Falcao: HTTP 400 %r na página %d (pedido %d/%d); repetindo.",
+                    "Falcao: HTTP 400 %r na página %d (pedido %d/%d).",
                     FALHA_PASSAGEIRA, pagina, tentativa, _TENTATIVAS_NA_FALHA_PASSAGEIRA,
                 )
                 intervalo = max(self.sleep_time, min(tentativa, _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA))
-        raise AssertionError("inalcançável")  # pragma: no cover
+        raise FalhaPassageiraDoBackendError(
+            f"O backend do Falcao respondeu HTTP 400 {FALHA_PASSAGEIRA!r} em {_TENTATIVAS_NA_FALHA_PASSAGEIRA} "
+            f"pedidos seguidos da página {pagina}. A falha é do backend, não dos filtros: repita a chamada "
+            "mais tarde (com retomada=, só as páginas que faltam são pedidas).",
+            response=resposta,
+        )
 
     @staticmethod
     def _validar_input(

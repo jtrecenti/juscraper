@@ -104,8 +104,9 @@ def _pedir(session: requests.Session, params: dict[str, Any], dest: Path) -> req
         try:
             verificar_resposta(resp)
         except FalhaPassageiraDoBackendError:
-            dump(dest / ARQUIVO_400, resp.content)
-            logger.info("[falcao] HTTP 400 passageiro (pedido %d/%d); gravado em %s",
+            if not (dest / ARQUIVO_400).exists():
+                dump(dest / ARQUIVO_400, resp.content)
+            logger.info("[falcao] HTTP 400 passageiro (pedido %d/%d); corpo em %s",
                         tentativa, TENTATIVAS, ARQUIVO_400)
             time.sleep(PAUSA)
             continue

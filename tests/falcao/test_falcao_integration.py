@@ -120,7 +120,7 @@ class TestFalcaoIntegration:
         elif ordenacao == "mais_recente":
             assert datas.is_monotonic_decreasing
 
-    def test_coleta_com_retomada(self, tmp_path, monkeypatch):
+    def test_coleta_com_retomada(self, tmp_path, mocker):
         """A coleta com ``retomada`` (que manda ``menos_recente``) e data; repetida, sai da pasta sem pedido."""
         filtros = {"paginas": range(1, 3), "tamanho_pagina": 5, "retomada": tmp_path / "coleta",
                    "data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}
@@ -129,16 +129,9 @@ class TestFalcaoIntegration:
         # O id do documento, e não o processo: um processo pode ter dois acórdãos juntados no mesmo dia.
         assert primeira["idDocumentoAcordao"].is_unique
 
-        pedidos = []
-        enviar = requests.Session.send
-
-        def contar(sessao, requisicao, **kwargs):
-            pedidos.append(requisicao)
-            return enviar(sessao, requisicao, **kwargs)
-
-        monkeypatch.setattr(requests.Session, "send", contar)
+        pedidos = mocker.spy(requests.Session, "send")
         segunda = self.scraper.listar_decisoes("dano moral", **filtros)
-        assert not pedidos
+        assert pedidos.call_count == 0
         pd.testing.assert_frame_equal(primeira, segunda)
 
     def test_paginacao_tamanho_10(self, acordaos_dano_moral):

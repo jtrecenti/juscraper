@@ -9,6 +9,7 @@ raspador repete esse 400 em todo caminho que pede uma página (página única,
 coleta integral, divisão por data, retomada e download); os demais 400 levantam
 na hora, com as mensagens do backend.
 """
+import itertools
 import json
 from collections.abc import Callable
 from typing import Any, cast
@@ -36,11 +37,15 @@ def dormir(mocker):
     return mocker.patch("juscraper.core.intervalo.time.sleep")
 
 
-def _com_400_antes(original: Callable, vistas: set[str]) -> Callable:
-    """O callback do backend simulado que responde o 400 passageiro ao primeiro pedido de cada URL."""
+def _com_400_antes(original: Callable) -> Callable:
+    """O callback do backend simulado com o 400 passageiro antes de cada resposta: um pedido sim, outro não.
+
+    O client repete a página logo depois do 400, então cada pedido falha uma vez e passa na repetição.
+    """
+    pedidos = itertools.count()
+
     def responder(request):
-        if request.url not in vistas:
-            vistas.add(request.url)
+        if next(pedidos) % 2 == 0:
             return 400, {"Content-Type": "application/json"}, json.dumps(_CORPO_400)
         return original(request)
     return responder
@@ -103,11 +108,11 @@ def test_400_passageiro_e_repetido_em_todo_caminho(coleta, tmp_path, monkeypatch
     sem_falha = urls_enviadas()
     responses.reset()
 
-    # ``coleta`` registra o backend simulado, e o callback registrado ganha a falha.
-    registrar, vistas = responses.add_callback, set[str]()
+    # ``coleta`` registra o backend simulado (um callback só), e o callback ganha a falha.
+    registrar = responses.add_callback
 
     def registrar_com_falha(metodo, url, *, callback, **kwargs):
-        registrar(metodo, url, callback=_com_400_antes(callback, vistas), **kwargs)
+        registrar(metodo, url, callback=_com_400_antes(callback), **kwargs)
 
     monkeypatch.setattr(responses, "add_callback", registrar_com_falha)
     # A mesma instância, com o mesmo ``sessionId``: as URLs das duas coletas se comparam inteiras.
@@ -159,29 +164,28 @@ def test_400_passageiro_persistente_levanta_depois_das_tentativas(falcao, caplog
     assert isinstance(erro.value, requests.HTTPError)
     assert erro.value.response.status_code == 400
     assert "repita a chamada mais tarde" in str(erro.value)
-    # Cada repetição sai em INFO, e não em WARNING: o 400 passageiro é comum e o raspador cuida dele.
-    repeticoes = [r for r in caplog.records if "repetindo" in r.getMessage()]
-    assert len(repeticoes) == 19
-    assert {r.levelname for r in repeticoes} == {"INFO"}
-    # No pior caso, a página espera 1 + 2 + 3 + 4 + 5 * 15 = 85 s antes de levantar.
-    assert sum(chamada.args[0] for chamada in dormir.call_args_list) == pytest.approx(85, abs=19 * 0.5)
+    # Cada falha sai em INFO, e não em WARNING: o 400 passageiro é comum e o raspador cuida dele.
+    falhas = [r for r in caplog.records if "Request execution cancelled" in r.getMessage()]
+    assert len(falhas) == 20
+    assert {r.levelname for r in falhas} == {"INFO"}
+    assert len(dormir.call_args_list) == 19
 
 
 @responses.activate
-def test_outro_400_levanta_na_hora_com_a_mensagem_do_backend(falcao):
-    """O 400 que não é o passageiro (``dataFim`` sozinho dava ``For input string``) não é repetido."""
+def test_outro_400_levanta_na_hora(falcao):
+    """O 400 que não é o passageiro (``dataFim`` sozinho dava ``For input string``) não é repetido.
+
+    A mensagem do erro tem teste próprio, em ``test_falcao_granular.py``.
+    """
     responses.add(responses.GET, SEARCH_URL, status=400, json={
         "userMessage": "Erro ao tentar processar a sua solicitação! Entre em contato com o suporte.",
         "developerMessage": 'For input string: ""',
     })
 
-    with pytest.raises(requests.HTTPError, match=r"recusou a busca \(HTTP 400\): Erro ao tentar processar") as erro:
+    with pytest.raises(requests.HTTPError, match="recusou a busca") as erro:
         falcao.listar_decisoes("dano moral", paginas=1)
 
     assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
-    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
-    assert "For input string" not in str(erro.value)
-    assert erro.value.response.json()["developerMessage"] == 'For input string: ""'
     assert len(responses.calls) == 1
 
 

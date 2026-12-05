@@ -144,8 +144,7 @@ def verificar_resposta(resp: requests.Response) -> None:
     if resp.status_code == 403:
         content_type = resp.headers.get("Content-Type", "")
         if "json" in content_type:
-            corpo = corpo_json(resp)
-            mensagem = corpo.get("userMessage") if isinstance(corpo, dict) else None
+            mensagem = _do_envelope(resp, "userMessage")
             if mensagem:
                 raise ValueError(f"O backend do Falcao recusou a busca: {mensagem}")
             return
@@ -169,22 +168,24 @@ def verificar_resposta(resp: requests.Response) -> None:
         resp.headers.setdefault("Retry-After", str(max(0, espera)))
 
 
+def _do_envelope(resp: requests.Response, chave: str) -> object:
+    """O campo ``chave`` do envelope de erro do backend (``userMessage``, ``developerMessage``), ou ``None``."""
+    corpo = corpo_json(resp)
+    return corpo.get(chave) if isinstance(corpo, dict) else None
+
+
 def _verificar_400(resp: requests.Response) -> None:
     """Levanta o 400 JSON do backend com as mensagens dele; o 400 sem JSON segue para ``raise_for_status``."""
     if resp.status_code != 400:
         return
-    corpo = corpo_json(resp)
-    if not isinstance(corpo, dict):
-        return
-    desenvolvedor = corpo.get("developerMessage")
-    if desenvolvedor == FALHA_PASSAGEIRA:
+    if _do_envelope(resp, "developerMessage") == FALHA_PASSAGEIRA:
         raise FalhaPassageiraDoBackendError(
             f"O backend do Falcao falhou ao executar a busca (HTTP 400, {FALHA_PASSAGEIRA!r}) em {resp.url}. "
             "A falha é do backend, não dos filtros, e some ao repetir o pedido.",
             response=resp,
         )
     # Como no 403, só a ``userMessage`` vai à mensagem; o texto interno (``developerMessage``) fica em ``.response``.
-    mensagem = corpo.get("userMessage")
+    mensagem = _do_envelope(resp, "userMessage")
     if mensagem:
         raise requests.HTTPError(
             f"O backend do Falcao recusou a busca (HTTP 400): {mensagem} Em {resp.url}. O detalhe técnico do "

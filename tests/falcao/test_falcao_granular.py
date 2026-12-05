@@ -313,6 +313,7 @@ def test_verificar_resposta_outro_400_json_vira_httperror_com_a_mensagem():
                      **{"Content-Type": "application/json"})
     with pytest.raises(requests.HTTPError, match=r"recusou a busca \(HTTP 400\): Erro Em ") as erro:
         verificar_resposta(resp)
+    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
     assert "For input string" not in str(erro.value)
     assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
     assert erro.value.response is resp
