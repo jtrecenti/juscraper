@@ -194,8 +194,6 @@ class FalcaoScraper(HTTPScraper):
           o total registrado, e a retomada não gasta requisição. Para os
           documentos juntados depois, faça outra coleta, em outra
           pasta, com ``data_juntada_inicio``.
-        * A pasta vazia ou ausente começa uma coleta nova: um caminho
-          errado não falha, começa do zero.
         * Não há trava de pasta: duas execuções simultâneas na mesma
           pasta requisitam as mesmas páginas e gastam a cota em dobro.
         * Na busca dividida por data (``auto_chunk``), a primeira sessão fixa
@@ -265,7 +263,8 @@ class FalcaoScraper(HTTPScraper):
                   ``tamanho_pagina``) é retomada sem requisitar as páginas
                   já gravadas; ``paginas`` pode mudar entre sessões, e a
                   ordem dos valores de um filtro em lista não importa. A
-                  pasta vazia ou ausente começa uma coleta nova; a de outra
+                  pasta vazia ou ausente começa uma coleta nova (um caminho
+                  errado não falha, começa do zero); a de outra
                   busca, ou com outros arquivos, levanta ``ValueError`` e
                   nunca é sobrescrita. ``checkpoint_dir`` é o nome antigo,
                   deprecado, e ``resume`` é deprecado e ignorado (os dois

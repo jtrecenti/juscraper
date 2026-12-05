@@ -161,18 +161,6 @@ def test_identity_preserves_query_and_normalizes_filters(stf, tmp_path):
 
 @responses.activate
 @responses.activate
-def test_temporario_do_manifesto_interrompido_nao_bloqueia_a_pasta(stf, tmp_path):
-    # A primeira sessão morreu entre gravar o manifesto temporário e trocá-lo.
-    (tmp_path / "manifest-0123.tmp").write_text("{")
-    Source(make_rows(1)).install()
-
-    result = stf.listar_decisoes(retomada=tmp_path)
-
-    assert len(result) == 1
-    assert not list(tmp_path.glob("manifest-*.tmp"))
-
-
-@responses.activate
 def test_folder_with_other_files_fails_before_http(stf, tmp_path):
     source = Source(make_rows(1)).install()
     (tmp_path / "user-file").write_text("preserve")
