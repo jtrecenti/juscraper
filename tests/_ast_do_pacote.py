@@ -4,9 +4,9 @@ Os testes que varrem o pacote precisam das mesmas duas coisas: os arquivos do
 pacote, com o caminho relativo que vai na mensagem, e cada nó com o nome
 qualificado do escopo em que está. A leitura do pacote (:func:`arvores_do_pacote`),
 os nós de cada módulo (:func:`nos_da_arvore` e :func:`nos_com_escopo`, caminhados
-uma vez por processo), o nome solto ou de atributo (:func:`nome_de`), a busca de
-argumento nomeado (:func:`argumento_nomeado`) e a de import de um módulo
-(:func:`importa_modulo`) passam por aqui.
+uma vez por processo), os nomes lidos de ``Name`` e ``Attribute`` (:func:`nome_de`
+e derivados), a busca de argumento nomeado (:func:`argumento_nomeado`) e a de
+import de um módulo (:func:`importa_modulo`) passam por aqui.
 """
 
 import ast
@@ -42,10 +42,11 @@ def arvores_do_pacote() -> dict[str, ast.Module]:
 def nos_da_arvore(arvore: ast.AST) -> tuple[ast.AST, ...]:
     """Os nós de ``arvore`` na ordem de :func:`ast.walk`, caminhados uma vez por processo; só para leitura.
 
-    O gate que lê o módulo inteiro usa este em vez de ``ast.walk(arvore)``: o
-    pacote tem ~155 mil nós, e cada gate que caminhava de novo gastava ~0,15 s
-    nisso. A árvore é a chave do cache, pela identidade. Subárvore (o corpo de
-    um ``except``, uma função) continua com ``ast.walk``.
+    O gate que lê o módulo inteiro usa este em vez de ``ast.walk(arvore)``; a
+    árvore é a chave do cache, pela identidade. O ganho é nas árvores de
+    :func:`arvores_do_pacote`: o trecho de ``ast.parse`` do metateste é uma
+    árvore nova a cada vez. Subárvore (o corpo de um ``except``, uma função)
+    continua com ``ast.walk``.
     """
     return tuple(ast.walk(arvore))
 
@@ -56,23 +57,20 @@ def nos_com_escopo(arvore: ast.AST) -> tuple[tuple[str, ast.AST, Funcao | None],
 
     O nome junta as classes e funções que envolvem o nó (``"C.m"``), ou é
     ``"<módulo>"`` fora delas. A definição de classe ou função sai com o nome
-    de quem a contém, e o corpo dela, com o nome dela. Como em
-    :func:`nos_da_arvore`, a caminhada sai uma vez por processo para cada árvore.
+    de quem a contém, e o corpo dela, com o nome dela.
     """
 
-    def visitar(
-        no: ast.AST, nomes: tuple[str, ...], funcao: Funcao | None
-    ) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
+    def visitar(no: ast.AST, escopo: str, funcao: Funcao | None) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
         for filho in ast.iter_child_nodes(no):
-            yield ".".join(nomes) or MODULO, filho, funcao
+            yield escopo, filho, funcao
             if isinstance(filho, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                yield from visitar(filho, (*nomes, filho.name), filho)
+                yield from visitar(filho, nome_qualificado(escopo, filho), filho)
             elif isinstance(filho, ast.ClassDef):
-                yield from visitar(filho, (*nomes, filho.name), funcao)
+                yield from visitar(filho, nome_qualificado(escopo, filho), funcao)
             else:
-                yield from visitar(filho, nomes, funcao)
+                yield from visitar(filho, escopo, funcao)
 
-    return tuple(visitar(arvore, (), None))
+    return tuple(visitar(arvore, MODULO, None))
 
 
 def nomes_publicos(arvore: ast.Module) -> set[str]:

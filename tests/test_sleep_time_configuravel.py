@@ -15,7 +15,7 @@ import pytest
 import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper
-from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
 from tests._helpers import classe_da_sigla, subclasses
 
 SLEEP_TIME = 0.25
@@ -65,11 +65,9 @@ def _recebe_sleep_time(chamada: ast.Call, posicao: int | None) -> bool:
 def _nome_chamado(chamada: ast.Call) -> str | None:
     """Nome da função ou classe chamada, sem método de instância (``self.x(...)``)."""
     alvo = chamada.func
-    if isinstance(alvo, ast.Name):
-        return alvo.id
-    if isinstance(alvo, ast.Attribute) and not (isinstance(alvo.value, ast.Name) and alvo.value.id in ("self", "cls")):
-        return alvo.attr
-    return None
+    if isinstance(alvo, ast.Attribute) and isinstance(alvo.value, ast.Name) and alvo.value.id in ("self", "cls"):
+        return None
+    return nome_de(alvo)
 
 
 def _classes_http() -> Alvos:

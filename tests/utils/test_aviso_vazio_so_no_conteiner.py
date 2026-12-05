@@ -16,6 +16,7 @@ levanta com ela) e dos métodos de ``logger``, ``logging`` e ``warnings``.
 """
 
 import ast
+import functools
 import re
 
 import pytest
@@ -99,6 +100,7 @@ def checks_fora_do_aviso(arvore: ast.Module) -> list[tuple[int, str]]:
     return achados
 
 
+@functools.cache
 def _achados_dos_tribunais() -> dict[str, list[tuple[int, str]]]:
     return {
         caminho: encontrados
