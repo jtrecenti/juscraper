@@ -295,7 +295,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputCJPGTJES</code>, os mesmos de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg"><code>cjsg</code></a> exceto <code>core</code>; a semântica de cada um está lá: * <code>busca_exata</code> (bool): Se <code>True</code>, faz busca exata. * <code>relator</code> (str | None): Nome do magistrado (exato, em maiúsculas). * <code>orgao_julgador</code> (str | None): Órgão julgador. * <code>classe</code> (str | None): Classe judicial. * <code>jurisdicao</code> (str | None): Jurisdição. * <code>assunto</code> (str | None): Assunto. * <code>ordenacao</code> (OrdenacaoCJPG | None): Ordem dos resultados: <code>"dt_juntada desc"</code>, <code>"dt_juntada asc"</code>, <code>"nr_processo asc"</code> ou <code>"nr_processo desc"</code>; <code>None</code> (default) ordena por relevância. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de datas, que o TJES aplica a <code>dt_juntada</code>.</td>
+<td>Filtros aceitos por <code>InputCJPGTJES</code>, os mesmos de <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg"><code>cjsg</code></a> exceto <code>core</code>; a semântica de cada um está lá: * <code>busca_exata</code> (bool): Se <code>True</code>, faz busca exata. * <code>relator</code> (str | None): Nome do magistrado (exato, em maiúsculas). * <code>orgao_julgador</code> (str | None): Órgão julgador. * <code>classe</code> (str | None): Classe judicial. * <code>jurisdicao</code> (str | None): Jurisdição. * <code>assunto</code> (str | None): Assunto. * <code>ordenacao</code> (OrdenacaoCJPG | None): Ordem dos resultados: <code>"dt_juntada desc"</code>, <code>"dt_juntada asc"</code>, <code>"nr_processo asc"</code> ou <code>"nr_processo desc"</code>; <code>None</code> (default) ordena por relevância. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de datas, que o TJES aplica a <code>dt_juntada</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -374,8 +374,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Respostas JSON brutas, uma por página.</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Respostas JSON brutas, uma por página; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_parse"><code>cjpg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -399,8 +399,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>Respostas JSON brutas devolvidas por <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code>cjpg_download</code></a>.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>Respostas JSON brutas devolvidas por <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -540,7 +540,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum nome extra é aceito; qualquer outro levanta <code>TypeError</code>.</td>
+<td>Só o filtro abaixo; qualquer outro nome levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -631,8 +631,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Respostas JSON brutas, uma por página.</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Respostas JSON brutas, uma por página; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -656,8 +656,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>Respostas JSON brutas devolvidas por <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>Respostas JSON brutas devolvidas por <a href="../reference/courts.tjes.client.TJESScraper.html#juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>

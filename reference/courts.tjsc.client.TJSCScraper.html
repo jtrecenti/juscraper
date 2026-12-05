@@ -292,7 +292,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos pelo schema <code>InputCJSGTJSC</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Mapeado para <code>dt_decisao_*</code> no backend, que recebe <code>DD/MM/YYYY</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos.</td>
+<td>Filtros aceitos pelo schema <code>InputCJSGTJSC</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Mapeado para <code>dt_decisao_*</code> no backend, que recebe <code>DD/MM/YYYY</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): nos mesmos formatos. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -396,8 +396,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Lista do HTML bruto, uma string por página.</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Lista do HTML bruto, uma string por página; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjsc.client.TJSCScraper.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -421,8 +421,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>Lista devolvida por <a href="../reference/courts.tjsc.client.TJSCScraper.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.tjsc.client.TJSCScraper.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>

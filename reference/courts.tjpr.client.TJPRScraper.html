@@ -310,7 +310,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Não há outros filtros: os aceitos são os parâmetros explícitos, campos de <code>InputCJSGTJPR</code>, e um nome desconhecido levanta <code>TypeError</code>.</td>
+<td>Opção aceita pelo schema <code>InputCJSGTJPR</code> além dos parâmetros explícitos; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”. Com <code>retomada</code>, a tabela gravada de cada página já traz as ementas completas (uma requisição por linha truncada, no download) e as linhas da Corte IDH só se <code>incluir_corte_idh</code> estava ligado; a mesma pasta não serve às duas opções.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -350,7 +350,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Uma página falhou (prazo estourado, erro HTTP depois das tentativas) quando outras já tinham sido baixadas. A busca para ali: <code>resultado</code> traz as páginas anteriores, já lidas, e a mensagem diz as que faltam, para pedir de novo com <code>paginas=</code>. Nesse parcial as ementas longas ficam truncadas em “Leia mais..”, porque completá-las custaria uma requisição por linha a um portal que acabou de falhar. Se a falha é na primeira requisição, sobe a exceção original.</td>
+<td>Uma página falhou (prazo estourado, erro HTTP depois das tentativas) quando outras já tinham sido baixadas. A busca para ali: <code>resultado</code> traz as páginas anteriores, já lidas, e a mensagem diz as que faltam, para pedir de novo com <code>paginas=</code>. Nesse parcial as ementas longas ficam truncadas em “Leia mais..”, porque completá-las custaria uma requisição por linha a um portal que acabou de falhar. Com <code>retomada</code>, <code>resultado</code> traz as páginas da pasta, com as ementas completas, e a mensagem manda repetir a chamada. Se a falha é na primeira requisição, sobe a exceção original.</td>
 </tr>
 </tbody>
 </table>
@@ -412,8 +412,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Os HTMLs das páginas baixadas, um por página, que <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Os HTMLs das páginas baixadas, um por página, que <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a> lê; com <code>retomada</code>, a pasta, gravada sem as linhas da Corte IDH.</td>
 </tr>
 </tbody>
 </table>
@@ -447,7 +447,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Uma página falhou depois de outras já baixadas, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>; <code>resultado</code> traz as baixadas já lidas, em DataFrame, sem as linhas da Corte IDH e com as ementas longas truncadas.</td>
+<td>Uma página falhou depois de outras já baixadas, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a>; <code>resultado</code> traz as baixadas já lidas, em DataFrame, sem as linhas da Corte IDH e com as ementas longas truncadas (com <code>retomada</code>, completas, como em <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code>cjsg_parse</code></a>).</td>
 </tr>
 </tbody>
 </table>
@@ -476,8 +476,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>HTMLs devolvidos por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>HTMLs devolvidos por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas (já com as ementas completas) são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -534,6 +534,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
 <td>Quando um HTML não é página de resultados (a da intranet, uma página de erro), como no download.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Com <code>incluir_corte_idh=True</code> e uma pasta de <code>retomada</code> coletada sem as linhas da Corte IDH (por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code>cjsg_download</code></a>, ou por <a href="../reference/courts.tjpr.client.TJPRScraper.html#juscraper.courts.tjpr.client.TJPRScraper.cjsg"><code>cjsg</code></a> sem a opção).</td>
 </tr>
 </tbody>
 </table>

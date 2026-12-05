@@ -305,7 +305,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos pelo schema <code>InputCJSGSTM</code>. Os cinco últimos são os da coluna “Filtrar por” do portal: opcionais (<code>None</code> = sem filtro) e comparados com o valor exato que o portal exibe, em maiúsculas. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”, “numero”]): Onde procurar <code>pesquisa</code>: <code>"ementa"</code> (default), <code>"inteiro_teor"</code> (texto integral do acórdão, que inclui a ementa) ou <code>"numero"</code> (número do processo, completo ou parcial; só o STM tem essa opção). * <code>classe</code> (str | None): Classe processual (<code>"APELAÇÃO"</code>). * <code>relator</code> (str | None): Ministro relator (<code>"CARLOS VUYK DE AQUINO"</code>). * <code>relator_acordao</code> (str | None): Ministro relator para o acórdão. * <code>revisor</code> (str | None): Ministro revisor. * <code>assunto</code> (str | None): Assunto (<code>"PECULATO"</code>). * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de data de julgamento, em <code>DD/MM/AAAA</code> ou <code>AAAA-MM-DD</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): Intervalo de data de publicação. Com filtro de data, a busca vai pela pesquisa avançada do portal, a única que filtra por intervalo. Ela procura <code>pesquisa</code> como expressão exata no campo de <code>buscar_em</code> (<code>"corrupção ativa"</code> só casa com as duas palavras juntas, nessa ordem), não aplica <code>E</code>, <code>OU</code>, <code>NÃO</code> nem os curingas, e aceita <code>pesquisa=""</code> para trazer tudo o que está no intervalo. Termo com mais de uma palavra ou com curinga, fora de aspas, emite <code>UserWarning</code>. Informado só um lado do intervalo, o outro é preenchido (01/01/1990 ou hoje), com <code>UserWarning</code>.</td>
+<td>Filtros aceitos pelo schema <code>InputCJSGSTM</code>. Os cinco últimos são os da coluna “Filtrar por” do portal: opcionais (<code>None</code> = sem filtro) e comparados com o valor exato que o portal exibe, em maiúsculas. * <code>buscar_em</code> (Literal[“ementa”, “inteiro_teor”, “numero”]): Onde procurar <code>pesquisa</code>: <code>"ementa"</code> (default), <code>"inteiro_teor"</code> (texto integral do acórdão, que inclui a ementa) ou <code>"numero"</code> (número do processo, completo ou parcial; só o STM tem essa opção). * <code>classe</code> (str | None): Classe processual (<code>"APELAÇÃO"</code>). * <code>relator</code> (str | None): Ministro relator (<code>"CARLOS VUYK DE AQUINO"</code>). * <code>relator_acordao</code> (str | None): Ministro relator para o acórdão. * <code>revisor</code> (str | None): Ministro revisor. * <code>assunto</code> (str | None): Assunto (<code>"PECULATO"</code>). * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de data de julgamento, em <code>DD/MM/AAAA</code> ou <code>AAAA-MM-DD</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): Intervalo de data de publicação. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”. Com filtro de data, a busca vai pela pesquisa avançada do portal, a única que filtra por intervalo. Ela procura <code>pesquisa</code> como expressão exata no campo de <code>buscar_em</code> (<code>"corrupção ativa"</code> só casa com as duas palavras juntas, nessa ordem), não aplica <code>E</code>, <code>OU</code>, <code>NÃO</code> nem os curingas, e aceita <code>pesquisa=""</code> para trazer tudo o que está no intervalo. Termo com mais de uma palavra ou com curinga, fora de aspas, emite <code>UserWarning</code>. Informado só um lado do intervalo, o outro é preenchido (01/01/1990 ou hoje), com <code>UserWarning</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -398,8 +398,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code>[<code>str</code>]</td>
-<td>O HTML de cada página, na ordem pedida.</td>
+<td><code>list</code>[<code>str</code>] | <code>str</code></td>
+<td>O HTML de cada página, na ordem pedida; com <code>retomada</code>, a pasta, que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -423,8 +423,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code>[<code>str</code>]</td>
-<td>Lista devolvida por <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><code>list</code>[<code>str</code>] | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>

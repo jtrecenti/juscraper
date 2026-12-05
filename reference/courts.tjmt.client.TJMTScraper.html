@@ -345,7 +345,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum nome extra é aceito. Qualquer nome, inclusive <code>data_julgamento_inicio</code>/<code>data_julgamento_fim</code>, que a API não filtra, levanta <code>TypeError</code>.</td>
+<td>Filtro aceito só por nome. Qualquer outro nome, inclusive <code>data_julgamento_inicio</code>/<code>data_julgamento_fim</code>, que a API não filtra, levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -472,8 +472,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Resposta JSON de cada página, na ordem pedida.</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Resposta JSON de cada página, na ordem pedida; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjmt.client.TJMTScraper.html#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -500,8 +500,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>Respostas JSON brutas, uma por página.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>Respostas JSON brutas, uma por página, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">

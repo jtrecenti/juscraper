@@ -323,7 +323,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos pelo schema <code>InputCJSGTJPB</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Convertido para <code>DD/MM/YYYY</code> antes do envio ao backend. O backend filtra por uma data interna de disponibilização (não por <code>dt_ementa</code>); o cliente aplica um post-filter local sobre <code>data_julgamento</code> para garantir que a janela pedida bate com o que é devolvido (refs #195).</td>
+<td>Filtros aceitos pelo schema <code>InputCJSGTJPB</code>. Listados abaixo (todos opcionais; <code>None</code> = sem filtro): * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): <code>DD/MM/YYYY</code>, <code>DD-MM-YYYY</code>, <code>YYYY-MM-DD</code>, <code>YYYY/MM/DD</code>, <code>date</code> ou <code>datetime</code>. Convertido para <code>DD/MM/YYYY</code> antes do envio ao backend. O backend filtra por uma data interna de disponibilização (não por <code>dt_ementa</code>); o cliente aplica um post-filter local sobre <code>data_julgamento</code> para garantir que a janela pedida bate com o que é devolvido (refs #195). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -424,8 +424,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Lista de respostas JSON cruas (uma por página).</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Lista de respostas JSON cruas (uma por página); com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -449,8 +449,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>Lista devolvida por <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas. O pós-filtro de <code>data_julgamento</code> de <a href="../reference/courts.tjpb.client.TJPBScraper.html#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code>cjsg</code></a> não é aplicado aqui.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>

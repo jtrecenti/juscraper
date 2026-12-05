@@ -366,7 +366,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum nome extra é aceito; qualquer outro levanta <code>TypeError</code>.</td>
+<td>Filtro aceito só por nome; qualquer outro nome levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -474,8 +474,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Lista dos dicionários brutos da resposta GraphQL, um por página.</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Lista dos dicionários brutos da resposta GraphQL, um por página; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjba.client.TJBAScraper.html#juscraper.courts.tjba.client.TJBAScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -499,8 +499,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>Dicionários da resposta, como devolvidos por <a href="../reference/courts.tjba.client.TJBAScraper.html#juscraper.courts.tjba.client.TJBAScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>Dicionários da resposta, como devolvidos por <a href="../reference/courts.tjba.client.TJBAScraper.html#juscraper.courts.tjba.client.TJBAScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>

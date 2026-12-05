@@ -342,7 +342,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro parâmetro é aceito; os filtros aceitos são os parâmetros explícitos, campos de <code>InputCJSGTJRS</code>.</td>
+<td>Só o filtro abaixo, campo de <code>InputCJSGTJRS</code>; os demais filtros são os parâmetros explícitos. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -483,8 +483,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code></td>
-<td>Lista com o JSON cru de cada página.</td>
+<td><code>list</code> | <code>str</code></td>
+<td>Lista com o JSON cru de cada página; com <code>retomada</code>, a pasta, que <a href="../reference/courts.tjrs.client.TJRSScraper.html#juscraper.courts.tjrs.client.TJRSScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -508,8 +508,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>resultados_brutos</td>
-<td><code>list</code></td>
-<td>Lista devolvida por <a href="../reference/courts.tjrs.client.TJRSScraper.html#juscraper.courts.tjrs.client.TJRSScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td><code>list</code> | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.tjrs.client.TJRSScraper.html#juscraper.courts.tjrs.client.TJRSScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
