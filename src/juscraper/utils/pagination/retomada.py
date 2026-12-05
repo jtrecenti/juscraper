@@ -156,7 +156,7 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
     for posicao, (nome, simples_do_nome) in enumerate(zip(nomes, simples, strict=True)):
         chave = simples_do_nome
         if len(nomes_por_chave[chave]) > 1:
-            chave = f"{chave}-{hashlib.sha1(nome.encode('utf-8'), usedforsecurity=False).hexdigest()[:8]}"
+            chave = f"{chave}-{hashlib.sha256(nome.encode('utf-8')).hexdigest()[:8]}"
         if chave in usadas:
             chave = f"{chave}-{posicao + 1}"
         usadas.add(chave)
@@ -351,6 +351,11 @@ def _abrir_pasta(
     """
     if unidade not in UNIDADES:
         raise ValueError(f"unidade={unidade!r}: use uma de {sorted(UNIDADES)}.")
+    try:  # antes de qualquer requisição: o pyarrow instalado pode não carregar
+        from . import _parquet  # noqa: F401, PLC0415 - o pyarrow só carrega com a pasta aberta
+    except ImportError as exc:
+        exc.add_note("retomada= grava em Parquet com o pyarrow; com o numpy 1, instale pyarrow<26.")
+        raise
     if pasta.exists() and not pasta.is_dir():
         raise PastaRecusadaError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
     if not (pasta / MANIFESTO).exists() and (alheios := arquivos_alheios(pasta)):
@@ -389,6 +394,13 @@ def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[st
         if formato != FORMATO:
             raise PastaRecusadaError(
                 f"A pasta {estado.caminho} é de outro formato de retomada ({formato}); use outra pasta."
+            )
+        # A pasta gravada antes das unidades item e cursor é de páginas, sem lista de partes concluídas.
+        manifesto.setdefault("concluidas", [])
+        if anterior == estado.identidade and manifesto.setdefault("unidade", "pagina") != estado.unidade:
+            raise PastaRecusadaError(
+                f"A pasta de retomada {estado.caminho} guarda {UNIDADES[manifesto['unidade']][1]}, e esta "
+                f"coleta grava {UNIDADES[estado.unidade][1]}; use outra pasta."
             )
         if anterior == estado.identidade:
             return manifesto
@@ -738,13 +750,14 @@ class Retomada:
     ) -> None:
         """Levanta o :meth:`coleta_parcial` da falha ``exc``; volta sem levantar quando não há o que guardar.
 
-        O ``ColetaParcialError`` (já é o da pasta) e a recusa da pasta
+        O ``ColetaParcialError`` (já é o da pasta), o ``ImportError`` (o extra
+        ausente, que repetir não resolve) e a recusa da pasta
         (``PastaRecusadaError``) voltam também: quem chamou relança ``exc``.
 
         Raises:
             ColetaParcialError: Com o que está na pasta.
         """
-        if isinstance(exc, ColetaParcialError):
+        if isinstance(exc, (ColetaParcialError, ImportError)):  # o extra ausente não se resolve repetindo
             return
         erro = self.coleta_parcial(exc, vazia, mensagem)
         if erro is not None:

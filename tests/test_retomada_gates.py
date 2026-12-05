@@ -137,8 +137,8 @@ def test_todo_laco_comum_recebe_retomada():
         if len(achados.get(caminho, [])) != EXCECOES.get(caminho, (0,))[0]
     }
     assert not divergencias, (
-        "Laço comum sem retomada=: ligue a retomada no raspador (CONTRIBUTING > Seleção de páginas > "
-        f"Retomada) ou registre o motivo em EXCECOES. Divergências: {divergencias}"
+        "Laço comum sem retomada=: ligue a retomada no raspador (CONTRIBUTING > Retomada) "
+        f"ou registre o motivo em EXCECOES. Divergências: {divergencias}"
     )
 
 

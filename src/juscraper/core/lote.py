@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pandas as pd
 
@@ -38,6 +38,9 @@ from juscraper.core.failures import (
     consultar_em_lote,
     motivo_falha_ou_inesperada,
 )
+
+if TYPE_CHECKING:
+    from juscraper.utils.pagination.retomada import Retomada
 
 _FALHAS_DA_LINHA: tuple[type[BaseException], ...] = (
     *EXCECOES_DE_FALHA_POR_LINHA, PaginaInesperadaError, ErroComMotivo,
@@ -92,11 +95,14 @@ def _pelos_motivos(
     return encerrar
 
 
-def baixar_em_lote(
+def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote e a pasta da retomada
     tabela: pd.DataFrame,
     baixar: Callable[[Any], str],
     lote: DownloadEmLote,
     metodo: str,
+    *,
+    retomada: Retomada | None = None,
+    tabela_do_item: Callable[[Any, _Download], pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
     """``tabela`` com ``lote.coluna_caminho`` e :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`.
 
@@ -112,6 +118,10 @@ def baixar_em_lote(
         baixar: Baixa o arquivo de uma linha de ``itertuples`` e devolve o caminho.
         lote: Ver :class:`DownloadEmLote`.
         metodo: Nome qualificado do método público, para o aviso.
+        retomada: A pasta da coleta retomável, repassada ao laço de itens
+            (:func:`~juscraper.core.failures.consultar_em_lote`).
+        tabela_do_item: A tabela que vai para a pasta, de uma linha e do
+            download dela; obrigatória com ``retomada``.
 
     Raises:
         ValueError: ``tabela`` com colunas, mas sem alguma das ``lote.colunas``.
@@ -139,7 +149,8 @@ def baixar_em_lote(
     linhas = list(tabela.itertuples(index=False))
     encerrar = _pelos_motivos(lote.encerrar)
     downloads = consultar_em_lote(
-        linhas, baixar_linha, lambda motivo: _Download(None, motivo), sleep_time=0, encerrar=encerrar
+        linhas, baixar_linha, lambda motivo: _Download(None, motivo), sleep_time=0, encerrar=encerrar,
+        retomada=retomada, tabela_do_item=tabela_do_item,
     )
     falhas = [f"{lote.rotulo(linha)}: {d.motivo}" for linha, d in zip(linhas, downloads, strict=True) if d.motivo]
     avisar_falhas(falhas, metodo, lote.descricao)

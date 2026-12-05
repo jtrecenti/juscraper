@@ -455,10 +455,15 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
         if _concluido(gravados.get(posicao)):
             continue
         consulta = proxima(cnj, consultas)
-        consultas.append(consulta)
         if gravar is not None:
-            gravar(posicao, cnj, consulta)
+            # O item que o encerramento deixou sem consulta vai para a pasta (o resultado é o da coleta sem
+            # retomada), mas com um motivo que nunca o dá por concluído, mesmo que ``falha`` dê ``None``.
+            gravar(posicao, cnj, consulta, consulta.motivo if proxima.consultou_agora else _NAO_CONSULTADO)
     return consultas
+
+
+#: O motivo, só no índice da pasta, do item que o encerramento do lote deixou sem consulta.
+_NAO_CONSULTADO = "nao_consultado"
 
 
 class _ProximaConsulta(Generic[_Item, _Consulta]):
@@ -473,17 +478,20 @@ class _ProximaConsulta(Generic[_Item, _Consulta]):
     ) -> None:
         self.consultar, self.falha, self.sleep_time, self.encerrar = consultar, falha, sleep_time, encerrar
         self.consultou = False
+        self.consultou_agora = False
         self.encerramento: tuple[str | None] | None = None
 
-    def __call__(self, cnj: _Item, anteriores: list[_Consulta]) -> _Consulta:
+    def __call__(self, cnj: _Item, consultas: list[_Consulta]) -> _Consulta:
+        """A consulta de ``cnj``, acrescentada a ``consultas``; ``consultou_agora`` diz se houve pedido."""
+        self.consultou_agora = self.encerramento is None
         if self.encerramento is not None:
-            return self.falha(self.encerramento[0])
+            consultas.append(self.falha(self.encerramento[0]))
+            return consultas[-1]
         if self.consultou and self.sleep_time:
             time.sleep(self.sleep_time)
         consulta, self.consultou = self.consultar(cnj), True
-        if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (
-            self.encerrar is not None and self.encerrar([*anteriores, consulta])
-        ):
+        consultas.append(consulta)
+        if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (self.encerrar is not None and self.encerrar(consultas)):
             self.encerramento = (consulta.motivo,)
         return consulta
 
@@ -491,15 +499,15 @@ class _ProximaConsulta(Generic[_Item, _Consulta]):
 def _gravacao(
     retomada: Retomada | None,
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame] | None,
-) -> Callable[[int, _Item, _Consulta], None] | None:
+) -> Callable[[int, _Item, _Consulta, str | None], None] | None:
     """O que grava o item consultado na pasta da retomada; ``None`` sem ``retomada``."""
     if retomada is None:
         return None
     if tabela_do_item is None:
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
 
-    def gravar(posicao: int, item: _Item, consulta: _Consulta) -> None:
-        retomada.gravar(posicao, tabela_do_item(item, consulta), None, motivo=consulta.motivo)
+    def gravar(posicao: int, item: _Item, consulta: _Consulta, motivo: str | None) -> None:
+        retomada.gravar(posicao, tabela_do_item(item, consulta), None, motivo=motivo)
 
     return gravar
 
