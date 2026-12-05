@@ -11,9 +11,11 @@ cliente.
 """
 import pandas as pd
 import pytest
+import requests
 
 import juscraper as jus
 from juscraper.aggregators.falcao.client import FalcaoScraper
+from juscraper.aggregators.falcao.schemas import ORDENACOES
 
 pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
@@ -102,6 +104,41 @@ class TestFalcaoIntegration:
         assert len(df) > 0
         datas = pd.to_datetime(df["data_juntada"], format="%d/%m/%Y")
         assert (datas <= pd.Timestamp("2020-12-31")).all()
+
+    @pytest.mark.parametrize("ordenacao", ORDENACOES)
+    def test_ordenacao_explicita_com_data(self, ordenacao):
+        """``ordenacao`` com data de juntada passa (em 05/12/2026, o 400 passageiro parecia recusá-la)."""
+        df = self.scraper.listar_decisoes(
+            "dano moral", paginas=1, tamanho_pagina=5, ordenacao=ordenacao,
+            data_juntada_inicio="2024-03-01", data_juntada_fim="2024-03-31",
+        )
+        assert len(df) == 5
+        datas = pd.to_datetime(df["data_juntada"], format="%d/%m/%Y")
+        assert datas.between(pd.Timestamp("2024-03-01"), pd.Timestamp("2024-03-31")).all()
+        if ordenacao == "menos_recente":
+            assert datas.is_monotonic_increasing
+        elif ordenacao == "mais_recente":
+            assert datas.is_monotonic_decreasing
+
+    def test_coleta_com_retomada(self, tmp_path, monkeypatch):
+        """A coleta com ``retomada`` (que manda ``menos_recente``) e data; repetida, sai da pasta sem pedido."""
+        filtros = {"paginas": range(1, 3), "tamanho_pagina": 5, "retomada": tmp_path / "coleta",
+                   "data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}
+        primeira = self.scraper.listar_decisoes("dano moral", **filtros)
+        assert len(primeira) == 10
+        assert primeira["processo"].is_unique
+
+        pedidos = []
+        enviar = requests.Session.send
+
+        def contar(sessao, requisicao, **kwargs):
+            pedidos.append(requisicao)
+            return enviar(sessao, requisicao, **kwargs)
+
+        monkeypatch.setattr(requests.Session, "send", contar)
+        segunda = self.scraper.listar_decisoes("dano moral", **filtros)
+        assert not pedidos
+        pd.testing.assert_frame_equal(primeira, segunda)
 
     def test_paginacao_tamanho_10(self, acordaos_dano_moral):
         assert len(acordaos_dano_moral) == 10

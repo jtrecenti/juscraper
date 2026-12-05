@@ -1174,6 +1174,19 @@ Each entry gives the measurement date; the portals change without notice.
   `RetryExhaustedError(status_code=503)` means the API is down, not that the
   search is wrong.
 
+### Falcão `listar_decisoes`
+
+- **HTTP 400 "Request execution cancelled" on any search.** The backend
+  answers some requests with HTTP 400 and `developerMessage: "Request
+  execution cancelled"` in well under a second, whatever the filters. On
+  05/12/2026 it came in 15 of 32 requests, with and without `ordenacao`, date
+  and other filters, in all five collections, and the same request repeated
+  one second later succeeded. It is not a rejection of the search: juscraper
+  repeats it up to 20 times per page, waiting `sleep_time` between requests,
+  and only then raises `FalhaPassageiraDoBackendError` (a
+  `requests.HTTPError`). Any other HTTP 400 is raised at once, with the
+  backend's `userMessage` and `developerMessage` in the message.
+
 ## Rate limiting and retry behaviour
 
 All HTTP scrapers that inherit from `juscraper.core.http.HTTPScraper`
