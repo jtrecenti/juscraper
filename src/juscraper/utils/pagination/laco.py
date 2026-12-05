@@ -349,9 +349,7 @@ class _ColetaRetomavel(Generic[_Pagina]):
         A mensagem é a da retomada (repetir a mesma chamada), e não a de
         ``mensagem_parcial``, que lista as páginas para ``paginas=``.
         """
-        erro = self.retomada.coleta_parcial(exc, lambda: self.ler_parcial([]))
-        if erro is not None:
-            raise erro from exc
+        self.retomada.levantar_parcial(exc, lambda: self.ler_parcial([]))
 
 
 def _previstas(

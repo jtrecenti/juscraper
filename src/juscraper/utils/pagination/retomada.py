@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
-from ...core.exceptions import ColetaParcialError, ExtraAusenteError
+from ...core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
 from ..texto import para_ascii
 from .selecao import identificar_selecao
 
@@ -63,16 +63,6 @@ COLUNAS_JSON = b"juscraper:colunas_json"
 """Chave, nos metadados do Parquet, das colunas gravadas em JSON (:func:`_em_parquet`)."""
 
 PastaDeRetomada = str | os.PathLike[str]
-
-
-class PastaRecusadaError(ValueError):
-    """A pasta de ``retomada=`` não serve para esta busca; repetir a chamada não resolve.
-
-    Subclasse de ``ValueError``: outra busca, arquivos alheios, manifesto
-    corrompido, outra execução na pasta ou o caminho da coleta que mudou.
-    Nunca vira ``ColetaParcialError`` (:meth:`Retomada.coleta_parcial`),
-    cuja mensagem manda repetir a mesma chamada.
-    """
 
 
 _Brutos = TypeVar("_Brutos")
@@ -194,11 +184,15 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
     for nome, chave in zip(nomes, simples, strict=True):
         nomes_por_chave.setdefault(chave, set()).add(nome)
     chaves: list[str] = []
+    usadas: set[str] = set()
     for posicao, (nome, simples_do_nome) in enumerate(zip(nomes, simples, strict=True)):
         chave = simples_do_nome
         if len(nomes_por_chave[chave]) > 1:
             chave = f"{chave}-{hashlib.sha1(nome.encode('utf-8'), usedforsecurity=False).hexdigest()[:8]}"
-        chaves.append(f"{chave}-{posicao + 1}" if chave in chaves else chave)
+        if chave in usadas:
+            chave = f"{chave}-{posicao + 1}"
+        usadas.add(chave)
+        chaves.append(chave)
     return chaves
 
 
@@ -215,7 +209,8 @@ class _Indice:
     """O ``indice.jsonl`` de uma pasta: as páginas concluídas, os totais das janelas visitadas e as listas delas."""
 
     def __init__(self, pasta: Path) -> None:
-        self.paginas: dict[tuple[str | None, int], PaginaGravada] = {}
+        # parte -> página -> gravada: cada parte se lê sem varrer as páginas das outras.
+        self.paginas: dict[str | None, dict[int, PaginaGravada]] = {}
         self.janelas: dict[str, int] = {}
         self.listas: dict[str, list[str | None]] = {}
         # A ordem em que cada parte (janela, lista ou ``None``, a do laço comum) aparece: a ordem da coleta.
@@ -246,26 +241,32 @@ class _Indice:
                 self.listas[registro["janela"]] = registro["listas"]
             elif registro["arquivo"] in gravados:
                 gravada = PaginaGravada(registro["itens"], tuple(registro["chaves"]), registro["arquivo"])
-                self.paginas[(registro["janela"], registro["pagina"])] = gravada
+                self.paginas.setdefault(registro["janela"], {})[registro["pagina"]] = gravada
             else:
                 continue
             self.partes.setdefault(registro["janela"], len(self.partes))
 
-    def arquivos(self, ordens: dict[str, list[int]] | None) -> list[str]:
+    def arquivos(self, ordens: dict[str, list[int]]) -> list[str]:
         """Os arquivos das páginas, relativos à pasta, na ordem da coleta: parte a parte, na ordem em que apareceram.
 
         Dentro de cada parte, na ``ordens[parte]`` pedida (``""`` é a parte ``None``) ou crescente.
         """
-        posicoes = {
-            parte: {pagina: indice for indice, pagina in enumerate(ordem)} for parte, ordem in (ordens or {}).items()
-        }
+        arquivos: list[str] = []
+        for parte in sorted(self.paginas, key=lambda parte: self.partes.get(parte, len(self.partes))):
+            paginas = self.paginas[parte]
+            arquivos += [paginas[pagina].arquivo for pagina in _na_ordem(paginas, ordens.get(parte or "", []))]
+        return arquivos
 
-        def chave(item: tuple[tuple[str | None, int], PaginaGravada]) -> tuple[int, int]:
-            (parte, pagina), _ = item
-            posicao = posicoes.get(parte or "", {})
-            return self.partes.get(parte, len(self.partes)), posicao.get(pagina, pagina + len(posicao))
+    @property
+    def n_paginas(self) -> int:
+        """Quantas páginas concluídas a pasta tem, somadas as partes."""
+        return sum(len(paginas) for paginas in self.paginas.values())
 
-        return [gravada.arquivo for _, gravada in sorted(self.paginas.items(), key=chave)]
+
+def _na_ordem(paginas: Iterable[int], ordem: list[int]) -> list[int]:
+    """As ``paginas`` na ``ordem`` pedida; as que ela não traz vão depois, em ordem crescente."""
+    posicao = {pagina: indice for indice, pagina in enumerate(ordem)}
+    return sorted(paginas, key=lambda pagina: posicao.get(pagina, pagina + len(ordem)))
 
 
 class Retomada:
@@ -315,7 +316,7 @@ class Retomada:
             self.fechar()
             raise
         anterior = self.manifesto.get("juscraper")
-        if self._indice.paginas and anterior != _versao():
+        if self._indice.n_paginas and anterior != _versao():
             avisar(
                 f"{self.tribunal}: as páginas em {pasta} foram lidas pelo juscraper {anterior}, e esta sessão usa a "
                 f"versão {_versao()}. As colunas das tabelas de cada versão podem diferir; confira o resultado."
@@ -369,7 +370,7 @@ class Retomada:
             )
         if anterior == self.identidade:
             return manifesto
-        if not self._indice.paginas and not self._indice.janelas:
+        if not self._indice.n_paginas and not self._indice.janelas:
             return self._novo_manifesto()  # nada baixado: a chamada anterior parou antes, e esta recomeça
         raise PastaRecusadaError(
             f"A pasta de retomada {self.pasta} guarda outra busca ({_diferencas(anterior, self.identidade)}). "
@@ -404,16 +405,17 @@ class Retomada:
 
     def gravadas(self, janela: str | None = None) -> dict[int, PaginaGravada]:
         """As páginas concluídas desta parte, sem janela (laço comum) ou da ``janela`` dada."""
-        alvo = self._chave(janela)
-        return {pagina: gravada for (chave, pagina), gravada in self._indice.paginas.items() if chave == alvo}
+        return dict(self._indice.paginas.get(self._chave(janela), {}))
 
     def tem_itens(self) -> bool:
         """Se alguma página gravada nesta parte, ou nas partes dela, traz item."""
         prefixo = self._chave()
+        dentro = f"{prefixo}/"
         return any(
             gravada.n_itens
-            for (chave, _), gravada in self._indice.paginas.items()
-            if prefixo is None or chave == prefixo or (chave or "").startswith(f"{prefixo}/")
+            for chave, paginas in self._indice.paginas.items()
+            if prefixo is None or chave == prefixo or (chave or "").startswith(dentro)
+            for gravada in paginas.values()
         )
 
     def gravar(
@@ -434,7 +436,7 @@ class Retomada:
         self._acrescentar(
             {"pagina": pagina, "janela": chave, "itens": n_itens, "chaves": list(chaves), "arquivo": arquivo}
         )
-        self._indice.paginas[(chave, pagina)] = PaginaGravada(n_itens, tuple(chaves), arquivo)
+        self._indice.paginas.setdefault(chave, {})[pagina] = PaginaGravada(n_itens, tuple(chaves), arquivo)
         self._indice.partes.setdefault(chave, len(self._indice.partes))
 
     def total_da_janela(self, janela: str) -> int | None:
@@ -478,7 +480,7 @@ class Retomada:
     @property
     def totais(self) -> tuple[int, int | None] | None:
         """``(n_pags, n_resultados)`` da última sessão do laço comum desta parte; ``None`` na primeira."""
-        totais = (self.manifesto.get("totais") or {}).get(self._chave() or "")
+        totais = self.manifesto["totais"].get(self._chave() or "")
         return None if totais is None else (totais["n_pags"], totais["n_resultados"])
 
     def observar(self, n_pags: int, n_resultados: int | None) -> None:
@@ -486,7 +488,7 @@ class Retomada:
         anterior = self.totais
         if anterior == (n_pags, n_resultados):
             return
-        if anterior is not None and self.gravadas():
+        if anterior is not None and self._indice.paginas.get(self._chave()):
             antes = anterior[1] if anterior[1] is not None else f"{anterior[0]} páginas"
             agora = n_resultados if n_resultados is not None else f"{n_pags} páginas"
             avisar(
@@ -494,20 +496,20 @@ class Retomada:
                 f"As páginas já gravadas em {self.pasta} foram mantidas e podem repetir ou omitir itens em relação "
                 "às novas; para a busca de agora inteira, use outra pasta."
             )
-        self.manifesto.setdefault("totais", {})[self._chave() or ""] = {"n_pags": n_pags, "n_resultados": n_resultados}
+        self.manifesto["totais"][self._chave() or ""] = {"n_pags": n_pags, "n_resultados": n_resultados}
         self._gravar_manifesto()
 
     def ordenar(self, ordem: list[int]) -> None:
         """Registra a ordem das páginas pedidas, a da leitura da pasta; a crescente não precisa."""
-        ordens = self.manifesto.setdefault("ordem", {})
-        parte = self._chave() or ""
-        if ordem == sorted(ordem):
-            if parte in ordens:
-                del ordens[parte]
-                self._gravar_manifesto()
-        elif ordens.get(parte) != ordem:
-            ordens[parte] = ordem
-            self._gravar_manifesto()
+        ordens, parte = self.manifesto["ordem"], self._chave() or ""
+        valor = None if ordem == sorted(ordem) else ordem
+        if ordens.get(parte) == valor:
+            return
+        if valor is None:
+            del ordens[parte]
+        else:
+            ordens[parte] = valor
+        self._gravar_manifesto()
 
     def fixar_fim(self, fim: str) -> str:
         """O fim das janelas da busca dividida: o da primeira sessão, gravado no manifesto, ou ``fim``.
@@ -535,7 +537,7 @@ class Retomada:
             ValueError: A busca baixada sem divisão passou do teto e precisa
                 ser dividida.
         """
-        caminhos = self.manifesto.setdefault("caminhos", {})
+        caminhos = self.manifesto["caminhos"]
         parte = self._chave() or ""
         anterior = caminhos.get(parte)
         if anterior == "divisao":
@@ -565,10 +567,10 @@ class Retomada:
         a falha da leitura sobe no acesso, com uma nota, e a da página
         continua no erro (``__cause__`` e ``falhas``).
         """
-        if not self._indice.paginas or isinstance(exc, PastaRecusadaError):
+        if not self._indice.n_paginas or isinstance(exc, PastaRecusadaError):
             return None
         texto = (
-            f"{self.tribunal}: a coleta parou ({exc!r}). As {len(self._indice.paginas)} página(s) gravadas em "
+            f"{self.tribunal}: a coleta parou ({exc!r}). As {self._indice.n_paginas} página(s) gravadas em "
             f"{self.pasta} vão para o atributo .resultado do erro, lidas da pasta no primeiro acesso; repita a "
             "mesma chamada, com a mesma retomada=, para baixar só as que faltam."
         )
@@ -576,7 +578,7 @@ class Retomada:
             texto = f"{texto} {mensagem}"
         # Os nomes, já no índice: a lista guardada no erro custa só as referências.
         # Absoluta: o acesso pode vir depois de um ``os.chdir``.
-        pasta, arquivos = self.pasta.absolute(), self._indice.arquivos(self.manifesto.get("ordem"))
+        pasta, arquivos = self.pasta.absolute(), self._indice.arquivos(self.manifesto["ordem"])
 
         def ler() -> pd.DataFrame:
             try:
@@ -589,6 +591,21 @@ class Retomada:
                 raise
 
         return ColetaParcialError(texto, resultado=ler, falhas=[(None, None, exc)])
+
+    def levantar_parcial(self, exc: Exception, vazia: Callable[[], pd.DataFrame], mensagem: str | None = None) -> None:
+        """Levanta o :meth:`coleta_parcial` da falha ``exc``; volta sem levantar quando não há o que guardar.
+
+        O ``ColetaParcialError`` (já é o da pasta) e a recusa da pasta
+        (``PastaRecusadaError``) voltam também: quem chamou relança ``exc``.
+
+        Raises:
+            ColetaParcialError: Com as páginas da pasta.
+        """
+        if isinstance(exc, ColetaParcialError):
+            return
+        erro = self.coleta_parcial(exc, vazia, mensagem)
+        if erro is not None:
+            raise erro from exc
 
 
 def _diferencas(anterior: dict[str, Any], atual: dict[str, Any]) -> str:
@@ -650,22 +667,16 @@ def _recusada(coluna: pd.Series, recusas: tuple[type[Exception], ...]) -> bool:
 def _para_pandas(lida: pa.Table) -> pd.DataFrame:
     """A tabela gravada, como o parse a entrega.
 
-    O Parquet guarda a coluna de ``date`` como ``date32``, e a leitura
-    devolve ``None`` onde o parse tinha ``NaT``; a coluna gravada em JSON
-    (:func:`_em_parquet`) volta com o tipo de cada valor. O Parquet não tem
+    A coluna gravada em JSON (:func:`_em_parquet`) volta com o tipo de cada
+    valor; a de ``date`` volta com ``None`` onde o parse tinha ``NaT``, que
+    :func:`_juntar` repõe. O Parquet não tem
     a unidade de segundos, e a coluna ``datetime64[s]`` (a do ``to_datetime``
     do pandas 3) voltaria ``datetime64[ms]``: ela volta na unidade que os
     metadados do pandas guardam.
     """
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação não carrega o pandas no import
-    import pyarrow as pa  # noqa: PLC0415 - dependência opcional (extra ``retomada``)
-
     tabela: pd.DataFrame = lida.to_pandas()
     for coluna in json.loads((lida.schema.metadata or {}).get(COLUNAS_JSON, b"[]")):
         tabela[coluna] = tabela[coluna].map(lambda valor: None if valor is None else json.loads(valor))
-    for campo in lida.schema:
-        if pa.types.is_date(campo.type):
-            tabela[campo.name] = tabela[campo.name].map(lambda valor: pd.NaT if valor is None else valor)
     _repor_unidades(tabela, lida.schema.pandas_metadata or {})
     return tabela
 
@@ -707,10 +718,10 @@ def _juntar(pasta: Path, arquivos: Iterable[str], vazia: Callable[[], pd.DataFra
         return vazia()
     tabelas = [_para_pandas(pa.concat_tables(grupo)) for grupo in grupos]
     juntas = juntar_tabelas(tabelas, tabelas[0])
-    if len(grupos) > 1:
-        datas = {campo.name for grupo in grupos for campo in grupo[0].schema if pa.types.is_date(campo.type)}
-        for coluna in datas & set(juntas.columns):
-            juntas[coluna] = juntas[coluna].where(juntas[coluna].notna(), pd.NaT)
+    # O ``date32`` volta ``None`` onde o parse tinha ``NaT``, e a página sem a coluna, ``nan``: os dois viram ``NaT``.
+    datas = {campo.name for grupo in grupos for campo in grupo[0].schema if pa.types.is_date(campo.type)}
+    for coluna in datas & set(juntas.columns):
+        juntas[coluna] = juntas[coluna].where(juntas[coluna].notna(), pd.NaT)
     return juntas
 
 
@@ -774,5 +785,8 @@ def tabela_da_retomada(
     pasta = Path(brutos)
     if not (pasta / MANIFESTO).exists():
         raise ValueError(f"{pasta} não é uma pasta de retomada: falta o {MANIFESTO}.")
-    ordem = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8")).get("ordem")
+    manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
+    if manifesto.get("formato") != FORMATO:
+        raise PastaRecusadaError(f"A pasta {pasta} é de outro formato de retomada ({manifesto.get('formato')}).")
+    ordem = manifesto["ordem"]
     return _juntar(pasta, _Indice(pasta).arquivos(ordem), lambda: ler([]))

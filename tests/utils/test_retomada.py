@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PaginaInesperadaError, PastaRecusadaError
 from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     Contagem,
@@ -640,7 +640,7 @@ def test_pasta_recusada_no_meio_da_coleta_nao_vira_coleta_parcial(tmp_path):
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
         retomada.gravar(1, _parse([_pagina(1)]), (2, ["doc0", "doc1"]))
-        recusa = retomada_mod.PastaRecusadaError("use outra pasta")
+        recusa = PastaRecusadaError("use outra pasta")
         assert retomada.coleta_parcial(recusa, lambda: _parse([])) is None
         assert retomada.coleta_parcial(ConnectionError("x"), lambda: _parse([])) is not None
 
@@ -650,5 +650,5 @@ def test_pasta_de_outro_formato_levanta(tmp_path):
     manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
     (tmp_path / MANIFESTO).write_text(json.dumps({**manifesto, "formato": 1}), encoding="utf-8")
 
-    with pytest.raises(retomada_mod.PastaRecusadaError, match="outro formato"):
+    with pytest.raises(PastaRecusadaError, match="outro formato"):
         _baixar(tmp_path, _Portal())

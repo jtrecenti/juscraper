@@ -370,6 +370,16 @@ class WafChallengeError(BotChallengeBlockedError):
         super().__init__(tribunal, url, bot_manager="AWS WAF", mensagem=mensagem)
 
 
+class PastaRecusadaError(ValueError):
+    """A pasta de ``retomada=`` não serve para esta busca; repetir a chamada não resolve.
+
+    Subclasse de ``ValueError``: outra busca, arquivos alheios, manifesto
+    corrompido, outra execução na pasta ou o caminho da coleta que mudou.
+    Nunca vira ``ColetaParcialError`` (``Retomada.coleta_parcial``),
+    cuja mensagem manda repetir a mesma chamada.
+    """
+
+
 class ColetaParcialError(_RecriaSemInit, RuntimeError):
     """Levantada quando parte de uma coleta falha e o resultado ficaria incompleto.
 

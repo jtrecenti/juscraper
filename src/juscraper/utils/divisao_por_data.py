@@ -316,9 +316,7 @@ class _LacoComum(Generic[_Pagina]):
         """
         busca = self.busca
         if self.retomada is not None:
-            erro = self.retomada.coleta_parcial(exc, lambda: busca.parse([]), f"Parou na lista {nome}.")
-            if erro is not None:
-                raise erro from exc
+            self.retomada.levantar_parcial(exc, lambda: busca.parse([]), f"Parou na lista {nome}.")
         elif anteriores:
             raise ColetaParcialError(mensagem(), resultado=busca.parse(anteriores), falhas=[(None, None, exc)]) from exc
 
@@ -471,12 +469,10 @@ def _baixar_na_pasta(
         try:
             pendentes.extend(coleta.visitar(janela))
         except Exception as exc:
-            erro = retomada.coleta_parcial(
+            retomada.levantar_parcial(
                 exc, lambda: busca.parse([]), f"Parou na janela de {busca.rotulo} de {janela[0]} a {janela[1]}."
             )
-            if erro is None:
-                raise
-            raise erro from exc
+            raise
     _avisar_diferenca(coleta)
 
 

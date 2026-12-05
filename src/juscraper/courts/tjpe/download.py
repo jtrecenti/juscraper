@@ -737,13 +737,18 @@ def _baixar_dividindo_todos(  # noqa: PLR0913 - a busca, a escolha já aberta, o
     Com ``retomada``, cada divisão grava na parte do tipo dela: as duas
     visitam as mesmas janelas, com listas diferentes.
     """
-    parte = None if retomada is None else retomada.parte(rotulo)
+    parte = _parte(retomada, rotulo)
     baixadas = _baixar_dividindo(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time, retomada=parte)
     if _achou(baixadas, parte) or inp.tipo_decisao != "todos" or rotulo == _MONOCRATICAS:
         return baixadas
     time.sleep(sleep_time)
-    parte = None if retomada is None else retomada.parte(_MONOCRATICAS)
+    parte = _parte(retomada, _MONOCRATICAS)
     return _baixar_dividindo(inp, None, _MONOCRATICAS, request_fn=request_fn, sleep_time=sleep_time, retomada=parte)
+
+
+def _parte(retomada: "Retomada | None", nome: str) -> "Retomada | None":
+    """A parte ``nome`` da pasta (``Retomada.parte``); ``None`` sem retomada."""
+    return None if retomada is None else retomada.parte(nome)
 
 
 def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo e a pasta da retomada
@@ -869,33 +874,19 @@ def cjsg_download_dos_meios(
                 request_fn=request_fn,
                 sleep_time=sleep_time,
                 ao_vazio=vazios.append,
-                retomada=None if retomada is None else retomada.parte(meio),
+                retomada=_parte(retomada, meio),
             )
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
             seguinte = MEIOS_DE_TRAMITACAO[posicao + 1] if posicao + 1 < len(MEIOS_DE_TRAMITACAO) else None
             if retomada is not None:
-                _levantar_parcial_da_pasta(exc, retomada, meio, inp.tipo_decisao)
+                vazia = functools.partial(cjsg_parse, [], tipo_decisao=inp.tipo_decisao)
+                retomada.levantar_parcial(exc, vazia, f"Parou na busca com meio_tramitacao={meio!r}.")
             else:
                 _levantar_parcial_dos_meios(exc, baixadas, meio, seguinte, inp.tipo_decisao)
             raise
     if len(vazios) == len(MEIOS_DE_TRAMITACAO):
         _avisar_busca_vazia(inp.pesquisa, " nos dois meios de tramitação")
     return baixadas
-
-
-def _levantar_parcial_da_pasta(exc: Exception, retomada: "Retomada", meio: str, tipo_decisao: TipoDecisao) -> None:
-    """Com ``retomada``, levanta o ``ColetaParcialError`` da pasta inteira, se há página gravada de algum meio.
-
-    O ``ColetaParcialError`` da coleta de um meio já é o da pasta, e quem
-    chamou o relança como veio: a mensagem manda repetir a mesma chamada,
-    e não pedir o meio que falta.
-    """
-    if isinstance(exc, ColetaParcialError):
-        return
-    vazia = functools.partial(cjsg_parse, [], tipo_decisao=tipo_decisao)
-    erro = retomada.coleta_parcial(exc, vazia, f"Parou na busca com meio_tramitacao={meio!r}.")
-    if erro is not None:
-        raise erro from exc
 
 
 def _levantar_parcial_dos_meios(
