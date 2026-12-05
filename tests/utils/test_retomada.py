@@ -414,6 +414,28 @@ def test_resultado_preguicoso_vai_no_pickle_e_aceita_ajuste(tmp_path):
     assert str(clone) == str(erro.value)
 
 
+def test_pickle_com_leitura_que_falha_leva_o_erro_e_relanca_no_acesso(tmp_path, mocker):
+    """A falha da leitura não derruba o pickle: a cópia leva a mensagem e a causa, e o acesso relança a leitura."""
+    mocker.patch.object(retomada_mod, "_juntar", side_effect=OSError("parquet truncado"))
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+
+    clone = pickle.loads(pickle.dumps(erro.value))
+
+    assert str(clone) == str(erro.value)
+    assert "página 3" in str(clone.__cause__)
+    with pytest.raises(OSError, match="parquet truncado"):
+        _ = clone.resultado
+
+
+def test_resultado_atribuido_sem_leitura_vai_no_pickle(tmp_path):
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+    erro.value.resultado = pd.DataFrame({"id": ["x"]})
+
+    assert list(pickle.loads(pickle.dumps(erro.value)).resultado["id"]) == ["x"]
+
+
 def test_total_que_encolheu_nao_prende_a_retomada(tmp_path):
     """Com o total menor, a página que faltava pode estar além do fim: a retomada lê o total na menor pedida."""
     with pytest.raises(ColetaParcialError):

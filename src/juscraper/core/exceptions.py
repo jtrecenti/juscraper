@@ -12,7 +12,7 @@ ficam nos parsers que detectam o erro, seguindo a **Regra de generalização** d
 """
 from __future__ import annotations
 
-from functools import cached_property
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -443,9 +443,7 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     @cached_property
     def resultado(self) -> pd.DataFrame:
         """O DataFrame do que foi coletado antes da falha, lido no primeiro acesso quando o erro guarda a leitura."""
-        lido = self._ler_resultado()
-        del self._ler_resultado
-        return lido
+        return self._ler_resultado()
 
     def ajustar_resultado(self, ajuste: Callable[[pd.DataFrame], pd.DataFrame]) -> None:
         """Troca ``resultado`` por ``ajuste(resultado)``; com a leitura ainda por fazer, o ajuste vem depois dela.
@@ -461,9 +459,26 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
         self._ler_resultado = lambda: ajuste(ler())
 
     def __reduce__(self) -> tuple[object, ...]:
-        """Lê o ``resultado`` antes: a função que o lê não vai no pickle."""
-        _ = self.resultado
-        return super().__reduce__()
+        """Lê o ``resultado`` antes: a função que o lê não vai no pickle.
+
+        Se a leitura falha, o erro vai assim mesmo, e o ``resultado`` da cópia
+        levanta essa falha: a falha da página não se perde no pickle.
+        """
+        recriar, args, (atributos, causa) = cast(
+            "tuple[object, object, tuple[dict[str, object], BaseException | None]]", super().__reduce__()
+        )
+        atributos = {nome: valor for nome, valor in atributos.items() if nome != "_ler_resultado"}
+        if "resultado" not in atributos:
+            try:
+                atributos["resultado"] = self.resultado
+            except Exception as falha:  # noqa: BLE001 - qualquer falha da leitura vai na cópia, que a relança no acesso
+                atributos["_ler_resultado"] = partial(_relancar, falha)
+        return recriar, args, (atributos, causa)
+
+
+def _relancar(erro: BaseException) -> pd.DataFrame:
+    """O ``resultado`` da cópia de um ``ColetaParcialError`` cuja leitura falhou: a mesma falha."""
+    raise erro
 
 
 class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):

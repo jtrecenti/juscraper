@@ -410,15 +410,16 @@ class Retomada:
         As tabelas são lidas no primeiro acesso a ``.resultado``, e não aqui:
         numa coleta de dezenas de milhares de páginas, ler a pasta inteira
         atrasaria o erro também para quem não usa o parcial. A lista dos
-        arquivos é a de agora, e a falha da leitura sobe no acesso, com uma
-        nota; a falha da página continua no erro (``__cause__`` e ``falhas``).
+        arquivos é a de agora, e eles têm de continuar na pasta até o acesso;
+        a falha da leitura sobe no acesso, com uma nota, e a da página
+        continua no erro (``__cause__`` e ``falhas``).
         """
         if not self._indice.paginas:
             return None
         texto = (
             f"{self.tribunal}: a coleta parou ({exc!r}). As {len(self._indice.paginas)} página(s) gravadas em "
-            f"{self.pasta} estão, já lidas, no atributo .resultado do erro; repita a mesma chamada, "
-            "com a mesma retomada=, para baixar só as que faltam."
+            f"{self.pasta} vão para o atributo .resultado do erro, lidas da pasta no primeiro acesso; repita a "
+            "mesma chamada, com a mesma retomada=, para baixar só as que faltam."
         )
         if mensagem:
             texto = f"{texto} {mensagem}"
