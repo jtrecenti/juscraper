@@ -18,6 +18,7 @@ import math
 import shutil
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -80,7 +81,8 @@ logger = logging.getLogger(__name__)
 # reportado nao distingue "exatamente 10000" de "10000 ou mais".
 _MAX_RESULTADOS = 10000
 
-# A coleção sem data de juntada: não se divide por data, e a ordem por data não foi medida nela.
+# A coleção sem data de juntada: não se divide por data, e nela também ``menos_recente`` variou entre
+# chamadas (medido em 05/12/2026; ver CONTRIBUTING > Divisão por data e checkpoint do Falcão).
 _SEM_DATA_DE_JUNTADA = "precedentes"
 
 # Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.
@@ -189,7 +191,8 @@ class FalcaoScraper(HTTPScraper):
         página veio igual em chamadas seguidas (medido em 29/11/2026,
         inclusive com documentos juntados no mesmo dia). A exceção é a
         coleção ``precedentes``, que não tem data de juntada e segue na
-        relevância. Com ``paginas`` explícitas e sem ``retomada``,
+        relevância: nela, a página de ``menos_recente`` também variou entre
+        chamadas (medido em 05/12/2026). Com ``paginas`` explícitas e sem ``retomada``,
         vale a relevância. Nela, a coleta de mais de uma página emite
         ``UserWarning``, e a coleta com ``retomada`` e
         ``ordenacao="mais_relevante"`` (ou em ``precedentes``) também.
@@ -321,9 +324,8 @@ class FalcaoScraper(HTTPScraper):
                 inválido (``colecao``/``tamanho_pagina``/``ordenacao`` fora do
                 domínio), ``data_juntada_fim`` sozinho é anterior a
                 1900-01-01.
-            ValueError: Quando uma data é inválida, o intervalo está
-                invertido ou o backend recusa a busca (403 com mensagem).
-                Também quando a pasta de ``retomada`` guarda outra busca,
+            ValueError: Quando uma data é inválida ou o intervalo está
+                invertido. Também quando a pasta de ``retomada`` guarda outra busca,
                 está corrompida ou tem arquivos que não são de uma coleta,
                 ou quando ``retomada`` e ``checkpoint_dir`` vêm juntos.
             PaginaInesperadaError: Quando uma resposta não traz a lista
@@ -332,6 +334,13 @@ class FalcaoScraper(HTTPScraper):
                 de outra página da coleta. A página reprovada não fica
                 gravada: a retomada a requisita de novo.
                 Herda de ``ValueError``.
+            BuscaRecusadaError: Quando o backend recusa a busca e diz por
+                quê (403 ou 400 com ``userMessage``; em 05/12/2026, a página
+                além do 200º documento sai assim). A mensagem traz a do
+                backend. No 400, sai a subclasse
+                :class:`~juscraper.aggregators.falcao.BuscaRecusadaPeloBackendError`,
+                que também é ``requests.HTTPError``, com a resposta em
+                ``.response``. Subclasse de ``PaginaInesperadaError``.
             InvalidJSONResponseError: Quando uma resposta 200 continua sem
                 corpo JSON (página do CloudFront, manutenção) depois das
                 tentativas do perfil ``listagem``. Com ``politica`` que
@@ -349,7 +358,7 @@ class FalcaoScraper(HTTPScraper):
                 baixada: levanta sem o ``ColetaParcialError``.
             requests.HTTPError: Quando o backend bloqueia o IP por excesso
                 de requisições (429 com espera de horas) ou recusa a busca
-                com HTTP 400 (a mensagem traz as do backend). O 400
+                com HTTP 400 (``BuscaRecusadaPeloBackendError``, acima). O 400
                 passageiro ``Request execution cancelled``, que o backend
                 devolve ao acaso a qualquer busca, é repetido até 20 vezes
                 por página, com espera crescente de 1 a 5 s (ou
@@ -784,7 +793,8 @@ class FalcaoScraper(HTTPScraper):
             try:
                 with self._intervalo.pedido(intervalo):
                     return self._request_with_retry(
-                        "GET", SEARCH_URL, params=params, perfil="listagem", on_response=verificar_resposta,
+                        "GET", SEARCH_URL, params=params, perfil="listagem",
+                        on_response=partial(verificar_resposta, pagina=pagina),
                     )
             except FalhaPassageiraDoBackendError as erro:
                 resposta = erro.response

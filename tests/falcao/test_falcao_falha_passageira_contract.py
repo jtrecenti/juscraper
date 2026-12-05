@@ -19,7 +19,7 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.aggregators.falcao import FalhaPassageiraDoBackendError
+from juscraper.aggregators.falcao import BuscaRecusadaPeloBackendError, FalhaPassageiraDoBackendError
 from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import ORDENACOES
@@ -182,10 +182,12 @@ def test_outro_400_levanta_na_hora(falcao):
         "developerMessage": 'For input string: ""',
     })
 
-    with pytest.raises(requests.HTTPError, match="recusou a busca") as erro:
+    with pytest.raises(BuscaRecusadaPeloBackendError, match="recusou a busca") as erro:
         falcao.listar_decisoes("dano moral", paginas=1)
 
+    assert isinstance(erro.value, requests.HTTPError)
     assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
+    assert erro.value.pagina == 1  # o client passa a página ao ``verificar_resposta``
     assert len(responses.calls) == 1
 
 
