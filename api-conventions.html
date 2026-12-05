@@ -203,6 +203,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#tjgo-cjsg" id="toc-tjgo-cjsg" class="nav-link" data-scroll-target="#tjgo-cjsg">TJGO <code>cjsg</code></a></li>
   <li><a href="#tjpe-cjsg" id="toc-tjpe-cjsg" class="nav-link" data-scroll-target="#tjpe-cjsg">TJPE <code>cjsg</code></a></li>
   <li><a href="#tjdft-cjsg" id="toc-tjdft-cjsg" class="nav-link" data-scroll-target="#tjdft-cjsg">TJDFT <code>cjsg</code></a></li>
+  <li><a href="#falcão-listar_decisoes" id="toc-falcão-listar_decisoes" class="nav-link" data-scroll-target="#falcão-listar_decisoes">Falcão <code>listar_decisoes</code></a></li>
   </ul></li>
   <li><a href="#rate-limiting-and-retry-behaviour" id="toc-rate-limiting-and-retry-behaviour" class="nav-link" data-scroll-target="#rate-limiting-and-retry-behaviour">Rate limiting and retry behaviour</a></li>
   </ul>
@@ -1063,6 +1064,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="tjdft-cjsg">TJDFT <code>cjsg</code></h3>
 <ul>
 <li><strong>HTTP 503 for days.</strong> The project’s weekly integration tests of the TJDFT failed from 28/10 to 04/11/2026 and passed again on 11/11/2026, with the same endpoint. juscraper retries <code>503</code> as in <a href="#rate-limiting-and-retry-behaviour">Rate limiting and retry behaviour</a>; <code>politica={"cjsg": {"max_retries": 6}}</code> waits longer, but a persistent <code>RetryExhaustedError(status_code=503)</code> means the API is down, not that the search is wrong.</li>
+</ul>
+</section>
+<section id="falcão-listar_decisoes" class="level3">
+<h3 class="anchored" data-anchor-id="falcão-listar_decisoes">Falcão <code>listar_decisoes</code></h3>
+<ul>
+<li><strong>HTTP 400 “Request execution cancelled” on any search.</strong> The backend answers some requests with HTTP 400 and <code>developerMessage: "Request   execution cancelled"</code> in well under a second, whatever the filters. On 05/12/2026 it came in 15 of 32 requests, with and without <code>ordenacao</code>, date and other filters, in all five collections, and the same request repeated one second later succeeded. It is not a rejection of the search: juscraper repeats it up to 20 times per page, waiting 1, 2, 3, 4 and then 5 seconds between requests (or <code>sleep_time</code>, if larger), and only then raises <code>FalhaPassageiraDoBackendError</code> (a <code>requests.HTTPError</code>, importable from <code>juscraper.aggregators.falcao</code>). Any other HTTP 400 is raised at once, with the backend’s <code>userMessage</code> in the message and its <code>developerMessage</code> in <code>error.response</code>.</li>
 </ul>
 </section>
 </section>

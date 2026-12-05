@@ -357,7 +357,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
-<td>Quando o backend bloqueia o IP por excesso de requisições (429 com espera de horas).</td>
+<td>Quando o backend bloqueia o IP por excesso de requisições (429 com espera de horas) ou recusa a busca com HTTP 400 (a mensagem traz as do backend). O 400 passageiro <code>Request execution cancelled</code>, que o backend devolve ao acaso a qualquer busca, é repetido até 20 vezes por página, com espera crescente de 1 a 5 s (ou <code>sleep_time</code>, se maior) entre os pedidos; persistindo, levanta <code>FalhaPassageiraDoBackendError</code>, subclasse de <code>requests.HTTPError</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
