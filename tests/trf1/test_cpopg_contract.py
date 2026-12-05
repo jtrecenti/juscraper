@@ -1,175 +1,283 @@
-"""Offline contract tests for TRF1 ``cpopg`` (PJe consulta pública).
+"""Contratos offline do ``TRF1Scraper.cpopg`` (API JSON da consulta pública).
 
-Same shape as ``tests/trf5/test_cpopg_contract.py``. Distinct from the TRF5
-suite to keep sample fixtures and matchers independent — TRF1 lives at a
-different host (``pje1g-consultapublica.trf1.jus.br/consultapublica/``) and
-uses the autocomplete ``classeJudicial`` + ``dataAutuacaoDecoration`` form.
+A camada HTTP é simulada com ``responses`` a partir dos samples gravados por
+``tests/fixtures/capture/trf1.py``. Os matchers conferem a raiz da API do
+TRF1, o número buscado e o parâmetro ``page`` de cada página. O fluxo é o da
+família :mod:`juscraper.courts._pje_api`, coberto em detalhe pelos contratos
+do TRF3; aqui ficam a ligação do TRF1 (raiz, ausência de ``x-pagina-origem``,
+perfis HTTP) e o formato das colunas com respostas reais do TRF1.
 """
 from __future__ import annotations
+
+import errno
+import itertools
+from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
 import responses
+from responses import matchers
 
 import juscraper as jus
-from juscraper.courts._trf.base import _Consulta
-from tests._helpers import corpo_form_parcial_matcher, load_sample, load_sample_bytes
+from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
+from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
+from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G, TRF1Scraper
+from juscraper.courts.trf1.schemas import OutputCpopgTRF1
+from tests import _pje_api
+from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, urls_enviadas
 
-LIST_URL = (
-    "https://pje1g-consultapublica.trf1.jus.br/consultapublica/"
-    "ConsultaPublica/listView.seam"
-)
-DETAIL_URL = (
-    "https://pje1g-consultapublica.trf1.jus.br/consultapublica/"
-    "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
-)
-
-
-def test_paginacao_das_movimentacoes_traz_o_slider() -> None:
-    """Detail HTML with > 15 movs surfaces the slider coordinates we need.
-
-    O detalhe sem slider e com 106 movimentações (``detail_normal.html``) é
-    recusado por ``paginacao_da_tabela``
-    (``tests/_trf/test_conferencia_granular.py``).
-    """
-    from juscraper.courts._trf.download import MOVIMENTACOES, paginacao_da_tabela
-
-    detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
-    paginacao = paginacao_da_tabela(detail, MOVIMENTACOES, "TRF1")
-    assert paginacao is not None
-    info = paginacao.paginador
-    assert info is not None
-    assert info.max_pages > 1
-    assert info.container_id != info.form_id
-    assert info.slider_input_name.startswith(info.form_id + ":")
-    assert info.ajax_source_name.startswith(info.form_id + ":")
-    assert info.view_state
+SAMPLES = Path(__file__).parent / "samples" / "cpopg"
+CNJ_PAGINADO = "10030632720234013304"
+CNJ_NORMAL = "10088283520214013502"
+CNJ_SEM_RESULTADO = "00000000020994010000"
 
 
-def test_mesclar_movimentacoes_acrescenta_no_tbody() -> None:
-    """Splicing page-2 rows into page-1 tbody yields a single contiguous list."""
-    from juscraper.courts._trf.download import MOVIMENTACOES
-    from juscraper.courts._trf.parse import parse_detail
-
-    # Page 1 (detail page) is latin-1; the AJAX page-2 fragment is UTF-8 — the
-    # two endpoints of the same PJe deployment disagree on charset. Decode each
-    # the way fetch_detail/fetch_movs_page do in production.
-    detail = load_sample_bytes("trf1", "cpopg/detail_paginated.html").decode("latin-1")
-    page_2 = load_sample_bytes("trf1", "cpopg/movs_page_2.html").decode("utf-8")
-    page1_movs = parse_detail(detail)["movimentacoes"]
-    merged_movs = parse_detail(MOVIMENTACOES.mesclar(detail, [page_2]))["movimentacoes"]
-    assert len(page1_movs) == 15
-    assert len(merged_movs) == 30
-    assert merged_movs[:15] == page1_movs
-    # Regression guard: page-2 rows must carry clean accents, not mojibake.
-    # Decoding the UTF-8 fragment as latin-1 turns "petição" into "petiÃ§Ã£o".
-    page2_text = " ".join(m["descricao"] for m in merged_movs[15:])
-    assert "Ã§" not in page2_text and "Ã£" not in page2_text, (
-        "mojibake nas movs paginadas — fragmento UTF-8 decodificado como latin-1"
-    )
+@pytest.fixture(autouse=True)
+def _sem_espera(mocker):
+    """Zera as esperas de paginação e de backoff do retry."""
+    mocker.patch("time.sleep")
 
 
-def test_parse_detail_le_o_detalhe_do_trf1() -> None:
-    """O detalhe do TRF1 tem o órgão e o endereço em negrito num painel de rótulo vazio."""
-    from juscraper.courts._trf.parse import parse_detail
+def _carregar(nome: str) -> dict[str, Any]:
+    return _pje_api.carregar(SAMPLES, nome)
 
-    row = parse_detail(load_sample_bytes("trf1", "cpopg/detail_normal.html").decode("latin-1"))
-    assert row["processo"] is not None
-    assert row["orgao_julgador"] == "2ª Vara Federal Cível e Criminal da SSJ de Anápolis-GO"
-    assert row["endereco_orgao"].startswith("Avenida Universitária, Quadra 02")
-    assert len(row["movimentacoes"]) == 15
+
+def _registrar(cenario: str) -> None:
+    """Registra busca, ``/dados`` e as páginas de cada recurso, sem ``x-pagina-origem``."""
+    _pje_api.registrar_processo(APLICACAO_1G, SAMPLES, cenario)
+
+
+def _itens(cenario: str, recurso: str) -> list[dict[str, Any]]:
+    return _pje_api.itens_do_cenario(SAMPLES, cenario, recurso)
 
 
 @responses.activate
-def test_cpopg_detalhe_sem_paginador_com_mais_de_15_movimentacoes_nao_sai_truncado() -> None:
-    """O detalhe com 106 movimentações e sem o paginador sai ``resposta_inesperada``.
-
-    Antes, o processo saía com as 15 movimentações da página 1 e sem
-    ``motivo_falha``: a contagem do painel (106) não era lida, e a falta do
-    slider virava página única.
-    """
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample("trf1", "cpopg/form_initial.html"),
-        content_type="text/html; charset=utf-8",
-    )
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf1", "cpopg/search_one_result.html"),
-        content_type="text/xml; charset=utf-8",
-        match=[
-            corpo_form_parcial_matcher(
-                {
-                    "fPP:numProcesso-inputNumeroProcessoDecoration:"
-                    "numProcesso-inputNumeroProcesso": "1003063-27.2023.4.01.3304",
-                    "AJAXREQUEST": "_viewRoot",
-                    "fPP:j_id248": "fPP:j_id248",
-                    "fPP:dataAutuacaoDecoration:dataAutuacaoInicioInputDate": "",
-                },
-            ),
-        ],
-    )
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("trf1", "cpopg/detail_normal.html"),
-        content_type="text/html",
-    )
-
-    scraper = jus.scraper("trf1", sleep_time=0)
-    with pytest.warns(UserWarning, match="resposta_inesperada"):
-        df = scraper.cpopg("10030632720234013304")
+def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
+    """55 movimentações em 4 páginas viram uma lista só, com as colunas da família."""
+    _registrar("paginado")
+    df = jus.scraper("trf1", sleep_time=0).cpopg("1003063-27.2023.4.01.3304")
 
     assert len(df) == 1
+    assert df.columns[0] == "id_cnj"
+    assert df.columns[-1] == "motivo_falha"
     row = df.iloc[0]
-    assert row["id_cnj"] == "10030632720234013304"
-    assert row["motivo_falha"] == "resposta_inesperada"
-    assert row["processo"] is None
-    assert len(responses.calls) == 3  # formulário, busca e detalhe; nenhum POST do paginador
+    assert row["id_cnj"] == CNJ_PAGINADO
+    assert row["motivo_falha"] is None
+    assert row["processo"] == "1003063-27.2023.4.01.3304"
+    assert row["classe"] == "PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)"
+    assert row["data_distribuicao"] == "23/02/2023"
+    assert row["jurisdicao"] == "Subseção Judiciária de Feira de Santana-BA"
+    assert row["orgao_julgador_colegiado"] is None  # "" na API
+    assert row["endereco_orgao"].startswith("Rua Turquia")
+
+    assert len(row["movimentacoes"]) == 55 == len(_itens("paginado", "movimentacoes"))
+    assert set(row["movimentacoes"][0]) == {"data", "descricao", "documento"}
+    assert [p["nome"] for p in row["polo_ativo"]] == [i["nome"] for i in _itens("paginado", "poloAtivo")]
+    assert row["outros_interessados"] == []
+    doc = row["documentos"][0]
+    assert doc == {
+        "id": _itens("paginado", "documentos")[0]["id"],
+        "data": "01/04/2025 10:11:51",
+        "descricao": "DESPACHO (DESPACHO)",
+        "binario": False,
+    }
+    OutputCpopgTRF1.model_validate(row.to_dict())
+    assert all(url.startswith(API_URL_1G + "/v1/processos") for url in urls_enviadas())
 
 
 @responses.activate
-def test_cpopg_missing_process_returns_row_with_only_id_cnj() -> None:
-    """A CNJ that PJe can't find still yields a row keyed by ``id_cnj``."""
+def test_cpopg_lote_com_processo_ausente() -> None:
+    """CNJ que a busca não acha vira linha só com ``id_cnj``, sem motivo, e o lote segue."""
+    _registrar("normal")
     responses.add(
         responses.GET,
-        LIST_URL,
-        body=load_sample("trf1", "cpopg/form_initial.html"),
-        content_type="text/html; charset=utf-8",
-    )
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf1", "cpopg/search_no_results.html"),
-        content_type="text/xml; charset=utf-8",
+        busca_url(API_URL_1G),
+        json=_carregar("sem_resultado_busca.json"),
+        match=[matchers.query_param_matcher({"page": "0", "numeroProcesso": "0000000-00.2099.4.01.0000"})],
     )
 
+    df = jus.scraper("trf1", sleep_time=0).cpopg([CNJ_SEM_RESULTADO, CNJ_NORMAL])
+
+    assert list(df["id_cnj"]) == [CNJ_SEM_RESULTADO, CNJ_NORMAL]
+    assert list(df["motivo_falha"]) == [None, None]
+    assert pd.isna(df.iloc[0]["processo"])
+    assert df.iloc[1]["processo"] == "1008828-35.2021.4.01.3502"
+    assert len(df.iloc[1]["movimentacoes"]) == 106
+
+
+@responses.activate
+def test_cpopg_lote_sem_processo_lido_mantem_colunas_do_detalhe() -> None:
+    """Sem nenhum CNJ lido, o DataFrame ainda traz as colunas do detalhe, vazias (#442)."""
+    responses.add(responses.GET, busca_url(API_URL_1G), json=_carregar("sem_resultado_busca.json"))
+
+    df = jus.scraper("trf1", sleep_time=0).cpopg(CNJ_SEM_RESULTADO)
+
+    assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE, "motivo_falha"]
+    assert df.iloc[0][list(COLUNAS_DETALHE)].isna().all()
+
+
+@responses.activate
+def test_cpopg_download_e_parse_igualam_o_cpopg() -> None:
+    """O fluxo em duas etapas devolve os dicionários da API e o mesmo DataFrame, sem ``motivo_falha``."""
+    _registrar("normal")
     scraper = jus.scraper("trf1", sleep_time=0)
-    df = scraper.cpopg("00000000019994010000")
+    brutos = scraper.cpopg_download(CNJ_NORMAL)
+    assert brutos[0] is not None
+    assert set(brutos[0]) == {"busca", "dados", *RECURSOS_PAGINADOS}
 
-    assert len(df) == 1
-    row = df.iloc[0]
-    assert row["id_cnj"] == "00000000019994010000"
-    assert pd.isna(row.get("processo")) or row.get("processo") is None
+    df = scraper.cpopg_parse(brutos, [CNJ_NORMAL])
+    assert "motivo_falha" not in df.columns
+    assert df.iloc[0]["processo"] == "1008828-35.2021.4.01.3502"
 
-
-def test_cpopg_rejects_unknown_kwargs() -> None:
-    """Passing an unknown kwarg surfaces as a friendly ``TypeError``."""
-    scraper = jus.scraper("trf1", sleep_time=0)
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        scraper.cpopg("10030632720234013304", filtro_inexistente="x")
+    # O alias deprecado ``htmls`` avisa e devolve o mesmo DataFrame.
+    with pytest.warns(DeprecationWarning, match="htmls"):
+        pd.testing.assert_frame_equal(scraper.cpopg_parse(htmls=brutos, id_cnj_list=[CNJ_NORMAL]), df)
 
 
-def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
-    """``diretorio`` sem ``download_pecas=True`` não baixa peças: o pedido vira aviso, em vez de sumir."""
-    scraper = jus.scraper("trf1", sleep_time=0)
-    consultar = mocker.patch.object(scraper, "_consultar", return_value=_Consulta(None, None, [], []))
-    diretorio = tmp_path / "pecas"
-    with pytest.warns(UserWarning, match=r"^TRF1Scraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
-        df = scraper.cpopg("10030632720234013304", diretorio=str(diretorio))
-    assert avisos[0].filename == __file__
-    consultar.assert_called_once_with("10030632720234013304", None)
-    assert "pecas" not in df.columns
-    assert not diretorio.exists()
+def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
+    """O HTML que o ``cpopg_download`` devolvia antes levanta ``TypeError``; ``htmls`` é alias deprecado."""
+    scraper = jus.scraper("trf1")
+    with pytest.warns(DeprecationWarning, match="htmls"), pytest.raises(TypeError, match="não o HTML"):
+        scraper.cpopg_parse(htmls=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
+
+
+def test_cpopg_parse_recusa_kwarg_desconhecido_alias_com_canonico_e_entrada_ausente() -> None:
+    """Fora do alias ``htmls``, ``cpopg_parse`` não aceita outro nome nem fica sem ``brutos``/``id_cnj_list``."""
+    scraper = jus.scraper("trf1")
+    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cpopg_parse got unexpected keyword argument\(s\): 'outro'$"):
+        scraper.cpopg_parse([None], [CNJ_NORMAL], outro=1)
+    with pytest.raises(ValueError, match="'brutos' e 'htmls'"):
+        scraper.cpopg_parse([None], [CNJ_NORMAL], htmls=[None])
+    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
+        scraper.cpopg_parse([None])
+
+
+def test_max_renovacoes_falhas_seguidas_e_aceito_sem_efeito_com_aviso() -> None:
+    """O parâmetro do portal JSF (renovação da sessão) é ignorado com ``DeprecationWarning``, sem ``TypeError``."""
+    with pytest.warns(DeprecationWarning, match=r"max_renovacoes_falhas_seguidas não tem efeito .* sai na 0\.8\.0"):
+        scraper = jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
+    assert not hasattr(scraper, "max_renovacoes_falhas_seguidas")
+    # Era o 4º parâmetro posicional do construtor da família ``_trf``.
+    with pytest.warns(DeprecationWarning, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("trf1", 0, None, 1.0, 3)
+
+
+def test_cpopg_kwargs_desconhecidos_e_download_pecas_so_por_nome() -> None:
+    """Kwarg desconhecido levanta ``TypeError``; ``download_pecas`` não é posicional."""
+    scraper = jus.scraper("trf1")
+    assert_unknown_kwarg_raises(scraper.cpopg, "filtro_inexistente", CNJ_NORMAL)
+    cpopg: Any = scraper.cpopg  # a chamada posicional, recusada, não passa no mypy
+    with pytest.raises(TypeError, match="positional argument"):
+        cpopg(CNJ_NORMAL, True)  # noqa: FBT003 - o teste confere que o booleano posicional é recusado
+
+
+def test_perfis_http_sem_retry_de_rede() -> None:
+    """O TRF1 respondeu sem travar: timeout com teto e sem nova tentativa de rede (padrão do core)."""
+    perfis = TRF1Scraper.perfis_http
+    assert perfis["api"].timeout == (10.0, 60.0)
+    assert perfis["api"].expect_json
+    assert not perfis["api"].retry_on_timeout
+    assert not perfis["documento"].retry_on_connection_error
+
+
+@responses.activate
+def test_cpopg_download_pecas_grava_pdf(tmp_path) -> None:
+    """Com ``download_pecas=True``, cada documento vira ``<diretorio>/<cnj>/<id>.pdf``."""
+    _registrar("paginado")
+    pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
+    ids = [d["id"] for d in _itens("paginado", "documentos")]
+    for id_documento in ids:
+        responses.add(
+            responses.GET,
+            documento_download_url(API_URL_1G, id_documento),
+            body=pdf,
+            content_type="application/pdf",
+            match=[matchers.header_matcher({"Content-Type": "application/json", "Accept": "application/pdf"})],
+        )
+
+    df = jus.scraper("trf1", sleep_time=0).cpopg(CNJ_PAGINADO, download_pecas=True, diretorio=str(tmp_path))
+
+    esperados = [str(tmp_path / CNJ_PAGINADO / f"{i}.pdf") for i in ids]
+    assert df.iloc[0]["pecas"] == esperados
+    assert df.iloc[0]["pecas_falhas"] == []
+    assert (tmp_path / CNJ_PAGINADO / f"{ids[0]}.pdf").read_bytes().startswith(b"%PDF")
+
+
+@responses.activate
+def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(tmp_path, mocker) -> None:
+    """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo; o 2º CNJ sai completo.
+
+    A gravação que falha no meio não deixa arquivo truncado nem apaga a cópia
+    de uma coleta anterior.
+    """
+    _registrar("paginado")
+    _registrar("normal")
+    pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
+    ids = [d["id"] for d in _itens("paginado", "documentos")]
+    ids_normal = [d["id"] for d in _itens("normal", "documentos")]
+    for id_documento in ids + ids_normal:
+        responses.add(
+            responses.GET, documento_download_url(API_URL_1G, id_documento), body=pdf, content_type="application/pdf"
+        )
+    anterior = tmp_path / CNJ_PAGINADO / f"{ids[1]}.pdf"
+    anterior.parent.mkdir()
+    anterior.write_bytes(b"coleta anterior")
+    gravar = Path.write_bytes
+    gravacoes = itertools.count(1)
+
+    def disco_cheio_na_segunda(caminho: Path, conteudo: bytes) -> int:
+        if next(gravacoes) == 2:
+            gravar(caminho, conteudo[:10])  # o disco enche no meio da escrita
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return gravar(caminho, conteudo)
+
+    mocker.patch.object(Path, "write_bytes", autospec=True, side_effect=disco_cheio_na_segunda)
+
+    with pytest.warns(UserWarning, match="erro_de_gravacao"):
+        df = jus.scraper("trf1", sleep_time=0).cpopg(
+            [CNJ_PAGINADO, CNJ_NORMAL], download_pecas=True, diretorio=str(tmp_path)
+        )
+
+    paginado, normal = df.iloc[0], df.iloc[1]
+    assert paginado["processo"] == "1003063-27.2023.4.01.3304"
+    assert paginado["motivo_falha"] == "erro_de_gravacao"
+    assert paginado["pecas"] == [str(tmp_path / CNJ_PAGINADO / f"{ids[0]}.pdf")]
+    assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[1:]]
+    assert anterior.read_bytes() == b"coleta anterior"
+    assert not list((tmp_path / CNJ_PAGINADO).glob("*.tmp"))
+    assert normal["motivo_falha"] is None
+    assert len(normal["pecas"]) == len(ids_normal)
+    assert not any(i in url for i in ids[2:] for url in urls_enviadas())
+
+
+@responses.activate
+def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lote_segue(tmp_path) -> None:
+    """Sem como criar ``<diretorio>/<cnj>``, as peças daquele processo param, e o lote segue com o DataFrame."""
+    _registrar("paginado")
+    _registrar("normal")
+    pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
+    ids = [d["id"] for d in _itens("paginado", "documentos")]
+    ids_normal = [d["id"] for d in _itens("normal", "documentos")]
+    for id_documento in ids + ids_normal:
+        responses.add(
+            responses.GET, documento_download_url(API_URL_1G, id_documento), body=pdf, content_type="application/pdf"
+        )
+    # Um arquivo com o nome da pasta do 1º processo: criar a pasta levanta ``FileExistsError``.
+    (tmp_path / CNJ_PAGINADO).write_bytes(b"")
+
+    with pytest.warns(UserWarning, match="erro_de_gravacao") as avisos:
+        df = jus.scraper("trf1", sleep_time=0).cpopg(
+            [CNJ_PAGINADO, CNJ_NORMAL], download_pecas=True, diretorio=str(tmp_path)
+        )
+
+    # As peças encerradas já estão no aviso do processo, não num segundo aviso de peças.
+    assert not any("download(s) de peça" in str(aviso.message) for aviso in avisos)
+
+    paginado, normal = df.iloc[0], df.iloc[1]
+    assert paginado["processo"] == "1003063-27.2023.4.01.3304"
+    assert paginado["motivo_falha"] == "erro_de_gravacao"
+    assert paginado["pecas"] == []
+    assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids]
+    assert normal["motivo_falha"] is None
+    assert len(normal["pecas"]) == len(ids_normal)

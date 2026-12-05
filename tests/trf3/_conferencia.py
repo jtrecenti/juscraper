@@ -1,9 +1,10 @@
 """Casos de TRF3 no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
+from juscraper.courts._pje_api.download import baixar_recurso_paginado
 from juscraper.courts.trf3.cjsg_download import PAGE_URL, _check_lista, build_cjsg_session, cjsg_download_manager
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
-from juscraper.courts.trf3.download import baixar_recurso_paginado
+from juscraper.courts.trf3.download import APLICACAO_1G
 from tests._conferencia import (
     CasoDeConferencia,
     json_do_sample,
@@ -35,7 +36,7 @@ CASOS = (
         json_do_sample("trf3", "cpopg/normal_documentos_page_0.json"),
         sem_chave("pageInfo", "count"),
         lambda envelope: baixar_recurso_paginado(
-            responder(envelope), "https://pje1g.trf3.jus.br/", "1", "documentos"
+            responder(envelope), APLICACAO_1G, "1", "documentos"
         ),
     ),
     CasoDeConferencia(
@@ -56,7 +57,7 @@ CASOS = (
         um_item_a_menos("result"),
         lambda envelope: baixar_recurso_paginado(
             responder(envelope, *(_movimentacoes(pagina)() for pagina in range(1, 5))),
-            "https://pje1g.trf3.jus.br/",
+            APLICACAO_1G,
             "1",
             "movimentacoes",
         ),

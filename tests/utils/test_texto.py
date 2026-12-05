@@ -15,7 +15,7 @@ from typing import TypeGuard
 import pytest
 
 from juscraper.utils.texto import chave_de_comparacao, para_ascii, sem_acento
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
 
 #: Blocos em que ``para_ascii`` promete o mesmo resultado do ``unidecode``:
 #: Latin-1, Latin Extended-A, Pontuação Geral e os símbolos avulsos da tabela.
@@ -119,7 +119,7 @@ def _fora_de_utils_texto(predicado: Callable[[ast.AST], bool]) -> list[str]:
         f"{modulo}:{no.lineno}"
         for modulo, arvore in arvores_do_pacote().items()
         if modulo != "utils/texto.py"
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if predicado(no)
     ]
 

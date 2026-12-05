@@ -9,6 +9,7 @@ import pandas as pd
 from requests.cookies import remove_cookie_by_name
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -114,6 +115,12 @@ class TJRRScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                   Backend: ``menuinicial:datainicial_input``
                   / ``menuinicial:datafinal_input``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -163,14 +170,15 @@ class TJRRScraper(HTTPScraper):
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas HTML brutas do TJRR.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista do HTML bruto, uma string por página.
+            Lista do HTML bruto, uma string por página; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRR,
@@ -186,7 +194,14 @@ class TJRRScraper(HTTPScraper):
             especie=especie,
         )
         self._descartar_sessao_jsf()
-        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRR",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
+        )
 
     def _descartar_sessao_jsf(self) -> None:
         """Descarta o ``JSESSIONID`` para que a busca comece numa sessão JSF nova.
@@ -198,13 +213,14 @@ class TJRRScraper(HTTPScraper):
         """
         remove_cookie_by_name(self.session.cookies, "JSESSIONID")
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

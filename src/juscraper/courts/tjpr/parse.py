@@ -170,6 +170,29 @@ _COLUNAS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"
 _COLUNAS_CORTE_IDH = ["fonte", "caso"]
 
 
+def ajustar_tabela_gravada(tabela: pd.DataFrame, *, incluir_corte_idh: bool) -> pd.DataFrame:
+    """A tabela de uma pasta de ``retomada`` como :func:`cjsg_parse` a daria com ``incluir_corte_idh``.
+
+    A pasta guarda as páginas lidas como a coleta as leu: com as linhas da
+    Corte IDH e as colunas ``fonte`` e ``caso`` só quando a coleta foi feita
+    com ``incluir_corte_idh=True``. Dessa tabela sai também a sem a Corte IDH;
+    o contrário não tem como.
+
+    Raises:
+        ValueError: Com ``incluir_corte_idh=True`` e a pasta coletada sem a
+            Corte IDH.
+    """
+    gravada_com_corte_idh = "fonte" in tabela.columns
+    if incluir_corte_idh == gravada_com_corte_idh:
+        return tabela
+    if incluir_corte_idh:
+        raise ValueError(
+            "TJPR: a pasta de retomada foi coletada sem as linhas da Corte IDH. Para tê-las, colete em outra "
+            "pasta com cjsg(..., incluir_corte_idh=True)."
+        )
+    return tabela.loc[tabela["fonte"] != "Corte IDH", _COLUNAS].reset_index(drop=True)
+
+
 def cjsg_parse(
     htmls: list[str],
     criterio: str | None = None,

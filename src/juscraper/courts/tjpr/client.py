@@ -9,20 +9,12 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search, normalize_pesquisa
 
 from .download import cjsg_download
-from .parse import cjsg_parse
-from .schemas import InputCJSGTJPR
-
-
-def _validar_incluir_corte_idh(valor: object) -> None:
-    # A opção só vale no parse, e o parser usa a verdade do Python: ``"false"``
-    # a ligaria. Daí a checagem aqui, com o contrato do ``StrictBool`` de
-    # ``InputCJSGTJPR``, e a recusa em ``cjsg_download``, cujo schema a
-    # aceitaria e a ignoraria.
-    if not isinstance(valor, bool):
-        raise TypeError(f"incluir_corte_idh deve ser bool, recebeu {type(valor).__name__}.")
+from .parse import ajustar_tabela_gravada, cjsg_parse
+from .schemas import InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
 class TJPRScraper(HTTPScraper):
@@ -63,14 +55,15 @@ class TJPRScraper(HTTPScraper):
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas brutas da busca de jurisprudência do TJPR.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
             Os HTMLs das páginas baixadas, um por página, que
-                :meth:`cjsg_parse` lê.
+                :meth:`cjsg_parse` lê; com ``retomada``, a pasta, gravada sem
+                as linhas da Corte IDH.
 
         Raises:
             TypeError: Com ``incluir_corte_idh``, que não muda o download: as
@@ -89,7 +82,8 @@ class TJPRScraper(HTTPScraper):
             ColetaParcialError: Uma página falhou depois de outras já
                 baixadas, como em :meth:`cjsg`; ``resultado`` traz as
                 baixadas já lidas, em DataFrame, sem as linhas da Corte IDH
-                e com as ementas longas truncadas.
+                e com as ementas longas truncadas (com ``retomada``,
+                completas, como em :meth:`cjsg_parse`).
         """
         if "incluir_corte_idh" in kwargs:
             raise TypeError(
@@ -115,14 +109,16 @@ class TJPRScraper(HTTPScraper):
         *,
         incluir_corte_idh: bool = False,
         **datas: Any,
-    ) -> list:
-        """Páginas brutas da busca.
+    ) -> list | str:
+        """Páginas brutas da busca, ou a pasta de ``retomada``.
 
         Args:
             pesquisa: Termo de busca, como o método público recebeu.
             paginas: Páginas pedidas, como o método público recebeu.
             kwargs: Os kwargs do método público.
-            incluir_corte_idh: Lê o parcial mantendo as linhas da Corte IDH.
+            incluir_corte_idh: Lê o parcial, e as páginas gravadas na
+                ``retomada``, mantendo as linhas da Corte IDH. Vai ao schema
+                para entrar na identidade da pasta.
             **datas: As quatro datas nominais da assinatura pública, pelo nome
                 canônico (``None`` quando não informadas), repassadas ao
                 pipeline como argumentos nominais.
@@ -136,22 +132,31 @@ class TJPRScraper(HTTPScraper):
             "TJPRScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,
-            kwargs=kwargs,
+            kwargs={**kwargs, "incluir_corte_idh": incluir_corte_idh},
             conferir_pesquisa=True,
             **datas,
         )
-        brutos: list = cjsg_download(
-            inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            # Sem ``request_fn``: a leitura do parcial não faz requisição.
-            ler_parcial=lambda paginas: cjsg_parse(paginas, inp.pesquisa, incluir_corte_idh=incluir_corte_idh),
-        )
-        return brutos
+
+        def baixar(retomada: Retomada | None) -> list:
+            # Sem ``retomada``, a leitura do parcial não faz requisição, e as
+            # ementas longas ficam truncadas. Com ela, cada página gravada é a
+            # tabela de ``cjsg_parse``, com a ementa completa.
+            request_fn = None if retomada is None else self._request_with_retry
+            return cjsg_download(
+                inp,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                ler_parcial=lambda paginas: cjsg_parse(
+                    paginas, inp.pesquisa, request_fn=request_fn, incluir_corte_idh=incluir_corte_idh
+                ),
+                retomada=retomada,
+            )
+
+        return baixar_com_retomada(inp, tribunal="TJPR", metodo="cjsg", baixar=baixar)
 
     def cjsg_parse(
         self,
-        resultados_brutos: list,
+        resultados_brutos: list | PastaDeRetomada,
         criterio: str | None = None,
         *,
         incluir_corte_idh: bool = False,
@@ -159,7 +164,9 @@ class TJPRScraper(HTTPScraper):
         """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: HTMLs devolvidos por :meth:`cjsg_download`.
+            resultados_brutos: HTMLs devolvidos por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas (já com as ementas
+                completas) são juntadas.
             criterio: Termo da busca, repassado ao portal ao
                 buscar a ementa completa das linhas truncadas em "Leia mais..".
                 Só muda o destaque do termo, que o texto descarta: sem ele as
@@ -174,14 +181,20 @@ class TJPRScraper(HTTPScraper):
             TypeError: Quando ``incluir_corte_idh`` não é ``bool``.
             PaginaInesperadaError: Quando um HTML não é página de resultados
                 (a da intranet, uma página de erro), como no download.
+            ValueError: Com ``incluir_corte_idh=True`` e uma pasta de
+                ``retomada`` coletada sem as linhas da Corte IDH (por
+                :meth:`cjsg_download`, ou por :meth:`cjsg` sem a opção).
         """
-        _validar_incluir_corte_idh(incluir_corte_idh)
-        return cjsg_parse(
+        exigir_bool_incluir_corte_idh(incluir_corte_idh)
+        tabela = tabela_da_retomada(
             resultados_brutos,
-            criterio,
-            request_fn=self._request_with_retry,
-            incluir_corte_idh=incluir_corte_idh,
+            lambda paginas: cjsg_parse(
+                paginas, criterio, request_fn=self._request_with_retry, incluir_corte_idh=incluir_corte_idh
+            ),
         )
+        if isinstance(resultados_brutos, list):
+            return tabela
+        return ajustar_tabela_gravada(tabela, incluir_corte_idh=incluir_corte_idh)
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -231,9 +244,20 @@ class TJPRScraper(HTTPScraper):
                 não os tem. O portal não aplica a esses casos os filtros de
                 data: eles vêm com a própria ``data_julgamento``, fora do
                 intervalo pedido.
-            **kwargs: Não há outros filtros: os aceitos são os parâmetros
-                explícitos, campos de :class:`InputCJSGTJPR`, e um nome
-                desconhecido levanta ``TypeError``.
+            **kwargs: Opção aceita pelo schema :class:`InputCJSGTJPR` além dos
+                parâmetros explícitos; nome desconhecido levanta ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
+
+                Com ``retomada``, a tabela gravada de cada página já traz as
+                ementas completas (uma requisição por linha truncada, no
+                download) e as linhas da Corte IDH só se ``incluir_corte_idh``
+                estava ligado; a mesma pasta não serve às duas opções.
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos, ou
@@ -250,8 +274,10 @@ class TJPRScraper(HTTPScraper):
                 lidas, e a mensagem diz as que faltam, para pedir de novo com
                 ``paginas=``. Nesse parcial as ementas longas ficam truncadas
                 em "Leia mais..", porque completá-las custaria uma requisição
-                por linha a um portal que acabou de falhar. Se a falha é na
-                primeira requisição, sobe a exceção original.
+                por linha a um portal que acabou de falhar. Com ``retomada``,
+                ``resultado`` traz as páginas da pasta, com as ementas
+                completas, e a mensagem manda repetir a chamada. Se a falha é
+                na primeira requisição, sobe a exceção original.
 
         Returns:
             Uma linha por decisão, com ``processo``,
@@ -269,7 +295,6 @@ class TJPRScraper(HTTPScraper):
         See Also:
             :class:`InputCJSGTJPR`: fonte dos filtros aceitos.
         """
-        _validar_incluir_corte_idh(incluir_corte_idh)
         pesquisa_resolved = normalize_pesquisa(pesquisa)
         brutos = self._baixar(
             pesquisa_resolved,

@@ -12,6 +12,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
@@ -20,7 +21,7 @@ SortBy = Literal["datajulgamento", "datapublicacao", "relevancia"]
 QueryType = Literal["free", "anywords"]
 
 
-class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin):
+class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJPA ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjpa.client.TJPAScraper.cjsg_download`

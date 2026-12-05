@@ -333,8 +333,8 @@ _MOTIVO_PJE = (
 DOWNLOAD_SEM_FRASE = {
     ("juscraper.courts._trf.base", "TRFConsultaScraper", "cpopg_download"): _MOTIVO_PJE,
     ("juscraper.courts.tjpe.client", "TJPEScraper", "cpopg_download"): _MOTIVO_PJE,
-    ("juscraper.courts.trf3.client", "TRF3Scraper", "cpopg_download"): _MOTIVO_PJE,
-    ("juscraper.courts.trf3.client", "TRF3Scraper", "cposg_download"): _MOTIVO_PJE,
+    ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cpopg_download"): _MOTIVO_PJE,
+    ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cposg_download"): _MOTIVO_PJE,
     ("juscraper.courts.trf6.client", "TRF6Scraper", "cpopg_download"): (
         "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
     ),
@@ -387,7 +387,11 @@ def test_parse_cita_o_download(module_path, class_name, parse_method, download_m
 #: Método público com ``**kwargs`` que fica fora de ``CASES``, com o motivo.
 #: Só entra aqui o que não tem filtros a conferir contra um schema; método com
 #: schema entra no mapa ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro``.
-SEM_PARIDADE: dict[tuple[str, str, str], str] = {}
+SEM_PARIDADE: dict[tuple[str, str, str], str] = {
+    ("juscraper.courts.trf1.client", "TRF1Scraper", "cpopg_parse"): (
+        "o **kwargs só recebe o alias deprecado htmls; não há filtro nem schema de entrada"
+    ),
+}
 
 
 def _metodos_com_kwargs() -> set[tuple[str, str, str]]:

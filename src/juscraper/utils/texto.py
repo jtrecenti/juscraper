@@ -192,7 +192,7 @@ def chave_de_comparacao(texto: str) -> str:
 
     Returns:
         A chave de comparação; vazia quando ``texto`` não tem caractere com
-        equivalente em ASCII além de espaços.
+            equivalente em ASCII além de espaços.
 
     Examples: Exemplo
         >>> chave_de_comparacao("  CRISTÓVÃO   Suter ")

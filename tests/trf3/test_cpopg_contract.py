@@ -6,7 +6,7 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 import pandas as pd
 import pytest
@@ -16,7 +16,9 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G, busca_url, recurso_url
+from juscraper.courts._pje_api.download import busca_url, recurso_url
+from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
+from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
 from tests._helpers import (
     AKAMAI_ACCESS_DENIED,
@@ -65,8 +67,9 @@ def _row_sem_dados(row: pd.Series) -> bool:
 
 
 def _linha_so_com_id_cnj(df: pd.DataFrame, motivo: str | None) -> None:
-    """Uma linha, sem colunas de dados, com o ``motivo_falha`` esperado."""
-    assert list(df.columns) == ["id_cnj", "motivo_falha"]
+    """Uma linha com as colunas do detalhe vazias (#442) e o ``motivo_falha`` esperado."""
+    assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE, "motivo_falha"]
+    assert _row_sem_dados(df.iloc[0])
     assert df.iloc[0]["motivo_falha"] == motivo
 
 
@@ -222,7 +225,7 @@ def test_cpopg_lote_segue_apos_erro_de_rede() -> None:
 @responses.activate
 def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e ``resposta_inesperada``, e o lote segue."""
-    from juscraper.courts.trf3 import client
+    from juscraper.courts._pje_api import base as client
 
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     registrar_processo(BASE_URL_1G, "cpopg", "normal")
@@ -279,15 +282,16 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
-    """403 sem as marcas do Akamai segue como erro HTTP, não como bloqueio."""
-    from juscraper.courts.trf3.download import guarda_akamai
+    """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
+    from juscraper.courts._pje_api.download import guarda_anti_bot
 
     class FakeResp:
         status_code = 403
         url = busca_url(BASE_URL_1G)
         content = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
+        headers: ClassVar[dict[str, str]] = {}
 
-    guarda_akamai(FakeResp())  # type: ignore[arg-type]
+    guarda_anti_bot(FakeResp(), "TRF3")  # type: ignore[arg-type]
 
 
 @responses.activate
@@ -377,7 +381,7 @@ def test_cpopg_download_avisa_falha_e_parse_nao_afirma_motivo() -> None:
     assert brutos == [None]
 
     df = scraper.cpopg_parse(brutos, [CNJ_PAGINADO])
-    assert list(df.columns) == ["id_cnj"]
+    assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE]
 
 
 @responses.activate

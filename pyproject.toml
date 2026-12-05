@@ -90,13 +90,29 @@ dev = [
     # conferem o parser real rodarem no CI, que instala só este extra.
     "griffe>=2.3.2",
     "hypothesis>=6.100",
+    # Os testes de `retomada=` gravam e leem Parquet (extra `retomada`).
+    "pyarrow>=23.0.1",
+]
+retomada = [
+    # `retomada=` grava a tabela de cada página em Parquet. Extra opcional, e não
+    # dependência: o pyarrow fora da instalação padrão evita o conflito com o
+    # cudf no Colab (#25) e o alerta de pip-audit em projetos downstream (#342).
+    # Piso 23.0.1: primeira versão com wheel para todos os Pythons suportados e
+    # fora da faixa do PYSEC-2026-113.
+    "pyarrow>=23.0.1",
+    # O pyarrow 23 não declara o numpy, mas não carrega com o numpy 1; o pandas
+    # anterior ao 2.2.2 não roda com o numpy 2. Sem os dois pisos, o pip deixa o
+    # numpy 1 e a retomada falha ao abrir a pasta.
+    "numpy>=2",
+    "pandas>=2.2.2",
 ]
 waf = [
     # Obtem o cookie aws-waf-token dos portais atras do desafio JavaScript do AWS WAF (STF, TJPE).
     "playwright>=1.49",
 ]
 tls = [
-    # TLS de navegador (curl_cffi) na consulta processual do TRF3, cujo Akamai não responde ao `requests`.
+    # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
+    # que não respondem ao `requests`.
     "curl_cffi>=0.7",
 ]
 stf = [
@@ -116,11 +132,11 @@ docs = [
     "jupyter>=1.0.0",
     "ipykernel>=6.29.5",
     "ipywidgets>=8.1.7",
-    # Engine de Parquet usada apenas pelos notebooks de docs/ (`df.to_parquet`).
-    # A biblioteca nunca importa pyarrow — manter aqui e nao em dependencies e o
-    # que impede o juscraper de arrastar a versao do pyarrow para quem o instala
-    # (era a origem do conflito com cudf no Colab, #25, e do alerta de pip-audit
-    # em projetos downstream, #342). Piso 23.0.1: primeira versao com wheel para
+    # Engine de Parquet dos notebooks de docs/ (`df.to_parquet`). Na biblioteca,
+    # só `retomada=` usa o pyarrow, pelo extra `retomada`: fora de dependencies,
+    # o juscraper não arrasta a versao do pyarrow para quem o instala (era a
+    # origem do conflito com cudf no Colab, #25, e do alerta de pip-audit em
+    # projetos downstream, #342). Piso 23.0.1: primeira versao com wheel para
     # todos os Pythons suportados e fora da faixa do PYSEC-2026-113.
     "pyarrow>=23.0.1",
 ]
@@ -128,8 +144,13 @@ web = [
     "flask>=3.1.1",
     "joblib>=1.5.0",
 ]
-tjmg = [
+captcha = [
+    # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6.
     "txtcaptcha>=0.1.0",
+]
+tjmg = [
+    # Alias de `captcha`, mantido para quem ja instala `juscraper[tjmg]`.
+    "juscraper[captcha]",
 ]
 
 [project.urls]
@@ -358,9 +379,10 @@ strict_equality = true
 enable_error_code = ["ignore-without-code"]
 
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
-# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs).
+# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs),
+# e o pyarrow (extra opcional ``retomada``, sem py.typed e pesado para o hook).
 [[tool.mypy.overrides]]
-module = ["browser_cookie3", "nbconvert.*", "txtcaptcha.*"]
+module = ["browser_cookie3", "nbconvert.*", "pyarrow", "pyarrow.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

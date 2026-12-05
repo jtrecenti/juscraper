@@ -14,9 +14,11 @@ from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
+    ExtraAusenteError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
     RetryExhaustedError,
+    TxtcaptchaAusenteError,
     WafChallengeError,
 )
 from juscraper.core.failures import (
@@ -34,6 +36,7 @@ from juscraper.core.failures import (
     consultar_processo,
     e_status,
     e_token_invalido,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
@@ -358,6 +361,11 @@ def test_linhas_de_processos():
     ]
 
 
+def test_linha_com_colunas_mantem_os_valores_e_as_chaves_de_fora():
+    assert linha_com_colunas({"extra": 1, "b": 2}, ("a", "b")) == {"a": None, "b": 2, "extra": 1}
+    assert list(linha_com_colunas({"extra": 1, "b": 2}, ("a", "b"))) == ["a", "b", "extra"]
+
+
 def test_avisar_falhas_de_processos():
     esperado = r"X\.cpopg: 1 consulta\(s\) de processo falharam. Falhas: processo 2: timeout\."
     with pytest.warns(UserWarning, match=esperado):
@@ -387,15 +395,19 @@ def _buscar(erro: BaseException | None, html: str | None = None):
         (_buscar(requests.ReadTimeout()), (None, "timeout")),
         (_buscar(CaptchaEsgotadoError("TRF6: captcha recusado")), (None, "captcha_esgotado")),
         (_buscar(RuntimeError("formulário sem captcha")), (None, "resposta_inesperada")),
+        # Só o extra ausente propaga; outro ``ImportError`` é falha do CNJ.
+        (_buscar(ImportError("módulo interno")), (None, "resposta_inesperada")),
     ],
 )
 def test_consultar_processo(buscar, esperado):
     assert consultar_processo(buscar, "1", tribunal="TRF6", logger=logging.getLogger("teste")) == esperado
 
 
-def test_consultar_processo_propaga_import_error():
-    with pytest.raises(ImportError):
-        consultar_processo(_buscar(ImportError("txtcaptcha")), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+def test_consultar_processo_propaga_extra_ausente():
+    erro = TxtcaptchaAusenteError("TRF6")
+    with pytest.raises(ExtraAusenteError) as capturado:
+        consultar_processo(_buscar(erro), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+    assert capturado.value is erro
 
 
 def test_consultar_processo_busca_o_cnj_pedido():

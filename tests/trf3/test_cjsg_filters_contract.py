@@ -23,7 +23,7 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3, validar_combinacoes
+from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, params_enviados, url_enviada
 from tests.trf3._cjsg_mock import add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
@@ -308,14 +308,14 @@ def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
 @pytest.mark.parametrize("base", ["monocraticas", "monocraticas_turmas_recursais"])
 def test_cjsg_monocraticas_nao_recusam_filtro_so_com_espacos(filtro, base):
     """A whitespace-only filter counts as absent, so the monocráticas do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
+    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "})
 
 
 @pytest.mark.parametrize("filtro", ["numero_classe", "legislacao"])
 @pytest.mark.parametrize("base", BASES_SEM_ACORDAOS)
 def test_cjsg_outras_bases_nao_recusam_filtro_de_acordaos_so_com_espacos(filtro, base):
     """A whitespace-only acórdãos filter counts as absent, so the other bases do not refuse it."""
-    validar_combinacoes(InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "}))
+    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "})
 
 
 @pytest.mark.parametrize("valor", [0, -3, True])
