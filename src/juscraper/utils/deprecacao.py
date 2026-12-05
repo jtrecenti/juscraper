@@ -158,3 +158,23 @@ def resolve_deprecated_value(valor: _Valor, substitutos: Mapping[str, _Valor], m
     novo = substitutos[chave]
     avisar(mensagem.format(antigo=valor, novo=novo), DeprecationWarning)
     return novo
+
+
+def resolver_checkpoint_deprecado(kwargs: dict[str, Any]) -> None:
+    """Troca em ``kwargs`` os parâmetros antigos do checkpoint do STF e do Falcão por ``retomada``.
+
+    ``checkpoint_dir`` é alias deprecado de ``retomada``, com o mesmo valor
+    (os dois juntos levantam ``ValueError``). ``resume`` é deprecado e
+    ignorado: a pasta com o checkpoint da mesma busca é retomada sempre.
+    Cada um emite ``DeprecationWarning``.
+    """
+    retomada = resolve_deprecated_alias(kwargs, "checkpoint_dir", "retomada", kwargs.get("retomada"))
+    if retomada is not None:
+        kwargs["retomada"] = retomada
+    if "resume" in kwargs:
+        kwargs.pop("resume")
+        avisar(
+            "O parâmetro 'resume' está deprecado e é ignorado: com 'retomada', a pasta com a coleta da mesma "
+            "busca é sempre retomada, e a pasta vazia ou ausente começa uma coleta nova.",
+            DeprecationWarning,
+        )

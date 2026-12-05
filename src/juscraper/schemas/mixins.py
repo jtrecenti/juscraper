@@ -174,8 +174,10 @@ class RetomadaMixin(BaseModel):
 
     Com ela, cada página lida vai para a pasta, e repetir a chamada com os
     mesmos parâmetros e a mesma pasta baixa só o que falta
-    (:mod:`juscraper.utils.pagination.retomada`). Só a herdam os métodos
-    cujo download passa pelo laço de páginas comum ou pela divisão por data.
+    (:mod:`juscraper.utils.pagination.retomada`). A herdam os métodos cujo
+    download passa pelo laço de páginas comum ou pela divisão por data, e o
+    ``listar_decisoes`` do STF e do Falcão, que guardam a coleta na pasta em
+    formato próprio.
     """
 
     retomada: str | Path | None = None
