@@ -154,13 +154,14 @@ def _opcoes_orgao(html: str) -> list[tuple[str, str]]:
 
 
 def _chave_orgao(texto: str) -> str:
-    """Forma de comparação do órgão: troca de "1a. seção" e :func:`~juscraper.utils.texto.chave_de_comparacao`.
+    """Forma de comparação do órgão: :func:`~juscraper.utils.texto.chave_de_comparacao` e troca de "1a. seção".
 
-    A troca vem antes, para que o valor da coluna nos acórdãos antigos
-    (``"QUINTA TURMA - 1A. SEÇÃO"``) e o ``data-val-jef`` da opção
-    (``"QUINTA TURMA - 1a. SEÇÃO"``) cheguem à mesma chave.
+    A troca vem depois da chave, para que o valor da coluna nos acórdãos
+    antigos (``"QUINTA TURMA - 1A. SEÇÃO"``), a mesma forma com ``"1ª."`` e
+    o ``data-val-jef`` da opção (``"QUINTA TURMA - 1a. SEÇÃO"``) cheguem à
+    mesma chave, ``"quinta turma - 1a"``.
     """
-    return chave_de_comparacao(_orgao_indexado(texto))
+    return _PRIMEIRA_SECAO_RE.sub("1a", chave_de_comparacao(texto))
 
 
 def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str, str]:

@@ -177,27 +177,25 @@ _BAIXA_CAIXA = {"lower", "casefold"}
 
 
 def _chave_de_comparacao_a_mao(no: ast.AST) -> TypeGuard[ast.Call]:
-    """``.casefold()`` ou ``.lower()`` aplicado ao resultado de ``para_ascii``/``sem_acento``.
+    """Qualquer ``.casefold()``, ou ``.lower()`` sobre texto que passou por ``para_ascii``/``sem_acento``.
 
-    Na cadeia ``para_ascii(x).strip().lower()``, o ``.lower()`` desce pelos
-    métodos intermediários até achar a chamada da função de texto.
+    O ``casefold`` só serve para comparar texto e fica proibido fora de
+    ``utils/texto.py``. No ``.lower()``, a busca vai a todo o receptor:
+    ``para_ascii(x).strip().lower()`` e ``" ".join(sem_acento(x).split()).lower()``
+    são reprovados.
     """
     if not (isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr in _BAIXA_CAIXA):
         return False
-    if no.func.attr == "casefold":
-        return True
-    receptor = no.func.value
-    while isinstance(receptor, ast.Call):
-        if nome_chamado(receptor) in _FUNCOES_DE_TEXTO:
-            return True
-        if not isinstance(receptor.func, ast.Attribute):
-            return False
-        receptor = receptor.func.value
-    return False
+    return no.func.attr == "casefold" or any(
+        nome_chamado(sub) in _FUNCOES_DE_TEXTO for sub in ast.walk(no.func.value)
+    )
 
 
 def test_chave_de_comparacao_so_em_utils_texto() -> None:
     """Comparar texto sem caixa nem acento é :func:`chave_de_comparacao`, não ``casefold``/``lower`` à mão.
+
+    Todo ``casefold`` fora de ``utils/texto.py`` é reprovado; o ``lower``, só
+    sobre texto que passou por ``para_ascii`` ou ``sem_acento``.
 
     O TJRR, o TRF3 e o TJRS montavam cada um a sua chave (só sem acento sem
     juntar espaços, ASCII com espaços juntados, ASCII só com ``strip``), e o

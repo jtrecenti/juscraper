@@ -384,6 +384,7 @@ def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo):
         ("acordaos", "QUINTA TURMA", "5ª Turma", "QUINTA TURMA"),
         ("acordaos", "QUINTA TURMA - 1A. SEÇÃO", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "QUINTA TURMA - 1a.  seção", "5ª Turma", "QUINTA TURMA - 1A"),
+        ("acordaos", "QUINTA TURMA - 1ª. SEÇÃO", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "QUINTA TURMA - 1A", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO",
          "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO"),

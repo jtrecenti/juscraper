@@ -176,18 +176,27 @@ def _resolve_relator_values(
     igualdade (nao fuzzy/substring), entao nao ha risco de bater dois
     nomes pelo primeiro componente. ``ValueError`` lista os nomes
     **canonicos** (UPPERCASE com acento) para o usuario corrigir.
+
+    Se dois nomes do form chegarem a mesma chave, o nome digitado exatamente
+    como no form escolhe o seu; fora disso, ``ValueError`` lista os dois, em
+    vez de escolher um em silencio.
     """
-    normalized_lookup = {
-        chave_de_comparacao(name): value for name, value in relator_map.items()
-    }
+    por_chave: dict[str, list[str]] = {}
+    for nome in relator_map:
+        por_chave.setdefault(chave_de_comparacao(nome), []).append(nome)
     resolved: list[str] = []
     unknown: list[str] = []
     for name in relator:
-        opaque = normalized_lookup.get(chave_de_comparacao(name))
-        if opaque is None:
-            unknown.append(name)
+        candidatos = [name] if name in relator_map else por_chave.get(chave_de_comparacao(name), [])
+        if len(candidatos) > 1:
+            raise ValueError(
+                f"Relator {name!r} ambiguo no TJRR: corresponde a {candidatos}. "
+                "Passe o nome exatamente como no form."
+            )
+        if candidatos:
+            resolved.append(relator_map[candidatos[0]])
         else:
-            resolved.append(opaque)
+            unknown.append(name)
     if unknown:
         available = ", ".join(sorted(relator_map)) or "(nenhum encontrado no form)"
         raise ValueError(
