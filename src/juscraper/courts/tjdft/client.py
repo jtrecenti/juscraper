@@ -8,7 +8,7 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
@@ -98,15 +98,18 @@ class TJDFTScraper(HTTPScraper):
             sinonimos=sinonimos,
             espelho=espelho,
         )
-        with abrir_retomada(inp, tribunal="TJDFT", metodo="cjsg") as retomada:
-            brutos: list = cjsg_download(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJDFT",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
                 inp,
                 request_fn=self._request_with_retry,
                 sleep_time=self.sleep_time,
                 base_url=self.BASE_URL,
                 retomada=retomada,
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os registros brutos da API no DataFrame de :meth:`cjsg`.

@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PRODUCTION_API_URL, _get_api_config, baixar_cjsg, montar_busca
@@ -112,16 +112,23 @@ class TJMTScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
             auto_chunk=auto_chunk,
         )
-        with abrir_retomada(inp, tribunal="TJMT", metodo="cjsg") as retomada:
-            busca = montar_busca(
+        # A busca se monta (e lê a configuração da API) com a pasta já conferida.
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJMT",
+            metodo="cjsg",
+            baixar=lambda retomada: baixar_cjsg(
                 inp,
-                request_fn=self._request_with_retry,
-                session=self.session,
-                api_config_provider=self._get_cached_api_config,
-                sleep_time=self.sleep_time,
-            )
-            brutos = baixar_cjsg(inp, busca, retomada=retomada)
-        return brutos if retomada is None else retomada.caminho
+                montar_busca(
+                    inp,
+                    request_fn=self._request_with_retry,
+                    session=self.session,
+                    api_config_provider=self._get_cached_api_config,
+                    sleep_time=self.sleep_time,
+                ),
+                retomada=retomada,
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str = "Acordao") -> pd.DataFrame:
         """Converte as respostas de :meth:`cjsg_download` no DataFrame de :meth:`cjsg`.

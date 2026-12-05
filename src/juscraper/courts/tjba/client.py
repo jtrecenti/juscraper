@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
@@ -103,14 +103,17 @@ class TJBAScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
             auto_chunk=auto_chunk,
         )
-        with abrir_retomada(inp, tribunal="TJBA", metodo="cjsg") as retomada:
-            brutos = cjsg_download(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJBA",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
                 inp,
                 request_fn=self._request_with_retry,
                 sleep_time=self.sleep_time,
                 retomada=retomada,
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados brutos do TJBA em DataFrame.

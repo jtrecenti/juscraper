@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import CJPG_CORE, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
@@ -99,15 +99,18 @@ class TJESScraper(HTTPScraper):
             ordenacao=ordenacao,
             tamanho_pagina=tamanho_pagina,
         )
-        with abrir_retomada(inp, tribunal="TJES", metodo="cjsg") as retomada:
-            brutos = cjsg_download(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJES",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
                 inp,
                 core=inp.core,
                 request_fn=self._request_with_retry,
                 sleep_time=self.sleep_time,
                 retomada=retomada,
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados brutos da pesquisa do TJES em DataFrame.
@@ -242,15 +245,18 @@ class TJESScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
         )
 
-        with abrir_retomada(inp, tribunal="TJES", metodo="cjpg") as retomada:
-            brutos = cjsg_download(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJES",
+            metodo="cjpg",
+            baixar=lambda retomada: cjsg_download(
                 inp,
                 core=CJPG_CORE,
                 request_fn=self._request_with_retry,
                 sleep_time=self.sleep_time,
                 retomada=retomada,
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjpg_download(
         self,

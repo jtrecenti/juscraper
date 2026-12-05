@@ -28,8 +28,8 @@ from ...utils.pagination import (
     ContagemComTeto,
     PaginaEsperada,
     Retomada,
-    abrir_retomada,
     avisar_contagem_no_teto,
+    baixar_com_retomada,
     baixar_paginas_pedidas,
     exigir_pagina,
     menor_pagina,
@@ -210,12 +210,13 @@ class ComunicaCNJScraper(HTTPScraper):
             )
             raise
 
-        with abrir_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes") as retomada:
+        def baixar(retomada: Retomada | None) -> list:
             if inp.paginas_normalizadas is None and inp.auto_chunk:
-                brutos = baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp), retomada=retomada)
-            else:
-                brutos = self._baixar_paginas(inp, retomada)
-        return tabela_da_retomada(brutos if retomada is None else retomada.caminho, _comunicacoes)
+                return baixar_dividindo_por_data(self._busca_com_teto(inp), *_datas(inp), retomada=retomada)
+            return self._baixar_paginas(inp, retomada)
+
+        brutos = baixar_com_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes", baixar=baixar)
+        return tabela_da_retomada(brutos, _comunicacoes)
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""

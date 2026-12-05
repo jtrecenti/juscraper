@@ -7,6 +7,7 @@ parse vira cada item numa linha. Os contratos por tribunal ficam em
 from __future__ import annotations
 
 import json
+import pickle
 from datetime import UTC, date, datetime
 
 import pandas as pd
@@ -18,12 +19,14 @@ from juscraper.utils.pagination import (
     Contagem,
     Retomada,
     abrir_retomada,
+    baixar_com_retomada,
     baixar_paginas_pedidas,
     identidade_da_busca,
     identificar_selecao,
     selecao_de_paginas,
     tabela_da_retomada,
 )
+from juscraper.utils.pagination import retomada as retomada_mod
 from juscraper.utils.pagination.retomada import INDICE, MANIFESTO
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._pyarrow import requer_pyarrow
@@ -76,13 +79,17 @@ class _Portal:
 def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:
     """Baixa como o ``cjsg_download`` + ``cjsg_parse`` de um raspador: abre a pasta, roda o laço e lê a pasta."""
     inp = _Entrada(paginas=paginas, retomada=pasta, **extra)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        brutos = baixar_paginas_pedidas(
+    caminho = baixar_com_retomada(
+        inp,
+        tribunal="TESTE",
+        metodo="cjsg",
+        baixar=lambda retomada: baixar_paginas_pedidas(
             inp.paginas_normalizadas, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
             itens_da_pagina=_itens, retomada=retomada,
-        )
-    assert brutos == []
-    return tabela_da_retomada(str(pasta), _parse)
+        ),
+    )
+    assert caminho == str(pasta)
+    return tabela_da_retomada(caminho, _parse)
 
 
 def test_coleta_com_retomada_da_o_mesmo_resultado(tmp_path):
@@ -366,14 +373,45 @@ def test_coluna_de_listas_e_dicionarios_volta_como_era(tmp_path):
 
 
 def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
+    """A falha da página sobe no erro; a da leitura da pasta, só no acesso a ``.resultado``, com uma nota."""
     with pytest.raises(ColetaParcialError):
         _baixar(tmp_path, _Portal(falhar=(3,)))
-    mocker.patch.object(Retomada, "tabela", side_effect=MemoryError("pasta grande"))
+    mocker.patch.object(retomada_mod, "_juntar", side_effect=MemoryError("pasta grande"))
 
-    with pytest.raises(ConnectionError, match="página 3") as erro:
+    with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
 
-    assert any("não puderam ser lidas" in nota for nota in erro.value.__notes__)
+    assert isinstance(erro.value.__cause__, ConnectionError)
+    assert "página 3" in str(erro.value.__cause__)
+    with pytest.raises(MemoryError) as leitura:
+        _ = erro.value.resultado
+    assert any("não puderam ser lidas" in nota for nota in leitura.value.__notes__)
+
+
+def test_resultado_le_a_pasta_so_no_acesso(tmp_path, mocker):
+    """O erro sobe sem ler as tabelas; o primeiro acesso a ``.resultado`` as lê, e os seguintes usam a leitura."""
+    juntar = mocker.spy(retomada_mod, "_juntar")
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+    juntar.assert_not_called()
+
+    primeiro = erro.value.resultado
+    assert erro.value.resultado is primeiro
+    assert juntar.call_count == 1
+    assert list(primeiro["id"]) == ["doc0", "doc1", "doc2", "doc3"]
+
+
+def test_resultado_preguicoso_vai_no_pickle_e_aceita_ajuste(tmp_path):
+    """O ajuste de quem relança o erro espera a leitura; o pickle lê a pasta antes e leva a tabela ajustada."""
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,)))
+    erro.value.ajustar_resultado(lambda tabela: tabela.head(1))
+
+    clone = pickle.loads(pickle.dumps(erro.value))
+
+    assert list(clone.resultado["id"]) == ["doc0"]
+    assert list(erro.value.resultado["id"]) == ["doc0"]
+    assert str(clone) == str(erro.value)
 
 
 def test_total_que_encolheu_nao_prende_a_retomada(tmp_path):

@@ -18,7 +18,7 @@ A página só conta como concluída com a tabela gravada (por troca atômica) e 
 linha do índice depois dela: a queda entre os dois passos faz a retomada pedir
 a página de novo. O laço comum (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`)
 e a divisão por data (:func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`)
-recebem a :class:`Retomada` aberta por :func:`abrir_retomada` no ``*_download``
+recebem a :class:`Retomada` que :func:`baixar_com_retomada` abre no ``*_download``
 do raspador, que devolve então a pasta; o ``*_parse`` a lê por
 :func:`tabela_da_retomada`.
 """
@@ -33,7 +33,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import import_module, metadata
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
@@ -55,6 +55,7 @@ COLUNAS_JSON = b"juscraper:colunas_json"
 """Chave, nos metadados do Parquet, das colunas gravadas em JSON (:func:`_em_parquet`)."""
 
 PastaDeRetomada = str | os.PathLike[str]
+_Brutos = TypeVar("_Brutos")
 
 
 def identidade_da_busca(inp: BaseModel, *, tribunal: str, metodo: str) -> dict[str, Any]:
@@ -372,7 +373,7 @@ class Retomada:
         self._gravar_manifesto()
 
     def ordenar(self, ordem: list[int]) -> None:
-        """Registra a ordem das páginas pedidas, em que :meth:`tabela` as devolve; a crescente não precisa."""
+        """Registra a ordem das páginas pedidas, a de :meth:`arquivos_em_ordem`; a crescente não precisa."""
         valor = None if ordem == sorted(ordem) else ordem
         if self.manifesto.get("ordem") != valor:
             self.manifesto["ordem"] = valor
@@ -393,19 +394,25 @@ class Retomada:
 
     # ------------------------------------------------------------------ leitura
 
-    def tabela(self, vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
-        """As tabelas gravadas, juntas na ordem da coleta; ``vazia()`` sem página gravada.
+    def arquivos_em_ordem(self) -> list[Path]:
+        """Os arquivos das tabelas gravadas, na ordem da coleta.
 
         Sem janela, na ordem pedida (``ordem`` do manifesto) ou crescente; na
         busca dividida, janela a janela, na ordem em que foram visitadas.
         """
-        gravadas = self._indice.em_ordem(self.manifesto.get("ordem"))
-        return _juntar([self.pasta / gravada.arquivo for gravada in gravadas], vazia)
+        return [self.pasta / gravada.arquivo for gravada in self._indice.em_ordem(self.manifesto.get("ordem"))]
 
     def coleta_parcial(
         self, exc: Exception, vazia: Callable[[], pd.DataFrame], mensagem: str | None = None
     ) -> ColetaParcialError | None:
-        """O ``ColetaParcialError`` da falha ``exc``, com todas as páginas da pasta; ``None`` sem página gravada."""
+        """O ``ColetaParcialError`` da falha ``exc``, com todas as páginas da pasta; ``None`` sem página gravada.
+
+        As tabelas são lidas no primeiro acesso a ``.resultado``, e não aqui:
+        numa coleta de dezenas de milhares de páginas, ler a pasta inteira
+        atrasaria o erro também para quem não usa o parcial. A lista dos
+        arquivos é a de agora, e a falha da leitura sobe no acesso, com uma
+        nota; a falha da página continua no erro (``__cause__`` e ``falhas``).
+        """
         if not self._indice.paginas:
             return None
         texto = (
@@ -415,15 +422,19 @@ class Retomada:
         )
         if mensagem:
             texto = f"{texto} {mensagem}"
-        try:
-            resultado = self.tabela(vazia)
-        except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha da leitura; quem chamou relança a da página
-            exc.add_note(
-                f"As páginas gravadas em {self.pasta} não puderam ser lidas ({erro_de_leitura!r}); repita a mesma "
-                "chamada, com a mesma retomada=, para baixar só as que faltam."
-            )
-            return None
-        return ColetaParcialError(texto, resultado=resultado, falhas=[(None, None, exc)])
+        pasta, arquivos = self.pasta, self.arquivos_em_ordem()
+
+        def ler() -> pd.DataFrame:
+            try:
+                return _juntar(arquivos, vazia)
+            except Exception as erro_de_leitura:
+                erro_de_leitura.add_note(
+                    f"As páginas gravadas em {pasta} não puderam ser lidas; repita a mesma chamada, "
+                    "com a mesma retomada=, para baixar só as que faltam."
+                )
+                raise
+
+        return ColetaParcialError(texto, resultado=ler, falhas=[(None, None, exc)])
 
 
 def _diferencas(anterior: dict[str, Any], atual: dict[str, Any]) -> str:
@@ -553,6 +564,22 @@ def abrir_retomada(inp: BaseModel, *, tribunal: str, metodo: str) -> Iterator[Re
         raise
     finally:
         retomada.fechar()
+
+
+def baixar_com_retomada(
+    inp: BaseModel, *, tribunal: str, metodo: str, baixar: Callable[[Retomada | None], _Brutos]
+) -> _Brutos | str:
+    """O retorno do ``*_download``: ``baixar(None)`` sem ``inp.retomada``; com ela, ``baixar(retomada)`` e a pasta.
+
+    Abre a pasta por :func:`abrir_retomada` (que confere a busca, trava a
+    pasta e anota nela a exceção da coleta) e passa a :class:`Retomada` a
+    ``baixar``, que a repassa ao laço (``retomada=``). O que muda entre
+    raspadores fica em ``baixar``: o TJPR troca o ``ler_parcial`` quando há
+    pasta, e o ``metodo`` pode vir da chamada (``cjsg`` ou ``cjpg`` no TJTO).
+    """
+    with abrir_retomada(inp, tribunal=tribunal, metodo=metodo) as retomada:
+        brutos = baixar(retomada)
+    return brutos if retomada is None else retomada.caminho
 
 
 def tabela_da_retomada(
