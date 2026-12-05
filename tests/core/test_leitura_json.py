@@ -20,7 +20,7 @@ import responses
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
 from juscraper.core.parse_utils import corpo_json, exigir_json
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo, nos_da_arvore
 
 URL = "https://portal.test/api/busca"
 HTML = "<html><body>Sistema em manutencao</body></html>"
@@ -177,7 +177,7 @@ def test_da_resposta_so_no_nucleo():
         f"{caminho}:{no.lineno}"
         for caminho, arvore in arvores_do_pacote().items()
         if not caminho.startswith("core/")
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if isinstance(no, ast.Call) and nome_chamado(no) == "da_resposta"
     ]
     assert not fora, (

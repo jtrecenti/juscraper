@@ -12,7 +12,7 @@ from typing import TypeGuard
 import pytest
 
 from juscraper.utils.texto import para_ascii, sem_acento
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
 
 #: Blocos em que ``para_ascii`` promete o mesmo resultado do ``unidecode``:
 #: Latin-1, Latin Extended-A, Pontuação Geral e os símbolos avulsos da tabela.
@@ -125,7 +125,7 @@ def test_decomposicao_unicode_so_em_utils_texto() -> None:
         f"{modulo}:{no.lineno}"
         for modulo, arvore in arvores_do_pacote().items()
         if modulo != "utils/texto.py"
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if _tira_acento_a_mao(no)
     ]
     assert fora == []

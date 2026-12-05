@@ -10,7 +10,7 @@ import pytest
 
 from juscraper.core.avisos import avisar
 from juscraper.core.failures import avisar_falhas
-from tests._ast_do_pacote import arvores_do_pacote, importa_modulo
+from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
 
 
 def test_aviso_chamado_daqui_aponta_para_esta_linha():
@@ -57,7 +57,7 @@ def test_nenhum_warnings_warn_fora_de_avisos():
         f"{caminho}:{no.lineno}"
         for caminho, arvore in arvores_do_pacote().items()
         if caminho != "core/avisos.py"
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if _emite_aviso_direto(no)
     ]
 

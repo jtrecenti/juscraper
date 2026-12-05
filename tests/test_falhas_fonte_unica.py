@@ -12,7 +12,7 @@ import ast
 import pytest
 
 from juscraper.core.failures import MOTIVOS_FALHA, ErroComMotivo
-from tests._ast_do_pacote import Funcao, argumento_nomeado, arvores_do_pacote, nome_chamado
+from tests._ast_do_pacote import Funcao, argumento_nomeado, arvores_do_pacote, nome_chamado, nomes_em, nos_da_arvore
 from tests._helpers import excecoes_do_pacote
 
 MODULOS_DO_EXCEPT_POR_LINHA = [
@@ -42,7 +42,7 @@ MOTIVO_SO_EM = "core/failures.py"
 def test_except_do_lote_usa_constante_e_nao_tupla_escrita_a_mao(modulo):
     """O ``except`` do lote e da leitura por arquivo nomeia uma constante, como ``FALHAS_DE_LEITURA``."""
     tuplas = [
-        f"{modulo}:{no.lineno}" for no in ast.walk(arvores_do_pacote()[modulo])
+        f"{modulo}:{no.lineno}" for no in nos_da_arvore(arvores_do_pacote()[modulo])
         if isinstance(no, ast.ExceptHandler) and isinstance(no.type, ast.Tuple)
     ]
     assert tuplas == []
@@ -72,7 +72,7 @@ def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
     ``except ... as <erro>`` dentro do bloco.
     """
     linhas = []
-    for no in ast.walk(arvore):
+    for no in nos_da_arvore(arvore):
         if (
             isinstance(no, ast.Call) and nome_chamado(no) == "isinstance" and len(no.args) >= 2
             and "ErroDeGravacaoError" in ast.unparse(no.args[1])
@@ -154,7 +154,7 @@ def _le_status_da_resposta(no: ast.AST) -> bool:
 
 def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas que leem o status da resposta de uma exceção, em vez de chamar ``status_http`` ou ``e_status``."""
-    return [no.lineno for no in ast.walk(arvore) if isinstance(no, ast.expr) and _le_status_da_resposta(no)]
+    return [no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.expr) and _le_status_da_resposta(no)]
 
 
 def test_status_do_http_error_so_por_e_status():
@@ -188,21 +188,13 @@ _TIPOS_DE_ERRO_DE_DISCO = frozenset({
 })
 
 
-def _nomes(no: ast.AST) -> set[str]:
-    """Nomes em ``no``, soltos (``OSError``) ou como atributo (``download.ErroDeGravacaoError``)."""
-    return {
-        n.id if isinstance(n, ast.Name) else n.attr
-        for n in ast.walk(no) if isinstance(n, ast.Name | ast.Attribute)
-    }
-
-
 def _motivo_escrito_no_except_de_disco(arvore: ast.Module) -> list[int]:
     """Linhas do ``except`` que captura erro de disco e escreve o motivo, por constante ``MOTIVO_*`` ou literal."""
     linhas: list[int] = []
-    for no in ast.walk(arvore):
+    for no in nos_da_arvore(arvore):
         if not (isinstance(no, ast.ExceptHandler) and no.type is not None):
             continue
-        if not _nomes(no.type) & _TIPOS_DE_ERRO_DE_DISCO:
+        if not nomes_em(no.type) & _TIPOS_DE_ERRO_DE_DISCO:
             continue
         linhas.extend(
             filho.lineno for corpo in no.body for filho in ast.walk(corpo)
@@ -257,7 +249,7 @@ def _encerramento_de_pecas(arvore: ast.Module) -> list[int]:
     consulta montada com o 5º campo (``encerradas``) posicional.
     """
     return [
-        no.lineno for no in ast.walk(arvore)
+        no.lineno for no in nos_da_arvore(arvore)
         if (isinstance(no, Funcao) and no.name.endswith("encerrar_pecas"))
         or (isinstance(no, ast.Call) and (
             argumento_nomeado(no, "encerradas") is not None
@@ -299,7 +291,7 @@ COLUNAS_SO_EM = "core/failures.py"
 def _colunas_preenchidas_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas de ``{**dict.fromkeys(...), ...}``, a linha preenchida sem ``linha_com_colunas``."""
     return [
-        no.lineno for no in ast.walk(arvore) if isinstance(no, ast.Dict)
+        no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Dict)
         and any(
             chave is None and isinstance(valor, ast.Call) and ast.unparse(valor.func) == "dict.fromkeys"
             for chave, valor in zip(no.keys, no.values, strict=True)
