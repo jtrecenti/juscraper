@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -98,6 +99,12 @@ class TJPIScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                   Mapeado para ``data_min``/``data_max`` no
                   GET (refs #94).
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (inclusive
@@ -142,14 +149,15 @@ class TJPIScraper(HTTPScraper):
         classe: str | None = None,
         orgao: str | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas HTML brutas do TJPI.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista do HTML bruto, uma string por página.
+            Lista do HTML bruto, uma string por página; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
 
         Raises:
             ValueError: Quando a menor página pedida (a 1, com ``paginas=None``)
@@ -167,15 +175,20 @@ class TJPIScraper(HTTPScraper):
             classe=classe,
             orgao=orgao,
         )
-        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        with abrir_retomada(inp, tribunal="TJPI", metodo="cjsg") as retomada:
+            brutos = cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            )
+        return brutos if retomada is None else retomada.caminho
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte as páginas HTML baixadas em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

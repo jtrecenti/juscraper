@@ -19,7 +19,8 @@ from juscraper.utils.divisao_por_data import (
     leitores_json,
     partir_ao_meio,
 )
-from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
+from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
+from tests._pyarrow import requer_pyarrow
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -606,6 +607,83 @@ def test_contagem_da_busca_confere_os_itens_da_pagina():
     assert erro.value.tribunal == "TJXX"
 
 
+# ---------------------------------------------------------------- retomada
+
+def _baixar_na_pasta(portal: _Portal, pasta, inicio: date | None = None) -> pd.DataFrame:
+    """A divisão com ``retomada`` (como o ``*_download``) e a leitura da pasta (como o ``*_parse``)."""
+    busca = _busca(portal)
+    retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+    try:
+        assert baixar_dividindo_por_data(busca, inicio.isoformat() if inicio else None, None, retomada=retomada) == []
+    finally:
+        retomada.fechar()
+    return tabela_da_retomada(pasta, busca.parse)
+
+
+class _PortalQueRepete(_Portal):
+    """Devolve também o item da véspera do início da janela: ele se repete entre janelas."""
+
+    def buscar(self, inicio, fim, pagina):
+        resposta = super().buscar(inicio, fim, pagina)
+        dia = _data(inicio)
+        if any(item["data"] == dia for item in resposta["itens"]):
+            vespera = [item for item in self.itens if dia and item["data"] == dia - timedelta(days=1)]
+            resposta["itens"].extend(dict(item) for item in vespera)
+        return resposta
+
+
+@requer_pyarrow
+def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
+    esperado = _ids(_baixar(_PortalQueRepete(_um_por_dia(25), teto=6), fim=HOJE))
+
+    df = _baixar_na_pasta(_PortalQueRepete(_um_por_dia(25), teto=6), tmp_path)
+
+    assert df["id"].tolist() == esperado
+
+
+@requer_pyarrow
+def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
+    completo = _PortalQueRepete(_um_por_dia(25), teto=6)
+    esperado = _baixar_na_pasta(completo, tmp_path / "completo")["id"].tolist()
+    falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    portal.falhar_em = falha
+
+    with pytest.raises(ColetaParcialError, match="Parou na janela") as erro:
+        _baixar_na_pasta(portal, tmp_path / "pasta")
+    assert len(erro.value.resultado) > 0
+    antes = list(portal.pedidos[:-1])
+    avisos = len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)])
+
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    df = _baixar_na_pasta(portal, tmp_path / "pasta")
+
+    assert df["id"].tolist() == esperado
+    assert not set(portal.pedidos) & set(antes)  # nada do que já veio é pedido de novo
+    assert portal.pedidos[0] == falha
+    assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
+
+
+@requer_pyarrow
+def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.falhar_em = (None, None, 1)
+    with pytest.raises(ConnectionError, match="portal caiu"):
+        _baixar_na_pasta(portal, tmp_path)
+
+    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE + timedelta(days=30))
+    portal = _Portal(_um_por_dia(25), teto=6)
+    _baixar_na_pasta(portal, tmp_path)
+
+    # A busca vai como pedida, sem data final; o fim fixado na primeira sessão, e não o hoje
+    # da retomada, fecha as janelas em que ela se parte.
+    assert portal.pedidos[0] == (None, None, 1)
+    filhas = portal.pedidos[1:]
+    assert filhas
+    assert max(fim for _, fim, _ in filhas if fim is not None) == HOJE
+    assert all(fim is not None for _, fim, _ in filhas)
+
+
 class _PortalComIndice(_Portal):
     """Responde à busca e a cada janela com o índice das listas, sem itens, como a escolha do TJPE.
 
@@ -783,3 +861,76 @@ def test_laco_comum_sem_lista_acima_do_teto_nao_tem_teto_de_paginas():
     )
 
     assert sorted(_ids(paginas)) == list(range(10))
+
+
+# ------------------------------------------------- retomada com a página 1 já baixada
+
+def _na_pasta(pasta) -> Retomada:
+    return Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+
+
+@requer_pyarrow
+@pytest.mark.parametrize("auto_chunk", [True, False])
+def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_chunk):
+    """Na divisão e no laço comum, a página 1 que o raspador já abriu vai para a pasta sem novo pedido."""
+    esperado = _ids(_baixar(_Portal(_um_por_dia(25), teto=6), fim=HOJE))
+    portal = _Portal(_um_por_dia(25), teto=6)
+    primeira = portal.buscar(None, None, 1)
+    retomada = _na_pasta(tmp_path)
+    paginas = None if auto_chunk else selecao_de_paginas(range(1, 4))
+    try:
+        devolvidas = baixar_com_teto(
+            _busca(portal), paginas, None, None, auto_chunk=auto_chunk, primeira=primeira, retomada=retomada
+        )
+    finally:
+        retomada.fechar()
+
+    assert devolvidas == []
+    assert portal.pedidos.count((None, None, 1)) == 1
+    ids = tabela_da_retomada(tmp_path, _busca(portal).parse)["id"].tolist()
+    assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
+
+
+@requer_pyarrow
+def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_path):
+    """Na retomada, o total da janela raiz vem da pasta; a primeira já baixada não é pedida nem anuncia a divisão."""
+    _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
+    portal = _Portal(_um_por_dia(25), teto=6)
+    retomada = _na_pasta(tmp_path)
+    try:
+        baixar_com_teto(
+            _busca(portal), None, None, None, auto_chunk=True,
+            primeira=portal.buscar(None, None, 1), retomada=retomada,
+        )
+    finally:
+        retomada.fechar()
+
+    assert portal.pedidos == [(None, None, 1)]  # só o da página já baixada
+
+
+@requer_pyarrow
+def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
+    portal = _Portal([], teto=6)
+    retomada = _na_pasta(tmp_path)
+    try:
+        baixar_com_teto(
+            _busca(portal), selecao_de_paginas([1]), None, None, auto_chunk=False,
+            primeira=portal.buscar(None, None, 1), retomada=retomada,
+        )
+    finally:
+        retomada.fechar()
+
+    assert portal.pedidos == [(None, None, 1)]
+    assert list(tmp_path.rglob("*.parquet"))
+
+
+@requer_pyarrow
+@pytest.mark.parametrize("auto_chunk", [True, False])
+def test_retomada_recusa_a_busca_com_indice_de_listas(tmp_path, auto_chunk):
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=20)
+    retomada = _na_pasta(tmp_path)
+    try:
+        with pytest.raises(TypeError, match="listas por janela não aceita retomada"):
+            baixar_com_teto(portal.busca(), None, None, None, auto_chunk=auto_chunk, retomada=retomada)
+    finally:
+        retomada.fechar()

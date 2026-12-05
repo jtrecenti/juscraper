@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Generic, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
 import pandas as pd
 from tqdm import tqdm
@@ -39,7 +39,11 @@ from juscraper.utils.pagination import (
     pagina_pedida,
     recusar_alem_do_teto,
 )
+from juscraper.utils.pagination.retomada import chave_canonica, chave_da_janela, chaves_canonicas
 from juscraper.utils.params import IntervaloDeDatas
+
+if TYPE_CHECKING:
+    from juscraper.utils.pagination.retomada import Retomada
 
 _Pagina = TypeVar("_Pagina")
 # Acrescentado ao aviso da primeira divisão quando a contagem para no teto e o total real é desconhecido.
@@ -234,6 +238,7 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     *,
     auto_chunk: bool,
     primeira: _Pagina | None = None,
+    retomada: Retomada | None = None,
 ) -> list[_Pagina]:
     """Baixa a busca dividindo-a por data (:func:`baixar_dividindo_por_data`) ou pelo laço de páginas comum.
 
@@ -270,6 +275,9 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
             pedida de novo. Quem a baixa recusa antes a página pedida além do
             teto (:func:`~juscraper.utils.pagination.recusar_alem_do_teto`),
             para que o erro venha antes de qualquer requisição.
+        retomada: A pasta da coleta retomável, repassada ao caminho escolhido;
+            com ela, o retorno é vazio e as tabelas ficam na pasta. Não vale
+            com ``busca.listas_da_janela`` (``TypeError``).
 
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
@@ -277,8 +285,9 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     buscar = functools.partial(busca.buscar, inicio, fim)
     if busca.listas_da_janela is None:
         if paginas is None and auto_chunk:
-            return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira)
-        return _LacoComum(busca, paginas).baixar_lista(buscar, primeira)
+            return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
+        return _LacoComum(busca, paginas, retomada=retomada).baixar_lista(buscar, primeira)
+    _recusar_retomada_com_listas(busca, retomada)
     # Com índice, a página 1 decide: só a busca que passa do teto vai à divisão; a que cabe, ao laço comum,
     # em que a falha numa lista guarda as anteriores.
     primeira = buscar(1) if primeira is None else primeira
@@ -290,14 +299,25 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     return laco.baixar_lista(buscar, primeira) if listas is None else laco.baixar_listas(listas)
 
 
+def _recusar_retomada_com_listas(busca: BuscaComTeto, retomada: Retomada | None) -> None:
+    """A busca que responde com um índice de listas (``busca.listas_da_janela``) não grava na pasta."""
+    if retomada is not None:
+        raise TypeError(f"{busca.tribunal}: a busca com listas por janela não aceita retomada.")
+
+
 class _LacoComum(Generic[_Pagina]):
     """O laço comum de :func:`baixar_com_teto`: a busca, ou cada lista do índice, com as ``paginas`` pedidas."""
 
     def __init__(
-        self, busca: BuscaComTeto[_Pagina], paginas: Paginas | None, total_do_indice: int | None = None
+        self,
+        busca: BuscaComTeto[_Pagina],
+        paginas: Paginas | None,
+        total_do_indice: int | None = None,
+        retomada: Retomada | None = None,
     ) -> None:
         self.busca = busca
         self.paginas = paginas
+        self.retomada = retomada
         # Sem lista acima do teto, o portal lista a busca inteira ou nada: não há teto de páginas.
         self.teto = busca.paginas_ao_alcance(busca.teto) if busca.lista_acima_do_teto else None
         if self.teto is not None:
@@ -325,13 +345,14 @@ class _LacoComum(Generic[_Pagina]):
 
         ``lida`` é a contagem já lida na ``primeira``. A lista vazia aberta na
         ``primeira`` devolve a página 1, se pedida, sem pedir outra nem avisar
-        das demais como fora do intervalo.
+        das demais como fora do intervalo; com ``retomada``, ela vai para a
+        pasta pelo laço comum.
         """
         busca, baixadas = self.busca, anteriores or []
         contagem: Contagem[int] | Callable[[_Pagina], Contagem[int]] = self._contagem
         if primeira is not None:
             contagem = lida or self._contagem(primeira)
-            if contagem.n_resultados == 0:
+            if contagem.n_resultados == 0 and self.retomada is None:
                 _conferir(busca, ConferenciaDePaginas(busca.tribunal, n_pags=1, n_resultados=0), 1, primeira)
                 return [primeira] if pagina_pedida(self.paginas, 1) else []
         return baixar_paginas_pedidas(
@@ -346,6 +367,7 @@ class _LacoComum(Generic[_Pagina]):
             mensagem_parcial=mensagem_parcial,
             itens_da_pagina=busca.itens_da_pagina,
             itens=busca.nome_dos_itens,
+            retomada=self.retomada,
         )
 
     def baixar_listas(self, listas: list[Callable[[int], _Pagina]]) -> list[_Pagina]:
@@ -427,7 +449,12 @@ def _nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> 
 
 
 def baixar_dividindo_por_data(
-    busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, *, primeira: _Pagina | None = None
+    busca: BuscaComTeto[_Pagina],
+    inicio: str | None,
+    fim: str | None,
+    *,
+    primeira: _Pagina | None = None,
+    retomada: Retomada | None = None,
 ) -> list[_Pagina]:
     """Baixa todas as páginas de uma busca, dividindo-a por data quando ela passa do teto do portal.
 
@@ -462,6 +489,16 @@ def baixar_dividindo_por_data(
       mesma janela é do portal e fica como veio. O portal segue indexando
       durante a coleta: a soma das janelas pode passar do total que a
       primeira página informou.
+    * Com ``retomada``, o fim da busca sem data final é fixado na primeira
+      sessão (:meth:`~juscraper.utils.pagination.Retomada.fixar_fim`), para a
+      retomada em outro dia refazer as mesmas janelas; o total de cada janela
+      visitada vai para a pasta, e a retomada parte as janelas por ele, sem
+      requisitá-las de novo. Cada página conferida vai para a pasta como
+      ``busca.parse`` dela, já sem os itens repetidos de janelas anteriores,
+      e a página gravada não é pedida de novo. O aviso da primeira divisão
+      sai só na sessão que a decide. O retorno é vazio, e a falha com página
+      gravada, desta sessão ou de outra, levanta ``ColetaParcialError`` com
+      todas elas. Não vale com ``busca.listas_da_janela`` (``TypeError``).
 
     Raises:
         ColetaParcialError: Quando uma requisição falha depois de a busca ter
@@ -480,6 +517,9 @@ def baixar_dividindo_por_data(
         Exception: A falha de ``busca.buscar``, como veio, quando a busca não
             foi dividida ou ainda não há página baixada.
     """
+    if retomada is not None:
+        _baixar_na_pasta(busca, inicio, fim, retomada, primeira)
+        return []
     coleta = _Coleta(busca, primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     while pendentes:
@@ -499,7 +539,13 @@ def baixar_dividindo_por_data(
                 resultado=busca.parse(_sem_repetidos(busca, coleta.janelas)),
                 falhas=[(str(janela[0]), str(janela[1]), exc)],
             ) from exc
+    _avisar_diferenca(coleta)
+    return _sem_repetidos(busca, coleta.janelas)
 
+
+def _avisar_diferenca(coleta: _Coleta) -> None:
+    """Avisa quando as janelas somam menos que o total da busca: a diferença não foi baixada."""
+    busca = coleta.busca
     if coleta.soma_das_janelas < coleta.total_da_busca:
         # As duas contagens são as do índice; as listas baixadas dele podem somar menos (``listas_da_janela``).
         listas = (
@@ -513,7 +559,32 @@ def baixar_dividindo_por_data(
             f"{busca.rotulo} somaram {coleta.soma_das_janelas}. A diferença não foi baixada: é registro sem essa "
             f"data, com data fora do intervalo dividido, ou que saiu do índice do portal durante a coleta.{listas}"
         )
-    return _sem_repetidos(busca, coleta.janelas)
+
+
+def _baixar_na_pasta(
+    busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, retomada: Retomada, primeira: _Pagina | None
+) -> None:
+    """A divisão com ``retomada``: as janelas e as páginas vão para a pasta, e a retomada pula o que já está lá.
+
+    A busca vai ao portal como pedida, também sem data final; o fim fixado
+    na pasta só fecha a janela aberta que se parte.
+    """
+    if busca.listas_da_janela is not None:
+        _recusar_retomada_com_listas(busca, retomada)
+    coleta = _ColetaNaPasta(busca, retomada, _data(retomada.fixar_fim(fim or hoje().isoformat())), primeira)
+    pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
+    while pendentes:
+        janela = pendentes.pop()
+        try:
+            pendentes.extend(coleta.visitar(janela))
+        except Exception as exc:
+            erro = retomada.coleta_parcial(
+                exc, lambda: busca.parse([]), f"Parou na janela de {busca.rotulo} de {janela[0]} a {janela[1]}."
+            )
+            if erro is None:
+                raise
+            raise erro from exc
+    _avisar_diferenca(coleta)
 
 
 class _Coleta(Generic[_Pagina]):
@@ -528,6 +599,7 @@ class _Coleta(Generic[_Pagina]):
         self.soma_das_janelas = 0
         # A soma das contagens das listas baixadas: o que veio, e não o que o índice contou.
         self.soma_das_listas = 0
+        self.fim: date | None = None  # o fim que fecha a janela aberta ao parti-la; None é hoje
         self._intervalo = IntervaloEntrePedidos()
         self._primeira = primeira
 
@@ -545,20 +617,29 @@ class _Coleta(Generic[_Pagina]):
         return lambda pagina: self.busca.buscar(_iso(janela[0]), _iso(janela[1]), pagina)
 
     def visitar(self, janela: IntervaloDeDatas) -> list[IntervaloDeDatas]:
-        """Pede a primeira página da janela e a baixa inteira, ou devolve as janelas que a substituem."""
+        """Pede a primeira página da janela e a baixa inteira, ou devolve as janelas que a substituem.
+
+        Com o total da janela já conhecido (:meth:`_total_conhecido`, a
+        retomada), a primeira página não é pedida para contar.
+        """
         busca = self.busca
         buscar = self._buscar_na(janela)
         guardada, self._primeira = self._primeira, None
-        # A página já baixada, a da busca original, conta como o primeiro pedido do intervalo.
-        primeira = self._pedir(buscar if guardada is None else lambda _: guardada, 1)
-        total = _contar(busca, primeira, f"da janela de {janela[0]} a {janela[1]}")
-        if self.dividiu:  # a busca de quem chamou não é conferida: só as janelas que a divisão criou
-            _conferir_datas(busca, janela, primeira)
-        filhas = _janelas_filhas(busca, janela, total)
+        total, primeira = self._total_conhecido(janela), guardada
+        contou = total is None
+        if total is None:
+            # A página já baixada, a da busca original, conta como o primeiro pedido do intervalo.
+            primeira = self._pedir(buscar if guardada is None else lambda _: guardada, 1)
+            total = _contar(busca, primeira, f"da janela de {janela[0]} a {janela[1]}")
+            if self.dividiu:  # a busca de quem chamou não é conferida: só as janelas que a divisão criou
+                _conferir_datas(busca, janela, primeira)
+        # A janela de limite aberto se parte fechada em ``self.fim`` (o fixado na retomada) ou hoje.
+        filhas = _janelas_filhas(busca, (janela[0], janela[1] or self.fim), total)
         if filhas and not self.dividiu:
             self.total_da_busca = total
-            if busca.anunciar_divisao:
+            if contou and busca.anunciar_divisao:  # só a sessão que decide a divisão avisa
                 _anunciar_divisao(busca, total)
+        self._registrar_total(janela, total)
         # A janela vazia de uma busca dividida não tem o que devolver; a busca vazia devolve a sua página.
         # O dia acima do teto, no portal que não o lista, não tem o que baixar (``_janelas_filhas`` avisou).
         sem_lista = busca.passa_do_alcance(total) and not busca.lista_acima_do_teto
@@ -578,13 +659,22 @@ class _Coleta(Generic[_Pagina]):
                 "de data como esperado, e a coleta foi interrompida."
             )
 
+    def _total_conhecido(self, janela: IntervaloDeDatas) -> int | None:  # noqa: ARG002 - gancho da retomada
+        """O total da janela sem requisição; aqui, nenhum (a retomada lê o gravado)."""
+        return None
+
+    def _registrar_total(self, janela: IntervaloDeDatas, total: int) -> None:
+        """Guarda o total da janela visitada; aqui, nada (a retomada o grava na pasta)."""
+
     def _baixar_janela(
-        self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina, total: int
+        self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina | None, total: int
     ) -> None:
         """Baixa a janela que cabe no teto: a lista dela, ou cada lista do índice (``busca.listas_da_janela``).
 
         O índice sem lista a pedir (``[]``) não pede nada, nem espera o intervalo.
         """
+        if primeira is None:  # só com o total conhecido, que esta coleta não tem
+            primeira = self._pedir(buscar, 1)
         self.janelas.append([])
         listas = self.busca.listas_da_janela(primeira) if self.busca.listas_da_janela else None
         if listas is None:
@@ -633,6 +723,68 @@ def _exigir_total(busca: BuscaComTeto, total: int | None, onde: str) -> int:
             pagina=1,
         )
     return total
+
+
+class _ColetaNaPasta(_Coleta[_Pagina]):
+    """A coleta dividida com ``retomada``: grava cada página lida e pula as janelas e páginas já gravadas.
+
+    A janela visitada numa sessão anterior é partida pelo total gravado, sem
+    requisição. Os itens repetidos de janelas anteriores saem de cada página
+    antes de ela ser gravada, como em :func:`_sem_repetidos`, pelas chaves das
+    páginas gravadas e das novas, na ordem em que as janelas são visitadas.
+    """
+
+    def __init__(
+        self, busca: BuscaComTeto[_Pagina], retomada: Retomada, fim: date | None, primeira: _Pagina | None = None
+    ) -> None:
+        super().__init__(busca, primeira)
+        self.retomada = retomada
+        self.fim = fim  # o fixado na primeira sessão
+        self._vistas: set[Hashable] = set()
+
+    def _total_conhecido(self, janela: IntervaloDeDatas) -> int | None:
+        """O total gravado da janela visitada numa sessão anterior."""
+        return self.retomada.total_da_janela(_chave(janela))
+
+    def _registrar_total(self, janela: IntervaloDeDatas, total: int) -> None:
+        self.retomada.registrar_janela(_chave(janela), total)
+
+    def _baixar_janela(
+        self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], primeira: _Pagina | None, total: int
+    ) -> None:
+        """Confere e grava as páginas da janela que faltam na pasta."""
+        busca = self.busca
+        chave = _chave(janela)
+        self.soma_das_listas += total
+        conferencia = ConferenciaDePaginas(
+            busca.tribunal,
+            n_pags=busca.paginas_ao_alcance(total),
+            n_resultados=total,
+            resultados_por_pagina=busca.por_pagina,
+        )
+        gravadas = self.retomada.gravadas(chave)
+        na_janela: set[Hashable] = set()
+        for pagina, gravada in gravadas.items():
+            conferencia.registrar(pagina, gravada.chaves)
+            na_janela.update(gravada.chaves)
+        faltam = [pagina for pagina in range(1, busca.paginas_ao_alcance(total) + 1) if pagina not in gravadas]
+        for pagina in tqdm(faltam, desc=_descricao_da_barra(busca, janela), disable=len(faltam) <= 1):
+            conteudo = primeira if pagina == 1 and primeira is not None else self._pedir(buscar, pagina)
+            na_janela.update(self._gravar_pagina(pagina, conteudo, conferencia, chave))
+        self._vistas.update(na_janela - {None, ""})
+
+    def _gravar_pagina(
+        self, pagina: int, conteudo: _Pagina, conferencia: ConferenciaDePaginas, chave: str
+    ) -> list[Hashable]:
+        """Confere a página, tira os itens de janelas anteriores, grava e devolve as chaves lidas."""
+        busca = self.busca
+        lidos = chaves_canonicas(busca.itens_da_pagina(conteudo))
+        conferencia.conferir_itens(pagina, lidos)
+        itens = busca.itens(conteudo)
+        if itens is not None and self._vistas:
+            itens[:] = [item for item in itens if chave_canonica(busca.chave(item)) not in self._vistas]
+        self.retomada.gravar(pagina, busca.parse([conteudo]), lidos, janela=chave)
+        return [] if lidos is None else list(lidos[1])
 
 
 def _anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
@@ -713,6 +865,11 @@ def _iso(valor: date | None) -> str | None:
     return valor.isoformat() if valor else None
 
 
+def _chave(janela: IntervaloDeDatas) -> str:
+    """A janela como chave do índice e nome de pasta na retomada."""
+    return chave_da_janela(_iso(janela[0]), _iso(janela[1]))
+
+
 def _janelas_filhas(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -> list[IntervaloDeDatas]:
     """As janelas que substituem ``janela`` se ela passa do alcance, a mais antiga primeiro; vazio se ela é baixada.
 
@@ -738,10 +895,14 @@ def _janelas_filhas(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -
     return []
 
 
+def _descricao_da_barra(busca: BuscaComTeto, janela: IntervaloDeDatas) -> str:
+    legenda = "" if janela[0] is None or janela[1] is None else f" ({janela[0]} a {janela[1]})"
+    return f"Baixando páginas {busca.tribunal}{legenda}"
+
+
 def _barra(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -> tqdm:
     """Barra de progresso sobre as páginas da janela a partir da segunda, até a última que o portal entrega."""
-    legenda = "" if janela[0] is None or janela[1] is None else f" ({janela[0]} a {janela[1]})"
-    return tqdm(range(2, busca.paginas_ao_alcance(total) + 1), desc=f"Baixando páginas {busca.tribunal}{legenda}")
+    return tqdm(range(2, busca.paginas_ao_alcance(total) + 1), desc=_descricao_da_barra(busca, janela))
 
 
 def _sem_repetidos(busca: BuscaComTeto[_Pagina], janelas: list[list[_Pagina]]) -> list[_Pagina]:

@@ -4,7 +4,7 @@ from urllib.parse import unquote
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
+from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
 from .parse import cjsg_parse_manager
@@ -86,7 +86,9 @@ def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
     }
 
 
-def cjsg_download_manager(inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_time: float = 1.0) -> list:
+def cjsg_download_manager(
+    inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
+) -> list:
     """Download raw results from the TJPB jurisprudence search.
 
     Returns a list of raw JSON responses (one per page).
@@ -104,6 +106,8 @@ def cjsg_download_manager(inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_ti
             para 429/5xx.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
+        retomada: A pasta da coleta retomável; com ela, cada página vai para a
+            pasta e o retorno é vazio.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
@@ -143,5 +147,10 @@ def cjsg_download_manager(inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_ti
         nome_dos_itens="decisões",
     )
     return baixar_com_teto(
-        busca, inp.paginas_normalizadas, inp.data_julgamento_inicio, inp.data_julgamento_fim, auto_chunk=inp.auto_chunk
+        busca,
+        inp.paginas_normalizadas,
+        inp.data_julgamento_inicio,
+        inp.data_julgamento_fim,
+        auto_chunk=inp.auto_chunk,
+        retomada=retomada,
     )

@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json
-from juscraper.utils.pagination import PaginaEsperada, RespostaJson, baixar_paginas_pedidas, exigir_pagina
+from juscraper.utils.pagination import PaginaEsperada, RespostaJson, Retomada, baixar_paginas_pedidas, exigir_pagina
 
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJRJ
@@ -296,6 +296,7 @@ def cjsg_download(
     *,
     request_fn: RequestFn,
     sleep_time: float,
+    retomada: Retomada | None = None,
 ) -> list:
     """Run a TJRJ search and return the raw JSON page payloads.
 
@@ -312,6 +313,8 @@ def cjsg_download(
             ``core.http.HTTPScraper``).
         sleep_time: Pausa, em segundos, antes de cada pagina depois da
             primeira.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
+            as tabelas ficam na pasta.
     """
     page_seq = _init_session(request_fn, inp)
     # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
@@ -327,4 +330,5 @@ def cjsg_download(
         pagina_1=first,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="documentos",
+        retomada=retomada,
     )

@@ -10,11 +10,12 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
 
-class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJSC ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjsc.client.TJSCScraper.cjsg_download`

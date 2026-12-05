@@ -6,7 +6,8 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.selecao`: a seleção opaca :class:`Paginas` e os helpers que a leem;
 - :mod:`.conferencia`: conferência de cada resposta antes da leitura;
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
-- :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum.
+- :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum;
+- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta.
 """
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
@@ -23,10 +24,12 @@ from .contagem import (
     resolve_total_pages,
 )
 from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
+from .retomada import PastaDeRetomada, Retomada, abrir_retomada, identidade_da_busca, tabela_da_retomada
 from .selecao import (
     Paginas,
     SelecaoBruta,
     descrever_paginas,
+    identificar_selecao,
     maior_pagina,
     menor_pagina,
     pagina_pedida,
@@ -43,8 +46,11 @@ __all__ = [
     "ContagemComTeto",
     "PaginaEsperada",
     "Paginas",
+    "PastaDeRetomada",
     "RespostaJson",
+    "Retomada",
     "SelecaoBruta",
+    "abrir_retomada",
     "avisar_contagem_no_teto",
     "baixar_paginas_pedidas",
     "contagem_json",
@@ -54,6 +60,8 @@ __all__ = [
     "exigir_pagina",
     "exigir_pagina_cheia",
     "extract_count_with_cascade",
+    "identidade_da_busca",
+    "identificar_selecao",
     "itens_json",
     "maior_pagina",
     "menor_pagina",
@@ -66,4 +74,5 @@ __all__ = [
     "recusar_alem_do_teto",
     "resolve_total_pages",
     "selecao_de_paginas",
+    "tabela_da_retomada",
 ]

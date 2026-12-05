@@ -15,6 +15,8 @@ Atual:
 - :class:`AutoChunkMixin` — flag de Input (familia eSAJ; cjsg + cjpg).
 - :class:`CountOnlyMixin` — flag de Input que muda o tipo de retorno para
   ``int`` (familia eSAJ cjsg + TJSP cjpg). Refs #92.
+- :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
+  cujo download passa pelo laco de paginas comum ou pela divisao por data).
 - :class:`OutputRelatoriaMixin` — colunas de Output (>= 10 parsers cjsg
   concretos).
 - :class:`OutputDataPublicacaoMixin` — coluna de Output (>= 9 parsers).
@@ -23,8 +25,9 @@ Atual:
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, field_validator
 
 from ..utils.pagination import selecao_de_paginas
 from .types import InteiroSemBool, PaginasNormalizadas
@@ -164,6 +167,33 @@ class AutoChunkMixin(BaseModel):
     """
 
     auto_chunk: bool = True
+
+
+class RetomadaMixin(BaseModel):
+    """Pasta opcional ``retomada`` da coleta retomável.
+
+    Com ela, cada página lida vai para a pasta, e repetir a chamada com os
+    mesmos parâmetros e a mesma pasta baixa só o que falta
+    (:mod:`juscraper.utils.pagination.retomada`). Só a herdam os métodos
+    cujo download passa pelo laço de páginas comum ou pela divisão por data.
+    """
+
+    retomada: str | Path | None = None
+    _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    @property
+    def fins_abertos(self) -> dict[str, str]:
+        """Os ``*_fim`` que o pipeline preencheu (a busca só com início), com o valor posto.
+
+        A primeira sessão os grava no manifesto, e o pipeline das sessões
+        seguintes os repõe no lugar de hoje: a retomada em outro dia repete
+        a mesma busca.
+        """
+        return self._fins_abertos
+
+    def registrar_fins_abertos(self, fins: dict[str, str]) -> None:
+        """Chamado pelo pipeline de parâmetros com os ``*_fim`` que ele preencheu."""
+        self._fins_abertos = dict(fins)
 
 
 class CountOnlyMixin(BaseModel):

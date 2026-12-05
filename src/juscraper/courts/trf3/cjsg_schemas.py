@@ -10,7 +10,14 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
-from ...schemas import DataJulgamentoMixin, DataPublicacaoMixin, InteiroSemBool, OutputCJSGBase, SearchBase
+from ...schemas import (
+    DataJulgamentoMixin,
+    DataPublicacaoMixin,
+    InteiroSemBool,
+    OutputCJSGBase,
+    RetomadaMixin,
+    SearchBase,
+)
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 from ...utils.params import exigir_algum_criterio, informado
 from ...utils.texto import para_ascii
@@ -104,7 +111,7 @@ def _caso_com_letra_ou_numero(valor: object) -> object:
     return valor
 
 
-class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin):
+class InputCJSGTRF3(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for :meth:`TRF3Scraper.cjsg` / ``cjsg_download``.
 
     O formulário tem um só par de datas e um seletor ``data_tipo``

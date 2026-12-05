@@ -11,6 +11,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
@@ -75,14 +76,15 @@ class TJGOScraper(HTTPScraper):
         data_publicacao_inicio: str | date | None = None,
         data_publicacao_fim: str | date | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Executa a busca no TJGO e devolve o HTML bruto de cada página.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            HTML bruto de cada página baixada.
+            HTML bruto de cada página baixada; com ``retomada``, a pasta, que
+                :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJGO,
@@ -100,18 +102,23 @@ class TJGOScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
         )
 
-        return _cjsg_download(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        with abrir_retomada(inp, tribunal="TJGO", metodo="cjsg") as retomada:
+            brutos = _cjsg_download(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            )
+        return brutos if retomada is None else retomada.caminho
 
-    def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         Args:
-            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+            raw_pages: Lista devolvida por :meth:`cjsg_download`, ou a pasta
+                de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return _cjsg_parse(raw_pages)
+        return tabela_da_retomada(raw_pages, _cjsg_parse)
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -151,6 +158,12 @@ class TJGOScraper(HTTPScraper):
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
                   Backend Projudi mapeia
                   para ``DataInicial`` / ``DataFinal`` no form body.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, **incluindo**

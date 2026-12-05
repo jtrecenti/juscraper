@@ -9,9 +9,10 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import PRODUCTION_API_URL, _get_api_config, cjsg_download
+from .download import PRODUCTION_API_URL, _get_api_config, baixar_cjsg, montar_busca
 from .parse import cjsg_tabela
 from .schemas import InputCJSGTJMT, TipoConsulta
 
@@ -82,7 +83,7 @@ class TJMTScraper(HTTPScraper):
         classe: str | list[str] | None = None,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas JSON brutas da API de jurisprudência do TJMT.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -90,7 +91,8 @@ class TJMTScraper(HTTPScraper):
         baixada é uma resposta da API, sem parsear.
 
         Returns:
-            Resposta JSON de cada página, na ordem pedida.
+            Resposta JSON de cada página, na ordem pedida; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJMT,
@@ -110,20 +112,24 @@ class TJMTScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download(
-            inp,
-            request_fn=self._request_with_retry,
-            session=self.session,
-            api_config_provider=self._get_cached_api_config,
-            sleep_time=self.sleep_time,
-        )
+        with abrir_retomada(inp, tribunal="TJMT", metodo="cjsg") as retomada:
+            busca = montar_busca(
+                inp,
+                request_fn=self._request_with_retry,
+                session=self.session,
+                api_config_provider=self._get_cached_api_config,
+                sleep_time=self.sleep_time,
+            )
+            brutos = baixar_cjsg(inp, busca, retomada=retomada)
+        return brutos if retomada is None else retomada.caminho
 
-    def cjsg_parse(self, resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str = "Acordao") -> pd.DataFrame:
         """Converte as respostas de :meth:`cjsg_download` no DataFrame de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Respostas JSON brutas, uma por
-                página.
+                página, ou a pasta de ``retomada``, cujas tabelas são
+                juntadas.
             tipo_consulta: ``"Acordao"`` ou ``"DecisaoMonocratica"``.
                 Mantido por compatibilidade; a resposta da API já traz o
                 tipo de cada documento.
@@ -133,7 +139,7 @@ class TJMTScraper(HTTPScraper):
                 as colunas de ``CJSG_COLUMNS`` e as datas descritas lá. Sem
                 resultados, sai vazio com as mesmas colunas.
         """
-        return cjsg_tabela(resultados_brutos, tipo_consulta=tipo_consulta)
+        return tabela_da_retomada(resultados_brutos, partial(cjsg_tabela, tipo_consulta=tipo_consulta))
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -230,9 +236,16 @@ class TJMTScraper(HTTPScraper):
                 sozinho passa do teto vem até o teto, com ``UserWarning``.
                 Com ``False``, ``None`` baixa até o teto e emite
                 ``UserWarning``. Sem efeito com ``paginas`` explícito.
-            **kwargs: Nenhum nome extra é aceito. Qualquer nome,
+            **kwargs: Filtro aceito só por nome. Qualquer outro nome,
                 inclusive ``data_julgamento_inicio``/``data_julgamento_fim``,
                 que a API não filtra, levanta ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Exige o pyarrow
+                  (``pip install 'juscraper[retomada]'``). Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Kwarg desconhecido ou sem suporte na API

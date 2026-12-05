@@ -17,6 +17,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
     TamanhoPagina,
 )
@@ -63,7 +64,7 @@ OrdenacaoCJSG = Literal[
 OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
 
-class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin):
+class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
 
     Os dois endpoints usam o mesmo backend Solr e aceitam os mesmos filtros;

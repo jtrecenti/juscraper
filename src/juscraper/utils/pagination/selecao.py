@@ -163,6 +163,21 @@ def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str)
     return validas
 
 
+def identificar_selecao(paginas: Paginas | None) -> list[int] | dict[str, int] | None:
+    """A seleção numa forma canônica e serializável em JSON, para a identidade de uma busca retomável.
+
+    ``None`` fica ``None``; o ``range`` crescente vira ``{"inicio", "fim", "passo"}``,
+    sem ser percorrido; a lista vira as páginas sem repetição, na ordem pedida.
+    ``paginas=3`` e ``range(1, 4)`` dão o mesmo valor.
+    """
+    pedidas = _pedidas(paginas)
+    if pedidas is None:
+        return None
+    if isinstance(pedidas, range):
+        return {"inicio": pedidas.start, "fim": pedidas.stop, "passo": pedidas.step}
+    return list(_unicas(pedidas))
+
+
 def descrever_paginas(paginas: Sequence[int]) -> str:
     """Páginas para uma mensagem, num texto que vale como ``paginas=``.
 
