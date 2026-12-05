@@ -7,7 +7,6 @@ temporário que sobra), a trava e a conversão da falha em coleta parcial por
 """
 from __future__ import annotations
 
-import json
 import sys
 from dataclasses import dataclass
 
@@ -15,7 +14,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.download import temporario
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
 from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_NAO_ENCONTRADO, consultar_em_lote
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils import pagination
@@ -101,12 +100,12 @@ def test_item_com_falha_passageira_e_pedido_de_novo_e_a_definitiva_nao(tmp_path)
     assert list(tabela["motivo_falha"]) == [MOTIVO_NAO_ENCONTRADO, None, None, None]
 
 
-def test_encerramento_grava_os_seguintes_e_a_retomada_os_pede(tmp_path):
-    """O bloqueio encerra o lote; os itens seguintes vão para a pasta com o motivo dele e voltam na retomada."""
+def test_encerramento_deixa_os_seguintes_fora_da_pasta_e_a_retomada_os_pede(tmp_path):
+    """O bloqueio encerra o lote; os itens seguintes não vão para a pasta e voltam na retomada."""
     fonte = _Fonte({"b": MOTIVO_BLOQUEIO_ANTI_BOT})
     caminho = _baixar_lote(tmp_path, PROCESSOS, fonte)
     assert fonte.pedidos == ["a", "b"]
-    assert list(tabela_da_retomada(caminho, _ler)["motivo_falha"]) == [None, *[MOTIVO_BLOQUEIO_ANTI_BOT] * 3]
+    assert list(tabela_da_retomada(caminho, _ler)["motivo_falha"]) == [None, MOTIVO_BLOQUEIO_ANTI_BOT]
 
     fonte = _Fonte()
     _baixar_lote(tmp_path, PROCESSOS, fonte)
@@ -243,26 +242,10 @@ def test_pasta_de_outra_unidade_e_recusada(tmp_path):
         pass
 
 
-def test_pasta_gravada_antes_das_unidades_e_de_paginas(tmp_path):
-    """O manifesto sem ``unidade`` nem ``concluidas`` (gravado antes do item e do cursor) abre como de páginas."""
-    inp = _Lote(processos=PROCESSOS, retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="T", metodo="m") as retomada:
-        assert retomada is not None
-        retomada.gravar(1, pd.DataFrame({"x": [1]}), None)
-    manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
-    del manifesto["unidade"], manifesto["concluidas"]
-    (tmp_path / MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
-
-    with abrir_retomada(inp, tribunal="T", metodo="m") as retomada:
-        assert retomada is not None
-        assert not retomada.concluida
-        assert list(retomada.gravadas()) == [1]
-
-
-def test_pyarrow_que_nao_carrega_levanta_antes_de_criar_a_pasta(tmp_path, monkeypatch):
+def test_pyarrow_que_nao_carrega_levanta_antes_de_criar_a_pasta(tmp_path, monkeypatch, extra_ausente):
     monkeypatch.delitem(sys.modules, "juscraper.utils.pagination._parquet", raising=False)
     monkeypatch.delattr(pagination, "_parquet", raising=False)
-    monkeypatch.setitem(sys.modules, "pyarrow", None)
+    extra_ausente("pyarrow")
     pasta = tmp_path / "coleta"
     with pytest.raises(ImportError) as erro:
         _baixar_lote(pasta, PROCESSOS, _Fonte())
@@ -271,12 +254,13 @@ def test_pyarrow_que_nao_carrega_levanta_antes_de_criar_a_pasta(tmp_path, monkey
 
 
 def test_extra_ausente_nao_vira_coleta_parcial(tmp_path):
-    """Repetir a chamada não instala o extra: o ``ImportError`` sobe como veio, também com item gravado."""
+    """Repetir a chamada não instala o extra: o ``ExtraAusenteError`` sobe como veio, também com item gravado."""
     _baixar_lote(tmp_path, PROCESSOS, _Fonte({"d": "http_500"}))
     inp = _Lote(processos=PROCESSOS, retomada=tmp_path)
 
     def _sem_extra(_retomada):
-        raise ImportError("curl_cffi")
+        raise ExtraAusenteError("curl_cffi", "tls", uso="a consulta", tribunal="TESTE")
 
-    with pytest.raises(ImportError, match="curl_cffi"):
+    with pytest.raises(ExtraAusenteError) as erro:
         baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_sem_extra)
+    assert not getattr(erro.value, "__notes__", [])
