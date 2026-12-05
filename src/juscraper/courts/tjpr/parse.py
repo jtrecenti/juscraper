@@ -8,6 +8,7 @@ from juscraper.core.failures import FALHAS_DE_TRANSPORTE
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import coerce_br_date_columns
 from juscraper.utils.pagination import exigir_pagina
+from juscraper.utils.texto import chave_de_comparacao
 
 from .download import _RESULTADOS, TJPREmentaIndisponivelError, get_ementa_completa
 
@@ -15,11 +16,12 @@ _FALHAS_DA_EMENTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, TJPREme
 
 #: Texto que o portal mostra no lugar da ementa ainda não liberada ao público.
 EMENTA_PENDENTE = "Conteúdo pendente de análise e liberação para consulta pública."
+_CHAVE_EMENTA_PENDENTE = chave_de_comparacao(EMENTA_PENDENTE)
 
 
 def _ementa_pendente(texto: str) -> bool:
     """Diz se ``texto`` é o aviso do portal de ementa não liberada, e não uma ementa."""
-    return " ".join(texto.split()).casefold() == EMENTA_PENDENTE.casefold()
+    return chave_de_comparacao(texto) == _CHAVE_EMENTA_PENDENTE
 
 
 def _extract_processo(dados_td: Tag) -> str:

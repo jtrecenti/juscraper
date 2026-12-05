@@ -96,11 +96,12 @@ class TJRRScraper(HTTPScraper):
                 (``menuinicial:relatorList``) cujos values são beans Java
                 serializados; o scraper baixa o form GET inicial e resolve
                 cada nome regimental para o bean correspondente. Match
-                insensível a caixa e diacrítico — ``"cristovao suter"``,
-                ``"Cristóvão Suter"`` e ``"CRISTÓVÃO SUTER"`` resolvem
-                para o mesmo magistrado. ``ValueError`` se algum nome não
-                bater (a mensagem lista os nomes na forma canônica:
-                UPPERCASE com acento). Refs #158.
+                sem diferença de acento, caixa e espaços —
+                ``"cristovao suter"``, ``" Cristóvão  Suter "`` e
+                ``"CRISTÓVÃO SUTER"`` resolvem para o mesmo magistrado.
+                ``ValueError`` se algum nome não bater (a mensagem lista
+                os nomes na forma canônica: UPPERCASE com acento).
+                Refs #158.
             orgao_julgador: Códigos do órgão julgador
                 (ex.: ``["PRIMEIRA_TURMA_CIVEL"]``). Backend:
                 ``menuinicial:tipoOrgaoList``.

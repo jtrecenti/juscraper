@@ -15,7 +15,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
-from juscraper.utils.texto import sem_acento
+from juscraper.utils.texto import chave_de_comparacao
 
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
@@ -165,40 +165,39 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
     }
 
 
-def _norm_relator_key(s: str) -> str:
-    """Normaliza nome regimental para lookup: tira diacriticos e baixa caixa.
-
-    :func:`~juscraper.utils.texto.sem_acento` tira os acentos. Depois
-    ``casefold()`` baixa a caixa de forma agressiva (mais correta que
-    ``lower()`` em casos como ``"ß"``). Continua sendo igualdade exata —
-    nao habilita substring ou fuzzy.
-    """
-    return sem_acento(s).casefold()
-
-
 def _resolve_relator_values(
     relator: list[str], relator_map: dict[str, str]
 ) -> list[str]:
     """Resolve regimental names to the opaque bean values expected by the form.
 
-    Match e exato apos normalizacao ``_norm_relator_key`` — o usuario pode
-    digitar ``"cristovao suter"``, ``"Cristóvão Suter"`` ou
+    Match e exato entre as chaves de
+    :func:`~juscraper.utils.texto.chave_de_comparacao` — o usuario pode
+    digitar ``"cristovao suter"``, ``"Cristóvão  Suter "`` ou
     ``"CRISTÓVÃO SUTER"`` e bate com o mesmo magistrado. Continua sendo
     igualdade (nao fuzzy/substring), entao nao ha risco de bater dois
     nomes pelo primeiro componente. ``ValueError`` lista os nomes
     **canonicos** (UPPERCASE com acento) para o usuario corrigir.
+
+    Se dois nomes do form chegarem a mesma chave, o nome digitado exatamente
+    como no form escolhe o seu; fora disso, ``ValueError`` lista os dois, em
+    vez de escolher um em silencio.
     """
-    normalized_lookup = {
-        _norm_relator_key(name): value for name, value in relator_map.items()
-    }
+    por_chave: dict[str, list[str]] = {}
+    for nome in relator_map:
+        por_chave.setdefault(chave_de_comparacao(nome), []).append(nome)
     resolved: list[str] = []
     unknown: list[str] = []
     for name in relator:
-        opaque = normalized_lookup.get(_norm_relator_key(name))
-        if opaque is None:
-            unknown.append(name)
+        candidatos = [name] if name in relator_map else por_chave.get(chave_de_comparacao(name), [])
+        if len(candidatos) > 1:
+            raise ValueError(
+                f"Relator {name!r} ambiguo no TJRR: corresponde a {candidatos}. "
+                "Passe o nome exatamente como no form."
+            )
+        if candidatos:
+            resolved.append(relator_map[candidatos[0]])
         else:
-            resolved.append(opaque)
+            unknown.append(name)
     if unknown:
         available = ", ".join(sorted(relator_map)) or "(nenhum encontrado no form)"
         raise ValueError(
