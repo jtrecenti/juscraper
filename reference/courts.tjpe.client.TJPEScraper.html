@@ -349,7 +349,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtro aceito só por nome; qualquer outro nome levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; na busca dividida por data, a janela completa não é aberta de novo. Sem <code>meio_tramitacao</code>, cada meio grava na sua parte da pasta. Cada retomada abre de novo a busca de cada meio (três requisições), para ler o total de agora. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td>Filtro aceito só por nome; qualquer outro nome levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; na busca dividida por data, a janela completa não é aberta de novo. Sem <code>meio_tramitacao</code>, cada meio grava na sua parte da pasta. Cada retomada abre de novo a busca de cada meio (três requisições), para ler o total de agora. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>

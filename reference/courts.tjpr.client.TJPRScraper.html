@@ -310,7 +310,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Opção aceita pelo schema <code>InputCJSGTJPR</code> além dos parâmetros explícitos; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Exige o pyarrow (<code>pip install 'juscraper[retomada]'</code>). Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”. Com <code>retomada</code>, a tabela gravada de cada página já traz as ementas completas (uma requisição por linha truncada, no download) e as linhas da Corte IDH só se <code>incluir_corte_idh</code> estava ligado; a mesma pasta não serve às duas opções.</td>
+<td>Opção aceita pelo schema <code>InputCJSGTJPR</code> além dos parâmetros explícitos; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”. Com <code>retomada</code>, a tabela gravada de cada página já traz as ementas completas (uma requisição por linha truncada, no download) e as linhas da Corte IDH só se <code>incluir_corte_idh</code> estava ligado; a mesma pasta não serve às duas opções.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
