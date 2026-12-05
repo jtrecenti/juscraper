@@ -126,7 +126,8 @@ class TestFalcaoIntegration:
                    "data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}
         primeira = self.scraper.listar_decisoes("dano moral", **filtros)
         assert len(primeira) == 10
-        assert primeira["processo"].is_unique
+        # O id do documento, e não o processo: um processo pode ter dois acórdãos juntados no mesmo dia.
+        assert primeira["idDocumentoAcordao"].is_unique
 
         pedidos = []
         enviar = requests.Session.send

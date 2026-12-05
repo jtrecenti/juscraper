@@ -1186,10 +1186,12 @@ Each entry gives the measurement date; the portals change without notice.
   05/12/2026 it came in 15 of 32 requests, with and without `ordenacao`, date
   and other filters, in all five collections, and the same request repeated
   one second later succeeded. It is not a rejection of the search: juscraper
-  repeats it up to 20 times per page, waiting `sleep_time` between requests,
-  and only then raises `FalhaPassageiraDoBackendError` (a
-  `requests.HTTPError`). Any other HTTP 400 is raised at once, with the
-  backend's `userMessage` and `developerMessage` in the message.
+  repeats it up to 20 times per page, waiting 1, 2, 3, 4 and then 5 seconds
+  between requests (or `sleep_time`, if larger), and only then raises
+  `FalhaPassageiraDoBackendError` (a `requests.HTTPError`, importable from
+  `juscraper.aggregators.falcao`). Any other HTTP 400 is raised at once, with
+  the backend's `userMessage` in the message and its `developerMessage` in
+  `error.response`.
 
 ## Rate limiting and retry behaviour
 

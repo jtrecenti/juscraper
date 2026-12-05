@@ -132,9 +132,10 @@ def verificar_resposta(resp: requests.Response) -> None:
       tempo falta para o IP ser liberado.
     - 400 JSON com ``developerMessage`` :data:`FALHA_PASSAGEIRA`:
       :class:`FalhaPassageiraDoBackendError`, que o client repete.
-      Os demais 400 JSON (``dataFim`` sozinho dava ``For input string: ""``)
-      viram ``requests.HTTPError`` com as mensagens do backend, sem retry,
-      como o 400 já era.
+      Os demais 400 JSON com ``userMessage`` (``dataFim`` sozinho dava
+      ``For input string: ""``) viram ``requests.HTTPError`` com ela na
+      mensagem, sem retry, como o 400 já era; o ``developerMessage`` fica em
+      ``.response``.
 
     Nas esperas curtas, adapta o cabeçalho próprio para ``Retry-After``,
     consumido pelo retry do core, se o backend não enviou o cabeçalho padrão.
@@ -182,10 +183,14 @@ def _verificar_400(resp: requests.Response) -> None:
             "A falha é do backend, não dos filtros, e some ao repetir o pedido.",
             response=resp,
         )
-    mensagens = " ".join(f"{chave}={corpo[chave]!r}" for chave in ("userMessage", "developerMessage") if chave in corpo)
-    if mensagens:
-        raise requests.HTTPError(f"O backend do Falcao recusou a busca (HTTP 400: {mensagens}) em {resp.url}.",
-                                 response=resp)
+    # Como no 403, só a ``userMessage`` vai à mensagem; o texto interno (``developerMessage``) fica em ``.response``.
+    mensagem = corpo.get("userMessage")
+    if mensagem:
+        raise requests.HTTPError(
+            f"O backend do Falcao recusou a busca (HTTP 400): {mensagem} Em {resp.url}. O detalhe técnico do "
+            "backend, se houver, está em erro.response.json()['developerMessage'].",
+            response=resp,
+        )
 
 
 def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:

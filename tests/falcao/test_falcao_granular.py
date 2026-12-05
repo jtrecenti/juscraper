@@ -308,11 +308,12 @@ def test_verificar_resposta_400_passageiro_vira_falha_passageira():
     assert erro.value.response is resp
 
 
-def test_verificar_resposta_outro_400_json_vira_httperror_com_as_mensagens():
+def test_verificar_resposta_outro_400_json_vira_httperror_com_a_mensagem():
     resp = _resposta(400, b'{"userMessage":"Erro","developerMessage":"For input string: \\"\\""}',
                      **{"Content-Type": "application/json"})
-    with pytest.raises(requests.HTTPError, match=r"HTTP 400: userMessage='Erro' developerMessage='For input") as erro:
+    with pytest.raises(requests.HTTPError, match=r"recusou a busca \(HTTP 400\): Erro Em ") as erro:
         verificar_resposta(resp)
+    assert "For input string" not in str(erro.value)
     assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
     assert erro.value.response is resp
 
@@ -324,6 +325,7 @@ def test_verificar_resposta_outro_400_json_vira_httperror_com_as_mensagens():
         # 400 sem JSON, ou JSON sem as mensagens do backend: segue para o ``raise_for_status``.
         (400, {"Content-Type": "text/html"}, b"<html>Bad Request</html>"),
         (400, {"Content-Type": "application/json"}, b'{"erro": 1}'),
+        (400, {"Content-Type": "application/json"}, b'{"developerMessage": "outro"}'),
         (429, {"x-rate-limit-retry-after-seconds": "30"}, b""),
         (429, {}, b""),
         (403, {"Server": "Apache", "Content-Type": "text/html"}, b'["lista"]'),

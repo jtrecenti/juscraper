@@ -86,12 +86,16 @@ _SEM_DATA_DE_JUNTADA = "precedentes"
 # Ordem enviada quando ``ordenacao`` não é informada na coleta integral ou com checkpoint.
 _ORDEM_DE_COLETA = "menos_recente"
 
-# Pedidos de uma página contra o 400 passageiro (``FALHA_PASSAGEIRA``), separados por ``sleep_time``.
-# Em 05/12/2026 ele veio em 15 de 32 pedidos: com 20 tentativas, a chance de uma página falhar em
-# todas é da ordem de 1 em 3 milhões, e a coleta de 1000 páginas passa. O orçamento é próprio, e não
-# o ``max_retries`` do perfil ``listagem``: subir este para 20 faria cada 5xx esperar o backoff
-# exponencial 19 vezes.
+# Pedidos de uma página contra o 400 passageiro (``FALHA_PASSAGEIRA``). Em 05/12/2026 ele veio em 15 de
+# 32 pedidos: com 20 tentativas, a chance de uma página falhar em todas é da ordem de 1 em 3 milhões, e a
+# coleta de 1000 páginas passa. O orçamento é próprio, e não o ``max_retries`` do perfil ``listagem``:
+# subir este para 20 faria cada 5xx esperar o backoff exponencial 19 vezes.
 _TENTATIVAS_NA_FALHA_PASSAGEIRA = 20
+
+# Espera mínima, em segundos, antes da repetição ``n`` (1-based): ``min(n, teto)``, ou ``sleep_time`` se maior.
+# Não depende de ``sleep_time``, que pode ser zero: 20 pedidos seguidos gastariam a cota de um backend que
+# bloqueia o IP por horas. No pior caso, uma página espera 1 + 2 + 3 + 4 + 5 * 15 = 85 s antes de levantar.
+_ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA = 5
 
 _PESQUISA = PaginaEsperada(
     "Falcao",
@@ -347,7 +351,8 @@ class FalcaoScraper(HTTPScraper):
                 com HTTP 400 (a mensagem traz as do backend). O 400
                 passageiro ``Request execution cancelled``, que o backend
                 devolve ao acaso a qualquer busca, é repetido até 20 vezes
-                por página, com ``sleep_time`` entre os pedidos; persistindo,
+                por página, com espera crescente de 1 a 5 s (ou
+                ``sleep_time``, se maior) entre os pedidos; persistindo,
                 levanta ``FalhaPassageiraDoBackendError``, subclasse de
                 ``requests.HTTPError``.
             BaseException: Falhas de coleta, parsing ou interrupção manual
@@ -766,14 +771,16 @@ class FalcaoScraper(HTTPScraper):
         """O pedido da página, repetido enquanto o backend responde o 400 passageiro.
 
         Todo pedido da busca passa por aqui (página única, coleta integral,
-        divisão por data, retomada e download), e cada repetição espera
-        ``sleep_time``, como qualquer pedido. As demais falhas seguem o perfil
-        ``listagem``. Persistindo em :data:`_TENTATIVAS_NA_FALHA_PASSAGEIRA`
-        pedidos, levanta :class:`FalhaPassageiraDoBackendError`.
+        divisão por data, retomada e download). O primeiro espera ``sleep_time``,
+        como qualquer pedido; a repetição ``n`` espera ``min(n, 5)`` segundos, ou
+        ``sleep_time`` se maior. As demais falhas seguem o perfil ``listagem``.
+        Persistindo em :data:`_TENTATIVAS_NA_FALHA_PASSAGEIRA` pedidos, levanta
+        :class:`FalhaPassageiraDoBackendError`.
         """
+        intervalo = self.sleep_time
         for tentativa in range(1, _TENTATIVAS_NA_FALHA_PASSAGEIRA + 1):
             try:
-                with self._intervalo.pedido(self.sleep_time):
+                with self._intervalo.pedido(intervalo):
                     return self._request_with_retry(
                         "GET", SEARCH_URL, params=params, perfil="listagem", on_response=verificar_resposta,
                     )
@@ -785,10 +792,12 @@ class FalcaoScraper(HTTPScraper):
                         "mais tarde (com retomada=, só as páginas que faltam são pedidas).",
                         response=erro.response,
                     ) from erro
-                logger.warning(
+                # INFO, e não WARNING: em 05/12/2026 quase metade dos pedidos passava por aqui.
+                logger.info(
                     "Falcao: HTTP 400 %r na página %d (pedido %d/%d); repetindo.",
                     FALHA_PASSAGEIRA, pagina, tentativa, _TENTATIVAS_NA_FALHA_PASSAGEIRA,
                 )
+                intervalo = max(self.sleep_time, min(tentativa, _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA))
         raise AssertionError("inalcançável")  # pragma: no cover
 
     @staticmethod

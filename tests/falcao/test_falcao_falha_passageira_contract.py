@@ -18,8 +18,9 @@ import requests
 import responses
 
 import juscraper as jus
+from juscraper.aggregators.falcao import FalhaPassageiraDoBackendError
 from juscraper.aggregators.falcao import client as falcao_client
-from juscraper.aggregators.falcao.download import SEARCH_URL, FalhaPassageiraDoBackendError
+from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import ORDENACOES
 from tests._helpers import load_sample, urls_enviadas
 from tests.falcao.test_falcao_contract import _register, _sample
@@ -27,6 +28,12 @@ from tests.falcao.test_falcao_divisao_contract import _JANELA, _TETO, _metades, 
 
 _CORPO_400 = cast(dict, json.loads(load_sample("falcao", "pesquisa/erro_400_passageiro.json")))
 _MARCO = {"data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}
+
+
+@pytest.fixture(autouse=True)
+def dormir(mocker):
+    """A espera entre pedidos, que a repetição faz mesmo com ``sleep_time=0``, sem dormir de verdade."""
+    return mocker.patch("juscraper.core.intervalo.time.sleep")
 
 
 def _com_400_antes(original: Callable, vistas: set[str]) -> Callable:
@@ -112,8 +119,7 @@ def test_400_passageiro_e_repetido_em_todo_caminho(coleta, tmp_path, monkeypatch
 
 
 @responses.activate
-def test_repeticao_espera_o_sleep_time(mocker):
-    dormir = mocker.patch("juscraper.core.intervalo.time.sleep")
+def test_repeticao_espera_o_sleep_time_maior(dormir):
     responses.add(responses.GET, SEARCH_URL, status=400, json=_CORPO_400)
     _register("acordaos")
 
@@ -121,14 +127,31 @@ def test_repeticao_espera_o_sleep_time(mocker):
 
     assert len(responses.calls) == 2
     dormir.assert_called_once()
-    assert 0 < dormir.call_args.args[0] <= 2
+    assert 1.5 < dormir.call_args.args[0] <= 2
 
 
 @responses.activate
-def test_400_passageiro_persistente_levanta_depois_das_tentativas(falcao, caplog):
+def test_repeticao_espera_mesmo_com_sleep_time_zero(falcao, dormir):
+    """Com ``sleep_time=0``, a repetição ``n`` espera ``min(n, 5)`` s: 20 pedidos seguidos gastariam a cota."""
+    for _ in range(6):
+        responses.add(responses.GET, SEARCH_URL, status=400, json=_CORPO_400)
+    _register("acordaos")
+
+    falcao.listar_decisoes("dano moral", paginas=1)
+
+    assert len(responses.calls) == 7
+    esperas = [chamada.args[0] for chamada in dormir.call_args_list]
+    assert esperas == pytest.approx([1, 2, 3, 4, 5, 5], abs=0.5)
+
+
+@responses.activate
+def test_400_passageiro_persistente_levanta_depois_das_tentativas(falcao, caplog, dormir):
     responses.add(responses.GET, SEARCH_URL, status=400, json=_CORPO_400)
 
-    with pytest.raises(FalhaPassageiraDoBackendError, match=r"em 20 pedidos seguidos da página 1\.") as erro:
+    with (
+        caplog.at_level("INFO", logger="juscraper.aggregators.falcao.client"),
+        pytest.raises(FalhaPassageiraDoBackendError, match=r"em 20 pedidos seguidos da página 1\.") as erro,
+    ):
         falcao.listar_decisoes("dano moral", paginas=1)
 
     assert len(responses.calls) == 20
@@ -136,21 +159,29 @@ def test_400_passageiro_persistente_levanta_depois_das_tentativas(falcao, caplog
     assert isinstance(erro.value, requests.HTTPError)
     assert erro.value.response.status_code == 400
     assert "repita a chamada mais tarde" in str(erro.value)
-    assert caplog.text.count("Request execution cancelled") >= 19
+    # Cada repetição sai em INFO, e não em WARNING: o 400 passageiro é comum e o raspador cuida dele.
+    repeticoes = [r for r in caplog.records if "repetindo" in r.getMessage()]
+    assert len(repeticoes) == 19
+    assert {r.levelname for r in repeticoes} == {"INFO"}
+    # No pior caso, a página espera 1 + 2 + 3 + 4 + 5 * 15 = 85 s antes de levantar.
+    assert sum(chamada.args[0] for chamada in dormir.call_args_list) == pytest.approx(85, abs=19 * 0.5)
 
 
 @responses.activate
-def test_outro_400_levanta_na_hora_com_as_mensagens_do_backend(falcao):
+def test_outro_400_levanta_na_hora_com_a_mensagem_do_backend(falcao):
     """O 400 que não é o passageiro (``dataFim`` sozinho dava ``For input string``) não é repetido."""
     responses.add(responses.GET, SEARCH_URL, status=400, json={
         "userMessage": "Erro ao tentar processar a sua solicitação! Entre em contato com o suporte.",
         "developerMessage": 'For input string: ""',
     })
 
-    with pytest.raises(requests.HTTPError, match=r"recusou a busca \(HTTP 400: .*For input string") as erro:
+    with pytest.raises(requests.HTTPError, match=r"recusou a busca \(HTTP 400\): Erro ao tentar processar") as erro:
         falcao.listar_decisoes("dano moral", paginas=1)
 
     assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
+    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
+    assert "For input string" not in str(erro.value)
+    assert erro.value.response.json()["developerMessage"] == 'For input string: ""'
     assert len(responses.calls) == 1
 
 
