@@ -20,8 +20,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   - TRF3 `cjsg`: datas de julgamento e de publicação juntas, filtro que a base não tem e busca sem critério.
   - ComunicaCNJ `listar_comunicacoes`: sem `pesquisa` nem `numero_processo`.
   - DataJud `listar_processos` e `contar_processos`: sigla de `tribunal` sem alias mapeado e busca sem `tribunal` nem `numero_processo`.
-  - Falcão `listar_decisoes` e `listar_decisoes_download`: `resume=True` sem `checkpoint_dir` e `data_juntada_fim` sozinho antes de 1900-01-01.
-  - STF `listar_decisoes`: `resume=True` sem `checkpoint_dir`.
+  - Falcão `listar_decisoes` e `listar_decisoes_download`: `data_juntada_fim` sozinho antes de 1900-01-01.
   - PDPJ `download_documents`: `with_text` e `with_binary` desligados, e `base_df` sem a coluna `id_documento` nem `detalhes`.
   - TJES `cjsg` e `cjsg_download`: `core` fora dos cores de segundo grau (`pje1g` continua apontando o `cjpg`).
   - TJMG `cposg` e `cposg_download`: número sem 17 nem 20 dígitos.
@@ -59,6 +58,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TJMG (`cjsg`, `cposg`) e TRF6 (`cpopg`): sem o `txtcaptcha` instalado, os dois levantam a mesma `TxtcaptchaAusenteError` (de `juscraper.core.exceptions`), com o tribunal e o que instalar na mensagem (`pip install 'juscraper[captcha]'`). Antes, o TJMG levantava `RuntimeError` e o TRF6, `ImportError`, que mandava instalar o pacote solto. A exceção nova herda de `ExtraAusenteError` (e, por ela, de `ImportError`) e de `RuntimeError`, então o `except` de quem já capturava o erro antigo continua valendo.
 
 ### Deprecated
+
+- STF `listar_decisoes` e Falcão `listar_decisoes` e `listar_decisoes_download`: o checkpoint passa a se chamar `retomada`, o nome comum da coleta retomável (#9). `checkpoint_dir` vira alias deprecado de `retomada` e emite `DeprecationWarning`; passar os dois levanta `ValueError`. `resume` é deprecado e ignorado, com `DeprecationWarning`: a pasta com a coleta da mesma busca é sempre retomada, e a vazia ou ausente começa uma coleta nova. Antes, `resume=False` na pasta com checkpoint levantava `ValueError`, e `resume=True` sem checkpoint também; agora a primeira retoma e a segunda começa do zero. A pasta de outra busca, corrompida ou com outros arquivos continua levantando `ValueError` antes de requisitar e nunca é sobrescrita. O formato das pastas não muda, e as coletas já gravadas continuam retomáveis. Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0.
+
+  | Nome antigo | Nome canônico |
+  | --- | --- |
+  | `checkpoint_dir` | `retomada` |
+  | `resume` | sem substituto (ignorado) |
 
 - TRF1 `cpopg_parse`: `htmls`, o nome do primeiro parâmetro no portal JSF, passa a ser alias deprecado de `brutos` e emite `DeprecationWarning`; passar os dois levanta `ValueError`. O conteúdo precisa ser o dicionário que `cpopg_download` devolve agora (ver `Changed`). Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0.
 

@@ -346,7 +346,7 @@ def test_coleta_integral_sem_ordenacao_vai_por_data(falcao, tmp_path, metodo):
 
 
 @responses.activate
-@pytest.mark.parametrize("coleta", [{}, {"checkpoint_dir": "coleta"}])
+@pytest.mark.parametrize("coleta", [{}, {"retomada": "coleta"}])
 def test_precedentes_sem_ordenacao_segue_a_relevancia_e_avisa(falcao, tmp_path, coleta):
     """``precedentes`` não tem data de juntada, e a ordem por data não foi medida nessa coleção."""
     falcao.download_path = str(tmp_path)
@@ -451,7 +451,7 @@ def test_pagina_repetida_uma_vez_e_fora_do_total_num_aviso_so(falcao, tmp_path, 
     fora, ultima = 9, 4
     for pagina in (2, 3):
         _register("acordaos", total=40, pagina=pagina)
-    destino = {"checkpoint_dir": tmp_path / "coleta"} if com_checkpoint else {"diretorio": str(tmp_path)}
+    destino = {"retomada": tmp_path / "coleta"} if com_checkpoint else {"diretorio": str(tmp_path)}
 
     with caplog.at_level(logging.WARNING, logger="juscraper.falcao"):
         falcao.listar_decisoes_download("dano moral", paginas=[2, 3, 3, fora], **destino)
@@ -500,7 +500,7 @@ def test_pagina_alem_do_teto_levanta_antes_de_requisitar(falcao, tmp_path, taman
 @pytest.mark.parametrize("paginas", [[1001, 1002], range(1001, 10**9)])
 def test_selecao_inteira_fora_do_teto_levanta(falcao, tmp_path, paginas):
     with pytest.raises(ValueError, match="Falcao: o portal só entrega as 1000 primeiras páginas"):
-        falcao.listar_decisoes("dano moral", paginas=paginas, checkpoint_dir=tmp_path / "coleta")
+        falcao.listar_decisoes("dano moral", paginas=paginas, retomada=tmp_path / "coleta")
     assert not responses.calls
     assert not (tmp_path / "coleta").exists()
 
