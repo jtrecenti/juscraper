@@ -100,6 +100,11 @@ retomada = [
     # Piso 23.0.1: primeira versão com wheel para todos os Pythons suportados e
     # fora da faixa do PYSEC-2026-113.
     "pyarrow>=23.0.1",
+    # O pyarrow 23 não declara o numpy, mas não carrega com o numpy 1; o pandas
+    # anterior ao 2.2.2 não roda com o numpy 2. Sem os dois pisos, o pip deixa o
+    # numpy 1 e a retomada falha ao abrir a pasta.
+    "numpy>=2",
+    "pandas>=2.2.2",
 ]
 waf = [
     # Obtem o cookie aws-waf-token dos portais atras do desafio JavaScript do AWS WAF (STF, TJPE).

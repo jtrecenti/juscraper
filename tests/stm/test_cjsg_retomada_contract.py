@@ -8,6 +8,9 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params
 from tests._helpers import load_sample, params_enviados
+from tests._pyarrow import requer_pyarrow
+
+pytestmark = requer_pyarrow
 
 PESQUISA = '"corrupção ativa"'
 

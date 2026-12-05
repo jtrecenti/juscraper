@@ -20,6 +20,7 @@ from juscraper.utils.divisao_por_data import (
     partir_ao_meio,
 )
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
+from tests._pyarrow import requer_pyarrow
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -631,6 +632,7 @@ class _PortalQueRepete(_Portal):
         return resposta
 
 
+@requer_pyarrow
 def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
     esperado = _ids(_baixar(_PortalQueRepete(_um_por_dia(25), teto=6), fim=HOJE))
 
@@ -639,6 +641,7 @@ def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
     assert df["id"].tolist() == esperado
 
 
+@requer_pyarrow
 def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
     completo = _PortalQueRepete(_um_por_dia(25), teto=6)
     esperado = _baixar_na_pasta(completo, tmp_path / "completo")["id"].tolist()
@@ -661,6 +664,7 @@ def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
     assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
 
 
+@requer_pyarrow
 def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     portal = _Portal(_um_por_dia(25), teto=6)
     portal.falhar_em = (None, None, 1)
@@ -865,6 +869,7 @@ def _na_pasta(pasta) -> Retomada:
     return Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
 
 
+@requer_pyarrow
 @pytest.mark.parametrize("auto_chunk", [True, False])
 def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_chunk):
     """Na divisão e no laço comum, a página 1 que o raspador já abriu vai para a pasta sem novo pedido."""
@@ -886,6 +891,7 @@ def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_ch
     assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
 
 
+@requer_pyarrow
 def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_path):
     """Na retomada, o total da janela raiz vem da pasta; a primeira já baixada não é pedida nem anuncia a divisão."""
     _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
@@ -902,6 +908,7 @@ def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_pa
     assert portal.pedidos == [(None, None, 1)]  # só o da página já baixada
 
 
+@requer_pyarrow
 def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
     portal = _Portal([], teto=6)
     retomada = _na_pasta(tmp_path)
@@ -917,6 +924,7 @@ def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
     assert list(tmp_path.rglob("*.parquet"))
 
 
+@requer_pyarrow
 @pytest.mark.parametrize("auto_chunk", [True, False])
 def test_retomada_recusa_a_busca_com_indice_de_listas(tmp_path, auto_chunk):
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=20)

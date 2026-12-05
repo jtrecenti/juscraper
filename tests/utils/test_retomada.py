@@ -26,6 +26,9 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.pagination.retomada import INDICE, MANIFESTO
 from juscraper.utils.params import apply_input_pipeline_search
+from tests._pyarrow import requer_pyarrow
+
+pytestmark = requer_pyarrow
 
 POR_PAGINA = 2
 
@@ -411,3 +414,14 @@ def test_linha_cortada_nao_engole_a_seguinte(tmp_path):
     _baixar(tmp_path, portal)
 
     assert portal.pedidas == []
+
+
+def test_pyarrow_que_nao_carrega_diz_o_motivo(tmp_path, mocker):
+    """O pyarrow 23 instalado com o numpy 1 não carrega: a mensagem diz por quê, além do extra a instalar."""
+    mocker.patch(
+        "juscraper.utils.pagination.retomada.import_module",
+        side_effect=ImportError("pyarrow requires NumPy 2.0 or newer, found 1.26.4"),
+    )
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[retomada\].*não carregou: pyarrow requires NumPy 2\.0"):
+        _baixar(tmp_path / "nova", _Portal())
+    assert not (tmp_path / "nova").exists()

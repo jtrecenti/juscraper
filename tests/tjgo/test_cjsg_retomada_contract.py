@@ -12,6 +12,9 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjgo.download import SEARCH_URL, build_cjsg_payload
 from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from tests._helpers import corpo_enviado, load_sample_bytes
+from tests._pyarrow import requer_pyarrow
+
+pytestmark = requer_pyarrow
 
 PESQUISA = "dano moral"
 PAGINAS = range(1, 3)

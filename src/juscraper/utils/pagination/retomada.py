@@ -120,8 +120,14 @@ def exigir_pyarrow(tribunal: str | None = None) -> None:
     try:
         import_module("pyarrow")  # extra opcional `retomada`: só confere a instalação
     except ImportError as exc:
+        # O pyarrow instalado que não carrega (o 23 com o numpy 1) também pede o extra, que traz o numpy 2.
+        ausente = isinstance(exc, ModuleNotFoundError) and exc.name == "pyarrow"
         raise ExtraAusenteError(
-            "pyarrow", "retomada", uso="a retomada (retomada=), que grava cada página em Parquet,", tribunal=tribunal
+            "pyarrow",
+            "retomada",
+            uso="a retomada (retomada=), que grava cada página em Parquet,",
+            tribunal=tribunal,
+            complemento="" if ausente else f"O pyarrow instalado não carregou: {exc}",
         ) from exc
 
 

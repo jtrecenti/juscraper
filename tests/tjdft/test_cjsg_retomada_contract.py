@@ -7,6 +7,9 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import corpo_json_enviado, load_sample
+from tests._pyarrow import requer_pyarrow
+
+pytestmark = requer_pyarrow
 
 BASE = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 PESQUISA = "enfiteuse"

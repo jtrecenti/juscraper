@@ -703,7 +703,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 ```
 
 - It needs pyarrow, which stores each page as a Parquet table:
-  `pip install 'juscraper[retomada]'`. The check happens before any request.
+  `pip install 'juscraper[retomada]'`. The extra also requires numpy 2 and
+  pandas 2.2.2 or newer, because pyarrow 23 does not load with numpy 1. The
+  check happens before any request.
 - It works in every method whose pages go through the shared page loop or
   the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMT, TJPA,
   TJPB, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and TRF3, the

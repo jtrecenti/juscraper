@@ -2242,6 +2242,9 @@ govbr = [
     { name = "playwright" },
 ]
 retomada = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pandas" },
     { name = "pyarrow" },
 ]
 stf = [
@@ -2280,7 +2283,9 @@ requires-dist = [
     { name = "lizard", marker = "extra == 'dev'", specifier = "==1.23.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0.0" },
     { name = "nbmake", marker = "extra == 'dev'", specifier = ">=1.5.0" },
+    { name = "numpy", marker = "extra == 'retomada'", specifier = ">=2" },
     { name = "pandas", specifier = ">=2.0.0,<4.0.0" },
+    { name = "pandas", marker = "extra == 'retomada'", specifier = ">=2.2.2" },
     { name = "pandas-stubs", marker = "extra == 'dev'", specifier = ">=3.0,<3.1" },
     { name = "playwright", marker = "extra == 'govbr'", specifier = ">=1.49" },
     { name = "playwright", marker = "extra == 'waf'", specifier = ">=1.49" },
