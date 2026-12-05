@@ -966,7 +966,7 @@ partial Elasticsearch response.
 | `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
-| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores` and TJSP `cpopg`/`cposg`. |
+| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
 
 An anti-bot block holds for the whole session. In the PJe `cpopg`/`cposg`
 (TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos`,
@@ -1001,7 +1001,7 @@ the documents that failed; a failed document does not change the process's
 `motivo_falha`. In TRF1, TRF3, TRF5 and TJPE, an error writing a document to disk
 (disk full, no permission) stops that process's documents: it and the ones
 not yet requested go to `pecas_falhas`, the row keeps the detail with
-`motivo_falha` `resposta_inesperada`, and the batch goes on. In TRF5 and
+`motivo_falha` `erro_de_gravacao`, and the batch goes on. In TRF5 and
 TJPE, when the PJe session expires in the middle of a process's documents, the
 session is renewed once per process and the remaining documents are requested
 in the new one. In their `cpopg` and `cpopg_download`, renewed sessions that
