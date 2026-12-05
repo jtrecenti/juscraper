@@ -6,10 +6,9 @@ import pytest
 import responses
 
 import juscraper as jus
-from tests._pyarrow import requer_pyarrow
 from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_janela, _add_page
 
-pytestmark = [requer_pyarrow, pytest.mark.filterwarnings("ignore::UserWarning")]
+pytestmark = [pytest.mark.filterwarnings("ignore::UserWarning")]
 
 
 @responses.activate

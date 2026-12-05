@@ -28,9 +28,14 @@ import contextlib
 import logging
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from typing import Any, ClassVar, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeVar
 
 import requests
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import (
@@ -128,6 +133,13 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_ERRO_DE_GRAVACAO,
 )
 """Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP."""
+
+MOTIVOS_DEFINITIVOS: frozenset[str] = frozenset({MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, MOTIVO_ENTRADA_INVALIDA})
+"""Os motivos que repetir a consulta não muda: o item gravado com um deles não é pedido de novo na retomada.
+
+Os demais (falha de rede, de status, bloqueio, captcha, resposta fora do
+formato) são passageiros, e a retomada pede o item outra vez.
+"""
 
 EXCECOES_DE_FALHA_POR_LINHA: tuple[type[BaseException], ...] = (
     RetryExhaustedError,
@@ -391,15 +403,17 @@ _Consulta = TypeVar("_Consulta", bound=_ComMotivo)
 _Item = TypeVar("_Item")
 
 
-def consultar_em_lote(
+def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a pasta da retomada
     cnjs: Collection[_Item],
     consultar: Callable[[_Item], _Consulta],
     falha: Callable[[str | None], _Consulta],
     *,
     sleep_time: float,
     encerrar: Callable[[list[_Consulta]], bool] | None = None,
+    retomada: Retomada | None = None,
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame] | None = None,
 ) -> list[_Consulta]:
-    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado.
+    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
     O bloqueio anti-bot vale para a sessão inteira: a consulta que sai com
     :data:`MOTIVO_BLOQUEIO_ANTI_BOT` encerra o lote. ``encerrar`` acrescenta
@@ -407,27 +421,92 @@ def consultar_em_lote(
     ``falha(motivo)``, com o motivo da última consulta, sem novo pedido.
     Entre duas consultas, pausa ``sleep_time`` segundos.
 
+    Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
+    posição dele na entrada (1-based), como a tabela ``tabela_do_item(item,
+    consulta)`` e com o motivo da consulta. O item já gravado sem falha, ou
+    com falha que repetir não muda (:data:`MOTIVOS_DEFINITIVOS`), não é
+    consultado de novo, nem entra no retorno; o que falhou por motivo
+    passageiro (inclusive o encerramento) é pedido outra vez, e a gravação
+    nova vale.
+
     Args:
         cnjs: CNJs a consultar, em geral dentro de ``tqdm`` para a barra de
             progresso. Pode ser outro item, como as linhas de um DataFrame
             nos downloads em lote do eSAJ.
         consultar: Consulta de um CNJ. Não levanta para falha do item, que
             vem no ``motivo`` do resultado: uma exceção, inclusive de
-            bloqueio, propaga e descarta o lote.
+            bloqueio, propaga e descarta o lote (com ``retomada``, os itens
+            gravados ficam na pasta).
         falha: Resultado de um CNJ que o encerramento deixou sem consulta.
         sleep_time: Pausa entre consultas, em segundos.
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
+        retomada: A pasta da coleta retomável (``baixar_com_retomada``).
+        tabela_do_item: A tabela do item com a consulta dele, a que o parse
+            do raspador dá; obrigatória com ``retomada``.
+
+    Raises:
+        TypeError: ``retomada`` sem ``tabela_do_item``.
     """
+    gravar = _gravacao(retomada, tabela_do_item)
+    gravados = {} if retomada is None else retomada.gravadas()
+    proxima = _ProximaConsulta(consultar, falha, sleep_time, encerrar)
     consultas: list[_Consulta] = []
-    for i, cnj in enumerate(cnjs):
-        consulta = consultar(cnj)
+    for posicao, cnj in enumerate(cnjs, start=1):
+        if _concluido(gravados.get(posicao)):
+            continue
+        consulta = proxima(cnj, consultas)
         consultas.append(consulta)
-        if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (encerrar is not None and encerrar(consultas)):
-            consultas.extend(falha(consulta.motivo) for _ in range(len(cnjs) - i - 1))
-            break
-        if i + 1 < len(cnjs) and sleep_time:
-            time.sleep(sleep_time)
+        if gravar is not None:
+            gravar(posicao, cnj, consulta)
     return consultas
+
+
+class _ProximaConsulta(Generic[_Item, _Consulta]):
+    """A consulta de um item no lote, com a pausa entre consultas e o encerramento do lote."""
+
+    def __init__(
+        self,
+        consultar: Callable[[_Item], _Consulta],
+        falha: Callable[[str | None], _Consulta],
+        sleep_time: float,
+        encerrar: Callable[[list[_Consulta]], bool] | None,
+    ) -> None:
+        self.consultar, self.falha, self.sleep_time, self.encerrar = consultar, falha, sleep_time, encerrar
+        self.consultou = False
+        self.encerramento: tuple[str | None] | None = None
+
+    def __call__(self, cnj: _Item, anteriores: list[_Consulta]) -> _Consulta:
+        if self.encerramento is not None:
+            return self.falha(self.encerramento[0])
+        if self.consultou and self.sleep_time:
+            time.sleep(self.sleep_time)
+        consulta, self.consultou = self.consultar(cnj), True
+        if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (
+            self.encerrar is not None and self.encerrar([*anteriores, consulta])
+        ):
+            self.encerramento = (consulta.motivo,)
+        return consulta
+
+
+def _gravacao(
+    retomada: Retomada | None,
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame] | None,
+) -> Callable[[int, _Item, _Consulta], None] | None:
+    """O que grava o item consultado na pasta da retomada; ``None`` sem ``retomada``."""
+    if retomada is None:
+        return None
+    if tabela_do_item is None:
+        raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
+
+    def gravar(posicao: int, item: _Item, consulta: _Consulta) -> None:
+        retomada.gravar(posicao, tabela_do_item(item, consulta), None, motivo=consulta.motivo)
+
+    return gravar
+
+
+def _concluido(gravado: PaginaGravada | None) -> bool:
+    """Se o item gravado na pasta da retomada dispensa nova consulta: sem falha, ou com falha definitiva."""
+    return gravado is not None and (gravado.motivo is None or gravado.motivo in MOTIVOS_DEFINITIVOS)
 
 
 def linhas_de_processos(

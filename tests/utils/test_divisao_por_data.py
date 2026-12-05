@@ -20,7 +20,6 @@ from juscraper.utils.divisao_por_data import (
     partir_ao_meio,
 )
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
-from tests._pyarrow import requer_pyarrow
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -632,7 +631,6 @@ class _PortalQueRepete(_Portal):
         return resposta
 
 
-@requer_pyarrow
 def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
     esperado = _ids(_baixar(_PortalQueRepete(_um_por_dia(25), teto=6), fim=HOJE))
 
@@ -641,7 +639,6 @@ def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
     assert df["id"].tolist() == esperado
 
 
-@requer_pyarrow
 def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
     completo = _PortalQueRepete(_um_por_dia(25), teto=6)
     esperado = _baixar_na_pasta(completo, tmp_path / "completo")["id"].tolist()
@@ -664,7 +661,6 @@ def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
     assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
 
 
-@requer_pyarrow
 def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     portal = _Portal(_um_por_dia(25), teto=6)
     portal.falhar_em = (None, None, 1)
@@ -873,7 +869,6 @@ def _na_pasta(pasta) -> Retomada:
     return Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
 
 
-@requer_pyarrow
 @pytest.mark.parametrize("auto_chunk", [True, False])
 def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_chunk):
     """Na divisão e no laço comum, a página 1 que o raspador já abriu vai para a pasta sem novo pedido."""
@@ -895,7 +890,6 @@ def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_ch
     assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
 
 
-@requer_pyarrow
 def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_path):
     """Na retomada, o total da janela raiz vem da pasta; a primeira já baixada não é pedida nem anuncia a divisão."""
     _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
@@ -912,7 +906,6 @@ def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_pa
     assert portal.pedidos == [(None, None, 1)]  # só o da página já baixada
 
 
-@requer_pyarrow
 def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
     portal = _Portal([], teto=6)
     retomada = _na_pasta(tmp_path)
@@ -946,7 +939,6 @@ def _indice_na_pasta(portal: _PortalComIndice, pasta, paginas=None) -> pd.DataFr
     return tabela_da_retomada(pasta, busca.parse)
 
 
-@requer_pyarrow
 @pytest.mark.parametrize(
     ("falha", "mensagem", "n_linhas"),
     [(("b", 2), r"mesma retomada=, para baixar só as que faltam\.$", 8), (("b", 1), "Parou na lista 'b'.$", 6)],
@@ -974,7 +966,6 @@ def test_laco_comum_com_indice_retoma_sem_repetir_pagina_nem_lista(tmp_path, fal
     assert set(portal.pedidos_de_lista) & set(antes) == ({("b", 1)} if falha == ("b", 2) else set())
 
 
-@requer_pyarrow
 def test_laco_comum_com_indice_completo_so_pede_o_indice(tmp_path):
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
     primeira = _indice_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
@@ -987,7 +978,6 @@ def test_laco_comum_com_indice_completo_so_pede_o_indice(tmp_path):
     pd.testing.assert_frame_equal(primeira, segunda)
 
 
-@requer_pyarrow
 def test_divisao_com_indice_retoma_sem_repetir_janela_nem_lista(tmp_path, recwarn):
     """Interrompida numa lista de uma janela do meio, a retomada não pede de novo janela, lista nem página completas."""
     esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
@@ -1017,7 +1007,6 @@ def test_divisao_com_indice_retoma_sem_repetir_janela_nem_lista(tmp_path, recwar
     assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
 
 
-@requer_pyarrow
 def test_divisao_com_indice_completa_so_pede_o_indice_da_busca(tmp_path):
     portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
     primeira = _indice_na_pasta(portal, tmp_path)
@@ -1030,7 +1019,6 @@ def test_divisao_com_indice_completa_so_pede_o_indice_da_busca(tmp_path):
     pd.testing.assert_frame_equal(primeira, segunda)
 
 
-@requer_pyarrow
 def test_divisao_com_indice_retoma_em_outro_dia_nas_mesmas_janelas(tmp_path, mocker):
     completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
     esperado = _indice_na_pasta(completo, tmp_path / "completo")["id"].tolist()
@@ -1049,7 +1037,6 @@ def test_divisao_com_indice_retoma_em_outro_dia_nas_mesmas_janelas(tmp_path, moc
     assert df["id"].tolist() == esperado
 
 
-@requer_pyarrow
 def test_retomada_com_indice_da_o_mesmo_resultado_sem_retomada_com_repetidos_entre_janelas(tmp_path):
     """Os itens repetidos entre janelas saem como sem retomada (a lista devolve também o da véspera da janela)."""
 
@@ -1071,7 +1058,6 @@ def test_retomada_com_indice_da_o_mesmo_resultado_sem_retomada_com_repetidos_ent
     assert df["id"].tolist() == esperado
 
 
-@requer_pyarrow
 def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_levanta_sem_baixar_de_novo(tmp_path):
     """A busca que coube no teto e agora passa dele não é dividida: a divisão baixaria de novo o que a pasta tem."""
     portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
@@ -1087,7 +1073,6 @@ def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_levanta_sem_baixar_
     assert portal.pedidos_de_lista == []
 
 
-@requer_pyarrow
 def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path):
     """A busca dividida que agora cabe no teto segue nas mesmas janelas, sem baixar de novo pelo laço comum."""
     esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
@@ -1112,7 +1097,6 @@ def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path
     assert {(inicio, fim) for inicio, fim, _ in portal.pedidos} <= janelas
 
 
-@requer_pyarrow
 def test_divisao_com_indice_retomada_mantem_os_itens_sem_chave(tmp_path):
     """O item sem chave de uma janela completa na pasta não tira das seguintes os seus iguais sem chave."""
     def itens() -> list[dict]:
