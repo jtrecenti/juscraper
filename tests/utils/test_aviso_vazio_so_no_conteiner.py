@@ -16,11 +16,12 @@ levanta com ela) e dos métodos de ``logger``, ``logging`` e ``warnings``.
 """
 
 import ast
+import functools
 import re
 
 import pytest
 
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 
 PASTAS = ("courts/", "aggregators/")
 
@@ -68,7 +69,9 @@ def _texto(no: ast.Constant) -> str | None:
 
 def _docstrings(arvore: ast.Module) -> set[int]:
     """A string solta como instrução: docstring de módulo, classe, função ou atributo."""
-    return {id(no.value) for no in ast.walk(arvore) if isinstance(no, ast.Expr) and isinstance(no.value, ast.Constant)}
+    return {
+        id(no.value) for no in nos_da_arvore(arvore) if isinstance(no, ast.Expr) and isinstance(no.value, ast.Constant)
+    }
 
 
 def checks_fora_do_aviso(arvore: ast.Module) -> list[tuple[int, str]]:
@@ -97,6 +100,7 @@ def checks_fora_do_aviso(arvore: ast.Module) -> list[tuple[int, str]]:
     return achados
 
 
+@functools.cache
 def _achados_dos_tribunais() -> dict[str, list[tuple[int, str]]]:
     return {
         caminho: encontrados
