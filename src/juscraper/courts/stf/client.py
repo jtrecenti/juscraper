@@ -11,6 +11,7 @@ import requests
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
 from juscraper.core.waf import requisitar_com_renovacao
+from juscraper.utils.deprecacao import resolver_checkpoint_deprecado
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
@@ -125,7 +126,7 @@ class STFScraper(HTTPScraper):
         Com ``paginas=None``, divide buscas acima do teto em janelas de datas
         disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e
         IDs, sem garantir snapshot: alterações que conservam o total podem passar.
-        Checkpoints retomam janelas completas como observações datadas; uma janela
+        A ``retomada`` retoma janelas completas como observações datadas; uma janela
         incompleta reinicia na página 1, sem unir tentativas.
 
         Args:
@@ -157,16 +158,21 @@ class STFScraper(HTTPScraper):
                   (str | date | None): nos mesmos formatos.
                 * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
                   Default ``250``.
-                * ``checkpoint_dir`` (str | Path | None): Diretório opcional de páginas
-                  e manifesto. Sem ele, não grava arquivos. Diretório ocupado
-                  exige retomada compatível, nunca é sobrescrito por coleta nova.
-                * ``resume`` (bool): Retoma o checkpoint compatível. Default ``False``.
+                * ``retomada`` (str | Path | None): Pasta da coleta retomável,
+                  com as páginas e o manifesto. Sem ela, não grava arquivos.
+                  A pasta com a coleta da mesma busca é retomada; a vazia ou
+                  ausente começa uma coleta nova; a de outra busca, ou com
+                  outros arquivos, levanta ``ValueError`` e nunca é
+                  sobrescrita. ``checkpoint_dir`` é o nome antigo, deprecado,
+                  e ``resume`` é deprecado e ignorado (os dois com
+                  ``DeprecationWarning``).
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Página além do teto, dia saturado, contagem inexata ou
-                alterada, IDs inválidos ou checkpoint incompatível/corrompido.
+                alterada, IDs inválidos, ou pasta de ``retomada`` de outra busca,
+                corrompida ou com outros arquivos.
             InvalidJSONResponseError: Quando o corpo da busca não é JSON
                 (página de manutenção ou do proxy) depois das novas tentativas
                 do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
@@ -199,6 +205,7 @@ class STFScraper(HTTPScraper):
             :class:`InputListarDecisoesSTF` — schema pydantic e a fonte da verdade
             dos filtros aceitos.
         """
+        resolver_checkpoint_deprecado(kwargs)
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
@@ -212,7 +219,7 @@ class STFScraper(HTTPScraper):
         """Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.
 
         Uma requisição com ``size=0``. Aceita os mesmos filtros de
-        :meth:`listar_decisoes`, exceto ``tamanho_pagina``, ``checkpoint_dir`` e ``resume``.
+        :meth:`listar_decisoes`, exceto ``tamanho_pagina`` e ``retomada``.
 
         Args:
             pesquisa: Termos na sintaxe do portal. ``None`` conta tudo o

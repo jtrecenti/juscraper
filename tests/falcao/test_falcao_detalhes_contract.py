@@ -1,7 +1,7 @@
 """Contratos (offline) do Falcao que o teste de mutação mostrou sem conferência.
 
 Repasse de ``verbose``, ``sleep_time`` e ``politica``; o nome do agregador nos
-erros e avisos; os textos que orientam o usuário (``resume``, checkpoint
+erros e avisos; os textos que orientam o usuário (``retomada``, checkpoint
 dividido, páginas preservadas); e os prefixos das pastas criadas.
 """
 import logging
@@ -115,10 +115,10 @@ def test_aviso_de_teto_cita_o_agregador_e_a_data_de_juntada(falcao, monkeypatch,
     _register("acordaos", total=20)
 
     with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_TETO)}$"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, auto_chunk=False)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
     responses.reset()
     with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_TETO)}$"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, auto_chunk=False)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
 
     assert len(responses.calls) == 0
 
@@ -135,16 +135,11 @@ def test_aviso_da_divisao_cita_o_agregador(falcao, monkeypatch):
 # --- textos que orientam o usuário ---
 
 
-def test_resume_sem_checkpoint_dir_diz_o_que_falta(falcao):
-    with pytest.raises(ValidationError, match=r"resume=True exige checkpoint_dir\."):
-        falcao.listar_decisoes("dano moral", resume=True)
-
-
-def test_checkpoint_dir_e_diretorio_juntos_dizem_qual_usar(falcao, tmp_path):
-    mensagem = "Use checkpoint_dir ou diretorio, não os dois: o checkpoint já define onde gravar."
+def test_retomada_e_diretorio_juntos_dizem_qual_usar(falcao, tmp_path):
+    mensagem = "Use retomada ou diretorio, não os dois: a retomada já define onde gravar."
 
     with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
-        falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), checkpoint_dir=tmp_path / "c")
+        falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), retomada=tmp_path / "c")
 
 
 def test_data_juntada_fim_antes_do_piso_explica_o_inicio_enviado(falcao):
@@ -163,14 +158,14 @@ def test_checkpoint_dividido_so_retoma_com_a_mesma_divisao(falcao, monkeypatch, 
     checkpoint = tmp_path / "coleta"
     _registrar(_metades())
     with pytest.warns(UserWarning, match="dividida por data_juntada"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, **_JANELA)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
     mensagem = (
-        f"O checkpoint em {checkpoint} guarda uma busca dividida por data de juntada; "
+        f"A pasta de retomada {checkpoint} guarda uma busca dividida por data de juntada; "
         "retome com paginas=None e auto_chunk=True."
     )
 
     with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, paginas=1, **_JANELA)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=1, **_JANELA)
 
 
 @responses.activate
@@ -179,11 +174,11 @@ def test_falha_com_checkpoint_anota_como_retomar(falcao, tmp_path):
     _responder_com(_ENVELOPE_DE_ERRO)
 
     with pytest.raises(PaginaInesperadaError) as erro:
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint)
 
     assert erro.value.__notes__ == [
-        f"Checkpoint da coleta em {checkpoint}. "
-        "Repita a chamada com resume=True para requisitar só as páginas que faltam."
+        f"Páginas da coleta gravadas em {checkpoint}. "
+        "Repita a chamada com a mesma retomada= para requisitar só as páginas que faltam."
     ]
 
 
@@ -212,7 +207,7 @@ def test_download_grava_em_subpasta_com_a_colecao_no_nome(falcao, tmp_path):
     assert pasta.startswith(str(tmp_path / "falcao_acordaos_"))
 
 
-@pytest.mark.parametrize("extra", [{}, {"checkpoint_dir": "coleta"}], ids=["sem-checkpoint", "com-checkpoint"])
+@pytest.mark.parametrize("extra", [{}, {"retomada": "coleta"}], ids=["sem-checkpoint", "com-checkpoint"])
 def test_kwarg_com_erro_de_digitacao_sugere_o_filtro_e_cita_o_metodo(falcao, tmp_path, extra):
     extra = {k: tmp_path / v for k, v in extra.items()}
 

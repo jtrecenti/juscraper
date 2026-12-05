@@ -96,7 +96,7 @@ def _sync_directory(path: Path) -> None:
 class Checkpoint:
     """Persiste páginas antes do manifesto, com uma única escrita por diretório."""
 
-    def __init__(self, directory: str | Path | None, *, resume: bool, identity: dict) -> None:
+    def __init__(self, directory: str | Path | None, *, identity: dict) -> None:
         self.directory = Path(directory) if directory is not None else None
         self.memory: dict[str, list[dict]] = {}
         self.manifest = Manifest(version=1, identity=identity, reference_time=utc_now(), root=Window())
@@ -104,35 +104,38 @@ class Checkpoint:
         if self.directory is None:
             return
         try:
-            self._open(self.directory, resume=resume, identity=identity)
+            self._open(self.directory, identity=identity)
         except BaseException:
             self.close()
             raise
 
-    def _open(self, directory: Path, *, resume: bool, identity: dict) -> None:
+    def _open(self, directory: Path, *, identity: dict) -> None:
+        """Retoma a pasta com o manifesto da mesma busca; a vazia ou ausente começa uma coleta nova."""
         # O bloqueio termina também quando o processo morre. Só existe em Unix: no topo, quebraria o import no Windows.
         import fcntl  # noqa: PLC0415 - só em Unix
 
-        if resume and not directory.is_dir():
-            raise ValueError("Checkpoint inexistente para retomada.")
+        path = directory / "manifest.json"
         directory.mkdir(parents=True, exist_ok=True)
         _sync_directory(directory.parent)
-        if not resume and any(directory.iterdir()):
-            raise ValueError("checkpoint_dir ocupado; use resume=True ou outro diretório.")
+        # Antes da trava, para não criar o .lock na pasta alheia.
+        if not path.exists() and any(p.name != ".lock" for p in directory.iterdir()):
+            raise ValueError(
+                "A pasta de retomada tem arquivos que não são de uma coleta do STF; use uma pasta vazia ou nova."
+            )
         self._lock = (directory / ".lock").open("a", encoding="utf-8")
         try:
             fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise ValueError("Checkpoint já está em uso.") from exc
-        path = directory / "manifest.json"
-        if resume:
+            raise ValueError("A pasta de retomada já está em uso.") from exc
+        # Com a trava, ninguém mais grava na pasta: o manifesto decide se retoma.
+        if path.exists():
             try:
                 self._carregar_manifesto(path, identity)
             except (OSError, ValueError, KeyError, TypeError) as exc:
-                raise ValueError(f"Checkpoint incompatível ou corrompido: {exc}") from exc
+                raise ValueError(
+                    f"A pasta de retomada guarda outra busca ou tem o checkpoint corrompido: {exc}"
+                ) from exc
         else:
-            if any(p.name != ".lock" for p in directory.iterdir()):
-                raise ValueError("checkpoint_dir ocupado.")
             self.save()
 
     def _carregar_manifesto(self, path: Path, identity: dict) -> None:

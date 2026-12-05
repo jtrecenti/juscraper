@@ -669,11 +669,11 @@ What to expect from a split search:
   still missing, to resume with `data_*_inicio` and `data_*_fim`. In
   Falcão, the downloaded pages also stay on disk, as in any failed
   collection.
-- Falcão also splits with `checkpoint_dir`. The first session stores in
+- Falcão also splits with `retomada`. The first session stores in
   `manifest.json` the end of the windows (`data_juntada_fim`, or today), so a
   resume on another day rebuilds the same windows; documents filed after that
   end are left out. Each window keeps its pages under `janelas/`, and
-  `resume=True` reads them from disk and requests only the missing ones,
+  repeating the call reads them from disk and requests only the missing ones,
   without repeating the split warning, which only the first session emits.
   Page 1 of the search is not requested again with the fixed end, even
   without `data_juntada_fim`, except when `data_juntada_inicio` is today
@@ -711,7 +711,12 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   TJPB, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and TRF3, the
   `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`. Not yet in
   the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS), nor in TJMG and TJPE.
-  STF and Falcão keep their own `checkpoint_dir` and `resume`.
+  STF `listar_decisoes` and Falcão `listar_decisoes` and
+  `listar_decisoes_download` take the same `retomada`, with their own folder
+  format (STF: the windows of its split and a checksum per page; Falcão: the
+  JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
+  `retomada`, and `resume` is deprecated and ignored: a folder holding the
+  same search always resumes.
 - An empty or missing folder starts a collection; a folder holding the same
   search resumes it; a folder holding another search (any other parameter,
   including `paginas`) raises `ValueError` before any request, listing the

@@ -37,7 +37,7 @@ ABERTURA_A_MAO = ("abrir_retomada", "Retomada")
 EXCECOES: dict[str, tuple[int, str]] = {
     "courts/tjmg/download.py": (1, "índice de listas (busca categorizada): fora da retomada comum"),
     "courts/tjpe/download.py": (2, "várias listas por janela (acórdãos e monocráticas): fora da retomada comum"),
-    "aggregators/falcao/client.py": (1, "checkpoint próprio (checkpoint_dir/resume)"),
+    "aggregators/falcao/client.py": (1, "retomada= com a pasta própria do Falcao (JSON por página e manifesto)"),
 }
 
 
