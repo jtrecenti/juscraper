@@ -12,9 +12,12 @@ ficam nos parsers que detectam o erro, seguindo a **Regra de generalização** d
 """
 from __future__ import annotations
 
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     import pandas as pd
     import requests
 
@@ -405,22 +408,81 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     ``cjsg`` aplica depois do parse, como o de ``data_julgamento`` do TJPB,
     só vale no parcial do ``cjsg``.
 
+    Com ``retomada=``, ``resultado`` traz as tabelas da pasta, lidas no
+    primeiro acesso, e não quando a coleta para: numa pasta de dezenas de
+    milhares de páginas, o erro sobe sem esperar a leitura. A falha dessa
+    leitura sobe no acesso, com uma nota; o pickle e o ``copy`` do erro leem
+    a pasta antes.
+
     O ``__cause__`` é a exceção da primeira falha.
     """
 
     def __init__(
-        self, mensagem: str, *, resultado: pd.DataFrame, falhas: list[tuple[str | None, str | None, Exception]]
+        self,
+        mensagem: str,
+        *,
+        resultado: pd.DataFrame | Callable[[], pd.DataFrame],
+        falhas: list[tuple[str | None, str | None, Exception]],
     ) -> None:
         """Guarda o resultado parcial e as falhas.
 
         Args:
             mensagem: Texto do erro, com o que faltou coletar.
-            resultado: DataFrame do que foi coletado antes da falha.
+            resultado: DataFrame do que foi coletado antes da falha, ou a
+                função sem argumentos que o lê, chamada no primeiro acesso a
+                ``resultado``.
             falhas: Lista de ``(inicio, fim, excecao)`` das partes que falharam.
         """
         super().__init__(mensagem)
-        self.resultado = resultado
+        if callable(resultado):
+            self._ler_resultado = resultado
+        else:
+            self.resultado = resultado
         self.falhas = falhas
+
+    @cached_property
+    def resultado(self) -> pd.DataFrame:
+        """O DataFrame do que foi coletado antes da falha, lido no primeiro acesso quando o erro guarda a leitura."""
+        lido = self._ler_resultado()
+        # Guardado antes de soltar a leitura, que prende a coleta: outro acesso já acha o valor.
+        self.__dict__["resultado"] = lido
+        self.__dict__.pop("_ler_resultado", None)
+        return lido
+
+    def ajustar_resultado(self, ajuste: Callable[[pd.DataFrame], pd.DataFrame]) -> None:
+        """Troca ``resultado`` por ``ajuste(resultado)``; com a leitura ainda por fazer, o ajuste vem depois dela.
+
+        É o ``erro.resultado = ajuste(erro.resultado)`` de quem relança o
+        erro (a normalização da saída, um filtro do ``cjsg``), sem ler a pasta
+        de ``retomada`` antes do acesso.
+        """
+        if "resultado" in self.__dict__:
+            self.resultado = ajuste(self.resultado)
+            return
+        ler = self._ler_resultado
+        self._ler_resultado = lambda: ajuste(ler())
+
+    def __reduce__(self) -> tuple[object, ...]:
+        """Lê o ``resultado`` antes: a função que o lê não vai no pickle.
+
+        Se a leitura falha, o erro vai assim mesmo, e o ``resultado`` da cópia
+        levanta essa falha: a falha da página não se perde no pickle.
+        """
+        recriar, args, (atributos, causa) = cast(
+            "tuple[object, object, tuple[dict[str, object], BaseException | None]]", super().__reduce__()
+        )
+        atributos = {nome: valor for nome, valor in atributos.items() if nome != "_ler_resultado"}
+        if "resultado" not in atributos:
+            try:
+                atributos["resultado"] = self.resultado
+            except Exception as falha:  # noqa: BLE001 - qualquer falha da leitura vai na cópia, que a relança no acesso
+                atributos["_ler_resultado"] = partial(_relancar, falha.with_traceback(None))
+        return recriar, args, (atributos, causa)
+
+
+def _relancar(erro: BaseException) -> pd.DataFrame:
+    """O ``resultado`` da cópia de um ``ColetaParcialError`` cuja leitura falhou: a mesma falha, sem acumular frames."""
+    raise erro.with_traceback(None)
 
 
 class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):

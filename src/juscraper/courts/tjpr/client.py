@@ -9,7 +9,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search, normalize_pesquisa
 
 from .download import cjsg_download
@@ -136,12 +136,13 @@ class TJPRScraper(HTTPScraper):
             conferir_pesquisa=True,
             **datas,
         )
-        with abrir_retomada(inp, tribunal="TJPR", metodo="cjsg") as retomada:
+
+        def baixar(retomada: Retomada | None) -> list:
             # Sem ``retomada``, a leitura do parcial não faz requisição, e as
             # ementas longas ficam truncadas. Com ela, cada página gravada é a
             # tabela de ``cjsg_parse``, com a ementa completa.
             request_fn = None if retomada is None else self._request_with_retry
-            brutos: list = cjsg_download(
+            return cjsg_download(
                 inp,
                 request_fn=self._request_with_retry,
                 sleep_time=self.sleep_time,
@@ -150,7 +151,8 @@ class TJPRScraper(HTTPScraper):
                 ),
                 retomada=retomada,
             )
-        return brutos if retomada is None else retomada.caminho
+
+        return baixar_com_retomada(inp, tribunal="TJPR", metodo="cjsg", baixar=baixar)
 
     def cjsg_parse(
         self,

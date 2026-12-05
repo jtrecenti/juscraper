@@ -24,7 +24,13 @@ from .contagem import (
     resolve_total_pages,
 )
 from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
-from .retomada import PastaDeRetomada, Retomada, abrir_retomada, identidade_da_busca, tabela_da_retomada
+from .retomada import (
+    PastaDeRetomada,
+    Retomada,
+    baixar_com_retomada,
+    identidade_da_busca,
+    tabela_da_retomada,
+)
 from .selecao import (
     Paginas,
     SelecaoBruta,
@@ -50,8 +56,8 @@ __all__ = [
     "RespostaJson",
     "Retomada",
     "SelecaoBruta",
-    "abrir_retomada",
     "avisar_contagem_no_teto",
+    "baixar_com_retomada",
     "baixar_paginas_pedidas",
     "contagem_json",
     "contagem_pelos_resultados",

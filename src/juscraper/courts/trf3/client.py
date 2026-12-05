@@ -29,7 +29,7 @@ import pandas as pd
 
 from ...core.http import RequestPolicy
 from ...schemas import CnjInputBase
-from ...utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from ...utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
@@ -406,15 +406,18 @@ class TRF3Scraper(PJeAPIScraper):
             conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
-        with abrir_retomada(inp, tribunal="TRF3", metodo="cjsg") as retomada, build_cjsg_session() as session:
-            brutos = cjsg_download_manager(
-                inp,
-                request_fn=self._request_with_retry,
-                session=session,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            )
-        return brutos if retomada is None else retomada.caminho
+
+        def baixar(retomada: Retomada | None) -> list[str]:
+            with build_cjsg_session() as session:
+                return cjsg_download_manager(
+                    inp,
+                    request_fn=self._request_with_retry,
+                    session=session,
+                    sleep_time=self.sleep_time,
+                    retomada=retomada,
+                )
+
+        return baixar_com_retomada(inp, tribunal="TRF3", metodo="cjsg", baixar=baixar)
 
     def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.

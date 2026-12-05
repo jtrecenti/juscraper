@@ -18,7 +18,7 @@ A página só conta como concluída com a tabela gravada (por troca atômica) e 
 linha do índice depois dela: a queda entre os dois passos faz a retomada pedir
 a página de novo. O laço comum (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`)
 e a divisão por data (:func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`)
-recebem a :class:`Retomada` aberta por :func:`abrir_retomada` no ``*_download``
+recebem a :class:`Retomada` que :func:`baixar_com_retomada` abre no ``*_download``
 do raspador, que devolve então a pasta; o ``*_parse`` a lê por
 :func:`tabela_da_retomada`.
 """
@@ -33,7 +33,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import import_module, metadata
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
@@ -55,6 +55,7 @@ COLUNAS_JSON = b"juscraper:colunas_json"
 """Chave, nos metadados do Parquet, das colunas gravadas em JSON (:func:`_em_parquet`)."""
 
 PastaDeRetomada = str | os.PathLike[str]
+_Brutos = TypeVar("_Brutos")
 
 
 def identidade_da_busca(inp: BaseModel, *, tribunal: str, metodo: str) -> dict[str, Any]:
@@ -188,8 +189,8 @@ class _Indice:
                 gravada = PaginaGravada(registro["itens"], tuple(registro["chaves"]), registro["arquivo"])
                 self.paginas[(registro["janela"], registro["pagina"])] = gravada
 
-    def em_ordem(self, ordem: list[int] | None) -> list[PaginaGravada]:
-        """As páginas na ordem da coleta.
+    def arquivos(self, ordem: list[int] | None) -> list[str]:
+        """Os arquivos das páginas, relativos à pasta, na ordem da coleta.
 
         Sem janela, na ``ordem`` pedida (ou crescente); com janela, janela a janela.
         """
@@ -202,7 +203,7 @@ class _Indice:
                 return janelas.get(janela, len(janelas)), pagina
             return 0, posicao.get(pagina, pagina + len(posicao))
 
-        return [gravada for _, gravada in sorted(self.paginas.items(), key=chave)]
+        return [gravada.arquivo for _, gravada in sorted(self.paginas.items(), key=chave)]
 
 
 class Retomada:
@@ -372,7 +373,7 @@ class Retomada:
         self._gravar_manifesto()
 
     def ordenar(self, ordem: list[int]) -> None:
-        """Registra a ordem das páginas pedidas, em que :meth:`tabela` as devolve; a crescente não precisa."""
+        """Registra a ordem das páginas pedidas, a da leitura da pasta; a crescente não precisa."""
         valor = None if ordem == sorted(ordem) else ordem
         if self.manifesto.get("ordem") != valor:
             self.manifesto["ordem"] = valor
@@ -393,37 +394,42 @@ class Retomada:
 
     # ------------------------------------------------------------------ leitura
 
-    def tabela(self, vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
-        """As tabelas gravadas, juntas na ordem da coleta; ``vazia()`` sem página gravada.
-
-        Sem janela, na ordem pedida (``ordem`` do manifesto) ou crescente; na
-        busca dividida, janela a janela, na ordem em que foram visitadas.
-        """
-        gravadas = self._indice.em_ordem(self.manifesto.get("ordem"))
-        return _juntar([self.pasta / gravada.arquivo for gravada in gravadas], vazia)
-
     def coleta_parcial(
         self, exc: Exception, vazia: Callable[[], pd.DataFrame], mensagem: str | None = None
     ) -> ColetaParcialError | None:
-        """O ``ColetaParcialError`` da falha ``exc``, com todas as páginas da pasta; ``None`` sem página gravada."""
+        """O ``ColetaParcialError`` da falha ``exc``, com todas as páginas da pasta; ``None`` sem página gravada.
+
+        As tabelas são lidas no primeiro acesso a ``.resultado``, e não aqui:
+        numa coleta de dezenas de milhares de páginas, ler a pasta inteira
+        atrasaria o erro também para quem não usa o parcial. A lista dos
+        arquivos é a de agora, e eles têm de continuar na pasta até o acesso;
+        a falha da leitura sobe no acesso, com uma nota, e a da página
+        continua no erro (``__cause__`` e ``falhas``).
+        """
         if not self._indice.paginas:
             return None
         texto = (
             f"{self.tribunal}: a coleta parou ({exc!r}). As {len(self._indice.paginas)} página(s) gravadas em "
-            f"{self.pasta} estão, já lidas, no atributo .resultado do erro; repita a mesma chamada, "
-            "com a mesma retomada=, para baixar só as que faltam."
+            f"{self.pasta} vão para o atributo .resultado do erro, lidas da pasta no primeiro acesso; repita a "
+            "mesma chamada, com a mesma retomada=, para baixar só as que faltam."
         )
         if mensagem:
             texto = f"{texto} {mensagem}"
-        try:
-            resultado = self.tabela(vazia)
-        except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha da leitura; quem chamou relança a da página
-            exc.add_note(
-                f"As páginas gravadas em {self.pasta} não puderam ser lidas ({erro_de_leitura!r}); repita a mesma "
-                "chamada, com a mesma retomada=, para baixar só as que faltam."
-            )
-            return None
-        return ColetaParcialError(texto, resultado=resultado, falhas=[(None, None, exc)])
+        # Os nomes, já no índice: a lista guardada no erro custa só as referências.
+        # Absoluta: o acesso pode vir depois de um ``os.chdir``.
+        pasta, arquivos = self.pasta.absolute(), self._indice.arquivos(self.manifesto.get("ordem"))
+
+        def ler() -> pd.DataFrame:
+            try:
+                return _juntar(pasta, arquivos, vazia)
+            except Exception as erro_de_leitura:
+                erro_de_leitura.add_note(
+                    f"As páginas gravadas em {pasta} não puderam ser lidas; repita a mesma chamada, "
+                    "com a mesma retomada=, para baixar só as que faltam."
+                )
+                raise
+
+        return ColetaParcialError(texto, resultado=ler, falhas=[(None, None, exc)])
 
 
 def _diferencas(anterior: dict[str, Any], atual: dict[str, Any]) -> str:
@@ -501,8 +507,8 @@ def _para_pandas(lida: pa.Table) -> pd.DataFrame:
     return tabela
 
 
-def _juntar(arquivos: Iterable[Path], vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
-    """As tabelas dos ``arquivos``, juntas na ordem; ``vazia()`` sem arquivo.
+def _juntar(pasta: Path, arquivos: Iterable[str], vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
+    """As tabelas dos ``arquivos`` da ``pasta``, juntas na ordem; ``vazia()`` sem arquivo.
 
     As páginas seguidas de schema igual (o caso comum) se juntam em Arrow e
     passam ao pandas de uma vez: numa pasta de centenas de milhares de
@@ -515,7 +521,7 @@ def _juntar(arquivos: Iterable[Path], vazia: Callable[[], pd.DataFrame]) -> pd.D
 
     grupos: list[list[pa.Table]] = []
     for arquivo in arquivos:
-        lida = pq.read_table(arquivo)
+        lida = pq.read_table(pasta / arquivo)
         if grupos and grupos[-1][-1].schema.equals(lida.schema, check_metadata=True):
             grupos[-1].append(lida)
         else:
@@ -555,6 +561,23 @@ def abrir_retomada(inp: BaseModel, *, tribunal: str, metodo: str) -> Iterator[Re
         retomada.fechar()
 
 
+def baixar_com_retomada(
+    inp: BaseModel, *, tribunal: str, metodo: str, baixar: Callable[[Retomada | None], _Brutos]
+) -> _Brutos | str:
+    """O retorno do ``*_download``: ``baixar(None)`` sem ``inp.retomada``; com ela, ``baixar(retomada)`` e a pasta.
+
+    Abre a pasta por :func:`abrir_retomada` (que confere a busca, trava a
+    pasta e anota nela a exceção da coleta) e passa a :class:`Retomada` a
+    ``baixar``, que a repassa ao laço (``retomada=``). O que muda entre
+    raspadores fica em ``baixar``, que recebe ``None`` sem a pasta (por
+    exemplo, um ``ler_parcial`` que depende dela), e ``metodo`` pode vir da
+    chamada.
+    """
+    with abrir_retomada(inp, tribunal=tribunal, metodo=metodo) as retomada:
+        brutos = baixar(retomada)
+    return brutos if retomada is None else retomada.caminho
+
+
 def tabela_da_retomada(
     brutos: list[Any] | PastaDeRetomada, ler: Callable[[list[Any]], pd.DataFrame]
 ) -> pd.DataFrame:
@@ -570,4 +593,4 @@ def tabela_da_retomada(
     if not (pasta / MANIFESTO).exists():
         raise ValueError(f"{pasta} não é uma pasta de retomada: falta o {MANIFESTO}.")
     ordem = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8")).get("ordem")
-    return _juntar([pasta / gravada.arquivo for gravada in _Indice(pasta).em_ordem(ordem)], lambda: ler([]))
+    return _juntar(pasta, _Indice(pasta).arquivos(ordem), lambda: ler([]))

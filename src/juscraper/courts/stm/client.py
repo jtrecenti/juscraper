@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
 
 from .download import avisar_expressao_exata, cjsg_download_manager
@@ -175,8 +175,11 @@ class STMScraper(HTTPScraper):
         datas = inp.model_dump(include=set(DATE_CANONICAL))
         if any(datas.values()):
             avisar_expressao_exata(inp.pesquisa, inp.buscar_em)
-        with abrir_retomada(inp, tribunal="STM", metodo="cjsg") as retomada:
-            brutos = cjsg_download_manager(
+        return baixar_com_retomada(
+            inp,
+            tribunal="STM",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
                 inp.pesquisa,
                 inp.paginas_normalizadas,
                 request_fn=self._request_with_retry,
@@ -189,8 +192,8 @@ class STMScraper(HTTPScraper):
                 relator_acordao=inp.relator_acordao,
                 revisor=inp.revisor,
                 assunto=inp.assunto,
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Extrai os documentos das páginas baixadas por :meth:`cjsg_download`.

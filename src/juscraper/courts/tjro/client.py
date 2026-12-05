@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -221,11 +221,14 @@ class TJROScraper(HTTPScraper):
             termo_exato=termo_exato,
             auto_chunk=auto_chunk,
         )
-        with abrir_retomada(inp, tribunal="TJRO", metodo="cjsg") as retomada:
-            brutos = cjsg_download_manager(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRO",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
                 inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
