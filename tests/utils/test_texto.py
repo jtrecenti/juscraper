@@ -2,16 +2,19 @@
 
 :func:`~juscraper.utils.texto.para_ascii` substitui o ``unidecode``;
 :func:`~juscraper.utils.texto.sem_acento` é a fonte única da remoção de
-acentos, conferida pelo gate no fim deste arquivo.
+acentos, e :func:`~juscraper.utils.texto.chave_de_comparacao` a da chave
+que compara o texto digitado com os nomes do portal; os dois gates no fim
+deste arquivo conferem isso.
 """
 
 import ast
 import unicodedata
+from collections.abc import Callable
 from typing import TypeGuard
 
 import pytest
 
-from juscraper.utils.texto import para_ascii, sem_acento
+from juscraper.utils.texto import chave_de_comparacao, para_ascii, sem_acento
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
 
 #: Blocos em que ``para_ascii`` promete o mesmo resultado do ``unidecode``:
@@ -76,6 +79,51 @@ def test_sem_acento(texto: str, esperado: str) -> None:
     assert sem_acento(texto) == esperado
 
 
+@pytest.mark.parametrize(
+    ("digitado", "do_portal"),
+    [
+        # Relator do TJRR: espaço duplo e nas pontas, acento e caixa mista.
+        ("  Cristóvão   suter ", "CRISTÓVÃO SUTER"),
+        # Caso do TRF3: espaço duplo, aspas e travessão tipográficos no portal.
+        ('corte idh - caso gomes lund e outros ("guerrilha do araguaia")',
+         "CORTE  IDH - CASO GOMES LUND E OUTROS (“GUERRILHA DO ARAGUAIA”)"),
+        ("casos brasileiros - providencias", "CASOS BRASILEIROS – PROVIDÊNCIAS"),
+        # Órgão do TRF3: "ª" digitado como "a".
+        ("11a turma recursal de sao paulo", "11ª TURMA RECURSAL DE SÃO PAULO"),
+        # Seção do TJRS.
+        (" CÍVEL ", "civel"),
+    ],
+)
+def test_chave_de_comparacao_casa_o_digitado_com_o_do_portal(digitado: str, do_portal: str) -> None:
+    assert chave_de_comparacao(digitado) == chave_de_comparacao(do_portal)
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("  CRISTÓVÃO   Suter ", "cristovao suter"),
+        ("2ª Câmara\tCível", "2a camara civel"),
+        ("“Straße” – nº 1", '"strasse" - no 1'),
+        # Sem equivalente em ASCII, a chave fica vazia.
+        (" ☃ ", ""),
+        ("", ""),
+    ],
+)
+def test_chave_de_comparacao(texto: str, esperado: str) -> None:
+    assert chave_de_comparacao(texto) == esperado
+
+
+def _fora_de_utils_texto(predicado: Callable[[ast.AST], TypeGuard[ast.expr | ast.stmt]]) -> list[str]:
+    """``modulo:linha`` de cada nó do pacote, fora de ``utils/texto.py``, em que ``predicado`` vale."""
+    return [
+        f"{modulo}:{no.lineno}"
+        for modulo, arvore in arvores_do_pacote().items()
+        if modulo != "utils/texto.py"
+        for no in nos_da_arvore(arvore)
+        if predicado(no)
+    ]
+
+
 _FORMAS_QUE_TIRAM_ACENTO = {"NFD", "NFKD"}
 
 
@@ -121,11 +169,32 @@ def test_decomposicao_unicode_so_em_utils_texto() -> None:
     é :func:`para_ascii` (NFKD). A mesma remoção já esteve escrita à mão no
     TJMT, no TJRR e no cpopg do TJSP, e numa tabela de seis letras no TJSC.
     """
-    fora = [
-        f"{modulo}:{no.lineno}"
-        for modulo, arvore in arvores_do_pacote().items()
-        if modulo != "utils/texto.py"
-        for no in nos_da_arvore(arvore)
-        if _tira_acento_a_mao(no)
-    ]
-    assert fora == []
+    assert _fora_de_utils_texto(_tira_acento_a_mao) == []
+
+
+def _chave_de_comparacao_a_mao(no: ast.AST) -> TypeGuard[ast.Call]:
+    """Qualquer ``.casefold()``, ou ``.lower()`` com ``para_ascii``/``sem_acento`` no receptor."""
+    if not (isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr in {"lower", "casefold"}):
+        return False
+    return no.func.attr == "casefold" or any(
+        nome_chamado(sub) in {"para_ascii", "sem_acento"} for sub in ast.walk(no.func.value)
+    )
+
+
+def test_chave_de_comparacao_so_em_utils_texto() -> None:
+    """Comparar texto sem caixa nem acento é :func:`chave_de_comparacao`, não ``casefold``/``lower`` à mão.
+
+    Todo ``casefold`` fora de ``utils/texto.py`` é reprovado; o ``lower``, só
+    quando ``para_ascii`` ou ``sem_acento`` está na mesma expressão
+    (``para_ascii(x).strip().lower()``, ``" ".join(sem_acento(x).split()).lower()``).
+    O gate pega as formas óbvias: um ``lower`` em outra linha, ou sem tirar
+    acento, passa, e a revisão continua valendo.
+
+    O TJRR, o TRF3 e o TJRS montavam cada um a sua chave (só sem acento sem
+    juntar espaços, ASCII com espaços juntados, ASCII só com ``strip``), e o
+    nome com espaço duplo casava num e não no outro. ``.upper()`` fica
+    liberado: o TJMT monta em maiúsculas o valor que a API casa, e não uma
+    chave. ``.lower()`` sobre texto que não passou por ``para_ascii`` ou
+    ``sem_acento`` (rótulo que vira nome de coluna, sigla de tribunal) também.
+    """
+    assert _fora_de_utils_texto(_chave_de_comparacao_a_mao) == []
