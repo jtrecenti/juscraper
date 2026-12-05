@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Any, ClassVar, NamedTuple
+from typing import Any, ClassVar
 
 import pandas as pd
 import requests
@@ -21,36 +21,24 @@ from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
-    avisar_falhas,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha_ou_inesperada,
 )
 from ...core.http import HTTPScraper
+from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, encerrar_pecas
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
 
-
-class _Consulta(NamedTuple):
-    """Resultado da consulta de um CNJ (peças só com ``download_pecas``).
-
-    ``encerradas`` conta as peças do fim de ``pecas_falhas`` que entraram lá
-    porque o download das peças parou (bloqueio ou erro de gravação), com o
-    ``motivo`` do processo.
-    """
-
-    bruto: dict[str, Any] | None
-    motivo: str | None
-    pecas: list[str]
-    pecas_falhas: list[dict[str, Any]]
-    encerradas: int = 0
+_Consulta = ConsultaComPecas[dict[str, Any]]
+"""Consulta de um CNJ, com os envelopes JSON em ``bruto``."""
 
 
 def _id_documento(doc: object) -> object:
@@ -169,7 +157,7 @@ class PJeAPIScraper(HTTPScraper):
                 "Baixe de novo com o *_download."
             )
         rows = linhas_de_processos(id_cnj_list, brutos, motivos, parse=parse_processo, logger=self._logger)
-        return [{"id_cnj": row["id_cnj"], **dict.fromkeys(COLUNAS_DETALHE), **row} for row in rows]
+        return [linha_com_colunas(row, ("id_cnj", *COLUNAS_DETALHE)) for row in rows]
 
     def _avisar(self, cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
         """Um ``UserWarning`` com os CNJs que falharam, atribuído ao método público ``metodo``."""
@@ -226,36 +214,20 @@ class PJeAPIScraper(HTTPScraper):
             df["pecas"] = [c.pecas for c in consultas]
             # Os stubs do pandas não aceitam coluna de listas.
             df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
-            self._avisar_pecas(cnjs, consultas, endpoint)
+            avisar_falhas_de_pecas(cnjs, consultas, f"{type(self).__name__}.{endpoint}")
         return df
-
-    def _avisar_pecas(self, cnjs: list[str], consultas: list[_Consulta], endpoint: str) -> None:
-        """Um ``UserWarning`` com as peças que falharam sem encerrar as peças do processo."""
-        # O bloqueio e o erro de gravação, que encerram as peças, já estão no
-        # aviso dos processos, pelo motivo_falha da linha.
-        falhas = [
-            f"processo {cnj}, peça {f['id']}: {f[COLUNA_MOTIVO_FALHA]}"
-            for cnj, c in zip(cnjs, consultas, strict=True)
-            for f in c.pecas_falhas[: len(c.pecas_falhas) - c.encerradas]
-        ]
-        avisar_falhas(
-            falhas,
-            f"{type(self).__name__}.{endpoint}",
-            "download(s) de peça",
-            "As peças que faltam estão na coluna pecas_falhas.",
-        )
 
     def _pecas_do_processo(self, cnj: str, bruto: dict[str, Any], app: AplicacaoPJe, base_dir: str) -> _Consulta:
         """Grava o PDF de cada documento em ``<base_dir>/<cnj>/<id do documento>.pdf``.
 
         A peça que falha vai para ``pecas_falhas`` com o motivo, e as demais
-        seguem. O bloqueio anti-bot vale para a sessão inteira: a bloqueada e
-        as seguintes, que não são pedidas, entram em ``pecas_falhas`` com
-        ``bloqueio_anti_bot``, e a consulta sai com esse motivo. Erro ao gravar
-        no disco (cheio, sem permissão) tende a se repetir: as peças do
-        processo param ali, a da vez e as seguintes entram em ``pecas_falhas``
-        com ``resposta_inesperada``, a consulta sai com esse motivo e o lote
-        segue, como na família ``_trf``. Lista de documentos fora do formato
+        seguem. O bloqueio anti-bot e o erro ao gravar no disco (cheio, sem
+        permissão) param as peças do processo
+        (:func:`~juscraper.core.pecas.encerrar_pecas`): a da vez e as
+        seguintes, que não são pedidas, entram em ``pecas_falhas`` com
+        ``bloqueio_anti_bot`` ou ``erro_de_gravacao``, e a consulta sai com
+        esse motivo. O lote segue no erro de gravação, como na família
+        ``_trf``. Lista de documentos fora do formato
         esperado vira aviso no log e o processo fica sem peças, sem derrubar o
         lote.
         """
@@ -277,25 +249,12 @@ class PJeAPIScraper(HTTPScraper):
                 # subir ``OSError``, então o daqui é sempre erro de disco.
                 gravar_arquivo(content, path)
             except (BotChallengeBlockedError, OSError) as exc:
-                return self._encerrar_pecas(cnj, _Consulta(bruto, None, paths, falhas), documentos[i:], exc)
+                return encerrar_pecas(
+                    _Consulta(bruto, None, paths, falhas), [_id_documento(d) for d in documentos[i:]], exc,
+                    rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=self._logger,
+                )
             paths.append(str(path))
         return _Consulta(bruto, None, paths, falhas)
-
-    def _encerrar_pecas(self, cnj: str, parcial: _Consulta, restantes: list[object], exc: Exception) -> _Consulta:
-        """A consulta cujas peças pararam num bloqueio ou num erro ao gravar.
-
-        ``parcial`` traz o que já foi gravado e as falhas até aqui. A peça da
-        vez e as seguintes (``restantes``), que não serão pedidas, também faltam.
-        """
-        bloqueio = isinstance(exc, BotChallengeBlockedError)
-        motivo = MOTIVO_BLOQUEIO_ANTI_BOT if bloqueio else MOTIVO_RESPOSTA_INESPERADA
-        self._logger.warning(
-            "%s: %s na peça %s do %s; as peças do processo param aqui: %s",
-            self.TRIBUNAL_NAME, "bloqueio anti-bot" if bloqueio else "erro ao gravar",
-            _id_documento(restantes[0]), cnj, exc,
-        )
-        falhas = [*parcial.pecas_falhas, *({"id": _id_documento(d), COLUNA_MOTIVO_FALHA: motivo} for d in restantes)]
-        return parcial._replace(motivo=motivo, pecas_falhas=falhas, encerradas=len(restantes))
 
     def _documentos_do_processo(self, cnj: str, bruto: dict[str, Any]) -> tuple[str, list[object]] | None:
         """``idProcesso`` e documentos de um processo; ``None`` quando não há peças a baixar.
@@ -455,7 +414,7 @@ class PJeAPIScraper(HTTPScraper):
                 ``pecas_falhas``. Aguarde alguns minutos ou troque de IP e peça
                 de novo só as linhas com ``motivo_falha``. Um erro ao gravar
                 uma peça (disco cheio, sem permissão) para as peças daquele
-                processo do mesmo jeito, com ``resposta_inesperada``, e o lote
+                processo do mesmo jeito, com ``erro_de_gravacao``, e o lote
                 segue.
 
         Raises:

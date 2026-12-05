@@ -169,7 +169,7 @@ class TRF3Scraper(PJeAPIScraper):
                 ``pecas_falhas``. Aguarde alguns minutos ou troque de IP e peça
                 de novo só as linhas com ``motivo_falha``. Um erro ao gravar
                 uma peça (disco cheio, sem permissão) para as peças daquele
-                processo do mesmo jeito, com ``resposta_inesperada``, e o lote
+                processo do mesmo jeito, com ``erro_de_gravacao``, e o lote
                 segue.
 
         Raises:

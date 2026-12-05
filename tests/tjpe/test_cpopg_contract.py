@@ -414,16 +414,16 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
 
     with (
         caplog.at_level("WARNING", logger="juscraper._trf"),
-        pytest.warns(UserWarning, match="resposta_inesperada") as avisos,
+        pytest.warns(UserWarning, match="erro_de_gravacao") as avisos,
     ):
         df = tjpe.cpopg([CNJ, OUTRO_CNJ], download_pecas=True, diretorio=str(tmp_path))
 
     primeiro, segundo = df.iloc[0], df.iloc[1]
     assert primeiro["processo"] is not None
-    assert primeiro["motivo_falha"] == "resposta_inesperada"
+    assert primeiro["motivo_falha"] == "erro_de_gravacao"
     assert [Path(p).stem for p in primeiro["pecas"]] == ids[: falha - 1]
     assert primeiro["pecas_falhas"] == [
-        {"id": i, "motivo_falha": "resposta_inesperada"} for i in ids[falha - 1 :]
+        {"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[falha - 1 :]
     ]
     assert anterior.read_bytes() == b"coleta anterior"
     assert not list(anterior.parent.glob("*.tmp"))
@@ -436,7 +436,7 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
     # Um aviso só, o dos processos: as peças que o erro encerrou não se repetem no das peças.
     (aviso,) = avisos
     assert "consulta(s) de processo" in str(aviso.message)
-    assert f"processo {CNJ}: resposta_inesperada" in str(aviso.message)
+    assert f"processo {CNJ}: erro_de_gravacao" in str(aviso.message)
 
 
 @responses.activate

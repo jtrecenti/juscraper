@@ -27,7 +27,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any, ClassVar, Protocol, TypeVar
 
 import requests
@@ -441,7 +441,8 @@ def linhas_de_processos(
 
     O bruto ``None`` vira linha só com ``id_cnj`` e o motivo do download. O
     bruto que ``parse`` recusa também, com :data:`MOTIVO_RESPOSTA_INESPERADA`
-    quando o download não trouxe motivo, e o lote segue.
+    quando o download não trouxe motivo, e o lote segue. As colunas do
+    detalhe que faltam entram depois, por :func:`linha_com_colunas`.
     """
     rows: list[dict[str, Any]] = []
     for cnj, bruto, motivo_download in zip(cnjs, brutos, motivos, strict=True):
@@ -455,6 +456,16 @@ def linhas_de_processos(
                 motivo = motivo or MOTIVO_RESPOSTA_INESPERADA
         rows.append({**record, "id_cnj": cnj, COLUNA_MOTIVO_FALHA: motivo})
     return rows
+
+
+def linha_com_colunas(linha: Mapping[str, Any], colunas: Iterable[str]) -> dict[str, Any]:
+    """``linha`` com cada coluna de ``colunas`` que falta em ``None``, na ordem de ``colunas``.
+
+    A linha não lida traz só a chave do processo (e o motivo); sem o
+    preenchimento, um lote sem nenhuma linha lida sairia sem as colunas do
+    detalhe (#442). As chaves de ``linha`` fora de ``colunas`` vêm depois.
+    """
+    return {**dict.fromkeys(colunas), **linha}
 
 
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:

@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, ClassVar, NamedTuple, TypeVar
+from typing import Any, ClassVar, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -29,16 +29,16 @@ from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
-    avisar_falhas,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha_ou_inesperada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, encerrar_pecas
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
@@ -69,27 +69,12 @@ _T = TypeVar("_T")
 
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
-
-    A linha não lida traz só ``id_cnj`` (e ``motivo_falha``); sem o preenchimento,
-    um lote sem nenhuma linha lida sairia sem as colunas do detalhe (#442).
-    """
-    return pd.DataFrame([{**dict.fromkeys(COLUNAS_DETALHE), **row} for row in rows])
+    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
+    return pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
 
 
-class _Consulta(NamedTuple):
-    """Resultado da consulta de um CNJ (peças só com ``download_pecas``).
-
-    ``encerradas`` conta as peças do fim de ``pecas_falhas`` que entraram lá
-    porque o download das peças parou (bloqueio ou erro de gravação), com o
-    ``motivo`` do processo.
-    """
-
-    html: str | None
-    motivo: str | None
-    pecas: list[str]
-    pecas_falhas: list[dict[str, str]]
-    encerradas: int = 0
+_Consulta = ConsultaComPecas[str]
+"""Consulta de um CNJ, com o HTML do detalhe em ``bruto``."""
 
 
 @dataclass
@@ -103,14 +88,6 @@ class _SessaoDasPecas:
     renovada: bool = False
     tokens: dict[str, str] = field(default_factory=dict)
     sem_ca: bool = False
-
-
-def _encerrar_pecas(
-    html: str, motivo: str, paths: list[str], falhas: list[dict[str, str]], restantes: list[tuple[str, str]]
-) -> _Consulta:
-    """A consulta cujas peças pararam: a peça da vez e as seguintes, que não são pedidas, também faltam."""
-    falhas = [*falhas, *({"id": d, COLUNA_MOTIVO_FALHA: motivo} for _, d in restantes)]
-    return _Consulta(html, motivo, paths, falhas, encerradas=len(restantes))
 
 
 class TRFConsultaScraper(HTTPScraper):
@@ -395,7 +372,7 @@ class TRFConsultaScraper(HTTPScraper):
         cnjs = self._coerce_id_cnj(id_cnj, "cpopg_download", **kwargs)
         consultas = self._baixar(cnjs)
         self._avisar(cnjs, [c.motivo for c in consultas], "cpopg_download")
-        return [c.html for c in consultas]
+        return [c.bruto for c in consultas]
 
     def cpopg_parse(
         self,
@@ -492,7 +469,7 @@ class TRFConsultaScraper(HTTPScraper):
                 no aviso dos processos, pelo ``motivo_falha`` da linha. Um erro
                 ao gravar uma peça (disco cheio, sem permissão) encerra as peças
                 daquele processo: a peça e as seguintes, que não são pedidas,
-                entram em ``pecas_falhas`` com ``resposta_inesperada``, a linha
+                entram em ``pecas_falhas`` com ``erro_de_gravacao``, a linha
                 sai com o detalhe e esse ``motivo_falha``, que, como o bloqueio,
                 sai só no aviso dos processos, e o lote segue. A sessão do PJe
                 que expira no meio das peças é renovada uma vez por processo, e
@@ -547,7 +524,7 @@ class TRFConsultaScraper(HTTPScraper):
         )
         pecas_dir = self._pasta_das_pecas(self._rotulo("cpopg"), diretorio=diretorio, download_pecas=download_pecas)
         consultas = self._baixar(cnjs, pecas_dir)
-        htmls = [c.html for c in consultas]
+        htmls = [c.bruto for c in consultas]
         motivos = [c.motivo for c in consultas]
         rows = linhas_de_processos(cnjs, htmls, motivos, parse=parse_detail, logger=logger)
         self._avisar(cnjs, [r[COLUNA_MOTIVO_FALHA] for r in rows], "cpopg")
@@ -556,32 +533,18 @@ class TRFConsultaScraper(HTTPScraper):
             df["pecas"] = [c.pecas for c in consultas]
             # Os stubs do pandas não aceitam coluna de listas.
             df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
-            self._avisar_pecas(cnjs, consultas)
+            avisar_falhas_de_pecas(cnjs, consultas, self._rotulo("cpopg"))
         return df
-
-    def _avisar_pecas(self, cnjs: list[str], consultas: list[_Consulta]) -> None:
-        """Um ``UserWarning`` com as peças que falharam sem encerrar as peças do processo."""
-        # O bloqueio e o erro de gravação, que encerram as peças, já estão no
-        # aviso dos processos, pelo motivo_falha da linha.
-        falhas = [
-            f"processo {cnj}, peça {f['id']}: {f[COLUNA_MOTIVO_FALHA]}"
-            for cnj, c in zip(cnjs, consultas, strict=True)
-            for f in c.pecas_falhas[: len(c.pecas_falhas) - c.encerradas]
-        ]
-        avisar_falhas(
-            falhas,
-            self._rotulo("cpopg"),
-            "download(s) de peça",
-            "As peças que faltam estão na coluna pecas_falhas.",
-        )
 
     def _pecas_do_processo(
         self, cnj: str, html: str, base_dir: str
     ) -> _Consulta:
         """A consulta de um processo com as peças.
 
-        O motivo é ``bloqueio_anti_bot`` quando o download parou num bloqueio, e
-        ``resposta_inesperada`` quando parou num erro ao gravar uma peça.
+        O bloqueio anti-bot e o erro ao gravar uma peça param as peças do
+        processo (:func:`~juscraper.core.pecas.encerrar_pecas`), e a consulta
+        sai com ``bloqueio_anti_bot`` ou ``erro_de_gravacao``; o lote segue no
+        erro de gravação.
 
         A sessão que expira no meio das peças é renovada uma vez por processo
         (:meth:`_peca`). A peça sem ``ca`` na sessão nova vai para as falhas
@@ -590,40 +553,39 @@ class TRFConsultaScraper(HTTPScraper):
         """
         proc_dir = Path(base_dir) / cnj
         paths: list[str] = []
-        falhas: list[dict[str, str]] = []
+        falhas: list[dict[str, Any]] = []
         documentos = extract_documento_urls(html)
         sessao = _SessaoDasPecas()
         for i, (ca, doc_id) in enumerate(documentos):
-            try:
-                content = self._peca(cnj, ca, doc_id, sessao)
-            except BotChallengeBlockedError as exc:
-                logger.warning(
-                    "%s: bloqueio anti-bot na peça %s do %s; as peças param aqui: %s",
-                    self.TRIBUNAL_NAME, doc_id, cnj, exc,
-                )
-                return _encerrar_pecas(html, MOTIVO_BLOQUEIO_ANTI_BOT, paths, falhas, documentos[i:])
-            except ImportError:
-                raise
-            except Exception as exc:  # noqa: BLE001 — resiliência por peça
-                logger.warning("Erro ao baixar peça %s do %s: %s", doc_id, cnj, exc)
-                falhas.append({"id": doc_id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)})
-                continue
-            if content is None:
-                falhas.append({"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
-                continue
             path = proc_dir / f"{doc_id}.html"
             try:
+                content = self._baixar_peca(cnj, ca, doc_id, sessao)
+                if isinstance(content, dict):
+                    falhas.append(content)
+                    continue
+                # ``_baixar_peca`` não deixa subir ``OSError``: o daqui é erro
+                # de disco, que tende a se repetir nas peças seguintes.
                 gravar_arquivo(content, path)
-            except OSError as exc:
-                # Erro de disco (cheio, sem permissão) tende a se repetir nas
-                # peças seguintes, então elas param; o lote segue.
-                logger.warning(
-                    "%s: erro ao gravar a peça %s do %s; as peças do processo param aqui: %s",
-                    self.TRIBUNAL_NAME, doc_id, cnj, exc,
+            except (BotChallengeBlockedError, OSError) as exc:
+                return encerrar_pecas(
+                    _Consulta(html, None, paths, falhas), [d for _, d in documentos[i:]], exc,
+                    rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=logger,
                 )
-                return _encerrar_pecas(html, MOTIVO_RESPOSTA_INESPERADA, paths, falhas, documentos[i:])
             paths.append(str(path))
         return _Consulta(html, None, paths, falhas)
+
+    def _baixar_peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes | dict[str, Any]:
+        """O conteúdo da peça, ou a falha dela com o motivo; bloqueio anti-bot e ``ImportError`` sobem."""
+        try:
+            content = self._peca(cnj, ca, doc_id, sessao)
+        except (BotChallengeBlockedError, ImportError):
+            raise
+        except Exception as exc:  # noqa: BLE001 — resiliência por peça
+            logger.warning("Erro ao baixar peça %s do %s: %s", doc_id, cnj, exc)
+            return {"id": doc_id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
+        if content is None:
+            return {"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
+        return content
 
     def _peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes | None:
         """O conteúdo da peça ``doc_id``, renovando a sessão uma vez por processo se ela expirou.
