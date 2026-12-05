@@ -10,7 +10,7 @@ import requests
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.waf import USER_AGENT
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
@@ -110,15 +110,18 @@ class TJTOScraper(HTTPScraper):
         entra na identidade da busca no lugar da ``instancia``.
         """
         metodo = "cjsg" if instancia == "2" else "cjpg"
-        with abrir_retomada(inp, tribunal="TJTO", metodo=metodo) as retomada:
-            brutos = cjsg_download_manager(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJTO",
+            metodo=metodo,
+            baixar=lambda retomada: cjsg_download_manager(
                 inp,
                 instancia=instancia,
                 request_fn=self._request_with_retry,
                 sleep_time=self.sleep_time,
                 retomada=retomada,
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     # --- cjsg (2o grau) ---
 

@@ -8,7 +8,7 @@ import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search, ler_data_usuario
 
 from .download import cjsg_download_manager
@@ -189,7 +189,7 @@ class TJPBScraper(HTTPScraper):
                 **kwargs,
             )
         except ColetaParcialError as exc:
-            exc.resultado = _na_janela_de_julgamento(exc.resultado, raw_inicio, raw_fim)
+            exc.ajustar_resultado(lambda tabela: _na_janela_de_julgamento(tabela, raw_inicio, raw_fim))
             raise
         return _na_janela_de_julgamento(self.cjsg_parse(brutos), raw_inicio, raw_fim)
 
@@ -231,11 +231,14 @@ class TJPBScraper(HTTPScraper):
             decisoes=decisoes,
             auto_chunk=auto_chunk,
         )
-        with abrir_retomada(inp, tribunal="TJPB", metodo="cjsg") as retomada:
-            brutos = cjsg_download_manager(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJPB",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
                 inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Parse downloaded CJSG JSON responses.

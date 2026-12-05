@@ -742,7 +742,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   argument, a failed first request) takes a new search.
 - When a request fails after some page is stored, `ColetaParcialError.resultado`
   holds every table in the folder, from this session and earlier ones, and the
-  message says to repeat the same call. Interrupting with Ctrl-C also keeps
+  message says to repeat the same call. The tables are read on the first access
+  to `.resultado`, not when the collection stops, so the error of a folder with
+  tens of thousands of pages is raised without waiting for that read; keep the
+  folder in place until you read `.resultado`. If that read fails, the failure
+  is raised on the access, with a note. Interrupting with Ctrl-C also keeps
   what was stored.
 - With the split by date (`auto_chunk`), the search goes to the portal as
   asked, also without an end date, but the first session fixes in the folder

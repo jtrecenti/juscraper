@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PERFIL_CJSG, cjsg_download_manager
@@ -127,11 +127,14 @@ class TJRSScraper(HTTPScraper):
             tipo_processo=tipo_processo,
             secao=secao,
         )
-        with abrir_retomada(inp, tribunal="TJRS", metodo="cjsg") as retomada:
-            brutos = cjsg_download_manager(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRS",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
                 inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> 'pd.DataFrame':
         """Lê as páginas brutas de :meth:`cjsg_download` num DataFrame, uma linha por decisão.

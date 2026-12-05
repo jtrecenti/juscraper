@@ -10,7 +10,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.utils.pagination import PastaDeRetomada, abrir_retomada, tabela_da_retomada
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download as _cjsg_download
@@ -103,11 +103,14 @@ class TJRJScraper(HTTPScraper):
             orgao_codigo=orgao_codigo,
         )
 
-        with abrir_retomada(inp, tribunal="TJRJ", metodo="cjsg") as retomada:
-            brutos = _cjsg_download(
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRJ",
+            metodo="cjsg",
+            baixar=lambda retomada: _cjsg_download(
                 inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada,
-            )
-        return brutos if retomada is None else retomada.caminho
+            ),
+        )
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê os payloads JSON baixados por :meth:`cjsg_download`.
