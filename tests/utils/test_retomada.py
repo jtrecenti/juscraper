@@ -607,3 +607,48 @@ def test_coluna_datetime_em_segundos_volta_na_mesma_unidade(tmp_path):
 
     esperado = _parse_com_hora([_pagina(n) for n in (1, 2, 3)])
     pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, _parse), esperado)
+
+
+def test_coluna_datetime_com_fuso_volta_como_era(tmp_path):
+    """A coluna com fuso não passa pela troca de unidade, que a recusaria (``astype`` sem fuso)."""
+    def _parse_com_fuso(paginas: list[dict]) -> pd.DataFrame:
+        df = _parse(paginas)
+        return df.assign(hora=pd.to_datetime(["2025-01-15T10:00"] * len(df), utc=True))
+
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        _laco(retomada, _Portal(), _parse_com_fuso)
+
+    esperado = _parse_com_fuso([_pagina(n) for n in (1, 2, 3)])
+    pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, _parse), esperado)
+
+
+def test_chaves_das_listas_nao_dependem_da_ordem_entre_nomes_diferentes():
+    """``"A/B"`` e ``"A_B"`` dão a mesma chave simples: o sufixo vem do nome, e a ordem do índice não as troca."""
+    chaves = retomada_mod.chaves_das_listas(["A/B", "A_B", "Outra"])
+    trocadas = retomada_mod.chaves_das_listas(["A_B", "A/B", "Outra"])
+
+    assert len(set(chaves)) == 3
+    assert chaves[:2] == trocadas[1::-1]
+    assert chaves[2] == "Outra"
+    assert retomada_mod.chaves_das_listas(["", ""]) == ["_", "_-2"]  # nome igual: só a posição separa
+
+
+def test_pasta_recusada_no_meio_da_coleta_nao_vira_coleta_parcial(tmp_path):
+    """A recusa da pasta (o caminho que mudou) sobe como veio: repetir a chamada não a resolve."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.gravar(1, _parse([_pagina(1)]), (2, ["doc0", "doc1"]))
+        recusa = retomada_mod.PastaRecusadaError("use outra pasta")
+        assert retomada.coleta_parcial(recusa, lambda: _parse([])) is None
+        assert retomada.coleta_parcial(ConnectionError("x"), lambda: _parse([])) is not None
+
+
+def test_pasta_de_outro_formato_levanta(tmp_path):
+    _baixar(tmp_path, _Portal())
+    manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
+    (tmp_path / MANIFESTO).write_text(json.dumps({**manifesto, "formato": 1}), encoding="utf-8")
+
+    with pytest.raises(retomada_mod.PastaRecusadaError, match="outro formato"):
+        _baixar(tmp_path, _Portal())

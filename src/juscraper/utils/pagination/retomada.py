@@ -28,6 +28,7 @@ do raspador, que devolve então a pasta; o ``*_parse`` a lê por
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import json
 import os
@@ -56,11 +57,24 @@ if TYPE_CHECKING:
 MANIFESTO = "manifest.json"
 INDICE = "indice.jsonl"
 TRAVA = ".lock"
-FORMATO = 1
+FORMATO = 2
+"""Versão do formato da pasta; a 2 separa as partes (``partes/``, ``ordem`` e ``totais`` por parte)."""
 COLUNAS_JSON = b"juscraper:colunas_json"
 """Chave, nos metadados do Parquet, das colunas gravadas em JSON (:func:`_em_parquet`)."""
 
 PastaDeRetomada = str | os.PathLike[str]
+
+
+class PastaRecusadaError(ValueError):
+    """A pasta de ``retomada=`` não serve para esta busca; repetir a chamada não resolve.
+
+    Subclasse de ``ValueError``: outra busca, arquivos alheios, manifesto
+    corrompido, outra execução na pasta ou o caminho da coleta que mudou.
+    Nunca vira ``ColetaParcialError`` (:meth:`Retomada.coleta_parcial`),
+    cuja mensagem manda repetir a mesma chamada.
+    """
+
+
 _Brutos = TypeVar("_Brutos")
 
 
@@ -168,10 +182,22 @@ def chave_da_parte(nome: str) -> str:
 
 
 def chaves_das_listas(nomes: list[str]) -> list[str]:
-    """As chaves (:func:`chave_da_parte`) das listas de um índice, sem repetir: a repetida leva a posição."""
+    """As chaves (:func:`chave_da_parte`) das listas de um índice, sem repetir.
+
+    Nomes diferentes que dão a mesma chave (``"A/B"`` e ``"A_B"``) levam todos
+    um sufixo tirado do nome, e não da posição: a ordem do índice pode mudar
+    entre sessões, e cada lista tem de voltar à sua parte. Só o nome repetido
+    igual leva a posição.
+    """
+    simples = [chave_da_parte(nome) for nome in nomes]
+    nomes_por_chave: dict[str, set[str]] = {}
+    for nome, chave in zip(nomes, simples, strict=True):
+        nomes_por_chave.setdefault(chave, set()).add(nome)
     chaves: list[str] = []
-    for posicao, nome in enumerate(nomes):
-        chave = chave_da_parte(nome)
+    for posicao, (nome, simples_do_nome) in enumerate(zip(nomes, simples, strict=True)):
+        chave = simples_do_nome
+        if len(nomes_por_chave[chave]) > 1:
+            chave = f"{chave}-{hashlib.sha1(nome.encode('utf-8'), usedforsecurity=False).hexdigest()[:8]}"
         chaves.append(f"{chave}-{posicao + 1}" if chave in chaves else chave)
     return chaves
 
@@ -267,11 +293,11 @@ class Retomada:
         # As partes de :meth:`parte` em que esta vista grava; vazio na pasta aberta.
         self.prefixo: tuple[str, ...] = ()
         if pasta.exists() and not pasta.is_dir():
-            raise ValueError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
+            raise PastaRecusadaError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
         if pasta.is_dir() and not (pasta / MANIFESTO).exists():
             ocupada = sorted(p.name for p in pasta.iterdir() if p.name != TRAVA)
             if ocupada:
-                raise ValueError(
+                raise PastaRecusadaError(
                     f"A pasta {pasta} tem arquivos ({', '.join(ocupada[:3])}) e não é de uma retomada: "
                     "use uma pasta vazia ou nova."
                 )
@@ -281,7 +307,7 @@ class Retomada:
             _travar(self._trava)
         except OSError as exc:
             self.fechar()
-            raise ValueError(f"A pasta de retomada {pasta} já está em uso por outra execução.") from exc
+            raise PastaRecusadaError(f"A pasta de retomada {pasta} já está em uso por outra execução.") from exc
         self._indice = _Indice(pasta)
         try:
             self.manifesto = self._abrir_manifesto()
@@ -336,14 +362,16 @@ class Retomada:
             manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
             formato, anterior = manifesto["formato"], manifesto["identidade"]
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise ValueError(f"Manifesto de retomada corrompido em {arquivo}: {exc!r}") from exc
+            raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {exc!r}") from exc
         if formato != FORMATO:
-            raise ValueError(f"A pasta {self.pasta} é de outro formato de retomada ({formato}); use outra pasta.")
+            raise PastaRecusadaError(
+                f"A pasta {self.pasta} é de outro formato de retomada ({formato}); use outra pasta."
+            )
         if anterior == self.identidade:
             return manifesto
         if not self._indice.paginas and not self._indice.janelas:
             return self._novo_manifesto()  # nada baixado: a chamada anterior parou antes, e esta recomeça
-        raise ValueError(
+        raise PastaRecusadaError(
             f"A pasta de retomada {self.pasta} guarda outra busca ({_diferencas(anterior, self.identidade)}). "
             "Repita os mesmos parâmetros, inclusive paginas, ou use outra pasta."
         )
@@ -513,7 +541,7 @@ class Retomada:
         if anterior == "divisao":
             return True
         if anterior == "laco" and dividir and self.tem_itens():
-            raise ValueError(
+            raise PastaRecusadaError(
                 f"{self.tribunal}: a busca passou do teto desde a sessão que começou a pasta {self.pasta}, que a "
                 "baixava sem divisão; dividida por data, ela baixaria de novo o que já está na pasta. Para a "
                 "busca de agora inteira, use outra pasta."
@@ -537,7 +565,7 @@ class Retomada:
         a falha da leitura sobe no acesso, com uma nota, e a da página
         continua no erro (``__cause__`` e ``falhas``).
         """
-        if not self._indice.paginas:
+        if not self._indice.paginas or isinstance(exc, PastaRecusadaError):
             return None
         texto = (
             f"{self.tribunal}: a coleta parou ({exc!r}). As {len(self._indice.paginas)} página(s) gravadas em "
@@ -646,6 +674,8 @@ def _repor_unidades(tabela: pd.DataFrame, metadados: dict[str, Any]) -> None:
     """Põe de volta, no lugar, a unidade de cada coluna ``datetime64`` que os metadados do pandas guardam."""
     for coluna in metadados.get("columns", []):
         tipo, nome = coluna.get("numpy_type") or "", coluna["name"]
+        if coluna.get("pandas_type") == "datetimetz":
+            continue  # com fuso, o Arrow já devolve a unidade e o fuso gravados
         if re.fullmatch(r"datetime64\[\w+\]", tipo) and nome in tabela and tabela[nome].dtype != tipo:
             tabela[nome] = tabela[nome].astype(tipo)
 
