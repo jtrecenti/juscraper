@@ -180,7 +180,18 @@ getattr(resp, "status_code", None)
     assert sorted(_status_lido_a_mao(ast.parse(codigo))) == [2, 3, 4]
 
 
-_TIPOS_DE_ERRO_DE_DISCO = ("OSError", "IOError", "EnvironmentError", "ErroDeGravacaoError")
+_TIPOS_DE_ERRO_DE_DISCO = frozenset({
+    "OSError", "IOError", "EnvironmentError", "ErroDeGravacaoError",
+    "PermissionError", "FileExistsError", "FileNotFoundError", "IsADirectoryError", "NotADirectoryError",
+})
+
+
+def _nomes(no: ast.AST) -> set[str]:
+    """Nomes em ``no``, soltos (``OSError``) ou como atributo (``download.ErroDeGravacaoError``)."""
+    return {
+        n.id if isinstance(n, ast.Name) else n.attr
+        for n in ast.walk(no) if isinstance(n, ast.Name | ast.Attribute)
+    }
 
 
 def _motivo_escrito_no_except_de_disco(arvore: ast.Module) -> list[int]:
@@ -189,8 +200,7 @@ def _motivo_escrito_no_except_de_disco(arvore: ast.Module) -> list[int]:
     for no in ast.walk(arvore):
         if not (isinstance(no, ast.ExceptHandler) and no.type is not None):
             continue
-        capturados = {n.id for n in ast.walk(no.type) if isinstance(n, ast.Name)}
-        if not capturados.intersection(_TIPOS_DE_ERRO_DE_DISCO):
+        if not _nomes(no.type) & _TIPOS_DE_ERRO_DE_DISCO:
             continue
         linhas.extend(
             filho.lineno for corpo in no.body for filho in ast.walk(corpo)
@@ -214,7 +224,7 @@ def test_erro_de_disco_sem_motivo_escrito_no_except():
 
 
 def test_gate_do_erro_de_disco_ve_cada_forma():
-    """O gate acha a constante e o literal no ``except`` de disco, mas não em outro ``except``."""
+    """O gate acha a constante e o literal no ``except`` de disco (subclasse e atributo inclusos), mas não em outro."""
     codigo = '''
 try:
     gravar()
@@ -224,19 +234,33 @@ except (BotChallengeBlockedError, ErroDeGravacaoError):
     motivo = "resposta_inesperada"
 except ValueError:
     motivo = MOTIVO_RESPOSTA_INESPERADA
+except PermissionError:
+    motivo = MOTIVO_RESPOSTA_INESPERADA
+except download.ErroDeGravacaoError:
+    motivo = MOTIVO_RESPOSTA_INESPERADA
 '''
-    assert sorted(_motivo_escrito_no_except_de_disco(ast.parse(codigo))) == [5, 7]
+    assert sorted(_motivo_escrito_no_except_de_disco(ast.parse(codigo))) == [5, 7, 11, 13]
 
 
 PECAS_SO_EM = "core/pecas.py"
 
 
+_CONSTRUTORES_DA_CONSULTA = frozenset({"ConsultaComPecas", "_Consulta"})
+
+
 def _encerramento_de_pecas(arvore: ast.Module) -> list[int]:
-    """Linhas que encerram peças à mão: função ``*encerrar_pecas`` definida ou ``encerradas=`` numa chamada."""
+    """Linhas que encerram peças à mão.
+
+    Função ``*encerrar_pecas`` definida, ``encerradas=`` numa chamada ou a
+    consulta montada com o 5º campo (``encerradas``) posicional.
+    """
     return [
         no.lineno for no in ast.walk(arvore)
-        if (isinstance(no, ast.FunctionDef) and no.name.endswith("encerrar_pecas"))
-        or (isinstance(no, ast.Call) and any(k.arg == "encerradas" for k in no.keywords))
+        if (isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef) and no.name.endswith("encerrar_pecas"))
+        or (isinstance(no, ast.Call) and (
+            any(k.arg == "encerradas" for k in no.keywords)
+            or (len(no.args) >= 5 and _nomes(no.func) & _CONSTRUTORES_DA_CONSULTA)
+        ))
     ]
 
 
@@ -254,14 +278,17 @@ def test_pecas_encerradas_so_por_encerrar_pecas():
 
 
 def test_gate_das_pecas_encerradas_ve_cada_forma():
-    """O gate acha a função e o ``encerradas=``, mas não a chamada do helper."""
+    """O gate acha a função e o ``encerradas=``, nomeado ou posicional, mas não a chamada do helper."""
     codigo = '''
 def _encerrar_pecas(consulta):
     return consulta._replace(encerradas=2)
 _Consulta(html, motivo, [], [], encerradas=1)
 encerrar_pecas(parcial, ids, exc, rotulo="TRF5, processo 1", logger=logger)
+async def encerrar_pecas(consulta): ...
+pecas.ConsultaComPecas(html, motivo, [], falhas, len(extras))
+_Consulta(html, None, paths, falhas)
 '''
-    assert sorted(_encerramento_de_pecas(ast.parse(codigo))) == [2, 3, 4]
+    assert sorted(_encerramento_de_pecas(ast.parse(codigo))) == [2, 3, 4, 6, 7]
 
 
 COLUNAS_SO_EM = "core/failures.py"

@@ -1,7 +1,7 @@
 """Peças baixadas junto com a consulta de um processo (``download_pecas=True``).
 
-Comum ao ``cpopg`` da família ``_trf`` (TRF5, TJPE) e ao ``cpopg`` e ao
-``cposg`` da família ``_pje_api`` (TRF1, TRF3): o resultado da consulta de um
+Comum ao ``cpopg`` da família ``_trf`` (TRF5, TJPE) e à família
+``_pje_api`` (``cpopg`` do TRF1, ``cpopg`` e ``cposg`` do TRF3): o resultado da consulta de um
 CNJ com as peças, o encerramento das peças de um processo num bloqueio ou num
 erro ao gravar, e o aviso das peças que falharam sozinhas.
 """
