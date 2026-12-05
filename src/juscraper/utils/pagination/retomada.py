@@ -188,7 +188,7 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
     for posicao, (nome, simples_do_nome) in enumerate(zip(nomes, simples, strict=True)):
         chave = simples_do_nome
         if len(nomes_por_chave[chave]) > 1:
-            chave = f"{chave}-{hashlib.sha1(nome.encode('utf-8'), usedforsecurity=False).hexdigest()[:8]}"
+            chave = f"{chave}-{hashlib.sha256(nome.encode('utf-8')).hexdigest()[:8]}"
         if chave in usadas:
             chave = f"{chave}-{posicao + 1}"
         usadas.add(chave)
