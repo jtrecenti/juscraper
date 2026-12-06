@@ -28,7 +28,7 @@ from juscraper.courts._esaj.parse import (
     cjsg_parse_manager,
 )
 from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
-from tests._helpers import falhar_leitura_em, load_sample
+from tests._helpers import com_nota, falhar_leitura_em, load_sample
 
 _TESTS = Path(__file__).parents[1]
 
@@ -703,6 +703,21 @@ class TestCJSGParseManager:
             cjsg_parse_manager(str(tmp_path))
 
         assert isinstance(excecao.value.__cause__, AttributeError)
+
+    def test_nota_do_primeiro_erro_entra_na_mensagem(self, tmp_path, monkeypatch):
+        """A nota do erro da página perdida sai na mensagem, que o ``{erro}`` não mostrava."""
+
+        def erro(mensagem: str) -> AttributeError:
+            return com_nota(AttributeError(mensagem), "cjsg_parse: é o item 3.")
+
+        html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
+        (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
+        (tmp_path / "ruim.html").write_text(html, encoding="utf-8")
+        falhar_leitura_em(monkeypatch, esaj_parse, "_parse_single_page", "ruim.html", erro=erro)
+
+        esperado = r"ruim\.html: AttributeError\(.+\) cjsg_parse: é o item 3\. As 1 "
+        with pytest.raises(ColetaParcialError, match=esperado):
+            cjsg_parse_manager(str(tmp_path))
 
     def test_arquivo_unico_com_erro_propaga_o_erro_do_parser(self, tmp_path, monkeypatch):
         """Sem diretório não há o que descartar: o erro original sobe sem embrulho."""

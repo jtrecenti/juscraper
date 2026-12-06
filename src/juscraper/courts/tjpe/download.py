@@ -22,6 +22,7 @@ from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
+from juscraper.core.failures import descrever_erro, texto_do_erro
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
@@ -913,16 +914,19 @@ def _levantar_parcial_dos_meios(
         except Exception as erro_de_leitura:  # noqa: BLE001 - qualquer falha do parse; quem chamou relança exc
             exc.add_note(
                 f"Essa é a busca com meio_tramitacao={meio!r}. As {len(baixadas)} página(s) do meio "
-                f"anterior não puderam ser lidas ({erro_de_leitura!r}); o resultado parcial delas se perdeu."
+                f"anterior não puderam ser lidas ({descrever_erro(erro_de_leitura)}); "
+                "o resultado parcial delas se perdeu."
             )
             return
     if parcial is not None:
         partes.append(parcial.resultado)
-        mensagem = f"{parcial} Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo."
+        mensagem = (
+            f"{texto_do_erro(parcial)} Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo."
+        )
         falhas, causa = parcial.falhas, parcial.__cause__
     else:
         mensagem = (
-            f"TJPE cjsg: a busca com meio_tramitacao={meio!r} falhou ({exc!r}), e a coleta parou; "
+            f"TJPE cjsg: a busca com meio_tramitacao={meio!r} falhou ({descrever_erro(exc)}), e a coleta parou; "
             f"pode ser refeita com meio_tramitacao={meio!r}."
         )
         falhas, causa = [(None, None, exc)], exc
