@@ -94,25 +94,18 @@ def test_sem_tipo_a_parte_para_a_contagem_no_teto():
 
 def test_pelo_menos_sai_da_busca_com_teto():
     """O "pelo menos" dos avisos sai de ``BuscaComTeto.descrever`` (ou ``descrever_contagem``)."""
-    contagem: dict[str, list[int]] = {}
-    for rel, arvore in _dos_raspadores().items():
-        if linhas := _linhas_com_pelo_menos(arvore):
-            contagem[rel] = linhas
+    contagem = {rel: linhas for rel, arvore in _dos_raspadores().items() if (linhas := _linhas_com_pelo_menos(arvore))}
+    # Também as exceções sem ocorrência: a que sobra sai da lista.
     reprovados = {
-        rel: linhas for rel, linhas in contagem.items()
-        if len(linhas) != EXCECOES_PELO_MENOS.get(rel, (0, ""))[0]
+        rel: contagem.get(rel, [])
+        for rel in contagem.keys() | EXCECOES_PELO_MENOS.keys()
+        if len(contagem.get(rel, [])) != EXCECOES_PELO_MENOS.get(rel, (0, ""))[0]
     }
     assert not reprovados, (
-        f'"pelo menos" montado à mão: {reprovados}. Use busca.descrever(total) ou, no laço próprio que não monta '
-        "a busca, descrever_contagem(total, teto_da_contagem) (utils/busca_com_teto.py). Exceção deliberada vai "
-        "em EXCECOES_PELO_MENOS, com o número de ocorrências e o motivo."
+        f'"pelo menos" montado à mão, ou exceção que não vale mais: {reprovados}. Use busca.descrever(total) ou, no '
+        "laço próprio que não monta a busca, descrever_contagem(total, teto_da_contagem) (utils/busca_com_teto.py). "
+        "Exceção deliberada vai em EXCECOES_PELO_MENOS, com o número de ocorrências e o motivo."
     )
-
-
-def test_excecoes_ainda_existem():
-    """Cada exceção aponta para um arquivo que ainda monta o texto: a que sobra sai da lista."""
-    sobrando = [rel for rel in EXCECOES_PELO_MENOS if rel not in _dos_raspadores()]
-    assert not sobrando, f"Exceções de arquivos que não existem mais: {sobrando}"
 
 
 def test_o_gate_reconhece_o_pelo_menos_a_mao():

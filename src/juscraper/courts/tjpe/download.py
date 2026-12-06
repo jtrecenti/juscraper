@@ -483,11 +483,6 @@ class _Escolha:
         """Acórdãos e monocráticas somados, o número que o teto corta."""
         return sum(self.contagens.values())
 
-    @property
-    def no_teto(self) -> bool:
-        """Se a busca chegou ao teto: a lista de cada tipo pode estar cortada."""
-        return self.soma >= MAX_RESULTS
-
 
 def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -> _Escolha:
     """Faz os passos 1 e 2 com os dois tipos marcados e lê a escolha.
@@ -512,17 +507,17 @@ def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -
     return _Escolha(html, vs, contagens_da_escolha(html))
 
 
-def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha, *, dividir: bool = False) -> str:
+def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha, *, no_teto: bool) -> str:
     """O tipo a baixar: o pedido; em ``"todos"``, os acórdãos, ou as monocráticas sem acórdão.
 
-    Na busca no teto, ou na dividida, os acórdãos zerados na escolha não
+    Na busca no teto (``no_teto``, também na dividida), os acórdãos zerados na escolha não
     dizem que a busca não tem acórdão: o teto pode ter sido preenchido pelas
     monocráticas, e a divisão vai atrás dos acórdãos
     (:func:`_baixar_dividindo_todos`).
     """
     if tipo_decisao != "todos":
         return _ROTULO_DO_TIPO[tipo_decisao]
-    return _ACORDAOS if escolha.contagens.get(_ACORDAOS) or escolha.no_teto or dividir else _MONOCRATICAS
+    return _ACORDAOS if escolha.contagens.get(_ACORDAOS) or no_teto else _MONOCRATICAS
 
 
 def cjsg_download(
@@ -590,11 +585,12 @@ def cjsg_download(
     busca = _busca_com_teto(inp, None, _ACORDAOS, request_fn=request_fn, sleep_time=sleep_time)
     recusar_alem_do_teto(paginas, busca.ultima_pagina, tribunal="TJPE")
     escolha = _abrir_busca(request_fn, inp, sleep_time)
-    dividir = paginas is None and inp.auto_chunk and escolha.no_teto
+    no_teto = busca.contagem_parou(escolha.soma)  # a lista de cada tipo pode estar cortada
+    dividir = paginas is None and inp.auto_chunk and no_teto
     if retomada is not None:  # a escolha da sessão que começou a pasta
         dividir = retomada.manter_divisao(dividir=dividir)
-    rotulo = _rotulo_pedido(inp.tipo_decisao, escolha, dividir=dividir)
-    if not escolha.contagens.get(rotulo) and not escolha.no_teto and not dividir:
+    rotulo = _rotulo_pedido(inp.tipo_decisao, escolha, no_teto=no_teto or dividir)
+    if not escolha.contagens.get(rotulo) and not no_teto and not dividir:
         ao_vazio(inp.pesquisa)
         return []
     if dividir:
@@ -606,7 +602,7 @@ def cjsg_download(
         return baixadas
     if not escolha.contagens.get(rotulo):
         avisar(
-            f"TJPE: a busca chegou ao teto de {MAX_RESULTS} documentos, somados acórdãos e monocráticas, e "
+            f"TJPE: a busca chegou ao teto de {busca.teto} documentos, somados acórdãos e monocráticas, e "
             f"nenhum dos que o portal entrega é de {rotulo}; o resultado sai vazio. Com paginas=None e "
             "auto_chunk=True, a busca é dividida por data_julgamento e baixada inteira."
         )

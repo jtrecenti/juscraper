@@ -642,8 +642,9 @@ def test_teto_da_contagem_diz_onde_a_contagem_para_no_teto_ou_acima_dele(teto_da
 
 def _busca_que_para_no_teto(teto: int = 30, por_pagina: int = 10, **campos: Any) -> BuscaComTeto[dict]:
     """A busca cuja contagem para no próprio teto (ComunicaCNJ, TJPA e TJPE)."""
-    campos = {"teto_da_contagem": teto, "data_do_item": lambda item: item["data"], **campos}
-    return replace(_busca(_Portal([], teto=teto)), por_pagina=por_pagina, **campos)
+    portal = _Portal([], teto=teto)
+    portal.teto_da_contagem = teto
+    return replace(_busca(portal), por_pagina=por_pagina, **campos)
 
 
 @pytest.mark.parametrize(("por_pagina", "ultima"), [(10, 3), (7, 5), (30, 1)])
