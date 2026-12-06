@@ -1,10 +1,12 @@
 """Schemas pydantic do raspador do STM."""
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
@@ -108,5 +110,53 @@ class OutputListarProcessosSTM(BaseModel):
     outros_campos: dict[str, Any] | None = None
     id_processo: str | None = None
     url_processo: str | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class InputMovimentacoesSTM(RetomadaMixin):
+    """Entrada de ``STMScraper.movimentacoes`` / ``movimentacoes_download``.
+
+    ``id_processo`` é um id ou qualquer coleção deles (lista, a coluna
+    ``id_processo`` de ``listar_processos``), guardada como lista. Os itens não
+    são conferidos aqui: o id fora da forma do portal, como a célula vazia de
+    um processo eletrônico, vira linha ``entrada_invalida``, sem pedido.
+    """
+
+    id_processo: list[Any]
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("id_processo", mode="before")
+    @classmethod
+    def _lista(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return [valor]
+        if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
+            # A célula vazia (``None``, ``NaN``, ``pd.NA``) vira ``None``: ``pd.NA`` não vai para o manifesto.
+            return [None if not isinstance(item, str) and pd.isna(item) else item for item in valor]
+        raise TypeError("id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos).")
+
+
+class OutputMovimentacoesSTM(BaseModel):
+    """Colunas de ``STMScraper.movimentacoes``, uma linha por movimentação.
+
+    Reflete ``stm.movimentacoes_parse.movimentacoes_parse_manager``. O
+    processo sem movimentação (ou cuja resposta continuou vazia na segunda
+    rodada) sai numa linha com ``vazio`` ``True``; o que falhou, numa linha
+    com ``motivo_falha``. Nessas linhas, ``ordem`` e ``data`` saem nulos.
+    ``ordem`` conta de 1 a partir da movimentação mais recente, a primeira do
+    portal; ``complemento`` traz as quebras de linha do portal como fim de linha, e
+    ``url_documento`` o PDF anexado à movimentação, quando há.
+    """
+
+    id_processo: Any
+    ordem: int | None = None
+    data: datetime | None = None
+    descricao: str | None = None
+    complemento: str | None = None
+    url_documento: str | None = None
+    vazio: bool = False
+    motivo_falha: str | None = None
 
     model_config = ConfigDict(extra="allow")

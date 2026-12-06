@@ -46,6 +46,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("pdpj", "documentos"): _PDPJ_DETALHE,
     ("pdpj", "movimentos"): _PDPJ_DETALHE,
     ("pdpj", "partes"): _PDPJ_DETALHE,
+    ("stm", "movimentacoes"): (
+        "pedido por id de processo, não busca: a resposta vazia sai numa linha com vazio=True e as mesmas "
+        "colunas (samples/movimentacoes/vazio.html)"
+    ),
     ("stf", "contar_decisoes"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "

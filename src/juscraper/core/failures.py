@@ -531,12 +531,13 @@ def _motivo_do_item(tabela: pd.DataFrame, motivo: str | None) -> str | None:
 
     O parse pode dar ao item um motivo que a consulta não tinha (o bruto
     recusado sai ``resposta_inesperada``), e é ele que diz se a retomada o
-    pede de novo.
+    pede de novo. O parse acrescenta motivo, não apaga: a tabela sem motivo
+    fica com o da consulta, e o item volta a ser pedido.
     """
     if COLUNA_MOTIVO_FALHA not in tabela.columns:
         return motivo
     motivos = tabela[COLUNA_MOTIVO_FALHA].dropna()
-    return str(motivos.iloc[0]) if len(motivos) else None
+    return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
 class _ProximaConsulta(Generic[_Item, _Consulta]):

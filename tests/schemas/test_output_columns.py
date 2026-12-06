@@ -75,6 +75,7 @@ from juscraper.core.failures import MOTIVOS_FALHA
 from juscraper.core.parse_utils import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
@@ -121,6 +122,11 @@ def _xhr_tjrj(arquivo: Path) -> tuple:
 def _detalhe_com_cnj(arquivo: Path) -> tuple:
     """``([html], [cnj])`` do ``cpopg_parse`` do PJe (TRF1, TRF5, TJPE) e do eproc (TRF6)."""
     return ([_texto(arquivo)], [CNJ_FICTICIO])
+
+
+def _movimentacoes_stm(arquivo: Path) -> tuple:
+    """A consulta de um processo, como o ``movimentacoes_download`` a entrega ao parse."""
+    return ([ConsultaDeMovimentacoes("0" * 32, _texto(arquivo), None)],)
 
 
 def _registros_tjdft(arquivo: Path) -> tuple:
@@ -305,6 +311,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("stm", "listar_processos"): Leitura(pasta="processos", ignorar={"README.md": "descrição dos samples"}),
+    ("stm", "movimentacoes"): Leitura(
+        _movimentacoes_stm, pasta="movimentacoes", ignorar={"README.md": "descrição dos samples"}
+    ),
     ("tjpr", "cjsg"): Leitura(
         ignorar={
             "home.html": "página inicial, não chega ao parser",
