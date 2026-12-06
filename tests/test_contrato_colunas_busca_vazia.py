@@ -50,6 +50,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
         "um modal por sample, pedido pelo id do acórdão, não busca; a entrada sem acórdão está em "
         "tests/stm/test_modais_contract.py"
     ),
+    ("stm", "movimentacoes"): (
+        "pedido por id de processo, não busca: a resposta vazia sai numa linha com vazio=True e as mesmas "
+        "colunas (samples/movimentacoes/vazio.html)"
+    ),
     ("stf", "contar_decisoes"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "

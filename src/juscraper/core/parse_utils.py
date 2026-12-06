@@ -14,6 +14,9 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   ``tests/core/test_datas_br.py``).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
+* ``traduzir_c1_cp1252`` troca os caracteres de controle C1 (U+0080 a U+009F)
+  pelos do windows-1252 que eles representam, nos portais que mandam aspas e
+  travessões do windows-1252 dentro de texto lido como latin-1 ou UTF-8.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
   (ementa, decisão, inteiro teor) os caracteres que atrapalham a busca, sem
   mexer em quebras de linha nem em espaços.
@@ -41,7 +44,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import TYPE_CHECKING, TypeVar, overload
 
 import pandas as pd
@@ -57,6 +60,17 @@ _Forma = TypeVar("_Forma")
 # \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
 # largura zero (espaço, não-agregador e agregador).
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
+
+# Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
+# (ver :func:`traduzir_c1_cp1252`).
+_C1_PARA_CP1252 = {
+    chr(byte): bytes([byte]).decode("cp1252")
+    for byte in range(0x80, 0xA0)
+    if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
+}
+# Só o trecho com controle C1 passa pelo mapa: o ``str.translate`` consultaria o
+# mapa a cada caractere da página depois do primeiro acento.
+_C1 = re.compile(f"[{''.join(_C1_PARA_CP1252)}]")
 
 # Trechos que o navegador não mostra: comentários (o Word guarda neles o XML de
 # estilos, que vira ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
@@ -250,6 +264,33 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         return None
 
 
+def ler_data_hora_br(valor: object) -> datetime | None:
+    """``datetime`` de ``DD/MM/AAAA HH:MM`` ou ``DD/MM/AAAA HH:MM:SS`` estrito; ``None`` fora do formato.
+
+    A regra de :func:`ler_data_br`, guardando a hora: a data sem hora, a data
+    ou a hora impossível (``"31/02/2024 10:00"``, ``"01/02/2024 25:00"``) e
+    o dígito fora de 0-9 saem ``None``. É a leitura da data com hora que vem
+    de um portal (a autuação e as movimentações do STM).
+
+    Examples: Exemplo
+        >>> ler_data_hora_br("24/09/2025 15:10:17")
+        datetime.datetime(2025, 9, 24, 15, 10, 17)
+        >>> ler_data_hora_br("24/09/2025") is None
+        True
+    """
+    achado = _DATA_BR_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None or achado["hora"] is None:
+        return None
+    try:
+        # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
+        return datetime.combine(
+            date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"])),
+            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0)),
+        )
+    except ValueError:
+        return None
+
+
 _DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
 
 
@@ -294,6 +335,18 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
         if col in df.columns:
             df[col] = df[col].map(ler_data_br)
     return coerce_date_columns(df, cols)
+
+
+def traduzir_c1_cp1252(texto: str) -> str:
+    r"""Troca os controles C1 (U+0080 a U+009F) pelos caracteres do windows-1252.
+
+    Serve ao HTML de portal que põe no texto os códigos do windows-1252 (aspas
+    curvas, travessão, reticências) como caracteres de controle: ``"\x93x\x94"``
+    vira ``"“x”"``. Em texto sem esses controles, devolve o mesmo texto. Os
+    códigos 0x81, 0x8D, 0x8F, 0x90 e 0x9D, sem caractere no windows-1252,
+    ficam como vieram.
+    """
+    return _C1.sub(lambda achado: _C1_PARA_CP1252[achado.group()], texto)
 
 
 @overload

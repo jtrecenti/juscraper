@@ -7,7 +7,7 @@ import pandas as pd
 from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.core.parse_utils import coerce_br_date_columns
+from juscraper.core.parse_utils import coerce_br_date_columns, traduzir_c1_cp1252
 
 COLUNAS = [
     "processo",
@@ -100,12 +100,15 @@ def _modais(painel: Tag) -> list[str]:
 
 
 def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
-    """Extrai os documentos das páginas baixadas por ``cjsg_download``.
+    r"""Extrai os documentos das páginas baixadas por ``cjsg_download``.
 
     Cada documento é um ``div.panel`` com o número do processo em
     ``data-id="numero_processo"``; os demais painéis da página (dicas, janela
     modal) não têm esse campo e ficam de fora. As datas viram ``date``; o
-    restante sai como o portal publica.
+    restante sai como o portal publica, menos os códigos do windows-1252 que o
+    portal põe no texto como controles C1 (``\x93``, ``\x94``, ``\x96``...),
+    que voltam a ser as aspas e os travessões (“ ” –) por
+    :func:`~juscraper.core.parse_utils.traduzir_c1_cp1252`.
 
     Raises:
         BotChallengeBlockedError: Uma página é a "Request Rejected" do WAF,
@@ -114,7 +117,7 @@ def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
     linhas: list[dict[str, str | list[str] | None]] = []
     for html in paginas:
         levantar_se_bloqueio(html)
-        soup = BeautifulSoup(html, "html.parser")
+        soup = BeautifulSoup(traduzir_c1_cp1252(html), "html.parser")
         linhas.extend(
             _parse_documento(painel)
             for painel in soup.select("div.panel")

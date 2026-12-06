@@ -1,4 +1,4 @@
-"""Captura os samples do cjsg e dos modais do STM.
+"""Captura os samples do cjsg, dos modais, da busca de processos e das movimentações do STM.
 
 Da raiz do repositório, de um IP que o WAF do portal aceite (em 16/11/2026
 ele recusou um IP de datacenter fora do Brasil e aceitou um IP residencial
@@ -7,10 +7,9 @@ brasileiro)::
     python -m tests.fixtures.capture.stm                      # todos os cenários
     python -m tests.fixtures.capture.stm avancada_datas.html  # só os arquivos pedidos
 
-Grava as respostas cruas em ``tests/stm/samples/cjsg/`` e, as de
-``modal_jurisprudencia.php``, em ``tests/stm/samples/modais/``.
-``waf_rejected.html`` não sai daqui: é a página que o WAF devolve a um IP
-recusado.
+Grava as respostas cruas em ``tests/stm/samples/cjsg/``, ``tests/stm/samples/modais/``,
+``tests/stm/samples/processos/`` e ``tests/stm/samples/movimentacoes/``. ``waf_rejected.html`` não sai daqui: é a
+página que o WAF devolve a um IP recusado.
 """
 import logging
 import sys
@@ -19,7 +18,11 @@ from typing import Any
 
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, conferir_bloqueio
-from juscraper.courts.stm.modais import MODAL_URL, build_modal_params
+from juscraper.courts.stm.listar_processos_download import build_processos_params
+from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
+from juscraper.courts.stm.modais import build_modal_params
+from juscraper.courts.stm.movimentacoes_download import MODAL_URL, build_movimentacoes_params
+from juscraper.courts.stm.movimentacoes_parse import ler_movimentacoes
 
 from ._util import dump, samples_dir_for
 
@@ -31,6 +34,8 @@ CENARIOS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("results_normal_page_03.html", '"corrupção ativa"', 3, {}),
     ("single_page.html", "0000088-44.2014.7.07.0007", 1, {"buscar_em": "numero"}),
     ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, {}),
+    # Ementa com os códigos do windows-1252 como controles C1 (U+0093, U+0094, U+0096).
+    ("controles_c1.html", "7000481-16.2021.7.00.0000", 1, {"buscar_em": "numero"}),
     # Pesquisa avançada: intervalo de data de julgamento, sem termo.
     (
         "avancada_datas.html",
@@ -48,40 +53,76 @@ CENARIOS: list[tuple[str, str, int, dict[str, Any]]] = [
 # Modais: arquivo de destino, ``id_documento`` e tipo. Os três primeiros são
 # do acórdão de ``single_page.html``; os demais vêm da coleta de 05/12/2026.
 MODAIS: list[tuple[str, str, str]] = [
-    ("referencia_legislativa.html", "fde435a51e657229ddd7f670b2a704e3", "referencia_legislativa"),
-    ("notas.html", "fde435a51e657229ddd7f670b2a704e3", "notas"),
-    ("thesaurus.html", "fde435a51e657229ddd7f670b2a704e3", "thesaurus"),
+    ("modais/referencia_legislativa.html", "fde435a51e657229ddd7f670b2a704e3", "referencia_legislativa"),
+    ("modais/notas.html", "fde435a51e657229ddd7f670b2a704e3", "notas"),
+    ("modais/thesaurus.html", "fde435a51e657229ddd7f670b2a704e3", "thesaurus"),
     # Botão de notas no painel, modal só com tabulações (7000782-21.2025.7.00.0000).
-    ("notas_vazio.html", "00a29c68e4e2bb49470a658c15b12c02", "notas"),
+    ("modais/notas_vazio.html", "00a29c68e4e2bb49470a658c15b12c02", "notas"),
     # Acórdão sem o botão de notas: o portal responde sem corpo.
-    ("notas_ausente.html", "0005e6ecf99453537a4916ce814ccadd", "notas"),
+    ("modais/notas_ausente.html", "0005e6ecf99453537a4916ce814ccadd", "notas"),
     # Aspas do windows-1252 como controles C1 (7000193-34.2022.7.00.0000).
-    ("referencia_legislativa_c1.html", "0194b2f138c49034dbff62434598e666", "referencia_legislativa"),
+    ("modais/referencia_legislativa_c1.html", "0194b2f138c49034dbff62434598e666", "referencia_legislativa"),
+]
+
+# Busca de processos: arquivo em ``processos/``, número pesquisado, página e
+# os filtros de ``build_processos_params``. O órgão e o meio dos dois
+# primeiros somavam 214 processos em 05/12/2026: duas páginas, a primeira cheia.
+_AER_FISICO = {"orgao": "1ª AUDITORIA(AER) DA 1ª CJM", "meio": "FÍSICO"}
+CENARIOS_PROCESSOS: list[tuple[str, str, int, dict[str, Any]]] = [
+    ("processos/results_normal_page_01.html", "", 1, _AER_FISICO),
+    ("processos/results_normal_page_02.html", "", 2, _AER_FISICO),
+    # Eletrônicos de uma Auditoria (8 processos): assuntos, representantes e o link do eproc.
+    ("processos/single_page.html", "", 1, {"orgao": "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM"}),
+    # O mesmo número em três classes.
+    ("processos/por_numero.html", "0000002-80.2014.7.10.0010", 1, {}),
+    # Processo do STM, com relator e revisor.
+    ("processos/stm_relator.html", "7000374-06.2020.7.00.0000", 1, {}),
+    ("processos/no_results.html", "9999999-99.9999.9.99.9999", 1, {}),
+]
+
+# Movimentações de processos físicos: arquivo em ``movimentacoes/`` e o ``id_processo``.
+CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
+    # 47 movimentações, duas com o link do documento e sem complemento.
+    ("movimentacoes/com_documento.html", "a7fc40acdc77117f9b4b94aad657d928"),
+    # Complemento com quebras de linha (<br/>) seguido do link do documento.
+    ("movimentacoes/complemento_e_documento.html", "6311bbae5cc48a9c47d54d1cd860e405"),
+    # Complemento com "<" e ">" soltos ("<<MPM>>"), que um parser de HTML tomaria por tag.
+    ("movimentacoes/sinais_soltos.html", "d8927820fa9da84109420f51ae00df41"),
+    # Processo da segunda página de ``processos/results_normal_page_02.html``.
+    ("movimentacoes/da_busca_de_processos.html", "f4e3311f31de48c957f56553e2899029"),
+    # Resposta vazia nas duas rodadas da coleta de 05/12/2026.
+    ("movimentacoes/vazio.html", "711353f21c4f5720aa2e6e192358e9e8"),
 ]
 
 
 def main() -> None:
-    """Captura os samples do cjsg do STM com a sessão do raspador."""
-    pedidos = set(sys.argv[1:])
-    if desconhecidos := pedidos - {cenario[0] for cenario in [*CENARIOS, *MODAIS]}:
-        raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
-    pedidos_http = [
-        (samples_dir_for("stm", "cjsg") / arquivo, BASE_URL, build_cjsg_params(pesquisa, pagina, **filtros))
+    """Captura os samples do STM com a sessão do raspador, conferindo cada resposta como o raspador."""
+    todos = [
+        (arquivo, BASE_URL, build_cjsg_params(pesquisa, pagina, **filtros))
         for arquivo, pesquisa, pagina, filtros in CENARIOS
-        if not pedidos or arquivo in pedidos
-    ] + [
-        (samples_dir_for("stm", "modais") / arquivo, MODAL_URL, build_modal_params(id_documento, tipo))
-        for arquivo, id_documento, tipo in MODAIS
-        if not pedidos or arquivo in pedidos
     ]
+    todos += [
+        (arquivo, BASE_URL, build_processos_params(pesquisa, pagina, **filtros))
+        for arquivo, pesquisa, pagina, filtros in CENARIOS_PROCESSOS
+    ]
+    todos += [(arquivo, MODAL_DO_ACORDAO_URL, build_modal_params(i, tipo)) for arquivo, i, tipo in MODAIS]
+    todos += [(arquivo, MODAL_URL, build_movimentacoes_params(i)) for arquivo, i in CENARIOS_MOVIMENTACOES]
+    pedidos = set(sys.argv[1:])
+    if desconhecidos := pedidos - {arquivo for arquivo, _, _ in todos}:
+        raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
+    cenarios = [(arquivo, url, params) for arquivo, url, params in todos if not pedidos or arquivo in pedidos]
+    dest = samples_dir_for("stm", "cjsg")
     session = jus.scraper("stm").session
-    for i, (destino, url, params) in enumerate(pedidos_http):
+    for i, (arquivo, url, params) in enumerate(cenarios):
         if i:
             time.sleep(3)
-        resposta = session.get(url, params=params, timeout=60)
+        resposta = session.get(url, params=params, timeout=90)
         resposta.raise_for_status()
         conferir_bloqueio(resposta)
-        dump(destino, resposta.content)
+        if url == MODAL_URL:
+            ler_movimentacoes(resposta.text, id_processo=params["uuid"])
+        # Os de modais, de processos e de movimentações vão para pastas irmãs de ``samples/cjsg/``.
+        dump(dest.parent / arquivo if "/" in arquivo else dest / arquivo, resposta.content)
 
 
 if __name__ == "__main__":
