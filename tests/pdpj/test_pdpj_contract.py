@@ -557,7 +557,7 @@ def test_parse_pesquisa_response_lida_com_none():
 def test_query_param_map_cobre_todos_os_filtros():
     """Filtro fora do mapa iria a API em snake_case, que ela ignora sem erro."""
     # InputContarPdpj aceita um subconjunto destes campos.
-    filtros = set(InputPesquisaPdpj.model_fields) - {"paginas", "itens_por_pagina"}
+    filtros = set(InputPesquisaPdpj.model_fields) - {"paginas", "itens_por_pagina", "retomada"}
     assert filtros - set(_QUERY_PARAM_MAP) == set()
 
 

@@ -583,6 +583,24 @@ class Retomada:
         pagina = max(gravadas)
         return pagina, gravadas[pagina]
 
+    def retomar_cursor(self) -> tuple[int, object] | None:
+        """Onde a busca por cursor desta parte continua: ``(unidade seguinte, cursor da última gravada)``.
+
+        ``(1, None)`` na parte sem unidade gravada; ``None`` na concluída
+        (:meth:`concluir`), que não se pede de novo, e na que gravou a última
+        unidade sem cursor da seguinte (a sessão caiu entre a gravação e
+        :meth:`concluir`), que esta chamada conclui.
+        """
+        if self.concluida:
+            return None
+        ultima = self.ultima()
+        if ultima is None:
+            return 1, None
+        if ultima[1].cursor is None:
+            self.concluir()
+            return None
+        return ultima[0] + 1, ultima[1].cursor
+
     @property
     def concluida(self) -> bool:
         """Se a busca por cursor desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""

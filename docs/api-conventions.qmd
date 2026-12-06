@@ -709,6 +709,14 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
   TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
   Not yet in the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS).
+- The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
+  each search with the cursor of the next one (DataJud: each alias apart), and
+  a resume goes on from the cursor of the last stored search; an alias or a
+  search that reached the end is not requested again. They return the table
+  of the folder, not the folder. In DataJud, after the 504 fallback a page
+  comes in pieces, each stored with its cursor; the next session goes back to
+  `tamanho_pagina`, and its first piece closes the page where the last one
+  stopped.
   STF `listar_decisoes` and Falcão `listar_decisoes` and
   `listar_decisoes_download` take the same `retomada`, with their own folder
   format (STF: the windows of its split and a checksum per page; Falcão: the

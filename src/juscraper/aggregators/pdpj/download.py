@@ -28,6 +28,8 @@ from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_status, e_token_invalido, motivo_falha
 from ...core.http import RequestFn
 from ...core.parse_utils import corpo_json, exigir_json
+from ...utils.pagination import exigir_avanco_do_cursor
+from .parse import parse_pesquisa_response
 
 logger = logging.getLogger(__name__)
 
@@ -230,6 +232,33 @@ def fetch_pesquisa(
     if not isinstance(content, list):
         raise InvalidJSONResponseError.fora_da_forma(response)
     return data
+
+
+def ler_pagina_da_pesquisa(
+    request_fn: RequestFn,
+    base_params: dict[str, Any],
+    search_after: list[Any] | None,
+    pagina: int,
+    *,
+    base_url: str = BASE_URL,
+) -> tuple[list[dict[str, Any]], list[Any] | None, int | None] | None:
+    """Linhas, cursor e total de uma página da ``pesquisa``; ``None`` no 404 sem registros.
+
+    Raises:
+        PaginaInesperadaError: Quando a página com linhas devolve o cursor
+            que recebeu (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`);
+            a página vazia encerra a coleta, com qualquer cursor.
+    """
+    params = dict(base_params)
+    if search_after is not None:
+        # API espera searchAfter como string CSV: timestamp,id
+        params["searchAfter"] = ",".join(str(v) for v in search_after)
+    data = fetch_pesquisa(request_fn, params, base_url=base_url)
+    if data is None:
+        return None
+    page_rows, proximo, total = parse_pesquisa_response(data)
+    exigir_avanco_do_cursor(search_after, proximo if page_rows else None, tribunal="PDPJ", pagina=pagina)
+    return page_rows, proximo, total
 
 
 # O data lake responde 500, e não 404, nos endpoints por processo quando o

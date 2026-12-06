@@ -59,7 +59,6 @@ _UMA_REQUISICAO = "uma requisição só: não há coleta a retomar"
 _LOGIN = "login, não coleta"
 _CONTAGEM = "contagem: um número por alias, sem tabela a guardar; repetir custa uma requisição por alias"
 _PAGINA_PROPRIA = "página: laço próprio, ligado no PR do eSAJ e do TJAP da série (#9)"
-_CURSOR = "cursor: ligado no PR dos cursores da série (#9)"
 
 #: Endpoints do registro de schemas sem ``retomada``, com o motivo. Os pendentes citam o PR da série que os liga.
 SEM_RETOMADA: dict[tuple[str, str], str] = {
@@ -77,7 +76,6 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
          ("tjms", "cjpg"), ("tjsp", "cjpg"), ("tjap", "cjsg")],
         _PAGINA_PROPRIA,
     ),
-    **dict.fromkeys([("datajud", "listar_processos"), ("pdpj", "pesquisa")], _CURSOR),
     **dict.fromkeys(
         [("tjac", "baixar_acordaos_por_processo"), ("tjsp", "baixar_acordaos_por_processo"),
          ("tjce", "baixar_acordaos"), ("tjms", "baixar_acordaos"), ("tjsp", "baixar_acordaos"),

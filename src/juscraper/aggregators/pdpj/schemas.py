@@ -11,7 +11,7 @@ from __future__ import annotations
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, TamanhoPagina
+from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -89,11 +89,12 @@ class _InputFiltrosPdpj(BaseModel):
     )
 
 
-class InputPesquisaPdpj(PaginasMixin, _InputFiltrosPdpj):
+class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
     """Filtros aceitos por :meth:`PdpjScraper.pesquisa`.
 
     Cobre os parametros documentados em ``GET /api/v1/processos`` (busca
-    profunda). ``paginas`` vem de :class:`PaginasMixin`.
+    profunda). ``paginas`` vem de :class:`PaginasMixin`, e ``retomada``, de
+    :class:`RetomadaMixin`.
     """
 
     fase: str | None = None
