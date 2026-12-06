@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
+from pydantic import ValidationError
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
+from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search, raise_on_extra_kwargs
 
 from .download import avisar_expressao_exata, cjsg_download_manager
 from .listar_processos_download import processos_download_manager
 from .listar_processos_parse import processos_parse_manager
+from .movimentacoes_download import movimentacoes_download_manager
+from .movimentacoes_parse import ConsultaDeMovimentacoes, movimentacoes_parse_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGSTM, InputListarProcessosSTM
+from .schemas import InputCJSGSTM, InputListarProcessosSTM, InputMovimentacoesSTM
 
 
 class STMScraper(HTTPScraper):
@@ -26,7 +29,8 @@ class STMScraper(HTTPScraper):
     (``jurisprudencia.stm.jus.br``): a aba de jurisprudência, que reúne os
     acórdãos do STM (:meth:`cjsg`), e a aba de processos, que cobre também as
     Auditorias das Circunscrições Judiciárias Militares
-    (:meth:`listar_processos`).
+    (:meth:`listar_processos`), com as movimentações dos processos em papel
+    (:meth:`movimentacoes`).
 
     O portal fica atrás de um WAF que recusa pedidos conforme o IP de origem
     (em 16/11/2026, recusou todos os de um IP de datacenter fora do Brasil);
@@ -37,7 +41,7 @@ class STMScraper(HTTPScraper):
         sleep_time: Segundos entre duas páginas de resultados (default 1).
         download_path: Pasta de downloads. ``None`` usa um diretório temporário.
         verbose: Nível de detalhe do log.
-        politica: Ajustes dos perfis HTTP ``cjsg`` e ``processos``, por campo de
+        politica: Ajustes dos perfis HTTP ``cjsg``, ``processos`` e ``movimentacoes``, por campo de
             :class:`~juscraper.core.http.RequestPolicy`.
     """
 
@@ -45,6 +49,7 @@ class STMScraper(HTTPScraper):
         "cjsg": RequestPolicy(timeout=60),
         # A página de processos passa de 2 MB (200 processos) e o portal leva até 30 s para servi-la.
         "processos": RequestPolicy(timeout=90),
+        "movimentacoes": RequestPolicy(timeout=60),
     }
 
     def __init__(
@@ -364,3 +369,110 @@ class STMScraper(HTTPScraper):
                 do WAF.
         """
         return tabela_da_retomada(resultados_brutos, processos_parse_manager)
+
+    def movimentacoes(self, id_processo: str | Iterable[str | None], **kwargs: Any) -> pd.DataFrame:
+        """Movimentações dos processos físicos (em papel) do STM e das Auditorias.
+
+        Pede o modal de movimentações de cada processo, um por vez, pelo
+        ``id_processo`` que :meth:`listar_processos` traz nos processos em
+        papel; os eletrônicos tramitam no eproc e não têm esse id.
+
+        O portal responde vazio tanto ao processo sem movimentação quanto a
+        uma falha passageira. Por isso o lote dá duas rodadas: a segunda,
+        depois de uma pausa, pede de novo o que veio vazio ou falhou por motivo
+        passageiro, e o que continua vazio sai com ``vazio=True``, num aviso
+        à parte.
+
+        Args:
+            id_processo: Um id ou uma coleção deles, como a coluna
+                ``id_processo`` de :meth:`listar_processos`. O id fora da forma
+                do portal (32 dígitos hexadecimais), como a célula vazia de um
+                processo eletrônico, sai numa linha ``entrada_invalida``, sem
+                pedido.
+            **kwargs: Parâmetros aceitos pelo schema
+                :class:`InputMovimentacoesSTM`.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada processo vai para ela, e repetir a chamada
+                  com os mesmos ids e a mesma pasta pede só os que faltam, os
+                  que falharam por motivo passageiro e os que vieram vazios.
+                  Detalhes em ``docs/api-conventions.qmd``, "Resumable
+                  collection".
+
+        Raises:
+            TypeError: Quando um kwarg desconhecido é passado, ou
+                ``id_processo`` não é um id nem uma coleção.
+
+        Returns:
+            Uma linha por movimentação, com ``id_processo``, ``ordem`` (1 é a
+                mais recente, a primeira do portal), ``data`` (com a hora),
+                ``descricao``, ``complemento`` (o texto da movimentação, com
+                as quebras de linha do portal), ``url_documento`` (o PDF
+                anexado, quando há), ``vazio`` e ``motivo_falha``. O processo
+                sem movimentação sai numa linha com ``vazio=True``; o que
+                falhou, numa linha com ``motivo_falha``. As falhas saem também
+                num ``UserWarning`` ao fim.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stm = jus.scraper("stm")
+            >>> processos = stm.listar_processos(orgao="AUDITORIA DA 10ª CJM", meio="FÍSICO")
+            >>> movs = stm.movimentacoes(processos["id_processo"], retomada="stm_movs")
+
+        See Also:
+            :class:`InputMovimentacoesSTM` — schema pydantic é a fonte
+            da verdade dos parâmetros aceitos.
+        """
+        return self.movimentacoes_parse(self.movimentacoes_download(id_processo, **kwargs))
+
+    def movimentacoes_download(
+        self, id_processo: str | Iterable[str | None], **kwargs: Any
+    ) -> list[ConsultaDeMovimentacoes] | str:
+        """Baixa o modal de movimentações de cada processo.
+
+        Aceita os mesmos parâmetros de :meth:`movimentacoes`; veja lá
+        a lista completa.
+
+        Returns:
+            Uma consulta por id, na ordem, com o fragmento do modal ou o
+                motivo da falha; com ``retomada``, a pasta, que
+                :meth:`movimentacoes_parse` lê.
+        """
+        try:
+            inp = InputMovimentacoesSTM.model_validate({"id_processo": id_processo, **kwargs})
+        except ValidationError as exc:
+            raise_on_extra_kwargs(
+                exc, "STMScraper.movimentacoes_download()", schema_cls=InputMovimentacoesSTM
+            )
+            raise
+        return baixar_com_retomada(
+            inp,
+            tribunal="STM",
+            metodo="movimentacoes",
+            unidade="item",
+            baixar=lambda retomada: movimentacoes_download_manager(
+                inp.id_processo,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+            ),
+        )
+
+    def movimentacoes_parse(
+        self, resultados_brutos: list[ConsultaDeMovimentacoes] | PastaDeRetomada
+    ) -> pd.DataFrame:
+        """Extrai as movimentações do que :meth:`movimentacoes_download` baixou.
+
+        Args:
+            resultados_brutos: Lista devolvida por
+                :meth:`movimentacoes_download`, ou a pasta de
+                ``retomada``, cujas tabelas são juntadas.
+
+        Returns:
+            O DataFrame descrito em :meth:`movimentacoes`.
+
+        Raises:
+            PaginaInesperadaError: Um fragmento fora da forma das
+                movimentações.
+        """
+        return tabela_da_retomada(resultados_brutos, movimentacoes_parse_manager)

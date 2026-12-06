@@ -1,4 +1,4 @@
-"""Captura os samples do cjsg e da busca de processos do STM.
+"""Captura os samples do cjsg, da busca de processos e das movimentações do STM.
 
 Da raiz do repositório, de um IP que o WAF do portal aceite (em 16/11/2026
 ele recusou um IP de datacenter fora do Brasil e aceitou um IP residencial
@@ -7,8 +7,8 @@ brasileiro)::
     python -m tests.fixtures.capture.stm                      # todos os cenários
     python -m tests.fixtures.capture.stm avancada_datas.html  # só os arquivos pedidos
 
-Grava as respostas cruas em ``tests/stm/samples/cjsg/`` e
-``tests/stm/samples/processos/``. ``waf_rejected.html`` não sai daqui: é a
+Grava as respostas cruas em ``tests/stm/samples/cjsg/``,
+``tests/stm/samples/processos/`` e ``tests/stm/samples/movimentacoes/``. ``waf_rejected.html`` não sai daqui: é a
 página que o WAF devolve a um IP recusado.
 """
 import logging
@@ -19,6 +19,8 @@ from typing import Any
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, conferir_bloqueio
 from juscraper.courts.stm.listar_processos_download import build_processos_params
+from juscraper.courts.stm.movimentacoes_download import MODAL_URL, build_movimentacoes_params
+from juscraper.courts.stm.movimentacoes_parse import ler_movimentacoes
 
 from ._util import dump, samples_dir_for
 
@@ -58,29 +60,47 @@ CENARIOS_PROCESSOS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("processos/no_results.html", "9999999-99.9999.9.99.9999", 1, {}),
 ]
 
+# Movimentações de processos físicos: arquivo em ``movimentacoes/`` e o ``id_processo``.
+CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
+    # 47 movimentações, duas com o link do documento e sem complemento.
+    ("movimentacoes/com_documento.html", "a7fc40acdc77117f9b4b94aad657d928"),
+    # Complemento com quebras de linha (<br/>) seguido do link do documento.
+    ("movimentacoes/complemento_e_documento.html", "6311bbae5cc48a9c47d54d1cd860e405"),
+    # Complemento com "<" e ">" soltos ("<<MPM>>"), que um parser de HTML tomaria por tag.
+    ("movimentacoes/sinais_soltos.html", "d8927820fa9da84109420f51ae00df41"),
+    # Processo da segunda página de ``processos/results_normal_page_02.html``.
+    ("movimentacoes/da_busca_de_processos.html", "f4e3311f31de48c957f56553e2899029"),
+    # Resposta vazia nas duas rodadas da coleta de 05/12/2026.
+    ("movimentacoes/vazio.html", "711353f21c4f5720aa2e6e192358e9e8"),
+]
+
 
 def main() -> None:
-    """Captura os samples do cjsg e da busca de processos do STM com a sessão do raspador."""
+    """Captura os samples do STM com a sessão do raspador, conferindo cada resposta como o raspador."""
     todos = [
-        (arquivo, build_cjsg_params(pesquisa, pagina, **filtros)) for arquivo, pesquisa, pagina, filtros in CENARIOS
+        (arquivo, BASE_URL, build_cjsg_params(pesquisa, pagina, **filtros))
+        for arquivo, pesquisa, pagina, filtros in CENARIOS
     ]
     todos += [
-        (arquivo, build_processos_params(pesquisa, pagina, **filtros))
+        (arquivo, BASE_URL, build_processos_params(pesquisa, pagina, **filtros))
         for arquivo, pesquisa, pagina, filtros in CENARIOS_PROCESSOS
     ]
+    todos += [(arquivo, MODAL_URL, build_movimentacoes_params(i)) for arquivo, i in CENARIOS_MOVIMENTACOES]
     pedidos = set(sys.argv[1:])
-    if desconhecidos := pedidos - {arquivo for arquivo, _ in todos}:
+    if desconhecidos := pedidos - {arquivo for arquivo, _, _ in todos}:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
-    cenarios = [(arquivo, params) for arquivo, params in todos if not pedidos or arquivo in pedidos]
+    cenarios = [(arquivo, url, params) for arquivo, url, params in todos if not pedidos or arquivo in pedidos]
     dest = samples_dir_for("stm", "cjsg")
     session = jus.scraper("stm").session
-    for i, (arquivo, params) in enumerate(cenarios):
+    for i, (arquivo, url, params) in enumerate(cenarios):
         if i:
             time.sleep(3)
-        resposta = session.get(BASE_URL, params=params, timeout=90)
+        resposta = session.get(url, params=params, timeout=90)
         resposta.raise_for_status()
         conferir_bloqueio(resposta)
-        # Os de processos vão para ``samples/processos/``, irmã de ``samples/cjsg/``.
+        if url == MODAL_URL:
+            ler_movimentacoes(resposta.text, id_processo=params["uuid"])
+        # Os de processos e de movimentações vão para pastas irmãs de ``samples/cjsg/``.
         dump(dest.parent / arquivo if "/" in arquivo else dest / arquivo, resposta.content)
 
 

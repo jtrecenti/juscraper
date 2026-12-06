@@ -105,6 +105,11 @@ ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
         "célula vazia); o schema guarda a coleção como lista e não confere os "
         "itens, porque o código inválido (célula vazia) vira linha entrada_invalida, sem erro",
     ),
+    ("stm", "id_processo"): (
+        str | Iterable[str | None],
+        "um id ou a coluna id_processo de listar_processos; o schema guarda a coleção como lista e não "
+        "confere os itens, porque o id inválido (a célula vazia de um eletrônico) vira linha entrada_invalida",
+    ),
     ("tjrs", "secao"): (
         str | None,
         'texto livre: o schema ignora caixa, acento e espacos ("Cível" vira "civel") '
