@@ -239,10 +239,12 @@ class STMScraper(HTTPScraper):
 
                 * ``meio`` (Literal["ELETRÔNICO", "FÍSICO"] | None): Meio de
                   tramitação.
-                * ``cjm`` (str | None): Circunscrição Judiciária Militar
-                  (``"11ª CJM"``).
+                * ``cjm`` (str | None): Circunscrição Judiciária Militar, pelo
+                  nome inteiro (``"4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR -
+                  MG"``).
                 * ``orgao`` (str | None): Órgão (``"SUPERIOR TRIBUNAL
-                  MILITAR"``, ``"AUDITORIA DA 10ª CJM"``).
+                  MILITAR"``, ``"AUDITORIA DA 10ª CJM"``), sem o ``" - UF"``
+                  que a coluna ``orgao`` do resultado traz nas Auditorias.
                 * ``conselho`` (str | None): Conselho de Justiça
                   (``"CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO"``).
                 * ``classe`` (str | None): Classe processual

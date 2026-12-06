@@ -736,7 +736,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 - Each page is stored as a Parquet table with pyarrow, a dependency of
   juscraper. With numpy 1, pin `pyarrow<26`: pyarrow 26 needs numpy 2.
 - It works in every method whose pages go through the shared page loop or
-  the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
+  the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
   TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
   It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
