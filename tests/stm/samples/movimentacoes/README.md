@@ -10,3 +10,4 @@ gravadas por `python -m tests.fixtures.capture.stm` em 06/12/2026.
 | `sinais_soltos.html` | `d8927820fa9da84109420f51ae00df41` | 62 movimentações; complemento com `<<MPM>>`, que um parser de HTML tomaria por tag |
 | `da_busca_de_processos.html` | `f4e3311f31de48c957f56553e2899029` | 50 movimentações do processo `5/93` de `processos/results_normal_page_02.html` |
 | `vazio.html` | `711353f21c4f5720aa2e6e192358e9e8` | resposta vazia (HTTP 200 sem corpo), que veio vazia nas duas rodadas da coleta de 05/12/2026 |
+| `mojibake.html` | `4f10fc44959c2538eb047cd5e78f085a` | 20 movimentações com mojibake em uma camada (`OfÃ­cio`) e em duas (`supedÃ�Â¢neo`) |

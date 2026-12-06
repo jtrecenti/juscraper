@@ -26,6 +26,7 @@ COM_DOCUMENTO = "a7fc40acdc77117f9b4b94aad657d928"
 COMPLEMENTO_E_DOCUMENTO = "6311bbae5cc48a9c47d54d1cd860e405"
 SINAIS_SOLTOS = "d8927820fa9da84109420f51ae00df41"
 VAZIO = "711353f21c4f5720aa2e6e192358e9e8"
+MOJIBAKE = "4f10fc44959c2538eb047cd5e78f085a"
 
 
 def _add(id_processo: str, sample: str | None = None, *, body: str | bytes | None = None, status: int = 200) -> None:
@@ -229,3 +230,17 @@ def test_id_processo_aceita_um_id_e_recusa_o_que_nao_e_colecao():
         stm.movimentacoes(123)
     with pytest.raises(TypeError, match="pagina"):
         stm.movimentacoes([COM_DOCUMENTO], pagina=1)
+
+
+@responses.activate
+def test_mojibake_em_uma_e_em_duas_camadas_e_desfeito(mocker):
+    r"""O mojibake em uma camada ("IntimaÃ§Ã£o") e em duas ("PrecatÃ\x83Â³ria") volta ao texto que codificava."""
+    mocker.patch("time.sleep")
+    _add(MOJIBAKE, "mojibake.html")
+
+    df = _stm().movimentacoes(MOJIBAKE)
+
+    textos = pd.concat([df["descricao"], df["complemento"]]).dropna()
+    assert "Ofício 1268/2015" in set(textos)
+    assert textos.str.contains("Com supedâneo no art. 397", regex=False).any()
+    assert not textos.str.contains("[ÂÃ][\x80-\xbf]").any()
