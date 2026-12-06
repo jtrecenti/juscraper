@@ -177,8 +177,9 @@ class RetomadaMixin(BaseModel):
     (:mod:`juscraper.utils.pagination.retomada`). A herdam os métodos cujo
     download passa pelo laço de páginas comum ou pela divisão por data, o
     ``cjsg`` e o ``cjpg`` do eSAJ e o ``cjsg`` do TJAP, que gravam pelo mesmo
-    motor, e o ``listar_decisoes`` do STF e do Falcão, que guardam a coleta
-    na pasta em formato próprio.
+    motor, as buscas por cursor (o ``listar_processos`` do DataJud e a
+    ``pesquisa`` do PDPJ) e o ``listar_decisoes`` do STF e do Falcão, que
+    guardam a coleta na pasta em formato próprio.
     """
 
     retomada: str | Path | None = None

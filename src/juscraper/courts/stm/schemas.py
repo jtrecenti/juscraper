@@ -74,7 +74,7 @@ class InputListarProcessosSTM(SearchBase, RetomadaMixin):
 class OutputListarProcessosSTM(BaseModel):
     """Colunas de uma linha do DataFrame de ``STMScraper.listar_processos``.
 
-    Reflete ``stm.processos.processos_parse_manager``. ``processo``,
+    Reflete ``stm.listar_processos_parse.processos_parse_manager``. ``processo``,
     ``classe``, ``orgao``, ``meio`` e ``situacao`` vêm em todo processo; os
     demais campos da capa só quando o portal os publica (``relator`` e
     ``revisor`` nos do STM, ``juiz`` e ``conselho`` nos das Auditorias,

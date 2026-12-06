@@ -13,7 +13,8 @@ from typing import Any
 import pandas as pd
 
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
-from .parse import COLUNAS_PROCESSO
+from ...core.parse_utils import tabela
+from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
 
 def linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
@@ -77,6 +78,79 @@ def ordenar_colunas(rows: list[dict[str, Any]], colunas: tuple[str, ...]) -> pd.
     if COLUNA_MOTIVO_FALHA in df.columns:
         ordem.append(COLUNA_MOTIVO_FALHA)
     return df[ordem]
+
+
+def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+    """``df`` com as ``colunas`` presentes primeiro, na ordem delas, as demais depois e o motivo por último.
+
+    A ordem de :func:`ordenar_colunas` para a tabela lida da pasta da
+    retomada, que junta as tabelas de cada processo na ordem em que as
+    colunas aparecem: as ``colunas`` são as da linha de sucesso.
+    """
+    ordem = [coluna for coluna in colunas if coluna in df.columns]
+    ordem += [coluna for coluna in df.columns if coluna not in ordem and coluna != COLUNA_MOTIVO_FALHA]
+    if COLUNA_MOTIVO_FALHA in df.columns:
+        ordem.append(COLUNA_MOTIVO_FALHA)
+    return df[ordem]
+
+
+def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
+    """As entradas do aviso de ``download_documents`` lidas da tabela (a da pasta da retomada).
+
+    A tabela guarda um motivo por documento (o do texto, se ele falhou), e
+    não o de cada conteúdo: a entrada sai sem o conteúdo que falhou.
+    """
+    if df.empty:
+        return []
+    processos = df["numero_processo"].where(df["numero_processo"].notna(), df["processo"]) if (
+        "numero_processo" in df.columns
+    ) else df["processo"]
+    return [
+        f"processo {processo}, documento {documento}: {motivo}"
+        for processo, documento, motivo in zip(
+            processos,
+            df["id_documento"] if "id_documento" in df.columns else [None] * len(df),
+            df[COLUNA_MOTIVO_FALHA],
+            strict=True,
+        )
+        if isinstance(motivo, str)
+    ]
+
+
+def falhas_de_processos(df: pd.DataFrame) -> list[str]:
+    """As entradas do aviso das consultas por processo lidas da tabela (a da pasta da retomada)."""
+    if df.empty:
+        return []
+    return [
+        f"processo {processo}: {motivo}"
+        for processo, motivo in zip(df["processo"], df[COLUNA_MOTIVO_FALHA], strict=True)
+        if isinstance(motivo, str)
+    ]
+
+
+def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:
+    """Aceita tanto o DataFrame de ``PdpjScraper.documentos`` quanto o de ``PdpjScraper.cpopg``.
+
+    No primeiro caso o df ja vem no shape esperado. No segundo, cada
+    linha tem ``detalhes['documentos']`` e os ``documentos`` de cada
+    item de ``detalhes['tramitacoes']``, que precisamos achatar antes
+    de baixar conteudo.
+    """
+    if "id_documento" in base_df.columns:
+        return base_df
+    if base_df.empty:
+        return pd.DataFrame(columns=list(COLUNAS_DOCUMENTO))
+    rows: list[dict[str, Any]] = []
+    for _, linha in base_df.iterrows():
+        cnj = linha.get("processo")
+        detalhes = linha.get("detalhes") or {}
+        if not isinstance(detalhes, dict):
+            continue
+        for document in _iter_documents(detalhes):
+            row = _document_to_row(document, cnj, detalhes.get("numeroProcesso"))
+            if row is not None:
+                rows.append(row)
+    return tabela(rows, COLUNAS_DOCUMENTO)
 
 
 def linha_documentos(cnj: str) -> dict[str, Any]:

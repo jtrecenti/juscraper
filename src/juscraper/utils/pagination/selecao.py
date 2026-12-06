@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from itertools import chain, islice, pairwise
 from typing import TypeGuard, overload
 
+from ...core.avisos import listar_com_resto
+
 _PAGINAS_FORA_NO_AVISO = 5
 
 
@@ -198,9 +200,7 @@ def descrever_paginas(paginas: Sequence[int]) -> str:
 
 def _avisar_paginas_fora(primeiras: list[int], n_fora: int, n_pags: int, tribunal: str) -> None:
     """Um aviso só com as primeiras páginas fora de ``1..n_pags`` e quantas mais."""
-    listadas = ", ".join(str(pagina) for pagina in primeiras)
-    if n_fora > len(primeiras):
-        listadas += f" e mais {n_fora - len(primeiras)}"
+    listadas = listar_com_resto([str(pagina) for pagina in primeiras], n_fora)
     rotulo = "página" if n_fora == 1 else "páginas"
     logging.getLogger(f"juscraper.{tribunal.lower()}").warning(
         "%s: %s %s fora do intervalo 1-%s", tribunal, rotulo, listadas, n_pags

@@ -17,6 +17,7 @@ import requests
 import responses
 
 import juscraper as jus
+from juscraper.aggregators.falcao import _checkpoint
 from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.download import DATA_INICIO_PISO, SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError
@@ -68,6 +69,15 @@ def _manifesto(checkpoint: Path) -> dict:
     return cast(dict, json.loads((checkpoint / "manifest.json").read_text(encoding="utf-8")))
 
 
+def _trocar_corte(checkpoint: Path, corte: str | None) -> None:
+    """Troca a regra de corte do manifesto; ``None`` a tira, como o gravava a versão de antes do corte proporcional."""
+    manifesto = _manifesto(checkpoint)
+    manifesto["divisao"].pop("corte")
+    if corte is not None:
+        manifesto["divisao"]["corte"] = corte
+    (checkpoint / "manifest.json").write_text(json.dumps(manifesto), encoding="utf-8")
+
+
 def _baixar(falcao, checkpoint: Path, **extra) -> None:
     with pytest.warns(UserWarning, match=_DIVIDIDA):
         falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA, **extra)
@@ -88,7 +98,7 @@ def test_checkpoint_divide_a_busca_no_teto_e_baixa_inteira(falcao, tmp_path):
     assert sorted(p.name for p in checkpoint.iterdir()) == [
         *(f"acordaos_{n:04d}.json" for n in range(1, 5)), "manifest.json",
     ]
-    assert _manifesto(checkpoint)["divisao"] == {"fim": _FIM, "concluida": True}
+    assert _manifesto(checkpoint)["divisao"] == {"fim": _FIM, "concluida": True, "corte": "proporcional"}
 
 
 @responses.activate
@@ -102,7 +112,7 @@ def test_retomada_da_divisao_requisita_so_o_que_falta(falcao, tmp_path, bloquead
     with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(ColetaParcialError) as captura:
         falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
     assert any(str(checkpoint) in nota and "mesma retomada=" in nota for nota in captura.value.__notes__)
-    assert _manifesto(checkpoint)["divisao"] == {"fim": _FIM, "concluida": False}
+    assert _manifesto(checkpoint)["divisao"] == {"fim": _FIM, "concluida": False, "corte": "proporcional"}
     assert not list(checkpoint.glob("acordaos_*.json"))  # as páginas ficam nas janelas até o fim
 
     responses.reset()
@@ -310,6 +320,62 @@ def test_pasta_dividida_antes_do_limite_parte_de_novo_a_janela_acima_dele(falcao
     assert len(df) == 30
     assert df["idDocumentoAcordao"].is_unique
     assert not (checkpoint / "janelas").exists()
+
+
+# A busca de 01 a 04/01/2024 com 19 documentos, o total real (a contagem para em 20): o corte proporcional a divide
+# em ceil(19 / 8) = 3 partes, com a sobra na mais antiga, e o corte ao meio, de antes dele, nas duas metades.
+_DIA_3, _DIA_4 = ("2024-01-03", "2024-01-03"), (_FIM, _FIM)
+_PROPORCIONAL: dict[tuple[str | None, str | None], int] = {(_INICIO, _FIM): 19, _ANTIGA: 9, _DIA_3: 5, _DIA_4: 5}
+_AO_MEIO: dict[tuple[str | None, str | None], int] = {(_INICIO, _FIM): 19, _ANTIGA: 9, _RECENTE: 10}
+
+
+@responses.activate
+def test_checkpoint_corta_a_busca_com_total_real_na_proporcao_e_grava_a_regra(falcao, tmp_path):
+    checkpoint = tmp_path / "coleta"
+    _registrar(_PROPORCIONAL)
+    _baixar(falcao, checkpoint)
+
+    assert _pedidas() == [
+        (_INICIO, _FIM, 1), (*_DIA_4, 1), (*_DIA_3, 1), (*_ANTIGA, 1), (*_ANTIGA, 2),
+    ]
+    assert _manifesto(checkpoint)["divisao"]["corte"] == "proporcional"
+    assert len(falcao.listar_decisoes_parse(str(checkpoint))) == 19
+
+
+@responses.activate
+def test_pasta_dividida_ao_meio_antes_do_corte_proporcional_retoma_com_as_mesmas_janelas(
+    falcao, tmp_path, monkeypatch
+):
+    """A pasta sem a regra de corte, gravada antes dela, refaz as metades e lê do disco o que já veio."""
+    checkpoint = tmp_path / "coleta"
+    with monkeypatch.context() as antes_do_corte:
+        antes_do_corte.setattr(_checkpoint.Checkpoint, "corte_proporcional", property(lambda _: False))
+        _bloquear_na(_registrar(_AO_MEIO), 3)  # a cota acaba na página 2 da metade mais recente
+        with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(ColetaParcialError):
+            falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
+    assert _pedidas() == [(_INICIO, _FIM, 1), (*_RECENTE, 1), (*_RECENTE, 2)]
+    _trocar_corte(checkpoint, None)
+
+    responses.reset()
+    _registrar(_AO_MEIO)  # as janelas do corte proporcional respondem 404
+    df = falcao.listar_decisoes("dano moral", retomada=checkpoint, **_JANELA)
+
+    assert _pedidas() == [(*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]
+    assert len(df) == 19
+    assert df["idDocumentoAcordao"].is_unique
+
+
+@responses.activate
+def test_pasta_com_regra_de_corte_desconhecida_e_recusada_antes_de_requisitar(falcao, tmp_path):
+    checkpoint = tmp_path / "coleta"
+    _registrar(_PROPORCIONAL)
+    _baixar(falcao, checkpoint)
+    _trocar_corte(checkpoint, "outra")
+    responses.reset()
+
+    with pytest.raises(ValueError, match="regra de corte 'outra'"):
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
+    assert not responses.calls
 
 
 @responses.activate

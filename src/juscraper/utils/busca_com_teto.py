@@ -13,12 +13,22 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from juscraper.utils.pagination import Contagem, contagem_pelos_resultados
+from juscraper.core.avisos import avisar
+from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, maior_pagina
 
 if TYPE_CHECKING:
     import pandas as pd
 
 _Pagina = TypeVar("_Pagina")
+# O corte proporcional (``BuscaComTeto.partes_do_corte``): cada parte mira 80% do alcance, e um corte faz no máximo
+# 8 partes. Medido em 05/12/2026 com teto 200 e 10 por página (o Falcão), contra o corte ao meio: sem o máximo, a busca
+# sem data inicial, fechada no piso de 1900, espalhava as partes por décadas vazias e chegava a pedir 1% a mais; com
+# ele, poupa de 1,3% a 7% dos pedidos (3,9% em média) e nunca pede mais. A margem de 80% poupou mais que
+# ``ceil(total / alcance) + 1`` partes.
+# Mudar um dos dois números muda as janelas das pastas de retomada já divididas, que gravam só o nome da regra
+# (``CORTE_PROPORCIONAL``, em ``utils/pagination/retomada.py``): grave outro nome e mantenha esta regra para elas.
+_OCUPACAO_DO_CORTE = 0.8
+_MAXIMO_DE_PARTES = 8
 
 
 @dataclass(frozen=True)
@@ -156,11 +166,55 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def contagem_parou(self, total: int) -> bool:
         """Se a contagem ``total`` parou onde o portal deixa de contar, e o total real é desconhecido."""
-        return self.teto_da_contagem is not None and total >= self.teto_da_contagem
+        return _parou(total, self.teto_da_contagem)
 
     def descrever(self, total: int) -> str:
         """``total`` para os avisos: "pelo menos 10000" quando a contagem parou."""
-        return f"pelo menos {total}" if self.contagem_parou(total) else str(total)
+        return descrever_contagem(total, self.teto_da_contagem)
+
+    @property
+    def ultima_pagina(self) -> int:
+        """A última página que o portal entrega de uma busca (200 no TJPE, com 5 por página)."""
+        return self.paginas_ao_alcance(self.teto)
+
+    def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> None:
+        """``UserWarning`` quando a contagem parou no teto e a coleta pode parar antes do fim da busca.
+
+        Só no portal cuja contagem para no próprio teto (:attr:`contagem_para_no_teto`).
+        No teto, ela não diz se a busca tem exatamente esse número ou mais, e
+        ``n_pags``, lido nela, fecha na última página do teto: o ``teto`` de
+        :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`, que avisa
+        quando o total passa dele, não dispara. O aviso sai com
+        ``paginas=None`` e com a seleção cuja maior página passa de ``n_pags``:
+        as duas pedem resultados que a contagem não alcança. A seleção dentro
+        de ``n_pags`` não avisa, porque tudo o que ela pediu está ao alcance.
+        É o aviso do laço comum de
+        :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` e do laço
+        próprio do raspador que monta esta busca (ComunicaCNJ, TJPE).
+
+        Avisos:
+            ``UserWarning``: com ``n_resultados`` no teto, nos casos acima.
+        """
+        if not (self.contagem_para_no_teto and self.contagem_parou(n_resultados)):
+            return
+        if paginas is not None and maior_pagina(paginas) <= n_pags:
+            return
+        avisar(
+            f"{self.tribunal}: a contagem parou no teto de {self.teto} resultados, e o portal não informa o "
+            f"total real; a coleta para na página {n_pags}, e o resultado pode estar incompleto. Divida a busca em "
+            f"janelas de {self.rotulo}_inicio/{self.rotulo}_fim."
+        )
+
+    def partes_do_corte(self, total: int) -> int:
+        """Em quantas partes o corte proporcional divide a janela de ``total`` resultados acima do alcance.
+
+        Cada parte fica, na distribuição uniforme, com cerca de 80% do
+        alcance: a margem absorve a desigualdade entre os dias, e a parte que
+        ainda passa dele é cortada de novo. De duas a oito partes: o máximo
+        limita as partes vazias quando os resultados ocupam só um trecho da
+        janela (a busca sem data inicial, fechada em ``piso``).
+        """
+        return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * self.alcance))))
 
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""
@@ -189,6 +243,20 @@ class BuscaComTeto(Generic[_Pagina]):
             tribunal=self.tribunal,
             n_linhas=self.n_itens(pagina),
         )
+
+
+def descrever_contagem(total: int, teto_da_contagem: int | None) -> str:
+    """O texto de :meth:`BuscaComTeto.descrever`, para o laço próprio que avisa sem montar a busca.
+
+    O Falcão, sem divisão (``precedentes``, ``auto_chunk=False`` ou a pasta de
+    retomada sem divisão), avisa do alcance com o ``teto_da_contagem`` que
+    passa à sua ``BuscaComTeto``.
+    """
+    return f"pelo menos {total}" if _parou(total, teto_da_contagem) else str(total)
+
+
+def _parou(total: int, teto_da_contagem: int | None) -> bool:
+    return teto_da_contagem is not None and total >= teto_da_contagem
 
 
 @dataclass(frozen=True)

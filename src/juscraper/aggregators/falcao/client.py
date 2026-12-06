@@ -36,7 +36,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import corpo_json, tabela
 
 # Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
-from ...utils import divisao_por_data
+from ...utils import busca_com_teto, divisao_por_data
 from ...utils.deprecacao import resolver_checkpoint_deprecado
 from ...utils.divisao_por_data import (
     BuscaComTeto,
@@ -691,8 +691,10 @@ class FalcaoScraper(HTTPScraper):
             anunciar_divisao=anunciar,
             nota_da_divisao=NOTA_DO_BLOQUEIO,
         )
+        # O checkpoint dividido antes do corte proporcional segue partindo ao meio, com as mesmas janelas.
+        corte = checkpoint is None or checkpoint.corte_proporcional
         try:
-            paginas = baixar_dividindo_por_data(busca, inp.data_juntada_inicio, fim)
+            paginas = baixar_dividindo_por_data(busca, inp.data_juntada_inicio, fim, corte_proporcional=corte)
         except Exception as erro:
             if isinstance(buscar, _BuscaNoCheckpoint):
                 buscar.descartar_reprovada(erro)
@@ -891,7 +893,7 @@ class FalcaoScraper(HTTPScraper):
             )
         else:
             saida = "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."
-        quantos = f"pelo menos {total}" if total >= _TETO_DA_CONTAGEM else str(total)
+        quantos = busca_com_teto.descrever_contagem(total, _TETO_DA_CONTAGEM)  # o de BuscaComTeto.descrever
         avisar(
             f"Falcao: a busca tem {quantos} resultados, e o backend só entrega os {_ALCANCE} primeiros ao usuário "
             f"não autenticado; a coleta para na página {total_paginas}, e os demais não foram baixados. {saida}"
