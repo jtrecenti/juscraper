@@ -689,10 +689,16 @@ def test_corte_proporcional_gasta_menos_pedidos_que_o_corte_ao_meio():
     paginas = _baixar(proporcional)
 
     assert sorted(_ids(paginas)) == sorted(_ids(paginas_ao_meio)) == list(range(120))
-    # A busca toda é contada uma vez e cortada em ceil(120 / 4,8) = 25 partes, que cabem.
-    assert _so_para_contar(proporcional) == 1
-    assert _so_para_contar(ao_meio) > 10
+    # A busca é cortada em 8 partes (o máximo; ceil(120 / 4,8) daria 25), de uns 15 itens cada, e cada uma é
+    # cortada de novo: 9 pedidos só para contar, contra 30 do corte ao meio.
+    assert (_so_para_contar(proporcional), _so_para_contar(ao_meio)) == (9, 30)
     assert len(proporcional.pedidos) < len(ao_meio.pedidos)
+
+
+@pytest.mark.parametrize(("total", "partes"), [(7, 2), (25, 6), (38, 8), (10_000, 8)])
+def test_partes_do_corte_miram_80_por_cento_do_alcance_de_duas_a_oito(total, partes):
+    """Alcance 6: ceil(total / 4,8) partes, nunca menos de duas nem mais de oito."""
+    assert _busca(_Portal([], teto=6)).partes_do_corte(total) == partes
 
 
 def test_contagem_parada_continua_no_corte_ao_meio():

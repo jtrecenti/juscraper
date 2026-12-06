@@ -576,9 +576,11 @@ than the `dt_ementa` of each row, so a window can return rows whose
 `data_julgamento` when the caller passes dates. The split follows the count the portal reports, so no window
 size has to be guessed. When the count is the real total (TJBA, TJMG, TJMT,
 TJPB, TJRO, and Falcão below 10,000), a window above the cap is cut at once
-into `ceil(total / (0.8 × cap))` windows of the same number of days, each
-aiming at about 80% of the cap; a part that still exceeds it is cut again by
-its own count. When the count stopped (TJPA, TJPE and ComunicaCNJ at the cap,
+into `ceil(total / (0.8 × cap))` windows of the same number of days, at most
+eight, each aiming at about 80% of the cap; a part that still exceeds it is
+cut again by its own count. The limit of eight keeps a search without a start
+date, whose first window starts at the scraper's floor date, from spending
+requests on decades with no results. When the count stopped (TJPA, TJPE and ComunicaCNJ at the cap,
 Falcão at 10,000), the real total is unknown and the window is halved. The
 first page of each window counts it and, when the window fits, is also its
 first page of results, so a split window costs one request that only counts.

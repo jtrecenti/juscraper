@@ -359,6 +359,21 @@ def test_pasta_dividida_ao_meio_antes_do_corte_proporcional_retoma_com_as_mesmas
 
 
 @responses.activate
+def test_pasta_com_regra_de_corte_desconhecida_e_recusada_antes_de_requisitar(falcao, tmp_path):
+    checkpoint = tmp_path / "coleta"
+    _registrar(_PROPORCIONAL)
+    _baixar(falcao, checkpoint)
+    manifesto = _manifesto(checkpoint)
+    manifesto["divisao"]["corte"] = "outra"
+    (checkpoint / "manifest.json").write_text(json.dumps(manifesto), encoding="utf-8")
+    responses.reset()
+
+    with pytest.raises(ValueError, match="regra de corte 'outra'"):
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
+    assert not responses.calls
+
+
+@responses.activate
 def test_checkpoint_dividido_na_relevancia_avisa_da_ordem_uma_vez(falcao, tmp_path):
     _registrar(_metades())
     with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.warns(UserWarning, match=AVISO_DE_ORDEM) as avisos:

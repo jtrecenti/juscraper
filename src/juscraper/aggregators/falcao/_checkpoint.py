@@ -51,14 +51,13 @@ def _gravar_manifesto(diretorio: Path, identidade: dict, total: int | None, divi
 
 
 def _divisao_valida(divisao: object) -> bool:
-    """``divisao`` ausente, ou com o fim fixado (``AAAA-MM-DD``), se a divisão terminou e a regra de corte, opcional."""
+    """``divisao`` ausente, ou com o fim fixado (``AAAA-MM-DD``) e se a divisão terminou."""
     if divisao is None:
         return True
     return (
         isinstance(divisao, dict)
         and isinstance(divisao.get("fim"), str)
         and isinstance(divisao.get("concluida"), bool)
-        and divisao.get("corte", _CORTE_PROPORCIONAL) == _CORTE_PROPORCIONAL
     )
 
 
@@ -92,6 +91,11 @@ def _abrir(diretorio: Path, identidade: dict) -> tuple[int | None, dict | None]:
             f"A pasta de retomada {diretorio} guarda outra busca "
             f"(parâmetros do backend que diferem: {', '.join(diferentes)}). "
             "Repita os mesmos filtros ou use outra pasta."
+        )
+    if divisao is not None and divisao.get("corte", _CORTE_PROPORCIONAL) != _CORTE_PROPORCIONAL:
+        raise ValueError(
+            f"A pasta de retomada {diretorio} divide a busca pela regra de corte {divisao['corte']!r}, que esta "
+            "versão do juscraper não conhece; retome com a versão que a criou, ou use outra pasta."
         )
     return total, divisao
 

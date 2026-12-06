@@ -360,7 +360,7 @@ def baixar_dividindo_por_data(
     cortada e cada parte passa pelo mesmo teste, até caber; a divisão segue a
     contagem que o portal informa, não um tamanho fixo de janela. Com o total
     real, a janela é cortada de uma vez em partes de mesmo tamanho em dias,
-    cada uma com cerca de 80% do alcance (``busca.corte_proporcional``), e a
+    cada uma com cerca de 80% do alcance, até oito (``busca.corte_proporcional``), e a
     página 1 de cada parte serve para contá-la e, se ela cabe, para baixá-la.
     Com a contagem parada (``busca.contagem_parou``), o total real é
     desconhecido, e a janela é partida ao meio.

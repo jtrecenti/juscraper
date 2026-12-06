@@ -404,9 +404,27 @@ def _abrir_pasta(
 
 
 def _corte_da_pasta(manifesto: dict[str, Any]) -> object:
-    """A regra de corte gravada em ``divisao``; a do corte ao meio na pasta sem divisão ou dividida antes da regra."""
+    """A regra de corte gravada em ``divisao``: ao meio na pasta dividida antes da regra; proporcional na não dividida.
+
+    A pasta ainda não dividida grava a regra proporcional ao fixar o fim (:meth:`Retomada.fixar_fim`).
+    """
     divisao = manifesto.get("divisao")
-    return divisao.get("corte", _CORTE_AO_MEIO) if isinstance(divisao, dict) else _CORTE_AO_MEIO
+    return divisao.get("corte", _CORTE_AO_MEIO) if isinstance(divisao, dict) else _CORTE_PROPORCIONAL
+
+
+def _conferir_mesma_busca(estado: _Pasta, manifesto: dict[str, Any]) -> dict[str, Any]:
+    """O manifesto da pasta da mesma busca, se ela grava a mesma unidade e uma regra de corte conhecida."""
+    if manifesto["unidade"] != estado.unidade:
+        raise PastaRecusadaError(
+            f"A pasta de retomada {estado.caminho} guarda {UNIDADES[manifesto['unidade']][1]}, e esta "
+            f"coleta grava {UNIDADES[estado.unidade][1]}; use outra pasta."
+        )
+    if (corte := _corte_da_pasta(manifesto)) not in (_CORTE_PROPORCIONAL, _CORTE_AO_MEIO):
+        raise PastaRecusadaError(
+            f"A pasta de retomada {estado.caminho} divide a busca pela regra de corte {corte!r}, que esta "
+            "versão do juscraper não conhece; retome com a versão que a criou, ou use outra pasta."
+        )
+    return manifesto
 
 
 def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[str, Any]:
@@ -422,18 +440,8 @@ def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[st
             raise PastaRecusadaError(
                 f"A pasta {estado.caminho} é de outro formato de retomada ({formato}); use outra pasta."
             )
-        if (corte := _corte_da_pasta(manifesto)) not in (_CORTE_PROPORCIONAL, _CORTE_AO_MEIO):
-            raise PastaRecusadaError(
-                f"A pasta de retomada {estado.caminho} divide a busca pela regra de corte {corte!r}, que esta versão "
-                "do juscraper não conhece; retome com a versão que a criou, ou use outra pasta."
-            )
         if anterior == estado.identidade:
-            if manifesto["unidade"] != estado.unidade:
-                raise PastaRecusadaError(
-                    f"A pasta de retomada {estado.caminho} guarda {UNIDADES[manifesto['unidade']][1]}, e esta "
-                    f"coleta grava {UNIDADES[estado.unidade][1]}; use outra pasta."
-                )
-            return manifesto
+            return _conferir_mesma_busca(estado, manifesto)
         if estado.indice.n_paginas or estado.indice.janelas:
             raise PastaRecusadaError(
                 f"A pasta de retomada {estado.caminho} guarda outra busca "
@@ -696,7 +704,8 @@ class Retomada:
         """Se a busca dividida desta pasta corta as janelas na proporção do total (``BuscaComTeto.corte_proporcional``).
 
         A regra é a da sessão que fixou o fim (:meth:`fixar_fim`), gravada em
-        ``divisao`` no manifesto. A pasta dividida antes do corte proporcional
+        ``divisao`` no manifesto; a pasta ainda não dividida vai gravar a
+        proporcional. A pasta dividida antes do corte proporcional
         não a tem e parte ao meio, para refazer as mesmas janelas e não pedir
         de novo o que já está gravado. A regra que esta versão não conhece
         recusa a pasta ao abri-la (:func:`_corte_da_pasta`).

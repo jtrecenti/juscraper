@@ -19,10 +19,12 @@ if TYPE_CHECKING:
     import pandas as pd
 
 _Pagina = TypeVar("_Pagina")
-# A fração do alcance que cada parte do corte proporcional mira (``BuscaComTeto.partes_do_corte``). Medida em
-# 05/12/2026 contra o corte ao meio e o corte em ``ceil(total / alcance) + 1`` partes, com teto 200 e 10 por página:
-# poupa de 3% a 8% dos pedidos da coleta, contra 2,9% a 7% da outra margem.
+# O corte proporcional (``BuscaComTeto.partes_do_corte``): cada parte mira 80% do alcance, e um corte faz no máximo
+# 8 partes. Medido em 05/12/2026 com teto 200 e 10 por página (o Falcão), contra o corte ao meio: sem o máximo, a busca
+# sem data inicial, fechada no piso de 1900, espalhava as partes por décadas vazias e chegava a pedir 1% a mais; com
+# ele, poupa em média 3,8% dos pedidos e nunca pede mais. A margem de 80% poupou mais que ``ceil(total / alcance) + 1``.
 _OCUPACAO_DO_CORTE = 0.8
+_MAXIMO_DE_PARTES = 8
 
 
 @dataclass(frozen=True)
@@ -111,7 +113,7 @@ class BuscaComTeto(Generic[_Pagina]):
         corte_proporcional: Se a janela acima do alcance com o total real
             (a contagem que não parou) é cortada de uma vez em partes de
             mesmo tamanho em dias, tantas quantas deixam cada uma com cerca
-            de 80% do alcance (:meth:`partes_do_corte`). A janela com a
+            de 80% do alcance, até oito (:meth:`partes_do_corte`). A janela com a
             contagem parada, de total desconhecido, é partida ao meio. ``False``
             parte ao meio toda janela, como antes do corte proporcional: é a
             regra da pasta de retomada dividida por essa versão, que refaz as
@@ -180,9 +182,11 @@ class BuscaComTeto(Generic[_Pagina]):
 
         Cada parte fica, na distribuição uniforme, com cerca de 80% do
         alcance: a margem absorve a desigualdade entre os dias, e a parte que
-        ainda passa dele é cortada de novo. Nunca menos de duas.
+        ainda passa dele é cortada de novo. De duas a oito partes: o máximo
+        limita as partes vazias quando os resultados ocupam só um trecho da
+        janela (a busca sem data inicial, fechada em ``piso``).
         """
-        return max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * self.alcance)))
+        return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * self.alcance))))
 
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""
