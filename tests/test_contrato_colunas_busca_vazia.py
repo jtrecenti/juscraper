@@ -46,6 +46,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("pdpj", "documentos"): _PDPJ_DETALHE,
     ("pdpj", "movimentos"): _PDPJ_DETALHE,
     ("pdpj", "partes"): _PDPJ_DETALHE,
+    ("stm", "baixar_modais"): (
+        "um modal por sample, pedido pelo id do acórdão, não busca; a entrada sem acórdão está em "
+        "tests/stm/test_modais_contract.py"
+    ),
     ("stm", "movimentacoes"): (
         "pedido por id de processo, não busca: a resposta vazia sai numa linha com vazio=True e as mesmas "
         "colunas (samples/movimentacoes/vazio.html)"

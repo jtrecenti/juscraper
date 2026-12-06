@@ -1,4 +1,4 @@
-"""Captura os samples do cjsg, da busca de processos e das movimentações do STM.
+"""Captura os samples do cjsg, dos modais, da busca de processos e das movimentações do STM.
 
 Da raiz do repositório, de um IP que o WAF do portal aceite (em 16/11/2026
 ele recusou um IP de datacenter fora do Brasil e aceitou um IP residencial
@@ -7,7 +7,7 @@ brasileiro)::
     python -m tests.fixtures.capture.stm                      # todos os cenários
     python -m tests.fixtures.capture.stm avancada_datas.html  # só os arquivos pedidos
 
-Grava as respostas cruas em ``tests/stm/samples/cjsg/``,
+Grava as respostas cruas em ``tests/stm/samples/cjsg/``, ``tests/stm/samples/modais/``,
 ``tests/stm/samples/processos/`` e ``tests/stm/samples/movimentacoes/``. ``waf_rejected.html`` não sai daqui: é a
 página que o WAF devolve a um IP recusado.
 """
@@ -19,6 +19,8 @@ from typing import Any
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, conferir_bloqueio
 from juscraper.courts.stm.listar_processos_download import build_processos_params
+from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
+from juscraper.courts.stm.modais import build_modal_params
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL, build_movimentacoes_params
 from juscraper.courts.stm.movimentacoes_parse import ler_movimentacoes
 
@@ -44,6 +46,22 @@ CENARIOS: list[tuple[str, str, int, dict[str, Any]]] = [
             "relator": "CLAUDIO PORTUGAL DE VIVEIROS",
         },
     ),
+    # Acórdão cujo painel só tem o botão de indexação (coleta de 05/12/2026).
+    ("modais_so_indexacao.html", "0000151-51.2015.7.00.0000", 1, {"buscar_em": "numero"}),
+]
+
+# Modais: arquivo de destino, ``id_documento`` e tipo. Os três primeiros são
+# do acórdão de ``single_page.html``; os demais vêm da coleta de 05/12/2026.
+MODAIS: list[tuple[str, str, str]] = [
+    ("modais/referencia_legislativa.html", "fde435a51e657229ddd7f670b2a704e3", "referencia_legislativa"),
+    ("modais/notas.html", "fde435a51e657229ddd7f670b2a704e3", "notas"),
+    ("modais/thesaurus.html", "fde435a51e657229ddd7f670b2a704e3", "thesaurus"),
+    # Botão de notas no painel, modal só com tabulações (7000782-21.2025.7.00.0000).
+    ("modais/notas_vazio.html", "00a29c68e4e2bb49470a658c15b12c02", "notas"),
+    # Acórdão sem o botão de notas: o portal responde sem corpo.
+    ("modais/notas_ausente.html", "0005e6ecf99453537a4916ce814ccadd", "notas"),
+    # Aspas do windows-1252 como controles C1 (7000193-34.2022.7.00.0000).
+    ("modais/referencia_legislativa_c1.html", "0194b2f138c49034dbff62434598e666", "referencia_legislativa"),
 ]
 
 # Busca de processos: arquivo em ``processos/``, número pesquisado, página e
@@ -93,6 +111,7 @@ def main() -> None:
         (arquivo, BASE_URL, build_processos_params(pesquisa, pagina, **filtros))
         for arquivo, pesquisa, pagina, filtros in CENARIOS_PROCESSOS
     ]
+    todos += [(arquivo, MODAL_DO_ACORDAO_URL, build_modal_params(i, tipo)) for arquivo, i, tipo in MODAIS]
     todos += [(arquivo, MODAL_URL, build_movimentacoes_params(i)) for arquivo, i in CENARIOS_MOVIMENTACOES]
     pedidos = set(sys.argv[1:])
     if desconhecidos := pedidos - {arquivo for arquivo, _, _ in todos}:
@@ -108,7 +127,7 @@ def main() -> None:
         conferir_bloqueio(resposta)
         if url == MODAL_URL:
             ler_movimentacoes(resposta.text, id_processo=params["uuid"])
-        # Os de processos e de movimentações vão para pastas irmãs de ``samples/cjsg/``.
+        # Os de modais, de processos e de movimentações vão para pastas irmãs de ``samples/cjsg/``.
         dump(dest.parent / arquivo if "/" in arquivo else dest / arquivo, resposta.content)
 
 

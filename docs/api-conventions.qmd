@@ -768,6 +768,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
   `retomada`, and `resume` is deprecated and ignored: a folder holding the
   same search always resumes.
+  STM `baixar_modais` stores one item per modal (a decision × modal pair, by
+  its position in the input) instead of a page: a modal already stored is not
+  requested again, unless it failed for a passing reason (network, status,
+  blocking, unexpected answer); `nao_encontrado` is kept.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a

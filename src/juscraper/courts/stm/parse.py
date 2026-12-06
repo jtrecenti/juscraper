@@ -22,6 +22,7 @@ COLUNAS = [
     "ementa",
     "url_inteiro_teor",
     "id_documento",
+    "modais",
 ]
 _COLUNAS_DE_DATA = ["data_autuacao", "data_julgamento", "data_publicacao"]
 
@@ -73,14 +74,26 @@ def _texto(tag: Tag | None) -> str | None:
     return tag.get_text().strip() or None if tag else None
 
 
-def _parse_documento(painel: Tag) -> dict[str, str | None]:
-    linha = {coluna: _texto(painel.find(None, {"data-id": data_id})) for coluna, data_id in _CAMPOS_DATA_ID.items()}
+def _parse_documento(painel: Tag) -> dict[str, str | list[str] | None]:
+    linha: dict[str, str | list[str] | None] = {
+        coluna: _texto(painel.find(None, {"data-id": data_id})) for coluna, data_id in _CAMPOS_DATA_ID.items()
+    }
     for coluna, rotulo in _CAMPOS_ROTULO.items():
         dt = painel.find("dt", string=rotulo)
         linha[coluna] = _texto(dt.find_next_sibling("dd")) if dt else None
     url = _URL_INTEIRO_TEOR.search(" ".join(str(botao.get("onclick", "")) for botao in painel.find_all("button")))
     linha["url_inteiro_teor"] = url.group(1) if url else None
+    linha["modais"] = _modais(painel)
     return linha
+
+
+def _modais(painel: Tag) -> list[str]:
+    """Os tipos dos modais do painel (``data-type`` de cada botão que abre um), na ordem do portal."""
+    return [
+        str(botao["data-type"])
+        for botao in painel.find_all("button", attrs={"data-type": True})
+        if "carregarModal" in str(botao.get("onclick", ""))
+    ]
 
 
 def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
@@ -98,7 +111,7 @@ def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
         BotChallengeBlockedError: Uma página é a "Request Rejected" do WAF,
             como no download.
     """
-    linhas: list[dict[str, str | None]] = []
+    linhas: list[dict[str, str | list[str] | None]] = []
     for html in paginas:
         levantar_se_bloqueio(html)
         soup = BeautifulSoup(traduzir_c1_cp1252(html), "html.parser")
