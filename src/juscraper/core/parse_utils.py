@@ -14,6 +14,9 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
   ``tests/core/test_datas_br.py``).
 * ``clean_document_text`` limpa o texto bruto de documento dos agregadores
   JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
+* ``traduzir_c1_cp1252`` troca os caracteres de controle C1 (U+0080 a U+009F)
+  pelos do windows-1252 que eles representam, nos portais que mandam aspas e
+  travessões do windows-1252 dentro de texto lido como latin-1 ou UTF-8.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
   (ementa, decisão, inteiro teor) os caracteres que atrapalham a busca, sem
   mexer em quebras de linha nem em espaços.
@@ -57,6 +60,17 @@ _Forma = TypeVar("_Forma")
 # \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
 # largura zero (espaço, não-agregador e agregador).
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
+
+# Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
+# (ver :func:`traduzir_c1_cp1252`).
+_C1_PARA_CP1252 = {
+    chr(byte): bytes([byte]).decode("cp1252")
+    for byte in range(0x80, 0xA0)
+    if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
+}
+# Só o trecho com controle C1 passa pelo mapa: o ``str.translate`` consultaria o
+# mapa a cada caractere da página depois do primeiro acento.
+_C1 = re.compile(f"[{''.join(_C1_PARA_CP1252)}]")
 
 # Trechos que o navegador não mostra: comentários (o Word guarda neles o XML de
 # estilos, que vira ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
@@ -294,6 +308,18 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
         if col in df.columns:
             df[col] = df[col].map(ler_data_br)
     return coerce_date_columns(df, cols)
+
+
+def traduzir_c1_cp1252(texto: str) -> str:
+    r"""Troca os controles C1 (U+0080 a U+009F) pelos caracteres do windows-1252.
+
+    Serve ao HTML de portal que põe no texto os códigos do windows-1252 (aspas
+    curvas, travessão, reticências) como caracteres de controle: ``"\x93x\x94"``
+    vira ``"“x”"``. Em texto sem esses controles, devolve o mesmo texto. Os
+    códigos 0x81, 0x8D, 0x8F, 0x90 e 0x9D, sem caractere no windows-1252,
+    ficam como vieram.
+    """
+    return _C1.sub(lambda achado: _C1_PARA_CP1252[achado.group()], texto)
 
 
 @overload
