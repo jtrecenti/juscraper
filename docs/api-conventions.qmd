@@ -768,6 +768,14 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
   `retomada`, and `resume` is deprecated and ignored: a folder holding the
   same search always resumes.
+- The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
+  each search with the cursor of the next one (DataJud: each alias apart), and
+  a resume goes on from the cursor of the last stored search; an alias or a
+  search that reached the end is not requested again. They return the table
+  of the folder, not the folder. In DataJud, after the 504 fallback a page
+  comes in pieces, each stored with its cursor; the next session goes back to
+  `tamanho_pagina`, and its first piece closes the page where the last one
+  stopped.
 - An empty or missing folder starts a collection (so does one holding only
   the lock and the temporary manifest a crashed first session leaves); a
   folder holding the same search resumes it; a folder holding another search

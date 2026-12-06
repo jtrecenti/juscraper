@@ -12,7 +12,7 @@ from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, TamanhoPagina
+from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
 from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
 
@@ -208,7 +208,7 @@ _FILTROS_AMIGAVEIS = tuple(
 )
 
 
-class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin):
+class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin, RetomadaMixin):
     """Accepted input for :meth:`DatajudScraper.listar_processos`.
 
     Filtros de :class:`_InputFiltrosDataJud` mais a paginacao. ``paginas`` herda o contrato de :class:`PaginasMixin`

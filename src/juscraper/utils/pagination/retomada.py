@@ -175,13 +175,14 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
 UNIDADES: dict[str, tuple[str, str, str]] = {
     "pagina": ("página", "páginas", "as"),
     "item": ("item", "itens", "os"),
-    "cursor": ("página", "páginas", "as"),
+    "cursor": ("busca", "buscas", "as"),
 }
 """A unidade de progresso da coleta (o que cada linha do índice grava) e como as mensagens a chamam.
 
 - ``pagina``: a página numerada de uma busca (o laço comum e a divisão por data);
 - ``item``: um processo ou documento de uma lista (:func:`~juscraper.core.failures.consultar_em_lote`);
-- ``cursor``: a página de uma busca por cursor, gravada com o cursor da seguinte.
+- ``cursor``: uma requisição de uma busca por cursor, gravada com o cursor da seguinte (no DataJud,
+  depois do fallback de 504, uma página vem em várias).
 """
 
 
@@ -617,6 +618,24 @@ class Retomada:
             return None
         pagina = max(gravadas)
         return pagina, gravadas[pagina]
+
+    def retomar_cursor(self) -> tuple[int, object] | None:
+        """Onde a busca por cursor desta parte continua: ``(unidade seguinte, cursor da última gravada)``.
+
+        ``(1, None)`` na parte sem unidade gravada; ``None`` na concluída
+        (:meth:`concluir`), que não se pede de novo, e na que gravou a última
+        unidade sem cursor da seguinte (a sessão caiu entre a gravação e
+        :meth:`concluir`), que esta chamada conclui.
+        """
+        if self.concluida:
+            return None
+        ultima = self.ultima()
+        if ultima is None:
+            return 1, None
+        if ultima[1].cursor is None:
+            self.concluir()
+            return None
+        return ultima[0] + 1, ultima[1].cursor
 
     @property
     def concluida(self) -> bool:

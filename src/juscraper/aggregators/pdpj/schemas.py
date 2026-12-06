@@ -89,11 +89,12 @@ class _InputFiltrosPdpj(BaseModel):
     )
 
 
-class InputPesquisaPdpj(PaginasMixin, _InputFiltrosPdpj):
+class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
     """Filtros aceitos por :meth:`PdpjScraper.pesquisa`.
 
     Cobre os parametros documentados em ``GET /api/v1/processos`` (busca
-    profunda). ``paginas`` vem de :class:`PaginasMixin`.
+    profunda). ``paginas`` vem de :class:`PaginasMixin`, e ``retomada``, de
+    :class:`RetomadaMixin`.
     """
 
     fase: str | None = None

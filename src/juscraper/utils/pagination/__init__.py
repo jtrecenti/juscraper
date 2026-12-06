@@ -7,7 +7,8 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.conferencia`: conferência de cada resposta antes da leitura;
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
 - :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum;
-- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta.
+- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta;
+- :mod:`.cursor`: :class:`ColetaPorCursor`, as unidades das buscas por cursor, com e sem pasta.
 """
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
@@ -23,6 +24,7 @@ from .contagem import (
     parse_page_number,
     resolve_total_pages,
 )
+from .cursor import ColetaPorCursor
 from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
 from .retomada import (
     PastaDeRetomada,
@@ -47,6 +49,7 @@ from .teto import recusar_alem_do_teto
 
 __all__ = [
     "AvisoVazio",
+    "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
     "PaginaEsperada",

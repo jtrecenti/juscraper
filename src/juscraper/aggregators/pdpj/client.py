@@ -34,7 +34,10 @@ from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
+from ...utils.pagination import (
+    baixar_com_retomada,
+    tabela_da_retomada,
+)
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj, anotar_falhas_antes_do_sso
@@ -50,13 +53,13 @@ from .download import (
     fetch_contar,
     fetch_documento_binario,
     fetch_documento_texto,
-    fetch_pesquisa,
     fetch_processo_detalhes,
     fetch_processo_documentos,
     fetch_processo_existe,
     fetch_processo_movimentos,
     fetch_processo_partes,
-    levantar_parcial_da_pesquisa,
+    ler_pagina_da_pesquisa,
+    paginar_pesquisa,
 )
 from .linhas import (
     Conteudos,
@@ -83,7 +86,6 @@ from .parse import (
     build_movimento_rows,
     build_parte_rows,
     build_processo_row,
-    parse_pesquisa_response,
 )
 from .schemas import (
     InputAuthGovbrPdpj,
@@ -609,6 +611,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                   se corta no cliente, porque o cursor ``searchAfter`` da
                   página seguinte vem da última linha que a API mandou;
                   para limitar o total, use ``paginas``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página vai para ela com o cursor
+                  ``searchAfter`` da seguinte, e repetir a chamada com os
+                  mesmos parâmetros e a mesma pasta continua do cursor da
+                  última página gravada; a busca que chegou ao fim não é
+                  pedida de novo. O retorno e o ``resultado`` do
+                  ``ColetaParcialError`` trazem a pasta inteira. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com uma linha por processo retornado. A API responde 404
@@ -622,7 +632,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             ColetaParcialError: Quando uma página falha depois de linhas lidas: ``resultado`` traz
                 essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
                 página (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as páginas.
-                Antes de alguma linha lida, as falhas abaixo sobem como vieram.
+                Antes de alguma linha lida, as falhas abaixo sobem como vieram; com ``retomada`` e
+                uma página na pasta (também de sessão anterior, ou não pedida), sobem neste erro,
+                com ``resultado`` lido da pasta.
             requests.HTTPError: Quando a requisição falha com status diferente de 404.
             RetryExhaustedError: Quando a requisição falha depois das tentativas.
             requests.Timeout: Quando a requisição estoura o prazo.
@@ -652,82 +664,25 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             )
             raise
 
-        base_data = inp.model_dump(exclude={"paginas", "itens_por_pagina"})
+        base_data = inp.model_dump(exclude={"paginas", "itens_por_pagina", "retomada"})
         base_params = _to_query_params(base_data)
         # Sem efeito na API hoje (ver ``itens_por_pagina`` no docstring); o
         # parâmetro segue na querystring para não mudar a requisição de quem já
         # o passa, caso a API volte a aceitá-lo.
         base_params["maxElementsSize"] = inp.itens_por_pagina
-        rows = self._paginar(base_params, inp.paginas_normalizadas)
-        return tabela(rows, COLUNAS_PESQUISA)
-
-    def _paginar(
-        self,
-        base_params: dict[str, Any],
-        permitidas: Paginas | None,
-    ) -> list[dict[str, Any]]:
-        """Segue o cursor ``searchAfter`` até a página vazia, o fim do cursor ou a maior página pedida.
-
-        A API devolve em cada página o cursor da seguinte; as linhas de uma
-        página entram só quando ela está em ``permitidas`` (``None`` = todas).
-        A página seguinte à última com dados vem como 404 com ``{code, message}``
-        ("Não foram encontrados registros"), e a página 1 da busca sem resultado
-        também: os dois encerram a coleta com o que já foi lido. Outro status
-        de erro levanta.
-
-        A página que devolve o mesmo ``searchAfter`` que recebeu levanta
-        ``PaginaInesperadaError`` (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`):
-        é o cursor que não avançou, e sem ``paginas`` a coleta repetiria a
-        mesma página sem fim.
-
-        Raises:
-            ColetaParcialError: Quando uma página falha depois de linhas lidas
-                (ver :meth:`pesquisa`).
-        """
-        rows: list[dict[str, Any]] = []
-        pagina = 1
-        search_after: list[Any] | None = None
-        while True:
-            try:
-                lida = self._pagina_da_pesquisa(base_params, search_after, pagina)
-            except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
-                levantar_parcial_da_pesquisa(rows, pagina, exc)
-                raise
-            if lida is None:
-                return rows
-            page_rows, search_after = lida
-            if pagina_pedida(permitidas, pagina):
-                rows.extend(page_rows)
-            ultima = permitidas is not None and pagina >= maior_pagina(permitidas)
-            if not search_after or not page_rows or ultima:
-                return rows
-            pagina += 1
-            if self.sleep_time:
-                time.sleep(self.sleep_time)
-
-    def _pagina_da_pesquisa(
-        self,
-        base_params: dict[str, Any],
-        search_after: list[Any] | None,
-        pagina: int,
-    ) -> tuple[list[dict[str, Any]], list[Any] | None] | None:
-        """Linhas e cursor de uma página da ``pesquisa``; ``None`` no 404 sem registros.
-
-        Raises:
-            PaginaInesperadaError: Quando a página com linhas devolve o cursor
-                que recebeu (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`);
-                a página vazia encerra a coleta, com qualquer cursor.
-        """
-        params = dict(base_params)
-        if search_after is not None:
-            # API espera searchAfter como string CSV: timestamp,id
-            params["searchAfter"] = ",".join(str(v) for v in search_after)
-        data = fetch_pesquisa(self._request_with_retry, params, base_url=self.BASE_URL)
-        if data is None:
-            return None
-        page_rows, proximo, _total = parse_pesquisa_response(data)
-        exigir_avanco_do_cursor(search_after, proximo if page_rows else None, tribunal="PDPJ", pagina=pagina)
-        return page_rows, proximo
+        coletado = baixar_com_retomada(
+            inp,
+            tribunal="PDPJ",
+            metodo="pesquisa",
+            unidade="cursor",
+            baixar=lambda retomada: paginar_pesquisa(
+                partial(ler_pagina_da_pesquisa, self._request_with_retry, base_params, base_url=self.BASE_URL),
+                inp.paginas_normalizadas, retomada, sleep_time=self.sleep_time,
+            ),
+        )
+        if isinstance(coletado, str):
+            return tabela_da_retomada(coletado, lambda _: tabela([], COLUNAS_PESQUISA))
+        return tabela(coletado, COLUNAS_PESQUISA)
 
     def contar(self, **kwargs: Any) -> int:
         """Total de processos que casam com os filtros (``/processos:contar``).
