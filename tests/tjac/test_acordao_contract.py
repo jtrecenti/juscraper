@@ -156,7 +156,9 @@ def test_baixar_acordaos_por_processo_devolve_caminho_e_motivo_por_linha(tjac):
     )
 
     with pytest.warns(
-        UserWarning, match=r"1 download\(s\) de acórdão falharam.*0700000-00.2026.8.01.0001: nao_encontrado"
+        UserWarning,
+        match=r"1 download\(s\) de acórdão falharam.*0700000-00.2026.8.01.0001: nao_encontrado"
+        r"\. nao_encontrado: a consulta pública não mostra o número.*segredo de justiça\. As linhas",
     ):
         saida = tjac.baixar_acordaos_por_processo(cjsg)
 

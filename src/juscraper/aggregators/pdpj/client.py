@@ -95,6 +95,10 @@ logger = logging.getLogger(__name__)
 
 _ITEM_CONSULTA = "consulta(s) de processo"
 _ITEM_DOWNLOAD = "download(s) de documento"
+_SINAL_NAO_ENCONTRADO = (
+    "a API respondeu 404 no endpoint do processo, ou 500 com 404 na pesquisa por numeroProcesso"
+)
+"""Sinal do ``nao_encontrado`` no aviso dos métodos por processo; ver :class:`PdpjScraper`."""
 
 # Status retentáveis dos dois perfis: os do core sem o 403. No PDPJ, com token
 # válido, o 403 nega um recurso só (um documento sigiloso, por exemplo), e
@@ -290,7 +294,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         except ErroSsoPdpj as erro_sso:
             anotar_falhas_antes_do_sso(erro_sso, falhas, _ITEM_CONSULTA)
             raise
-        avisar_falhas(falhas, origem, _ITEM_CONSULTA)
+        avisar_falhas(falhas, origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
         return rows
 
     def _consultar_processo(
