@@ -24,13 +24,13 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts.tjpe import download
 from juscraper.courts.tjpe.download import (
     contagens_da_escolha,
     extract_escolha_button_id,
     is_escolha_page,
     is_sem_resultados_page,
 )
-from juscraper.courts.tjpe import download
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE, TipoDecisao
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
