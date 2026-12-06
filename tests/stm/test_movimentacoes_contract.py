@@ -12,8 +12,13 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ENTRADA_INVALIDA, MOTIVO_RESPOSTA_INESPERADA
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.failures import (
+    MOTIVO_BLOQUEIO_ANTI_BOT,
+    MOTIVO_ENTRADA_INVALIDA,
+    MOTIVO_RESPOSTA_INESPERADA,
+    LoteEncerradoError,
+)
 from juscraper.courts.stm.movimentacoes_download import (
     MODAL_URL,
     PAUSA_ANTES_DA_SEGUNDA_RODADA,
@@ -118,10 +123,15 @@ def test_resposta_vazia_e_pedida_de_novo_na_segunda_rodada(mocker):
     assert not df["vazio"].any()
 
 
+@pytest.mark.parametrize(
+    "corpo", [load_sample("stm", "movimentacoes/vazio.html"), "<hr/>\n"], ids=["vazio", "separador"]
+)
 @responses.activate
-def test_resposta_vazia_nas_duas_rodadas_sai_vazio_com_aviso(mocker):
+def test_resposta_vazia_nas_duas_rodadas_sai_vazio_com_aviso(mocker, corpo):
+    """O corpo vazio, ou só com o separador, conta como resposta sem movimentação."""
     mocker.patch("time.sleep")
-    _add(VAZIO, "vazio.html")
+    _add(VAZIO, body=corpo)
+    _add(VAZIO, body=corpo)
     _add(COM_DOCUMENTO, "com_documento.html")
 
     with pytest.warns(UserWarning, match=rf"respondeu vazio a 1 processo\(s\).*{VAZIO}"):
@@ -160,6 +170,21 @@ def test_resposta_fora_da_forma_falha_o_processo_e_e_pedida_de_novo(mocker):
 
     assert _pedidos() == [COM_DOCUMENTO, COM_DOCUMENTO]
     assert list(df["motivo_falha"]) == [MOTIVO_RESPOSTA_INESPERADA]
+
+
+def test_parse_recusa_data_impossivel():
+    with pytest.raises(PaginaInesperadaError, match="data possível"):
+        movimentacoes_parse_manager([(COM_DOCUMENTO, "31/02/2016 10:00:00 - BAIXA", None)])
+
+
+@responses.activate
+def test_retomada_aceita_celula_vazia_do_pandas(mocker, tmp_path):
+    """``pd.NA`` (coluna com tipo anulável) sai ``entrada_invalida``, também com a pasta da retomada."""
+    mocker.patch("time.sleep")
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        df = _stm().movimentacoes(pd.Series([pd.NA], dtype="string"), retomada=tmp_path / "movs")
+
+    assert df["motivo_falha"].tolist() == [MOTIVO_ENTRADA_INVALIDA]
 
 
 def test_parse_recusa_trecho_que_nao_e_movimentacao():
@@ -203,9 +228,10 @@ def test_retomada_pede_so_o_que_falta_e_os_vazios(mocker, tmp_path):
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher(build_movimentacoes_params(COM_DOCUMENTO))],
     )
-    # Sem a segunda rodada, que o bloqueio dispensa, o vazio sai no aviso e volta na retomada.
-    with pytest.warns(UserWarning, match="respondeu vazio"), pytest.warns(UserWarning, match=MOTIVO_BLOQUEIO_ANTI_BOT):
+    # O bloqueio levanta, sem a segunda rodada; a pasta guarda o vazio com o motivo interno, e a retomada o pede.
+    with pytest.raises(ColetaParcialError) as erro:
         _stm().movimentacoes(ids, retomada=pasta)
+    assert isinstance(erro.value.__cause__, LoteEncerradoError)
     assert _pedidos() == [VAZIO, COM_DOCUMENTO]
 
     responses.reset()

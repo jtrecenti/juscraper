@@ -5,6 +5,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from typing import Any, ClassVar, Literal
 
+import pandas as pd
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
@@ -132,7 +133,8 @@ class InputMovimentacoesSTM(RetomadaMixin):
         if isinstance(valor, str):
             return [valor]
         if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
-            return list(valor)
+            # A célula vazia (``None``, ``NaN``, ``pd.NA``) vira ``None``: ``pd.NA`` não vai para o manifesto.
+            return [None if not isinstance(item, str) and pd.isna(item) else item for item in valor]
         raise TypeError("id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos).")
 
 
