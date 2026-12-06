@@ -18,7 +18,7 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
 
 from .download import avisar_expressao_exata, cjsg_download_manager, conferir_bloqueio
-from .inteiro_teor import endereco_e_nome, pdf_da_resposta
+from .inteiro_teor import endereco_e_nome, pdf_da_resposta, pdf_ja_baixado
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarInteirosTeoresSTM, InputCJSGSTM
 
@@ -244,6 +244,11 @@ class STMScraper(HTTPScraper):
         tribunal o publica; a extração de texto fica com quem usa a
         biblioteca (os PDFs antigos, de ``www2``, são digitalizações).
 
+        O PDF que já está no destino (o arquivo começa com ``%PDF-``) não é
+        baixado de novo: o caminho volta sem pedido. O arquivo vazio ou
+        quebrado é baixado outra vez. Vale também no lote, com ou sem
+        ``retomada``.
+
         Args:
             url_inteiro_teor: Endereço do inteiro teor, como vem na coluna
                 ``url_inteiro_teor`` do :meth:`cjsg`: o visualizador do eproc
@@ -283,9 +288,11 @@ class STMScraper(HTTPScraper):
             >>> caminho = stm.baixar_inteiro_teor(df["url_inteiro_teor"].dropna().iloc[0])
         """
         url, nome = endereco_e_nome(url_inteiro_teor)
+        destino = Path(diretorio or self.download_path) / "inteiro_teor" / nome
+        if pdf_ja_baixado(destino):
+            return str(destino)
         with self._intervalo_inteiro_teor.pedido(self.sleep_time):
             resposta = self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
-        destino = Path(diretorio or self.download_path) / "inteiro_teor" / nome
         return str(gravar_arquivo(pdf_da_resposta(resposta, url), destino))
 
     def baixar_inteiros_teores(
@@ -294,7 +301,8 @@ class STMScraper(HTTPScraper):
         """Baixa o PDF do inteiro teor de cada linha do cjsg; ver :meth:`baixar_inteiro_teor`.
 
         Um pedido por linha, na ordem da tabela, com ``sleep_time`` entre os
-        pedidos. A falha de uma linha não interrompe o lote.
+        pedidos; a linha cujo PDF já está em ``diretorio`` não faz pedido. A
+        falha de uma linha não interrompe o lote.
 
         Args:
             cjsg: Saída de :meth:`cjsg`, ou qualquer tabela com a coluna

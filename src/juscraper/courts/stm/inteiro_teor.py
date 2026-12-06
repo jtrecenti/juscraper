@@ -11,6 +11,7 @@ a barra antes do pedido.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import requests
@@ -93,6 +94,19 @@ def endereco_e_nome(url_inteiro_teor: object) -> tuple[str, str]:
         f"https://{_HOST_WWW2}/pesquisa/acordao/<ano>/<classe>/.../<arquivo>.pdf), "
         f"recebido {url_inteiro_teor!r}."
     )
+
+
+def pdf_ja_baixado(destino: Path) -> bool:
+    """Se ``destino`` já é um PDF: existe e começa com ``%PDF-``.
+
+    O arquivo vazio, truncado antes do cabeçalho ou ilegível conta como não
+    baixado, e o download é refeito.
+    """
+    try:
+        with destino.open("rb") as arquivo:
+            return arquivo.read(len(_INICIO_DO_PDF)) == _INICIO_DO_PDF
+    except OSError:
+        return False
 
 
 def pdf_da_resposta(resposta: requests.Response, url: str) -> bytes:

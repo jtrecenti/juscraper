@@ -245,3 +245,48 @@ def test_lote_com_retomada_baixa_so_o_que_falta(tmp_path):
     assert [call.request.url for call in responses.calls] == [URL_WWW2, URL_COM_BARRA]
     assert df["motivo_falha"].isna().all()
     assert df["caminho_inteiro_teor"].notna().all()
+
+
+@responses.activate
+def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
+    """O destino que já começa com ``%PDF-`` não é baixado de novo; o caminho volta como se tivesse baixado."""
+    destino = tmp_path / "inteiro_teor" / f"{UUID}.pdf"
+    destino.parent.mkdir(parents=True)
+    destino.write_bytes(PDF)
+
+    caminho = _stm().baixar_inteiro_teor(URL_EPROC, diretorio=str(tmp_path))
+
+    assert Path(caminho) == destino
+    assert len(responses.calls) == 0
+    assert destino.read_bytes() == PDF
+
+
+@pytest.mark.parametrize("quebrado", [b"", b"%PD", b"<html>erro</html>"], ids=["vazio", "truncado", "html"])
+@responses.activate
+def test_arquivo_vazio_ou_quebrado_e_baixado_de_novo(tmp_path, quebrado):
+    destino = tmp_path / "inteiro_teor" / f"{UUID}.pdf"
+    destino.parent.mkdir(parents=True)
+    destino.write_bytes(quebrado)
+    responses.add(responses.GET, URL_EPROC, body=PDF, content_type="application/pdf")
+
+    caminho = _stm().baixar_inteiro_teor(URL_EPROC, diretorio=str(tmp_path))
+
+    assert len(responses.calls) == 1
+    assert Path(caminho).read_bytes() == PDF
+
+
+@responses.activate
+def test_lote_pede_so_os_pdfs_que_faltam_na_pasta(tmp_path):
+    """Sem ``retomada``, o PDF que já está em ``diretorio`` sai com o caminho e sem pedido."""
+    (tmp_path / "inteiro_teor").mkdir()
+    (tmp_path / "inteiro_teor" / f"{UUID}.pdf").write_bytes(PDF)
+    responses.add(responses.GET, URL_WWW2, body=PDF, content_type="application/pdf")
+
+    df = _stm().baixar_inteiros_teores(_cjsg(URL_EPROC, URL_WWW2), diretorio=str(tmp_path))
+
+    assert [call.request.url for call in responses.calls] == [URL_WWW2]
+    assert df["motivo_falha"].isna().all()
+    assert list(df["caminho_inteiro_teor"]) == [
+        str(tmp_path / "inteiro_teor" / f"{UUID}.pdf"),
+        str(tmp_path / "inteiro_teor" / "2015_50_10022722.pdf"),
+    ]
