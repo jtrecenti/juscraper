@@ -8,10 +8,11 @@ mensagem do ``assert`` diz o que fazer; as exceções ficam com o motivo em
 ``PASTA_PROPRIA`` (arquivos com pasta própria).
 
 O método cujo download passa por um dos ``LACOS`` aceita ``retomada=`` e a
-repassa ao laço. Sem o repasse, o parâmetro entra no schema e não tem efeito: a coleta longa
-recomeça do zero sem aviso. O gate reprova a chamada sem o argumento
-``retomada=``; as exceções ficam em ``EXCECOES``, com o número de chamadas e
-o motivo.
+repassa ao laço: a pasta (``retomada=``) ou a entrada validada (``inp=``),
+conforme o laço. Sem o repasse, o parâmetro entra no schema e não tem
+efeito: a coleta longa recomeça do zero sem aviso. O gate reprova a chamada
+sem esse argumento; as exceções ficam em ``EXCECOES``, com o número de
+chamadas e o motivo.
 
 A pasta se abre por ``baixar_com_retomada``, que devolve as páginas ou a
 pasta: ``abrir_retomada`` e ``Retomada(...)`` à mão num raspador reprovam
@@ -36,23 +37,26 @@ from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, importa_m
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
 
 PASTAS = ("courts", "aggregators")
-LACOS = (
-    "baixar_paginas_pedidas",
-    "baixar_com_teto",
-    "baixar_dividindo_por_data",
-    "consultar_em_lote",
-)
+#: laço comum -> argumento que leva a retomada: a pasta (``retomada=``) ou a entrada validada (``inp=``),
+#: de onde o laço tira a pasta.
+LACOS: dict[str, str] = {
+    "baixar_paginas_pedidas": "retomada",
+    "baixar_com_teto": "retomada",
+    "baixar_dividindo_por_data": "retomada",
+    "consultar_em_lote": "retomada",
+    "baixar_em_lote": "inp",
+    "coletar_linhas_por_item": "inp",
+}
 ABERTURA_A_MAO = ("abrir_retomada", "Retomada")
 
-_ITEM = "item: lista de processos ou de documentos, ligada no PR de itens da série (#9)"
+_TJSP_POR_PROCESSO = (
+    "item com quatro tabelas (cpopg) e laço em disco com registro próprio de falhas: fica para um PR próprio (#9)"
+)
 _FALCAO = "a pasta própria do Falcao migra para o motor comum no último PR da série (#9)"
 
 # caminho -> (chamadas sem ``retomada=``, motivo)
 EXCECOES: dict[str, tuple[int, str]] = {
     "aggregators/falcao/client.py": (1, _FALCAO),
-    "courts/_pje_api/base.py": (1, _ITEM),
-    "courts/_trf/base.py": (1, _ITEM),
-    "courts/trf6/client.py": (1, _ITEM),
 }
 
 _UMA_REQUISICAO = "uma requisição só: não há coleta a retomar"
@@ -72,16 +76,8 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
     ("pdpj", "auth"): _LOGIN,
     ("pdpj", "auth_govbr"): _LOGIN,
     **dict.fromkeys([("datajud", "listar_processos"), ("pdpj", "pesquisa")], _CURSOR),
-    **dict.fromkeys(
-        [("tjac", "baixar_acordaos_por_processo"), ("tjsp", "baixar_acordaos_por_processo"),
-         ("tjce", "baixar_acordaos"), ("tjms", "baixar_acordaos"), ("tjsp", "baixar_acordaos"),
-         ("tjms", "baixar_sentencas"), ("tjsp", "baixar_sentencas"), ("tse", "baixar_inteiros_teores"),
-         ("tjmg", "cposg"), ("tjpe", "cpopg"), ("tjsp", "cpopg"), ("tjsp", "cposg"), ("trf1", "cpopg"),
-         ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg"), ("trf5", "cpopg"), ("trf6", "cpopg"),
-         ("jusbr", "cpopg"), ("jusbr", "download_documents"), ("pdpj", "cpopg"), ("pdpj", "documentos"),
-         ("pdpj", "movimentos"), ("pdpj", "partes"), ("pdpj", "existe"), ("pdpj", "download_documents")],
-        _ITEM,
-    ),
+    ("tjsp", "cpopg"): _TJSP_POR_PROCESSO,
+    ("tjsp", "cposg"): _TJSP_POR_PROCESSO,
 }
 
 #: Arquivos com pasta de retomada própria, até a migração para o motor comum.
@@ -95,7 +91,9 @@ def _sem_retomada(arvore: ast.AST) -> list[int]:
     return sorted(
         no.lineno
         for no in ast.walk(arvore)
-        if isinstance(no, ast.Call) and nome_chamado(no) in LACOS and argumento_nomeado(no, "retomada") is None
+        if isinstance(no, ast.Call)
+        and (laco := nome_chamado(no)) in LACOS
+        and argumento_nomeado(no, LACOS[laco]) is None
     )
 
 
@@ -119,6 +117,7 @@ def test_todo_laco_comum_recebe_retomada():
 
 def test_o_gate_ve_a_chamada_sem_retomada():
     assert _sem_retomada(ast.parse("baixar_paginas_pedidas(p, b, c)\nbaixar_com_teto(b, p, retomada=r)")) == [1]
+    assert _sem_retomada(ast.parse("baixar_em_lote(t, b, lote, m)\ncoletar_linhas_por_item(i, c, t, inp=inp)")) == [1]
 
 
 def _abre_a_pasta_a_mao(arvore: ast.AST) -> list[int]:

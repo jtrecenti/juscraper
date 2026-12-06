@@ -823,6 +823,34 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   already has; use another folder for the current search).
 - Two runs cannot share a folder at the same time: the second raises
   `ValueError`.
+- Lookups by case number and document downloads take `retomada` too, one
+  item at a time instead of one page: the `cpopg` of TJPE, TRF1, TRF3, TRF5,
+  TRF6, JusBR and PDPJ; the `cposg` of TJMG, TRF1 and TRF3; PDPJ
+  `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
+  `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
+  (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE
+  `baixar_inteiros_teores`; and the `download_documents` of JusBR and PDPJ.
+  Each case number or code (in `download_documents`, each case of the input
+  table) is stored as the rows the method returns for it. A resume skips the
+  items stored without a failure or with a final one (`nao_encontrado`,
+  `sem_acordao`, `entrada_invalida`) and asks again for those with a
+  transient failure. The folder holds one list: another list, or the same
+  list in another order, raises `PastaRecusadaError`.
+
+  ```python
+  trf1 = jus.scraper("trf1")
+  df = trf1.cpopg(cnjs, retomada="coletas/trf1")   # interrupted at the 2,000th case...
+  df = trf1.cpopg(cnjs, retomada="coletas/trf1")   # ...asks only for the rest
+  ```
+
+  With `retomada`, `cpopg_download` and `cposg_download` return the folder,
+  and `*_parse` reads it; a batch stopped by a block (or by the stop
+  criterion) raises `ColetaParcialError` with what is in the folder, instead
+  of returning the remaining items without a lookup; PDPJ `existe` needs a
+  list (a single number raises `TypeError`); the eSAJ downloads return the
+  table with a new index (`0..n-1`); and the failure warning is built from
+  the table read from the folder, with less detail than the lookups of the
+  session. TJSP `cpopg` and `cposg` do not take `retomada` yet.
 
 ## Pre-scraping count (`count_only`)
 

@@ -82,9 +82,12 @@ def identidade_da_busca(
     A seleção ``paginas`` entra na forma canônica (``paginas=3`` e
     ``range(1, 4)`` são a mesma), e a pasta só retoma a mesma seleção.
     ``extra`` acrescenta à busca o que não está no schema (as chaves dos itens
-    de uma tabela de entrada, por exemplo), em JSON.
+    de uma tabela de entrada, por exemplo), em JSON. O campo que guarda uma
+    tabela (``DataFrame``) não entra: quem a recebe põe em ``extra`` as
+    colunas que identificam os itens dela.
     """
-    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas"})
+    tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
+    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
     busca.update(extra or {})
     return {"tribunal": tribunal, "metodo": metodo, "busca": busca}
