@@ -178,7 +178,7 @@ def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) ->
     if resp.status_code == 403:
         content_type = resp.headers.get("Content-Type", "")
         if "json" in content_type:
-            mensagem = _do_envelope(resp, "userMessage")
+            mensagem = _envelope(resp).get("userMessage")
             if mensagem:
                 raise BuscaRecusadaError(
                     str(mensagem), tribunal="Falcao", etapa="pesquisa", pagina=pagina, url=resp.url,
@@ -204,23 +204,34 @@ def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) ->
         resp.headers.setdefault("Retry-After", str(max(0, espera)))
 
 
-def _do_envelope(resp: requests.Response, chave: str) -> object:
-    """O campo ``chave`` do envelope de erro do backend (``userMessage``, ``developerMessage``), ou ``None``."""
+def nota_do_bloqueio(*, com_retomada: bool) -> str:
+    """O fim do aviso da divisão por data: a coleta faz muitas requisições, e o 429 bloqueia o IP por horas (#350)."""
+    continuar = (
+        "repita a chamada com a mesma retomada= depois do bloqueio"
+        if com_retomada
+        else "passe retomada=<pasta> para continuar depois do bloqueio sem pedir de novo as páginas recebidas"
+    )
+    return f" O backend bloqueia o IP por horas depois de muitas requisições (HTTP 429): {continuar}."
+
+
+def _envelope(resp: requests.Response) -> dict:
+    """O envelope de erro do backend (``userMessage``, ``developerMessage``); ``{}`` se o corpo não é um objeto JSON."""
     corpo = corpo_json(resp)
-    return corpo.get(chave) if isinstance(corpo, dict) else None
+    return corpo if isinstance(corpo, dict) else {}
 
 
 def _verificar_400(resp: requests.Response, pagina: int | None) -> None:
     """Levanta o 400 JSON do backend com as mensagens dele; o 400 sem JSON segue para ``raise_for_status``."""
     if resp.status_code != 400:
         return
-    if _do_envelope(resp, "developerMessage") == FALHA_PASSAGEIRA:
+    envelope = _envelope(resp)
+    if envelope.get("developerMessage") == FALHA_PASSAGEIRA:
         raise FalhaPassageiraDoBackendError(
             f"O backend do Falcao falhou ao executar a busca (HTTP 400, {FALHA_PASSAGEIRA!r}) em {resp.url}. "
             "A falha é do backend, não dos filtros, e some ao repetir o pedido.",
             response=resp,
         )
-    mensagem = _do_envelope(resp, "userMessage")
+    mensagem = envelope.get("userMessage")
     if mensagem:
         raise BuscaRecusadaPeloBackendError(str(mensagem), response=resp, pagina=pagina)
 

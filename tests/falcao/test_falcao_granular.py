@@ -5,6 +5,7 @@ from typing import cast
 import pytest
 import requests
 
+from juscraper.aggregators.falcao import download as falcao_download
 from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import (
     BuscaRecusadaPeloBackendError,
@@ -266,10 +267,10 @@ def test_campos_highlight_nao_entram_na_saida(colecao):
 @pytest.mark.parametrize(
     "total,tamanho,esperado",
     [(0, 10, 1), (5, 10, 1), (10, 10, 1), (11, 10, 2), (95, 10, 10),
-     (999999, 10, 1000), (999999, 5, 2000)],
+     (200, 10, 20), (201, 10, 20), (999999, 10, 20), (999999, 5, 40)],
 )
-def test_total_paginas_respeita_teto(total, tamanho, esperado):
-    # teto do backend = 10000 resultados
+def test_total_paginas_respeita_o_alcance(total, tamanho, esperado):
+    # o backend entrega os 200 primeiros documentos ao usuário não autenticado
     assert FalcaoScraper._total_paginas(total, tamanho) == esperado
 
 
@@ -338,6 +339,15 @@ def test_verificar_resposta_outro_400_json_vira_busca_recusada_com_a_mensagem():
     assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
     # O ``HTTPError`` vem antes da página inesperada em ``motivo_falha``: o motivo segue o do 400.
     assert motivo_falha(erro.value) == "http_400"
+
+
+def test_verificar_resposta_le_o_corpo_do_400_uma_vez_so(mocker):
+    """O 400 com ``userMessage`` passa pelas duas checagens (falha passageira e recusa) com uma leitura do JSON."""
+    ler = mocker.spy(falcao_download, "corpo_json")
+    resp = _resposta(400, b'{"userMessage":"Erro","developerMessage":"x"}', **{"Content-Type": "application/json"})
+    with pytest.raises(BuscaRecusadaPeloBackendError):
+        verificar_resposta(resp)
+    assert ler.call_count == 1
 
 
 @pytest.mark.parametrize(

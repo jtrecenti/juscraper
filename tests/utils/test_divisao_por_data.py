@@ -49,6 +49,8 @@ class _Portal:
         self.ignora_datas = False
         # Como o ComunicaCNJ: a contagem para no teto, em vez de trazer o total inteiro.
         self.contagem_para_no_teto = False
+        # Como o Falcão: a contagem para acima do teto (``BuscaComTeto.teto_da_contagem``).
+        self.teto_da_contagem: int | None = None
 
     def buscar(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
         janela = (_data(inicio), _data(fim))
@@ -65,6 +67,8 @@ class _Portal:
         ]
         corte = (pagina - 1) * POR_PAGINA
         total = min(len(na_janela), self.teto) if self.contagem_para_no_teto else len(na_janela)
+        if self.teto_da_contagem is not None:
+            total = min(total, self.teto_da_contagem)
         return {"total": total, "itens": na_janela[corte:corte + POR_PAGINA]}
 
 
@@ -76,7 +80,8 @@ def _baixar(
     )
 
 
-def _busca(portal: _Portal, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
+def _busca(portal: _Portal, sleep_time: float = 0.0, nota_da_divisao: str = "") -> BuscaComTeto[dict]:
+    contagem_para = portal.contagem_para_no_teto or portal.teto_da_contagem is not None
     return BuscaComTeto(
         tribunal="TJXX",
         rotulo="data_julgamento",
@@ -90,7 +95,9 @@ def _busca(portal: _Portal, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
         parse=lambda paginas: pd.DataFrame([item for pagina in paginas for item in pagina["itens"]]),
         sleep_time=sleep_time,
         contagem_para_no_teto=portal.contagem_para_no_teto,
-        data_do_item=(lambda item: item["data"]) if portal.contagem_para_no_teto else None,
+        teto_da_contagem=portal.teto_da_contagem,
+        data_do_item=(lambda item: item["data"]) if contagem_para else None,
+        nota_da_divisao=nota_da_divisao,
     )
 
 
@@ -165,6 +172,31 @@ def test_contagem_no_teto_num_dia_so_avisa_pelo_menos():
         paginas = _baixar(portal)
 
     assert _ids(paginas) == [100, 101, 102, 103, 104, 105]
+
+
+def test_contagem_que_para_acima_do_teto_divide_e_diz_pelo_menos_so_quando_parou():
+    """Falcão: entrega 6 e conta até 20. A contagem parada diz "pelo menos"; abaixo dela, é o total real."""
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.teto_da_contagem = 20
+    nota = " O portal bloqueia o IP."
+
+    with pytest.warns(UserWarning, match="a busca tem pelo menos 20 resultados") as avisos:
+        paginas = baixar_dividindo_por_data(_busca(portal, nota_da_divisao=nota), None, None)
+
+    assert [str(aviso.message) for aviso in avisos] == [
+        "TJXX: a busca tem pelo menos 20 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
+        "data_julgamento e baixada inteira, em pelo menos 10 requisições. A contagem parou e não diz o total: um "
+        "termo amplo pode render o teto em cada dia do intervalo, numa coleta muito longa. Para baixar só até o "
+        "teto, passe auto_chunk=False. O portal bloqueia o IP."
+    ]
+    assert _ids(paginas) == list(reversed(range(25)))
+
+    portal = _Portal(_um_por_dia(10), teto=6)
+    portal.teto_da_contagem = 20
+    with pytest.warns(UserWarning, match="a busca tem 10 resultados") as avisos:
+        paginas = _baixar(portal)
+    assert "em cerca de 5 requisições. Para baixar" in str(avisos[0].message)
+    assert _ids(paginas) == list(reversed(range(10)))
 
 
 def test_limites_de_quem_chamou_sao_o_ponto_de_partida_da_divisao():
@@ -472,6 +504,16 @@ def test_contagem_que_para_no_teto_exige_a_trava_das_datas():
             buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
             itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
             contagem_para_no_teto=True,
+        )
+
+
+def test_contagem_que_para_acima_do_teto_exige_a_trava_das_datas():
+    with pytest.raises(TypeError, match="teto_da_contagem exige data_do_item"):
+        BuscaComTeto(
+            tribunal="TJXX", rotulo="data_julgamento", teto=6, por_pagina=POR_PAGINA, piso=PISO,
+            buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
+            itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
+            teto_da_contagem=20,
         )
 
 

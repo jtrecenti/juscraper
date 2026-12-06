@@ -1,10 +1,10 @@
 """Contratos (offline) da busca dividida por data com ``retomada`` no Falcao.
 
-A coleta que passa do teto é a que mais precisa do checkpoint: não cabe na cota
+A coleta que passa do alcance é a que mais precisa do checkpoint: não cabe na cota
 de um dia. Cada janela guarda as próprias páginas em ``janelas/``, e a retomada
 refaz a mesma divisão lendo-as do disco, sem requisitá-las. Os contratos usam
-a resposta simulada de ``test_falcao_divisao_contract`` (teto de 20, 5
-documentos por página).
+a resposta simulada de ``test_falcao_divisao_contract`` (entrega de 10, contagem
+até 20, 5 documentos por página).
 """
 import json
 from collections.abc import Callable
@@ -32,6 +32,7 @@ from tests.falcao.test_falcao_divisao_contract import (
     _consulta,
     _metades,
     _registrar,
+    reduzir_tetos,
 )
 
 _RECENTE, _ANTIGA = ("2024-01-03", "2024-01-04"), ("2024-01-01", "2024-01-02")
@@ -40,7 +41,7 @@ _DIVIDIDA = "dividida por data_juntada"
 
 @pytest.fixture
 def falcao(monkeypatch):
-    monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", _TETO)
+    reduzir_tetos(monkeypatch)
     return jus.scraper("falcao", verbose=0, sleep_time=0)
 
 
@@ -216,20 +217,67 @@ def test_janela_com_contagem_desatualizada_e_baixada_de_novo(falcao, tmp_path):
 
 @responses.activate
 def test_checkpoint_com_paginas_de_coleta_sem_divisao_segue_sem_dividir(falcao, tmp_path):
-    """Dividir apagaria as páginas já gravadas e a cota gasta nelas."""
+    """Dividir apagaria as páginas já gravadas e a cota gasta nelas; o aviso diz como baixar a busca inteira."""
     checkpoint = tmp_path / "coleta"
-    _bloquear_na(_registrar(_metades()), 3)
-    with pytest.warns(UserWarning, match="teto de 20 resultados"), pytest.raises(requests.HTTPError):
+    _bloquear_na(_registrar(_metades()), 2)
+    with pytest.warns(UserWarning, match="só entrega os 10 primeiros"), pytest.raises(requests.HTTPError):
         falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False, **_JANELA)
 
     responses.reset()
     _registrar(_metades())
-    with pytest.warns(UserWarning, match="teto de 20 resultados"):
+    with pytest.warns(UserWarning, match="coleta sem divisão por data, que segue sem dividir.*use outra pasta"):
         falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
 
-    assert _pedidas() == [(_INICIO, _FIM, 3), (_INICIO, _FIM, 4)]
-    assert sorted(p.name for p in checkpoint.glob("acordaos_*.json")) == [f"acordaos_{n:04d}.json" for n in range(1, 5)]
+    assert _pedidas() == [(_INICIO, _FIM, 2)]
+    assert sorted(p.name for p in checkpoint.glob("acordaos_*.json")) == [f"acordaos_{n:04d}.json" for n in range(1, 3)]
     assert "divisao" not in _manifesto(checkpoint)
+
+
+@responses.activate
+def test_pasta_completa_de_antes_do_limite_retoma_sem_requisitar_nem_avisar(falcao, tmp_path, monkeypatch):
+    """A coleta sem divisão terminada quando o backend entregava a busca inteira tem todas as páginas."""
+    checkpoint = tmp_path / "coleta"
+    _registrar({(_INICIO, _FIM): 15})
+    with monkeypatch.context() as antes_do_limite:
+        antes_do_limite.setattr(falcao_client, "_ALCANCE", _TETO)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
+    responses.reset()
+
+    # filterwarnings=error: o aviso de que a coleta para no alcance viraria falha.
+    df = falcao.listar_decisoes("dano moral", retomada=checkpoint, **_JANELA)
+
+    assert not responses.calls
+    assert len(df) == 15
+
+
+@responses.activate
+def test_pasta_dividida_antes_do_limite_parte_de_novo_a_janela_acima_dele(falcao, tmp_path, monkeypatch):
+    """A janela que cabia no teto antigo é partida de novo na retomada; o que já estava no disco é reaproveitado."""
+    checkpoint = tmp_path / "coleta"
+    totais: dict[tuple[str | None, str | None], int] = {(_INICIO, _FIM): _TETO, _RECENTE: 15, _ANTIGA: 15}
+    por_dia = {"2024-01-01": 5, "2024-01-02": 10, "2024-01-03": 5, "2024-01-04": 10}
+    totais.update({(dia, dia): n for dia, n in por_dia.items()})
+    with monkeypatch.context() as antes_do_limite:
+        # Antes do limite, a metade com 15 documentos cabia: a busca se dividia só em metades.
+        antes_do_limite.setattr(falcao_client, "_ALCANCE", 15)
+        _bloquear_na(_registrar(totais), 3)  # a cota acaba na página 2 da metade mais recente
+        with pytest.warns(UserWarning, match=_DIVIDIDA), pytest.raises(ColetaParcialError):
+            falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
+    assert _pedidas() == [(_INICIO, _FIM, 1), (*_RECENTE, 1), (*_RECENTE, 2)]
+
+    responses.reset()
+    _registrar(totais)
+    df = falcao.listar_decisoes("dano moral", retomada=checkpoint, **_JANELA)
+
+    # A busca e a página 1 da metade mais recente vêm do disco; as metades, acima de 10, se partem em dias.
+    assert _pedidas() == [
+        ("2024-01-04", "2024-01-04", 1), ("2024-01-04", "2024-01-04", 2), ("2024-01-03", "2024-01-03", 1),
+        (*_ANTIGA, 1),
+        ("2024-01-02", "2024-01-02", 1), ("2024-01-02", "2024-01-02", 2), ("2024-01-01", "2024-01-01", 1),
+    ]
+    assert len(df) == 30
+    assert df["idDocumentoAcordao"].is_unique
+    assert not (checkpoint / "janelas").exists()
 
 
 @responses.activate
