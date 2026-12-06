@@ -11,11 +11,12 @@ inclusive no portal cuja busca responde com um índice de listas (``listas_da_ja
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import functools
 import math
 import time
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Iterator
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
@@ -428,25 +429,24 @@ def baixar_dividindo_por_data(
         return []
     coleta = _Coleta(busca, primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
-    while pendentes:
-        janela = pendentes.pop()
-        try:
-            pendentes.extend(coleta.visitar(janela))
-        except Exception as exc:
-            coleta.avisar_dias_cortados()
-            if not coleta.dividiu or not any(coleta.janelas):
-                raise
-            mais_antiga = (pendentes[0] if pendentes else janela)[0]
-            raise ColetaParcialError(
-                f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
-                f"{janela[1]}: {exc!r}. O atributo .resultado do erro traz o que foi baixado, inclusive as "
-                f"páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: repita a "
-                f"busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, "
-                "retirando as linhas repetidas.",
-                resultado=busca.parse(_sem_repetidos(busca, coleta.janelas)),
-                falhas=[(str(janela[0]), str(janela[1]), exc)],
-            ) from exc
-    coleta.avisar_dias_cortados()
+    with coleta.avisando_dias_cortados():
+        while pendentes:
+            janela = pendentes.pop()
+            try:
+                pendentes.extend(coleta.visitar(janela))
+            except Exception as exc:
+                if not coleta.dividiu or not any(coleta.janelas):
+                    raise
+                mais_antiga = (pendentes[0] if pendentes else janela)[0]
+                raise ColetaParcialError(
+                    f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
+                    f"{janela[1]}: {exc!r}. O atributo .resultado do erro traz o que foi baixado, inclusive as "
+                    f"páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: repita a "
+                    f"busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, "
+                    "retirando as linhas repetidas.",
+                    resultado=busca.parse(_sem_repetidos(busca, coleta.janelas)),
+                    falhas=[(str(janela[0]), str(janela[1]), exc)],
+                ) from exc
     _avisar_diferenca(coleta)
     return _sem_repetidos(busca, coleta.janelas)
 
@@ -480,17 +480,16 @@ def _baixar_na_pasta(
     fim_fixado = retomada.fixar_fim(fim or hoje().isoformat())
     coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
-    while pendentes:
-        janela = pendentes.pop()
-        try:
-            pendentes.extend(coleta.visitar(janela))
-        except Exception as exc:
-            coleta.avisar_dias_cortados()
-            retomada.levantar_parcial(
-                exc, lambda: busca.parse([]), f"Parou na janela de {busca.rotulo} de {janela[0]} a {janela[1]}."
-            )
-            raise
-    coleta.avisar_dias_cortados()
+    with coleta.avisando_dias_cortados():
+        while pendentes:
+            janela = pendentes.pop()
+            try:
+                pendentes.extend(coleta.visitar(janela))
+            except Exception as exc:
+                retomada.levantar_parcial(
+                    exc, lambda: busca.parse([]), f"Parou na janela de {busca.rotulo} de {janela[0]} a {janela[1]}."
+                )
+                raise
     _avisar_diferenca(coleta)
 
 
@@ -564,7 +563,7 @@ class _Coleta(Generic[_Pagina]):
         ao meio, sem dia em comum entre as metades. O dia único acima do alcance
         não tem filhas: é baixado até o alcance (nada, sem
         ``busca.lista_acima_do_teto``) e vai para o aviso do fim da coleta
-        (:meth:`avisar_dias_cortados`).
+        (:meth:`avisando_dias_cortados`).
         """
         busca = self.busca
         if not busca.passa_do_alcance(total):
@@ -577,15 +576,25 @@ class _Coleta(Generic[_Pagina]):
         self.dias_cortados.append((inicio, total))
         return []
 
-    def avisar_dias_cortados(self) -> None:
-        """Um ``UserWarning`` só com os dias que passam do alcance: quantos, a contagem de cada um e o que faltou.
+    @contextlib.contextmanager
+    def avisando_dias_cortados(self) -> Iterator[None]:
+        """Ao sair, um ``UserWarning`` só com os dias que passam do alcance (:func:`_aviso_dos_dias_cortados`).
 
-        Com muitos dias, a lista para em ``_DIAS_NO_AVISO``, e o aviso diz
-        quantos ficaram de fora dela. Esvazia a lista: o aviso sai uma vez.
+        O aviso sai também quando a coleta para, por erro ou interrupção, antes
+        de o erro subir; com os avisos virando erro (``-W error``), ele não
+        toma o lugar do erro, que traz o resultado parcial.
         """
-        dias, self.dias_cortados = sorted(self.dias_cortados), []
-        if dias:
-            avisar(_aviso_dos_dias_cortados(self.busca, dias))
+        try:
+            yield
+        except BaseException:
+            with contextlib.suppress(Warning):
+                self._avisar_dias_cortados()
+            raise
+        self._avisar_dias_cortados()
+
+    def _avisar_dias_cortados(self) -> None:
+        if self.dias_cortados:
+            avisar(_aviso_dos_dias_cortados(self.busca, sorted(self.dias_cortados)))
 
     def _somar(self, total: int) -> None:
         """Soma o total da janela baixada; levanta se as janelas passam do dobro da busca dividida."""
@@ -651,7 +660,7 @@ class _Coleta(Generic[_Pagina]):
 
 
 def _aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) -> str:
-    """O texto de :meth:`_Coleta.avisar_dias_cortados`: os ``dias`` (data e contagem, em ordem) e o que faltou."""
+    """O aviso dos ``dias`` (data e contagem, em ordem) acima do alcance: até ``_DIAS_NO_AVISO`` e o que faltou."""
     listados = ", ".join(f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO])
     if len(dias) > _DIAS_NO_AVISO:
         listados += f" e mais {_n_dias(len(dias) - _DIAS_NO_AVISO)}"
@@ -661,14 +670,16 @@ def _aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) 
         teto, entregues = f"de {busca.alcance}, o máximo com que o portal lista uma busca", 0
     desses = "desse dia" if len(dias) == 1 else "desses dias"
     fora = sum(total - entregues for _, total in dias)
+    abertura = f"os resultados passam {teto}"
     if not fora:  # só a contagem que para no teto, que não diz se o dia tem mais que ele
+        abertura = f"a contagem chega aos {busca.alcance} resultados que o portal entrega de uma busca"
         perda = f"Os demais {desses}, se houver, não foram baixados: a contagem parou no teto e não diz quantos são."
     else:
         pelo_menos = "pelo menos " if any(busca.contagem_parou(total) for _, total in dias) else ""
         quais = f"Os demais {desses} não foram baixados" if entregues else f"Nenhum resultado {desses} foi baixado"
         perda = f"{quais}: ficaram de fora {pelo_menos}{fora} resultados."
     return (
-        f"{busca.tribunal}: em {_n_dias(len(dias))}, os resultados passam {teto}: {listados}. {perda} "
+        f"{busca.tribunal}: em {_n_dias(len(dias))}, {abertura}: {listados}. {perda} "
         "Restrinja a busca por outro filtro para alcançá-los."
     )
 

@@ -168,7 +168,7 @@ def test_contagem_no_teto_num_dia_so_avisa_pelo_menos():
         paginas = _baixar(portal)
 
     assert str(avisos[-1].message) == (
-        f"TJXX: em 1 dia, os resultados passam dos 6 primeiros que o portal entrega de uma busca: {cheio} (pelo "
+        f"TJXX: em 1 dia, a contagem chega aos 6 resultados que o portal entrega de uma busca: {cheio} (pelo "
         "menos 6). Os demais desse dia, se houver, não foram baixados: a contagem parou no teto e não diz quantos "
         "são. Restrinja a busca por outro filtro para alcançá-los."
     )
@@ -285,17 +285,26 @@ def test_dias_acima_do_teto_com_a_contagem_parada_dizem_pelo_menos():
     )
 
 
-def test_coleta_parcial_avisa_os_dias_acima_do_teto_antes_do_erro():
-    cheio = PISO + timedelta(days=40)
-    portal = _Portal([{"id": i, "data": cheio} for i in range(100, 109)] + _um_por_dia(4), teto=6)
+_CHEIO = PISO + timedelta(days=40)
+
+
+def _portal_que_cai_depois_do_dia_cheio() -> _Portal:
+    """O dia ``_CHEIO`` passa do teto de 6 e é baixado; a primeira janela mais antiga que ele cai."""
+    portal = _Portal([{"id": i, "data": _CHEIO} for i in range(100, 109)] + _um_por_dia(4), teto=6)
     buscar = portal.buscar
 
     def cai_antes_do_dia_cheio(inicio: str | None, fim: str | None, pagina: int) -> dict:
-        if fim is not None and date.fromisoformat(fim) < cheio:
+        if fim is not None and date.fromisoformat(fim) < _CHEIO:
             raise ConnectionError("portal caiu")
         return buscar(inicio, fim, pagina)
 
     portal.buscar = cai_antes_do_dia_cheio  # type: ignore[method-assign]
+    return portal
+
+
+def test_coleta_parcial_avisa_os_dias_acima_do_teto_antes_do_erro():
+    cheio = _CHEIO
+    portal = _portal_que_cai_depois_do_dia_cheio()
     with pytest.warns(UserWarning, match="^TJXX: ") as avisos, pytest.raises(ColetaParcialError) as erro:
         _baixar(portal)
 
@@ -303,6 +312,15 @@ def test_coleta_parcial_avisa_os_dias_acima_do_teto_antes_do_erro():
         avisos[-1].message
     )
     assert _ids([{"itens": erro.value.resultado.to_dict("records")}]) == list(range(100, 106))
+
+
+@pytest.mark.filterwarnings("ignore:.*Ela será dividida:UserWarning")
+def test_com_avisos_como_erro_a_coleta_parcial_levanta_o_erro_e_nao_o_aviso_dos_dias():
+    """Com ``-W error`` (como nesta suíte), o aviso dos dias não toma o lugar do erro, que traz o parcial."""
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(_portal_que_cai_depois_do_dia_cheio())
+
+    assert len(erro.value.resultado) == 6
 
 
 class _PortalSemListaAcimaDoTeto(_Portal):
@@ -522,7 +540,7 @@ def test_pagina_seguinte_conferida(troca, mensagem):
         _baixar(portal)
 
 
-@pytest.mark.filterwarnings("ignore:.*os resultados passam dos 6 primeiros:UserWarning")
+@pytest.mark.filterwarnings("ignore:.*a contagem chega aos 6 resultados:UserWarning")
 def test_contagem_no_teto_sem_a_conferencia_da_soma_para_pela_data_dos_itens():
     """Sem total real, a soma não acusa o filtro ignorado; a data de um item fora da janela acusa."""
     portal = _Portal(_um_por_dia(25), teto=6)
