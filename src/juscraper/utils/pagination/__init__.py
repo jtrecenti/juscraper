@@ -43,20 +43,18 @@ from .selecao import (
     paginas_unicas,
     selecao_de_paginas,
 )
-from .teto import ContagemComTeto, avisar_contagem_no_teto, recusar_alem_do_teto
+from .teto import recusar_alem_do_teto
 
 __all__ = [
     "AvisoVazio",
     "ConferenciaDePaginas",
     "Contagem",
-    "ContagemComTeto",
     "PaginaEsperada",
     "Paginas",
     "PastaDeRetomada",
     "RespostaJson",
     "Retomada",
     "SelecaoBruta",
-    "avisar_contagem_no_teto",
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
     "contagem_json",

@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
+from juscraper.utils.busca_com_teto import descrever_contagem
 from juscraper.utils.divisao_por_data import (
     BuscaComTeto,
     ListaDoIndice,
@@ -637,6 +638,55 @@ def test_teto_da_contagem_diz_onde_a_contagem_para_no_teto_ou_acima_dele(teto_da
     assert [total for total in totais if busca.contagem_parou(total)] == parou
     assert [total for total in totais if busca.passa_do_alcance(total)] == [10, 19, 20]
     assert [busca.descrever(total) for total in (9, 20)] == ["9", "pelo menos 20" if parou else "20"]
+
+
+def _busca_que_para_no_teto(teto: int = 30, por_pagina: int = 10, **campos: Any) -> BuscaComTeto[dict]:
+    """A busca cuja contagem para no próprio teto (ComunicaCNJ, TJPA e TJPE)."""
+    campos = {"teto_da_contagem": teto, "data_do_item": lambda item: item["data"], **campos}
+    return replace(_busca(_Portal([], teto=teto)), por_pagina=por_pagina, **campos)
+
+
+@pytest.mark.parametrize(("por_pagina", "ultima"), [(10, 3), (7, 5), (30, 1)])
+def test_ultima_pagina_dentro_do_teto(por_pagina, ultima):
+    assert _busca_que_para_no_teto(por_pagina=por_pagina).ultima_pagina == ultima
+
+
+@pytest.mark.parametrize("paginas", [None, [2, 4], range(1, 10**7)])
+def test_contagem_no_teto_avisa_com_todas_e_com_selecao_alem_da_ultima_pagina(paginas):
+    """A contagem que para no teto não diz o total real: o aviso sai da busca, em todo laço que a usa."""
+    mensagem = (
+        r"TJXX: a contagem parou no teto de 30 resultados.*para na página 3.*"
+        r"data_julgamento_inicio/data_julgamento_fim"
+    )
+    with pytest.warns(UserWarning, match=mensagem):
+        _busca_que_para_no_teto().avisar_contagem_no_teto(selecao_de_paginas(paginas), 30, 3)
+
+
+@pytest.mark.parametrize(
+    ("campos", "paginas", "n_resultados"),
+    [
+        ({}, [1, 3], 30),  # no teto, mas a seleção cabe nele
+        ({}, range(1, 4), 30),
+        ({}, None, 29),  # abaixo do teto, a contagem é o total real
+        ({}, [5], 29),
+        ({"teto_da_contagem": 40}, None, 40),  # a contagem para acima do teto (Falcão): o aviso é outro
+        ({"teto_da_contagem": None, "data_do_item": None}, None, 30),  # o total inteiro
+    ],
+)
+def test_contagem_no_teto_sem_aviso(campos, paginas, n_resultados, recwarn):
+    _busca_que_para_no_teto(**campos).avisar_contagem_no_teto(selecao_de_paginas(paginas), n_resultados, 3)
+    assert len(recwarn) == 0
+
+
+@pytest.mark.parametrize(
+    ("total", "teto_da_contagem", "texto"),
+    [(9, None, "9"), (20, None, "20"), (19, 20, "19"), (20, 20, "pelo menos 20"), (21, 20, "pelo menos 21")],
+)
+def test_descrever_contagem_e_o_texto_da_busca(total, teto_da_contagem, texto):
+    """O laço próprio que avisa sem montar a busca (Falcão) usa o mesmo texto que ``BuscaComTeto.descrever``."""
+    assert descrever_contagem(total, teto_da_contagem) == texto
+    if teto_da_contagem is not None:
+        assert _busca_que_para_no_teto(teto=10, teto_da_contagem=teto_da_contagem).descrever(total) == texto
 
 
 def test_teto_da_contagem_abaixo_do_teto_levanta():

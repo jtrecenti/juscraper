@@ -10,6 +10,7 @@ The TJPE website is a stateful JSF/RichFaces application.  The search flow is:
 
 import functools
 import logging
+import math
 import re
 import time
 from collections.abc import Callable, Hashable
@@ -27,9 +28,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
     AvisoVazio,
-    ContagemComTeto,
     PaginaEsperada,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -67,8 +66,8 @@ MAX_RESULTS = 1000
 # acórdão mais antigo do acervo é de 22/10/1979 (busca só por data, nos
 # físicos; nenhum eletrônico antes de 2008), em 01/12/2026.
 PISO_DATA_JULGAMENTO = date(1979, 1, 1)
-_NO_TETO = ContagemComTeto("TJPE", MAX_RESULTS, "data_julgamento")
-_PAGINAS_NO_TETO = _NO_TETO.ultima_pagina(RESULTS_PER_PAGE)
+# A última página do teto, recusada antes da primeira requisição: a ``ultima_pagina`` de ``_busca_com_teto``.
+_PAGINAS_NO_TETO = math.ceil(MAX_RESULTS / RESULTS_PER_PAGE)
 
 # Hint do calendario RichFaces (mes/ano corrente exibido pelo widget). O
 # backend nao filtra por esses campos — sao echo do estado UI. Congelados
@@ -623,8 +622,8 @@ def cjsg_download(
         n_linhas=_documentos(results_html)[0],
     )
     logger.info("TJPE: %d documents found (%d pages)", contagem.n_resultados, contagem.n_pags)
-    if escolha.no_teto:
-        avisar_contagem_no_teto(_NO_TETO, paginas, escolha.soma, contagem.n_pags)
+    busca = _busca_com_teto(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
+    busca.avisar_contagem_no_teto(paginas, escolha.soma, contagem.n_pags)  # a soma dos dois tipos, que o teto corta
 
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
     # ``pagina_1``, e as demais saem de ``buscar``.
@@ -774,9 +773,27 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
         ColetaParcialError: Uma requisição falha depois da divisão, com o
             que foi baixado em ``resultado``.
     """
-    inicio = data_usuario_iso(inp.data_julgamento_inicio)
-    fim = data_usuario_iso(inp.data_julgamento_fim)
-    guardadas = {(inicio, fim): escolha} if escolha else {}
+    busca = _busca_com_teto(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
+    inicio, fim = _intervalo(inp)
+    return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim, retomada=retomada) if p.html]
+
+
+def _intervalo(inp: InputCJSGTJPE) -> tuple[str | None, str | None]:
+    """O intervalo de julgamento pedido, em ISO; ``None`` no limite aberto."""
+    return data_usuario_iso(inp.data_julgamento_inicio), data_usuario_iso(inp.data_julgamento_fim)
+
+
+def _busca_com_teto(
+    inp: InputCJSGTJPE, escolha: _Escolha | None, rotulo: str, *, request_fn: RequestFn, sleep_time: float
+) -> BuscaComTeto[_PaginaDaDivisao]:
+    """A busca de ``inp`` com a lista ``rotulo``, como a divisão a recebe; dela sai também o aviso do teto.
+
+    Cada janela abre a sua sessão (:func:`_abrir_busca`), salvo a da busca
+    original, que usa a ``escolha`` já aberta. O laço sem divisão de
+    :func:`cjsg_download` não baixa por ela: usa dela só o aviso da contagem
+    parada (:meth:`~juscraper.utils.busca_com_teto.BuscaComTeto.avisar_contagem_no_teto`).
+    """
+    guardadas = {_intervalo(inp): escolha} if escolha else {}
 
     def lista(sessao: _Escolha) -> Callable[[int], _PaginaDaDivisao]:
         paginar: Callable[[int], str] | None = None
@@ -804,7 +821,7 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
             sessao = _abrir_busca(request_fn, inp.model_copy(update=datas), sleep_time)
         return _PaginaDaDivisao(sessao.html, sessao.soma, lista=lista(sessao))
 
-    busca: BuscaComTeto[_PaginaDaDivisao] = BuscaComTeto(
+    return BuscaComTeto(
         tribunal="TJPE",
         rotulo="data_julgamento",
         teto=MAX_RESULTS,
@@ -821,7 +838,6 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
         nome_dos_itens="documentos",
         listas_da_janela=lambda pagina: [pagina.lista] if pagina.lista else [],
     )
-    return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim, retomada=retomada) if p.html]
 
 
 def cjsg_download_dos_meios(

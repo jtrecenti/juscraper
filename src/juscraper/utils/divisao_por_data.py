@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
 from tqdm import tqdm
 
-from juscraper.core.avisos import avisar
+from juscraper.core.avisos import avisar, listar_com_resto
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -31,10 +31,8 @@ from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
-    ContagemComTeto,
     Paginas,
     RespostaJson,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     descrever_paginas,
     menor_pagina,
@@ -107,7 +105,7 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     (``busca.teto_da_contagem`` igual a ``busca.teto``), a contagem no teto
     não diz se a busca passa dele: com ``paginas=None``, o aviso sai quando
     ela chega ao teto
-    (:func:`~juscraper.utils.pagination.avisar_contagem_no_teto`). Sem
+    (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Sem
     ``busca.lista_acima_do_teto``, não há teto de páginas: o portal lista a
     busca inteira ou nada.
 
@@ -175,18 +173,16 @@ class _LacoComum(Generic[_Pagina]):
         self.paginas = paginas
         self.retomada = retomada
         # Sem lista acima do teto, o portal lista a busca inteira ou nada: não há teto de páginas.
-        self.teto = busca.paginas_ao_alcance(busca.teto) if busca.lista_acima_do_teto else None
+        self.teto = busca.ultima_pagina if busca.lista_acima_do_teto else None
         if self.teto is not None:
             recusar_alem_do_teto(paginas, self.teto, tribunal=busca.tribunal)
         # O total que o índice informou, que decide o teto; ``None`` sem índice, e a lista informa o seu.
         self.total_do_indice = total_do_indice
-        self._no_teto = ContagemComTeto(busca.tribunal, busca.teto, busca.rotulo)
 
     def _contagem(self, pagina: _Pagina) -> Contagem[int]:
         lida = self.busca.contagem(pagina)
-        if self.busca.contagem_para_no_teto:
-            total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
-            avisar_contagem_no_teto(self._no_teto, self.paginas, total, lida.n_pags)
+        total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
+        self.busca.avisar_contagem_no_teto(self.paginas, total, lida.n_pags)
         return lida
 
     def baixar_lista(
@@ -687,9 +683,9 @@ class _Coleta(Generic[_Pagina]):
 
 def _aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) -> str:
     """O aviso dos ``dias`` (data e contagem, em ordem) acima do alcance: até ``_DIAS_NO_AVISO`` e o que faltou."""
-    listados = ", ".join(f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO])
-    if len(dias) > _DIAS_NO_AVISO:
-        listados += f" e mais {_n_dias(len(dias) - _DIAS_NO_AVISO)}"
+    listados = listar_com_resto(
+        [f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO]], len(dias), _n_dias
+    )
     desses = "desse dia" if len(dias) == 1 else "desses dias"
     if busca.contagem_para_no_teto:  # a contagem no teto não diz se o dia tem mais que ele
         abertura = f"a contagem chega aos {busca.alcance} resultados que o portal entrega de uma busca"
