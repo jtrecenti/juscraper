@@ -343,6 +343,7 @@ def fill_open_ended_dates(
     formato: str = "%d/%m/%Y",
     rotulo: str = "data_julgamento",
     fim_da_retomada: str | None = None,
+    aviso: bool = True,
 ) -> None:
     """Preenche par ``data_<rotulo>_inicio/fim`` quando exatamente um lado é ``None``.
 
@@ -367,6 +368,9 @@ def fill_open_ended_dates(
         fim_da_retomada: O ``_fim`` que a primeira sessão da pasta de
             ``retomada`` preencheu, usado no lugar de hoje: a retomada em
             outro dia repete a mesma busca.
+        aviso: Com ``False``, preenche sem o ``UserWarning``: o auto-chunk do
+            eSAJ completa o par só para decidir as janelas, e o aviso sai de
+            quem o preenche de fato.
     """
     key_inicio = f"{rotulo}_inicio"
     key_fim = f"{rotulo}_fim"
@@ -377,6 +381,8 @@ def fill_open_ended_dates(
         # Floor pragmático: 01/01/1990 no formato canônico do backend.
         floor = OPEN_ENDED_DATE_FLOOR_DATE.strftime(formato)
         datas[key_inicio] = floor
+        if not aviso:
+            return
         avisar(
             f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "
             f"restringir a busca, passe '{key_inicio}' explicitamente.",
@@ -389,6 +395,8 @@ def fill_open_ended_dates(
         else:
             datas[key_fim] = datetime.now().astimezone().strftime(formato)
             origem = "data atual"
+        if not aviso:
+            return
         avisar(
             f"'{key_fim}' não foi informada -- assumindo {datas[key_fim]!r} ({origem}). "
             f"Para buscar uma janela diferente, passe '{key_fim}' explicitamente.",
@@ -455,6 +463,20 @@ def iter_date_windows(
         win_end = min(_limite_exclusivo_janela(cursor, max_dias, max_anos) - one_day, dt_fim)
         yield (cursor.strftime(formato), win_end.strftime(formato))
         cursor = win_end + one_day
+
+
+def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos: int | None = None) -> None:
+    """Levanta ``ValueError`` para ``paginas`` na busca dividida em janelas: por janela ou no total, seria ambíguo.
+
+    Raises:
+        ValueError: ``paginas`` não é ``None``.
+    """
+    if paginas is not None:
+        raise ValueError(
+            "auto_chunk=True não pode ser combinado com 'paginas' quando o "
+            f"intervalo excede o limite do tribunal ({f'{max_anos} ano(s)' if max_anos else f'>{max_dias} dias'}). "
+            "Reduza a janela."
+        )
 
 
 def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
@@ -527,12 +549,7 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
 
     # Multi-window from here. Reject paginas before iterating — multi-window
     # semantics for paginas are ambiguous (per-window? aggregated budget?).
-    if paginas is not None:
-        raise ValueError(
-            "auto_chunk=True não pode ser combinado com 'paginas' quando o "
-            f"intervalo excede o limite do tribunal ({f'{max_anos} ano(s)' if max_anos else f'>{max_dias} dias'}). "
-            "Reduza a janela."
-        )
+    recusar_paginas_na_divisao(paginas, max_dias=max_dias, max_anos=max_anos)
 
     # Todas as janelas rodam antes de levantar: o erro carrega o que já foi
     # baixado, e a lista de falhas diz quais janelas repetir.
@@ -858,6 +875,7 @@ __all__ = [
     "normalize_pesquisa",
     "pop_datas_canonicas",
     "raise_on_extra_kwargs",
+    "recusar_paginas_na_divisao",
     "run_chunked_search",
     "to_br_date",
     "validate_intervalo_datas",

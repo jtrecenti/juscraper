@@ -36,10 +36,11 @@ from typing import TYPE_CHECKING
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
-from ...utils.pagination import ConferenciaDePaginas, paginas_no_intervalo
-from .parse import _raise_page_error, cjsg_chaves, cjsg_n_itens
+from ...utils.pagination import ConferenciaDePaginas, Contagem, baixar_paginas_pedidas, paginas_no_intervalo
+from .parse import _raise_page_error, cjsg_chaves, cjsg_ler_paginas, cjsg_n_itens, cjsg_n_pags, cjsg_n_results
 
 if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
     from .base import EsajSearchScraper
     from .schemas import InputCJSGEsajBase
 
@@ -244,4 +245,63 @@ def download_cjsg_pages(
         return str(path)
 
 
-__all__ = ["download_cjsg_pages", "fetch_cjsg_first_page"]
+def baixar_cjsg_na_retomada(
+    *, scraper: EsajSearchScraper, inp: InputCJSGEsajBase, body: dict, retomada: Retomada
+) -> str:
+    """O cjsg com ``retomada``: as páginas pedidas vão pelo laço comum para a pasta, como a tabela do ``cjsg``.
+
+    Abre a busca como :func:`download_cjsg_pages` e passa a página 1 ao laço
+    (``pagina_1``), que não a pede de novo; o laço grava cada página em
+    Parquet (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), e
+    não em HTML.
+
+    Returns:
+        A pasta da ``retomada``.
+    """
+    base_url = scraper.BASE_URL
+    first_html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=inp.tipo_decisao)
+    n_pags = cjsg_n_pags(
+        first_html, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=scraper.tribunal_name
+    )
+    link_cjsg = f"{base_url}cjsg/resultadoCompleta.do"
+    tipo_param = "A" if inp.tipo_decisao == "acordao" else "D"
+
+    def buscar(pag: int) -> str:
+        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+            "GET",
+            f"{base_url}cjsg/trocaDePagina.do",
+            params={"tipoDeDecisao": tipo_param, "pagina": pag},
+            perfil="cjsg",
+            headers={"Accept": "text/html; charset=latin1;", "Referer": link_cjsg},
+        )
+        resp.encoding = "latin1"
+        _raise_page_error(BeautifulSoup(resp.text, "html.parser"))
+        return resp.text
+
+    baixar_paginas_pedidas(
+        inp.paginas_normalizadas,
+        buscar,
+        Contagem(
+            n_pags=n_pags,
+            n_resultados=cjsg_n_results(first_html, tribunal=scraper.tribunal_name),
+            resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA,
+        ),
+        tribunal=scraper.tribunal_name,
+        ler_parcial=cjsg_ler_paginas,
+        sleep_time=scraper.sleep_time,
+        pagina_1=first_html,
+        itens_da_pagina=_itens_cjsg,
+        itens="acórdãos",
+        retomada=retomada,
+    )
+    return str(retomada.pasta)
+
+
+def _itens_cjsg(pagina: str) -> tuple[int, list[str]] | None:
+    """Linhas e ``cd_acordao`` da página, para a conferência do laço; ``None`` se não é página de resultados."""
+    soup = BeautifulSoup(pagina, "html.parser")
+    n_itens = cjsg_n_itens(soup)
+    return None if n_itens is None else (n_itens, cjsg_chaves(soup))
+
+
+__all__ = ["baixar_cjsg_na_retomada", "download_cjsg_pages", "fetch_cjsg_first_page"]

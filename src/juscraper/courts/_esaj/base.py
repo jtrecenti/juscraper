@@ -32,6 +32,10 @@ from ...core.avisos import avisar
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import ler_data_br
+from ...utils.pagination.retomada import (
+    Retomada,
+    fins_abertos_da_pasta,
+)
 from ...utils.params import (
     apply_input_pipeline_search,
     converter_intervalo_usuario,
@@ -42,13 +46,29 @@ from ...utils.params import (
     normalize_pesquisa,
     pop_datas_canonicas,
     raise_on_extra_kwargs,
+    recusar_paginas_na_divisao,
     run_chunked_search,
     to_br_date,
     validate_intervalo_datas,
 )
-from .download import _CHROME_HEADERS, _ESAJ_HEADERS, citar_pasta, download_cjsg_pages, fetch_cjsg_first_page
+from .download import (
+    _CHROME_HEADERS,
+    _ESAJ_HEADERS,
+    baixar_cjsg_na_retomada,
+    citar_pasta,
+    download_cjsg_pages,
+    fetch_cjsg_first_page,
+)
 from .forms import build_cjsg_form_body
-from .parse import CJSG_RESULTADOS_POR_PAGINA, cjsg_n_pags, cjsg_n_results, cjsg_parse_manager, parse_arvore
+from .parse import (
+    CJSG_RESULTADOS_POR_PAGINA,
+    cjsg_ler_paginas,
+    cjsg_n_pags,
+    cjsg_n_results,
+    cjsg_parse_manager,
+    parse_arvore,
+)
+from .retomada import JanelasNaRetomada, baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
 logger = logging.getLogger("juscraper._esaj.base")
@@ -148,6 +168,43 @@ def somar_contagens_por_janela(probe: Callable[[str | None, str | None], int], d
     return total
 
 
+def _janelas_do_par_completo(
+    sniff: dict, rotulos: tuple[str, ...], date_format: str, fins_da_retomada: Mapping[str, str]
+) -> tuple[list[tuple[str | None, str | None]], list[str]]:
+    """As janelas do auto-chunk, pelo par de datas completo, e os ``*_fim`` que a chamada deixou abertos.
+
+    O par completo decide as janelas, sem aviso e sem mexer em ``sniff``: a
+    busca de uma janela só segue com o par aberto, e o pipeline do download o
+    completa, avisa uma vez e leva o fim à pasta da retomada. Completar ANTES
+    de ``iter_date_windows``: com ``_inicio`` ``None`` e ``_fim`` preenchido,
+    ele faria passthrough e o auto-chunk pularia exatamente o caso que precisa
+    dividir. A publicação não é dividida: é validada aqui, antes das janelas,
+    para o ``ValueError`` sair limpo em vez de repetir em cada janela e virar
+    ``ColetaParcialError`` "N de N janelas falharam".
+    """
+    abertos = [
+        f"{rotulo}_fim" for rotulo in rotulos
+        if sniff.get(f"{rotulo}_fim") is None and sniff.get(f"{rotulo}_inicio") is not None
+    ]
+    completo = dict(sniff)
+    for rotulo in rotulos:
+        fill_open_ended_dates(
+            completo, formato=date_format, rotulo=rotulo, fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim"),
+            aviso=False,
+        )
+    if "data_publicacao" in rotulos:
+        validate_intervalo_datas(
+            completo["data_publicacao_inicio"], completo["data_publicacao_fim"], max_anos=ESAJ_JANELA_ANOS,
+            formato=date_format, rotulo="data_publicacao", origem="O eSAJ",
+        )
+    janelas = list(
+        iter_date_windows(
+            completo["data_julgamento_inicio"], completo["data_julgamento_fim"], max_anos=ESAJ_JANELA_ANOS
+        )
+    )
+    return janelas, abertos
+
+
 def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp, e o endpoint
     *,
     method: Callable[..., pd.DataFrame],
@@ -158,6 +215,7 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     paginas: object,
     kwargs: dict,
     validate_pesquisa: Callable[[str | None], None] = _skip_pesquisa_validation,
+    janelas_na_retomada: JanelasNaRetomada | None = None,
 ) -> pd.DataFrame | None:
     """Orquestra a busca auto-chunked pelo limite de janela do eSAJ (#130).
 
@@ -178,6 +236,10 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     6. Constroi ``_fetch`` que delega de volta para ``method`` com
        ``auto_chunk=False`` e os ``extras`` re-injetados em cada janela
        (probe TJAC 2026-04: backend AND'a julgamento + publicacao).
+    7. Com ``retomada``, as janelas vão para as partes da pasta por
+       ``janelas_na_retomada`` (:class:`JanelasNaRetomada`), no lugar de
+       :func:`run_chunked_search`. O fim aberto (busca só com início) é o da
+       primeira sessão da pasta, e não hoje, e vai para o manifesto dela.
 
     Returns:
         ``None`` quando o chunking nao se aplica (auto_chunk=False ou
@@ -194,35 +256,22 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     if not auto_chunk:
         return None
 
-    # ``fill_open_ended_dates`` emite ``UserWarning``. Auto-fill ANTES de
-    # ``iter_date_windows``: se ``_inicio`` chega ``None`` com ``_fim``
-    # preenchido, sem o fill ``iter_date_windows`` faria passthrough e o
-    # auto-chunk pularia exatamente o caso que precisa dividir.
     sniff, date_format, has_data_publicacao = _normalize_auto_chunk_dates(input_cls, kwargs)
-
-    # Auto-fill depois da normalizacao para que ``UserWarning`` chegue uma vez.
-    fill_open_ended_dates(sniff, formato=date_format, rotulo="data_julgamento")
-    # Também preenche ``data_publicacao`` aqui — caso contrário, no caminho
-    # auto-chunk com N janelas o fill seria refeito dentro de cada chunk
-    # pelo ``apply_input_pipeline_search``, emitindo o ``UserWarning`` N
-    # vezes (uma por chunk, antes do filtro padrão do warnings deduplicar).
-    # Pre-fill aqui garante 1 warning total.
-    if has_data_publicacao:
-        fill_open_ended_dates(sniff, formato=date_format, rotulo="data_publicacao")
-        # Publicacao nao e dividida: validar aqui, antes das janelas, para o
-        # ValueError sair limpo em vez de repetir em cada janela e virar
-        # ColetaParcialError "N de N janelas falharam".
-        validate_intervalo_datas(
-            sniff["data_publicacao_inicio"], sniff["data_publicacao_fim"], max_anos=ESAJ_JANELA_ANOS,
-            formato=date_format, rotulo="data_publicacao", origem="O eSAJ",
-        )
-
-    dj_i = sniff["data_julgamento_inicio"]
-    dj_f = sniff["data_julgamento_fim"]
-    windows = list(iter_date_windows(dj_i, dj_f, max_anos=ESAJ_JANELA_ANOS))
+    rotulos = ("data_julgamento", "data_publicacao") if has_data_publicacao else ("data_julgamento",)
+    # Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
+    fins_da_retomada = fins_abertos_da_pasta(kwargs.get("retomada"))
+    windows, abertos = _janelas_do_par_completo(sniff, rotulos, date_format, fins_da_retomada)
     if len(windows) <= 1:
         _propagate_auto_chunk_noop_dates(kwargs, sniff)
         return None
+
+    # A busca dividida completa o par aqui, com o ``UserWarning`` uma vez, e não em cada janela.
+    for rotulo in rotulos:
+        fill_open_ended_dates(
+            sniff, formato=date_format, rotulo=rotulo, fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim")
+        )
+    dj_i = sniff["data_julgamento_inicio"]
+    dj_f = sniff["data_julgamento_fim"]
 
     validate_pesquisa(pesquisa)
 
@@ -233,7 +282,7 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     }
 
     try:
-        input_cls(
+        inp = input_cls(
             pesquisa=pesquisa,
             paginas=paginas,
             data_julgamento_inicio=dj_i,
@@ -244,6 +293,12 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     except ValidationError as exc:
         raise_on_extra_kwargs(exc, method_label)
         raise
+
+    if janelas_na_retomada is not None and getattr(inp, "retomada", None) is not None:
+        recusar_paginas_na_divisao(paginas, max_anos=ESAJ_JANELA_ANOS)
+        inp.registrar_fins_abertos({fim: sniff[fim] for fim in abertos})  # type: ignore[attr-defined]
+        chamada = {"pesquisa": pesquisa, **extras, **{k: v for k, v in kwargs.items() if k != "retomada"}}
+        return janelas_na_retomada.baixar(inp, windows, chamada)
 
     def _fetch(win_i: str | None, win_f: str | None) -> pd.DataFrame:
         dentro = _DENTRO_DA_DIVISAO.set(True)
@@ -429,6 +484,8 @@ class EsajSearchScraper(HTTPScraper):
             if coluna_data and not _DENTRO_DA_DIVISAO.get()
             else None
         )
+        download: Callable[..., str] = getattr(self, f"{endpoint}_download")
+        parse: Callable[[str], pd.DataFrame] = getattr(self, f"{endpoint}_parse")
         chunked = run_auto_chunk(
             method=getattr(self, endpoint),
             method_label=f"{type(self).__name__}.{endpoint}()",
@@ -438,14 +495,14 @@ class EsajSearchScraper(HTTPScraper):
             paginas=paginas,
             kwargs=kwargs,
             validate_pesquisa=functools.partial(self._validate_pesquisa, endpoint=endpoint),
+            janelas_na_retomada=JanelasNaRetomada(self.tribunal_name, endpoint, download, parse),
         )
         if chunked is not None:
             resultado = chunked
         else:
-            download = getattr(self, f"{endpoint}_download")
-            parse: Callable[..., pd.DataFrame] = getattr(self, f"{endpoint}_parse")
             path = download(pesquisa=pesquisa, paginas=paginas, **kwargs)
-            resultado = _ler_e_apagar_pasta(parse, path)
+            # A pasta da retomada fica: é ela que a próxima chamada retoma.
+            resultado = parse(path) if kwargs.get("retomada") is not None else _ler_e_apagar_pasta(parse, path)
         if coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, coluna_data, *intervalo, self.tribunal_name)
         return resultado
@@ -586,6 +643,13 @@ class EsajSearchScraper(HTTPScraper):
                   ``cd_acordao``), pode divergir ligeiramente de
                   ``len(cjsg(...))`` quando há acórdãos republicados.
                   ``paginas`` é ignorado (emite ``UserWarning``).
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; com ``auto_chunk``, cada janela vai para
+                  a sua parte da pasta, e a janela completa não é pedida de
+                  novo. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (via
@@ -756,7 +820,8 @@ class EsajSearchScraper(HTTPScraper):
             ValidationError: Quando um filtro tem formato inválido.
 
         Returns:
-            Caminho do diretório onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
+                a pasta dela, que :meth:`cjsg_parse` lê.
         """
         pesquisa = normalize_pesquisa(pesquisa)
 
@@ -772,22 +837,29 @@ class EsajSearchScraper(HTTPScraper):
 
         body = self._build_cjsg_body(input_model)
 
-        return download_cjsg_pages(
-            scraper=self,
-            inp=input_model,
-            body=body,
-            download_path=diretorio or self.download_path,
-            get_n_pags_callback=functools.partial(
-                cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
-            ),
-        )
+        def baixar(retomada: Retomada | None) -> str:
+            if retomada is not None:
+                return baixar_cjsg_na_retomada(scraper=self, inp=input_model, body=body, retomada=retomada)
+            return download_cjsg_pages(
+                scraper=self,
+                inp=input_model,
+                body=body,
+                download_path=diretorio or self.download_path,
+                get_n_pags_callback=functools.partial(
+                    cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
+                ),
+            )
+
+        return baixar_no_esaj(input_model, tribunal=self.tribunal_name, metodo="cjsg", baixar=baixar)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
-        """Lê os arquivos HTML baixados por :meth:`cjsg_download`.
+        """Lê os arquivos HTML baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
-                percorrido de forma recursiva.
+                percorrido de forma recursiva; ou a pasta de ``retomada``
+                (com o ``manifest.json``), lida na ordem da coleta, sem os
+                acórdãos repetidos entre janelas (:func:`ler_pasta_do_esaj`).
 
         Returns:
             (pd.DataFrame): Uma linha por acórdão; vazio quando o diretório
@@ -799,7 +871,8 @@ class EsajSearchScraper(HTTPScraper):
             ValueError: Quando nenhum arquivo de um diretório pode ser lido.
             FileNotFoundError: Quando ``path`` não existe.
         """
-        return cjsg_parse_manager(path)
+        da_retomada = ler_pasta_do_esaj(path, cjsg_ler_paginas, "cd_acordao")
+        return cjsg_parse_manager(path) if da_retomada is None else da_retomada
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------
 

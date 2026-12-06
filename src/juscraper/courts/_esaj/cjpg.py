@@ -19,7 +19,8 @@ from ...utils.params import apply_input_pipeline_search, validate_intervalo_data
 from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
-from .cjpg_parse import cjpg_n_results, cjpg_parse_manager
+from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
+from .retomada import baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
 
@@ -165,6 +166,13 @@ class EsajCjpgScraper(EsajSentencaScraper):
                   janela > 1 ano, itera janelas disjuntas e soma —
                   soma bruta (sem dedup por ``id_processo``). ``paginas``
                   e ignorado (emite ``UserWarning``).
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; com ``auto_chunk``, cada janela vai para
+                  a sua parte da pasta, e a janela completa não é pedida de
+                  novo. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (via
@@ -331,7 +339,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
             QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
 
         Returns:
-            Caminho do diretório onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
+                a pasta dela, que :meth:`cjpg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
@@ -348,22 +357,27 @@ class EsajCjpgScraper(EsajSentencaScraper):
         # antes/depois do pydantic e funcionalmente equivalente.
         self._validate_pesquisa(inp.pesquisa, endpoint="cjpg")
 
-        path: str = cjpg_download_mod(
-            pesquisa=inp.pesquisa,
-            session=self.session,
-            u_base=self.BASE_URL,
-            download_path=diretorio or self.download_path,
-            sleep_time=self.sleep_time,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            vara=inp.vara,
-            id_processo=inp.id_processo,
-            data_inicio=inp.data_julgamento_inicio,
-            data_fim=inp.data_julgamento_fim,
-            paginas=inp.paginas_normalizadas,
+        return baixar_no_esaj(
+            inp,
             tribunal=self.tribunal_name,
+            metodo="cjpg",
+            baixar=lambda retomada: cjpg_download_mod(
+                pesquisa=inp.pesquisa,
+                session=self.session,
+                u_base=self.BASE_URL,
+                download_path=diretorio or self.download_path,
+                sleep_time=self.sleep_time,
+                classe=inp.classe,
+                assunto=inp.assunto,
+                vara=inp.vara,
+                id_processo=inp.id_processo,
+                data_inicio=inp.data_julgamento_inicio,
+                data_fim=inp.data_julgamento_fim,
+                paginas=inp.paginas_normalizadas,
+                tribunal=self.tribunal_name,
+                retomada=retomada,
+            ),
         )
-        return path
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjpg_download`.
@@ -385,4 +399,5 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``ColetaParcialError`` ou o ``ValueError`` de
                 :func:`cjpg_parse_manager`.
         """
-        return cjpg_parse_manager(path)
+        da_retomada = ler_pasta_do_esaj(path, cjpg_ler_paginas, "id_processo")
+        return cjpg_parse_manager(path) if da_retomada is None else da_retomada
