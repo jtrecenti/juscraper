@@ -33,8 +33,13 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
     coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
     descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=lambda linha: str(getattr(linha, "processo", None) or linha.url_inteiro_teor),
+    rotulo=lambda linha: _rotulo(getattr(linha, "processo", None), linha.url_inteiro_teor),
 )
+
+
+def _rotulo(processo: object, url_inteiro_teor: object) -> str:
+    """O processo da linha, ou o endereço quando a célula do processo está vazia (``None``, ``NaN``)."""
+    return str(processo if isinstance(processo, str) and processo else url_inteiro_teor)
 
 
 class STMScraper(HTTPScraper):
@@ -64,7 +69,8 @@ class STMScraper(HTTPScraper):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60),
         # Os PDFs digitalizados de ``www2`` passam de 10 MB, e o servidor leva de 1 a 3 s para começar a servi-los.
-        "inteiro_teor": RequestPolicy(timeout=180),
+        # A conexão tem prazo curto: o host que não responde falha em 30 s, e não em 180 s por linha.
+        "inteiro_teor": RequestPolicy(timeout=(30, 180)),
     }
 
     def __init__(
@@ -245,9 +251,11 @@ class STMScraper(HTTPScraper):
         biblioteca (os PDFs antigos, de ``www2``, são digitalizações).
 
         O PDF que já está no destino (o arquivo começa com ``%PDF-``) não é
-        baixado de novo: o caminho volta sem pedido. O arquivo vazio ou
-        quebrado é baixado outra vez. Vale também no lote, com ou sem
-        ``retomada``.
+        baixado de novo: o caminho volta sem pedido. O arquivo que não começa
+        com ``%PDF-`` (vazio, uma página HTML, cortado antes do cabeçalho) é
+        baixado outra vez; o PDF cortado no meio não é reconhecido, mas a
+        gravação da biblioteca não o deixa (arquivo temporário renomeado).
+        Vale também no lote, com ou sem ``retomada``.
 
         Args:
             url_inteiro_teor: Endereço do inteiro teor, como vem na coluna

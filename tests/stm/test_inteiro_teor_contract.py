@@ -3,6 +3,7 @@
 Os dois endereços devolvem o PDF direto (sondas de 16/11 e de 06/12/2026). O
 PDF em si não é sample: aos contratos basta um corpo que comece com ``%PDF-``.
 """
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -201,6 +202,16 @@ def test_lote_uma_linha_por_acordao_com_o_motivo_da_falha(tmp_path):
     assert df.loc[2, "caminho_inteiro_teor"] == str(tmp_path / "inteiro_teor" / "2005_510_01.0000145.pdf")
     assert df.loc[[1, 3, 4], "caminho_inteiro_teor"].isna().all()
     assert len(responses.calls) == 4
+
+
+@responses.activate
+def test_aviso_da_linha_sem_processo_cita_o_endereco(tmp_path):
+    """A célula ``processo`` vazia (``NaN``) não vira ``nan`` no aviso: a linha é citada pelo endereço."""
+    responses.add(responses.GET, URL_WWW2, status=404)
+    cjsg = pd.DataFrame({"processo": [float("nan")], "url_inteiro_teor": [URL_WWW2]})
+
+    with pytest.warns(UserWarning, match=f"{re.escape(URL_WWW2)}: http_404"):
+        _stm().baixar_inteiros_teores(cjsg, diretorio=str(tmp_path))
 
 
 @responses.activate
