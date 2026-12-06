@@ -347,7 +347,7 @@ def test_checkpoint_sem_fim_de_um_dia_so_pede_a_pagina_1_com_o_fim(falcao, tmp_p
     monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: hoje)
     janela = (inicio, hoje.isoformat())
     _registrar({(inicio, None): _TETO, janela: _TETO})
-    with pytest.warns(UserWarning, match=f"o dia {inicio}"):
+    with pytest.warns(UserWarning, match=rf"em 1 dia, .*: {inicio} \(pelo menos"):
         falcao.listar_decisoes_download(
             "dano moral", retomada=tmp_path / "coleta", tamanho_pagina=_POR_PAGINA, data_juntada_inicio=inicio,
         )

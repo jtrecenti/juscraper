@@ -23,6 +23,7 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
+from ...core.failures import descrever_erro
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 from ...utils.texto import para_ascii
@@ -528,13 +529,13 @@ def ler_diretorio(
     if not resultados:
         raise ValueError(
             f"Nenhum dos {len(arquivos)} arquivo(s) em {pasta} pôde ser "
-            f"processado. Primeiro erro, em {perdidas[0]}: {erro}"
+            f"processado. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro)}"
         ) from erro
     # Todas as páginas perdidas vão na mensagem, e não só os exemplos de
     # resumir_falhas: é por ela que se sabe quais baixar de novo.
     raise ColetaParcialError(
         f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) em {pasta} falharam: "
-        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {erro}. "
+        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro)}. "
         f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
         ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",
         resultado=resultado,

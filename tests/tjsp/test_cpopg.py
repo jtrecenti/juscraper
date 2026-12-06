@@ -10,7 +10,7 @@ import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
-from tests._helpers import load_sample
+from tests._helpers import com_nota, load_sample
 
 from .test_utils import create_mock_response
 
@@ -255,6 +255,17 @@ class TestCPOPGUnit:
 
         assert str(tmp_path) in str(excinfo.value)
         assert 'Primeiro erro, em quebrado.html' in str(excinfo.value)
+
+    def test_cpopg_parse_manager_all_files_failing_shows_the_notes_of_the_first_error(self, tmp_path, monkeypatch):
+        """The notes of the first error go into the message, which ``{erro}`` used to hide."""
+        (tmp_path / 'quebrado.html').write_text('<html></html>', encoding='utf-8')
+
+        def falhar(_caminho):
+            raise com_nota(ValueError('marcação ilegível'), 'Os arquivos baixados ficaram em /tmp/x.')
+
+        monkeypatch.setattr('juscraper.courts.tjsp.cpopg_parse.cpopg_parse_single', falhar)
+        with pytest.raises(ValueError, match=r"quebrado\.html: ValueError\('marcação ilegível'\) Os arquivos baixados"):
+            cpopg_parse_manager(str(tmp_path))
 
     def test_cpopg_parse_manager_broken_file_becomes_failure_row(self, tmp_path):
         """A broken file next to a readable one keeps a row with motivo_falha and goes into a warning."""

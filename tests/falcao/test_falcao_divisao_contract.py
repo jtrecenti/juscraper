@@ -268,7 +268,7 @@ def test_busca_acima_de_200_documentos_e_dividida_com_os_limites_do_backend():
     assert "a busca tem 210 resultados, e o portal só entrega os 200 primeiros" in aviso
     assert "em cerca de 21 requisições" in aviso
     assert "bloqueia o IP por horas" in aviso
-    assert "passe retomada=<pasta>" in aviso
+    assert "Com retomada=<pasta>, a coleta interrompida continua" in aviso
     assert "A contagem parou" not in aviso
     paginas = [int(c["page"]) + 1 for c in map(_consulta, urls_enviadas())]
     assert paginas == [1, *range(1, 12), *range(1, 12)]
