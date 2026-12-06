@@ -74,7 +74,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     proc_numero: str | None = None
 
 
-class InputCPOSGTJMG(CnjInputBase):
+class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
     """Accepted input for :meth:`TJMGScraper.cposg` / :meth:`TJMGScraper.cposg_download`.
 
     ``id_cnj`` aceita CNJ (20 digitos) ou numero TJMG (17 digitos, ex.:

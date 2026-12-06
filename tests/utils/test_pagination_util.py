@@ -17,8 +17,6 @@ from juscraper.schemas import PaginasMixin
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
-    ContagemComTeto,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     descrever_paginas,
@@ -566,38 +564,6 @@ class TestTeto:
 
     def test_recusar_alem_do_teto_aceita_none(self):
         recusar_alem_do_teto(None, 3, tribunal="TJXX")
-
-
-class TestContagemNoTeto:
-    """``avisar_contagem_no_teto``: a contagem que para no teto (ComunicaCNJ, Falcão) não diz o total real."""
-
-    TETO = ContagemComTeto("TJXX", 30, "data_julgamento")
-
-    @pytest.mark.parametrize(("por_pagina", "ultima"), [(10, 3), (7, 5), (30, 1)])
-    def test_ultima_pagina_dentro_do_teto(self, por_pagina, ultima):
-        assert self.TETO.ultima_pagina(por_pagina) == ultima
-
-    @pytest.mark.parametrize("paginas", [None, [2, 4], range(1, 10**7)])
-    def test_avisa_com_todas_e_com_selecao_alem_da_ultima_pagina(self, paginas):
-        mensagem = (
-            r"TJXX: a contagem parou no teto de 30 resultados.*para na página 3.*"
-            r"data_julgamento_inicio/data_julgamento_fim"
-        )
-        with pytest.warns(UserWarning, match=mensagem):
-            avisar_contagem_no_teto(self.TETO, P(paginas), 30, 3)
-
-    @pytest.mark.parametrize(
-        ("paginas", "n_resultados"),
-        [
-            ([1, 3], 30),  # no teto, mas a seleção cabe nele
-            (range(1, 4), 30),
-            (None, 29),  # abaixo do teto, a contagem é o total real
-            ([5], 29),
-        ],
-    )
-    def test_sem_aviso(self, paginas, n_resultados, recwarn):
-        avisar_contagem_no_teto(self.TETO, P(paginas), n_resultados, 3)
-        assert len(recwarn) == 0
 
 
 class TestColetaParcial:

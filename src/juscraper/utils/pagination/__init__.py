@@ -7,7 +7,8 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.conferencia`: conferência de cada resposta antes da leitura;
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
 - :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum;
-- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta.
+- :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta;
+- :mod:`.cursor`: :class:`ColetaPorCursor`, as unidades das buscas por cursor, com e sem pasta.
 """
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
@@ -23,6 +24,7 @@ from .contagem import (
     parse_page_number,
     resolve_total_pages,
 )
+from .cursor import ColetaPorCursor
 from .laco import baixar_paginas_pedidas, mensagem_de_coleta_parcial
 from .retomada import (
     PastaDeRetomada,
@@ -43,20 +45,19 @@ from .selecao import (
     paginas_unicas,
     selecao_de_paginas,
 )
-from .teto import ContagemComTeto, avisar_contagem_no_teto, recusar_alem_do_teto
+from .teto import recusar_alem_do_teto
 
 __all__ = [
     "AvisoVazio",
+    "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
-    "ContagemComTeto",
     "PaginaEsperada",
     "Paginas",
     "PastaDeRetomada",
     "RespostaJson",
     "Retomada",
     "SelecaoBruta",
-    "avisar_contagem_no_teto",
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
     "contagem_json",

@@ -10,8 +10,8 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
   parâmetros validados), a unidade, os ``*_fim`` que o pipeline preencheu com
   hoje na primeira sessão, a versão do juscraper que a criou, os totais lidos
   na última sessão, a ordem das páginas pedidas, na busca dividida por data
-  o fim fixado das janelas e, na busca por cursor, as partes que chegaram
-  ao fim;
+  o fim fixado das janelas e a regra de corte delas e, na busca por cursor,
+  as partes que chegaram ao fim;
 - ``indice.jsonl``: uma linha por unidade concluída (com quantos itens e as
   chaves dela, para a conferência de repetição, o motivo do item que falhou
   e o cursor da página seguinte); na busca dividida, uma por janela visitada
@@ -49,7 +49,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
-from ...core.avisos import avisar
+from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
 from ...core.failures import descrever_erro
@@ -69,6 +69,8 @@ FORMATO = 3
 """Versão do formato da pasta; a 2 separa as partes (``partes/``, ``ordem`` e ``totais`` por parte)."""
 
 PastaDeRetomada = str | os.PathLike[str]
+# A regra de corte da busca dividida, gravada em ``divisao`` no manifesto (:func:`corte_proporcional_gravado`).
+CORTE_PROPORCIONAL = "proporcional"
 _Brutos = TypeVar("_Brutos")
 
 
@@ -80,9 +82,12 @@ def identidade_da_busca(
     A seleção ``paginas`` entra na forma canônica (``paginas=3`` e
     ``range(1, 4)`` são a mesma), e a pasta só retoma a mesma seleção.
     ``extra`` acrescenta à busca o que não está no schema (as chaves dos itens
-    de uma tabela de entrada, por exemplo), em JSON.
+    de uma tabela de entrada, por exemplo), em JSON. O campo que guarda uma
+    tabela (``DataFrame``) não entra: quem a recebe põe em ``extra`` as
+    colunas que identificam os itens dela.
     """
-    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas"})
+    tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
+    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
     busca.update(extra or {})
     return {"tribunal": tribunal, "metodo": metodo, "busca": busca}
@@ -170,13 +175,14 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
 UNIDADES: dict[str, tuple[str, str, str]] = {
     "pagina": ("página", "páginas", "as"),
     "item": ("item", "itens", "os"),
-    "cursor": ("página", "páginas", "as"),
+    "cursor": ("busca", "buscas", "as"),
 }
 """A unidade de progresso da coleta (o que cada linha do índice grava) e como as mensagens a chamam.
 
 - ``pagina``: a página numerada de uma busca (o laço comum e a divisão por data);
 - ``item``: um processo ou documento de uma lista (:func:`~juscraper.core.failures.consultar_em_lote`);
-- ``cursor``: a página de uma busca por cursor, gravada com o cursor da seguinte.
+- ``cursor``: uma requisição de uma busca por cursor, gravada com o cursor da seguinte (no DataJud,
+  depois do fallback de 504, uma página vem em várias).
 """
 
 
@@ -378,8 +384,8 @@ def _abrir_pasta(
         raise PastaRecusadaError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
     if not (pasta / MANIFESTO).exists() and (alheios := arquivos_alheios(pasta)):
         raise PastaRecusadaError(
-            f"A pasta {pasta} não é de uma retomada: tem {', '.join(alheios[:5])}"
-            f"{f' e mais {len(alheios) - 5}' if len(alheios) > 5 else ''}. Use uma pasta vazia ou nova."
+            f"A pasta {pasta} não é de uma retomada: tem {listar_com_resto(alheios[:5], len(alheios))}. "
+            "Use uma pasta vazia ou nova."
         )
     pasta.mkdir(parents=True, exist_ok=True)
     trava = travar_pasta(pasta)
@@ -400,6 +406,39 @@ def _abrir_pasta(
     return estado
 
 
+def corte_proporcional_gravado(divisao: object, pasta: Path) -> bool:
+    """Se a divisão gravada no manifesto da ``pasta`` corta as janelas na proporção do total.
+
+    É a regra de corte da pasta de retomada comum e do checkpoint do Falcao,
+    gravada em ``divisao`` (``"corte"``) na sessão que divide a busca. A pasta
+    ainda não dividida vai gravar a regra proporcional; a dividida antes dela
+    não tem a chave e parte ao meio, para refazer as mesmas janelas e não
+    pedir de novo o que já está gravado.
+
+    Raises:
+        PastaRecusadaError: A pasta grava uma regra de corte que esta versão não conhece.
+    """
+    if not isinstance(divisao, dict):
+        return True
+    corte = divisao.get("corte")
+    if corte not in (None, CORTE_PROPORCIONAL):
+        raise PastaRecusadaError(
+            f"A pasta de retomada {pasta} divide a busca pela regra de corte {corte!r}, que esta versão do "
+            "juscraper não conhece; retome com a versão que a criou, ou use outra pasta."
+        )
+    return corte is not None
+
+
+def _conferir_mesma_busca(estado: _Pasta, manifesto: dict[str, Any]) -> None:
+    """Levanta se a pasta da mesma busca grava outra unidade ou uma regra de corte desconhecida."""
+    if manifesto["unidade"] != estado.unidade:
+        raise PastaRecusadaError(
+            f"A pasta de retomada {estado.caminho} guarda {UNIDADES[manifesto['unidade']][1]}, e esta "
+            f"coleta grava {UNIDADES[estado.unidade][1]}; use outra pasta."
+        )
+    corte_proporcional_gravado(manifesto.get("divisao"), estado.caminho)
+
+
 def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[str, Any]:
     """O manifesto da pasta, conferido contra a busca de agora; o novo, gravado, na pasta sem unidade gravada."""
     arquivo = estado.caminho / MANIFESTO
@@ -414,11 +453,7 @@ def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[st
                 f"A pasta {estado.caminho} é de outro formato de retomada ({formato}); use outra pasta."
             )
         if anterior == estado.identidade:
-            if manifesto["unidade"] != estado.unidade:
-                raise PastaRecusadaError(
-                    f"A pasta de retomada {estado.caminho} guarda {UNIDADES[manifesto['unidade']][1]}, e esta "
-                    f"coleta grava {UNIDADES[estado.unidade][1]}; use outra pasta."
-                )
+            _conferir_mesma_busca(estado, manifesto)
             return manifesto
         if estado.indice.n_paginas or estado.indice.janelas:
             raise PastaRecusadaError(
@@ -584,6 +619,24 @@ class Retomada:
         pagina = max(gravadas)
         return pagina, gravadas[pagina]
 
+    def retomar_cursor(self) -> tuple[int, object] | None:
+        """Onde a busca por cursor desta parte continua: ``(unidade seguinte, cursor da última gravada)``.
+
+        ``(1, None)`` na parte sem unidade gravada; ``None`` na concluída
+        (:meth:`concluir`), que não se pede de novo, e na que gravou a última
+        unidade sem cursor da seguinte (a sessão caiu entre a gravação e
+        :meth:`concluir`), que esta chamada conclui.
+        """
+        if self.concluida:
+            return None
+        ultima = self.ultima()
+        if ultima is None:
+            return 1, None
+        if ultima[1].cursor is None:
+            self.concluir()
+            return None
+        return ultima[0] + 1, ultima[1].cursor
+
     @property
     def concluida(self) -> bool:
         """Se a busca por cursor desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
@@ -672,10 +725,19 @@ class Retomada:
         """
         divisao = self.manifesto.get("divisao")
         if divisao is None:
-            self.manifesto["divisao"] = {"fim": fim}
+            self.manifesto["divisao"] = {"fim": fim, "corte": CORTE_PROPORCIONAL}
             self._estado.gravar_manifesto()
             return fim
         return str(divisao["fim"])
+
+    @property
+    def corte_proporcional(self) -> bool:
+        """Se a busca dividida desta pasta corta as janelas na proporção do total (:func:`corte_proporcional_gravado`).
+
+        A regra é a da sessão que fixou o fim (:meth:`fixar_fim`); a regra
+        desconhecida já recusou a pasta ao abri-la.
+        """
+        return corte_proporcional_gravado(self.manifesto.get("divisao"), self.pasta)
 
     def manter_divisao(self, *, dividir: bool) -> bool:
         """Se a coleta desta parte é dividida por data: o caminho da sessão que começou a pasta, ou ``dividir``.

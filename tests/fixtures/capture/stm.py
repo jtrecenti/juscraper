@@ -30,6 +30,8 @@ CENARIOS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("results_normal_page_03.html", '"corrupção ativa"', 3, {}),
     ("single_page.html", "0000088-44.2014.7.07.0007", 1, {"buscar_em": "numero"}),
     ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, {}),
+    # Ementa com os códigos do windows-1252 como controles C1 (U+0093, U+0094, U+0096).
+    ("controles_c1.html", "7000481-16.2021.7.00.0000", 1, {"buscar_em": "numero"}),
     # Pesquisa avançada: intervalo de data de julgamento, sem termo.
     (
         "avancada_datas.html",

@@ -104,7 +104,7 @@ class TJPEScraper(HTTPScraper):
         """
         self._consulta_publica.set_download_path(path)
 
-    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None]:
+    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj`` na consulta pública do PJe do TJPE.
 
         Delega a :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_download`,
@@ -115,8 +115,9 @@ class TJPEScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Nenhum outro parâmetro é aceito: ``download_pecas=True``,
-                ``diretorio`` ou nome desconhecido levantam ``TypeError``.
+            **kwargs: Só ``retomada``, como em :meth:`cpopg`:
+                ``download_pecas=True``, ``diretorio`` ou nome desconhecido
+                levantam ``TypeError``.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
@@ -126,6 +127,8 @@ class TJPEScraper(HTTPScraper):
                 encerra o lote, e o CNJ bloqueado e os seguintes saem ``None``.
                 As falhas entram num único ``UserWarning`` ao fim;
                 :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``.
+                Com ``retomada``, a pasta, com a linha de :meth:`cpopg` de
+                cada CNJ, que :meth:`cpopg_parse` lê.
 
         Raises:
             TypeError: Kwarg desconhecido, ``download_pecas=True`` ou ``diretorio``.
@@ -145,7 +148,9 @@ class TJPEScraper(HTTPScraper):
         """
         return self._consulta_publica.cpopg_download(id_cnj, **kwargs)
 
-    def cpopg_parse(self, htmls: list[str | None], id_cnj_list: list[str]) -> pd.DataFrame:
+    def cpopg_parse(
+        self, htmls: list[str | None] | PastaDeRetomada, id_cnj_list: list[str] | None = None
+    ) -> pd.DataFrame:
         """Parseia os HTMLs de :meth:`cpopg_download` em DataFrame, uma linha por processo.
 
         Delega a :meth:`juscraper.courts._trf.base.TRFConsultaScraper.cpopg_parse`,
@@ -153,8 +158,9 @@ class TJPEScraper(HTTPScraper):
 
         Args:
             htmls: HTMLs do detalhe, como
-                :meth:`cpopg_download` devolve.
-            id_cnj_list: CNJs na mesma ordem de ``htmls``.
+                :meth:`cpopg_download` devolve, ou a pasta de ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``htmls``; obrigatório com a
+                lista, dispensado com a pasta.
 
         Returns:
             Uma linha por CNJ, com as colunas do detalhe de :meth:`cpopg`,
@@ -162,9 +168,11 @@ class TJPEScraper(HTTPScraper):
                 pode ser processo ausente ou requisição que falhou, e só
                 :meth:`cpopg` sabe qual. A linha de um ``None`` traz só
                 ``id_cnj``; um HTML que o parser recusa também, com
-                ``UserWarning``, e o lote continua.
+                ``UserWarning``, e o lote continua. A pasta de ``retomada``
+                sai como em :meth:`cpopg`, com ``motivo_falha``.
 
         Raises:
+            TypeError: Lista sem ``id_cnj_list``.
             ValueError: ``htmls`` e ``id_cnj_list`` com tamanhos diferentes.
         """
         return self._consulta_publica.cpopg_parse(htmls, id_cnj_list)
@@ -197,8 +205,15 @@ class TJPEScraper(HTTPScraper):
                 ``<diretorio>/<cnj>/<id>.html``. Default ``None``: usa o
                 ``download_path`` do construtor ou, sem ele, um diretório
                 temporário. Só tem efeito com ``download_pecas=True``.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada CNJ vai para ela assim que consultado, e
+                  repetir a chamada com os mesmos CNJs e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             Uma linha por CNJ. Colunas: ``id_cnj``, ``processo``,
