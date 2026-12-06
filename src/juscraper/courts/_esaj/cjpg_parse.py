@@ -7,7 +7,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from bs4.element import AttributeValueList, Tag
 
-from ...core.parse_utils import normalizar_texto
+from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
     _levantar_sem_contagem,
@@ -147,8 +147,16 @@ def _extrair_dados_processo(tabela_dados: Tag) -> dict:
 
 def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
     """Parseia um HTML baixado por :func:`~juscraper.courts._esaj.cjpg_download.cjpg_download`."""
-    with Path(path).open('r', encoding='utf-8') as f:
-        soup = BeautifulSoup(f, 'html.parser')
+    return _parse_html(Path(path).read_text(encoding='utf-8'))
+
+
+def cjpg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
+    """As páginas do cjpg como chegam do portal, lidas como o arquivo gravado: a tabela que a retomada grava."""
+    return juntar_tabelas([_parse_html(pagina) for pagina in paginas], pd.DataFrame(columns=_COLUNAS))
+
+
+def _parse_html(texto: str) -> pd.DataFrame:
+    soup = BeautifulSoup(texto, 'html.parser')
     # Página de erro do eSAJ (captcha, por exemplo) não traz resultados, mas
     # não é página sem resultados: levanta, para não sair como página lida.
     _raise_page_error(soup)
