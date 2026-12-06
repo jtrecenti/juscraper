@@ -30,7 +30,8 @@ from juscraper.courts.tjpe.download import (
     is_escolha_page,
     is_sem_resultados_page,
 )
-from juscraper.courts.tjpe.schemas import TipoDecisao
+from juscraper.courts.tjpe import download
+from juscraper.courts.tjpe.schemas import InputCJSGTJPE, TipoDecisao
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
 from tests.tjpe.test_cjsg_contract import (
@@ -298,3 +299,12 @@ def test_escolha_so_com_o_singular_e_escolha():
     assert extract_escolha_button_id(load_sample("tjpe", "cjsg/escolha_janela.html"), "Decisões Monocráticas") == (
         BOTAO_MONOCRATICAS
     )
+
+
+def test_a_pagina_recusada_antes_da_requisicao_e_a_ultima_da_busca_com_teto():
+    """``_PAGINAS_NO_TETO`` sai antes de montar a busca; ele e a ``ultima_pagina`` dela são o mesmo número."""
+    busca = download._busca_com_teto(
+        InputCJSGTJPE(pesquisa="dano moral"), None, "Acórdãos", request_fn=requests.request, sleep_time=0
+    )
+
+    assert download._PAGINAS_NO_TETO == busca.ultima_pagina == 200

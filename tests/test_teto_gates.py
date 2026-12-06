@@ -19,7 +19,12 @@ As exceções ficam em ``EXCECOES_PELO_MENOS``, com o número de ocorrências e 
 
 Fragilidade: o gate vê só o texto escrito no módulo. "pelo menos" montado por
 ``%``, ``format`` ou concatenação de outra constante (``"pelo" + " menos "``)
-passa; a revisão confere esses casos.
+passa; a revisão confere esses casos. O "pelo menos" antes de um número que
+não é contagem de resultados (``f"Aguarde pelo menos {minutos} minutos"``)
+também reprova: vai para ``EXCECOES_PELO_MENOS``, com o motivo. O gate do tipo
+apagado vê só o nome ``ContagemComTeto``: um tipo com os mesmos campos sob
+outro nome passa, e a revisão o recusa pelo item "Um tipo só descreve o teto"
+do CONTRIBUTING.
 """
 from __future__ import annotations
 
