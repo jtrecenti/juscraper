@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
+from ...core.parse_utils import ler_data_hora_br
 from .parse import levantar_se_bloqueio
 
 COLUNAS = [
@@ -72,7 +73,6 @@ _COLUNA_DO_ROTULO = {
     "Requerente": "requerente",
     "Requerido": "requerido",
 }
-_FORMATO_DA_AUTUACAO = "%d/%m/%Y %H:%M:%S"
 
 _INICIO_DO_PAINEL = '<div class="panel panel-default">'
 _CAPA = '<div class="row-title">Capa do Processo</div>'
@@ -220,5 +220,5 @@ def processos_parse_manager(paginas: list[str]) -> pd.DataFrame:
         levantar_se_bloqueio(html)
         linhas.extend(parse_painel(painel) for painel in paineis(html))
     df = pd.DataFrame(linhas, columns=COLUNAS)
-    df["data_autuacao"] = pd.to_datetime(df["data_autuacao"], format=_FORMATO_DA_AUTUACAO, errors="coerce")
+    df["data_autuacao"] = pd.to_datetime(df["data_autuacao"].map(ler_data_hora_br))
     return df
