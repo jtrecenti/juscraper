@@ -15,6 +15,7 @@ from juscraper.core.parse_utils import (
     normalizar_colunas_texto,
     normalizar_texto,
     tabela,
+    traduzir_c1_cp1252,
 )
 
 
@@ -145,6 +146,20 @@ class TestCoerceDateColumns:
         df = pd.DataFrame({"data_julgamento": ["15/01/2024"]})
         out = coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
         assert out is df
+
+
+class TestTraduzirC1Cp1252:
+    def test_aspas_e_travessoes_do_windows_1252(self):
+        bruto = "de \x93professor\x94 \x96 al\xedn. \x91D\x92 \x97 [\x85]"
+        assert traduzir_c1_cp1252(bruto) == "de “professor” – alín. ‘D’ — […]"
+
+    @pytest.mark.parametrize("codigo", [0x81, 0x8D, 0x8F, 0x90, 0x9D])
+    def test_codigo_sem_caractere_no_windows_1252_fica(self, codigo):
+        assert traduzir_c1_cp1252(chr(codigo)) == chr(codigo)
+
+    def test_texto_sem_controles_volta_igual(self):
+        texto = "AÇÃO PENAL – “ementa”"
+        assert traduzir_c1_cp1252(texto) == texto
 
 
 class TestNormalizarTexto:
