@@ -646,18 +646,21 @@ What to expect from a split search:
 - Windows come from the most recent to the oldest. The portal order
   (relevance in TJRO) holds inside each window, not across them.
 - The first split emits a `UserWarning` with the total and the approximate
-  number of requests, so a long collection does not start unnoticed.
+  number of requests, so a long collection does not start unnoticed. It ends
+  with a reminder that `retomada=<folder>` lets an interrupted collection go
+  on without requesting the pages already received (see "Resumable
+  collection" below); every method that splits accepts it.
 - In TJPA, TJPE and ComunicaCNJ the real total is unknown, so the first warning
   gives a minimum number of requests, and a broad term (one with 10,000 or
   more results per day; 1,000 in TJPE) can take a very long collection. Pass
   `auto_chunk=False` to keep the first 10,000 results. In Falcão the same
   holds when the count stops at 10,000; below it the warning gives an
   approximate number. With windows of at most 200 documents, a broad term
-  takes thousands of requests, and a day with more than 200 comes back
-  truncated at 200, with a `UserWarning` per day. Falcão blocks the IP for
-  hours after a burst of requests, and the split warning says so: narrow the
-  search before splitting a broad term, and pass `retomada` to go on after
-  the block without requesting the pages already received.
+  takes thousands of requests, and many days with more than 200 come back
+  truncated at 200, reported together at the end (see the single-day item
+  below). Falcão blocks the IP for hours after a burst of requests, and the
+  split warning says so: narrow the search before splitting a broad term,
+  and pass `retomada` to go on after the block.
 - Without `ordenacao`, Falcão requests `ordenacao="menos_recente"` for a
   collection of every page, split or not (except in `precedentes`, which has
   no filing date and keeps the relevance order), because its relevance order changes
@@ -680,11 +683,16 @@ What to expect from a split search:
   monocratic decisions come without a publication date (the API reports
   0001-01-01) and are left out this way.
 - A single day above the cap cannot be split: its first 10,000 results are
-  returned, with a `UserWarning`. In TJPA, more than 10,000 decisions had the
-  judgment date 01/01/1970 on 01/12/2026, so a broad search split from the
-  start reaches that day and warns. In TJMG, which lists nothing above the cap,
-  none of that day's results is returned, with a `UserWarning`, and the
-  closing warning gives the difference.
+  returned. A single `UserWarning` at the end of the collection (also when
+  it stops with `ColetaParcialError`, before the error) lists those days with
+  the count of each (up to 10 days, then "and N more") and how many results
+  were left out ("at least" when the count stopped; in TJPA, TJPE and
+  ComunicaCNJ, whose count stops at the cap, it says the number is unknown).
+  In TJPA, more than 10,000 decisions had the judgment date 01/01/1970 on
+  01/12/2026, so a broad search split from the start reaches that day and
+  warns. In TJMG, which lists nothing above the cap, none of those days'
+  results is returned, the same warning says so, and the closing warning
+  gives the difference.
 - A row the portal returns in two different windows is kept once (by
   document id in TJMT, TJPA, TJPB and TJRO; by the internal ruling id
   (`procAno` to `procSeqAcordao` in its link) in TJMG; by `hash`, case number, publication date and court

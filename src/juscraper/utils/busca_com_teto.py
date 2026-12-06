@@ -57,21 +57,16 @@ class BuscaComTeto(Generic[_Pagina]):
             página não repete outra da mesma janela.
         parse: Transforma páginas em DataFrame, para o resultado parcial.
         sleep_time: Segundos de espera entre requisições.
-        contagem_para_no_teto: A contagem do portal para em ``teto``
-            (ComunicaCNJ e TJPA), em vez de trazer o total inteiro. A janela com a
-            contagem no teto pode ter mais resultados e é dividida, e os avisos
-            dizem "pelo menos". Sem o total real, não há a conferência de que
-            as janelas somam no máximo o dobro da busca: ``data_do_item``
-            faz esse papel. O portal serve a última página parcial, e o
-            alcance é o próprio teto.
-        teto_da_contagem: Onde a contagem do portal para, quando acima de
-            ``teto`` (Falcão: entrega os 200 primeiros e conta até 10000).
+        teto_da_contagem: Onde a contagem do portal para, quando ela não traz o
+            total inteiro: no próprio ``teto`` (ComunicaCNJ, TJPA e TJPE) ou
+            acima dele (Falcão: entrega os 200 primeiros e conta até 10000).
             Abaixo dele, a contagem é o total real, e a janela que passa do
             alcance é dividida como no portal que informa o total inteiro.
-            Nele, a contagem não diz o total: os avisos dizem "pelo menos", e
-            a conferência da soma das janelas não vale para a busca com essa
-            contagem, como em ``contagem_para_no_teto``. ``None`` quando a
-            contagem não para (ou para em ``teto``).
+            Nele, a contagem não diz o total (:meth:`contagem_parou`): a
+            janela é dividida, os avisos dizem "pelo menos", e não há a
+            conferência de que as janelas somam no máximo o dobro da busca
+            (``data_do_item`` faz esse papel). Igual a ``teto``, muda também
+            o :attr:`alcance`. ``None`` quando a contagem traz o total inteiro.
         data_do_item: A data do filtro num resultado, ou ``None`` quando ele
             não a traz. Com ela, o item da primeira página de uma janela
             criada pela divisão que cai fora dela interrompe a coleta: o
@@ -85,8 +80,9 @@ class BuscaComTeto(Generic[_Pagina]):
             total e as requisições da coleta. ``False`` na retomada de uma coleta
             dividida, que já o emitiu: o número seria o da busca inteira, não o
             do que falta.
-        nota_da_divisao: Frase do portal acrescentada ao fim desse aviso
-            (Falcão: o bloqueio de IP de horas e a ``retomada``).
+        nota_da_divisao: Frase do portal acrescentada a esse aviso, antes da
+            dica de ``retomada``, comum a todo portal (Falcão: o bloqueio de IP
+            de horas).
         lista_acima_do_teto: Se o portal lista os primeiros resultados da busca
             que passa do teto. ``False`` quando ele só dá a contagem, sem lista
             nenhuma (TJMG, "muitos resultados (N)"): o dia que sozinho passa do
@@ -126,7 +122,6 @@ class BuscaComTeto(Generic[_Pagina]):
     chave: Callable[[Any], Hashable]
     parse: Callable[[list[_Pagina]], pd.DataFrame]
     sleep_time: float
-    contagem_para_no_teto: bool = False
     teto_da_contagem: int | None = None
     data_do_item: Callable[[Any], date | None] | None = None
     nome_dos_itens: str = "resultados"
@@ -139,20 +134,26 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
-        if self._contagem_para_em is not None and self.data_do_item is None:
-            raise TypeError("BuscaComTeto: contagem_para_no_teto ou teto_da_contagem exige data_do_item.")
+        if self.teto_da_contagem is None:
+            return
+        if self.teto_da_contagem < self.teto:
+            raise ValueError("BuscaComTeto: teto_da_contagem não pode ficar abaixo de teto.")
+        if self.data_do_item is None:
+            raise TypeError("BuscaComTeto: teto_da_contagem exige data_do_item.")
 
     @property
-    def _contagem_para_em(self) -> int | None:
-        """Onde a contagem do portal para (``teto`` ou ``teto_da_contagem``); ``None`` quando ela não para."""
-        return self.teto if self.contagem_para_no_teto else self.teto_da_contagem
+    def contagem_para_no_teto(self) -> bool:
+        """Se a contagem do portal para no próprio ``teto`` (ComunicaCNJ, TJPA e TJPE)."""
+        return self.teto_da_contagem == self.teto
 
     @property
     def alcance(self) -> int:
         """Quantos resultados as páginas inteiras dentro do teto alcançam (9.990 com 30 por página).
 
         Com a contagem que para no teto, o portal serve a última página
-        parcial (ComunicaCNJ), e o alcance é o teto.
+        parcial (ComunicaCNJ), e o alcance é o teto. Os dois fatos coincidem
+        nos portais de hoje (ComunicaCNJ, TJPA e TJPE); o portal que tiver um
+        sem o outro precisa de atributo próprio.
         """
         if self.contagem_para_no_teto:
             return self.teto
@@ -160,12 +161,11 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def passa_do_alcance(self, total: int) -> bool:
         """Se a janela de ``total`` resultados pode ter mais do que o portal entrega, e precisa ser dividida."""
-        return total >= self.teto if self.contagem_para_no_teto else total > self.alcance
+        return total > self.alcance or self.contagem_parou(total)
 
     def contagem_parou(self, total: int) -> bool:
         """Se a contagem ``total`` parou onde o portal deixa de contar, e o total real é desconhecido."""
-        limite = self._contagem_para_em
-        return limite is not None and total >= limite
+        return self.teto_da_contagem is not None and total >= self.teto_da_contagem
 
     def descrever(self, total: int) -> str:
         """``total`` para os avisos: "pelo menos 10000" quando a contagem parou."""

@@ -176,7 +176,7 @@ def cjsg_download_manager(
         buscar=_get_page,
         parse=cjsg_parse_manager,
         sleep_time=sleep_time,
-        contagem_para_no_teto=True,
+        teto_da_contagem=MAX_RESULTS,
         data_do_item=_data_julgamento,
         nome_dos_itens="decisões",
         paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "totalPages"),

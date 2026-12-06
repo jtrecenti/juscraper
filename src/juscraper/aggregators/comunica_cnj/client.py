@@ -235,7 +235,7 @@ class ComunicaCNJScraper(HTTPScraper):
             buscar=lambda inicio, fim, pagina: self._buscar(_janela(inp, inicio, fim), pagina),
             parse=_comunicacoes,
             sleep_time=self.sleep_time,
-            contagem_para_no_teto=True,
+            teto_da_contagem=_TETO.teto,
             data_do_item=_data_disponibilizacao,
         )
 
