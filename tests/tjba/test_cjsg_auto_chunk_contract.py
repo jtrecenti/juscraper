@@ -63,7 +63,7 @@ def portal(mocker):
 
 
 def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao(portal):
-    with pytest.warns(UserWarning, match=r"o dia 2025-12-29 tem 19 resultados.*só entrega os 15 primeiros") as avisos:
+    with pytest.warns(UserWarning, match=r"em 1 dia, .*passam dos 15 primeiros.*: 2025-12-29 \(19\)") as avisos:
         df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=POR_PAGINA)
 
     assert len(avisos) == 2  # o da primeira divisão e o do dia acima do teto
@@ -83,7 +83,7 @@ def test_decisao_que_o_portal_repete_na_mesma_janela_fica_como_veio():
     repetidos = [d["hash"] for d in _decisoes()]
     assert len(set(repetidos)) == 19
 
-    with pytest.warns(UserWarning, match="só entrega os 15 primeiros"):
+    with pytest.warns(UserWarning, match="os 15 primeiros"):
         brutos = jus.scraper("tjba").cjsg_download("dano moral", tamanho_pagina=POR_PAGINA)
     assert isinstance(brutos, list)  # sem retomada, as páginas
 
@@ -100,7 +100,7 @@ def test_mesmo_hash_em_datas_diferentes_sao_duas_linhas(mocker):
     republicada = {**decisoes[1], "dataPublicacao": "2025-12-30T03:00:00Z"}
     mocker.patch(f"{__name__}._decisoes", return_value=[republicada, *decisoes])
 
-    with pytest.warns(UserWarning, match="só entrega os 15 primeiros"):
+    with pytest.warns(UserWarning, match="os 15 primeiros"):
         df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=POR_PAGINA)
 
     assert len(df) == 17

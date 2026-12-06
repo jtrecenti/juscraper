@@ -815,7 +815,7 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
         chave=_chave_do_documento,
         parse=lambda paginas: cjsg_parse([p.texto() for p in paginas if p.html], tipo_decisao=inp.tipo_decisao),
         sleep_time=sleep_time,
-        contagem_para_no_teto=True,
+        teto_da_contagem=MAX_RESULTS,
         data_do_item=_data_do_documento,
         nome_dos_itens="documentos",
         listas_da_janela=lambda pagina: [pagina.lista] if pagina.lista else [],

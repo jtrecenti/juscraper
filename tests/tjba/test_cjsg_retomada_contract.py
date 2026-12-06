@@ -21,7 +21,7 @@ from tests.tjba.test_cjsg_auto_chunk_contract import HOJE, POR_PAGINA, TETO, _de
 
 pytestmark = [
     pytest.mark.filterwarnings(
-        "ignore:.*Ela será dividida por:UserWarning", "ignore:.*só entrega os 15 primeiros:UserWarning"
+        "ignore:.*Ela será dividida por:UserWarning", "ignore:.*os 15 primeiros:UserWarning"
     ),
 ]
 _REPETIDA = {**_decisoes()[1], "hash": "repetida", "dataPublicacao": "2025-12-30T03:00:00Z"}
