@@ -130,10 +130,13 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
-        if self.contagem_para_no_teto and self.data_do_item is None:
-            raise TypeError("BuscaComTeto: contagem_para_no_teto exige data_do_item.")
-        if self.teto_da_contagem is not None and self.data_do_item is None:
-            raise TypeError("BuscaComTeto: teto_da_contagem exige data_do_item.")
+        if self._contagem_para_em is not None and self.data_do_item is None:
+            raise TypeError("BuscaComTeto: contagem_para_no_teto ou teto_da_contagem exige data_do_item.")
+
+    @property
+    def _contagem_para_em(self) -> int | None:
+        """Onde a contagem do portal para (``teto`` ou ``teto_da_contagem``); ``None`` quando ela não para."""
+        return self.teto if self.contagem_para_no_teto else self.teto_da_contagem
 
     @property
     def alcance(self) -> int:
@@ -152,9 +155,8 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def contagem_parou(self, total: int) -> bool:
         """Se a contagem ``total`` parou onde o portal deixa de contar, e o total real é desconhecido."""
-        if self.contagem_para_no_teto:
-            return total >= self.teto
-        return self.teto_da_contagem is not None and total >= self.teto_da_contagem
+        limite = self._contagem_para_em
+        return limite is not None and total >= limite
 
     def descrever(self, total: int) -> str:
         """``total`` para os avisos: "pelo menos 10000" quando a contagem parou."""

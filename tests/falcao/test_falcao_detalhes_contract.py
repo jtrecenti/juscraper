@@ -102,8 +102,9 @@ def test_pagina_vazia_dentro_do_total_levanta_com_o_nome_do_agregador(falcao):
 
 _AVISO_DE_ALCANCE = (
     "Falcao: a busca tem pelo menos 20 resultados, e o backend só entrega os 10 primeiros ao usuário não "
-    "autenticado; a coleta para na página 1, e os demais não foram baixados. Com auto_chunk=True (o default), "
-    "a busca é dividida por data de juntada e baixada inteira."
+    "autenticado; a coleta para na página 1, e os demais não foram baixados. A pasta de retomada tem páginas de "
+    "uma coleta sem divisão por data, que segue sem dividir; para baixar a busca inteira, dividida por data de "
+    "juntada (auto_chunk=True), use outra pasta."
 )
 
 

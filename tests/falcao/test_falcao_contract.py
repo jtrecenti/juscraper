@@ -108,10 +108,10 @@ def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int 
 
     def responder(request):
         query = parse_qs(urlparse(request.url).query)
-        pedida = int(query["page"][0]) + 1
-        if (pedida - 1) * int(query["size"][0]) >= alcance_do_backend():
+        pedida, tamanho = int(query["page"][0]) + 1, int(query["size"][0])
+        if (pedida - 1) * tamanho >= alcance_do_backend():
             return 403, {"Content-Type": "application/json"}, RECUSA_ALEM_DO_ALCANCE
-        n = _n_do_portal(body["quantidadeTotal"], int(query["size"][0]), pedida)
+        n = _n_do_portal(body["quantidadeTotal"], tamanho, pedida)
         pagina_body = {**body, "documentos": _documentos_da_pagina(body["documentos"], pedida, n)}
         return 200, {"Content-Type": "application/json"}, json.dumps(pagina_body)
 
@@ -537,31 +537,22 @@ _AVISO_DE_ALCANCE = (
 
 
 @responses.activate
-def test_coleta_integral_sem_divisao_para_no_200o_documento_e_avisa(falcao):
+@pytest.mark.parametrize(("colecao", "filtros", "saida"), [
+    ("acordaos", {"auto_chunk": False},
+     "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."),
+    # ``precedentes`` não se divide por data; com a ordem explícita, sem o aviso da relevância.
+    ("precedentes", {"ordenacao": "menos_recente"},
+     "A coleção precedentes não tem data de juntada: restrinja a busca por outro filtro para alcançá-los."),
+])
+def test_coleta_integral_sem_divisao_para_no_200o_documento_e_avisa(falcao, colecao, filtros, saida):
     """Antes, a coleta pedia a página 21, que o backend recusa com o 403, e levantava ``BuscaRecusadaError``."""
-    _register("acordaos", total=528)
+    _register(colecao, total=528)
     with pytest.warns(UserWarning, match="só entrega os 200 primeiros") as avisos:
-        df = falcao.listar_decisoes("dano moral", auto_chunk=False)
-    assert [str(a.message) for a in avisos] == [
-        _AVISO_DE_ALCANCE + "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."
-    ]
+        df = falcao.listar_decisoes("dano moral", colecao=colecao, **filtros)
+    assert [str(a.message) for a in avisos] == [_AVISO_DE_ALCANCE + saida]
     assert _paginas_pedidas() == list(range(1, 21))
     assert len(df) == 200
     assert not any("dataInicio" in url for url in urls_enviadas())
-
-
-@responses.activate
-def test_precedentes_acima_de_200_documentos_baixa_os_200_primeiros_e_avisa(falcao):
-    """``precedentes`` não se divide por data: a coleta integral para no que o backend entrega, com aviso."""
-    _register("precedentes", total=528)
-    with pytest.warns(UserWarning, match="só entrega os 200 primeiros") as avisos:
-        df = falcao.listar_decisoes("dano moral", colecao="precedentes", ordenacao="menos_recente")
-    assert [str(a.message) for a in avisos] == [
-        _AVISO_DE_ALCANCE
-        + "A coleção precedentes não tem data de juntada: restrinja a busca por outro filtro para alcançá-los."
-    ]
-    assert _paginas_pedidas() == list(range(1, 21))
-    assert len(df) == 200
 
 
 @responses.activate

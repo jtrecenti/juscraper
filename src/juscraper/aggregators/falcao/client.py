@@ -207,7 +207,7 @@ class FalcaoScraper(HTTPScraper):
         * Entre sessões o índice pode mudar. Se o total da busca mudar, as
           páginas já gravadas são mantidas e um ``UserWarning`` avisa que
           elas podem repetir ou omitir documentos em relação às novas.
-          Mudança que conserva o total (inclusive acima do teto de 10000)
+          Mudança que conserva o total (inclusive a contagem parada em 10000)
           não é detectada: conferi-lá exigiria requisitar de novo as
           páginas gravadas.
         * A pasta completa não é reaberta para documentos novos: vale
@@ -763,8 +763,9 @@ class FalcaoScraper(HTTPScraper):
         ultima = self._total_paginas(total_anterior, inp.tamanho_pagina)
         if alcancaveis is not None:
             paginas_no_intervalo(alcancaveis, ultima, tribunal="Falcao")
-        if not set(range(1, math.ceil(total_anterior / inp.tamanho_pagina) + 1)) <= gravadas:
-            self._avisar_alcance(inp, total_anterior, ultima)
+        if not gravadas.issuperset(range(1, math.ceil(total_anterior / inp.tamanho_pagina) + 1)):
+            # A pasta de antes do limite pode ter páginas além do alcance: a coleta parou na última delas.
+            self._avisar_alcance(inp, total_anterior, max(ultima, max(gravadas, default=0)))
 
     def _primeira_pendente(
         self, alcancaveis: Paginas | None, gravadas: set[int], total_anterior: int | None, tamanho_pagina: int,
@@ -883,13 +884,13 @@ class FalcaoScraper(HTTPScraper):
             saida = (
                 "A coleção precedentes não tem data de juntada: restrinja a busca por outro filtro para alcançá-los."
             )
-        elif not inp.auto_chunk:
-            saida = "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."
-        else:
+        elif inp.retomada is not None:
             saida = (
                 "A pasta de retomada tem páginas de uma coleta sem divisão por data, que segue sem dividir; "
-                "para baixar a busca inteira, dividida por data de juntada, use outra pasta."
+                "para baixar a busca inteira, dividida por data de juntada (auto_chunk=True), use outra pasta."
             )
+        else:
+            saida = "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."
         quantos = f"pelo menos {total}" if total >= _TETO_DA_CONTAGEM else str(total)
         avisar(
             f"Falcao: a busca tem {quantos} resultados, e o backend só entrega os {_ALCANCE} primeiros ao usuário "

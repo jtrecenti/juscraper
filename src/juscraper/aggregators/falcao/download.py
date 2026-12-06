@@ -5,7 +5,8 @@ querystring). Cada chamada devolve um JSON com:
 
 - ``documentos`` (list[dict]): a pagina atual da colecao consultada.
 - ``quantidadeTotal`` (int): total de documentos que casam com o filtro
-  (limitado a 10000 pelo backend Elasticsearch).
+  (limitado a 10000 pelo backend Elasticsearch). Ao usuário não autenticado, o
+  backend só entrega os 200 primeiros (403 na página seguinte; ver ``client.py``).
 - ``temasTopFive`` (list[dict]): temas/precedentes destacados (ignorado).
 
 Guardas do backend descobertas por engenharia reversa (ver ``schemas.py``):

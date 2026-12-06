@@ -49,9 +49,7 @@ def _consulta(url: str) -> dict[str, str]:
     return {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
 
 
-def _registrar(
-    totais: dict[tuple[str | None, str | None], int], data_fora: str | None = None, por_pagina: int = _POR_PAGINA,
-) -> Callable:
+def _registrar(totais: dict[tuple[str | None, str | None], int], data_fora: str | None = None) -> Callable:
     """Responde a cada janela de data com o total de ``totais`` e documentos juntados no primeiro dia dela.
 
     A chave é o par (``dataInicio``, ``dataFim``) enviado; ``(None, None)`` é a
@@ -66,7 +64,7 @@ def _registrar(
     def responder(request):
         consulta = _consulta(request.url)
         janela = (consulta.get("dataInicio"), consulta.get("dataFim"))
-        pagina = int(consulta["page"]) + 1
+        pagina, por_pagina = int(consulta["page"]) + 1, int(consulta["size"])
         if janela not in totais:
             return 404, {}, ""
         anteriores = (pagina - 1) * por_pagina
@@ -259,7 +257,6 @@ def test_busca_acima_de_200_documentos_e_dividida_com_os_limites_do_backend():
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     _registrar(
         {(_INICIO, _FIM): 210, ("2024-01-01", "2024-01-02"): 105, ("2024-01-03", "2024-01-04"): 105},
-        por_pagina=10,
     )
     with pytest.warns(UserWarning, match="dividida por data_juntada") as avisos:
         df = falcao.listar_decisoes("dano moral", data_juntada_inicio=_INICIO, data_juntada_fim=_FIM)

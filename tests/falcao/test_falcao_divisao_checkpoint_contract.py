@@ -251,6 +251,38 @@ def test_pasta_completa_de_antes_do_limite_retoma_sem_requisitar_nem_avisar(falc
 
 
 @responses.activate
+def test_pasta_de_antes_do_limite_com_paginas_alem_dele_retoma_com_paginas_none(falcao, tmp_path, monkeypatch):
+    """As páginas além do alcance, de ``paginas`` explícitas, voltam da pasta, e o aviso diz onde a coleta parou."""
+    checkpoint = tmp_path / "coleta"
+    _registrar(_metades())
+    with monkeypatch.context() as antes_do_limite:
+        antes_do_limite.setattr(falcao_client, "_ALCANCE", _TETO)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=range(1, 4), **_JANELA)
+    responses.reset()
+
+    with pytest.raises(ValueError, match="só entrega as 2 primeiras páginas"):
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=range(1, 4), **_JANELA)
+    with pytest.warns(UserWarning, match="a coleta para na página 3, e os demais não foram baixados. A pasta"):
+        df = falcao.listar_decisoes("dano moral", retomada=checkpoint, **_JANELA)
+
+    assert not responses.calls
+    assert len(df) == 15
+
+
+@responses.activate
+def test_retomada_com_selecao_alem_do_total_e_pasta_sem_paginas_nao_requisita(falcao, tmp_path):
+    """A pasta só com o total registrado (a página pedida passou dele) não tem página gravada para conferir."""
+    checkpoint = tmp_path / "coleta"
+    _registrar({(_INICIO, _FIM): 5})
+    falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=[2], **_JANELA)
+    responses.reset()
+
+    falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=[2], **_JANELA)
+
+    assert not responses.calls
+
+
+@responses.activate
 def test_pasta_dividida_antes_do_limite_parte_de_novo_a_janela_acima_dele(falcao, tmp_path, monkeypatch):
     """A janela que cabia no teto antigo é partida de novo na retomada; o que já estava no disco é reaproveitado."""
     checkpoint = tmp_path / "coleta"

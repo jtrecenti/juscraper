@@ -497,23 +497,14 @@ def test_item_sem_chave_nao_conta_como_repetido_entre_janelas():
     assert _ids(paginas) == [None, 5, None]
 
 
-def test_contagem_que_para_no_teto_exige_a_trava_das_datas():
+@pytest.mark.parametrize("contagem_para", [{"contagem_para_no_teto": True}, {"teto_da_contagem": 20}])
+def test_contagem_que_para_exige_a_trava_das_datas(contagem_para):
     with pytest.raises(TypeError, match="exige data_do_item"):
         BuscaComTeto(
             tribunal="TJXX", rotulo="data_julgamento", teto=6, por_pagina=POR_PAGINA, piso=PISO,
             buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
             itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
-            contagem_para_no_teto=True,
-        )
-
-
-def test_contagem_que_para_acima_do_teto_exige_a_trava_das_datas():
-    with pytest.raises(TypeError, match="teto_da_contagem exige data_do_item"):
-        BuscaComTeto(
-            tribunal="TJXX", rotulo="data_julgamento", teto=6, por_pagina=POR_PAGINA, piso=PISO,
-            buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
-            itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
-            teto_da_contagem=20,
+            **contagem_para,
         )
 
 
