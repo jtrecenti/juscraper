@@ -5,6 +5,8 @@ localmente; o ``relatorio`` monta a issue no workflow Integração.
 """
 
 import argparse
+import ast
+import functools
 import json
 import re
 import subprocess
@@ -31,6 +33,12 @@ LINHA_DE_EXCECAO = re.compile(r"^[A-Za-z_][\w.]*: \S")
 # sublinhado na frente (`_esaj`, `_trf`, `_pdpj_sso`) é código de uma família,
 # importado por vários tribunais.
 FONTES = ("src/juscraper/courts", "src/juscraper/aggregators")
+# Código comum: cada módulo (`core/anti_bot.py`) ou subpacote (`utils/pagination/`)
+# é uma unidade, como o diretório de um tribunal ou de uma família.
+COMUNS = ("src/juscraper/core", "src/juscraper/utils")
+# Os mesmos diretórios como aparecem no nome do módulo (`juscraper.courts`).
+PACOTES_DE_FONTE = tuple(fonte.rsplit("/", 1)[1] for fonte in FONTES)
+PACOTES_COMUNS = tuple(fonte.rsplit("/", 1)[1] for fonte in COMUNS)
 # O nome do tribunal vira caminho e opção de pytest.
 NOME_DE_TRIBUNAL = re.compile(r"^[a-z0-9_]+$")
 
@@ -46,15 +54,91 @@ def tribunais_conhecidos(raiz: Path) -> set[str]:
     return {nome for nome in nomes if NOME_DE_TRIBUNAL.match(nome) and (raiz / "tests" / nome).is_dir()}
 
 
-def usuarios_da_familia(raiz: Path, fonte: str, familia: str) -> set[str]:
-    """Tribunais de ``fonte`` cujo código importa o módulo da família (``.._esaj``, ``courts._esaj``)."""
-    importa = re.compile(rf"\.{re.escape(familia)}\b")
+def unidade_do_caminho(partes: list[str]) -> str | None:
+    """Unidade de um arquivo de ``src/juscraper`` (``courts/_trf``, ``core/anti_bot``), pelas partes do caminho.
+
+    ``partes`` começa em ``src``. Arquivo solto em ``courts/`` ou ``aggregators/``
+    (o ``__init__.py``) não é unidade.
+    """
+    fonte = "/".join(partes[:3])
+    if fonte in FONTES and len(partes) >= 5:
+        return f"{partes[2]}/{partes[3]}"
+    if fonte in COMUNS and len(partes) >= 4:
+        return f"{partes[2]}/{partes[3].removesuffix('.py')}"
+    return None
+
+
+def _unidades_do_modulo(modulo: list[str]) -> list[str]:
+    """Unidades que um módulo importado executa (``juscraper.courts._trf.download`` → ``courts/_trf``).
+
+    Importar ``juscraper.core.http`` executa também ``core/__init__.py``: o
+    módulo de ``core/`` ou de ``utils/`` vem junto com o ``__init__`` do pacote.
+    """
+    if modulo[:1] != ["juscraper"] or len(modulo) < 2:
+        return []
+    if modulo[1] in PACOTES_COMUNS:
+        unidades = [f"{modulo[1]}/__init__"]
+        if len(modulo) > 2:
+            unidades.append(f"{modulo[1]}/{modulo[2]}")
+        return unidades
+    if modulo[1] in PACOTES_DE_FONTE and len(modulo) > 2:
+        return [f"{modulo[1]}/{modulo[2]}"]
+    return []
+
+
+def _modulos_importados(arquivo: Path, pacote: list[str]) -> list[list[str]]:
+    """Módulos que ``arquivo`` importa, com o nome absoluto; ``from x import y`` conta ``x`` e ``x.y``."""
+    modulos = []
+    for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
+        if isinstance(no, ast.Import):
+            modulos += [alias.name.split(".") for alias in no.names]
+        elif isinstance(no, ast.ImportFrom):
+            base = pacote[: len(pacote) - no.level + 1] if no.level else []
+            origem = base + (no.module.split(".") if no.module else [])
+            modulos += [origem, *([*origem, alias.name] for alias in no.names)]
+    return modulos
+
+
+@functools.cache
+def importadores(raiz: Path) -> dict[str, set[str]]:
+    """``{unidade: unidades que a importam diretamente}``, lido dos imports de ``src/juscraper``.
+
+    Só entram unidades com arquivo: ``from ...utils import safe_path_component``
+    importa uma função, e não um módulo ``utils/safe_path_component``. Arquivo
+    que não se lê (sintaxe quebrada no meio de uma edição) fica de fora, com aviso.
+    """
+    unidades = {
+        arquivo: unidade
+        for arquivo in (raiz / "src" / "juscraper").rglob("*.py")
+        if (unidade := unidade_do_caminho(list(arquivo.relative_to(raiz).parts))) is not None
+    }
+    existentes = set(unidades.values())
+    grafo: dict[str, set[str]] = {}
+    for arquivo, unidade in unidades.items():
+        try:
+            modulos = _modulos_importados(arquivo, list(arquivo.relative_to(raiz).parts[1:-1]))
+        except (SyntaxError, UnicodeDecodeError) as erro:
+            sys.stderr.write(f"Aviso: {arquivo} não foi lido ({erro}); os imports dele ficam fora do alvo.\n")
+            continue
+        for modulo in modulos:
+            for importada in _unidades_do_modulo(modulo):
+                if importada in existentes and importada != unidade:
+                    grafo.setdefault(importada, set()).add(unidade)
+    return grafo
+
+
+def tribunais_afetados(raiz: Path, unidade: str) -> set[str]:
+    """Tribunais e famílias que dependem de ``unidade``, direta ou indiretamente, e ela mesma."""
+    grafo = importadores(raiz)
+    afetadas, fila = {unidade}, [unidade]
+    while fila:
+        for importadora in grafo.get(fila.pop(), set()) - afetadas:
+            afetadas.add(importadora)
+            fila.append(importadora)
     return {
-        diretorio.name
-        for diretorio in (raiz / fonte).iterdir()
-        if diretorio.is_dir()
-        and not diretorio.name.startswith("_")
-        and any(importa.search(arquivo.read_text(encoding="utf-8")) for arquivo in diretorio.rglob("*.py"))
+        nome.lstrip("_")
+        for fonte, nome in (afetada.split("/") for afetada in afetadas)
+        if fonte in PACOTES_DE_FONTE
     }
 
 
@@ -63,24 +147,29 @@ def alvo_do_pr(arquivos: list[str], raiz: Path) -> list[str]:
 
     Conta o diretório do tribunal em ``src/juscraper/courts/`` ou
     ``src/juscraper/aggregators/``, em ``tests/`` e o notebook em
-    ``docs/notebooks/``. Mudança no código de uma família conta para todo
-    tribunal que a importa. Código comum (``core/``, ``utils/``) não aponta
-    tribunal: rodar todos seria a execução completa.
+    ``docs/notebooks/``. Mudança no código de uma família ou de um tribunal
+    conta também para todo tribunal que o importa, direta ou indiretamente
+    (o ``_pje_api`` pelo ``core/anti_bot.py``, por exemplo). Um módulo de
+    ``core/`` ou de ``utils/`` conta para os tribunais que o importam enquanto
+    eles forem no máximo metade dos conhecidos; acima disso é código comum
+    (``core/http.py``), que não aponta tribunal: rodar todos seria a execução
+    completa.
     """
+    conhecidos = tribunais_conhecidos(raiz)
     tocados: set[str] = set()
     for arquivo in arquivos:
         partes = arquivo.split("/")
-        fonte = "/".join(partes[:3])
-        if fonte in FONTES and len(partes) >= 5:
-            diretorio = partes[3]
-            tocados.add(diretorio.lstrip("_"))
-            if diretorio.startswith("_"):
-                tocados |= usuarios_da_familia(raiz, fonte, diretorio)
+        unidade = unidade_do_caminho(partes)
+        if unidade is not None:
+            afetados = tribunais_afetados(raiz, unidade)
+            comum = unidade.split("/")[0] in PACOTES_COMUNS
+            if not comum or 2 * len(afetados & conhecidos) <= len(conhecidos):
+                tocados |= afetados
         elif partes[0] == "tests" and len(partes) >= 3:
             tocados.add(partes[1])
         elif partes[:2] == ["docs", "notebooks"] and len(partes) == 3 and partes[2].endswith(".ipynb"):
             tocados.add(partes[2].removesuffix(".ipynb"))
-    return sorted(tocados & tribunais_conhecidos(raiz))
+    return sorted(tocados & conhecidos)
 
 
 def arquivos_da_branch(raiz: Path, referencia: str) -> list[str]:

@@ -41,7 +41,7 @@ def _registrar_cjpg() -> None:
 
 
 _ENDPOINTS = {
-    "cjsg": (_registrar_cjsg, esaj_parse, "_parse_single_page"),
+    "cjsg": (_registrar_cjsg, esaj_parse, "cjsg_parse_single_page"),
     "cjpg": (_registrar_cjpg, esaj_cjpg_parse, "cjpg_parse_single"),
 }
 
@@ -142,7 +142,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
         return str(pasta)
 
     mocker.patch.object(TJMSScraper, "cjsg_download", side_effect=baixar)
-    falhar_leitura_em(monkeypatch, esaj_parse, "_parse_single_page", *ruins)
+    falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjsg(
