@@ -11,7 +11,7 @@ from __future__ import annotations
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas import CnjInputBase
+from ...schemas import CnjInputBase, RetomadaMixin
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -51,7 +51,7 @@ class InputAuthGovbrJusBR(InputAuthGovbrBase):
     """Input aceito por :meth:`JusbrScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
-class InputCPOPGJusBR(CnjInputBase):
+class InputCPOPGJusBR(CnjInputBase, RetomadaMixin):
     """Accepted input for :meth:`JusbrScraper.cpopg`.
 
     Consulta processual unificada via PDPJ-CNJ. Aceita um CNJ ou uma
@@ -79,7 +79,7 @@ class OutputCPOPGJusBR(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
-class InputDownloadDocumentsJusBR(BaseModel):
+class InputDownloadDocumentsJusBR(RetomadaMixin):
     """Accepted input for :meth:`JusbrScraper.download_documents`.
 
     ``base_df`` aceita somente :class:`pandas.DataFrame`. O limite por
