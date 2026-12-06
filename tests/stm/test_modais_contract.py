@@ -117,10 +117,11 @@ def test_baixar_modais_do_cjsg(stm):
 @responses.activate
 def test_so_pede_os_modais_que_o_painel_oferece(stm):
     """Com a coluna ``modais``, o acórdão só com indexação gera um pedido, e não três."""
-    id_documento = _cjsg("modais_so_indexacao.html")["id_documento"].iloc[0]
+    acordaos = _cjsg("modais_so_indexacao.html")
+    id_documento = acordaos["id_documento"].iloc[0]
     _modal(id_documento, "thesaurus", "thesaurus.html")
 
-    df = stm.baixar_modais(_cjsg("modais_so_indexacao.html"))
+    df = stm.baixar_modais(acordaos)
 
     assert _pedidos() == [(id_documento, "thesaurus")]
     assert df["tipo"].tolist() == ["thesaurus"]

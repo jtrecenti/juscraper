@@ -41,9 +41,6 @@ _CAMPOS_DATA_ID = {
 # Campos sem ``data-id``, reconhecidos pelo rótulo do ``<dt>``.
 _CAMPOS_ROTULO = {"revisor": "Revisor(a):", "assunto": "Assuntos:"}
 _URL_INTEIRO_TEOR = re.compile(r"openInteiroTeor\('([^']+)'\)")
-# Botão que abre um modal do acórdão (``stm.modais``). Os atributos de cada
-# botão vêm em várias linhas, e o tipo é lido botão a botão, pelo parser HTML.
-_ABRE_MODAL = "carregarModal"
 
 
 # Página do WAF, servida com HTTP 200 no lugar do portal.
@@ -95,7 +92,7 @@ def _modais(painel: Tag) -> list[str]:
     return [
         str(botao["data-type"])
         for botao in painel.find_all("button", attrs={"data-type": True})
-        if _ABRE_MODAL in str(botao.get("onclick", ""))
+        if "carregarModal" in str(botao.get("onclick", ""))
     ]
 
 

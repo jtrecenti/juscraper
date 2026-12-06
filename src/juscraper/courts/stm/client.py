@@ -288,7 +288,7 @@ class STMScraper(HTTPScraper):
         """
         # O validador do schema converte ``acordaos`` (DataFrame, lista ou um id) na lista de acórdãos.
         inp = InputBaixarModaisSTM.model_validate({"acordaos": acordaos, "tipos": tipos, "retomada": retomada})
-        pedidos = modais.pedidos_de_modal([(a.id_documento, a.modais) for a in inp.acordaos], inp.tipos)
+        pedidos = modais.pedidos_de_modal(inp.acordaos, inp.tipos)
         baixado = baixar_com_retomada(
             inp,
             tribunal="STM",
@@ -298,11 +298,9 @@ class STMScraper(HTTPScraper):
                 pedidos, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=pasta
             ),
         )
-        if isinstance(baixado, str):
-            tabela = tabela_da_retomada(baixado, modais.tabela_vazia)
-        else:
-            tabela = modais.tabela_de_modais(pedidos, baixado)
-        modais.avisar_falhas_de_modais(tabela, "STMScraper.baixar_modais")
+        # A pasta sem item gravado é a do lote sem pedido, e ``tabela_de_modais([], [])`` é a tabela vazia.
+        tabela = tabela_da_retomada(baixado, lambda consultas: modais.tabela_de_modais(pedidos, consultas))
+        modais.avisar_falhas_de_modais(tabela)
         return tabela
 
     def listar_processos(

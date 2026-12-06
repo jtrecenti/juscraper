@@ -32,12 +32,12 @@ import logging
 import re
 import time
 from collections.abc import Sequence
-from typing import Literal, NamedTuple
+from typing import TYPE_CHECKING, Literal, NamedTuple
+from urllib.parse import urlencode
 
 import pandas as pd
 from tqdm import tqdm
 
-from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     ErroComMotivo,
@@ -48,12 +48,16 @@ from juscraper.core.failures import (
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import html_para_texto, traduzir_c1_cp1252
 from juscraper.utils.pagination import Retomada
+from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
-from .download import conferir_bloqueio
+from .download import BASE_URL, baixar_pagina
+
+if TYPE_CHECKING:
+    from .schemas import AcordaoComModais
 
 logger = logging.getLogger("juscraper.stm")
 
-MODAL_URL = "https://jurisprudencia.stm.jus.br/modal_jurisprudencia.php"
+MODAL_URL = BASE_URL.replace("consulta.php", "modal_jurisprudencia.php")
 
 TipoModal = Literal["referencia_legislativa", "notas", "thesaurus"]
 TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesaurus")
@@ -64,6 +68,13 @@ COLUNAS_MODAIS = ["id_documento", "tipo", "texto", "html", "vazio", "motivo_falh
 # O fragmento do modal não tem ``<html>`` nem ``<body>``; a página inteira no
 # lugar dele (erro do servidor, manutenção) é resposta inesperada.
 _PAGINA_INTEIRA = re.compile(r"<\s*(?:!doctype|html|body)\b", re.IGNORECASE)
+_FRAGMENTO = PaginaEsperada(
+    tribunal="STM",
+    etapa="modal",
+    reconhece=lambda html: not _PAGINA_INTEIRA.search(html),
+    descricao="o fragmento do modal",
+    motivo="veio uma página inteira",
+)
 
 SINAL_NAO_ENCONTRADO = (
     "o portal respondeu sem corpo duas vezes, como responde ao modal que o acórdão não tem "
@@ -72,11 +83,7 @@ SINAL_NAO_ENCONTRADO = (
 
 
 class ModalAusenteError(ValueError, ErroComMotivo):
-    """O portal respondeu sem corpo ao pedido do modal, também na segunda vez.
-
-    É a resposta ao modal que o acórdão não tem e ao ``id_documento`` que não
-    existe; vira o motivo ``nao_encontrado``.
-    """
+    """O portal respondeu sem corpo ao pedido do modal, também na segunda vez: o motivo ``nao_encontrado``."""
 
     motivo = MOTIVO_NAO_ENCONTRADO
 
@@ -96,27 +103,27 @@ class ConsultaDeModal(NamedTuple):
 
 
 def pedidos_de_modal(
-    acordaos: Sequence[tuple[str, Sequence[str] | None]], tipos: Sequence[str] | None = None
+    acordaos: Sequence[AcordaoComModais], tipos: Sequence[TipoModal] | None = None
 ) -> list[PedidoDeModal]:
-    """Os pares acórdão × tipo a pedir, na ordem dos acórdãos e, em cada um, na de :data:`TIPOS_MODAL`.
+    """Os pares acórdão × tipo a pedir, na ordem dos acórdãos e, em cada um, na de ``tipos``.
 
     Args:
-        acordaos: ``(id_documento, modais)`` de cada acórdão; ``modais`` é a
-            coluna de mesmo nome do ``cjsg``, com os tipos cujos botões o
-            painel mostra, ou ``None`` quando não se sabe quais o acórdão tem.
-        tipos: Os tipos pedidos; ``None`` pede os três.
+        acordaos: Os acórdãos; ``modais`` é a coluna de mesmo nome do
+            ``cjsg``, com os tipos cujos botões o painel mostra, ou ``None``
+            quando não se sabe quais o acórdão tem.
+        tipos: Os tipos pedidos, na ordem de :data:`TIPOS_MODAL` (como os
+            deixa o schema); ``None`` pede os três.
 
     Returns:
         Um pedido por tipo de ``tipos`` que o acórdão tem (com ``modais``
             ``None``, todos os de ``tipos``). O tipo de botão desconhecido não
             é pedido.
     """
-    pedidos = list(TIPOS_MODAL if tipos is None else (t for t in TIPOS_MODAL if t in tipos))
     return [
-        PedidoDeModal(id_documento, tipo)
-        for id_documento, modais in acordaos
-        for tipo in pedidos
-        if modais is None or tipo in modais
+        PedidoDeModal(acordao.id_documento, tipo)
+        for acordao in acordaos
+        for tipo in tipos or TIPOS_MODAL
+        if acordao.modais is None or tipo in acordao.modais
     ]
 
 
@@ -125,7 +132,7 @@ def build_modal_params(id_documento: str, tipo: str) -> dict[str, str]:
     return {"search_filter_option": "jurisprudencia", "uuid": id_documento, "doc_type": tipo}
 
 
-def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: float = 0.0) -> str:
+def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: float) -> str:
     """O fragmento HTML de um modal; a resposta sem texto é pedida mais uma vez, depois de ``sleep_time``.
 
     Raises:
@@ -137,8 +144,7 @@ def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: fl
     html = _pedir_modal(request_fn, pedido)
     if not html_para_texto(html):
         logger.info("STM: modal %s de %s sem texto; pedido mais uma vez.", pedido.tipo, pedido.id_documento)
-        if sleep_time:
-            time.sleep(sleep_time)
+        time.sleep(sleep_time)
         # A segunda resposta vale, salvo se vier sem corpo depois de uma com corpo: o modal existe.
         html = _pedir_modal(request_fn, pedido) or html
     if not html:
@@ -147,24 +153,9 @@ def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: fl
 
 
 def _pedir_modal(request_fn: RequestFn, pedido: PedidoDeModal) -> str:
-    resp = request_fn(
-        "GET",
-        MODAL_URL,
-        params=build_modal_params(*pedido),
-        perfil="modais",
-        on_response=conferir_bloqueio,
-    )
-    resp.encoding = "utf-8"
-    html = resp.text
-    if _PAGINA_INTEIRA.search(html):
-        raise PaginaInesperadaError(
-            f"STM: o modal {pedido.tipo} de {pedido.id_documento} veio como página inteira, e não como o fragmento "
-            "do modal.",
-            tribunal="STM",
-            etapa="modal",
-            url=resp.url,
-        )
-    return html
+    params = build_modal_params(*pedido)
+    html = baixar_pagina(request_fn, params, "modais", url=MODAL_URL)
+    return exigir_pagina(html, _FRAGMENTO, url=f"{MODAL_URL}?{urlencode(params)}")
 
 
 def linha_do_modal(pedido: PedidoDeModal, consulta: ConsultaDeModal) -> dict[str, object]:
@@ -187,11 +178,6 @@ def tabela_de_modais(pedidos: Sequence[PedidoDeModal], consultas: Sequence[Consu
     return pd.DataFrame(linhas, columns=COLUNAS_MODAIS)
 
 
-def tabela_vazia(_consultas: list[object]) -> pd.DataFrame:
-    """A tabela sem modal, com :data:`COLUNAS_MODAIS`: a da pasta de retomada sem item gravado."""
-    return pd.DataFrame(columns=COLUNAS_MODAIS)
-
-
 def baixar_modais(
     pedidos: list[PedidoDeModal],
     *,
@@ -208,11 +194,10 @@ def baixar_modais(
     """
 
     def consultar(pedido: PedidoDeModal) -> ConsultaDeModal:
-        def buscar(_rotulo: str) -> str:
-            return baixar_modal(request_fn, pedido, sleep_time=sleep_time)
-
         rotulo = f"modal {pedido.tipo} de {pedido.id_documento}"
-        return ConsultaDeModal(*consultar_processo(buscar, rotulo, tribunal="STM", logger=logger))
+        return ConsultaDeModal(*consultar_processo(
+            lambda _: baixar_modal(request_fn, pedido, sleep_time=sleep_time), rotulo, tribunal="STM", logger=logger
+        ))
 
     return consultar_em_lote(
         tqdm(pedidos, desc="STM modais"),
@@ -224,7 +209,7 @@ def baixar_modais(
     )
 
 
-def avisar_falhas_de_modais(tabela: pd.DataFrame, metodo: str) -> None:
+def avisar_falhas_de_modais(tabela: pd.DataFrame) -> None:
     """Um ``UserWarning`` com os modais cuja consulta falhou."""
     falhas = [
         f"{linha.tipo} de {linha.id_documento}: {linha.motivo_falha}"
@@ -233,7 +218,7 @@ def avisar_falhas_de_modais(tabela: pd.DataFrame, metodo: str) -> None:
     ]
     avisar_falhas(
         falhas,
-        metodo,
+        "STMScraper.baixar_modais",
         "consulta(s) de modal",
         "As linhas correspondentes saem com texto e html None.",
         sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,

@@ -179,9 +179,9 @@ def conferir_bloqueio(resp: requests.Response) -> None:
         levantar_se_bloqueio(resp.text, resp.url)
 
 
-def baixar_pagina(request_fn: RequestFn, params: dict[str, str], perfil: str) -> str:
-    """O HTML de uma página de resultados do portal (as abas dividem o endereço, o WAF e o UTF-8)."""
-    resp = request_fn("GET", BASE_URL, params=params, perfil=perfil, on_response=conferir_bloqueio)
+def baixar_pagina(request_fn: RequestFn, params: dict[str, str], perfil: str, url: str = BASE_URL) -> str:
+    """O HTML de uma página do portal (as abas e os modais dividem o WAF e o UTF-8; as abas, também o endereço)."""
+    resp = request_fn("GET", url, params=params, perfil=perfil, on_response=conferir_bloqueio)
     resp.encoding = "utf-8"
     return resp.text
 

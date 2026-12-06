@@ -76,13 +76,16 @@ def _modais_da_celula(valor: object) -> list[str] | None:
     return [str(tipo) for tipo in valor]
 
 
+def _id_documento(valor: object) -> str:
+    """O ``id_documento`` sem espaços nas pontas; o vazio ou o que não é texto levanta ``ValueError``."""
+    if not isinstance(valor, str) or not valor.strip():
+        raise ValueError(f"id_documento vazio ou inválido na entrada de baixar_modais: {valor!r}.")
+    return valor.strip()
+
+
 def _acordao(item: object) -> object:
     """O item da entrada como :class:`AcordaoComModais`; o que não é texto segue para o pydantic recusar."""
-    if isinstance(item, str):
-        if not item.strip():
-            raise ValueError("id_documento vazio na entrada de baixar_modais.")
-        return {"id_documento": item.strip(), "modais": None}
-    return item
+    return {"id_documento": _id_documento(item), "modais": None} if isinstance(item, str) else item
 
 
 class InputBaixarModaisSTM(RetomadaMixin):
@@ -121,7 +124,7 @@ class InputBaixarModaisSTM(RetomadaMixin):
                 raise ValueError("O DataFrame de baixar_modais precisa da coluna id_documento (a do cjsg).")
             modais: Iterable[object] = valor["modais"] if "modais" in valor.columns else [None] * len(valor)
             return [
-                {**_texto_do_id(id_documento), "modais": _modais_da_celula(celula)}
+                {"id_documento": _id_documento(id_documento), "modais": _modais_da_celula(celula)}
                 for id_documento, celula in zip(valor["id_documento"], modais, strict=True)
             ]
         if isinstance(valor, str):
@@ -129,13 +132,6 @@ class InputBaixarModaisSTM(RetomadaMixin):
         if isinstance(valor, Iterable) and not isinstance(valor, Mapping):
             return [_acordao(item) for item in valor]
         return valor
-
-
-def _texto_do_id(id_documento: object) -> dict[str, str]:
-    """``{"id_documento": ...}`` da célula do DataFrame; a célula vazia levanta ``ValueError``."""
-    if not isinstance(id_documento, str) or not id_documento.strip():
-        raise ValueError(f"id_documento vazio ou inválido na entrada de baixar_modais: {id_documento!r}.")
-    return {"id_documento": id_documento.strip()}
 
 
 class OutputBaixarModaisSTM(BaseModel):
