@@ -12,7 +12,9 @@ inclusive no portal cuja busca responde com um índice de listas (``listas_da_ja
 from __future__ import annotations
 
 import copy
+import dataclasses
 import functools
+import itertools
 import math
 import time
 from collections.abc import Callable, Hashable
@@ -355,8 +357,13 @@ def baixar_dividindo_por_data(
     (``AAAA-MM-DD`` ou ``None``), diz o total; ``primeira`` é essa página,
     quando quem chama já a baixou. Se ele cabe no teto, as demais
     páginas saem como numa busca comum. Se não cabe, a janela de data é
-    partida ao meio e cada metade passa pelo mesmo teste, até caber; a divisão
-    segue a contagem que o portal informa, não um tamanho fixo de janela.
+    cortada e cada parte passa pelo mesmo teste, até caber; a divisão segue a
+    contagem que o portal informa, não um tamanho fixo de janela. Com o total
+    real, a janela é cortada de uma vez em partes de mesmo tamanho em dias,
+    cada uma com cerca de 80% do alcance (``busca.corte_proporcional``), e a
+    página 1 de cada parte serve para contá-la e, se ela cabe, para baixá-la.
+    Com a contagem parada (``busca.contagem_parou``), o total real é
+    desconhecido, e a janela é partida ao meio.
 
     * A primeira divisão emite ``UserWarning`` com o total e o número
       aproximado de requisições da coleta que começa.
@@ -383,7 +390,10 @@ def baixar_dividindo_por_data(
       sessão (:meth:`~juscraper.utils.pagination.Retomada.fixar_fim`), para a
       retomada em outro dia refazer as mesmas janelas; o total de cada janela
       visitada vai para a pasta, e a retomada parte as janelas por ele, sem
-      requisitá-las de novo. Cada página conferida vai para a pasta como
+      requisitá-las de novo. A regra de corte também fica a da primeira
+      sessão (:attr:`~juscraper.utils.pagination.Retomada.corte_proporcional`):
+      a pasta dividida antes do corte proporcional segue partindo ao meio, com
+      as mesmas janelas. Cada página conferida vai para a pasta como
       ``busca.parse`` dela, já sem os itens repetidos de janelas anteriores,
       e a página gravada não é pedida de novo. O aviso da primeira divisão
       sai só na sessão que a decide. O retorno é vazio, e a falha com página
@@ -463,6 +473,8 @@ def _baixar_na_pasta(
     na pasta só fecha a janela aberta que se parte.
     """
     fim_fixado = retomada.fixar_fim(fim or hoje().isoformat())
+    # A pasta dividida antes do corte proporcional segue partindo ao meio, e refaz as mesmas janelas.
+    busca = dataclasses.replace(busca, corte_proporcional=busca.corte_proporcional and retomada.corte_proporcional)
     coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     while pendentes:
@@ -832,17 +844,39 @@ def _chave(janela: IntervaloDeDatas) -> str:
     return chave_da_janela(_iso(janela[0]), _iso(janela[1]))
 
 
+def partir_em(inicio: date, fim: date, partes: int) -> list[tuple[date, date]]:
+    """``inicio`` a ``fim`` (inclusivos) em ``partes`` janelas contíguas, sem dia em comum; a mais antiga primeiro.
+
+    As janelas têm o mesmo número de dias, ou um a menos, e nunca ficam
+    vazias: com menos dias que ``partes``, sai uma janela por dia.
+
+    Raises:
+        ValueError: Se ``inicio`` não vem antes de ``fim``, ou com menos de duas ``partes``.
+    """
+    if inicio >= fim or partes < 2:
+        raise ValueError(f"Janela de {inicio} a {fim} não pode ser cortada em {partes} partes.")
+    dias = (fim - inicio).days + 1
+    partes = min(partes, dias)
+    limites = [inicio + timedelta(days=dias * parte // partes) for parte in range(partes + 1)]
+    return [(comeco, seguinte - timedelta(days=1)) for comeco, seguinte in itertools.pairwise(limites)]
+
+
 def _janelas_filhas(busca: BuscaComTeto, janela: IntervaloDeDatas, total: int) -> list[IntervaloDeDatas]:
     """As janelas que substituem ``janela`` se ela passa do alcance, a mais antiga primeiro; vazio se ela é baixada.
 
-    O limite aberto é fechado em ``busca.piso`` e hoje, e a janela é partida
-    ao meio, sem dia em comum entre as metades. O dia único acima do alcance
-    não tem filhas: avisa e é baixado.
+    O limite aberto é fechado em ``busca.piso`` e hoje. Com o total real e
+    ``busca.corte_proporcional``, a janela é cortada de uma vez em
+    ``busca.partes_do_corte(total)`` partes (:func:`partir_em`); com a
+    contagem parada, ou sem o corte proporcional, é partida ao meio
+    (:func:`partir_ao_meio`). As filhas não têm dia em comum. O dia único
+    acima do alcance não tem filhas: avisa e é baixado.
     """
     if not busca.passa_do_alcance(total):
         return []
     inicio, fim = fechar_janela(janela, busca.piso)
     if inicio < fim:
+        if busca.corte_proporcional and not busca.contagem_parou(total):
+            return list(partir_em(inicio, fim, busca.partes_do_corte(total)))
         return list(partir_ao_meio(inicio, fim))
     if None in janela:
         return [(inicio, fim)]

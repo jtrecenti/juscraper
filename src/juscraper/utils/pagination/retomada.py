@@ -10,8 +10,8 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
   parâmetros validados), a unidade, os ``*_fim`` que o pipeline preencheu com
   hoje na primeira sessão, a versão do juscraper que a criou, os totais lidos
   na última sessão, a ordem das páginas pedidas, na busca dividida por data
-  o fim fixado das janelas e, na busca por cursor, as partes que chegaram
-  ao fim;
+  o fim fixado das janelas e a regra de corte delas e, na busca por cursor,
+  as partes que chegaram ao fim;
 - ``indice.jsonl``: uma linha por unidade concluída (com quantos itens e as
   chaves dela, para a conferência de repetição, o motivo do item que falhou
   e o cursor da página seguinte); na busca dividida, uma por janela visitada
@@ -68,6 +68,10 @@ FORMATO = 3
 """Versão do formato da pasta; a 2 separa as partes (``partes/``, ``ordem`` e ``totais`` por parte)."""
 
 PastaDeRetomada = str | os.PathLike[str]
+# As regras de corte da busca dividida, gravadas em ``divisao`` no manifesto (:attr:`Retomada.corte_proporcional`).
+# A pasta dividida antes da regra proporcional não grava nenhuma, e parte ao meio.
+_CORTE_PROPORCIONAL = "proporcional"
+_CORTE_AO_MEIO = "meio"
 _Brutos = TypeVar("_Brutos")
 
 
@@ -399,6 +403,12 @@ def _abrir_pasta(
     return estado
 
 
+def _corte_da_pasta(manifesto: dict[str, Any]) -> object:
+    """A regra de corte gravada em ``divisao``; a do corte ao meio na pasta sem divisão ou dividida antes da regra."""
+    divisao = manifesto.get("divisao")
+    return divisao.get("corte", _CORTE_AO_MEIO) if isinstance(divisao, dict) else _CORTE_AO_MEIO
+
+
 def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[str, Any]:
     """O manifesto da pasta, conferido contra a busca de agora; o novo, gravado, na pasta sem unidade gravada."""
     arquivo = estado.caminho / MANIFESTO
@@ -411,6 +421,11 @@ def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[st
         if formato != FORMATO:
             raise PastaRecusadaError(
                 f"A pasta {estado.caminho} é de outro formato de retomada ({formato}); use outra pasta."
+            )
+        if (corte := _corte_da_pasta(manifesto)) not in (_CORTE_PROPORCIONAL, _CORTE_AO_MEIO):
+            raise PastaRecusadaError(
+                f"A pasta de retomada {estado.caminho} divide a busca pela regra de corte {corte!r}, que esta versão "
+                "do juscraper não conhece; retome com a versão que a criou, ou use outra pasta."
             )
         if anterior == estado.identidade:
             if manifesto["unidade"] != estado.unidade:
@@ -671,10 +686,22 @@ class Retomada:
         """
         divisao = self.manifesto.get("divisao")
         if divisao is None:
-            self.manifesto["divisao"] = {"fim": fim}
+            self.manifesto["divisao"] = {"fim": fim, "corte": _CORTE_PROPORCIONAL}
             self._estado.gravar_manifesto()
             return fim
         return str(divisao["fim"])
+
+    @property
+    def corte_proporcional(self) -> bool:
+        """Se a busca dividida desta pasta corta as janelas na proporção do total (``BuscaComTeto.corte_proporcional``).
+
+        A regra é a da sessão que fixou o fim (:meth:`fixar_fim`), gravada em
+        ``divisao`` no manifesto. A pasta dividida antes do corte proporcional
+        não a tem e parte ao meio, para refazer as mesmas janelas e não pedir
+        de novo o que já está gravado. A regra que esta versão não conhece
+        recusa a pasta ao abri-la (:func:`_corte_da_pasta`).
+        """
+        return _corte_da_pasta(self.manifesto) == _CORTE_PROPORCIONAL
 
     def manter_divisao(self, *, dividir: bool) -> bool:
         """Se a coleta desta parte é dividida por data: o caminho da sessão que começou a pasta, ou ``dividir``.

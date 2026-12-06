@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import json
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -9,7 +10,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
 from juscraper.utils.divisao_por_data import (
     BuscaComTeto,
     ListaDoIndice,
@@ -18,6 +19,7 @@ from juscraper.utils.divisao_por_data import (
     baixar_dividindo_por_data,
     leitores_json,
     partir_ao_meio,
+    partir_em,
 )
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
 
@@ -146,8 +148,9 @@ def test_busca_acima_do_teto_e_dividida_ate_caber_e_devolve_tudo():
 
     # Da janela mais recente para a mais antiga, e dentro de cada uma na ordem do portal.
     assert _ids(paginas) == list(reversed(range(25)))
-    # Os limites abertos viram o piso e hoje, já partidos ao meio, sem dia em comum entre as metades.
-    assert portal.pedidos[:2] == [(None, None, 1), (date(2024, 7, 2), HOJE, 1)]
+    # Os limites abertos viram o piso e hoje, já cortados de uma vez em ceil(25 / (0,8 * 6)) = 6 partes de
+    # mesmo tamanho em dias (366 / 6 = 61), sem dia em comum entre elas: a mais recente começa em 01/11.
+    assert portal.pedidos[:2] == [(None, None, 1), (date(2024, 11, 1), HOJE, 1)]
     assert min(pedido[0] for pedido in portal.pedidos[1:]) == PISO  # type: ignore[type-var]
 
 
@@ -349,10 +352,15 @@ def test_item_repetido_entre_janelas_sai_uma_vez_e_o_repetido_na_mesma_janela_fi
     assert sorted(ids) == sorted([*range(25), 20])
 
 
+# A página 2 de uma janela do meio da coleta de ``_um_por_dia(25)``: as mais recentes já vieram, e a 1 dela também.
+_FALHA_NO_MEIO = (date(2024, 1, 11), date(2024, 1, 13), 2)
+
+
 def test_falha_depois_da_divisao_preserva_o_que_foi_baixado():
     portal = _Portal(_um_por_dia(25), teto=6)
     _baixar(portal)
-    falha = [pedido for pedido in portal.pedidos if pedido[2] == 3][2]
+    falha = _FALHA_NO_MEIO
+    assert falha in portal.pedidos
     portal = _Portal(_um_por_dia(25), teto=6)
     portal.falhar_em = falha
 
@@ -362,14 +370,14 @@ def test_falha_depois_da_divisao_preserva_o_que_foi_baixado():
     assert isinstance(erro.value.__cause__, ConnectionError)
     assert erro.value.falhas == [(str(falha[0]), str(falha[1]), erro.value.__cause__)]
     baixados = erro.value.resultado["id"].tolist()
-    # Tudo o que é mais recente que a janela que falhou, mais as duas páginas já lidas dela.
+    # Tudo o que é mais recente que a janela que falhou, mais a página já lida dela.
     assert baixados == sorted(baixados, reverse=True)
     assert (erro.value.resultado["data"] > falha[1]).sum() > 0
-    assert (erro.value.resultado["data"] <= falha[1]).sum() == 2 * POR_PAGINA
+    assert (erro.value.resultado["data"] <= falha[1]).sum() == POR_PAGINA
     assert portal.pedidos[-1] == falha
 
 
-@pytest.mark.parametrize("falha", [(None, None, 1), (date(2024, 7, 2), HOJE, 1)])
+@pytest.mark.parametrize("falha", [(None, None, 1), (date(2024, 11, 1), HOJE, 1)])
 def test_falha_sem_pagina_baixada_sobe_como_veio(falha):
     portal = _Portal(_um_por_dia(25), teto=6)
     portal.falhar_em = falha
@@ -629,6 +637,82 @@ def test_partir_ao_meio_recusa_dia_unico_ou_janela_invertida(fim):
         partir_ao_meio(date(2024, 1, 1), fim)
 
 
+@pytest.mark.parametrize(
+    ("inicio", "fim", "partes", "esperado"),
+    [
+        # 366 dias em 6 partes de 61, contíguas, a mais antiga primeiro.
+        (date(2024, 1, 1), date(2024, 12, 31), 6, [
+            (date(2024, 1, 1), date(2024, 3, 1)), (date(2024, 3, 2), date(2024, 5, 1)),
+            (date(2024, 5, 2), date(2024, 7, 1)), (date(2024, 7, 2), date(2024, 8, 31)),
+            (date(2024, 9, 1), date(2024, 10, 31)), (date(2024, 11, 1), date(2024, 12, 31)),
+        ]),
+        # 4 dias em 3 partes: os tamanhos diferem em um dia, no máximo.
+        (date(2024, 1, 1), date(2024, 1, 4), 3, [
+            (date(2024, 1, 1), date(2024, 1, 1)), (date(2024, 1, 2), date(2024, 1, 2)),
+            (date(2024, 1, 3), date(2024, 1, 4)),
+        ]),
+        # Mais partes que dias: uma janela por dia, nenhuma vazia.
+        (date(2024, 1, 1), date(2024, 1, 3), 10, [
+            (date(2024, 1, 1), date(2024, 1, 1)), (date(2024, 1, 2), date(2024, 1, 2)),
+            (date(2024, 1, 3), date(2024, 1, 3)),
+        ]),
+    ],
+)
+def test_partir_em_corta_em_partes_de_mesmo_tamanho_sem_dia_em_comum(inicio, fim, partes, esperado):
+    assert partir_em(inicio, fim, partes) == esperado
+
+
+@pytest.mark.parametrize(("fim", "partes"), [(date(2024, 1, 1), 3), (date(2023, 12, 31), 3), (date(2024, 2, 1), 1)])
+def test_partir_em_recusa_dia_unico_janela_invertida_ou_uma_parte(fim, partes):
+    with pytest.raises(ValueError, match="não pode ser cortada"):
+        partir_em(date(2024, 1, 1), fim, partes)
+
+
+def _a_cada(dias: int, n: int) -> list[dict]:
+    """``n`` itens, um a cada ``dias`` dias a partir de ``PISO``: a busca espalhada pelo ano."""
+    return [{"id": i, "data": PISO + timedelta(days=dias * i)} for i in reversed(range(n))]
+
+
+def _so_para_contar(portal: _Portal) -> int:
+    """Quantos pedidos foram a página 1 de uma janela acima do teto, que só serviu para contá-la."""
+    def total(inicio: date | None, fim: date | None) -> int:
+        return sum((inicio or date.min) <= item["data"] <= (fim or date.max) for item in portal.itens)
+
+    return sum(pagina == 1 and total(inicio, fim) > portal.teto for inicio, fim, pagina in portal.pedidos)
+
+
+def test_corte_proporcional_gasta_menos_pedidos_que_o_corte_ao_meio():
+    """Com o total real, a janela é cortada de uma vez, sem os níveis intermediários do corte ao meio."""
+    ao_meio, proporcional = _Portal(_a_cada(3, 120), teto=6), _Portal(_a_cada(3, 120), teto=6)
+
+    paginas_ao_meio = baixar_dividindo_por_data(replace(_busca(ao_meio), corte_proporcional=False), None, None)
+    paginas = _baixar(proporcional)
+
+    assert sorted(_ids(paginas)) == sorted(_ids(paginas_ao_meio)) == list(range(120))
+    # A busca toda é contada uma vez e cortada em ceil(120 / 4,8) = 25 partes, que cabem.
+    assert _so_para_contar(proporcional) == 1
+    assert _so_para_contar(ao_meio) > 10
+    assert len(proporcional.pedidos) < len(ao_meio.pedidos)
+
+
+def test_contagem_parada_continua_no_corte_ao_meio():
+    """Falcão: a busca com a contagem parada se parte ao meio; a janela com o total real, na proporção dele."""
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.teto_da_contagem = 20
+
+    paginas = _baixar(portal)
+
+    assert _ids(paginas) == list(reversed(range(25)))
+    # Enquanto a janela conta 20 (parou), ela se parte ao meio: a busca, e a metade antiga, até 01/01 a 23/01 (23).
+    assert portal.pedidos[:3] == [(None, None, 1), (date(2024, 7, 2), HOJE, 1), (PISO, date(2024, 7, 1), 1)]
+    assert (PISO, date(2024, 1, 23), 1) in portal.pedidos
+    # A metade de 13/01 a 23/01 conta 11, o total real: é cortada de uma vez em ceil(11 / 4,8) = 3 partes.
+    cortadas = [(date(2024, 1, 20), date(2024, 1, 23)), (date(2024, 1, 16), date(2024, 1, 19)),
+                (date(2024, 1, 13), date(2024, 1, 15))]
+    indice = portal.pedidos.index((date(2024, 1, 13), date(2024, 1, 23), 1))
+    assert [pedido[:2] for pedido in portal.pedidos[indice + 1:] if pedido[2] == 1][:3] == cortadas
+
+
 def test_contagem_da_busca_confere_os_itens_da_pagina():
     """A contagem menor que os itens da própria página não é a desta busca."""
     busca = _busca(_Portal([], teto=6))
@@ -641,9 +725,11 @@ def test_contagem_da_busca_confere_os_itens_da_pagina():
 
 # ---------------------------------------------------------------- retomada
 
-def _baixar_na_pasta(portal: _Portal, pasta, inicio: date | None = None) -> pd.DataFrame:
+def _baixar_na_pasta(
+    portal: _Portal, pasta, inicio: date | None = None, *, corte_proporcional: bool = True
+) -> pd.DataFrame:
     """A divisão com ``retomada`` (como o ``*_download``) e a leitura da pasta (como o ``*_parse``)."""
-    busca = _busca(portal)
+    busca = replace(_busca(portal), corte_proporcional=corte_proporcional)
     retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
     try:
         assert baixar_dividindo_por_data(busca, inicio.isoformat() if inicio else None, None, retomada=retomada) == []
@@ -675,7 +761,8 @@ def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
 def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
     completo = _PortalQueRepete(_um_por_dia(25), teto=6)
     esperado = _baixar_na_pasta(completo, tmp_path / "completo")["id"].tolist()
-    falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]
+    falha = _FALHA_NO_MEIO
+    assert falha in completo.pedidos
     portal = _PortalQueRepete(_um_por_dia(25), teto=6)
     portal.falhar_em = falha
 
@@ -711,6 +798,54 @@ def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     assert filhas
     assert max(fim for _, fim, _ in filhas if fim is not None) == HOJE
     assert all(fim is not None for _, fim, _ in filhas)
+
+
+def _como_pasta_antiga(pasta) -> None:
+    """Tira a regra de corte do manifesto, como o gravava a versão de antes do corte proporcional."""
+    arquivo = pasta / "manifest.json"
+    manifesto = json.loads(arquivo.read_text(encoding="utf-8"))
+    del manifesto["divisao"]["corte"]
+    arquivo.write_text(json.dumps(manifesto), encoding="utf-8")
+
+
+def test_pasta_dividida_grava_a_regra_de_corte(tmp_path):
+    _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
+
+    manifesto = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifesto["divisao"] == {"fim": HOJE.isoformat(), "corte": "proporcional"}
+
+
+def test_pasta_dividida_ao_meio_antes_do_corte_proporcional_retoma_com_as_mesmas_janelas(tmp_path):
+    """A pasta sem a regra de corte, gravada antes dela, segue partindo ao meio: nada do que veio é pedido de novo."""
+    completo = _PortalQueRepete(_um_por_dia(25), teto=6)
+    esperado = _baixar_na_pasta(completo, tmp_path / "completo", corte_proporcional=False)["id"].tolist()
+    falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    portal.falhar_em = falha
+    with pytest.raises(ColetaParcialError, match="Parou na janela"):
+        _baixar_na_pasta(portal, tmp_path / "pasta", corte_proporcional=False)
+    antes = list(portal.pedidos[:-1])
+    _como_pasta_antiga(tmp_path / "pasta")
+
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    df = _baixar_na_pasta(portal, tmp_path / "pasta")
+
+    assert df["id"].tolist() == esperado
+    assert portal.pedidos[0] == falha
+    assert not set(portal.pedidos) & set(antes)
+    assert set(portal.pedidos) <= set(completo.pedidos)  # as mesmas janelas do corte ao meio
+
+
+def test_pasta_com_regra_de_corte_desconhecida_e_recusada_antes_de_requisitar(tmp_path):
+    portal = _Portal(_um_por_dia(25), teto=6)
+    _baixar_na_pasta(portal, tmp_path)
+    arquivo = tmp_path / "manifest.json"
+    manifesto = json.loads(arquivo.read_text(encoding="utf-8"))
+    manifesto["divisao"]["corte"] = "outra"
+    arquivo.write_text(json.dumps(manifesto), encoding="utf-8")
+
+    with pytest.raises(PastaRecusadaError, match="regra de corte 'outra'"):
+        Retomada(tmp_path, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
 
 
 class _PortalComIndice(_Portal):
