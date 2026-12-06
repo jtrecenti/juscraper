@@ -276,3 +276,29 @@ def test_lote_recusa_um_codigo_solto(codigo):
 def test_cjsg_e_stub_que_explica_o_captcha():
     with pytest.raises(NotImplementedError, match="captcha"):
         jus.scraper("tse").cjsg("propaganda eleitoral")
+
+
+def _interromper(_request):
+    raise KeyboardInterrupt
+
+
+@responses.activate
+@pytest.mark.usefixtures("sem_espera")
+def test_lote_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path):
+    """Com ``retomada``, cada código vai para a pasta; a retomada pede só o que faltou."""
+    codigos: list[int | str] = [2972172, "8"]
+    _registrar("2972172", PDF_PURO)
+    responses.add_callback(responses.GET, f"{INTEIRO_TEOR_URL}/8", callback=_interromper)
+    tse = jus.scraper("tse")
+    pasta = tmp_path / "retomada"
+    with pytest.raises(KeyboardInterrupt):
+        tse.baixar_inteiros_teores(codigos, diretorio=str(tmp_path), retomada=pasta)
+
+    responses.reset()
+    _registrar("8", ENVELOPE)
+    resultado = tse.baixar_inteiros_teores(codigos, diretorio=str(tmp_path), retomada=pasta)
+    assert [chamada.request.url for chamada in responses.calls] == [f"{INTEIRO_TEOR_URL}/8"]
+
+    _registrar("2972172", PDF_PURO)
+    sem_pasta = tse.baixar_inteiros_teores(codigos, diretorio=str(tmp_path))
+    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)

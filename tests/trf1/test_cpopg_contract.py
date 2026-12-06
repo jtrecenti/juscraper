@@ -149,7 +149,7 @@ def test_cpopg_parse_recusa_kwarg_desconhecido_alias_com_canonico_e_entrada_ause
         scraper.cpopg_parse([None], [CNJ_NORMAL], outro=1)
     with pytest.raises(ValueError, match="'brutos' e 'htmls'"):
         scraper.cpopg_parse([None], [CNJ_NORMAL], htmls=[None])
-    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
+    with pytest.raises(TypeError, match="exige id_cnj_list"):
         scraper.cpopg_parse([None])
 
 

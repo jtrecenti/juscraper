@@ -28,6 +28,7 @@ from .download import (
     pdf_da_resposta,
 )
 from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, parse_lista, parse_registros
+from .schemas import InputBaixarInteirosTeoresTSE
 
 logger = logging.getLogger("juscraper.tse")
 
@@ -231,7 +232,11 @@ class TSEScraper(HTTPScraper):
         return str(gravar_arquivo(pdf_da_resposta(resposta, codigo), destino))
 
     def baixar_inteiros_teores(
-        self, codigos_decisao: Iterable[int | np.integer | float | str], diretorio: str | None = None
+        self,
+        codigos_decisao: Iterable[int | np.integer | float | str],
+        diretorio: str | None = None,
+        *,
+        retomada: str | Path | None = None,
     ) -> pd.DataFrame:
         """Baixa o PDF do inteiro teor de várias decisões, uma linha por código.
 
@@ -248,6 +253,13 @@ class TSEScraper(HTTPScraper):
                 DataFrame. Código repetido é baixado de novo.
             diretorio: Pasta de destino, como em
                 :meth:`baixar_inteiro_teor`.
+            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
+                pasta assim que baixada, e repetir a chamada com a mesma lista de códigos e
+                a mesma pasta baixa só as que faltam ou que falharam por motivo
+                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
+                tabela devolvida é a da pasta, com índice novo. A pasta com
+                outra lista levanta ``PastaRecusadaError`` antes de qualquer
+                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Raises:
             TypeError: ``codigos_decisao`` é um código só (texto ou inteiro),
@@ -276,9 +288,16 @@ class TSEScraper(HTTPScraper):
             raise TypeError(
                 "codigos_decisao deve ser uma coleção de códigos; para um código só, use baixar_inteiro_teor()."
             )
+        tabela = pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(list(codigos_decisao), dtype=object)})
+        # Os códigos entram na busca da pasta pela impressão das linhas, que lê o numpy; a lista em texto basta aqui.
+        inp = None if retomada is None else InputBaixarInteirosTeoresTSE(
+            codigos_decisao=tabela[COLUNA_CODIGO_DECISAO].astype(str).tolist(), diretorio=diretorio, retomada=retomada
+        )
         return baixar_em_lote(
-            pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(list(codigos_decisao), dtype=object)}),
+            tabela,
             lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, diretorio),
             _LOTE_INTEIRO_TEOR,
             "TSEScraper.baixar_inteiros_teores",
+            inp=inp,
+            tribunal="TSE",
         )
