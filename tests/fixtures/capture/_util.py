@@ -492,8 +492,8 @@ class _ComCpopg(Protocol):
 
     session: requests.Session
 
-    def cpopg_download(self, id_cnj: str, /) -> list[str | None]:
-        """HTML do detalhe de cada CNJ."""
+    def cpopg_download(self, id_cnj: str, /) -> list[str | None] | str:
+        """HTML do detalhe de cada CNJ (a pasta só com ``retomada``)."""
 
 
 def request_fn_da_sessao(session: requests.Session, timeout: float = 60) -> Callable[..., requests.Response]:
@@ -541,7 +541,9 @@ def respostas_do_cpopg(
     with respostas_da_sessao(scraper.session) as respostas, warnings.catch_warnings():
         # Falha da consulta vira ``UserWarning`` no raspador; aqui ela interrompe a captura.
         warnings.filterwarnings("error", category=UserWarning)
-        (html,) = scraper.cpopg_download(cnj)
+        brutos = scraper.cpopg_download(cnj)
+        assert isinstance(brutos, list)
+        (html,) = brutos
     return html, [r for r in respostas if r.ok and not r.is_redirect and not descartar(r)]
 
 

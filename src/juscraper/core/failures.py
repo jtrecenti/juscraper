@@ -466,9 +466,11 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     consulta)`` e com o motivo da consulta. O item já gravado sem falha, ou
     com falha que repetir não muda (:data:`MOTIVOS_DEFINITIVOS`), não é
     consultado de novo, nem entra no retorno; o que falhou por motivo
-    passageiro é pedido outra vez, e a gravação nova vale. O item que o
-    encerramento deixou sem consulta sai no retorno com ``falha(motivo)``,
-    mas não vai para a pasta, e a retomada o pede.
+    passageiro é pedido outra vez, e a gravação nova vale; o motivo que
+    vale é o da coluna :data:`COLUNA_MOTIVO_FALHA` da tabela, se ela a tem.
+    O item que o encerramento deixou sem consulta não vai para a pasta: o
+    lote encerrado levanta ``ColetaParcialError`` com o que está nela (a
+    causa é :class:`LoteEncerradoError`), e a retomada pede os que faltam.
 
     Args:
         cnjs: CNJs a consultar, em geral dentro de ``tqdm`` para a barra de
@@ -487,21 +489,55 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
 
     Raises:
         TypeError: ``retomada`` sem ``tabela_do_item``.
+        ColetaParcialError: Com ``retomada``, o lote encerrado com itens sem consulta.
     """
     if retomada is not None and tabela_do_item is None:
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
     gravados = {} if retomada is None else retomada.gravadas()
     proxima = _ProximaConsulta(consultar, falha, sleep_time, encerrar)
     consultas: list[_Consulta] = []
+    sem_consulta = 0
     for posicao, cnj in enumerate(cnjs, start=1):
         if _concluido(gravados.get(posicao)):
             continue
         consulta_de_verdade = proxima.encerramento is None
         consulta = proxima(cnj, consultas)
+        sem_consulta += not consulta_de_verdade
         # O item que o encerramento deixou sem consulta fica fora da pasta: a retomada o pede.
         if consulta_de_verdade and retomada is not None and tabela_do_item is not None:
-            retomada.gravar(posicao, tabela_do_item(cnj, consulta), None, motivo=consulta.motivo)
+            tabela = tabela_do_item(cnj, consulta)
+            retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, consulta.motivo))
+    if retomada is not None and sem_consulta and proxima.encerramento is not None:
+        retomada.levantar_parcial(LoteEncerradoError(proxima.encerramento[0], sem_consulta))
     return consultas
+
+
+class LoteEncerradoError(RuntimeError):
+    """O lote retomável parou antes do fim (bloqueio anti-bot, ``encerrar``), com itens sem consulta.
+
+    Com ``retomada``, sobe dentro do ``ColetaParcialError`` (``__cause__``):
+    os itens sem consulta não vão para a pasta, e repetir a chamada os pede.
+    """
+
+    def __init__(self, motivo: str | None, sem_consulta: int) -> None:
+        """Monta a mensagem com o motivo do encerramento e quantos itens ficaram sem consulta."""
+        causa = f"em {motivo}" if motivo else "pelo critério de encerramento"
+        super().__init__(f"o lote parou {causa}, e {sem_consulta} item(ns) ficaram sem consulta")
+        self.motivo, self.sem_consulta = motivo, sem_consulta
+
+
+def _motivo_do_item(tabela: pd.DataFrame, motivo: str | None) -> str | None:
+    """O motivo que a pasta guarda para o item: o primeiro da coluna de falha da tabela, se houver, ou o da consulta.
+
+    O parse pode dar ao item um motivo que a consulta não tinha (o bruto
+    recusado sai ``resposta_inesperada``), e é ele que diz se a retomada o
+    pede de novo. O parse acrescenta motivo, não apaga: a tabela sem motivo
+    fica com o da consulta, e o item volta a ser pedido.
+    """
+    if COLUNA_MOTIVO_FALHA not in tabela.columns:
+        return motivo
+    motivos = tabela[COLUNA_MOTIVO_FALHA].dropna()
+    return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
 class _ProximaConsulta(Generic[_Item, _Consulta]):

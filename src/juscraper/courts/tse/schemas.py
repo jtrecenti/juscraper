@@ -11,16 +11,18 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from ...schemas.mixins import RetomadaMixin
 
-class InputBaixarInteirosTeoresTSE(BaseModel):
+
+class InputBaixarInteirosTeoresTSE(RetomadaMixin):
     """Assinatura pública de :meth:`~juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores`.
 
     ``codigos_decisao`` é qualquer coleção de códigos (lista, coluna de
     DataFrame), guardada como lista. Os itens não são conferidos aqui: o
     código inválido, como a célula vazia, vira linha ``entrada_invalida`` no
     retorno, sem erro. Um código solto (texto ou número) no lugar da coleção
-    levanta ``TypeError``, como no método. O schema documenta a assinatura pública e ainda
-    não está wired no client.
+    levanta ``TypeError``, como no método. O schema documenta a assinatura pública; o
+    client o valida só com ``retomada``, para a busca da pasta.
     """
 
     codigos_decisao: list[Any]

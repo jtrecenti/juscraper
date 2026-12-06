@@ -5,6 +5,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from typing import Any, ClassVar, Literal
 
+import pandas as pd
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
@@ -74,7 +75,7 @@ class InputListarProcessosSTM(SearchBase, RetomadaMixin):
 class OutputListarProcessosSTM(BaseModel):
     """Colunas de uma linha do DataFrame de ``STMScraper.listar_processos``.
 
-    Reflete ``stm.processos.processos_parse_manager``. ``processo``,
+    Reflete ``stm.listar_processos_parse.processos_parse_manager``. ``processo``,
     ``classe``, ``orgao``, ``meio`` e ``situacao`` vêm em todo processo; os
     demais campos da capa só quando o portal os publica (``relator`` e
     ``revisor`` nos do STM, ``juiz`` e ``conselho`` nos das Auditorias,
@@ -132,7 +133,8 @@ class InputMovimentacoesSTM(RetomadaMixin):
         if isinstance(valor, str):
             return [valor]
         if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
-            return list(valor)
+            # A célula vazia (``None``, ``NaN``, ``pd.NA``) vira ``None``: ``pd.NA`` não vai para o manifesto.
+            return [None if not isinstance(item, str) and pd.isna(item) else item for item in valor]
         raise TypeError("id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos).")
 
 

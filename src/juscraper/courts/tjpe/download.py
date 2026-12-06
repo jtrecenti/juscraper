@@ -27,9 +27,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
     AvisoVazio,
-    ContagemComTeto,
     PaginaEsperada,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -67,8 +65,6 @@ MAX_RESULTS = 1000
 # acórdão mais antigo do acervo é de 22/10/1979 (busca só por data, nos
 # físicos; nenhum eletrônico antes de 2008), em 01/12/2026.
 PISO_DATA_JULGAMENTO = date(1979, 1, 1)
-_NO_TETO = ContagemComTeto("TJPE", MAX_RESULTS, "data_julgamento")
-_PAGINAS_NO_TETO = _NO_TETO.ultima_pagina(RESULTS_PER_PAGE)
 
 # Hint do calendario RichFaces (mes/ano corrente exibido pelo widget). O
 # backend nao filtra por esses campos — sao echo do estado UI. Congelados
@@ -487,11 +483,6 @@ class _Escolha:
         """Acórdãos e monocráticas somados, o número que o teto corta."""
         return sum(self.contagens.values())
 
-    @property
-    def no_teto(self) -> bool:
-        """Se a busca chegou ao teto: a lista de cada tipo pode estar cortada."""
-        return self.soma >= MAX_RESULTS
-
 
 def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -> _Escolha:
     """Faz os passos 1 e 2 com os dois tipos marcados e lê a escolha.
@@ -516,17 +507,17 @@ def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -
     return _Escolha(html, vs, contagens_da_escolha(html))
 
 
-def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha, *, dividir: bool = False) -> str:
+def _rotulo_pedido(tipo_decisao: TipoDecisao, escolha: _Escolha, *, no_teto: bool) -> str:
     """O tipo a baixar: o pedido; em ``"todos"``, os acórdãos, ou as monocráticas sem acórdão.
 
-    Na busca no teto, ou na dividida, os acórdãos zerados na escolha não
+    Na busca no teto (``no_teto``, também na dividida), os acórdãos zerados na escolha não
     dizem que a busca não tem acórdão: o teto pode ter sido preenchido pelas
     monocráticas, e a divisão vai atrás dos acórdãos
     (:func:`_baixar_dividindo_todos`).
     """
     if tipo_decisao != "todos":
         return _ROTULO_DO_TIPO[tipo_decisao]
-    return _ACORDAOS if escolha.contagens.get(_ACORDAOS) or escolha.no_teto or dividir else _MONOCRATICAS
+    return _ACORDAOS if escolha.contagens.get(_ACORDAOS) or no_teto else _MONOCRATICAS
 
 
 def cjsg_download(
@@ -589,13 +580,17 @@ def cjsg_download(
             baixada, ou uma requisição falha depois da divisão por data.
     """
     paginas = inp.paginas_normalizadas
-    recusar_alem_do_teto(paginas, _PAGINAS_NO_TETO, tribunal="TJPE")
+    # Montar a busca não faz requisição: a página além do teto levanta antes da primeira. O teto e o aviso dela
+    # não dependem da escolha nem do tipo, que vêm depois.
+    busca = _busca_com_teto(inp, None, _ACORDAOS, request_fn=request_fn, sleep_time=sleep_time)
+    recusar_alem_do_teto(paginas, busca.ultima_pagina, tribunal="TJPE")
     escolha = _abrir_busca(request_fn, inp, sleep_time)
-    dividir = paginas is None and inp.auto_chunk and escolha.no_teto
+    no_teto = busca.contagem_parou(escolha.soma)  # a lista de cada tipo pode estar cortada
+    dividir = paginas is None and inp.auto_chunk and no_teto
     if retomada is not None:  # a escolha da sessão que começou a pasta
         dividir = retomada.manter_divisao(dividir=dividir)
-    rotulo = _rotulo_pedido(inp.tipo_decisao, escolha, dividir=dividir)
-    if not escolha.contagens.get(rotulo) and not escolha.no_teto and not dividir:
+    rotulo = _rotulo_pedido(inp.tipo_decisao, escolha, no_teto=no_teto or dividir)
+    if not escolha.contagens.get(rotulo) and not no_teto and not dividir:
         ao_vazio(inp.pesquisa)
         return []
     if dividir:
@@ -607,7 +602,7 @@ def cjsg_download(
         return baixadas
     if not escolha.contagens.get(rotulo):
         avisar(
-            f"TJPE: a busca chegou ao teto de {MAX_RESULTS} documentos, somados acórdãos e monocráticas, e "
+            f"TJPE: a busca chegou ao teto de {busca.teto} documentos, somados acórdãos e monocráticas, e "
             f"nenhum dos que o portal entrega é de {rotulo}; o resultado sai vazio. Com paginas=None e "
             "auto_chunk=True, a busca é dividida por data_julgamento e baixada inteira."
         )
@@ -623,8 +618,7 @@ def cjsg_download(
         n_linhas=_documentos(results_html)[0],
     )
     logger.info("TJPE: %d documents found (%d pages)", contagem.n_resultados, contagem.n_pags)
-    if escolha.no_teto:
-        avisar_contagem_no_teto(_NO_TETO, paginas, escolha.soma, contagem.n_pags)
+    busca.avisar_contagem_no_teto(paginas, escolha.soma, contagem.n_pags)  # a soma dos dois tipos, que o teto corta
 
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
     # ``pagina_1``, e as demais saem de ``buscar``.
@@ -774,9 +768,28 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
         ColetaParcialError: Uma requisição falha depois da divisão, com o
             que foi baixado em ``resultado``.
     """
-    inicio = data_usuario_iso(inp.data_julgamento_inicio)
-    fim = data_usuario_iso(inp.data_julgamento_fim)
-    guardadas = {(inicio, fim): escolha} if escolha else {}
+    busca = _busca_com_teto(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
+    inicio, fim = _intervalo(inp)
+    return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim, retomada=retomada) if p.html]
+
+
+def _intervalo(inp: InputCJSGTJPE) -> tuple[str | None, str | None]:
+    """O intervalo de julgamento pedido, em ISO; ``None`` no limite aberto."""
+    return data_usuario_iso(inp.data_julgamento_inicio), data_usuario_iso(inp.data_julgamento_fim)
+
+
+def _busca_com_teto(
+    inp: InputCJSGTJPE, escolha: _Escolha | None, rotulo: str, *, request_fn: RequestFn, sleep_time: float
+) -> BuscaComTeto[_PaginaDaDivisao]:
+    """A busca de ``inp`` com a lista ``rotulo``, como a divisão a recebe; dela sai também o aviso do teto.
+
+    Cada janela abre a sua sessão (:func:`_abrir_busca`), salvo a da busca
+    original, que usa a ``escolha`` já aberta. O laço sem divisão de
+    :func:`cjsg_download` não baixa por ela, e usa dela só o teto: a última
+    página, recusada antes da primeira requisição, e o aviso da contagem parada
+    (:meth:`~juscraper.utils.busca_com_teto.BuscaComTeto.avisar_contagem_no_teto`).
+    """
+    guardadas = {_intervalo(inp): escolha} if escolha else {}
 
     def lista(sessao: _Escolha) -> Callable[[int], _PaginaDaDivisao]:
         paginar: Callable[[int], str] | None = None
@@ -804,7 +817,7 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
             sessao = _abrir_busca(request_fn, inp.model_copy(update=datas), sleep_time)
         return _PaginaDaDivisao(sessao.html, sessao.soma, lista=lista(sessao))
 
-    busca: BuscaComTeto[_PaginaDaDivisao] = BuscaComTeto(
+    return BuscaComTeto(
         tribunal="TJPE",
         rotulo="data_julgamento",
         teto=MAX_RESULTS,
@@ -821,7 +834,6 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
         nome_dos_itens="documentos",
         listas_da_janela=lambda pagina: [pagina.lista] if pagina.lista else [],
     )
-    return [p.texto() for p in baixar_dividindo_por_data(busca, inicio, fim, retomada=retomada) if p.html]
 
 
 def cjsg_download_dos_meios(

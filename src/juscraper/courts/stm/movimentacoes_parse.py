@@ -94,10 +94,10 @@ def ler_movimentacoes(fragmento: str, *, id_processo: object = None) -> list[dic
             continue
         urls = _DOCUMENTO.findall(trecho)
         lido = _MOVIMENTACAO.match(_DOCUMENTO.sub("", trecho).strip())
-        if lido is None or len(urls) > 1:
+        if lido is None or len(urls) > 1 or ler_data_hora_br(lido["data"]) is None:
             raise PaginaInesperadaError(
                 f"STM movimentações: o trecho {trecho[:120]!r} do processo {id_processo} "
-                "não tem a forma 'dd/mm/aaaa hh:mm:ss - descrição'.",
+                "não tem a forma 'dd/mm/aaaa hh:mm:ss - descrição', com data possível.",
                 tribunal="STM",
                 etapa="movimentações",
             )
@@ -115,7 +115,7 @@ def ler_movimentacoes(fragmento: str, *, id_processo: object = None) -> list[dic
 def _linhas(consulta: ConsultaDeMovimentacoes) -> list[dict[str, Any]]:
     """As linhas de um processo: uma por movimentação, ou uma só para a resposta vazia e a falha."""
     base = {"id_processo": consulta.id_processo, "vazio": False, COLUNA_MOTIVO_FALHA: None}
-    if consulta.html is None or (consulta.motivo and consulta.motivo != MOTIVO_RESPOSTA_VAZIA):
+    if consulta.html is None:
         return [{**base, COLUNA_MOTIVO_FALHA: consulta.motivo}]
     movimentacoes = ler_movimentacoes(consulta.html, id_processo=consulta.id_processo)
     if not movimentacoes:

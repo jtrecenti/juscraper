@@ -13,9 +13,10 @@ from pydantic import ValidationError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 
-from .cposg_download import PERFIL_CPOSG
+from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
 from .cposg_download import cposg_download as _cposg_download
 from .cposg_parse import cposg_parse as _cposg_parse
 from .download import PERFIL_CJSG
@@ -284,32 +285,45 @@ class TJMGScraper(HTTPScraper):
         """
         raise NotImplementedError("TJMG does not implement cpopg.")
 
-    def _coerce_id_cnj(self, id_cnj: str | list[str], **kwargs: Any) -> list[str]:
-        """Valida via pydantic e devolve a lista de numeros so com digitos."""
+    def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
+        """Corpo comum de :meth:`cposg_download` e :meth:`cposg`; com ``retomada``, devolve a pasta.
+
+        O aviso de falhas abre com ``TJMGScraper.<metodo>`` e sai por
+        :func:`juscraper.core.avisos.avisar`, que o atribui ao codigo de quem
+        chamou o metodo publico, qualquer que seja o caminho ate ele. Com
+        ``retomada``, sai das linhas da pasta, depois que ela fecha.
+        """
         try:
             inp = InputCPOSGTJMG(id_cnj=id_cnj, **kwargs)
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, "TJMGScraper.cposg")
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        return [clean_cnj(c) for c in raw]
+        numeros = [clean_cnj(c) for c in raw]
+        if inp.retomada is None:
+            return _cposg_download(
+                numeros,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                metodo=f"TJMGScraper.{metodo}",
+            )
+        sem_consulta = 0
 
-    def _download_cposg(self, id_cnj: str | list[str], kwargs: dict[str, Any], metodo: str) -> list[dict]:
-        """Corpo comum de :meth:`cposg_download` e :meth:`cposg`.
+        def baixar(retomada: Retomada | None) -> None:
+            nonlocal sem_consulta
+            _itens, sem_consulta = baixar_numeros(
+                numeros,
+                self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+                tabela_do_item=lambda item: _cposg_parse([item]),
+            )
 
-        O aviso de falhas abre com ``TJMGScraper.<metodo>`` e sai por
-        :func:`juscraper.core.avisos.avisar`, que o atribui ao codigo de quem
-        chamou o metodo publico, qualquer que seja o caminho ate ele.
-        """
-        numeros = self._coerce_id_cnj(id_cnj, **kwargs)
-        return _cposg_download(
-            numeros,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            metodo=f"TJMGScraper.{metodo}",
-        )
+        pasta = str(baixar_com_retomada(inp, tribunal="TJMG", metodo="cposg", unidade="item", baixar=baixar))
+        avisar_falhas_do_lote(falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}")
+        return pasta
 
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict]:
+    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict] | str:
         """Baixa o HTML de resultado e de partes/advogados de cada processo.
 
         Veja :meth:`cposg` para os formatos de número aceitos e o
@@ -319,8 +333,8 @@ class TJMGScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ ou número TJMG, ou lista deles, como em :meth:`cposg`.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só ``retomada``, como em :meth:`cposg`; nome
+                desconhecido levanta ``TypeError``.
 
         Returns:
             Lista alinhada com ``id_cnj``, com um dicionário por processo,
@@ -331,15 +345,17 @@ class TJMGScraper(HTTPScraper):
                 ``nao_encontrado`` e ``resposta_inesperada`` com HTML
                 (``None`` quando ela traz recursos); e
                 ``motivo_falha_partes``, ``{número TJMG: motivo ou None}``,
-                com as chaves de ``partes``.
+                com as chaves de ``partes``. Com ``retomada``, a pasta, com as
+                linhas de :meth:`cposg` de cada número, que :meth:`cposg_parse` lê.
         """
         return self._download_cposg(id_cnj, kwargs, "cposg_download")
 
-    def cposg_parse(self, raw: list[dict]) -> pd.DataFrame:
+    def cposg_parse(self, raw: list[dict] | PastaDeRetomada) -> pd.DataFrame:
         """Converte a saída de :meth:`cposg_download` em DataFrame.
 
         Args:
-            raw: Lista devolvida por :meth:`cposg_download`.
+            raw: Lista devolvida por :meth:`cposg_download`, ou a pasta de
+                ``retomada``.
 
         Returns:
             Uma linha por recurso, com as colunas descritas em :meth:`cposg`.
@@ -348,7 +364,7 @@ class TJMGScraper(HTTPScraper):
                 ``motivo_falha`` do item (``None`` no item gravado antes dessa
                 chave existir).
         """
-        return _cposg_parse(raw)
+        return tabela_da_retomada(raw, _cposg_parse)
 
     def cposg(self, id_cnj: str | list[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos de 2o grau do TJMG, com partes e advogados.
@@ -366,8 +382,16 @@ class TJMGScraper(HTTPScraper):
                 ``processo_interno`` do :meth:`cjsg`). Máscara opcional.
                 Com CNJ, vem todos os recursos vinculados; com número TJMG,
                 só aquele recurso.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada número vai para ela assim que consultado,
+                  e repetir a chamada com os mesmos números e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro (``nao_encontrado`` fica); a tabela devolvida é
+                  a da pasta. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

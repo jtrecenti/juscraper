@@ -81,7 +81,7 @@ def test_filtros_vao_nos_parametros_da_coluna_filtrar_por(mocker):
     mocker.patch("time.sleep")
     filtros: dict[str, Any] = {
         "meio": "ELETRÔNICO",
-        "cjm": "4ª CJM",
+        "cjm": "4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG",
         "orgao": "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM",
         "conselho": "CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO",
         "classe": "INQUÉRITO POLICIAL",
@@ -95,7 +95,7 @@ def test_filtros_vao_nos_parametros_da_coluna_filtrar_por(mocker):
     enviados = params_enviados(responses.calls[0].request)
     assert {chave: enviados[chave] for chave in enviados if chave.startswith("fq_")} == {
         "fq_meio": "ELETRÔNICO",
-        "fq_cjm": "4ª CJM",
+        "fq_cjm": "4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG",
         "fq_orgao": "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM",
         "fq_conselho": "CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO",
         "fq_classe": "INQUÉRITO POLICIAL",

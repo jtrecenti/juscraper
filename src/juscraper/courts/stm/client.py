@@ -244,10 +244,12 @@ class STMScraper(HTTPScraper):
 
                 * ``meio`` (Literal["ELETRÔNICO", "FÍSICO"] | None): Meio de
                   tramitação.
-                * ``cjm`` (str | None): Circunscrição Judiciária Militar
-                  (``"11ª CJM"``).
+                * ``cjm`` (str | None): Circunscrição Judiciária Militar, pelo
+                  nome inteiro (``"4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR -
+                  MG"``).
                 * ``orgao`` (str | None): Órgão (``"SUPERIOR TRIBUNAL
-                  MILITAR"``, ``"AUDITORIA DA 10ª CJM"``).
+                  MILITAR"``, ``"AUDITORIA DA 10ª CJM"``), sem o ``" - UF"``
+                  que a coluna ``orgao`` do resultado traz nas Auditorias.
                 * ``conselho`` (str | None): Conselho de Justiça
                   (``"CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO"``).
                 * ``classe`` (str | None): Classe processual
@@ -403,6 +405,11 @@ class STMScraper(HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, ou
                 ``id_processo`` não é um id nem uma coleção.
+            ColetaParcialError: Com ``retomada``, quando o bloqueio do WAF
+                encerra o lote; a pasta guarda os processos já consultados,
+                e repetir a chamada pede os que faltam. Sem ``retomada``, o
+                bloqueio sai como ``motivo_falha="bloqueio_anti_bot"`` nos
+                processos seguintes.
 
         Returns:
             Uma linha por movimentação, com ``id_processo``, ``ordem`` (1 é a

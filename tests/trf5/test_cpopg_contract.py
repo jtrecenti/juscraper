@@ -500,3 +500,46 @@ def test_max_renovacoes_falhas_seguidas_invalido(valor: object, erro: type[Excep
     with pytest.raises(erro, match=r"^max_renovacoes_falhas_seguidas deve ser None ou um inteiro") as exc_info:
         jus.scraper("trf5", max_renovacoes_falhas_seguidas=valor)
     assert type(exc_info.value) is erro
+
+
+CNJ_AUSENTE = "00000000020994050000"
+
+
+def _interromper(_request):
+    raise KeyboardInterrupt
+
+
+def _formulario() -> None:
+    responses.add(
+        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
+    )
+
+
+@responses.activate
+def test_cpopg_com_retomada_interrompido_retoma_sem_pedir_de_novo(tmp_path) -> None:
+    """Família ``_trf``: cada CNJ vai para a pasta como a linha do ``cpopg``; a retomada pede só o que falta."""
+    cnjs = [CNJ_AUSENTE, CNJS[0]]
+    trf5 = jus.scraper("trf5", sleep_time=0)
+    _formulario()
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_no_results.html"))
+    responses.add_callback(responses.POST, LIST_URL, callback=_interromper)
+    pasta = tmp_path / "retomada"
+    with pytest.raises(KeyboardInterrupt):
+        trf5.cpopg(cnjs, retomada=pasta)
+    assert trf5.cpopg_parse(str(pasta))["id_cnj"].tolist() == [CNJ_AUSENTE]
+
+    responses.reset()
+    _registrar_ate_o_detalhe("detail_normal.html")
+    resultado = trf5.cpopg(cnjs, retomada=pasta)
+    assert _pedidos().count("busca") == 1
+
+    responses.reset()
+    _formulario()
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_no_results.html"))
+    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
+    responses.add(
+        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
+    )
+    sem_pasta = jus.scraper("trf5", sleep_time=0).cpopg(cnjs)
+    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
+    assert resultado["processo"].tolist()[1] == "0058457-31.2025.4.05.8000"

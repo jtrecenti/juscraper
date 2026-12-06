@@ -5,6 +5,7 @@ A busca é um GET em ``consulta.php``. Os samples saem de
 ``waf_rejected.html``, que é a resposta direta do portal a um IP de datacenter.
 """
 import datetime
+import re
 
 import pytest
 import responses
@@ -72,6 +73,25 @@ def test_cjsg_primeiro_documento(mocker):
     assert linha["ementa"].startswith("RECURSO DEFENSIVO. APELAÇÃO. FURTO SIMPLES.")
     assert linha["url_inteiro_teor"] == "https://www2.stm.jus.br/pesquisa/acordao/2015/50/10022722/10022722.pdf"
     assert linha["id_documento"] == "fde435a51e657229ddd7f670b2a704e3"
+
+
+@responses.activate
+def test_cjsg_traduz_os_controles_c1_do_windows_1252(mocker):
+    """O portal põe aspas e travessões do windows-1252 no texto como controles C1; saem “ ” –."""
+    mocker.patch("time.sleep")
+    html = load_sample("stm", "cjsg/controles_c1.html")
+    assert all(codigo in html for codigo in ("\x93", "\x94", "\x96"))
+    _add_page("7000481-16.2021.7.00.0000", 1, "controles_c1.html", buscar_em="numero")
+
+    df = jus.scraper("stm").cjsg("7000481-16.2021.7.00.0000", buscar_em="numero")
+
+    assert len(df) == 1
+    textos = [valor for valor in df.iloc[0] if isinstance(valor, str)]
+    assert not any(re.search("[\x80-\x9f]", valor) for valor in textos)
+    ementa = df.iloc[0]["ementa"]
+    assert "“" in ementa
+    assert "”" in ementa
+    assert "–" in ementa
 
 
 @responses.activate

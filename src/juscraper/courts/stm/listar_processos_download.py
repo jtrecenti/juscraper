@@ -24,7 +24,7 @@ from juscraper.utils.pagination import (
     contagem_pelos_resultados,
 )
 
-from .download import BASE_URL, cjsg_n_resultados, conferir_bloqueio
+from .download import baixar_pagina, cjsg_n_resultados
 from .listar_processos_parse import chave, paineis, processos_parse_manager
 
 # O portal corta em 200 processos por página, mesmo pedindo mais.
@@ -111,20 +111,9 @@ def processos_download_manager(
         O HTML de cada página, na ordem pedida; vazio com ``retomada``, cujas
             tabelas ficam na pasta.
     """
-    def buscar(pagina: int) -> str:
-        resp = request_fn(
-            "GET",
-            BASE_URL,
-            params=build_processos_params(pesquisa, pagina, **filtros),
-            perfil="processos",
-            on_response=conferir_bloqueio,
-        )
-        resp.encoding = "utf-8"
-        return resp.text
-
     return baixar_paginas_pedidas(
         paginas,
-        buscar,
+        lambda pagina: baixar_pagina(request_fn, build_processos_params(pesquisa, pagina, **filtros), "processos"),
         processos_contagem,
         tribunal="STM",
         ler_parcial=processos_parse_manager,

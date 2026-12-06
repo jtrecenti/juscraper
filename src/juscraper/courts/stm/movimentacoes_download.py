@@ -60,7 +60,7 @@ def id_valido(id_processo: object) -> TypeGuard[str]:
 
 
 def _baixar_um(request_fn: Callable[..., Any], id_processo: str) -> str:
-    """O fragmento do modal, conferido: vazio, ou só com trechos de movimentação.
+    """O fragmento do modal, conferido; ``""`` quando não traz movimentação (vazio, ou só separadores).
 
     Raises:
         PaginaInesperadaError: A resposta não é o fragmento das movimentações.
@@ -74,8 +74,7 @@ def _baixar_um(request_fn: Callable[..., Any], id_processo: str) -> str:
         on_response=conferir_bloqueio,
     )
     fragmento: str = resp.text
-    ler_movimentacoes(fragmento, id_processo=id_processo)
-    return fragmento
+    return fragmento if ler_movimentacoes(fragmento, id_processo=id_processo) else ""
 
 
 def _consultar(request_fn: Callable[..., Any], id_processo: object) -> ConsultaDeMovimentacoes:
@@ -85,7 +84,7 @@ def _consultar(request_fn: Callable[..., Any], id_processo: object) -> ConsultaD
     fragmento, motivo = consultar_processo(
         lambda i: _baixar_um(request_fn, i), id_processo, tribunal="STM", logger=logger
     )
-    if motivo is None and not (fragmento or "").strip():
+    if motivo is None and fragmento == "":
         return ConsultaDeMovimentacoes(id_processo, "", MOTIVO_RESPOSTA_VAZIA)
     return ConsultaDeMovimentacoes(id_processo, fragmento, motivo)
 
@@ -120,8 +119,14 @@ def movimentacoes_download_manager(  # noqa: PLR0913 - o lote, o pedido, as paus
     Com ``retomada`` (unidade ``item``), cada processo vai para a pasta como
     a tabela das suas movimentações. A resposta vazia fica no índice com o
     motivo interno :data:`MOTIVO_RESPOSTA_VAZIA`: uma nova chamada com a mesma
-    pasta a pede outra vez, como as falhas passageiras. O retorno traz só as
-    consultas desta sessão; a tabela completa sai da pasta.
+    pasta a pede outra vez, como as falhas passageiras. O bloqueio levanta
+    ``ColetaParcialError``, como nas demais coletas retomáveis, e a nova
+    chamada pede os que ficaram sem consulta. O retorno não serve nesse caso:
+    a tabela sai da pasta.
+
+    Raises:
+        ColetaParcialError: Com ``retomada``, o bloqueio do WAF encerrou o
+            lote com processos sem consulta.
 
     Returns:
         Sem ``retomada``, uma consulta por item de ``ids``, na ordem.
@@ -133,7 +138,7 @@ def movimentacoes_download_manager(  # noqa: PLR0913 - o lote, o pedido, as paus
             lambda motivo: ConsultaDeMovimentacoes(None, None, motivo),
             sleep_time=sleep_time,
             retomada=retomada,
-            tabela_do_item=_tabela_do_item if retomada is not None else None,
+            tabela_do_item=_tabela_do_item,
         )
 
     consultas = lote(ids, "STM movimentações")
@@ -170,14 +175,16 @@ def _segunda_rodada(
 def _segunda_rodada_na_pasta(
     consultas: list[ConsultaDeMovimentacoes], ids: Sequence[Any], retomada: Retomada, lote: _Lote, pausa: float
 ) -> list[str | None]:
-    """A segunda rodada com a pasta, que pede de novo o que não está concluído; devolve o motivo final de cada id."""
-    bloqueado = _bloqueado(consultas)
-    if not bloqueado and any(map(_repetir, consultas)):
+    """A segunda rodada com a pasta, que pede de novo o que não está concluído; devolve o motivo final de cada id.
+
+    O bloqueio, em qualquer rodada, levanta ``ColetaParcialError`` dentro de
+    ``lote``: chegando aqui, todo id está na pasta.
+    """
+    if any(map(_repetir, consultas)):
         time.sleep(pausa)
-        bloqueado = _bloqueado(lote(ids, _SEGUNDA_RODADA))
+        lote(ids, _SEGUNDA_RODADA)
     gravadas = retomada.gravadas()
-    sem_consulta = MOTIVO_BLOQUEIO_ANTI_BOT if bloqueado else None
-    return [gravadas[p].motivo if p in gravadas else sem_consulta for p in range(1, len(ids) + 1)]
+    return [gravadas[posicao].motivo for posicao in range(1, len(ids) + 1)]
 
 
 def _avisar(ids: Sequence[Any], motivos: Sequence[str | None], metodo: str) -> None:

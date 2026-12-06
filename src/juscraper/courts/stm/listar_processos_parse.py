@@ -116,17 +116,6 @@ def paineis(html: str) -> list[str]:
     return [painel for painel in html.split(_INICIO_DO_PAINEL)[1:] if _CAPA in painel]
 
 
-def _valor_da_capa(painel: str, rotulo: str) -> str:
-    """O valor de um campo da capa lido direto no HTML, para a chave da página (sem o parse completo)."""
-    achado = re.search(rf"<dt>{re.escape(rotulo)}:</dt>\s*<dd[^>]*>(.*?)</dd>", painel, re.S)
-    return (_texto(achado.group(1)) or "") if achado else ""
-
-
-def chave(painel: str) -> str:
-    """Número, classe e órgão do processo: o mesmo número aparece em classes e órgãos diferentes."""
-    return "|".join(_valor_da_capa(painel, rotulo) for rotulo in ("Número do Feito", "Classe", "Orgão"))
-
-
 def _feito_relacionado(dd: str) -> dict[str, str | None]:
     """Feito relacionado: a descrição do link e o número que ele pesquisa (parâmetro ``q``)."""
     link = _LINK.search(dd)
@@ -179,7 +168,7 @@ def _ler_valor(secao: str, rotulo: str | None, dd: str, linha: dict[str, Any]) -
     elif secao == "Capa do Processo" and rotulo in _COLUNA_DO_ROTULO:
         linha[_COLUNA_DO_ROTULO[rotulo]] = _texto(dd)
     else:
-        nome = rotulo if secao == "Capa do Processo" else f"{secao}: {rotulo or ''}".rstrip(": ")
+        nome = (rotulo or secao) if secao == "Capa do Processo" else f"{secao}: {rotulo or ''}".rstrip(": ")
         linha["outros_campos"].setdefault(nome, []).append(_texto(dd))
 
 
@@ -211,6 +200,12 @@ def parse_painel(painel: str) -> dict[str, Any]:
     linha["outros_campos"] = {nome: valores[0] if len(valores) == 1 else valores
                               for nome, valores in linha["outros_campos"].items()} or None
     return linha
+
+
+def chave(painel: str) -> str:
+    """Número, classe e órgão do processo, lidos como na linha da tabela: o mesmo número aparece em classes e órgãos."""
+    linha = parse_painel(painel)
+    return "|".join(linha[coluna] or "" for coluna in ("processo", "classe", "orgao"))
 
 
 def processos_parse_manager(paginas: list[str]) -> pd.DataFrame:
