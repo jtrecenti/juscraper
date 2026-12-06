@@ -359,7 +359,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("trf3", "cjsg"): Leitura(
         ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
     ),
-    ("stf", "listar_decisoes"): Leitura(_json_solto, _decisoes_stf),
+    ("stf", "listar_decisoes"): Leitura(
+        _json_solto, _decisoes_stf,
+        ignorar={"recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "
+                                                    "BuscaRecusadaError no download e não chega ao parser"},
+    ),
     ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
     ("datajud", "listar_processos"): Leitura(_json_solto, parse_datajud_api_response),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
@@ -376,6 +380,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         ignorar={
             "erro_400_passageiro.json": "corpo do HTTP 400 passageiro do backend, que levanta (ou é repetido) "
                                         "no download e não chega ao parser",
+            "erro_403_alem_de_200_documentos.json": "corpo do HTTP 403 com que o backend recusa a busca; levanta "
+                                                    "BuscaRecusadaError no download e não chega ao parser",
         },
     ),
     ("pdpj", "cpopg"): Leitura(

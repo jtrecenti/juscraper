@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 
-from ...core.exceptions import BotChallengeBlockedError
+from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from ...core.parse_utils import corpo_json
 
 if TYPE_CHECKING:
@@ -93,6 +93,33 @@ _FILTROS_CSV: dict[str, str] = {
 }
 
 
+# As duas bases já trazem as suas cadeias (a página inesperada e as exceções do ``requests``), e a soma passa
+# de ``max-parents`` sem ser hierarquia funda.
+class BuscaRecusadaPeloBackendError(BuscaRecusadaError, requests.HTTPError):  # pylint: disable=too-many-ancestors
+    """HTTP 400 JSON com ``userMessage``: o backend recusou a busca e disse por quê.
+
+    É a :class:`~juscraper.core.exceptions.BuscaRecusadaError` dos portais e
+    também ``requests.HTTPError``, o erro que o 400 levantava antes, com a
+    resposta em ``.response``: o ``except`` de quem capturava um ou outro
+    continua valendo, e o motivo de falha segue ``http_400``. A mensagem traz
+    só a ``userMessage``; o texto interno do backend (``developerMessage``,
+    ex.: ``For input string: ""``) fica em ``.response``.
+    """
+
+    def __init__(self, mensagem_do_portal: str, *, response: requests.Response, pagina: int | None = None) -> None:
+        """Guarda a mensagem do backend e a resposta.
+
+        Args:
+            mensagem_do_portal: A ``userMessage`` do corpo do 400.
+            response: A resposta HTTP 400.
+            pagina: Página da busca, quando conhecida.
+        """
+        super().__init__(mensagem_do_portal, tribunal="Falcao", etapa="pesquisa", pagina=pagina, url=response.url)
+        # O ``__init__`` do ``requests.HTTPError`` não roda no MRO: os atributos dele vêm daqui.
+        self.response = response
+        self.request = response.request
+
+
 class FalhaPassageiraDoBackendError(requests.HTTPError):
     """HTTP 400 com ``developerMessage`` :data:`FALHA_PASSAGEIRA`: falha do backend, não da busca.
 
@@ -114,7 +141,7 @@ def gerar_session_id() -> str:
     return "_" + "".join(secrets.choice(alfabeto) for _ in range(7))
 
 
-def verificar_resposta(resp: requests.Response) -> None:
+def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) -> None:
     """Callback ``on_response``: converte bloqueios definitivos em erro sem retry.
 
     ``HTTPScraper._request_with_retry`` repete 403 e 429 porque, em outros
@@ -126,27 +153,36 @@ def verificar_resposta(resp: requests.Response) -> None:
       :class:`BotChallengeBlockedError`, que o marker ``anti_bot`` dos testes
       de integracao converte em xfail.
     - 403 JSON do proprio backend (``userMessage``, ex.: ``sessionId``
-      ausente): ``ValueError`` com a mensagem do backend.
+      ausente ou página além do 200º documento):
+      :class:`~juscraper.core.exceptions.BuscaRecusadaError` (subclasse de
+      ``ValueError``) com a mensagem do backend.
     - 429 com ``x-rate-limit-retry-after-seconds`` acima de
       :data:`_ESPERA_MAXIMA_RETRY`: ``requests.HTTPError`` dizendo quanto
       tempo falta para o IP ser liberado.
     - 400 JSON com ``developerMessage`` :data:`FALHA_PASSAGEIRA`:
       :class:`FalhaPassageiraDoBackendError`, que o client repete.
       Os demais 400 JSON com ``userMessage`` (``dataFim`` sozinho dava
-      ``For input string: ""``) viram ``requests.HTTPError`` com ela na
-      mensagem, sem retry, como o 400 já era; o ``developerMessage`` fica em
+      ``For input string: ""``) viram :class:`BuscaRecusadaPeloBackendError`
+      (``BuscaRecusadaError`` e ``requests.HTTPError``) com ela na mensagem,
+      sem retry, como o 400 já era; o ``developerMessage`` fica em
       ``.response``.
 
     Nas esperas curtas, adapta o cabeçalho próprio para ``Retry-After``,
     consumido pelo retry do core, se o backend não enviou o cabeçalho padrão.
+
+    Args:
+        resp: A resposta do pedido.
+        pagina: Página da busca (1-based), que vai em ``.pagina`` da recusa.
     """
-    _verificar_400(resp)
+    _verificar_400(resp, pagina)
     if resp.status_code == 403:
         content_type = resp.headers.get("Content-Type", "")
         if "json" in content_type:
             mensagem = _do_envelope(resp, "userMessage")
             if mensagem:
-                raise ValueError(f"O backend do Falcao recusou a busca: {mensagem}")
+                raise BuscaRecusadaError(
+                    str(mensagem), tribunal="Falcao", etapa="pesquisa", pagina=pagina, url=resp.url,
+                )
             return
         if resp.headers.get("Server", "").lower() == "cloudfront":
             raise BotChallengeBlockedError("Falcao", resp.url, bot_manager="CloudFront")
@@ -174,7 +210,7 @@ def _do_envelope(resp: requests.Response, chave: str) -> object:
     return corpo.get(chave) if isinstance(corpo, dict) else None
 
 
-def _verificar_400(resp: requests.Response) -> None:
+def _verificar_400(resp: requests.Response, pagina: int | None) -> None:
     """Levanta o 400 JSON do backend com as mensagens dele; o 400 sem JSON segue para ``raise_for_status``."""
     if resp.status_code != 400:
         return
@@ -184,14 +220,9 @@ def _verificar_400(resp: requests.Response) -> None:
             "A falha é do backend, não dos filtros, e some ao repetir o pedido.",
             response=resp,
         )
-    # Como no 403, só a ``userMessage`` vai à mensagem; o texto interno (``developerMessage``) fica em ``.response``.
     mensagem = _do_envelope(resp, "userMessage")
     if mensagem:
-        raise requests.HTTPError(
-            f"O backend do Falcao recusou a busca (HTTP 400): {mensagem} Em {resp.url}. O detalhe técnico do "
-            "backend, se houver, está em erro.response.json()['developerMessage'].",
-            response=resp,
-        )
+        raise BuscaRecusadaPeloBackendError(str(mensagem), response=resp, pagina=pagina)
 
 
 def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
