@@ -148,7 +148,7 @@ def test_diretorio_em_que_todos_os_arquivos_falham_levanta_erro(tmp_path):
     with pytest.raises(
         ValueError,
         match=r"Nenhum dos 2 arquivo\(s\) em .+ pôde ser processado\. "
-        r"Primeiro erro, em ruim_[12]\.html: not enough values to unpack",
+        r"Primeiro erro, em ruim_[12]\.html: ValueError\('not enough values to unpack",
     ) as excecao:
         cjpg_parse_manager(tmp_path)
 

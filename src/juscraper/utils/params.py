@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 from ..core.avisos import avisar
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
-from ..core.failures import resumir_falhas
+from ..core.failures import descrever_erro, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 from .pagination.retomada import fins_abertos_da_pasta
 
@@ -575,9 +575,8 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
 
     df = sem_repetidos(juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key])), dedup_key)
     if falhas:
-        # As notas entram no resumo, porque ``repr`` não as mostra (como a da pasta que ficou).
         resumo = resumir_falhas(
-            [f"{i} a {f}: {exc!r} {' '.join(getattr(exc, '__notes__', []))}".rstrip() for i, f, exc in falhas],
+            [f"{i} a {f}: {descrever_erro(exc)}" for i, f, exc in falhas],
             f"de {len(windows)} janela(s)",
         )
         raise ColetaParcialError(

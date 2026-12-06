@@ -29,6 +29,7 @@ from juscraper.utils.pagination import _parquet as parquet_mod
 from juscraper.utils.pagination import retomada as retomada_mod
 from juscraper.utils.pagination.retomada import INDICE, MANIFESTO, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
+from tests._helpers import com_nota
 
 POR_PAGINA = 2
 
@@ -61,15 +62,16 @@ def _itens(pagina: dict) -> tuple[int, list[str]]:
 class _Portal:
     """O ``buscar`` de mentira: conta as páginas pedidas e falha nas de ``falhar``."""
 
-    def __init__(self, total: int = 5, falhar: tuple[int, ...] = ()) -> None:
+    def __init__(self, total: int = 5, falhar: tuple[int, ...] = (), nota: str | None = None) -> None:
         self.total = total
         self.falhar = set(falhar)
+        self.nota = nota
         self.pedidas: list[int] = []
 
     def __call__(self, pagina: int) -> dict:
         self.pedidas.append(pagina)
         if pagina in self.falhar:
-            raise ConnectionError(f"página {pagina}")
+            raise com_nota(ConnectionError(f"página {pagina}"), self.nota)
         return _pagina(pagina, self.total)
 
 
@@ -110,6 +112,13 @@ def test_interrupcao_e_retomada_sem_repetir_pagina(tmp_path):
 
     assert portal.pedidas == [1, 3]  # a página 1 de novo, só para ler o total de agora
     pd.testing.assert_frame_equal(df, _parse([_pagina(n) for n in (1, 2, 3)]))
+
+
+def test_nota_da_falha_entra_na_mensagem(tmp_path):
+    """A nota do erro da página sai na mensagem, que o ``{exc!r}`` não mostrava."""
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(3,), nota="Antes do 401, 2 download(s) falharam."))
+    assert "a coleta parou (ConnectionError('página 3') Antes do 401, 2 download(s) falharam)" in str(erro.value)
 
 
 def test_falha_da_primeira_requisicao_com_paginas_de_outra_sessao_e_coleta_parcial(tmp_path):

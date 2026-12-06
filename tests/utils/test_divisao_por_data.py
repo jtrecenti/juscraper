@@ -20,6 +20,7 @@ from juscraper.utils.divisao_por_data import (
     partir_ao_meio,
 )
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
+from tests._helpers import com_nota
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -46,6 +47,7 @@ class _Portal:
         self.teto = teto
         self.pedidos: list[tuple[date | None, date | None, int]] = []
         self.falhar_em: tuple[date | None, date | None, int] | None = None
+        self.nota: str | None = None
         self.ignora_datas = False
         # Onde a contagem para (``BuscaComTeto.teto_da_contagem``): no teto, como no ComunicaCNJ, ou acima
         # dele, como no Falcão. ``None`` traz o total inteiro.
@@ -55,7 +57,7 @@ class _Portal:
         janela = (_data(inicio), _data(fim))
         self.pedidos.append((*janela, pagina))
         if (*janela, pagina) == self.falhar_em:
-            raise ConnectionError("portal caiu")
+            raise com_nota(ConnectionError("portal caiu"), self.nota)
         assert pagina * POR_PAGINA <= self.teto or pagina == 1, "pedido além do teto do portal"
         if self.ignora_datas:
             janela = (None, None)
@@ -449,6 +451,18 @@ def test_falha_depois_da_divisao_preserva_o_que_foi_baixado():
     assert (erro.value.resultado["data"] > falha[1]).sum() > 0
     assert (erro.value.resultado["data"] <= falha[1]).sum() == 2 * POR_PAGINA
     assert portal.pedidos[-1] == falha
+
+
+def test_nota_da_falha_da_janela_entra_na_mensagem():
+    """A nota do erro da janela sai na mensagem, que o ``{exc!r}`` não mostrava."""
+    portal = _Portal(_um_por_dia(25), teto=6)
+    _baixar(portal)
+    portal.falhar_em = [pedido for pedido in portal.pedidos if pedido[2] == 3][2]
+    portal.pedidos = []
+    portal.nota = "Antes do 401, 2 download(s) falharam."
+
+    with pytest.raises(ColetaParcialError, match=r": ConnectionError\('portal caiu'\) Antes do 401, 2 download"):
+        _baixar(portal)
 
 
 @pytest.mark.parametrize("falha", [(None, None, 1), (date(2024, 7, 2), HOJE, 1)])
@@ -858,7 +872,7 @@ class _PortalComIndice(_Portal):
     def lista(self, janela: tuple[str | None, str | None], nome: str, pagina: int) -> dict:
         self.pedidos_de_lista.append((nome, pagina))
         if (nome, pagina) == self.falhar_na_lista or (*janela, nome, pagina) == self.falhar_na_janela:
-            raise ConnectionError("portal caiu")
+            raise com_nota(ConnectionError("portal caiu"), self.nota)
         self.pedidos_nas_janelas.append((*janela, nome, pagina))
         if (nome, pagina) == (self.recusar_lista, 1):
             raise _RecusaDoPortal("busca recusada")
@@ -963,6 +977,15 @@ def test_laco_comum_falha_numa_lista_guarda_o_que_veio(falha, mensagem, n_linhas
 
     assert len(erro.value.resultado) == n_linhas
     assert isinstance(erro.value.__cause__, ConnectionError)
+
+
+def test_nota_da_falha_numa_lista_entra_na_mensagem():
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.falhar_na_lista = ("b", 2)
+    portal.nota = "Os arquivos baixados ficaram em /tmp/x."
+
+    with pytest.raises(ColetaParcialError, match=r"falhou \(ConnectionError\('portal caiu'\) Os arquivos baixados"):
+        baixar_com_teto(portal.busca(), selecao_de_paginas([1, 2]), None, None, auto_chunk=True)
 
 
 def test_laco_comum_recusa_na_pagina_1_de_uma_lista_sobe_como_veio():
