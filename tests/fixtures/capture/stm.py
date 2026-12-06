@@ -78,6 +78,10 @@ CENARIOS_PROCESSOS: list[tuple[str, str, int, dict[str, Any]]] = [
     # Processo do STM, com relator e revisor.
     ("processos/stm_relator.html", "7000374-06.2020.7.00.0000", 1, {}),
     ("processos/no_results.html", "9999999-99.9999.9.99.9999", 1, {}),
+    # Partes com mojibake (UTF-8 gravado como windows-1252): "1Âº SGT", "ROGÃ©RIO".
+    ("processos/mojibake.html", "0000101-87.2014.7.02.0102", 1, {}),
+    # Mojibake cujo segundo byte é um controle C1 cru: "GALVÃ\x83O".
+    ("processos/mojibake_c1.html", "0000054-45.2016.7.02.0102", 1, {}),
 ]
 
 # Movimentações de processos físicos: arquivo em ``movimentacoes/`` e o ``id_processo``.
@@ -92,6 +96,8 @@ CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
     ("movimentacoes/da_busca_de_processos.html", "f4e3311f31de48c957f56553e2899029"),
     # Resposta vazia nas duas rodadas da coleta de 05/12/2026.
     ("movimentacoes/vazio.html", "711353f21c4f5720aa2e6e192358e9e8"),
+    # Mojibake em uma e em duas camadas ("OfÃ\xadcio", "DecisÃ\x83Â£o").
+    ("movimentacoes/mojibake.html", "4f10fc44959c2538eb047cd5e78f085a"),
 ]
 
 

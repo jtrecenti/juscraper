@@ -73,6 +73,7 @@ def _baixar_um(request_fn: Callable[..., Any], id_processo: str) -> str:
         params=build_movimentacoes_params(id_processo),
         on_response=conferir_bloqueio,
     )
+    resp.encoding = "utf-8"  # o modal pode vir sem charset, e o requests leria latin-1
     fragmento: str = resp.text
     return fragmento if ler_movimentacoes(fragmento, id_processo=id_processo) else ""
 

@@ -19,7 +19,7 @@ import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
-from ...core.parse_utils import ler_data_hora_br
+from ...core.parse_utils import desfazer_mojibake, ler_data_hora_br
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.
 COLUNAS = [
@@ -89,7 +89,8 @@ def ler_movimentacoes(fragmento: str, *, id_processo: object = None) -> list[dic
             movimentações.
     """
     movimentacoes = []
-    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(fragmento)):
+    # O mojibake sai antes do ``strip``, que cortaria o par ``"Ã\xa0"`` (o ``à``) no fim de um trecho.
+    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(desfazer_mojibake(fragmento))):
         if not trecho:
             continue
         urls = _DOCUMENTO.findall(trecho)

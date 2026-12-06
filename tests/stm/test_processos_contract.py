@@ -296,6 +296,27 @@ def test_data_de_autuacao_fora_do_formato_vira_nat():
 
 
 @responses.activate
+def test_mojibake_das_partes_e_desfeito(mocker):
+    r"""O nome gravado na origem como windows-1252 ("ROGÃ©RIO", "GALVÃ\x83O") volta ao texto que codificava."""
+    mocker.patch("time.sleep")
+    _add("mojibake.html", "0000101-87.2014.7.02.0102")
+    _add("mojibake_c1.html", "0000054-45.2016.7.02.0102")
+    stm = jus.scraper("stm", sleep_time=0)
+
+    nomes = [
+        parte["nome"]
+        for numero in ("0000101-87.2014.7.02.0102", "0000054-45.2016.7.02.0102")
+        for partes in stm.listar_processos(numero)["partes"]
+        for parte in partes
+    ]
+
+    assert "1º SGT. ROBSON ROGéRIO DA SILVA" in nomes
+    assert "CAP. FLáVIA CORREIA LIMA HUBER COSTA" in nomes
+    assert "MATHEUS GALVÃO DOS SANTOS" in nomes
+    assert not any("Ã©" in nome or "Âº" in nome or "Ã\x83" in nome for nome in nomes)
+
+
+@responses.activate
 def test_retomada_devolve_os_assuntos_como_lista(mocker, tmp_path):
     """Na pasta de ``retomada`` a lista de assuntos vai como JSON e volta lista, igual à da coleta sem pasta."""
     mocker.patch("time.sleep")

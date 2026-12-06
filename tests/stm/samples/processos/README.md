@@ -12,3 +12,5 @@ Cada página traz até 200 processos (`rows=200`; o portal corta em 200 mesmo pe
 | `por_numero.html` | `0000002-80.2014.7.10.0010` (o mesmo número em três classes e dois órgãos) |
 | `stm_relator.html` | `7000374-06.2020.7.00.0000` (processo do STM, com relator) |
 | `no_results.html` | `9999999-99.9999.9.99.9999`: o portal mostra "Nenhum documento encontrado" |
+| `mojibake.html` | `0000101-87.2014.7.02.0102` (partes gravadas na origem como windows-1252: `1Âº SGT`, `ROGÃ©RIO`, `FLÃ¡VIA`) |
+| `mojibake_c1.html` | `0000054-45.2016.7.02.0102` (mojibake cujo segundo byte é um controle C1 cru: `GALVÃ\x83O`) |

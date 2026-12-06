@@ -17,6 +17,8 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
 * ``traduzir_c1_cp1252`` troca os caracteres de controle C1 (U+0080 a U+009F)
   pelos do windows-1252 que eles representam, nos portais que mandam aspas e
   travessões do windows-1252 dentro de texto lido como latin-1 ou UTF-8.
+* ``desfazer_mojibake`` desfaz o UTF-8 que a origem gravou como windows-1252
+  (``"IntimaÃ§Ã£o"``), nas duas abas de processos do STM.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
   (ementa, decisão, inteiro teor) os caracteres que atrapalham a busca, sem
   mexer em quebras de linha nem em espaços.
@@ -289,6 +291,64 @@ def ler_data_hora_br(valor: object) -> datetime | None:
         )
     except ValueError:
         return None
+
+
+#: O inverso de :data:`_C1_PARA_CP1252`: o caractere do windows-1252 -> o byte 0x80-0x9F.
+_CP1252_ALTO = {caractere: ord(controle) for controle, caractere in _C1_PARA_CP1252.items()}
+#: Um par de mojibake: o primeiro byte de um caractere UTF-8 de dois bytes lido como windows-1252 ("Ã", "Â")
+#: seguido do segundo byte lido do mesmo jeito (0x80-0xBF: o caractere do windows-1252 ou o controle C1 cru).
+_PAR_MOJIBAKE = re.compile("[ÂÃ][\x80-\xbf" + "".join(_CP1252_ALTO) + "]")
+#: Aspas, aspas angulares e reticências (cruas ou do windows-1252), que também fecham uma palavra terminada
+#: num "Ã" legítimo (``"“MAÇÔ``).
+_FECHAM_PALAVRA = frozenset("”’»«…\x94\x92\x85")
+
+
+def _par_legitimo(par: re.Match[str]) -> bool:
+    """Se o par é um "Ã" legítimo seguido de espaço ou pontuação, e não mojibake.
+
+    O espaço sem quebra depois de letra maiúscula é o "Ã" do fim da palavra
+    (o mojibake dele, o ``à``, não vem em palavra maiúscula). Aspas e
+    reticências seguidas de algo que não é letra fecham a palavra (o
+    ``"ANTÃ”NIO"``, com letra depois, é o ``Ô``).
+    """
+    texto, inicio, fim = par.string, par.start(), par.end()
+    if texto[inicio + 1] == "\xa0":
+        return inicio > 0 and texto[inicio - 1].isupper()
+    return texto[inicio + 1] in _FECHAM_PALAVRA and not (fim < len(texto) and texto[fim].isalpha())
+
+
+def _desfazer_par(par: re.Match[str]) -> str:
+    """O caractere que o par codificava; todo par de ``_PAR_MOJIBAKE`` é um UTF-8 de dois bytes válido."""
+    if _par_legitimo(par):
+        return par.group(0)
+    return bytes(_CP1252_ALTO.get(ch, ord(ch)) for ch in par.group(0)).decode("utf-8")
+
+
+def desfazer_mojibake(texto: str) -> str:
+    r"""Desfaz o UTF-8 que a origem gravou como windows-1252 (``"IntimaÃ§Ã£o"`` volta a ``"Intimação"``).
+
+    Troca cada par ``Ã``/``Â`` + segundo byte que volta a um caractere UTF-8
+    válido, e não o texto inteiro, para pegar o texto misto (``"alteração do
+    Ã³rgÃ£o"``), em que a conversão do texto todo falharia no ``ç`` legítimo.
+    Repete até cinco vezes, para o texto convertido mais de uma vez
+    (``"deliberaÃ\x83Â§Ã\x83Â£o"``); só os caracteres de dois bytes, e não
+    os de três (``"â€œ"``, as aspas curvas), que a dupla conversão deixaria
+    sem volta. O controle C1 solto, fora de um par, fica como veio, e o "Ã"
+    legítimo seguido de espaço sem quebra, aspas ou reticências no fim da
+    palavra (``"IRMÃ\xa0DE"``, ``"“MAÇÔ``) também. A caixa não é adivinhada: o texto que a origem passou a
+    maiúsculas depois do mojibake (``"ROGÃ©RIO"``) volta com a letra que o
+    par codificava (``"ROGéRIO"``).
+
+    Examples: Exemplo
+        >>> desfazer_mojibake("IntimaÃ§Ã£o do Ã³rgÃ£o")
+        'Intimação do órgão'
+        >>> desfazer_mojibake("SÃO PAULO")
+        'SÃO PAULO'
+    """
+    # Cada troca encurta o texto (dois caracteres viram um), e o laço para quando nada mais muda.
+    while (novo := _PAR_MOJIBAKE.sub(_desfazer_par, texto)) != texto:
+        texto = novo
+    return texto
 
 
 _DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
