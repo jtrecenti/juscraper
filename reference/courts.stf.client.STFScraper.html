@@ -289,7 +289,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando o objeto JSON da busca vem sem <code>result</code> (corpo de erro). Subclasse de <code>ValueError</code>.</td>
+<td>Quando o objeto JSON da busca vem sem <code>result</code> (corpo de erro). Subclasse de <code>ValueError</code>. A subclasse <code>BuscaRecusadaError</code> sai quando a API recusa a busca (403 com <code>detail</code>), com a mensagem dela.</td>
 </tr>
 <tr class="odd">
 <td></td>
@@ -411,7 +411,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando o objeto JSON da busca vem sem <code>result</code> (corpo de erro), com a página pedida. Subclasse de <code>ValueError</code>.</td>
+<td>Quando o objeto JSON da busca vem sem <code>result</code> (corpo de erro), com a página pedida. Subclasse de <code>ValueError</code>. A subclasse <code>BuscaRecusadaError</code> sai quando a API recusa a busca (403 com <code>detail</code>, como o limite de documentos por consulta), com a mensagem dela.</td>
 </tr>
 <tr class="even">
 <td></td>
