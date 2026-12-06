@@ -24,7 +24,7 @@ import logging
 import time
 
 from juscraper.core.exceptions import BuscaRecusadaError
-from juscraper.courts.stf._collection import bounds_payload
+from juscraper.courts.stf._coleta import bounds_payload
 from juscraper.courts.stf.client import STFScraper, _levantar_limite_da_api
 from juscraper.courts.stf.download import BASE_URL
 from tests.stf._collection_helpers import payload_esperado

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
@@ -17,6 +18,8 @@ from juscraper.utils.deprecacao import resolver_checkpoint_deprecado
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
+from ._checkpoint import AVISO_PASTA_LEGADA, pasta_legada
+from ._coleta import Coleta
 from ._collection import Collection
 from ._input import search_input
 from ._tls import _STFTLSAdapter
@@ -128,8 +131,10 @@ class STFScraper(HTTPScraper):
         Com ``paginas=None``, divide buscas acima do teto em janelas de datas
         disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e
         IDs, sem garantir snapshot: alterações que conservam o total podem passar.
-        A ``retomada`` retoma janelas completas como observações datadas; uma janela
-        incompleta reinicia na página 1, sem unir tentativas.
+        A ``retomada`` não pede de novo a janela concluída, que fica como
+        observação datada; a incompleta é contada de novo e continua de onde
+        parou, ou, se a contagem dela mudou desde a sessão anterior, recomeça na
+        página 1 com ``UserWarning``, sem unir tentativas.
 
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
@@ -161,20 +166,29 @@ class STFScraper(HTTPScraper):
                 * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
                   Default ``250``.
                 * ``retomada`` (str | Path | None): Pasta da coleta retomável,
-                  com as páginas e o manifesto. Sem ela, não grava arquivos.
-                  A pasta com a coleta da mesma busca é retomada; a vazia ou
-                  ausente começa uma coleta nova; a de outra busca, ou com
-                  outros arquivos, levanta ``ValueError`` e nunca é
-                  sobrescrita. ``checkpoint_dir`` é o nome antigo, deprecado,
-                  e ``resume`` é deprecado e ignorado (os dois com
-                  ``DeprecationWarning``).
+                  no formato comum (cada página em Parquet, cada janela de
+                  datas à parte). Sem ela, não grava arquivos. A pasta com a
+                  coleta da mesma busca é retomada; a vazia ou ausente começa
+                  uma coleta nova; a de outra busca, corrompida ou com outros
+                  arquivos levanta ``PastaRecusadaError`` antes de requisitar e
+                  nunca é sobrescrita. A pasta no formato antigo do STF
+                  (gravada até a 0.6.0) continua sendo lida e retomada, com
+                  ``DeprecationWarning``, até a 0.8.0. ``checkpoint_dir`` é o
+                  nome antigo, deprecado, e ``resume`` é deprecado e ignorado
+                  (os dois com ``DeprecationWarning``).
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Página além do teto, dia saturado, contagem inexata ou
-                alterada, IDs inválidos, ou pasta de ``retomada`` de outra busca,
-                corrompida ou com outros arquivos.
+                alterada, IDs inválidos. A subclasse ``PastaRecusadaError`` sai
+                quando a pasta de ``retomada`` é de outra busca, está
+                corrompida, tem outros arquivos ou guarda IDs duplicados entre
+                janelas concluídas.
+            ColetaParcialError: Com ``retomada``, quando a coleta para (por
+                qualquer dos erros daqui) com alguma página gravada: o
+                ``.resultado`` traz o que está na pasta, e o erro original fica
+                em ``__cause__``. Repetir a mesma chamada baixa só o que falta.
             InvalidJSONResponseError: Quando o corpo da busca não é JSON
                 (página de manutenção ou do proxy) depois das novas tentativas
                 do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
@@ -215,7 +229,11 @@ class STFScraper(HTTPScraper):
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
             _pesquisa_ou_tudo(pesquisa), kwargs,
         )
-        df = Collection(self._buscar, self.sleep_time, inp, limites).run()
+        if pasta_legada(inp.retomada):  # o formato antigo do STF, até a 0.8.0
+            avisar(AVISO_PASTA_LEGADA.format(pasta=inp.retomada), DeprecationWarning)
+            df = Collection(self._buscar, self.sleep_time, inp, limites).run()
+        else:
+            df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
         return df
 

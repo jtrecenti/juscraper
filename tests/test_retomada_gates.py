@@ -84,9 +84,9 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
     ),
 }
 
-#: Arquivos com pasta de retomada própria, até a migração para o motor comum.
+#: Arquivos com pasta de retomada própria, até a migração para o motor comum. A pasta antiga do STF
+#: (``courts/stf/_checkpoint.py``), lida e retomada até a 0.8.0, usa a trava e o nome do manifesto do motor.
 PASTA_PROPRIA: dict[str, str] = {
-    "courts/stf/_checkpoint.py": "a pasta própria do STF migra para o motor comum no PR do STF da série (#9)",
     "aggregators/falcao/_checkpoint.py": _FALCAO,
 }
 

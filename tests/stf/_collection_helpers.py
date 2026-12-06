@@ -155,3 +155,21 @@ def add_sample(sample, integral=False, **kwargs):
     responses.add(responses.POST, BASE_URL, json=response, match=[match])
     if kwargs.get("pagina", 1) == 1:
         responses.add(responses.POST, BASE_URL, json=response, match=[count_match])
+
+
+def coletar_no_formato_antigo(stf, pesquisa=None, **kwargs):
+    """Coleta pela pasta antiga do STF (``version`` 1), como a 0.6.0 gravava, sem passar pelo ``listar_decisoes``.
+
+    A coleta nova grava no formato comum; os contratos da pasta antiga, lida e
+    retomada até a 0.8.0, precisam dela gravada como antes.
+    """
+    from juscraper.courts.stf._collection import Collection
+    from juscraper.courts.stf._input import search_input
+    from juscraper.courts.stf.schemas import InputListarDecisoesSTF
+    from juscraper.utils.params import normalize_paginas
+
+    kwargs["paginas"] = normalize_paginas(kwargs.get("paginas"))
+    inp, limites = search_input(
+        InputListarDecisoesSTF, "STFScraper.listar_decisoes()", "*" if pesquisa is None else pesquisa, kwargs
+    )
+    return Collection(stf._buscar, stf.sleep_time, inp, limites).run()  # noqa: SLF001 - a busca do raspador, como o client a passa

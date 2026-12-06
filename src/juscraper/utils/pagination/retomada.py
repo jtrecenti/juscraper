@@ -10,13 +10,14 @@ parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
   parâmetros validados), a unidade, os ``*_fim`` que o pipeline preencheu com
   hoje na primeira sessão, a versão do juscraper que a criou, os totais lidos
   na última sessão, a ordem das páginas pedidas, na busca dividida por data
-  o fim fixado das janelas e, na busca por cursor, as partes que chegaram
-  ao fim;
+  o fim fixado das janelas e as partes que chegaram ao fim (a busca por
+  cursor, a janela conferida);
 - ``indice.jsonl``: uma linha por unidade concluída (com quantos itens e as
   chaves dela, para a conferência de repetição, o motivo do item que falhou
   e o cursor da página seguinte); na busca dividida, uma por janela visitada
   (com o total dela) e, no portal que responde com um índice de listas, uma
-  com as listas da janela e uma com o total de cada lista. O arquivo só
+  com as listas da janela e uma com o total de cada lista; na tentativa que
+  recomeça, uma que descarta as unidades gravadas da parte. O arquivo só
   recebe linhas no fim, e a última linha de uma unidade vale;
 - ``paginas/`` e ``partes/``: a tabela de cada unidade, já lida pelo parse
   do raspador, em Parquet (:mod:`._parquet`); ``partes/`` guarda as das
@@ -297,13 +298,17 @@ class _Indice:
         """Põe no índice em memória uma linha do ``indice.jsonl``, lida da pasta ou acabada de gravar.
 
         O total e as listas de uma janela, e a unidade gravada de novo (o item
-        que falhou e foi pedido outra vez), valem pelo último registro.
+        que falhou e foi pedido outra vez), valem pelo último registro. O
+        registro ``descartar`` tira da parte as unidades gravadas antes dele
+        (:meth:`Retomada.descartar`).
         """
         parte = registro["janela"] or ""
         if "total" in registro:
             self.janelas[parte] = registro["total"]
         elif "listas" in registro:
             self.listas[parte] = registro["listas"]
+        elif registro.get("descartar"):
+            self.paginas.pop(parte, None)  # a tentativa que recomeça: as unidades gravadas antes saem
         else:
             self.paginas.setdefault(parte, {})[registro["pagina"]] = PaginaGravada(
                 registro["itens"], tuple(registro["chaves"]), registro["arquivo"],
@@ -575,6 +580,29 @@ class Retomada:
             registro["cursor"] = cursor
         self._estado.acrescentar(registro)
 
+    def descartar(self, janela: str | None = None) -> int:
+        """Tira do índice e da leitura as unidades gravadas desta parte (ou da ``janela``), sem apagar arquivos.
+
+        Para a coleta cuja tentativa recomeça: a parte incompleta cujo total
+        mudou entre as sessões é baixada de novo desde a primeira unidade, e as
+        unidades da tentativa anterior não entram na tabela, na coleta parcial
+        nem em :meth:`gravadas`. Vai para o ``indice.jsonl`` uma linha, que
+        vale no ponto em que está: as unidades gravadas depois dela são as da
+        nova tentativa. Os arquivos ficam na pasta, e a nova tentativa grava
+        por cima dos de mesmo número; a queda entre o arquivo novo e a linha
+        dele faz a retomada pedir a unidade de novo, como em :meth:`gravar`. O
+        total, as listas e a conclusão da parte não mudam. Sem unidade
+        gravada, não grava nada.
+
+        Returns:
+            Quantas unidades saíram.
+        """
+        chave = self._chave(janela)
+        n_unidades = len(self._indice.paginas.get(chave, {}))
+        if n_unidades:
+            self._estado.acrescentar({"janela": chave, "descartar": True})
+        return n_unidades
+
     def ultima(self) -> tuple[int, PaginaGravada] | None:
         """A maior unidade gravada nesta parte e o registro dela (com o ``cursor``); ``None`` sem nenhuma."""
         gravadas = self._indice.paginas.get(self._chave(), {})
@@ -585,11 +613,15 @@ class Retomada:
 
     @property
     def concluida(self) -> bool:
-        """Se a busca por cursor desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
+        """Se a coleta desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
         return self._chave() in self.manifesto["concluidas"]
 
     def concluir(self) -> None:
-        """Registra que a busca por cursor desta parte chegou ao fim: a retomada não a pede de novo."""
+        """Registra que a coleta desta parte chegou ao fim: a retomada não a pede de novo.
+
+        A busca por cursor a conclui na última página; a coleta que confere
+        cada parte no fim (a contagem de novo, as chaves), depois da conferência.
+        """
         if not self.concluida:
             self.manifesto["concluidas"].append(self._chave())
             self._estado.gravar_manifesto()

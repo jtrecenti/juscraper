@@ -631,3 +631,61 @@ def test_pasta_de_outro_formato_levanta(tmp_path):
 
     with pytest.raises(PastaRecusadaError, match="outro formato"):
         _baixar(tmp_path, _Portal())
+
+
+def _tabela(*ids: str) -> pd.DataFrame:
+    return pd.DataFrame({"id": list(ids)})
+
+
+def _parquets(pasta) -> list[str]:
+    return sorted(caminho.relative_to(pasta).as_posix() for caminho in pasta.rglob("*.parquet"))
+
+
+def test_descartar_tira_as_unidades_da_parte_da_leitura_sem_apagar_arquivos(tmp_path):
+    """A tentativa que recomeça: as unidades gravadas antes saem do índice e da tabela, e as depois valem."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        janela = retomada.parte("2024-01-01_2024-01-31")
+        janela.gravar(1, _tabela("a", "b"), (2, ["a", "b"]))
+        janela.gravar(2, _tabela("c"), (1, ["c"]))
+        retomada.gravar(1, _tabela("raiz"), (1, ["raiz"]))
+        janela.registrar_janela("", 3)
+        janela.concluir()
+        assert janela.descartar() == 2
+        assert janela.gravadas() == {}
+        assert janela.descartar() == 0  # sem unidade gravada, não grava nada
+        assert janela.total_da_janela("") == 3
+        assert janela.concluida  # o total e a conclusão ficam
+        arquivos = _parquets(tmp_path)
+        janela.gravar(1, _tabela("x"), (1, ["x"]))
+
+    assert _parquets(tmp_path) == arquivos  # nada apagado; a unidade nova grava por cima da de mesmo número
+    linhas = [json.loads(linha) for linha in (tmp_path / INDICE).read_text().splitlines()]
+    assert linhas.count({"janela": "2024-01-01_2024-01-31", "descartar": True}) == 1
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert set(retomada.parte("2024-01-01_2024-01-31").gravadas()) == {1}
+        assert set(retomada.gravadas()) == {1}  # a outra parte não muda
+    # A janela apareceu antes da raiz no índice: a leitura segue a ordem das partes.
+    pd.testing.assert_frame_equal(tabela_da_retomada(tmp_path, lambda _: _tabela()), _tabela("x", "raiz"))
+
+
+def test_descartar_com_queda_antes_da_linha_da_unidade_nova_pede_a_unidade_de_novo(tmp_path):
+    """A unidade nova grava por cima do arquivo descartado; sem a linha dela, a retomada não lê o arquivo antigo."""
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        retomada.gravar(1, _tabela("velho"), (1, ["velho"]))
+        assert retomada.descartar() == 1
+        retomada.gravar(1, _tabela("novo"), (1, ["novo"]))
+    # A queda entre os dois passos da unidade nova: o arquivo dela fica, a linha não.
+    indice = tmp_path / INDICE
+    linhas = indice.read_text(encoding="utf-8").splitlines()
+    assert json.loads(linhas[-1])["chaves"] == ["novo"]
+    indice.write_text("".join(f"{linha}\n" for linha in linhas[:-1]), encoding="utf-8")
+
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        assert retomada.gravadas() == {}
+    assert tabela_da_retomada(tmp_path, lambda _: _tabela()).empty

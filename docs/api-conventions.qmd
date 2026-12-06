@@ -741,10 +741,15 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   (`cjsg_parse` on the folder returns every row). TJAP does not publish
   the total: a short page already stored ends the resume without a request,
   and there is no warning of a changed total.
-  STF `listar_decisoes` and Falcão `listar_decisoes` and
-  `listar_decisoes_download` take the same `retomada`, with their own folder
-  format (STF: the windows of its split and a checksum per page; Falcão: the
-  JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
+  STF `listar_decisoes` uses the same folder format, with each date window
+  of its full collection stored apart (see "STF collection and checkpoints").
+  A folder written by juscraper 0.6.0 or earlier in the old STF format
+  (`manifest.json` with `version` 1 and a checksummed JSON file per page) is
+  still read and resumed, with a `DeprecationWarning`, until 0.8.0, when that
+  support is removed; finish that collection in it, and start new ones in a
+  new folder. Falcão `listar_decisoes` and `listar_decisoes_download` take the
+  same `retomada` with their own folder format (the JSON of each page). In
+  STF and Falcão, the old `checkpoint_dir` is a deprecated alias of
   `retomada`, and `resume` is deprecated and ignored: a folder holding the
   same search always resumes.
 - An empty or missing folder starts a collection (so does one holding only
