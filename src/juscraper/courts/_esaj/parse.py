@@ -518,7 +518,7 @@ def ler_diretorio(
     # resumir_falhas: é por ela que se sabe quais baixar de novo.
     raise ColetaParcialError(
         f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) em {pasta} falharam: "
-        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro).rstrip('.')}. "
+        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro)}. "
         f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
         ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",
         resultado=resultado,

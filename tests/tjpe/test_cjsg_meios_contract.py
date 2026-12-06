@@ -26,7 +26,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpe.download import _levantar_parcial_dos_meios
-from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from tests._helpers import com_nota, load_sample, urlencoded_body_subset_matcher
 from tests.tjpe.test_cjsg_contract import (
     BOTAO_ACORDAOS,
     BOTAO_MONOCRATICAS,
@@ -199,22 +199,17 @@ def test_falha_na_paginacao_fisica_para_antes_dos_eletronicos(mocker):
     assert len(responses.calls) == 4
 
 
-def _com_nota(erro: Exception, nota: str) -> Exception:
-    erro.add_note(nota)
-    return erro
-
-
 def test_nota_da_falha_do_meio_entra_na_mensagem(mocker):
     """A nota do erro da busca do meio sai na mensagem, que o ``{exc!r}`` não mostrava."""
     mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", return_value=pd.DataFrame({"n": [1]}))
-    exc = _com_nota(ConnectionError("portal caiu"), "Antes do 401, 2 download(s) falharam.")
+    exc = com_nota(ConnectionError("portal caiu"), "Antes do 401, 2 download(s) falharam.")
 
     with pytest.raises(ColetaParcialError, match=r"falhou \(ConnectionError\('portal caiu'\) Antes do 401, 2 "):
         _levantar_parcial_dos_meios(exc, ["<html/>"], "ELETRONICO", None, "acordaos")
 
 
 def test_nota_do_erro_de_leitura_do_meio_anterior_entra_na_nota_da_falha(mocker):
-    leitura = _com_nota(TypeError("item inesperado"), "cjsg_parse: é o item 1 da lista de páginas brutas.")
+    leitura = com_nota(TypeError("item inesperado"), "cjsg_parse: é o item 1 da lista de páginas brutas.")
     mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", side_effect=leitura)
     exc = ConnectionError("portal caiu")
 
@@ -226,7 +221,7 @@ def test_nota_do_erro_de_leitura_do_meio_anterior_entra_na_nota_da_falha(mocker)
 def test_nota_da_coleta_parcial_do_meio_entra_na_mensagem(mocker):
     """O ``ColetaParcialError`` da paginação do meio leva as notas dele para a mensagem final."""
     mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", return_value=pd.DataFrame({"n": [1]}))
-    parcial = _com_nota(
+    parcial = com_nota(
         ColetaParcialError("TJPE: a página 2 falhou.", resultado=pd.DataFrame({"n": [2]}), falhas=[]),
         "Os arquivos baixados ficaram em /tmp/x.",
     )

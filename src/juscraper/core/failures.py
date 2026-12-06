@@ -319,14 +319,20 @@ def notas_do_erro(exc: BaseException) -> list[str]:
 
 
 def descrever_erro(exc: BaseException) -> str:
-    """O ``repr`` de ``exc`` seguido das notas dele, para embutir o erro original numa mensagem.
+    """O ``repr`` de ``exc`` seguido das notas dele, para embutir o erro original no meio de uma frase.
 
     ``{exc!r}`` e ``str(exc)`` não mostram as notas (``__notes__``), e elas
     trazem o que o usuário precisa saber, como a pasta que ficou com os
     arquivos baixados ou as falhas anteriores ao 401. Toda mensagem que cita
-    a exceção de uma janela, página ou busca a descreve por aqui.
+    a exceção de uma janela, página ou busca a descreve por aqui. Sai sem o
+    ponto final da última nota, que a frase de quem chama fecha.
     """
-    return " ".join([repr(exc), *notas_do_erro(exc)])
+    return " ".join([repr(exc), *notas_do_erro(exc)]).rstrip(".")
+
+
+def texto_do_erro(exc: BaseException) -> str:
+    """O texto de ``exc`` seguido das notas dele, para repetir outro ``ColetaParcialError`` numa mensagem nova."""
+    return " ".join([str(exc), *notas_do_erro(exc)])
 
 
 def resumir_falhas(falhas: list[str], descricao: str) -> str:

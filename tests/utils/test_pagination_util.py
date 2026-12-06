@@ -35,6 +35,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
     selecao_de_paginas,
 )
+from tests._helpers import com_nota
 
 P = selecao_de_paginas
 
@@ -482,10 +483,7 @@ def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, nota=None,
     def buscar(pagina: int) -> int:
         pedidas.append(pagina)
         if pagina in falhas:
-            erro = ConnectionError(f"página {pagina}")
-            if nota:
-                erro.add_note(nota)
-            raise erro
+            raise com_nota(ConnectionError(f"página {pagina}"), nota)
         return pagina
 
     return pedidas, baixar_paginas_pedidas(
@@ -639,15 +637,13 @@ class TestColetaParcial:
         """A nota (como a da pasta que ficou) sai na mensagem, que o ``{exc!r}`` não mostrava."""
         with pytest.raises(ColetaParcialError) as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, nota="Os arquivos baixados ficaram em /tmp/x.")
-        assert "falhou (ConnectionError('página 3') Os arquivos baixados ficaram em /tmp/x.), e a busca" in str(
+        assert "falhou (ConnectionError('página 3') Os arquivos baixados ficaram em /tmp/x), e a busca" in str(
             erro.value
         )
 
     def test_nota_do_erro_de_leitura_entra_na_nota_da_falha(self):
         def ler_quebrado(_brutos):
-            erro = TypeError("item inesperado")
-            erro.add_note("cjsg_parse: é o item 1 da lista de páginas brutas.")
-            raise erro
+            raise com_nota(TypeError("item inesperado"), "cjsg_parse: é o item 1 da lista de páginas brutas.")
 
         with pytest.raises(ConnectionError) as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)

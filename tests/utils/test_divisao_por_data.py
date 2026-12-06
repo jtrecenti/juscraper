@@ -20,6 +20,7 @@ from juscraper.utils.divisao_por_data import (
     partir_ao_meio,
 )
 from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
+from tests._helpers import com_nota
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -57,7 +58,7 @@ class _Portal:
         janela = (_data(inicio), _data(fim))
         self.pedidos.append((*janela, pagina))
         if (*janela, pagina) == self.falhar_em:
-            raise _caiu(self.nota)
+            raise com_nota(ConnectionError("portal caiu"), self.nota)
         assert pagina * POR_PAGINA <= self.teto or pagina == 1, "pedido além do teto do portal"
         if self.ignora_datas:
             janela = (None, None)
@@ -71,14 +72,6 @@ class _Portal:
         if self.teto_da_contagem is not None:
             total = min(total, self.teto_da_contagem)
         return {"total": total, "itens": na_janela[corte:corte + POR_PAGINA]}
-
-
-def _caiu(nota: str | None) -> ConnectionError:
-    """A queda do portal de mentira, com a ``nota``, se houver."""
-    erro = ConnectionError("portal caiu")
-    if nota:
-        erro.add_note(nota)
-    return erro
 
 
 def _baixar(
@@ -770,7 +763,7 @@ class _PortalComIndice(_Portal):
     def lista(self, janela: tuple[str | None, str | None], nome: str, pagina: int) -> dict:
         self.pedidos_de_lista.append((nome, pagina))
         if (nome, pagina) == self.falhar_na_lista or (*janela, nome, pagina) == self.falhar_na_janela:
-            raise _caiu(self.nota)
+            raise com_nota(ConnectionError("portal caiu"), self.nota)
         self.pedidos_nas_janelas.append((*janela, nome, pagina))
         if (nome, pagina) == (self.recusar_lista, 1):
             raise _RecusaDoPortal("busca recusada")

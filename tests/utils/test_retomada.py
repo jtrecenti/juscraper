@@ -29,6 +29,7 @@ from juscraper.utils.pagination import _parquet as parquet_mod
 from juscraper.utils.pagination import retomada as retomada_mod
 from juscraper.utils.pagination.retomada import INDICE, MANIFESTO, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
+from tests._helpers import com_nota
 
 POR_PAGINA = 2
 
@@ -70,10 +71,7 @@ class _Portal:
     def __call__(self, pagina: int) -> dict:
         self.pedidas.append(pagina)
         if pagina in self.falhar:
-            erro = ConnectionError(f"página {pagina}")
-            if self.nota:
-                erro.add_note(self.nota)
-            raise erro
+            raise com_nota(ConnectionError(f"página {pagina}"), self.nota)
         return _pagina(pagina, self.total)
 
 
@@ -120,7 +118,7 @@ def test_nota_da_falha_entra_na_mensagem(tmp_path):
     """A nota do erro da página sai na mensagem, que o ``{exc!r}`` não mostrava."""
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,), nota="Antes do 401, 2 download(s) falharam."))
-    assert "a coleta parou (ConnectionError('página 3') Antes do 401, 2 download(s) falharam.)" in str(erro.value)
+    assert "a coleta parou (ConnectionError('página 3') Antes do 401, 2 download(s) falharam)" in str(erro.value)
 
 
 def test_falha_da_primeira_requisicao_com_paginas_de_outra_sessao_e_coleta_parcial(tmp_path):

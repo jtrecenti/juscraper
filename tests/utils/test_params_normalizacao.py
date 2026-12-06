@@ -21,6 +21,7 @@ from juscraper.utils.params import (
     validate_intervalo_datas,
 )
 from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
+from tests._helpers import com_nota
 
 # --- __all__ ---
 
@@ -435,9 +436,7 @@ class TestRunChunkedSearch:
     def test_nota_da_falha_da_janela_entra_no_resumo(self):
         def fetch(i, _f):
             if i == "01/01/2023":
-                erro = RuntimeError("boom")
-                erro.add_note("Os arquivos baixados ficaram em /tmp/x.")
-                raise erro
+                raise com_nota(RuntimeError("boom"), "Os arquivos baixados ficaram em /tmp/x.")
             return pd.DataFrame({"cd_acordao": [f"a-{i}"]})
 
         with pytest.raises(ColetaParcialError) as exc_info:

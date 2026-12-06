@@ -8,6 +8,7 @@ de cada lugar já divergiram (o ``AttributeError`` de um, o ``RuntimeError`` de
 outro).
 """
 import ast
+from typing import TypeGuard
 
 import pytest
 
@@ -322,10 +323,9 @@ ordem = list(dict.fromkeys(colunas))
 
 
 def _anotada_como_excecao(anotacao: ast.expr | None) -> bool:
-    """A anotação cita ``Exception``, ``BaseException`` ou uma classe ``...Error``."""
+    """A anotação cita ``Exception``, ``BaseException`` ou uma classe ``...Error`` (também ``requests.HTTPError``)."""
     return anotacao is not None and any(
-        isinstance(no, ast.Name) and (no.id in {"Exception", "BaseException"} or no.id.endswith("Error"))
-        for no in ast.walk(anotacao)
+        nome in {"Exception", "BaseException"} or nome.endswith("Error") for nome in nomes_em(anotacao)
     )
 
 
@@ -333,39 +333,34 @@ _NOMES_DE_EXCECAO = frozenset({"exc", "erro", "err", "error", "excecao"})
 """Nomes que o pacote dá à exceção desempacotada num laço, como ``for i, f, exc in falhas``."""
 
 
-def _alvos_de_laco(funcao: ast.AST) -> set[str]:
-    """Os nomes de :data:`_NOMES_DE_EXCECAO` (ou ``erro_*``) nos alvos de ``for`` e de compreensão."""
-    alvos = [no.target for no in ast.walk(funcao) if isinstance(no, ast.For | ast.AsyncFor | ast.comprehension)]
-    return {
-        no.id for alvo in alvos for no in ast.walk(alvo)
-        if isinstance(no, ast.Name) and (no.id in _NOMES_DE_EXCECAO or no.id.startswith("erro_"))
-    }
+def _nome_de_excecao(no: ast.AST) -> TypeGuard[ast.Name]:
+    return isinstance(no, ast.Name) and (no.id in _NOMES_DE_EXCECAO or no.id.startswith("erro_"))
 
 
 def _excecoes_por_repr(arvore: ast.Module) -> list[int]:
     """Linhas que descrevem uma exceção por ``{<erro>!r}`` ou ``repr(<erro>)``, sem as notas.
 
     A exceção é o nome de um ``except ... as <erro>`` da função (ou de uma que
-    a contém), um parâmetro anotado como exceção ou o nome de exceção
-    desempacotado num laço (:func:`_alvos_de_laco`).
+    a contém), um parâmetro anotado como exceção ou ``exc``, ``erro``, ``err``,
+    ``error``, ``excecao`` ou ``erro_*`` desempacotado num laço.
     """
-    linhas = set()
-    for funcao in ast.walk(arvore):
-        if not isinstance(funcao, ast.FunctionDef | ast.AsyncFunctionDef):
+    linhas: set[int] = set()
+    for funcao in nos_da_arvore(arvore):
+        if not isinstance(funcao, Funcao):
             continue
         argumentos = [*funcao.args.posonlyargs, *funcao.args.args, *funcao.args.kwonlyargs]
         excecoes = {arg.arg for arg in argumentos if _anotada_como_excecao(arg.annotation)}
-        excecoes |= {no.name for no in ast.walk(funcao) if isinstance(no, ast.ExceptHandler) and no.name}
-        excecoes |= _alvos_de_laco(funcao)
+        citadas: list[tuple[int, ast.expr]] = []
         for no in ast.walk(funcao):
-            if isinstance(no, ast.FormattedValue) and no.conversion == ord("r"):
-                valor = no.value
-            elif nome_chamado(no) == "repr" and isinstance(no, ast.Call) and no.args:
-                valor = no.args[0]
-            else:
-                continue
-            if isinstance(valor, ast.Name) and valor.id in excecoes:
-                linhas.add(no.lineno)
+            if isinstance(no, ast.ExceptHandler) and no.name:
+                excecoes.add(no.name)
+            elif isinstance(no, ast.For | ast.AsyncFor | ast.comprehension):
+                excecoes |= {alvo.id for alvo in ast.walk(no.target) if _nome_de_excecao(alvo)}
+            elif isinstance(no, ast.FormattedValue) and no.conversion == ord("r"):
+                citadas.append((no.lineno, no.value))
+            elif isinstance(no, ast.Call) and nome_chamado(no) == "repr" and no.args:
+                citadas.append((no.lineno, no.args[0]))
+        linhas.update(linha for linha, valor in citadas if isinstance(valor, ast.Name) and valor.id in excecoes)
     return sorted(linhas)
 
 

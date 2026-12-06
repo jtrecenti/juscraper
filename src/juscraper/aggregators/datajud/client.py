@@ -21,6 +21,7 @@ from ...core.failures import (
     exemplos_do_aviso,
     motivo_falha,
     status_http,
+    texto_do_erro,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.parse_utils import juntar_tabelas
@@ -659,7 +660,7 @@ class DatajudScraper(HTTPScraper):
             except ColetaParcialError as exc:
                 frame = exc.resultado
                 falhas.extend(exc.falhas)
-                diagnosticos.append(str(exc))
+                diagnosticos.append(texto_do_erro(exc))
                 token_recusado = next((causa for *_, causa in exc.falhas if e_token_invalido(causa)), None)
             frames.append(frame)
             if token_recusado is not None:  # A chave inválida recusa todos os aliases.

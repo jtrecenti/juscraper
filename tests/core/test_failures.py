@@ -43,6 +43,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
     resumir_falhas,
     status_http,
+    texto_do_erro,
 )
 
 
@@ -211,7 +212,9 @@ def test_descrever_erro_traz_o_repr_e_as_notas():
     assert descrever_erro(erro) == "ValueError('x')"
     erro.add_note("Primeira.")
     erro.add_note("Segunda.")
-    assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda."
+    # Sem o ponto final, que a frase de quem chama fecha.
+    assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda"
+    assert texto_do_erro(erro) == "x Primeira. Segunda."
 
 
 def test_descrever_erro_aceita_nota_que_nao_e_texto():

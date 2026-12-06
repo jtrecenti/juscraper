@@ -10,7 +10,7 @@ import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
-from tests._helpers import load_sample
+from tests._helpers import com_nota, load_sample
 
 from .test_utils import create_mock_response
 
@@ -261,9 +261,7 @@ class TestCPOPGUnit:
         (tmp_path / 'quebrado.html').write_text('<html></html>', encoding='utf-8')
 
         def falhar(_caminho):
-            erro = ValueError('marcação ilegível')
-            erro.add_note('Os arquivos baixados ficaram em /tmp/x.')
-            raise erro
+            raise com_nota(ValueError('marcação ilegível'), 'Os arquivos baixados ficaram em /tmp/x.')
 
         monkeypatch.setattr('juscraper.courts.tjsp.cpopg_parse.cpopg_parse_single', falhar)
         with pytest.raises(ValueError, match=r"quebrado\.html: ValueError\('marcação ilegível'\) Os arquivos baixados"):

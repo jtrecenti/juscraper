@@ -22,7 +22,7 @@ from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from juscraper.core.failures import descrever_erro, notas_do_erro
+from juscraper.core.failures import descrever_erro, texto_do_erro
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_dividindo_por_data
 from juscraper.utils.pagination import (
@@ -920,11 +920,9 @@ def _levantar_parcial_dos_meios(
             return
     if parcial is not None:
         partes.append(parcial.resultado)
-        mensagem = " ".join([
-            str(parcial),
-            *notas_do_erro(parcial),
-            f"Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo.",
-        ])
+        mensagem = (
+            f"{texto_do_erro(parcial)} Essa é a busca com meio_tramitacao={meio!r}, que vale no que for pedido de novo."
+        )
         falhas, causa = parcial.falhas, parcial.__cause__
     else:
         mensagem = (

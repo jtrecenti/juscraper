@@ -424,14 +424,12 @@ def baixar_dividindo_por_data(
             if not coleta.dividiu or not any(coleta.janelas):
                 raise
             mais_antiga = (pendentes[0] if pendentes else janela)[0]
-            # Sem o ponto final da última nota, que a frase já fecha.
-            causa = descrever_erro(exc).rstrip(".")
             raise ColetaParcialError(
                 f"{busca.tribunal}: a coleta dividida por {busca.rotulo} parou na janela de {janela[0]} a "
-                f"{janela[1]}: {causa}. O atributo .resultado do erro traz o que foi baixado, inclusive as "
-                f"páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: repita a busca "
-                f"com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, retirando as "
-                "linhas repetidas.",
+                f"{janela[1]}: {descrever_erro(exc)}. O atributo .resultado do erro traz o que foi baixado, "
+                f"inclusive as páginas já lidas dessa janela. Falta o intervalo de {mais_antiga} a {janela[1]}: "
+                f"repita a busca com {busca.rotulo}_inicio e {busca.rotulo}_fim nessas datas e junte os resultados, "
+                "retirando as linhas repetidas.",
                 resultado=busca.parse(_sem_repetidos(busca, coleta.janelas)),
                 falhas=[(str(janela[0]), str(janela[1]), exc)],
             ) from exc
