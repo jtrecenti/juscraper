@@ -280,7 +280,8 @@ class STMScraper(HTTPScraper):
                 ``autos_findos``, ``origem``, ``cidade_origem``,
                 ``encarregado``, ``requerente`` e ``requerido``), ``meio``
                 (``"ELETRÔNICO"`` ou ``"FÍSICO"``), ``titulo``, ``assunto``
-                (os assuntos num texto só, numerados como no portal),
+                (lista dos assuntos, sem o número "1) " com que o portal
+                abre cada um; lista vazia no processo sem assunto),
                 ``partes`` (lista de dicionários com ``tipo``, ``nome`` e
                 ``qualificacao``, o posto e a força do ícone do portal),
                 ``representantes`` (lista de dicionários com ``tipo``,
