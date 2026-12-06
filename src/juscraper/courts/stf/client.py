@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import partial
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 import requests
 
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json, exigir_json
 from juscraper.core.waf import requisitar_com_renovacao
@@ -35,8 +37,8 @@ def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
     return "*" if pesquisa is None else pesquisa
 
 
-def _levantar_limite_da_api(resp: requests.Response) -> None:
-    """Converte o 403 de limite da API em ``ValueError``, sem retry.
+def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) -> None:
+    """Converte o 403 de limite da API em ``BuscaRecusadaError`` (subclasse de ``ValueError``), sem retry.
 
     ``HTTPScraper`` repete todo 403 porque, em outros tribunais, ele e bloqueio
     transitorio de WAF. Aqui o 403 com ``detail`` e regra fixa da API (250 por
@@ -47,7 +49,7 @@ def _levantar_limite_da_api(resp: requests.Response) -> None:
     corpo = corpo_json(resp)
     detalhe = corpo.get("detail") if isinstance(corpo, dict) else None
     if detalhe:
-        raise ValueError(f"A API do STF recusou a busca: {detalhe}")
+        raise BuscaRecusadaError(str(detalhe), tribunal="STF", etapa="busca", pagina=pagina, url=resp.url)
 
 
 class STFScraper(HTTPScraper):
@@ -105,7 +107,7 @@ class STFScraper(HTTPScraper):
             BASE_URL,
             renovar=self._renovar_token,
             tribunal="STF",
-            on_response=_levantar_limite_da_api,
+            on_response=partial(_levantar_limite_da_api, pagina=pagina),
             json=payload,
             perfil="cjsg",
         )
@@ -180,7 +182,9 @@ class STFScraper(HTTPScraper):
                 de ``ValueError``.
             PaginaInesperadaError: Quando o objeto JSON da busca vem sem
                 ``result`` (corpo de erro), com a página pedida. Subclasse de
-                ``ValueError``.
+                ``ValueError``. A subclasse ``BuscaRecusadaError`` sai quando a
+                API recusa a busca (403 com ``detail``, como o limite de
+                documentos por consulta), com a mensagem dela.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
                 falhos.
             WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
@@ -247,7 +251,9 @@ class STFScraper(HTTPScraper):
                 tentativa), com a URL, o status e o começo do corpo. Subclasse
                 de ``ValueError``.
             PaginaInesperadaError: Quando o objeto JSON da busca vem sem
-                ``result`` (corpo de erro). Subclasse de ``ValueError``.
+                ``result`` (corpo de erro). Subclasse de ``ValueError``. A
+                subclasse ``BuscaRecusadaError`` sai quando a API recusa a
+                busca (403 com ``detail``), com a mensagem dela.
             RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
                 falhos.
             WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do

@@ -46,9 +46,9 @@ if TYPE_CHECKING:
     from juscraper.utils.pagination.retomada import Retomada
 
 _Pagina = TypeVar("_Pagina")
-# Acrescentado ao aviso da primeira divisão quando a contagem para no teto e o total real é desconhecido.
+# Acrescentado ao aviso da primeira divisão quando a contagem parou e o total real é desconhecido.
 _SEM_TOTAL = (
-    " A contagem para no teto e não diz o total: um termo amplo pode render o teto em cada dia do intervalo,"
+    " A contagem parou e não diz o total: um termo amplo pode render o teto em cada dia do intervalo,"
     " numa coleta muito longa."
 )
 
@@ -348,8 +348,9 @@ def baixar_dividindo_por_data(
     """Baixa todas as páginas de uma busca, dividindo-a por data quando ela passa do teto do portal.
 
     Para o portal que só entrega os ``busca.teto`` primeiros resultados e
-    informa o total inteiro em toda página (10.000 no TJBA e no TJRO), ou que
-    para a contagem no teto (ComunicaCNJ, Falcão e TJPA, ``busca.contagem_para_no_teto``). A
+    informa o total inteiro em toda página (10.000 no TJBA e no TJRO), que
+    para a contagem no teto (ComunicaCNJ e TJPA, ``busca.contagem_para_no_teto``), ou que
+    para a contagem acima do teto (Falcão: entrega 200 e conta até 10000, ``busca.teto_da_contagem``). A
     primeira página da busca, pedida com ``inicio`` e ``fim`` como vieram
     (``AAAA-MM-DD`` ou ``None``), diz o total; ``primeira`` é essa página,
     quando quem chama já a baixou. Se ele cabe no teto, as demais
@@ -398,8 +399,8 @@ def baixar_dividindo_por_data(
             ``resultado`` traz ``busca.parse`` das páginas baixadas e a
             mensagem diz o intervalo que falta.
         RespostaInesperadaDaDivisaoError: Como causa do ``ColetaParcialError``,
-            quando as janelas somam mais que o dobro do total da busca (salvo com
-            ``busca.contagem_para_no_teto``), ou quando, com
+            quando as janelas somam mais que o dobro do total da busca (salvo
+            quando a contagem da busca parou, ``busca.contagem_parou``), ou quando, com
             ``busca.data_do_item``, a primeira página de uma janela traz um
             resultado de fora dela.
         PaginaInesperadaError: Quando a primeira página de uma janela não traz
@@ -541,7 +542,11 @@ class _Coleta(Generic[_Pagina]):
         """Soma o total da janela baixada; levanta se as janelas passam do dobro da busca dividida."""
         busca = self.busca
         self.soma_das_janelas += total
-        if self.dividiu and not busca.contagem_para_no_teto and self.soma_das_janelas > 2 * self.total_da_busca:
+        if (
+            self.dividiu
+            and not busca.contagem_parou(self.total_da_busca)
+            and self.soma_das_janelas > 2 * self.total_da_busca
+        ):
             raise RespostaInesperadaDaDivisaoError(
                 f"{busca.tribunal}: as janelas de {busca.rotulo} já somam {self.soma_das_janelas} resultados, "
                 f"mais que o dobro dos {self.total_da_busca} da busca. O portal não está aplicando o filtro "
@@ -746,7 +751,7 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
 
 def _anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
     """Avisa, na primeira divisão, o total da busca e as requisições da coleta que começa."""
-    quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_para_no_teto else ("cerca de", "")
+    quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_parou(total) else ("cerca de", "")
     if busca.lista_acima_do_teto:
         teto = f"o portal só entrega os {busca.alcance} primeiros"
         sem_divisao = "Para baixar só até o teto, passe auto_chunk=False."
@@ -756,7 +761,7 @@ def _anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
     avisar(
         f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e {teto}. Ela será dividida por "
         f"{busca.rotulo} e baixada inteira, em {quantas} {math.ceil(total / busca.por_pagina)} requisições."
-        f"{sem_total} {sem_divisao}"
+        f"{sem_total} {sem_divisao}{busca.nota_da_divisao}"
     )
 
 

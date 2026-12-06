@@ -127,16 +127,18 @@ only moves forward) up to the largest requested page, return only the
 requested pages and stop silently at the end of the results.
 
 Portals that serve only the first results of a search (10,000 in TJBA, TJMT,
-TJPA, TJPB, TJRO and Falcão; 1,000 in TJPE) raise `ValueError` before any request when a requested
-page is beyond that cap. With `paginas=None`, the download stops at the cap with
+TJPA, TJPB and TJRO; 1,000 in TJPE; 200 in Falcão, to an unauthenticated user) raise `ValueError` before
+any request when a requested page is beyond that cap. With `paginas=None`, the download stops at the cap with
 a `UserWarning`, except where `auto_chunk` splits the search by date (TJBA, TJMT,
 TJPA, TJPB, TJPE, TJRO, ComunicaCNJ and Falcão, see "Result caps" below). TJMG lists no
 page of a search above its cap (about 5,000): with `paginas=None` it is split
 by date as well, and with an explicit `paginas` it raises `ValueError`. TJPA, ComunicaCNJ and Falcão also stop
 their count at 10,000, so a count of 10,000 does not tell the real total. When
-the count reaches it and the search is not split, the three emit the same
+the count reaches it and the search is not split, TJPA and ComunicaCNJ emit the same
 `UserWarning`, suggesting a split by date: with `paginas=None` and, in
 ComunicaCNJ, with a requested page past the last page of those 10,000 results.
+Falcão serves only 200 of them, and its `UserWarning` gives the count and the
+way to reach the rest.
 `listar_comunicacoes` downloads only the pages within them; when no requested
 page is within them, it requests page 1 just to read the count, because the API
 answers HTTP 500 to a direct jump past the cap.
@@ -560,7 +562,7 @@ chunking is a no-op, `paginas` works as usual.
 
 The `cjsg` of TJBA, TJMT, TJPB and TJRO has a different limit: the portal
 reports the full total of a search but only serves its first 10,000 results.
-TJPA `cjsg`, ComunicaCNJ `listar_comunicacoes` and Falcão `listar_decisoes` stop their
+TJPA `cjsg` and ComunicaCNJ `listar_comunicacoes` stop their
 count at 10,000, so a window whose count reaches 10,000 may hold more and is
 split as well (TJPA also flags it in the response, with `excedeuLimiteTecnico`
 and `limiteMaximo`; a different `limiteMaximo` raises `PaginaInesperadaError`).
@@ -574,6 +576,22 @@ than the `dt_ementa` of each row, so a window can return rows whose
 `data_julgamento` when the caller passes dates. The split follows the count the portal reports: a
 window above the cap is halved until each part fits, so no window size has
 to be guessed. A search that fits the cap is sent exactly as before.
+
+Falcão `listar_decisoes` has two limits. Since 05/12/2026 the backend serves
+an unauthenticated user only the first 200 documents of a search and refuses
+the next page with HTTP 403 (the 21st page of 10, or the 41st of 5), while its
+count goes on up to 10,000. Below 10,000 the count is the real total, so with
+`paginas=None` and `auto_chunk=True` (default) a search above 200 documents is
+split by `data_juntada` until each window holds at most 200; a count of 10,000
+may hold more, and the warnings say "at least". A requested page past the
+200th document raises `ValueError` before any request. Without a split (the
+`precedentes` collection, which has no filing date, and `auto_chunk=False`),
+`paginas=None` downloads the first 200 documents with a `UserWarning`. A
+`retomada` folder saved before this limit still resumes: in a split folder,
+a window above 200 is split again, and the pages already on disk that still
+fit are not requested again; a folder with pages of an unsplit collection
+stays unsplit, up to the first 200, and the warning tells you to use a new
+folder to collect everything.
 
 TJMG `cjsg` has a lower cap and serves nothing above it: a common search with
 more than about 5,000 results is answered with "Sua pesquisa encontrou muitos
@@ -616,12 +634,17 @@ What to expect from a split search:
   (relevance in TJRO) holds inside each window, not across them.
 - The first split emits a `UserWarning` with the total and the approximate
   number of requests, so a long collection does not start unnoticed.
-- In TJPA, TJPE, ComunicaCNJ and Falcão the real total is unknown, so the first warning
+- In TJPA, TJPE and ComunicaCNJ the real total is unknown, so the first warning
   gives a minimum number of requests, and a broad term (one with 10,000 or
   more results per day; 1,000 in TJPE) can take a very long collection. Pass
-  `auto_chunk=False` to keep the first 10,000 results. Falcão blocks the IP
-  for hours after a burst of requests: narrow the search before splitting a
-  broad term.
+  `auto_chunk=False` to keep the first 10,000 results. In Falcão the same
+  holds when the count stops at 10,000; below it the warning gives an
+  approximate number. With windows of at most 200 documents, a broad term
+  takes thousands of requests, and a day with more than 200 comes back
+  truncated at 200, with a `UserWarning` per day. Falcão blocks the IP for
+  hours after a burst of requests, and the split warning says so: narrow the
+  search before splitting a broad term, and pass `retomada` to go on after
+  the block without requesting the pages already received.
 - Without `ordenacao`, Falcão requests `ordenacao="menos_recente"` for a
   collection of every page, split or not (except in `precedentes`, which has
   no filing date and keeps the relevance order), because its relevance order changes
@@ -708,7 +731,16 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
   TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
-  Not yet in the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS).
+  It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
+  and TJMS; `cjpg` of TJSP and TJMS) and in TJAP `cjsg`. In the eSAJ, the
+  pages go to the folder as Parquet tables instead of HTML files, and with
+  `auto_chunk` each window is stored apart: a resume skips the windows
+  already complete, the collection stops at the first window that fails
+  (without `retomada`, it moves on to the others), and decisions repeated
+  across windows are dropped from the result and from the partial result
+  (`cjsg_parse` on the folder returns every row). TJAP does not publish
+  the total: a short page already stored ends the resume without a request,
+  and there is no warning of a changed total.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a

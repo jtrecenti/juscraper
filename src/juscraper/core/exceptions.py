@@ -52,9 +52,21 @@ TRECHO_DO_CORPO = 200
 """Quantos caracteres do começo do corpo vão na mensagem de erro de uma resposta inválida."""
 
 
+_HEAPTYPE = 1 << 9
+"""``Py_TPFLAGS_HEAPTYPE``: a classe foi definida em Python, e não em C."""
+
+
 def _recriar_sem_init(cls: type[BaseException], *args: object) -> BaseException:
-    # ``BaseException.__new__`` já guarda ``args``; o ``__init__`` fica de fora.
-    return cls.__new__(cls, *args)
+    # O ``__init__`` fica de fora. O ``__new__`` é o da base em C que dá o formato do objeto, pela cadeia de
+    # ``__base__``, e não o primeiro do MRO: no erro que também é ``requests.HTTPError``, o MRO acha
+    # ``ValueError.__new__``, que o Python recusa porque o formato é o do ``OSError``. E o ``OSError`` de
+    # ``__init__`` próprio deixa ``args`` vazio para o ``__init__`` preencher; por isso ``args`` é reposto.
+    base = cls
+    while base.__flags__ & _HEAPTYPE:
+        base = cast("type[BaseException]", base.__base__)
+    erro = base.__new__(cls, *args)
+    erro.args = args
+    return erro
 
 
 class RetryExhaustedError(_RecriaSemInit):
@@ -129,11 +141,13 @@ class PaginaInesperadaError(_RecriaSemInit, HTTPSemanticError, ValueError, Runti
 
 
 class BuscaRecusadaError(PaginaInesperadaError):
-    """O portal recusou a busca e disse por quê, numa resposta HTTP 200.
+    """O portal recusou a busca e disse por quê.
 
     É a página de recusa que o raspador reconhece: o formulário de volta com
     a mensagem de validação do portal (eSAJ ``#mensagemRetorno``, TJMG
-    ``p.erro``, TJPE ``rich-messages``) no lugar dos resultados. A mensagem do
+    ``p.erro``, TJPE ``rich-messages``) no lugar dos resultados, numa resposta
+    HTTP 200, ou o envelope JSON de erro com status de erro (Falcão e STF).
+    A mensagem do
     erro traz o texto do portal, para quem usa a biblioteca saber o que
     corrigir na busca, em vez de um aviso genérico de página inesperada. Os
     critérios que o portal exige e que a biblioteca conhece são conferidos

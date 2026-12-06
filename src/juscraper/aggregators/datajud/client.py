@@ -1,4 +1,6 @@
 """Orchestrates the flow for DATAJUD (user entry point) - API BASED."""
+from __future__ import annotations
+
 import functools
 import logging
 import time

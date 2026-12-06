@@ -86,7 +86,8 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
             backend. Default ``None``. Os nomes antigos ``checkpoint_dir`` e
             ``resume`` sao resolvidos no client, antes do schema.
         auto_chunk: Com ``paginas=None``, divide por ``data_juntada`` a busca
-            cuja contagem para no teto de 10000 (:class:`AutoChunkMixin`).
+            com mais de 200 documentos, que o backend não entrega inteira
+            (:class:`AutoChunkMixin`).
             Nao vai ao backend. Default ``True``.
 
     Os nomes ``data_juntada_*`` sao explicitos de proposito: o backend filtra

@@ -175,10 +175,11 @@ class RetomadaMixin(BaseModel):
     Com ela, cada página lida vai para a pasta, e repetir a chamada com os
     mesmos parâmetros e a mesma pasta baixa só o que falta
     (:mod:`juscraper.utils.pagination.retomada`). A herdam os métodos cujo
-    download passa pelo laço de páginas comum ou pela divisão por data, as
-    buscas por cursor (o ``listar_processos`` do DataJud e a ``pesquisa`` do
-    PDPJ) e o ``listar_decisoes`` do STF e do Falcão, que guardam a coleta na
-    pasta em formato próprio.
+    download passa pelo laço de páginas comum ou pela divisão por data, o
+    ``cjsg`` e o ``cjpg`` do eSAJ e o ``cjsg`` do TJAP, que gravam pelo mesmo
+    motor, as buscas por cursor (o ``listar_processos`` do DataJud e a
+    ``pesquisa`` do PDPJ) e o ``listar_decisoes`` do STF e do Falcão, que
+    guardam a coleta na pasta em formato próprio.
     """
 
     retomada: str | Path | None = None

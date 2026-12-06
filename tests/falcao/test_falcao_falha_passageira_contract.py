@@ -19,13 +19,12 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper.aggregators.falcao import FalhaPassageiraDoBackendError
-from juscraper.aggregators.falcao import client as falcao_client
+from juscraper.aggregators.falcao import BuscaRecusadaPeloBackendError, FalhaPassageiraDoBackendError
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import ORDENACOES
 from tests._helpers import load_sample, urls_enviadas
 from tests.falcao.test_falcao_contract import _register, _sample
-from tests.falcao.test_falcao_divisao_contract import _JANELA, _TETO, _metades, _registrar
+from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
 _CORPO_400 = cast(dict, json.loads(load_sample("falcao", "pesquisa/erro_400_passageiro.json")))
 _MARCO = {"data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}
@@ -59,19 +58,19 @@ def _pagina_unica(ordenacao: str) -> Callable[[Any, Any], int]:
 
 
 def _integral(falcao, _tmp_path):
-    _register("acordaos", total=15)
+    _register("acordaos", total=10)
     return len(falcao.listar_decisoes("dano moral", tamanho_pagina=5, **_MARCO))
 
 
 def _download(falcao, tmp_path):
-    _register("acordaos", total=15)
+    _register("acordaos", total=10)
     pasta = falcao.listar_decisoes_download("dano moral", paginas=range(1, 3), diretorio=str(tmp_path),
                                             ordenacao="menos_recente", tamanho_pagina=5, **_MARCO)
     return len(falcao.listar_decisoes_parse(pasta))
 
 
 def _retomada(falcao, tmp_path):
-    _register("acordaos", total=15)
+    _register("acordaos", total=10)
     return len(falcao.listar_decisoes("dano moral", paginas=range(1, 3), retomada=tmp_path / "coleta",
                                            tamanho_pagina=5, **_MARCO))
 
@@ -102,7 +101,7 @@ _COLETAS = {
 @pytest.mark.parametrize("coleta", list(_COLETAS.values()), ids=list(_COLETAS))
 def test_400_passageiro_e_repetido_em_todo_caminho(coleta, tmp_path, monkeypatch):
     """Cada pedido recebe antes o 400 passageiro: a coleta sai igual à sem falha, com cada URL pedida duas vezes."""
-    monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", _TETO)
+    reduzir_tetos(monkeypatch)
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     esperado = coleta(falcao, tmp_path / "sem_falha")
     sem_falha = urls_enviadas()
@@ -182,10 +181,12 @@ def test_outro_400_levanta_na_hora(falcao):
         "developerMessage": 'For input string: ""',
     })
 
-    with pytest.raises(requests.HTTPError, match="recusou a busca") as erro:
+    with pytest.raises(BuscaRecusadaPeloBackendError, match="recusou a busca") as erro:
         falcao.listar_decisoes("dano moral", paginas=1)
 
+    assert isinstance(erro.value, requests.HTTPError)
     assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
+    assert erro.value.pagina == 1  # o client passa a página ao ``verificar_resposta``
     assert len(responses.calls) == 1
 
 
