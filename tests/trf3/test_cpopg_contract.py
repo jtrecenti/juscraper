@@ -22,8 +22,8 @@ from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
 from tests._helpers import (
     AKAMAI_ACCESS_DENIED,
+    AKAMAI_SENSOR_403,
     assert_unknown_kwarg_raises,
-    load_sample_bytes,
     timeout_enviado,
     urls_enviadas,
 )
@@ -247,12 +247,7 @@ def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     assert df.iloc[1]["processo"] == "5021122-65.2018.4.03.6100"
 
 
-# 403 que a API do 1º grau devolveu em 15/11/2026 a um cliente que o sensor de
-# bot do Akamai não liberou: nginx genérico com os scripts do sensor.
-_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
-
-
-@pytest.mark.parametrize("corpo", [AKAMAI_ACCESS_DENIED, _SENSOR_403], ids=["access_denied", "sensor"])
+@pytest.mark.parametrize("corpo", [AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403], ids=["access_denied", "sensor"])
 @responses.activate
 def test_cpopg_bloqueio_akamai_encerra_o_lote(corpo) -> None:
     """403 do Akamai encerra o lote sem retentar: o bloqueado e os seguintes saem ``bloqueio_anti_bot``."""
@@ -269,7 +264,7 @@ def test_cpopg_bloqueio_akamai_encerra_o_lote(corpo) -> None:
 def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
     """Akamai no 2º CNJ: o 1º sai inteiro, e o 2º e o 3º saem ``bloqueio_anti_bot`` sem novos pedidos."""
     paginas = registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    responses.add(responses.GET, busca_url(BASE_URL_1G), body=_SENSOR_403, status=403, content_type="text/html")
+    responses.add(responses.GET, busca_url(BASE_URL_1G), body=AKAMAI_SENSOR_403, status=403, content_type="text/html")
     cnjs = [CNJ_PAGINADO, "50211226520184036100", CNJ_SEM_RESULTADO]
     with pytest.warns(BloqueioAntiBotWarning):
         df = jus.scraper("trf3", sleep_time=0).cpopg(cnjs)

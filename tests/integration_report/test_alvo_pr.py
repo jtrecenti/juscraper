@@ -52,21 +52,34 @@ def criar(raiz, caminho, texto=""):
 
 @pytest.fixture
 def arvore(tmp_path):
-    """Árvore mínima com dois tribunais e-SAJ, um TRF, agregadores e uma família de agregador."""
+    """Árvore mínima com tribunais e-SAJ e TRF, agregadores, famílias e módulos do core.
+
+    ``core/http.py`` é importado por mais da metade dos tribunais; ``core/anti_bot.py``,
+    só pela família ``_trf``, que a família ``_pje_api`` importa.
+    """
+    http = "from ...core.http import HTTPScraper\n"
+    criar(tmp_path, "src/juscraper/core/http.py", "class HTTPScraper: ...\n")
+    criar(tmp_path, "src/juscraper/core/anti_bot.py", "BROWSER_HEADERS = {}\n")
     criar(tmp_path, "src/juscraper/courts/_esaj/busca.py", "class EsajSearchScraper: ...\n")
-    criar(tmp_path, "src/juscraper/courts/_trf/consulta.py", "class TRFConsultaScraper: ...\n")
-    criar(tmp_path, "src/juscraper/courts/tjsp/client.py", "from .._esaj.busca import EsajSearchScraper\n")
     criar(
-        tmp_path, "src/juscraper/courts/tjac/client.py", "from juscraper.courts._esaj.busca import EsajSearchScraper\n",
+        tmp_path, "src/juscraper/courts/_trf/consulta.py",
+        "from ...core import anti_bot\nclass TRFConsultaScraper: ...\n",
+    )
+    criar(tmp_path, "src/juscraper/courts/_pje_api/download.py", "from .._trf.consulta import TRFConsultaScraper\n")
+    criar(tmp_path, "src/juscraper/courts/tjsp/client.py", http + "from .._esaj.busca import EsajSearchScraper\n")
+    criar(
+        tmp_path, "src/juscraper/courts/tjac/client.py",
+        http + "from juscraper.courts._esaj.busca import EsajSearchScraper\n",
     )
     # Cita a família só em comentário, sem o ponto de módulo: não importa.
-    criar(tmp_path, "src/juscraper/courts/tjmt/client.py", "# não usa o _esaj\n")
-    criar(tmp_path, "src/juscraper/courts/trf5/client.py", "from .._trf.consulta import TRFConsultaScraper\n")
+    criar(tmp_path, "src/juscraper/courts/tjmt/client.py", http + "# não usa o _esaj\n")
+    criar(tmp_path, "src/juscraper/courts/trf5/client.py", http + "from .._trf.consulta import TRFConsultaScraper\n")
+    criar(tmp_path, "src/juscraper/courts/trf1/client.py", http + "from .._pje_api.download import x\n")
     criar(tmp_path, "src/juscraper/courts/__init__.py")
     criar(tmp_path, "src/juscraper/aggregators/_pdpj_sso/sso.py")
     criar(tmp_path, "src/juscraper/aggregators/jusbr/client.py", "from .._pdpj_sso.sso import PdpjSsoMixin\n")
     criar(tmp_path, "src/juscraper/aggregators/datajud/client.py")
-    for nome in ("tjsp", "tjac", "tjmt", "trf5", "jusbr", "pdpj_sso", "datajud", "core", "utils"):
+    for nome in ("tjsp", "tjac", "tjmt", "trf1", "trf5", "jusbr", "pdpj_sso", "datajud", "core", "utils"):
         criar(tmp_path, f"tests/{nome}/test_x.py")
     return tmp_path
 
@@ -80,7 +93,11 @@ def arvore(tmp_path):
         (["src/juscraper/aggregators/datajud/client.py"], ["datajud"]),
         # A família conta para quem a importa, e não para quem só a cita.
         (["src/juscraper/courts/_esaj/busca.py"], ["tjac", "tjsp"]),
-        (["src/juscraper/courts/_trf/consulta.py"], ["trf5"]),
+        # Família importada por outra família conta para os tribunais das duas.
+        (["src/juscraper/courts/_trf/consulta.py"], ["trf1", "trf5"]),
+        (["src/juscraper/courts/_pje_api/download.py"], ["trf1"]),
+        # Módulo do core usado por poucos tribunais conta para eles, também pela família.
+        (["src/juscraper/core/anti_bot.py"], ["trf1", "trf5"]),
         # A família de agregador tem diretório de teste próprio, que também roda.
         (["src/juscraper/aggregators/_pdpj_sso/sso.py"], ["jusbr", "pdpj_sso"]),
         (["src/juscraper/courts/tjmt/client.py", "tests/tjsp/test_x.py"], ["tjmt", "tjsp"]),
@@ -93,7 +110,12 @@ def test_alvo_e_o_tribunal_cujo_diretorio_o_pr_tocou(arvore, arquivos, esperado)
 @pytest.mark.parametrize(
     "arquivos",
     [
+        # Importado por mais da metade dos tribunais: é a execução completa.
         ["src/juscraper/core/http.py"],
+        # Todo import de ``core.x`` executa o ``core/__init__.py``.
+        ["src/juscraper/core/__init__.py"],
+        # Módulo do core que nenhum tribunal importa.
+        ["src/juscraper/core/novo.py"],
         ["src/juscraper/courts/__init__.py"],
         ["tests/core/test_x.py", "tests/utils/test_x.py"],
         ["tests/test_release_date_filter.py", "tests/helpers.py"],
@@ -106,6 +128,17 @@ def test_alvo_e_o_tribunal_cujo_diretorio_o_pr_tocou(arvore, arquivos, esperado)
 )
 def test_codigo_comum_nao_aponta_tribunal(arvore, arquivos):
     assert alvo(arvore, arquivos) == []
+
+
+def test_arquivo_com_sintaxe_quebrada_nao_derruba_o_alvo(arvore):
+    criar(arvore, "src/juscraper/courts/tjmt/quebrado.py", "def x(:\n")
+    lista = arvore / "arquivos.txt"
+    lista.write_text("src/juscraper/core/anti_bot.py\n", encoding="utf-8")
+
+    resultado = executar_alvo(arvore, "--arquivos", str(lista))
+
+    assert ler_saida(resultado) == ["trf1", "trf5"]
+    assert "quebrado.py não foi lido" in resultado.stderr
 
 
 @pytest.fixture
@@ -185,3 +218,12 @@ def test_familias_reais_apontam_seus_tribunais(tmp_path):
     assert {"tjsp", "tjal", "tjce"} <= set(esaj)
     assert {"trf5", "tjpe"} <= set(trf)
     assert {"trf1", "trf3"} <= set(pje_api)
+
+
+def test_modulos_reais_do_core(tmp_path):
+    """O helper anti-bot aponta quem o usa pelas famílias; o ``core/http.py``, usado por todos, não aponta."""
+    anti_bot = alvo(RAIZ, ["src/juscraper/core/anti_bot.py"], pasta=tmp_path)
+    http = alvo(RAIZ, ["src/juscraper/core/http.py"], pasta=tmp_path)
+
+    assert {"trf1", "trf3", "trf5", "tjpe"} <= set(anti_bot)
+    assert http == []

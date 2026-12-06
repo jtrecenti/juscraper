@@ -9,10 +9,12 @@ que faltam.
 
 A busca dividida por data de juntada (``auto_chunk``) guarda as páginas de
 cada janela em :data:`JANELAS` (``janelas/{inicio}_{fim}/{colecao}_{pagina:04d}.json``),
-e o manifesto registra, em ``divisao``, o fim fixado na primeira sessão: a
-retomada refaz a mesma divisão lendo do disco as páginas já recebidas, e só
-requisita as que faltam. Ao fim, as páginas, sem os documentos repetidos entre
-janelas, vão para a raiz do checkpoint, e :data:`JANELAS` é removido.
+e o manifesto registra, em ``divisao``, o fim fixado na primeira sessão e a
+regra de corte das janelas: a retomada refaz a mesma divisão lendo do disco as
+páginas já recebidas, e só requisita as que faltam. A pasta dividida antes do
+corte proporcional não grava a regra e segue partindo as janelas ao meio. Ao
+fim, as páginas, sem os documentos repetidos entre janelas, vão para a raiz do
+checkpoint, e :data:`JANELAS` é removido.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from typing import cast
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
+from ...utils.pagination.retomada import CORTE_PROPORCIONAL, corte_proporcional_gravado
 from .parse import RESPOSTA
 
 MANIFESTO = "manifest.json"
@@ -87,6 +90,7 @@ def _abrir(diretorio: Path, identidade: dict) -> tuple[int | None, dict | None]:
             f"(parâmetros do backend que diferem: {', '.join(diferentes)}). "
             "Repita os mesmos filtros ou use outra pasta."
         )
+    corte_proporcional_gravado(divisao, diretorio)  # levanta na regra de corte desconhecida
     return total, divisao
 
 
@@ -155,6 +159,11 @@ class Checkpoint:
         return None if self.divisao is None else self.divisao["fim"]
 
     @property
+    def corte_proporcional(self) -> bool:
+        """Se as janelas da divisão se cortam na proporção do total (:func:`corte_proporcional_gravado`)."""
+        return corte_proporcional_gravado(self.divisao, self.diretorio)
+
+    @property
     def divisao_concluida(self) -> bool:
         """Se a busca foi dividida e todas as janelas já foram baixadas."""
         return self.divisao is not None and self.divisao["concluida"]
@@ -173,7 +182,7 @@ class Checkpoint:
         teto, parte a janela antes de baixá-la. Sem ele (janela de um dia só,
         que não é partida), a página é pedida de novo com o fim.
         """
-        self.divisao = {"fim": fim, "concluida": False}
+        self.divisao = {"fim": fim, "concluida": False, "corte": CORTE_PROPORCIONAL}
         self._gravar()
         primeira = self.diretorio / f"{self.colecao}_0001.json"
         if inicio_da_busca is not None and primeira.exists():
