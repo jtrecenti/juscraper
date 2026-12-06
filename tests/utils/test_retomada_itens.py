@@ -137,3 +137,18 @@ def test_consultas_da_tabela_contam_as_pecas_encerradas_so_no_motivo_que_encerra
         (MOTIVO_RESPOSTA_INESPERADA, 0, 1),
         (None, 0, 0),
     ]
+
+
+def test_codigo_inteiro_com_item_nulo_volta_inteiro(tmp_path):
+    """O item sem código (``null`` no Arrow) não se junta ao de código inteiro: a coluna volta sem ``float``."""
+    codigos = [123, None, 456]
+    inp = _Lote(processos=["a", "b", "c"], retomada=tmp_path / "r")
+    pasta = baixar_com_retomada(
+        inp, tribunal="TESTE", metodo="baixar", unidade="item",
+        baixar=lambda retomada: consultar_em_lote(
+            inp.processos, _sem_linhas, _falha, sleep_time=0, retomada=retomada,
+            tabela_do_item=lambda p, _c: pd.DataFrame([{"codigo": codigos["abc".index(p)]}]),
+        ),
+    )
+    lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame())
+    assert [c if isinstance(c, int) else None for c in lida["codigo"]] == codigos

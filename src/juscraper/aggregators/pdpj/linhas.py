@@ -102,11 +102,14 @@ def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
     """
     if df.empty:
         return []
+    processos = df["numero_processo"].where(df["numero_processo"].notna(), df["processo"]) if (
+        "numero_processo" in df.columns
+    ) else df["processo"]
     return [
         f"processo {processo}, documento {documento}: {motivo}"
         for processo, documento, motivo in zip(
-            df["numero_processo"].where(df["numero_processo"].notna(), df["processo"]),
-            df["id_documento"],
+            processos,
+            df["id_documento"] if "id_documento" in df.columns else [None] * len(df),
             df[COLUNA_MOTIVO_FALHA],
             strict=True,
         )

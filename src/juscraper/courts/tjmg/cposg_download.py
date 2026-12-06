@@ -203,10 +203,17 @@ def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
     """
     if tabela.empty:
         return []
-    recursos = tabela["processo_interno"] if "processo_interno" in tabela.columns else [None] * len(tabela)
+
+    def coluna(nome: str) -> list[object]:
+        return list(tabela[nome]) if nome in tabela.columns else [None] * len(tabela)
+
+    # A linha do recurso tem ``processo``; ``processo_interno`` pode faltar nela, quando o bloco não traz o número.
     return [
-        (f"partes do recurso {recurso}" if isinstance(recurso, str) else f"processo {cnj}", motivo)
-        for cnj, recurso, motivo in zip(tabela["id_cnj"], recursos, tabela[COLUNA_MOTIVO_FALHA], strict=True)
+        (f"partes do recurso {interno if isinstance(interno, str) else processo}", motivo)
+        if isinstance(processo, str) else (f"processo {cnj}", motivo)
+        for cnj, processo, interno, motivo in zip(
+            tabela["id_cnj"], coluna("processo"), coluna("processo_interno"), tabela[COLUNA_MOTIVO_FALHA], strict=True
+        )
         if isinstance(motivo, str)
     ]
 
