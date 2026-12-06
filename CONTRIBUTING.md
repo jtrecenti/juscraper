@@ -832,6 +832,7 @@ O estado de cada método público que faz mais de uma requisição (refeito por 
 
 - [x] Página, laço comum ou divisão: `cjsg` de STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO e TRF3; `cjpg` de TJES e TJTO; ComunicaCNJ `listar_comunicacoes`.
 - [x] Página, eSAJ e TJAP: `cjsg` do eSAJ (TJSP, TJMS, TJAC, TJAL, TJAM, TJCE) e `cjpg` do eSAJ (TJSP, TJMS), que com `retomada` passam ao laço comum, com a página 1 já lida (`pagina_1`), e gravam cada janela do auto-chunk na sua parte da pasta (`_esaj/retomada.py::JanelasNaRetomada`); TJAP `cjsg`, que mantém o laço próprio (não há total) e grava cada página pelo motor.
+- [x] Item, lista de documentos: STM `baixar_modais`, um item por par acórdão × modal, pelo `consultar_em_lote(..., retomada=, tabela_do_item=)`.
 - [ ] Item, lista de processos: `cpopg` de TJSP, TJPE, TRF1, TRF3, TRF5, TRF6, JusBR e PDPJ; `cposg` de TJSP, TJMG, TRF1 e TRF3; PDPJ `documentos`, `movimentos`, `partes` e `existe`.
 - [ ] Item, documentos: eSAJ `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo` (TJSP, TJAC), `baixar_sentencas` (TJSP, TJMS); TSE `baixar_inteiros_teores`; JusBR e PDPJ `download_documents`.
 - [ ] Cursor: DataJud `listar_processos`, PDPJ `pesquisa`.

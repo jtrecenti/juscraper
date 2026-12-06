@@ -755,6 +755,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
   `retomada`, and `resume` is deprecated and ignored: a folder holding the
   same search always resumes.
+  STM `baixar_modais` stores one item per modal (a decision × modal pair, by
+  its position in the input) instead of a page: a modal already stored is not
+  requested again, unless it failed for a passing reason (network, status,
+  blocking, unexpected answer); `nao_encontrado` is kept.
 - An empty or missing folder starts a collection (so does one holding only
   the lock and the temporary manifest a crashed first session leaves); a
   folder holding the same search resumes it; a folder holding another search
