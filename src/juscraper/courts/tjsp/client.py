@@ -235,6 +235,13 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
                   de resultados em vez de ``pd.DataFrame``. Útil pra
                   estimar wall-clock antes de coleta longa (issue #92).
                   Soma bruta cross-janela em ``auto_chunk=True``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; com ``auto_chunk``, cada janela vai para
+                  a sua parte da pasta, e a janela completa não é pedida de
+                  novo. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -318,7 +325,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
 
         Returns:
-            Caminho do diretório onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
+                a pasta dela, que :meth:`cjsg_parse` lê.
         """
         pesquisa = normalize_pesquisa(pesquisa)
         validate_pesquisa_length(pesquisa, endpoint="CJSG")

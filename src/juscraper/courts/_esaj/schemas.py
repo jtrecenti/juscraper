@@ -32,7 +32,7 @@ from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
 
-class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
+class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Campos do ``cjsg`` que a base eSAJ le em todo tribunal.
 
     Tipo de :attr:`~juscraper.courts._esaj.base.EsajSearchScraper.INPUT_CJSG`:
@@ -54,7 +54,7 @@ class InputCJSGEsajBase(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOn
     orgao_julgador: IdFiltro = None
 
 
-class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):
+class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
     """Accepted input for TJAC/TJAL/TJAM/TJCE/TJMS ``cjsg``.
 
     Inherits ``extra='forbid'`` from :class:`SearchBase`, so unknown keyword
@@ -98,7 +98,7 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     classe: str | None = None
 
 
-class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin):
+class InputCJPGEsaj(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Entrada aceita pelo ``cjpg`` do eSAJ (TJSP e TJMS); kwarg desconhecido falha por ``extra='forbid'``.
 
     Sobrescreve ``pesquisa`` com default vazio porque o eSAJ permite buscar

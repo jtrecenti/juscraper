@@ -66,7 +66,7 @@ from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_documento
-from .processo import linhas_movimentacao, paginas_movimentacoes, processos_da_busca
+from .processo import SINAL_NAO_ENCONTRADO, linhas_movimentacao, paginas_movimentacoes, processos_da_busca
 from .schemas import InputBaixarAcordaosEsaj
 
 logger = logging.getLogger("juscraper._esaj.acordao")
@@ -275,6 +275,7 @@ _LOTE_ACORDAO = DownloadEmLote(
     descricao="download(s) de acórdão",
     logger=logger,
     rotulo=lambda linha: str(linha.processo),
+    sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
 )
 
 

@@ -70,6 +70,9 @@ class DownloadEmLote:
         encerrar: Recebe os motivos das linhas já processadas (``None`` no
             sucesso) e diz se o lote acaba; as linhas seguintes saem com o
             motivo da última, sem pedido.
+        sinal_nao_encontrado: Ver o parâmetro de mesmo nome de
+            :func:`~juscraper.core.failures.avisar_falhas`; o lote cujo
+            ``baixar`` não chega a ``nao_encontrado`` o deixa ``None``.
     """
 
     origem: str
@@ -79,6 +82,7 @@ class DownloadEmLote:
     logger: logging.Logger
     rotulo: Callable[[Any], str]
     encerrar: Callable[[list[str | None]], bool] | None = None
+    sinal_nao_encontrado: str | None = None
 
 
 class _Download(NamedTuple):
@@ -156,7 +160,7 @@ def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote
         linhas, baixar_linha, _sem_pedido, sleep_time=0, encerrar=_pelos_motivos(lote.encerrar)
     )
     falhas = [f"{lote.rotulo(linha)}: {d.motivo}" for linha, d in zip(linhas, downloads, strict=True) if d.motivo]
-    avisar_falhas(falhas, metodo, lote.descricao)
+    avisar_falhas(falhas, metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
     colunas = {lote.coluna_caminho: [d.caminho for d in downloads], COLUNA_MOTIVO_FALHA: [d.motivo for d in downloads]}
     # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
     return tabela.assign(**colunas)  # type: ignore[arg-type]
@@ -224,7 +228,7 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
         for linha, motivo in zip(resultado.itertuples(index=False), motivos, strict=True)
         if pd.notna(motivo)
     ]
-    avisar_falhas(falhas, metodo, lote.descricao)
+    avisar_falhas(falhas, metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
     return resultado
 
 

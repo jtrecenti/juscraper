@@ -24,6 +24,12 @@ Cenarios capturados (busca ``"dano moral"``, 5 documentos por pagina):
                               com ``data_juntada`` de 01 a 31/03/2024: a
                               combinação que a coleta integral e a retomada
                               enviam, com as datas em ordem crescente.
+    erro_403_alem_de_200_documentos.json — corpo do HTTP 403 com que o
+                              backend recusa, ao usuário não autenticado, a
+                              página que começa depois do 200º documento
+                              (página 41 com 5 por página: "Seu usuário não
+                              tem autorização para ir além da página 40!";
+                              com 10, a 21ª). Gravado como veio.
     erro_400_passageiro.json — corpo do HTTP 400 ``Request execution
                               cancelled``, que o backend devolve ao acaso a
                               qualquer busca (ver ``FALHA_PASSAGEIRA``). Não é
@@ -58,6 +64,7 @@ from juscraper.aggregators.falcao.download import (
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.schemas import COLECOES, InputListarDecisoesFalcao
+from juscraper.core.exceptions import BuscaRecusadaError
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -84,6 +91,7 @@ class Cenario(NamedTuple):
     inteiros: frozenset[str] = frozenset()
     pagina: int = 1
     filtros: tuple[tuple[str, Any], ...] = ()
+    recusa: bool = False  # o cenário é a recusa do backend (``BuscaRecusadaError``), gravada como veio
 
 
 def _truncar(valor: Any, inteiros: frozenset[str] = frozenset()) -> Any:
@@ -97,12 +105,19 @@ def _truncar(valor: Any, inteiros: frozenset[str] = frozenset()) -> Any:
     return valor
 
 
-def _pedir(session: requests.Session, params: dict[str, Any], dest: Path) -> requests.Response:
-    """O pedido, repetido no 400 passageiro, cujo corpo é gravado quando aparece."""
+def _pedir(session: requests.Session, params: dict[str, Any], dest: Path, *, recusa: bool = False) -> requests.Response:
+    """O pedido, repetido no 400 passageiro, cujo corpo é gravado quando aparece.
+
+    Com ``recusa``, devolve a resposta que o backend recusa, e a que ele aceita é erro.
+    """
     for tentativa in range(1, TENTATIVAS + 1):
         resp = session.get(SEARCH_URL, params=params, timeout=60)
         try:
             verificar_resposta(resp)
+        except BuscaRecusadaError:
+            if recusa:
+                return resp
+            raise
         except FalhaPassageiraDoBackendError:
             if not (dest / ARQUIVO_400).exists():
                 dump(dest / ARQUIVO_400, resp.content)
@@ -111,6 +126,8 @@ def _pedir(session: requests.Session, params: dict[str, Any], dest: Path) -> req
             time.sleep(PAUSA)
             continue
         resp.raise_for_status()
+        if recusa:
+            raise SystemExit(f"[falcao] o backend aceitou a busca que o cenário espera recusada: {resp.url}")
         return resp
     raise SystemExit(f"[falcao] HTTP 400 passageiro em {TENTATIVAS} pedidos seguidos")
 
@@ -120,7 +137,11 @@ def _capture(session: requests.Session, session_id: str, dest: Path, cenario: Ce
         pesquisa=cenario.pesquisa, colecao=cenario.colecao, tamanho_pagina=TAMANHO_PAGINA, **dict(cenario.filtros),
     )
     params = build_pesquisa_params(inp, session_id=session_id, pagina=cenario.pagina)
-    resp = _pedir(session, params, dest)
+    resp = _pedir(session, params, dest, recusa=cenario.recusa)
+    if cenario.recusa:
+        dump(dest / cenario.arquivo, resp.content)
+        logger.info("[falcao] wrote %s (HTTP %s)", cenario.arquivo, resp.status_code)
+        return
     body = _truncar(resp.json(), cenario.inteiros)
     dump(dest / cenario.arquivo, json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"))
     total = body["quantidadeTotal"]
@@ -144,6 +165,7 @@ def main() -> None:
         filtros=(("ordenacao", "menos_recente"), ("data_juntada_inicio", "2024-03-01"),
                  ("data_juntada_fim", "2024-03-31")),
     ))
+    cenarios.append(Cenario("acordaos", PESQUISA, "erro_403_alem_de_200_documentos.json", pagina=41, recusa=True))
     pedidos = set(sys.argv[1:])
     if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios}:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")

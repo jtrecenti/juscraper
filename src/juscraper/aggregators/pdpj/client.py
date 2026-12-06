@@ -99,6 +99,10 @@ logger = logging.getLogger(__name__)
 
 _ITEM_CONSULTA = "consulta(s) de processo"
 _ITEM_DOWNLOAD = "download(s) de documento"
+_SINAL_NAO_ENCONTRADO = (
+    "a API respondeu 404 no endpoint do processo, ou 500 com 404 na pesquisa por numeroProcesso"
+)
+"""Sinal do ``nao_encontrado`` no aviso dos métodos por processo; ver :class:`PdpjScraper`."""
 
 # Status retentáveis dos dois perfis: os do core sem o 403. No PDPJ, com token
 # válido, o 403 nega um recurso só (um documento sigiloso, por exemplo), e
@@ -301,7 +305,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             raise
         if inp.retomada is not None:
             falhas = falhas_de_processos(df)
-        avisar_falhas(falhas, origem, _ITEM_CONSULTA)
+        avisar_falhas(falhas, origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
         return df
 
     @staticmethod
@@ -832,13 +836,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             with_binary: Se ``True``, baixa o binário via
                 ``/documentos/{id}/binario``. Default ``False`` para não
                 consumir banda quando o usuário só quer texto.
-            retomada: Pasta da coleta retomável. Os documentos de cada
-                processo vão para ela assim que baixados, e repetir a chamada
-                com a mesma tabela e a mesma pasta baixa só os processos que
-                faltam ou que tiveram documento com falha passageira; a
-                tabela devolvida é a da pasta. A pasta com outra tabela
-                (outros processos ou documentos) levanta
-                ``PastaRecusadaError`` antes de qualquer pedido. Ver
+            retomada: Pasta da coleta retomável, por processo: repetir a chamada
+                com a mesma tabela baixa só os processos que faltam ou que tiveram
+                falha passageira; outra tabela levanta ``PastaRecusadaError``. Ver
                 ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Returns:
