@@ -409,7 +409,7 @@ def _abrir_pasta(
 def corte_proporcional_gravado(divisao: object, pasta: Path) -> bool:
     """Se a divisão gravada no manifesto da ``pasta`` corta as janelas na proporção do total.
 
-    É a regra de corte da pasta de retomada comum e do checkpoint do Falcao,
+    É a regra de corte da pasta de retomada comum e da pasta antiga do Falcao,
     gravada em ``divisao`` (``"corte"``) na sessão que divide a busca. A pasta
     ainda não dividida vai gravar a regra proporcional; a dividida antes dela
     não tem a chave e parte ao meio, para refazer as mesmas janelas e não

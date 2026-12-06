@@ -52,12 +52,9 @@ ABERTURA_A_MAO = ("abrir_retomada", "Retomada")
 _TJSP_POR_PROCESSO = (
     "item com quatro tabelas (cpopg) e laço em disco com registro próprio de falhas: fica para um PR próprio (#9)"
 )
-_FALCAO = "a pasta própria do Falcao migra para o motor comum no último PR da série (#9)"
 
 # caminho -> (chamadas sem ``retomada=``, motivo)
-EXCECOES: dict[str, tuple[int, str]] = {
-    "aggregators/falcao/client.py": (1, _FALCAO),
-}
+EXCECOES: dict[str, tuple[int, str]] = {}
 
 _UMA_REQUISICAO = "uma requisição só: não há coleta a retomar"
 _LOGIN = "login, não coleta"
@@ -78,10 +75,10 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
     ("tjsp", "cposg"): _TJSP_POR_PROCESSO,
 }
 
-#: Arquivos com pasta de retomada própria, até a migração para o motor comum.
+#: Arquivos com pasta de retomada própria, até a migração para o motor comum. A pasta antiga do Falcão
+#: (``aggregators/falcao/_checkpoint.py``), lida e retomada até a 0.8.0, usa a trava e o nome do manifesto do motor.
 PASTA_PROPRIA: dict[str, str] = {
     "courts/stf/_checkpoint.py": "a pasta própria do STF migra para o motor comum no PR do STF da série (#9)",
-    "aggregators/falcao/_checkpoint.py": _FALCAO,
 }
 
 

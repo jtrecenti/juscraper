@@ -1,4 +1,8 @@
-"""Contratos (offline) da busca dividida por data com ``retomada`` no Falcao.
+"""Contratos (offline) da busca dividida por data na pasta antiga do Falcao (``retomada``).
+
+A pasta gravada até a 0.6.0 segue lida e retomada pelo código antigo até a
+0.8.0, com ``DeprecationWarning``; a fixture ``pasta_antiga`` leva a ele toda
+pasta. A divisão na pasta nova está em ``test_listar_decisoes_retomada_contract.py``.
 
 A coleta que passa do alcance é a que mais precisa do checkpoint: não cabe na cota
 de um dia. Cada janela guarda as próprias páginas em ``janelas/``, e a retomada
@@ -23,6 +27,7 @@ from juscraper.aggregators.falcao.download import DATA_INICIO_PISO, SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import urls_enviadas
+from tests.falcao._pasta_antiga import PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import AVISO_DE_ORDEM
 from tests.falcao.test_falcao_divisao_contract import (
     _FIM,
@@ -38,6 +43,8 @@ from tests.falcao.test_falcao_divisao_contract import (
 
 _RECENTE, _ANTIGA = ("2024-01-03", "2024-01-04"), ("2024-01-01", "2024-01-02")
 _DIVIDIDA = "dividida por data_juntada"
+
+pytestmark = PASTA_ANTIGA
 
 
 @pytest.fixture
@@ -96,7 +103,7 @@ def test_checkpoint_divide_a_busca_no_teto_e_baixa_inteira(falcao, tmp_path):
     # A página 1 da busca diz que ela passa do teto e é a da primeira janela: não é pedida de novo.
     assert _pedidas() == [(_INICIO, _FIM, 1), (*_RECENTE, 1), (*_RECENTE, 2), (*_ANTIGA, 1), (*_ANTIGA, 2)]
     assert sorted(p.name for p in checkpoint.iterdir()) == [
-        *(f"acordaos_{n:04d}.json" for n in range(1, 5)), "manifest.json",
+        ".lock", *(f"acordaos_{n:04d}.json" for n in range(1, 5)), "manifest.json",
     ]
     assert _manifesto(checkpoint)["divisao"] == {"fim": _FIM, "concluida": True, "corte": "proporcional"}
 
