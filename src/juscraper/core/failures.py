@@ -14,7 +14,8 @@ JSON (``InvalidJSONResponseError`` e o ``requests.JSONDecodeError`` de
 ``Response.json()``) e JSON na forma errada (lista no lugar de objeto,
 contagem sem inteiro).
 ``nao_encontrado`` é o processo que a fonte declara ausente por um sinal medido
-dela; cada scraper documenta que sinal é esse.
+dela; cada scraper documenta que sinal é esse e o passa ao aviso agregado
+(``sinal_nao_encontrado`` de :func:`avisar_falhas`).
 ``bloqueio_anti_bot`` é o desafio ou bloqueio de um bot manager (Akamai,
 CloudFront, AWS WAF, F5) que derrubou a requisição da linha.
 ``captcha_esgotado`` é o captcha que o portal recusou em todas as tentativas.
@@ -56,7 +57,9 @@ MOTIVO_NAO_ENCONTRADO = "nao_encontrado"
 
 É motivo, e não resposta com motivo ``None``, porque nem todo método tem onde
 dizer "não encontrado": uma lista de documentos vazia se confundiria com
-processo sem peças. Entra no aviso agregado como os demais motivos.
+processo sem peças. Entra no aviso agregado como os demais motivos, e o
+scraper passa a :func:`avisar_falhas` a frase que diz qual sinal da fonte leu
+(``sinal_nao_encontrado``), em vez de montá-la à parte.
 """
 
 MOTIVO_SEM_ACORDAO = "sem_acordao"
@@ -305,6 +308,33 @@ def e_token_invalido(exc: BaseException) -> bool:
     return e_status(exc, STATUS_TOKEN_INVALIDO)
 
 
+def notas_do_erro(exc: BaseException) -> list[str]:
+    """As notas (``__notes__``) de ``exc``, como texto; lista vazia sem notas.
+
+    Nota que não é ``str``, que o traceback aceita, sai pelo ``str`` dela, em
+    vez de derrubar a mensagem que a cita.
+    """
+    notas = getattr(exc, "__notes__", None)
+    return [str(nota) for nota in notas] if isinstance(notas, list | tuple) else []
+
+
+def descrever_erro(exc: BaseException) -> str:
+    """O ``repr`` de ``exc`` seguido das notas dele, para embutir o erro original no meio de uma frase.
+
+    ``{exc!r}`` e ``str(exc)`` não mostram as notas (``__notes__``), e elas
+    trazem o que o usuário precisa saber, como a pasta que ficou com os
+    arquivos baixados ou as falhas anteriores ao 401. Toda mensagem que cita
+    a exceção de uma janela, página ou busca a descreve por aqui. Sai sem o
+    ponto final da última nota, que a frase de quem chama fecha.
+    """
+    return " ".join([repr(exc), *notas_do_erro(exc)]).rstrip(".")
+
+
+def texto_do_erro(exc: BaseException) -> str:
+    """O texto de ``exc`` seguido das notas dele, para repetir outro ``ColetaParcialError`` numa mensagem nova."""
+    return " ".join([str(exc), *notas_do_erro(exc)])
+
+
 def resumir_falhas(falhas: list[str], descricao: str) -> str:
     """Contagem e alguns exemplos das falhas, para o aviso e para a nota do 401.
 
@@ -328,6 +358,8 @@ def avisar_falhas(
     metodo: str,
     descricao: str,
     consequencia: str = "As linhas correspondentes saem com o conteúdo None.",
+    *,
+    sinal_nao_encontrado: str | None = None,
 ) -> None:
     """Emite um único ``UserWarning`` ao fim de uma coleta concluída.
 
@@ -343,12 +375,20 @@ def avisar_falhas(
         descricao: Ver :func:`resumir_falhas`.
         consequencia: Frase que fecha o aviso, dizendo onde a falha aparece no
             resultado.
+        sinal_nao_encontrado: O sinal da fonte que dá :data:`MOTIVO_NAO_ENCONTRADO`,
+            sem ponto final, como ``"o portal diz nao ter o numero"``. Quando
+            alguma entrada termina nesse motivo, ``"nao_encontrado: <sinal>."``
+            entra logo depois da lista de falhas, antes de ``consequencia``. O
+            texto é do scraper, que documenta o sinal; ``None`` não acrescenta nada.
     """
     if not falhas:
         return
     bloqueio = any(MOTIVO_BLOQUEIO_ANTI_BOT in falha for falha in falhas)
+    sinal = ""
+    if sinal_nao_encontrado and any(falha.endswith(f": {MOTIVO_NAO_ENCONTRADO}") for falha in falhas):
+        sinal = f" {MOTIVO_NAO_ENCONTRADO}: {sinal_nao_encontrado}."
     avisar(
-        f"{metodo}: {resumir_falhas(falhas, descricao)} {consequencia}",
+        f"{metodo}: {resumir_falhas(falhas, descricao)}{sinal} {consequencia}",
         BloqueioAntiBotWarning if bloqueio else UserWarning,
     )
 

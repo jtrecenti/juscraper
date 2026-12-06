@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
+from ...core.failures import descrever_erro
 from ..texto import para_ascii
 from .selecao import identificar_selecao
 
@@ -442,7 +443,7 @@ def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str]) -> dict[st
             manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
             formato, anterior = manifesto["formato"], manifesto["identidade"]
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {exc!r}") from exc
+            raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {descrever_erro(exc)}") from exc
         if formato != FORMATO:
             raise PastaRecusadaError(
                 f"A pasta {estado.caminho} é de outro formato de retomada ({formato}); use outra pasta."
@@ -764,7 +765,7 @@ class Retomada:
             return None
         singular, plural, artigo = UNIDADES[self._estado.unidade]
         texto = (
-            f"{self.tribunal}: a coleta parou ({exc!r}). O que está gravado em {self.pasta} "
+            f"{self.tribunal}: a coleta parou ({descrever_erro(exc)}). O que está gravado em {self.pasta} "
             f"({self._indice.n_paginas} {singular if self._indice.n_paginas == 1 else plural}) vai para o atributo "
             ".resultado do erro, lido da pasta no primeiro acesso; repita a mesma chamada, com a mesma retomada=, "
             f"para baixar só {artigo} que faltam."

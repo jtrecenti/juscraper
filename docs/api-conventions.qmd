@@ -744,7 +744,16 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
   TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
-  Not yet in the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS).
+  It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
+  and TJMS; `cjpg` of TJSP and TJMS) and in TJAP `cjsg`. In the eSAJ, the
+  pages go to the folder as Parquet tables instead of HTML files, and with
+  `auto_chunk` each window is stored apart: a resume skips the windows
+  already complete, the collection stops at the first window that fails
+  (without `retomada`, it moves on to the others), and decisions repeated
+  across windows are dropped from the result and from the partial result
+  (`cjsg_parse` on the folder returns every row). TJAP does not publish
+  the total: a short page already stored ends the resume without a request,
+  and there is no warning of a changed total.
   STF `listar_decisoes` and Falcão `listar_decisoes` and
   `listar_decisoes_download` take the same `retomada`, with their own folder
   format (STF: the windows of its split and a checksum per page; Falcão: the

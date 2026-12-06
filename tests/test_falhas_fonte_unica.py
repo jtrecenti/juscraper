@@ -8,6 +8,7 @@ de cada lugar já divergiram (o ``AttributeError`` de um, o ``RuntimeError`` de
 outro).
 """
 import ast
+from typing import TypeGuard
 
 import pytest
 
@@ -319,3 +320,81 @@ linha = {"id_cnj": cnj, **dict.fromkeys(COLUNAS)}
 ordem = list(dict.fromkeys(colunas))
 '''
     assert sorted(_colunas_preenchidas_a_mao(ast.parse(codigo))) == [2, 3]
+
+
+def _anotada_como_excecao(anotacao: ast.expr | None) -> bool:
+    """A anotação cita ``Exception``, ``BaseException`` ou uma classe ``...Error`` (também ``requests.HTTPError``)."""
+    return anotacao is not None and any(
+        nome in {"Exception", "BaseException"} or nome.endswith("Error") for nome in nomes_em(anotacao)
+    )
+
+
+_NOMES_DE_EXCECAO = frozenset({"exc", "erro", "err", "error", "excecao"})
+"""Nomes que o pacote dá à exceção desempacotada num laço, como ``for i, f, exc in falhas``."""
+
+
+def _nome_de_excecao(no: ast.AST) -> TypeGuard[ast.Name]:
+    return isinstance(no, ast.Name) and (no.id in _NOMES_DE_EXCECAO or no.id.startswith("erro_"))
+
+
+def _excecoes_por_repr(arvore: ast.Module) -> list[int]:
+    """Linhas que descrevem uma exceção por ``{<erro>!r}`` ou ``repr(<erro>)``, sem as notas.
+
+    A exceção é o nome de um ``except ... as <erro>`` da função (ou de uma que
+    a contém), um parâmetro anotado como exceção ou ``exc``, ``erro``, ``err``,
+    ``error``, ``excecao`` ou ``erro_*`` desempacotado num laço.
+    """
+    linhas: set[int] = set()
+    for funcao in nos_da_arvore(arvore):
+        if not isinstance(funcao, Funcao):
+            continue
+        argumentos = [*funcao.args.posonlyargs, *funcao.args.args, *funcao.args.kwonlyargs]
+        excecoes = {arg.arg for arg in argumentos if _anotada_como_excecao(arg.annotation)}
+        citadas: list[tuple[int, ast.expr]] = []
+        for no in ast.walk(funcao):
+            if isinstance(no, ast.ExceptHandler) and no.name:
+                excecoes.add(no.name)
+            elif isinstance(no, ast.For | ast.AsyncFor | ast.comprehension):
+                excecoes |= {alvo.id for alvo in ast.walk(no.target) if _nome_de_excecao(alvo)}
+            elif isinstance(no, ast.FormattedValue) and no.conversion == ord("r"):
+                citadas.append((no.lineno, no.value))
+            elif isinstance(no, ast.Call) and nome_chamado(no) == "repr" and no.args:
+                citadas.append((no.lineno, no.args[0]))
+        linhas.update(linha for linha, valor in citadas if isinstance(valor, ast.Name) and valor.id in excecoes)
+    return sorted(linhas)
+
+
+def test_excecao_na_mensagem_so_por_descrever_erro():
+    """Fora de ``core/failures.py``, a mensagem que cita uma exceção a descreve por ``descrever_erro``.
+
+    ``{exc!r}`` não mostra as notas do erro, e elas trazem a pasta que ficou
+    com os arquivos baixados ou as falhas anteriores ao 401. O ``ColetaParcialError``
+    do laço de páginas, da divisão por data, do PDPJ e do TJPE as perdia.
+    """
+    fora = [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
+        for linha in _excecoes_por_repr(arvore)
+    ]
+    assert fora == []
+
+
+def test_gate_do_repr_ve_cada_forma():
+    """O gate acha o ``!r`` e o ``repr`` do erro capturado e do parâmetro de exceção, mas não de outro valor."""
+    codigo = '''
+def mensagem(pagina: int, exc: Exception, causa: BaseException | None) -> str:
+    return f"{pagina!r} {exc!r} {causa!r}"
+
+def baixar(valor):
+    try:
+        pedir(valor)
+    except ValueError as erro:
+        def dizer():
+            return f"{erro!r}"
+        raise RuntimeError(repr(erro) + repr(valor) + f"{valor!r} {erro}")
+
+def resumir(falhas):
+    textos = [f"{i} a {f}: {exc!r}" for i, f, exc in falhas]
+    for pagina, erro_da_pagina in falhas:
+        textos.append(f"{pagina!r}: {erro_da_pagina!r}")
+'''
+    assert _excecoes_por_repr(ast.parse(codigo)) == [3, 10, 11, 14, 16]
