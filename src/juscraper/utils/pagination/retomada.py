@@ -49,7 +49,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
-from ...core.avisos import avisar
+from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
 from ...core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
 from ...core.failures import descrever_erro
@@ -383,8 +383,8 @@ def _abrir_pasta(
         raise PastaRecusadaError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
     if not (pasta / MANIFESTO).exists() and (alheios := arquivos_alheios(pasta)):
         raise PastaRecusadaError(
-            f"A pasta {pasta} não é de uma retomada: tem {', '.join(alheios[:5])}"
-            f"{f' e mais {len(alheios) - 5}' if len(alheios) > 5 else ''}. Use uma pasta vazia ou nova."
+            f"A pasta {pasta} não é de uma retomada: tem {listar_com_resto(alheios[:5], len(alheios))}. "
+            "Use uma pasta vazia ou nova."
         )
     pasta.mkdir(parents=True, exist_ok=True)
     trava = travar_pasta(pasta)

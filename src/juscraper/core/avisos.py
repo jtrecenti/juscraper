@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import inspect
 import warnings
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 _RAIZ_DO_PACOTE = Path(__file__).resolve().parent.parent
@@ -35,3 +36,16 @@ def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
         quadro = quadro.f_back
         nivel += 1
     warnings.warn(mensagem, categoria, stacklevel=nivel)
+
+
+def listar_com_resto(primeiros: Sequence[str], total: int, resto: Callable[[int], str] = str) -> str:
+    """Os ``primeiros`` de ``total`` itens, separados por vírgula, e ``" e mais <n>"`` quando há mais.
+
+    O corte "e mais N" das mensagens que listam páginas (``utils/pagination/selecao.py``),
+    arquivos (``utils/pagination/retomada.py``) e dias (``utils/divisao_por_data.py``);
+    cada uma escolhe quantos lista. ``resto`` escreve o número que sobra, com a
+    unidade quando ela muda com ele (``"1 dia"``, ``"3 dias"``). A lista de falhas
+    (``core.failures.exemplos_do_aviso``) separa por ponto e vírgula e tem corte próprio.
+    """
+    listados = ", ".join(primeiros)
+    return f"{listados} e mais {resto(total - len(primeiros))}" if total > len(primeiros) else listados

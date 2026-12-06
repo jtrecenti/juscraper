@@ -36,7 +36,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import corpo_json, tabela
 
 # Pelo módulo, e não pelo nome: os testes trocam ``divisao_por_data.hoje``, a data de hoje da divisão.
-from ...utils import divisao_por_data
+from ...utils import busca_com_teto, divisao_por_data
 from ...utils.deprecacao import resolver_checkpoint_deprecado
 from ...utils.divisao_por_data import (
     BuscaComTeto,
@@ -893,7 +893,7 @@ class FalcaoScraper(HTTPScraper):
             )
         else:
             saida = "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."
-        quantos = f"pelo menos {total}" if total >= _TETO_DA_CONTAGEM else str(total)
+        quantos = busca_com_teto.descrever_contagem(total, _TETO_DA_CONTAGEM)  # o de BuscaComTeto.descrever
         avisar(
             f"Falcao: a busca tem {quantos} resultados, e o backend só entrega os {_ALCANCE} primeiros ao usuário "
             f"não autenticado; a coleta para na página {total_paginas}, e os demais não foram baixados. {saida}"
