@@ -11,7 +11,7 @@ from __future__ import annotations
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, TamanhoPagina
+from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -35,13 +35,13 @@ class InputAuthGovbrPdpj(InputAuthGovbrBase):
     """Input aceito por :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
-class InputCnjPdpj(BaseModel):
+class InputCnjPdpj(RetomadaMixin):
     """Input minimo de endpoints que recebem um (ou varios) numero(s) CNJ.
 
     Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
     :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
     :meth:`PdpjScraper.partes`. ``id_cnj`` aceita ``str`` ou ``list[str]``
-    — o client itera quando recebe lista.
+    — o client itera quando recebe lista. ``retomada`` só vale com a lista.
     """
 
     id_cnj: str | list[str]
@@ -114,7 +114,7 @@ class InputContarPdpj(_InputFiltrosPdpj):
     # e nao em ``/processos:contar``. Aceita-los arriscaria um total sem filtro.
 
 
-class InputDownloadDocumentsPdpj(BaseModel):
+class InputDownloadDocumentsPdpj(RetomadaMixin):
     """Input aceito por :meth:`PdpjScraper.download_documents`.
 
     ``base_df`` aceita somente :class:`pandas.DataFrame`, com a coluna

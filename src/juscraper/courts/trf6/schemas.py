@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from pydantic import ConfigDict
 
-from ...schemas import CnjInputBase, OutputCnjConsultaBase
+from ...schemas import CnjInputBase, OutputCnjConsultaBase, RetomadaMixin
 
 
-class InputCpopgTRF6(CnjInputBase):
+class InputCpopgTRF6(CnjInputBase, RetomadaMixin):
     """Accepted input for :meth:`TRF6Scraper.cpopg`. Inherits ``id_cnj`` only."""
 
 

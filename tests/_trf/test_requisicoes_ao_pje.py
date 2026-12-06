@@ -128,7 +128,9 @@ def test_consulta_envia_formulario_busca_e_detalhe_com_os_ids_do_formulario_real
     responses.add(responses.POST, list_url, body=load_sample(busca.sigla, "cpopg/search_one_result.html"))
     responses.add(responses.GET, detail_url, body=load_sample_bytes(busca.sigla, "cpopg/detail_normal.html"))
 
-    (html,) = scraper.cpopg_download(busca.cnj.replace("-", "").replace(".", ""))
+    brutos = scraper.cpopg_download(busca.cnj.replace("-", "").replace(".", ""))
+    assert isinstance(brutos, list)
+    (html,) = brutos
 
     formulario, pesquisa, detalhe = (chamada.request for chamada in responses.calls)
     assert (formulario.method, url_enviada(formulario)) == ("GET", list_url)

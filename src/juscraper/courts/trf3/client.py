@@ -28,11 +28,11 @@ import numpy as np
 import pandas as pd
 
 from ...core.http import RequestPolicy
-from ...schemas import CnjInputBase
 from ...utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
+from .._pje_api.schemas import CnjInputPJe
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
 from .cjsg_parse import cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
@@ -88,8 +88,8 @@ class TRF3Scraper(PJeAPIScraper):
     TRIBUNAL_NAME: str = TRIBUNAL
     APLICACAO_1G: ClassVar[AplicacaoPJe] = APLICACAO_1G
     APLICACAO_2G: ClassVar[AplicacaoPJe] = APLICACAO_2G
-    INPUT_CPOPG: type[CnjInputBase] = InputCpopgTRF3
-    INPUT_CPOSG: type[CnjInputBase] = InputCposgTRF3
+    INPUT_CPOPG: type[CnjInputPJe] = InputCpopgTRF3
+    INPUT_CPOSG: type[CnjInputPJe] = InputCposgTRF3
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = _PERFIS_HTTP
 
     def cpopg(
@@ -115,8 +115,15 @@ class TRF3Scraper(PJeAPIScraper):
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
                 Quando omitido, usa ``download_path`` do construtor. Só tem
                 efeito com ``download_pecas=True``.
-            **kwargs: Nenhum outro argumento é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada CNJ vai para ela assim que consultado, e
+                  repetir a chamada com os mesmos CNJs e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com uma linha por CNJ e as colunas ``id_cnj``,
@@ -202,8 +209,15 @@ class TRF3Scraper(PJeAPIScraper):
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
                 Quando omitido, usa ``download_path`` do construtor. Só tem
                 efeito com ``download_pecas=True``.
-            **kwargs: Nenhum outro argumento é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada CNJ vai para ela assim que consultado, e
+                  repetir a chamada com os mesmos CNJs e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com as mesmas colunas e o mesmo tratamento de falhas de

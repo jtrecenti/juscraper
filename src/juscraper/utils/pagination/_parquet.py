@@ -85,6 +85,52 @@ def _repor_unidades(tabela: pd.DataFrame, metadados: dict[str, Any]) -> None:
             tabela[nome] = tabela[nome].astype(tipo)
 
 
+def _inteiro_com_nulo(um: pa.DataType, outro: pa.DataType) -> bool:
+    """Inteiro de um lado e ``null`` do outro: juntos em Arrow, o pandas leria a coluna como ``float``.
+
+    Separados, a coluna volta ``object``, com os inteiros e o ``None``, como
+    no parse (o código do TSE, ``[123, None]``).
+    """
+    return any(pa.types.is_null(a) and pa.types.is_integer(b) for a, b in ((um, outro), (outro, um)))
+
+
+def _unificar(grupo: pa.Schema, outra: pa.Schema) -> pa.Schema | None:
+    """O schema do grupo com a ``outra`` tabela, se ela se junta a ele em Arrow; ``None`` se não.
+
+    Junta-se a tabela com as mesmas colunas, na mesma ordem e com as mesmas
+    colunas em JSON (:data:`COLUNAS_JSON`), cujos tipos só diferem onde um
+    dos dois é nulo. A tabela de um item (uma linha) grava como ``null`` a
+    coluna em que ele não tem valor; sem essa tolerância, cada troca entre o
+    item lido e o que falhou abriria um grupo, convertido à parte.
+    """
+    if grupo.names != outra.names:
+        return None
+    if (grupo.metadata or {}).get(COLUNAS_JSON) != (outra.metadata or {}).get(COLUNAS_JSON):
+        return None
+    if any(_inteiro_com_nulo(a.type, b.type) for a, b in zip(grupo, outra, strict=True)):
+        return None
+    try:
+        return pa.unify_schemas([grupo, outra], promote_options="default")
+    except (pa.ArrowInvalid, pa.ArrowTypeError):
+        return None
+
+
+def _grupos(pasta: Path, arquivos: Iterable[str]) -> list[list[pa.Table]]:
+    """As tabelas dos ``arquivos``, em grupos de tabelas seguidas que se juntam em Arrow (:func:`_unificar`)."""
+    grupos: list[list[pa.Table]] = []
+    schema: pa.Schema | None = None  # o do último grupo; muda só quando um item nulo se junta a ele
+    for arquivo in arquivos:
+        lida = pq.read_table(pasta / arquivo)
+        unificado = None if schema is None else (schema if schema == lida.schema else _unificar(schema, lida.schema))
+        if unificado is None:
+            grupos.append([lida])
+            schema = lida.schema
+        else:
+            grupos[-1].append(lida)
+            schema = unificado
+    return grupos
+
+
 def juntar(pasta: Path, arquivos: Iterable[str], vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
     """As tabelas dos ``arquivos`` da ``pasta``, juntas na ordem; ``vazia()`` sem arquivo.
 
@@ -99,19 +145,14 @@ def juntar(pasta: Path, arquivos: Iterable[str], vazia: Callable[[], pd.DataFram
 
     from ...core.parse_utils import juntar_tabelas  # noqa: PLC0415 - carrega o pandas, que o pacote adia
 
-    grupos: list[list[pa.Table]] = []
-    for arquivo in arquivos:
-        lida = pq.read_table(pasta / arquivo)
-        if grupos and grupos[-1][-1].schema.equals(lida.schema, check_metadata=True):
-            grupos[-1].append(lida)
-        else:
-            grupos.append([lida])
+    grupos = _grupos(pasta, arquivos)
     if not grupos:
         return vazia()
-    tabelas = [_para_pandas(pa.concat_tables(grupo)) for grupo in grupos]
+    concatenadas = [pa.concat_tables(grupo, promote_options="default") for grupo in grupos]
+    tabelas = [_para_pandas(tabela) for tabela in concatenadas]
     juntas = juntar_tabelas(tabelas, tabelas[0])
     # O ``date32`` volta ``None`` onde o parse tinha ``NaT``, e a página sem a coluna, ``nan``: os dois viram ``NaT``.
-    datas = {campo.name for grupo in grupos for campo in grupo[0].schema if pa.types.is_date(campo.type)}
+    datas = {campo.name for tabela in concatenadas for campo in tabela.schema if pa.types.is_date(campo.type)}
     for coluna in datas & set(juntas.columns):
         juntas[coluna] = juntas[coluna].where(juntas[coluna].notna(), pd.NaT)
     return juntas
