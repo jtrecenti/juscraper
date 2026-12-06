@@ -28,7 +28,7 @@ from .cjpg_parse import (
     cjpg_n_pags,
     cjpg_n_results,
 )
-from .download import pasta_da_chamada
+from .download import itens_da_pagina_esaj, pasta_da_chamada
 from .parse import _raise_page_error
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
@@ -267,13 +267,13 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
     if retomada is not None:
         baixar_paginas_pedidas(
             paginas,
-            lambda page: _pagina_conferida(session, u_base, page, sleep_time),
+            lambda page: _pedir_pagina(session, _url_da_pagina(u_base, page), page, sleep_time),
             Contagem(n_pags=n_pags, n_resultados=cjpg_n_results(r0.content, tribunal=sigla)),
             tribunal=sigla,
             ler_parcial=cjpg_ler_paginas,
             sleep_time=sleep_time,
             pagina_1=r0.text,
-            itens_da_pagina=_itens_cjpg,
+            itens_da_pagina=itens_da_pagina_esaj(cjpg_n_itens, cjpg_chaves),
             itens="sentenças",
             retomada=retomada,
         )
@@ -300,20 +300,10 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         )
         for page in progresso:
             time.sleep(sleep_time)
-            u = f"{u_base}cjpg/trocarDePagina.do?pagina={page}&conversationId="
-            _save_page(path, page, _conferida(conferencia, page, _baixar_pagina(session, u, page, sleep_time)))
+            pagina = _baixar_pagina(session, _url_da_pagina(u_base, page), page, sleep_time)
+            _save_page(path, page, _conferida(conferencia, page, pagina))
         return str(path)
 
 
-def _pagina_conferida(session: requests.Session, u_base: str, page: int, sleep_time: float) -> str:
-    """A página ``page``, pedida como no download sem retomada; a de erro ou captcha levanta."""
-    pagina = _pedir_pagina(session, f"{u_base}cjpg/trocarDePagina.do?pagina={page}&conversationId=", page, sleep_time)
-    _raise_page_error(BeautifulSoup(pagina, "html.parser"))
-    return pagina
-
-
-def _itens_cjpg(pagina: str) -> tuple[int, list[str]] | None:
-    """Linhas e chaves da página, para a conferência do laço; ``None`` se não é página de resultados."""
-    soup = BeautifulSoup(pagina, "html.parser")
-    n_itens = cjpg_n_itens(soup)
-    return None if n_itens is None else (n_itens, cjpg_chaves(soup))
+def _url_da_pagina(u_base: str, page: int) -> str:
+    return f"{u_base}cjpg/trocarDePagina.do?pagina={page}&conversationId="

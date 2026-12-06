@@ -6,9 +6,7 @@ dividida em janelas (``auto_chunk``) grava cada janela na sua parte da pasta.
 """
 from __future__ import annotations
 
-import functools
 from collections.abc import Callable
-from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -19,11 +17,7 @@ from pydantic import BaseModel
 from ...core.exceptions import ColetaParcialError
 from ...utils.pagination.laco import coleta_completa
 from ...utils.pagination.retomada import MANIFESTO, Retomada, baixar_com_retomada, chave_da_janela, tabela_da_retomada
-
-# A parte da pasta de retomada da janela que o auto-chunk (``run_auto_chunk``) baixa
-# (:class:`JanelasNaRetomada`): o ``*_download`` da janela grava nela, e não abre a pasta
-# de novo (:func:`baixar_no_esaj`).
-_PARTE_DA_JANELA: ContextVar[Retomada | None] = ContextVar("_PARTE_DA_JANELA", default=None)
+from ...utils.params import sem_repetidos
 
 
 def baixar_no_esaj(
@@ -31,10 +25,9 @@ def baixar_no_esaj(
 ) -> str:
     """O retorno do ``*_download`` do eSAJ: a pasta das páginas, ou a da ``retomada``.
 
-    Na janela que :class:`JanelasNaRetomada` baixa, ``baixar`` grava na
-    parte dela da pasta já aberta; fora dela, :func:`baixar_com_retomada`
-    abre a pasta de ``inp.retomada``, se houver. Com os totais gravados
-    dizendo que nenhuma página pedida falta, a busca não é aberta
+    :func:`~juscraper.utils.pagination.retomada.baixar_com_retomada` abre a
+    pasta de ``inp.retomada``, se houver. Com os totais gravados dizendo que
+    nenhuma página pedida falta, a busca não é aberta
     (:func:`~juscraper.utils.pagination.laco.coleta_completa`): o eSAJ abre a
     busca antes do laço comum, que sozinho não pediria nada.
     """
@@ -45,29 +38,22 @@ def baixar_no_esaj(
             return str(retomada.pasta)
         return baixar(retomada)
 
-    parte = _PARTE_DA_JANELA.get()
-    if parte is not None:
-        return baixar_o_que_falta(parte)
     return cast(str, baixar_com_retomada(inp, tribunal=tribunal, metodo=metodo, baixar=baixar_o_que_falta))
 
 
-def ler_pasta_do_esaj(path: str | Path, ler_paginas: Callable[[list[Any]], pd.DataFrame]) -> pd.DataFrame | None:
-    """A tabela da pasta de ``retomada`` do cjsg ou do cjpg; ``None`` se ``path`` é a pasta das páginas HTML.
+def ler_pasta_do_esaj(
+    path: str | Path,
+    ler_paginas: Callable[[list[Any]], pd.DataFrame],
+    sem_retomada: Callable[[str | Path], pd.DataFrame],
+) -> pd.DataFrame:
+    """A tabela do ``*_parse`` do eSAJ: a pasta de ``retomada`` (com o manifesto) ou a das páginas HTML.
 
     As linhas vêm todas, como as páginas trazem; quem tira as repetidas
     entre janelas é :class:`JanelasNaRetomada`.
     """
     if not (Path(path) / MANIFESTO).is_file():
-        return None
+        return sem_retomada(path)
     return tabela_da_retomada(str(path), ler_paginas)
-
-
-def _sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
-    """A tabela sem a linha repetida pela ``chave`` (fica a primeira); a linha sem a ``chave`` fica sempre."""
-    if chave not in tabela.columns:
-        return tabela
-    repetida = tabela[chave].notna() & tabela.duplicated(subset=[chave], keep="first")
-    return tabela[~repetida].reset_index(drop=True)
 
 
 @dataclass(frozen=True)
@@ -85,21 +71,20 @@ class JanelasNaRetomada:
     Attributes:
         tribunal: Sigla, para as mensagens.
         metodo: ``"cjsg"`` ou ``"cjpg"``.
-        download: O ``*_download`` do endpoint.
+        baixar_janela: O download do endpoint com a entrada já validada e a
+            parte da pasta (``_cjsg_baixar``, ``_cjpg_baixar``).
         parse: O ``*_parse`` do endpoint, que lê a pasta.
         dedup_key: A coluna das linhas repetidas entre janelas.
     """
 
     tribunal: str
     metodo: str
-    download: Callable[..., str]
+    baixar_janela: Callable[[Any, Retomada], str]
     parse: Callable[[str], pd.DataFrame]
     dedup_key: str
 
-    def baixar(
-        self, inp: BaseModel, janelas: list[tuple[str | None, str | None]], chamada: dict[str, Any]
-    ) -> pd.DataFrame:
-        """Baixa cada janela, com ``chamada`` (os filtros sem as datas de julgamento), e lê a pasta."""
+    def baixar(self, inp: BaseModel, janelas: list[tuple[str | None, str | None]]) -> pd.DataFrame:
+        """Baixa cada janela que falta na sua parte da pasta de ``inp.retomada`` e lê a pasta."""
 
         def todas(retomada: Retomada | None) -> str:
             if retomada is None:
@@ -108,20 +93,22 @@ class JanelasNaRetomada:
                 parte = retomada.parte(chave_da_janela(inicio, fim))
                 if coleta_completa(parte, None, None, tribunal=self.tribunal):
                     continue
-                token = _PARTE_DA_JANELA.set(parte)
-                try:
-                    self.download(paginas=None, data_julgamento_inicio=inicio, data_julgamento_fim=fim, **chamada)
-                finally:
-                    _PARTE_DA_JANELA.reset(token)
+                janela = inp.model_copy(
+                    update={"paginas": None, "data_julgamento_inicio": inicio, "data_julgamento_fim": fim}
+                )
+                self.baixar_janela(janela, parte)
             return str(retomada.pasta)
 
-        sem_repetidos = functools.partial(_sem_repetidos, chave=self.dedup_key)
+        def sem_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
+            return sem_repetidos(tabela, self.dedup_key)
+
         try:
-            tabela = self.parse(baixar_no_esaj(inp, tribunal=self.tribunal, metodo=self.metodo, baixar=todas))
+            pasta = baixar_com_retomada(inp, tribunal=self.tribunal, metodo=self.metodo, baixar=todas)
+            tabela = self.parse(pasta)
         except ColetaParcialError as erro:
-            erro.ajustar_resultado(sem_repetidos)
+            erro.ajustar_resultado(sem_repetidas)
             raise
-        return sem_repetidos(tabela)
+        return sem_repetidas(tabela)
 
 
 __all__ = ["JanelasNaRetomada", "baixar_no_esaj", "ler_pasta_do_esaj"]

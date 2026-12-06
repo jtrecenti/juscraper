@@ -151,7 +151,7 @@ class _DestinoDasPaginas:
 
     def guardar(self, pagina: int, data: dict) -> int:
         """Guarda a página baixada e devolve quantos itens ela tem."""
-        n_itens = len(data.get("dados", []))
+        n_itens = _n_itens(data) or 0  # a página já passou por exigir_pagina
         if self.retomada is not None and self.ler_parcial is not None:
             self.retomada.gravar(pagina, self.ler_parcial([data]), chaves_canonicas((n_itens, _ids(data))))
         else:

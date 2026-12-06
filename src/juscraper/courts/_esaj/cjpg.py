@@ -8,8 +8,9 @@ de cada tribunal: o de 120 caracteres é do TJSP.
 """
 from __future__ import annotations
 
+import functools
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 import numpy as np
 import pandas as pd
@@ -23,6 +24,9 @@ from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
 from .retomada import baixar_no_esaj, ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
@@ -361,22 +365,26 @@ class EsajCjpgScraper(EsajSentencaScraper):
             inp,
             tribunal=self.tribunal_name,
             metodo="cjpg",
-            baixar=lambda retomada: cjpg_download_mod(
-                pesquisa=inp.pesquisa,
-                session=self.session,
-                u_base=self.BASE_URL,
-                download_path=diretorio or self.download_path,
-                sleep_time=self.sleep_time,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                vara=inp.vara,
-                id_processo=inp.id_processo,
-                data_inicio=inp.data_julgamento_inicio,
-                data_fim=inp.data_julgamento_fim,
-                paginas=inp.paginas_normalizadas,
-                tribunal=self.tribunal_name,
-                retomada=retomada,
-            ),
+            baixar=functools.partial(self._cjpg_baixar, inp, diretorio=diretorio),
+        )
+
+    def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | None = None) -> str:
+        """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
+        return cjpg_download_mod(
+            pesquisa=inp.pesquisa,
+            session=self.session,
+            u_base=self.BASE_URL,
+            download_path=diretorio or self.download_path,
+            sleep_time=self.sleep_time,
+            classe=inp.classe,
+            assunto=inp.assunto,
+            vara=inp.vara,
+            id_processo=inp.id_processo,
+            data_inicio=inp.data_julgamento_inicio,
+            data_fim=inp.data_julgamento_fim,
+            paginas=inp.paginas_normalizadas,
+            tribunal=self.tribunal_name,
+            retomada=retomada,
         )
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
@@ -400,5 +408,4 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``ColetaParcialError`` ou o ``ValueError`` de
                 :func:`cjpg_parse_manager`.
         """
-        da_retomada = ler_pasta_do_esaj(path, cjpg_ler_paginas)
-        return cjpg_parse_manager(path) if da_retomada is None else da_retomada
+        return ler_pasta_do_esaj(path, cjpg_ler_paginas, cjpg_parse_manager)

@@ -381,13 +381,12 @@ def fill_open_ended_dates(
         # Floor pragmático: 01/01/1990 no formato canônico do backend.
         floor = OPEN_ENDED_DATE_FLOOR_DATE.strftime(formato)
         datas[key_inicio] = floor
-        if not aviso:
-            return
-        avisar(
-            f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "
-            f"restringir a busca, passe '{key_inicio}' explicitamente.",
-            UserWarning,
-        )
+        if aviso:
+            avisar(
+                f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "
+                f"restringir a busca, passe '{key_inicio}' explicitamente.",
+                UserWarning,
+            )
     elif val_fim is None and val_inicio is not None:
         if fim_da_retomada is not None:
             datas[key_fim] = fim_da_retomada
@@ -395,13 +394,12 @@ def fill_open_ended_dates(
         else:
             datas[key_fim] = datetime.now().astimezone().strftime(formato)
             origem = "data atual"
-        if not aviso:
-            return
-        avisar(
-            f"'{key_fim}' não foi informada -- assumindo {datas[key_fim]!r} ({origem}). "
-            f"Para buscar uma janela diferente, passe '{key_fim}' explicitamente.",
-            UserWarning,
-        )
+        if aviso:
+            avisar(
+                f"'{key_fim}' não foi informada -- assumindo {datas[key_fim]!r} ({origem}). "
+                f"Para buscar uma janela diferente, passe '{key_fim}' explicitamente.",
+                UserWarning,
+            )
 
 
 def _limite_exclusivo_janela(inicio: datetime, max_dias: int, max_anos: int | None) -> datetime:
@@ -477,6 +475,17 @@ def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos
             f"intervalo excede o limite do tribunal ({f'{max_anos} ano(s)' if max_anos else f'>{max_dias} dias'}). "
             "Reduza a janela."
         )
+
+
+def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
+    """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
+
+    A regra da divisão em janelas do eSAJ, com e sem ``retomada``
+    (:func:`run_chunked_search` e ``_esaj/retomada.py::JanelasNaRetomada``).
+    """
+    if chave not in tabela.columns:
+        return tabela
+    return tabela.drop_duplicates(subset=[chave], keep="first").reset_index(drop=True)
 
 
 def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
@@ -564,9 +573,7 @@ def run_chunked_search(  # noqa: PLR0913 - opções por palavra-chave, chamado p
             if isinstance(exc, ColetaParcialError):
                 frames.append(exc.resultado)
 
-    df = juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key]))
-    if dedup_key in df.columns:
-        df = df.drop_duplicates(subset=[dedup_key], keep="first").reset_index(drop=True)
+    df = sem_repetidos(juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key])), dedup_key)
     if falhas:
         # As notas entram no resumo, porque ``repr`` não as mostra (como a da pasta que ficou).
         resumo = resumir_falhas(
@@ -878,6 +885,7 @@ __all__ = [
     "raise_on_extra_kwargs",
     "recusar_paginas_na_divisao",
     "run_chunked_search",
+    "sem_repetidos",
     "to_br_date",
     "validate_intervalo_datas",
 ]

@@ -297,8 +297,7 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     if janelas_na_retomada is not None and getattr(inp, "retomada", None) is not None:
         recusar_paginas_na_divisao(paginas, max_anos=ESAJ_JANELA_ANOS)
         inp.registrar_fins_abertos({fim: sniff[fim] for fim in abertos})  # type: ignore[attr-defined]
-        chamada = {"pesquisa": pesquisa, **extras, **{k: v for k, v in kwargs.items() if k != "retomada"}}
-        return janelas_na_retomada.baixar(inp, windows, chamada)
+        return janelas_na_retomada.baixar(inp, windows)
 
     def _fetch(win_i: str | None, win_f: str | None) -> pd.DataFrame:
         dentro = _DENTRO_DA_DIVISAO.set(True)
@@ -495,7 +494,9 @@ class EsajSearchScraper(HTTPScraper):
             paginas=paginas,
             kwargs=kwargs,
             validate_pesquisa=functools.partial(self._validate_pesquisa, endpoint=endpoint),
-            janelas_na_retomada=JanelasNaRetomada(self.tribunal_name, endpoint, download, parse, dedup_key),
+            janelas_na_retomada=JanelasNaRetomada(
+                self.tribunal_name, endpoint, getattr(self, f"_{endpoint}_baixar"), parse, dedup_key
+            ),
         )
         if chunked is not None:
             resultado = chunked
@@ -835,22 +836,27 @@ class EsajSearchScraper(HTTPScraper):
             origem_mensagem="O eSAJ",
         )
 
-        body = self._build_cjsg_body(input_model)
+        return baixar_no_esaj(
+            input_model,
+            tribunal=self.tribunal_name,
+            metodo="cjsg",
+            baixar=functools.partial(self._cjsg_baixar, input_model, diretorio=diretorio),
+        )
 
-        def baixar(retomada: Retomada | None) -> str:
-            if retomada is not None:
-                return baixar_cjsg_na_retomada(scraper=self, inp=input_model, body=body, retomada=retomada)
-            return download_cjsg_pages(
-                scraper=self,
-                inp=input_model,
-                body=body,
-                download_path=diretorio or self.download_path,
-                get_n_pags_callback=functools.partial(
-                    cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
-                ),
-            )
-
-        return baixar_no_esaj(input_model, tribunal=self.tribunal_name, metodo="cjsg", baixar=baixar)
+    def _cjsg_baixar(self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | None = None) -> str:
+        """O download do cjsg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
+        body = self._build_cjsg_body(inp)
+        if retomada is not None:
+            return baixar_cjsg_na_retomada(scraper=self, inp=inp, body=body, retomada=retomada)
+        return download_cjsg_pages(
+            scraper=self,
+            inp=inp,
+            body=body,
+            download_path=diretorio or self.download_path,
+            get_n_pags_callback=functools.partial(
+                cjsg_n_pags, resultados_por_pagina=self.CJSG_RESULTADOS_POR_PAGINA, tribunal=self.tribunal_name
+            ),
+        )
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -872,8 +878,7 @@ class EsajSearchScraper(HTTPScraper):
             ValueError: Quando nenhum arquivo de um diretório pode ser lido.
             FileNotFoundError: Quando ``path`` não existe.
         """
-        da_retomada = ler_pasta_do_esaj(path, cjsg_ler_paginas)
-        return cjsg_parse_manager(path) if da_retomada is None else da_retomada
+        return ler_pasta_do_esaj(path, cjsg_ler_paginas, cjsg_parse_manager)
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------
 
