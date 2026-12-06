@@ -153,9 +153,8 @@ class TestTraduzirC1Cp1252:
         bruto = "de \x93professor\x94 \x96 al\xedn. \x91D\x92 \x97 [\x85]"
         assert traduzir_c1_cp1252(bruto) == "de “professor” – alín. ‘D’ — […]"
 
-    @pytest.mark.parametrize("codigo", [0x81, 0x8D, 0x8F, 0x90, 0x9D])
-    def test_codigo_sem_caractere_no_windows_1252_fica(self, codigo):
-        assert traduzir_c1_cp1252(chr(codigo)) == chr(codigo)
+    def test_codigo_sem_caractere_no_windows_1252_fica(self):
+        assert traduzir_c1_cp1252("\x81\x8d\x8f\x90\x9d") == "\x81\x8d\x8f\x90\x9d"
 
     def test_texto_sem_controles_volta_igual(self):
         texto = "AÇÃO PENAL – “ementa”"

@@ -61,16 +61,16 @@ _Forma = TypeVar("_Forma")
 # largura zero (espaço, não-agregador e agregador).
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
 
-# Caracteres de controle C1 -> o caractere do windows-1252 com o mesmo byte. O
-# eSAJ declara iso-8859-1 mas manda windows-1252, e o STM serve UTF-8 com os
-# códigos do windows-1252 dentro: nos dois, o travessão "–" chega como o
-# controle U+0096 e as aspas “ ” como U+0093 e U+0094. Os cinco bytes sem
-# caractere no windows-1252 ficam como vieram.
+# Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
+# (ver :func:`traduzir_c1_cp1252`).
 _C1_PARA_CP1252 = {
-    byte: bytes([byte]).decode("cp1252")
+    chr(byte): bytes([byte]).decode("cp1252")
     for byte in range(0x80, 0xA0)
     if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
 }
+# Só o trecho com controle C1 passa pelo mapa: o ``str.translate`` consultaria o
+# mapa a cada caractere da página depois do primeiro acento.
+_C1 = re.compile(f"[{''.join(_C1_PARA_CP1252)}]")
 
 # Trechos que o navegador não mostra: comentários (o Word guarda neles o XML de
 # estilos, que vira ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
@@ -319,7 +319,7 @@ def traduzir_c1_cp1252(texto: str) -> str:
     códigos 0x81, 0x8D, 0x8F, 0x90 e 0x9D, sem caractere no windows-1252,
     ficam como vieram.
     """
-    return texto.translate(_C1_PARA_CP1252)
+    return _C1.sub(lambda achado: _C1_PARA_CP1252[achado.group()], texto)
 
 
 @overload
