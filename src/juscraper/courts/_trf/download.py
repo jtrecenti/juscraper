@@ -48,59 +48,14 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from ...core.anti_bot import check_bot_challenge
+from ...core.exceptions import PaginaInesperadaError
 from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
 if TYPE_CHECKING:
     from .base import TRFConsultaScraper
 
 _R = TypeVar("_R", str, requests.Response)
-
-_AKAMAI_REF_RE = re.compile(
-    rb"Reference(?:&#32;|\s)(?:&#35;|#)([0-9a-f]+(?:(?:&#46;|\.)[0-9a-f]+)*)"
-)
-
-
-def _check_bot_challenge(resp: requests.Response, tribunal: str = "TRF") -> None:
-    """Raise :class:`BotChallengeBlockedError` when Akamai blocks the request.
-
-    The Akamai bot manager returns HTTP 403 with a short ``Access Denied`` body
-    and a ``Reference #...`` identifier; no challenge cookie is emitted. Detect
-    that specific shape (not every 403) so legitimate authorization failures
-    keep propagating as ``HTTPError`` via ``raise_for_status``.
-    """
-    if resp.status_code != 403:
-        return
-    head = resp.content[:600]
-    if b"Access Denied" not in head:
-        return
-    m = _AKAMAI_REF_RE.search(head)
-    ref = m.group(1).decode("ascii").replace("&#46;", ".") if m else None
-    raise BotChallengeBlockedError(tribunal, resp.url, reference=ref)
-
-
-# Browser-realistic header set. TRF3's former JSF portal sat behind an Akamai
-# bot manager (``ak_bmsc`` cookie) that closed the connection on stripped
-# requests; the Sec-Fetch-* headers and Accept-Encoding: br are what tripped
-# the challenge into returning the page instead of stalling. TRF1/TRF5 are more
-# lenient but sending the same headers keeps the session-priming predictable.
-# The TRF3 JSON API client derives its XHR headers from this set.
-BROWSER_HEADERS: dict[str, str] = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/147.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    "Accept-Encoding": "gzip, deflate, br",
-    "Connection": "keep-alive",
-    "Upgrade-Insecure-Requests": "1",
-    "Sec-Fetch-Dest": "document",
-    "Sec-Fetch-Mode": "navigate",
-    "Sec-Fetch-Site": "none",
-    "Sec-Fetch-User": "?1",
-}
 
 LISTVIEW_PATH = "ConsultaPublica/listView.seam"
 DETAIL_PATH = "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
@@ -215,7 +170,7 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:
     """Build the ``on_response`` callback that raises on the tribunal's Akamai 403."""
-    return lambda resp: _check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
+    return lambda resp: check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
 
 
 @dataclass(frozen=True)

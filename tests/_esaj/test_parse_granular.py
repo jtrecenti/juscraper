@@ -19,13 +19,13 @@ from juscraper.courts._esaj.parse import (
     _extract_ementa,
     _extract_labeled_value,
     _normalize_key,
-    _parse_single_page,
     _total_declarado,
     cjsg_chaves,
     cjsg_n_itens,
     cjsg_n_pags,
     cjsg_n_results,
     cjsg_parse_manager,
+    cjsg_parse_single_page,
 )
 from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
 from tests._helpers import falhar_leitura_em, load_sample
@@ -249,7 +249,7 @@ class TestCJSGNResults:
         html = load_sample(court, relative_path)
         sample_path = _TESTS / court / "samples" / relative_path
 
-        df = _parse_single_page(str(sample_path))
+        df = cjsg_parse_single_page(str(sample_path))
 
         assert cjsg_n_results(html) == expected_count
         assert len(df) == expected_rows
@@ -355,7 +355,7 @@ class TestCJSGParseSinglePage:
         soup = BeautifulSoup(html, "html.parser")
         linhas = soup.find_all("tr", class_="fundocinza1")
 
-        df = _parse_single_page(str(path))
+        df = cjsg_parse_single_page(str(path))
 
         assert len(df) == len(linhas)
         longas = 0
@@ -395,7 +395,7 @@ class TestCJSGParseSinglePage:
         divs = soup.select('tr.ementaClass2 div[align="justify"]')
         assert any("\xa0" in div.get_text() for div in divs)
 
-        ementas = _parse_single_page(str(path))["ementa"].dropna()
+        ementas = cjsg_parse_single_page(str(path))["ementa"].dropna()
 
         assert not ementas.str.contains("\xa0").any()
         if trecho is not None:
@@ -449,7 +449,7 @@ class TestCJSGParseSinglePage:
         como_baixado.write_bytes(html.encode("latin-1"))
 
         for arquivo_html in (path, como_baixado):
-            ementas = _parse_single_page(str(arquivo_html))["ementa"]
+            ementas = cjsg_parse_single_page(str(arquivo_html))["ementa"]
             assert ementas.str.contains("–").any()
             assert not ementas.str.contains("[\x80-\x9f]").any()
 
@@ -475,7 +475,7 @@ class TestCJSGParseSinglePage:
         soup = BeautifulSoup(path.read_bytes().decode("latin-1"), "html.parser")
         linhas = soup.find_all("tr", class_="fundocinza1")
 
-        df = _parse_single_page(str(path))
+        df = cjsg_parse_single_page(str(path))
 
         assert len(df) == len(linhas)
         for ementa, linha in zip(df["ementa"], linhas, strict=True):
@@ -559,13 +559,13 @@ class TestCJSGParseSinglePage:
             Path(temp_path).unlink()
 
     def test_tjsp_reexport_preserves_internal_parser_identity(self):
-        assert _cjsg_parse_single_page is _parse_single_page
+        assert _cjsg_parse_single_page is cjsg_parse_single_page
 
     def test_dynamic_labels_malformed_rows_and_ementa_fallback(self, tmp_path):
         sample_path = tmp_path / "linhas_de_borda.html"
         sample_path.write_text(_LINHAS_DE_BORDA, encoding="utf-8")
 
-        df = _parse_single_page(str(sample_path))
+        df = cjsg_parse_single_page(str(sample_path))
 
         assert len(df) == 3
         assert tuple(df.columns) == (
@@ -606,9 +606,9 @@ class TestCJSGParseSinglePage:
         path = tmp_path / "cp1252.html"
         path.write_bytes(texto.encode("cp1252"))
 
-        df = _parse_single_page(str(path))
+        df = cjsg_parse_single_page(str(path))
 
-        pd.testing.assert_frame_equal(df, _parse_single_page(str(original)))
+        pd.testing.assert_frame_equal(df, cjsg_parse_single_page(str(original)))
         assert df["ementa"].str.contains("–").any()
         assert df.iloc[0]["orgao_julgador"] == "Núcleo 4.0-T. V (DP1)"
 
@@ -661,7 +661,7 @@ class TestCJSGParseManager:
     @staticmethod
     def _falhar_em(monkeypatch, *ruins):
         """Faz o parser de um arquivo levantar o ``AttributeError`` da marcação ilegível nos arquivos ``ruins``."""
-        falhar_leitura_em(monkeypatch, esaj_parse, "_parse_single_page", *ruins)
+        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
 
     def test_diretorio_com_arquivo_ilegivel_levanta_coleta_parcial(self, tmp_path, monkeypatch):
         """Página perdida não some do resultado: o erro sobe com as lidas em ``.resultado``, como no cjpg.
@@ -683,7 +683,7 @@ class TestCJSGParseManager:
         with pytest.raises(ColetaParcialError, match=esperado) as excecao:
             cjsg_parse_manager(str(tmp_path))
 
-        uma_pagina = _parse_single_page(tmp_path / "cjsg_00001.html")
+        uma_pagina = cjsg_parse_single_page(tmp_path / "cjsg_00001.html")
         resultado = excecao.value.resultado
         assert len(resultado) == 2 * len(uma_pagina)
         assert list(resultado.index) == list(range(len(resultado)))
@@ -725,7 +725,7 @@ class TestCJSGParseManager:
         (tmp_path / "janela_1" / "cjsg_00001.html").write_text(html, encoding="utf-8")
         (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
 
-        uma_pagina = len(_parse_single_page(str(tmp_path / "cjsg_00001.html")))
+        uma_pagina = len(cjsg_parse_single_page(str(tmp_path / "cjsg_00001.html")))
         assert uma_pagina > 0
         assert len(cjsg_parse_manager(str(tmp_path))) == 2 * uma_pagina
 

@@ -378,7 +378,7 @@ def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
     return dataframe[[*columns, "ementa"]]
 
 
-def _parse_single_page(path: str | Path) -> pd.DataFrame:
+def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
     content = _read_html(path)
 
     soup = BeautifulSoup(content, "html.parser")
@@ -548,4 +548,4 @@ def ler_arquivo_ou_diretorio(
 
 def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
     """Lê os HTMLs baixados pelo ``cjsg``; ver :func:`ler_diretorio`."""
-    return ler_arquivo_ou_diretorio(path, _parse_single_page, _COLUNAS_CJSG, endpoint="cjsg")
+    return ler_arquivo_ou_diretorio(path, cjsg_parse_single_page, _COLUNAS_CJSG, endpoint="cjsg")

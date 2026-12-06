@@ -437,6 +437,10 @@ AKAMAI_ACCESS_DENIED = (
 """403 ``Access Denied`` do Akamai a IP bloqueado nos TRFs; referência ``18.27f62917.1779623119.a59b1f4c``."""
 
 
+AKAMAI_SENSOR_403 = load_sample_bytes("trf3", "cpopg/akamai_403.html")
+"""403 do sensor de bot do Akamai à API do TRF3 (15/11/2026): nginx com os scripts do sensor, sem ``Access Denied``."""
+
+
 PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a gravacao\n"
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 

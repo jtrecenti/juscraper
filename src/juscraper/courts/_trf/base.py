@@ -24,6 +24,7 @@ import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
+from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError
@@ -43,7 +44,6 @@ from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
-    BROWSER_HEADERS,
     DETALHE,
     DOCUMENTOS,
     MOVIMENTACOES,

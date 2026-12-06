@@ -28,6 +28,7 @@ import re
 import requests
 from bs4 import BeautifulSoup, Tag
 
+from ...core.anti_bot import BROWSER_HEADERS
 from ...core.http import RequestFn
 from ...utils.pagination import (
     AvisoVazio,
@@ -75,20 +76,17 @@ DATA_TIPO = {"publicacao": "0", "julgamento": "1"}
 # medição, ``requests`` sem cabeçalhos (User-Agent ``python-requests``) ficou
 # com a conexão pendurada, sem resposta; com User-Agent e Accept de navegador,
 # mesmo sem os Sec-Fetch-*, a aba respondeu em 0,2 s. Os Sec-Fetch-* completam
-# o perfil de navegador, sem efeito medido isoladamente.
+# o perfil de navegador, sem efeito medido isoladamente. São os de
+# :data:`~juscraper.core.anti_bot.BROWSER_HEADERS`, menos ``Accept-Encoding`` e
+# ``Connection`` (ficam os do ``requests``) e com a navegação vinda do próprio
+# portal (``Sec-Fetch-Site: same-origin``).
 CJSG_HEADERS: dict[str, str] = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/147.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    "Upgrade-Insecure-Requests": "1",
-    "Sec-Fetch-Dest": "document",
-    "Sec-Fetch-Mode": "navigate",
+    **{
+        chave: valor
+        for chave, valor in BROWSER_HEADERS.items()
+        if chave not in ("Accept-Encoding", "Connection")
+    },
     "Sec-Fetch-Site": "same-origin",
-    "Sec-Fetch-User": "?1",
 }
 
 

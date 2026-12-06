@@ -35,11 +35,11 @@ from typing import Any, TypeGuard
 
 import requests
 
-from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
+from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
+from ...core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import ConferenciaDePaginas, RespostaJson, contagem_json
-from .._trf.download import BROWSER_HEADERS, _check_bot_challenge
 
 
 @dataclass(frozen=True)
@@ -140,24 +140,6 @@ def recurso_url(api_url: str, id_processo: str, recurso: str) -> str:
 def documento_download_url(api_url: str, id_documento: str) -> str:
     """URL que devolve o PDF de um documento do processo."""
     return f"{api_url}{DOCUMENTOS_PATH}/{id_documento}/download"
-
-
-# Marca do 403 que o Akamai devolveu à API do TRF3 em 15/11/2026, quando o
-# sensor de bot não liberou o cliente: a página ``403 Forbidden`` do nginx com
-# os scripts do sensor e o contêiner do desafio. Não traz ``Access Denied``,
-# então :func:`_check_bot_challenge` não a reconhece.
-_MARCA_SENSOR_AKAMAI = b'id="sec-overlay"'
-
-
-def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
-    """Levanta :class:`BotChallengeBlockedError` no 403 do Akamai.
-
-    Reconhece o ``Access Denied`` e a página do sensor de bot. Um 403 com
-    outro corpo segue para o retry do ``HTTPScraper``.
-    """
-    _check_bot_challenge(resp, tribunal)
-    if resp.status_code == 403 and _MARCA_SENSOR_AKAMAI in resp.content:
-        raise BotChallengeBlockedError(tribunal, resp.url)
 
 
 def _get_json(

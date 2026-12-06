@@ -13,10 +13,10 @@ o transporte de :mod:`._tls`.
 """
 from __future__ import annotations
 
-import requests
+from functools import partial
 
+from ...core import anti_bot
 from .._pje_api.download import AplicacaoPJe
-from .._pje_api.download import guarda_akamai as _guarda_akamai
 
 #: Sigla usada nas mensagens de erro e de log.
 TRIBUNAL = "TRF3"
@@ -27,10 +27,6 @@ BASE_URL_2G = "https://pje2g-consultapublica.trf3.jus.br"
 APLICACAO_1G = AplicacaoPJe(TRIBUNAL, BASE_URL_1G, origem_url=BASE_URL_1G)
 APLICACAO_2G = AplicacaoPJe(TRIBUNAL, BASE_URL_2G, origem_url=BASE_URL_2G)
 
-
-def guarda_akamai(resp: requests.Response) -> None:
-    """Levanta :class:`~juscraper.core.exceptions.BotChallengeBlockedError` no 403 do Akamai do TRF3.
-
-    Usada pelo ``cjsg``; a consulta processual usa a guarda da família.
-    """
-    _guarda_akamai(resp, TRIBUNAL)
+#: :func:`juscraper.core.anti_bot.guarda_akamai` com a sigla do TRF3, para o
+#: ``on_response`` do ``cjsg``; a consulta processual usa a da família.
+guarda_akamai = partial(anti_bot.guarda_akamai, tribunal=TRIBUNAL)
