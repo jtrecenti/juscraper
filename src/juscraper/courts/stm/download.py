@@ -179,6 +179,13 @@ def conferir_bloqueio(resp: requests.Response) -> None:
         levantar_se_bloqueio(resp.text, resp.url)
 
 
+def baixar_pagina(request_fn: RequestFn, params: dict[str, str], perfil: str, url: str = BASE_URL) -> str:
+    """O HTML de uma página do portal (as abas e os modais dividem o WAF e o UTF-8; as abas, também o endereço)."""
+    resp = request_fn("GET", url, params=params, perfil=perfil, on_response=conferir_bloqueio)
+    resp.encoding = "utf-8"
+    return resp.text
+
+
 def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
     """A contagem de :func:`extract_count_with_cascade` só no trecho que começa em ``ancora``; ``None`` sem ela."""
     inicio = html.find(ancora)
@@ -262,20 +269,9 @@ def cjsg_download_manager(
         O HTML de cada página, na ordem pedida; vazio com ``retomada``, cujas
             tabelas ficam na pasta.
     """
-    def buscar(pagina: int) -> str:
-        resp = request_fn(
-            "GET",
-            BASE_URL,
-            params=build_cjsg_params(pesquisa, pagina, **busca),
-            perfil="cjsg",
-            on_response=conferir_bloqueio,
-        )
-        resp.encoding = "utf-8"
-        return resp.text
-
     return baixar_paginas_pedidas(
         paginas,
-        buscar,
+        lambda pagina: baixar_pagina(request_fn, build_cjsg_params(pesquisa, pagina, **busca), "cjsg"),
         cjsg_contagem,
         tribunal="STM",
         ler_parcial=cjsg_parse_manager,

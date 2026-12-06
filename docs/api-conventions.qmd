@@ -749,7 +749,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 - Each page is stored as a Parquet table with pyarrow, a dependency of
   juscraper. With numpy 1, pin `pyarrow<26`: pyarrow 26 needs numpy 2.
 - It works in every method whose pages go through the shared page loop or
-  the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
+  the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
   TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
   It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
@@ -768,6 +768,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
   `retomada`, and `resume` is deprecated and ignored: a folder holding the
   same search always resumes.
+  STM `baixar_modais` stores one item per modal (a decision × modal pair, by
+  its position in the input) instead of a page: a modal already stored is not
+  requested again, unless it failed for a passing reason (network, status,
+  blocking, unexpected answer); `nao_encontrado` is kept.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a

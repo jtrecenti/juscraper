@@ -75,6 +75,8 @@ from juscraper.core.failures import MOTIVOS_FALHA
 from juscraper.core.parse_utils import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
+from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
@@ -121,6 +123,11 @@ def _xhr_tjrj(arquivo: Path) -> tuple:
 def _detalhe_com_cnj(arquivo: Path) -> tuple:
     """``([html], [cnj])`` do ``cpopg_parse`` do PJe (TRF1, TRF5, TJPE) e do eproc (TRF6)."""
     return ([_texto(arquivo)], [CNJ_FICTICIO])
+
+
+def _movimentacoes_stm(arquivo: Path) -> tuple:
+    """A consulta de um processo, como o ``movimentacoes_download`` a entrega ao parse."""
+    return ([ConsultaDeMovimentacoes("0" * 32, _texto(arquivo), None)],)
 
 
 def _registros_tjdft(arquivo: Path) -> tuple:
@@ -171,6 +178,17 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes`` as junta."""
     return tabela(parse_decisoes([resposta]), COLUNAS_STF)
+
+
+def _modal_stm(arquivo: Path) -> tuple:
+    """O tipo do modal do STM sai do começo do nome do sample (``notas_vazio.html``); o corpo é o fragmento."""
+    tipo = next(t for t in TIPOS_MODAL if arquivo.stem.startswith(t))
+    return (PedidoDeModal("id_do_sample", tipo), _texto(arquivo))
+
+
+def _tabela_modal_stm(pedido: PedidoDeModal, html: str) -> pd.DataFrame:
+    """A linha que ``baixar_modais`` monta para o modal baixado."""
+    return tabela_de_modais([pedido], [ConsultaDeModal(html, None)])
 
 
 @dataclass(frozen=True)
@@ -303,6 +321,16 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "waf_rejected.html": f"recusa do WAF, {PARSER_LEVANTA}",
             "README.md": "descrição dos samples",
         },
+    ),
+    ("stm", "baixar_modais"): Leitura(
+        _modal_stm,
+        _tabela_modal_stm,
+        pasta="modais",
+        ignorar={"README.md": "descrição dos samples"},
+    ),
+    ("stm", "listar_processos"): Leitura(pasta="processos", ignorar={"README.md": "descrição dos samples"}),
+    ("stm", "movimentacoes"): Leitura(
+        _movimentacoes_stm, pasta="movimentacoes", ignorar={"README.md": "descrição dos samples"}
     ),
     ("tjpr", "cjsg"): Leitura(
         ignorar={
