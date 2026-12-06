@@ -9,7 +9,7 @@ from bs4.element import PreformattedString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
+from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
 from .._esaj.parse import FALHAS_DE_LEITURA
@@ -165,7 +165,7 @@ def _nothing_parsed_error(root: Path, candidatos: int, falhas: list[tuple[Path, 
     arquivo, erro = falhas[0]
     return ValueError(
         f"Nenhum arquivo do CPOPG lido em {root}: {candidatos} arquivo(s) candidato(s), "
-        f"{len(falhas)} com erro. Primeiro erro, em {arquivo.name}: {erro}"
+        f"{len(falhas)} com erro. Primeiro erro, em {arquivo.name}: {descrever_erro(erro)}"
     )
 
 

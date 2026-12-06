@@ -21,6 +21,7 @@ from juscraper.utils.params import (
     validate_intervalo_datas,
 )
 from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
+from tests._helpers import com_nota
 
 # --- __all__ ---
 
@@ -431,6 +432,20 @@ class TestRunChunkedSearch:
         assert list(erro.resultado["cd_acordao"]) == ["a-01/01/2022", "a-01/01/2024"]
         assert [(i, f) for i, f, _ in erro.falhas] == [("01/01/2023", "31/12/2023")]
         assert isinstance(erro.__cause__, RuntimeError)
+
+    def test_nota_da_falha_da_janela_entra_no_resumo(self):
+        def fetch(i, _f):
+            if i == "01/01/2023":
+                raise com_nota(RuntimeError("boom"), "Os arquivos baixados ficaram em /tmp/x.")
+            return pd.DataFrame({"cd_acordao": [f"a-{i}"]})
+
+        with pytest.raises(ColetaParcialError) as exc_info:
+            run_chunked_search(
+                fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+            )
+        assert "01/01/2023 a 31/12/2023: RuntimeError('boom') Os arquivos baixados ficaram em /tmp/x." in str(
+            exc_info.value
+        )
 
     def test_falha_numa_janela_e_busca_vazia_na_outra_traz_as_colunas_da_vazia(self):
         """Só uma tabela chega à junção, e a vazia dela dá as colunas do resultado parcial."""
