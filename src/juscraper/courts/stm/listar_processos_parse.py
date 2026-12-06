@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...core.parse_utils import ler_data_hora_br
+from ...core.parse_utils import desfazer_mojibake, ler_data_hora_br
 from .parse import levantar_se_bloqueio
 
 COLUNAS = [
@@ -181,6 +181,9 @@ def parse_painel(painel: str) -> dict[str, Any]:
     movimentações, que só os processos em papel têm; ``url_processo``, o
     endereço no eproc, que só os eletrônicos têm, e por ele sai ``meio``.
     """
+    # O mojibake sai do painel inteiro, antes do ``unescape`` e da redução dos espaços, que cortaria o par
+    # ``"Ã\xa0"`` (o ``à``): o ``&nbsp;`` do HTML não forma par.
+    painel = desfazer_mojibake(painel)
     uuid = _UUID.search(painel)
     link = _LINK_EPROC.search(painel)
     linha: dict[str, Any] = dict.fromkeys(COLUNAS)

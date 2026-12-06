@@ -31,6 +31,7 @@ COM_DOCUMENTO = "a7fc40acdc77117f9b4b94aad657d928"
 COMPLEMENTO_E_DOCUMENTO = "6311bbae5cc48a9c47d54d1cd860e405"
 SINAIS_SOLTOS = "d8927820fa9da84109420f51ae00df41"
 VAZIO = "711353f21c4f5720aa2e6e192358e9e8"
+MOJIBAKE = "4f10fc44959c2538eb047cd5e78f085a"
 
 
 def _add(id_processo: str, sample: str | None = None, *, body: str | bytes | None = None, status: int = 200) -> None:
@@ -172,6 +173,14 @@ def test_resposta_fora_da_forma_falha_o_processo_e_e_pedida_de_novo(mocker):
     assert list(df["motivo_falha"]) == [MOTIVO_RESPOSTA_INESPERADA]
 
 
+def test_mojibake_no_fim_do_trecho_e_desfeito():
+    r"""O par ``"Ã\xa0"`` (o ``à``) no fim da descrição não perde o segundo caractere para o ``strip``."""
+    (movimentacao,) = movimentacoes_parse_manager([(COM_DOCUMENTO, "01/01/2020 10:00:00 - Remessa Ã\xa0", None)])[
+        "descricao"
+    ]
+    assert movimentacao == "Remessa à"
+
+
 def test_parse_recusa_data_impossivel():
     with pytest.raises(PaginaInesperadaError, match="data possível"):
         movimentacoes_parse_manager([(COM_DOCUMENTO, "31/02/2016 10:00:00 - BAIXA", None)])
@@ -255,3 +264,17 @@ def test_id_processo_aceita_um_id_e_recusa_o_que_nao_e_colecao():
         stm.movimentacoes(123)
     with pytest.raises(TypeError, match="pagina"):
         stm.movimentacoes([COM_DOCUMENTO], pagina=1)
+
+
+@responses.activate
+def test_mojibake_em_uma_e_em_duas_camadas_e_desfeito(mocker):
+    r"""O mojibake em uma camada ("OfÃ\xadcio") e em duas ("DecisÃ\x83Â£o") volta ao texto que codificava."""
+    mocker.patch("time.sleep")
+    _add(MOJIBAKE, "mojibake.html")
+
+    df = _stm().movimentacoes(MOJIBAKE)
+
+    textos = pd.concat([df["descricao"], df["complemento"]]).dropna()
+    assert "Ofício 1268/2015" in set(textos)
+    assert "MPM ciente da Decisão de Arquivamento." in set(textos)
+    assert not textos.str.contains("[ÂÃ][\x80-\xbf]").any()
