@@ -101,12 +101,8 @@ _NUMERO_DO_ASSUNTO = re.compile(r"^\d+\)\s*")
 
 
 def _texto(fragmento: str) -> str | None:
-    r"""Texto de um pedaço de HTML: sem tags, com as entidades e o mojibake desfeitos e os espaços reduzidos.
-
-    O mojibake sai antes de reduzir os espaços: ``str.split`` cortaria o par
-    ``"Ã\xa0"`` (o ``à``) e o ``"Ã\x85"`` (o ``Å``), cujo segundo caractere é espaço.
-    """
-    texto = desfazer_mojibake(htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento))))
+    """Texto de um pedaço de HTML: sem tags, com as entidades desfeitas e os espaços reduzidos."""
+    texto = htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento)))
     linhas = (" ".join(linha.split()) for linha in texto.split("\n"))
     return "\n".join(linha for linha in linhas if linha) or None
 
@@ -159,7 +155,7 @@ def _ler_valor(secao: str, rotulo: str | None, dd: str, linha: dict[str, Any]) -
     elif secao == "Partes":
         icone = _ICONE.search(dd)
         linha["partes"].append(
-            {"tipo": rotulo, "nome": _texto(dd), "qualificacao": _texto(icone.group(1)) if icone else None}
+            {"tipo": rotulo, "nome": _texto(dd), "qualificacao": htmlmod.unescape(icone.group(1)) if icone else None}
         )
     elif secao == "Representantes":
         linha["representantes"].append(_representante(rotulo, dd))
@@ -185,6 +181,9 @@ def parse_painel(painel: str) -> dict[str, Any]:
     movimentações, que só os processos em papel têm; ``url_processo``, o
     endereço no eproc, que só os eletrônicos têm, e por ele sai ``meio``.
     """
+    # O mojibake sai do painel inteiro, antes do ``unescape`` e da redução dos espaços, que cortaria o par
+    # ``"Ã\xa0"`` (o ``à``): o ``&nbsp;`` do HTML não forma par.
+    painel = desfazer_mojibake(painel)
     uuid = _UUID.search(painel)
     link = _LINK_EPROC.search(painel)
     linha: dict[str, Any] = dict.fromkeys(COLUNAS)

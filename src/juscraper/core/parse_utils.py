@@ -17,6 +17,8 @@ Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
 * ``traduzir_c1_cp1252`` troca os caracteres de controle C1 (U+0080 a U+009F)
   pelos do windows-1252 que eles representam, nos portais que mandam aspas e
   travessões do windows-1252 dentro de texto lido como latin-1 ou UTF-8.
+* ``desfazer_mojibake`` desfaz o UTF-8 que a origem gravou como windows-1252
+  (``"IntimaÃ§Ã£o"``), nas duas abas de processos do STM.
 * ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
   (ementa, decisão, inteiro teor) os caracteres que atrapalham a busca, sem
   mexer em quebras de linha nem em espaços.
@@ -291,16 +293,14 @@ def ler_data_hora_br(valor: object) -> datetime | None:
         return None
 
 
-#: Os caracteres que o windows-1252 dá aos bytes 0x80-0x9F (os cinco sem caractere ficam de fora).
-_CP1252_ALTO = {bytes([b]).decode("cp1252"): b for b in range(0x80, 0xA0) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)}
+#: O inverso de :data:`_C1_PARA_CP1252`: o caractere do windows-1252 -> o byte 0x80-0x9F.
+_CP1252_ALTO = {caractere: ord(controle) for controle, caractere in _C1_PARA_CP1252.items()}
 #: Um par de mojibake: o primeiro byte de um caractere UTF-8 de dois bytes lido como windows-1252 ("Ã", "Â")
 #: seguido do segundo byte lido do mesmo jeito (0x80-0xBF: o caractere do windows-1252 ou o controle C1 cru).
 _PAR_MOJIBAKE = re.compile("[ÂÃ][\x80-\xbf" + "".join(_CP1252_ALTO) + "]")
-_PASSADAS_MOJIBAKE = 5
-#: Segundos caracteres que também seguem um "Ã" legítimo no fim de palavra em maiúsculas (``"IRMÃ\xa0DE"``,
-#: ``"“MAÇÔ``): o espaço sem quebra, as aspas, as aspas angulares e as reticências, crus ou do windows-1252.
-_ESPACO_SEM_QUEBRA = "\xa0"
-_FECHAM_PALAVRA = frozenset("”’»«…\x94\x92\xbb\xab\x85")
+#: Aspas, aspas angulares e reticências (cruas ou do windows-1252), que também fecham uma palavra terminada
+#: num "Ã" legítimo (``"“MAÇÔ``).
+_FECHAM_PALAVRA = frozenset("”’»«…\x94\x92\x85")
 
 
 def _par_legitimo(par: re.Match[str]) -> bool:
@@ -312,19 +312,16 @@ def _par_legitimo(par: re.Match[str]) -> bool:
     ``"ANTÃ”NIO"``, com letra depois, é o ``Ô``).
     """
     texto, inicio, fim = par.string, par.start(), par.end()
-    segundo = texto[inicio + 1]
-    if segundo == _ESPACO_SEM_QUEBRA:
+    if texto[inicio + 1] == "\xa0":
         return inicio > 0 and texto[inicio - 1].isupper()
-    return segundo in _FECHAM_PALAVRA and not (fim < len(texto) and texto[fim].isalpha())
+    return texto[inicio + 1] in _FECHAM_PALAVRA and not (fim < len(texto) and texto[fim].isalpha())
 
 
 def _desfazer_par(par: re.Match[str]) -> str:
+    """O caractere que o par codificava; todo par de ``_PAR_MOJIBAKE`` é um UTF-8 de dois bytes válido."""
     if _par_legitimo(par):
         return par.group(0)
-    try:
-        return bytes(_CP1252_ALTO.get(ch, ord(ch)) for ch in par.group(0)).decode("utf-8")
-    except UnicodeDecodeError:
-        return par.group(0)
+    return bytes(_CP1252_ALTO.get(ch, ord(ch)) for ch in par.group(0)).decode("utf-8")
 
 
 def desfazer_mojibake(texto: str) -> str:
@@ -348,10 +345,8 @@ def desfazer_mojibake(texto: str) -> str:
         >>> desfazer_mojibake("SÃO PAULO")
         'SÃO PAULO'
     """
-    for _ in range(_PASSADAS_MOJIBAKE):
-        novo = _PAR_MOJIBAKE.sub(_desfazer_par, texto)
-        if novo == texto:
-            break
+    # Cada troca encurta o texto (dois caracteres viram um), e o laço para quando nada mais muda.
+    while (novo := _PAR_MOJIBAKE.sub(_desfazer_par, texto)) != texto:
         texto = novo
     return texto
 
