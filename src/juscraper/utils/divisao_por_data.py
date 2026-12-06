@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import functools
+import itertools
 import math
 import time
 from collections.abc import Callable, Hashable, Iterator
@@ -22,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
 from tqdm import tqdm
 
-from juscraper.core.avisos import avisar
+from juscraper.core.avisos import avisar, listar_com_resto
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -30,10 +31,8 @@ from juscraper.utils.busca_com_teto import BuscaComTeto, ListaDoIndice
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
-    ContagemComTeto,
     Paginas,
     RespostaJson,
-    avisar_contagem_no_teto,
     baixar_paginas_pedidas,
     descrever_paginas,
     menor_pagina,
@@ -106,7 +105,7 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
     (``busca.teto_da_contagem`` igual a ``busca.teto``), a contagem no teto
     não diz se a busca passa dele: com ``paginas=None``, o aviso sai quando
     ela chega ao teto
-    (:func:`~juscraper.utils.pagination.avisar_contagem_no_teto`). Sem
+    (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Sem
     ``busca.lista_acima_do_teto``, não há teto de páginas: o portal lista a
     busca inteira ou nada.
 
@@ -174,18 +173,16 @@ class _LacoComum(Generic[_Pagina]):
         self.paginas = paginas
         self.retomada = retomada
         # Sem lista acima do teto, o portal lista a busca inteira ou nada: não há teto de páginas.
-        self.teto = busca.paginas_ao_alcance(busca.teto) if busca.lista_acima_do_teto else None
+        self.teto = busca.ultima_pagina if busca.lista_acima_do_teto else None
         if self.teto is not None:
             recusar_alem_do_teto(paginas, self.teto, tribunal=busca.tribunal)
         # O total que o índice informou, que decide o teto; ``None`` sem índice, e a lista informa o seu.
         self.total_do_indice = total_do_indice
-        self._no_teto = ContagemComTeto(busca.tribunal, busca.teto, busca.rotulo)
 
     def _contagem(self, pagina: _Pagina) -> Contagem[int]:
         lida = self.busca.contagem(pagina)
-        if self.busca.contagem_para_no_teto:
-            total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
-            avisar_contagem_no_teto(self._no_teto, self.paginas, total, lida.n_pags)
+        total = lida.n_resultados if self.total_do_indice is None else self.total_do_indice
+        self.busca.avisar_contagem_no_teto(self.paginas, total, lida.n_pags)
         return lida
 
     def baixar_lista(
@@ -347,13 +344,14 @@ def _chaves_na_pasta(listas: list[Callable[[int], Any]]) -> list[str]:
     ])
 
 
-def baixar_dividindo_por_data(
+def baixar_dividindo_por_data(  # noqa: PLR0913 - ponto de entrada comum; os opcionais são só de palavra-chave
     busca: BuscaComTeto[_Pagina],
     inicio: str | None,
     fim: str | None,
     *,
     primeira: _Pagina | None = None,
     retomada: Retomada | None = None,
+    corte_proporcional: bool = True,
 ) -> list[_Pagina]:
     """Baixa todas as páginas de uma busca, dividindo-a por data quando ela passa do teto do portal.
 
@@ -365,8 +363,15 @@ def baixar_dividindo_por_data(
     (``AAAA-MM-DD`` ou ``None``), diz o total; ``primeira`` é essa página,
     quando quem chama já a baixou. Se ele cabe no teto, as demais
     páginas saem como numa busca comum. Se não cabe, a janela de data é
-    partida ao meio e cada metade passa pelo mesmo teste, até caber; a divisão
-    segue a contagem que o portal informa, não um tamanho fixo de janela.
+    cortada e cada parte passa pelo mesmo teste, até caber; a divisão segue a
+    contagem que o portal informa, não um tamanho fixo de janela. Com o total
+    real, a janela é cortada de uma vez em ``busca.partes_do_corte(total)``
+    partes de mesmo tamanho em dias, e a página 1 de cada parte serve para
+    contá-la e, se ela cabe, para baixá-la. Com a contagem parada
+    (``busca.contagem_parou``), o total real é desconhecido, e a janela é
+    partida ao meio. ``corte_proporcional=False`` parte ao meio toda janela,
+    como antes do corte proporcional: é a regra do checkpoint que o Falcao
+    dividiu antes dele.
 
     * A primeira divisão emite ``UserWarning`` com o total e o número
       aproximado de requisições da coleta que começa, a
@@ -398,7 +403,9 @@ def baixar_dividindo_por_data(
       sessão (:meth:`~juscraper.utils.pagination.Retomada.fixar_fim`), para a
       retomada em outro dia refazer as mesmas janelas; o total de cada janela
       visitada vai para a pasta, e a retomada parte as janelas por ele, sem
-      requisitá-las de novo. Cada página conferida vai para a pasta como
+      requisitá-las de novo. A regra de corte também fica a da primeira
+      sessão (:attr:`~juscraper.utils.pagination.Retomada.corte_proporcional`).
+      Cada página conferida vai para a pasta como
       ``busca.parse`` dela, já sem os itens repetidos de janelas anteriores,
       e a página gravada não é pedida de novo. O aviso da primeira divisão
       sai só na sessão que a decide. O retorno é vazio, e a falha com página
@@ -426,9 +433,9 @@ def baixar_dividindo_por_data(
             foi dividida ou ainda não há página baixada.
     """
     if retomada is not None:
-        _baixar_na_pasta(busca, inicio, fim, retomada, primeira)
+        _baixar_na_pasta(busca, inicio, fim, retomada, primeira, corte_proporcional=corte_proporcional)
         return []
-    coleta = _Coleta(busca, primeira)
+    coleta = _Coleta(busca, primeira, corte_proporcional=corte_proporcional)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     with coleta.avisando_dias_cortados():
         while pendentes:
@@ -470,8 +477,14 @@ def _avisar_diferenca(coleta: _Coleta) -> None:
         )
 
 
-def _baixar_na_pasta(
-    busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, retomada: Retomada, primeira: _Pagina | None
+def _baixar_na_pasta(  # noqa: PLR0913 - os argumentos de baixar_dividindo_por_data, com a pasta
+    busca: BuscaComTeto[_Pagina],
+    inicio: str | None,
+    fim: str | None,
+    retomada: Retomada,
+    primeira: _Pagina | None,
+    *,
+    corte_proporcional: bool,
 ) -> None:
     """A divisão com ``retomada``: as janelas e as páginas vão para a pasta, e a retomada pula o que já está lá.
 
@@ -479,7 +492,8 @@ def _baixar_na_pasta(
     na pasta só fecha a janela aberta que se parte.
     """
     fim_fixado = retomada.fixar_fim(fim or hoje().isoformat())
-    coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira)
+    corte_proporcional = corte_proporcional and retomada.corte_proporcional
+    coleta = _ColetaNaPasta(busca, retomada, _data(fim_fixado), primeira, corte_proporcional=corte_proporcional)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     with coleta.avisando_dias_cortados():
         while pendentes:
@@ -497,8 +511,11 @@ def _baixar_na_pasta(
 class _Coleta(Generic[_Pagina]):
     """O andamento de uma coleta: as páginas baixadas, por janela, e as contagens da conferência final."""
 
-    def __init__(self, busca: BuscaComTeto[_Pagina], primeira: _Pagina | None = None) -> None:
+    def __init__(
+        self, busca: BuscaComTeto[_Pagina], primeira: _Pagina | None = None, *, corte_proporcional: bool = True
+    ) -> None:
         self.busca = busca
+        self.corte_proporcional = corte_proporcional  # sem ele, toda janela é partida ao meio
         self.janelas: list[list[_Pagina]] = []
         # O total da busca original, conhecido na primeira divisão; zero enquanto ela não foi dividida.
         self.total_da_busca = 0
@@ -560,8 +577,11 @@ class _Coleta(Generic[_Pagina]):
     def _janelas_filhas(self, janela: IntervaloDeDatas, total: int) -> list[IntervaloDeDatas]:
         """As janelas que substituem ``janela`` se ela passa do alcance, a mais antiga primeiro; vazio se é baixada.
 
-        O limite aberto é fechado em ``busca.piso`` e hoje, e a janela é partida
-        ao meio, sem dia em comum entre as metades. O dia único acima do alcance
+        O limite aberto é fechado em ``busca.piso`` e hoje. Com o total real e
+        ``self.corte_proporcional``, a janela é cortada de uma vez em
+        ``busca.partes_do_corte(total)`` partes; com a contagem parada, ou sem o
+        corte proporcional, em duas (:func:`partir_em`). As filhas não têm dia
+        em comum. O dia único acima do alcance
         não tem filhas: é baixado até o alcance (nada, sem
         ``busca.lista_acima_do_teto``) e vai para o aviso do fim da coleta
         (:meth:`avisando_dias_cortados`).
@@ -571,7 +591,8 @@ class _Coleta(Generic[_Pagina]):
             return []
         inicio, fim = fechar_janela(janela, busca.piso)
         if inicio < fim:
-            return list(partir_ao_meio(inicio, fim))
+            proporcional = self.corte_proporcional and not busca.contagem_parou(total)
+            return list(partir_em(inicio, fim, busca.partes_do_corte(total) if proporcional else 2))
         if None in janela:
             return [(inicio, fim)]
         self.dias_cortados.append((inicio, total))
@@ -662,9 +683,9 @@ class _Coleta(Generic[_Pagina]):
 
 def _aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) -> str:
     """O aviso dos ``dias`` (data e contagem, em ordem) acima do alcance: até ``_DIAS_NO_AVISO`` e o que faltou."""
-    listados = ", ".join(f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO])
-    if len(dias) > _DIAS_NO_AVISO:
-        listados += f" e mais {_n_dias(len(dias) - _DIAS_NO_AVISO)}"
+    listados = listar_com_resto(
+        [f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO]], len(dias), _n_dias
+    )
     desses = "desse dia" if len(dias) == 1 else "desses dias"
     if busca.contagem_para_no_teto:  # a contagem no teto não diz se o dia tem mais que ele
         abertura = f"a contagem chega aos {busca.alcance} resultados que o portal entrega de uma busca"
@@ -717,9 +738,15 @@ class _ColetaNaPasta(_Coleta[_Pagina]):
     """
 
     def __init__(
-        self, busca: BuscaComTeto[_Pagina], retomada: Retomada, fim: date | None, primeira: _Pagina | None = None
+        self,
+        busca: BuscaComTeto[_Pagina],
+        retomada: Retomada,
+        fim: date | None,
+        primeira: _Pagina | None = None,
+        *,
+        corte_proporcional: bool = True,
     ) -> None:
-        super().__init__(busca, primeira)
+        super().__init__(busca, primeira, corte_proporcional=corte_proporcional)
         self.retomada = retomada
         self.fim = fim  # o fixado na primeira sessão
         self._vistas: set[Hashable] = set()
@@ -903,8 +930,8 @@ def partir_ao_meio(inicio: date, fim: date) -> tuple[tuple[date, date], tuple[da
     """
     if inicio >= fim:
         raise ValueError(f"Janela de {inicio} a {fim} não pode ser partida ao meio.")
-    meio = inicio + (fim - inicio) // 2
-    return (inicio, meio), (meio + timedelta(days=1), fim)
+    antiga, recente = partir_em(inicio, fim, 2)
+    return antiga, recente
 
 
 def _data(valor: str | None) -> date | None:
@@ -918,6 +945,24 @@ def _iso(valor: date | None) -> str | None:
 def _chave(janela: IntervaloDeDatas) -> str:
     """A janela como chave do índice e nome de pasta na retomada."""
     return chave_da_janela(_iso(janela[0]), _iso(janela[1]))
+
+
+def partir_em(inicio: date, fim: date, partes: int) -> list[tuple[date, date]]:
+    """``inicio`` a ``fim`` (inclusivos) em ``partes`` janelas contíguas, sem dia em comum; a mais antiga primeiro.
+
+    As janelas têm o mesmo número de dias, ou um a mais, e nunca ficam
+    vazias: com menos dias que ``partes``, sai uma janela por dia. A sobra
+    vai para as mais antigas: com duas partes, é :func:`partir_ao_meio`.
+
+    Raises:
+        ValueError: Se ``inicio`` não vem antes de ``fim``, ou com menos de duas ``partes``.
+    """
+    if inicio >= fim or partes < 2:
+        raise ValueError(f"Janela de {inicio} a {fim} não pode ser cortada em {partes} partes.")
+    dias = (fim - inicio).days + 1
+    partes = min(partes, dias)
+    limites = [inicio + timedelta(days=-(-dias * parte // partes)) for parte in range(partes + 1)]
+    return [(comeco, seguinte - timedelta(days=1)) for comeco, seguinte in itertools.pairwise(limites)]
 
 
 def _descricao_da_barra(busca: BuscaComTeto, janela: IntervaloDeDatas) -> str:

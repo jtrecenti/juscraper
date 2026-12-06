@@ -35,11 +35,11 @@ from typing import Any, TypeGuard
 
 import requests
 
+from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, RetryExhaustedError
 from ...core.http import RequestFn
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import ConferenciaDePaginas, RespostaJson, contagem_json
-from .._trf.download import BROWSER_HEADERS, _check_bot_challenge
 
 
 @dataclass(frozen=True)
@@ -145,27 +145,20 @@ def documento_download_url(api_url: str, id_documento: str) -> str:
     return f"{api_url}{DOCUMENTOS_PATH}/{id_documento}/download"
 
 
-# Marca do 403 que o Akamai devolveu à API do TRF3 em 15/11/2026, quando o
-# sensor de bot não liberou o cliente: a página ``403 Forbidden`` do nginx com
-# os scripts do sensor e o contêiner do desafio. Não traz ``Access Denied``,
-# então :func:`_check_bot_challenge` não a reconhece.
-_MARCA_SENSOR_AKAMAI = b'id="sec-overlay"'
-
-
 def guarda_anti_bot(resp: requests.Response, tribunal: str) -> None:
     """Levanta :class:`BotChallengeBlockedError` no 403 do anti-bot da frente da API.
 
-    Reconhece o ``Access Denied`` e a página do sensor de bot do Akamai (TRF3)
-    e o desafio do Cloudflare (2º grau do TRF1), que vem com o cabeçalho
+    Reconhece o ``Access Denied`` e a página do sensor de bot do Akamai (TRF3),
+    por :func:`~juscraper.core.anti_bot.guarda_akamai`, e o desafio do
+    Cloudflare (2º grau do TRF1), que vem com o cabeçalho
     ``cf-mitigated: challenge`` e a página "Just a moment...". O cabeçalho
     vale em qualquer status: o Cloudflare também desafia com 503. Um 403 com
     outro corpo segue para o retry do ``HTTPScraper``.
     """
-    _check_bot_challenge(resp, tribunal)
+    guarda_akamai(resp, tribunal)
     # Só a família _pje_api fala com o Cloudflare hoje; com um segundo portal, o
-    # predicado do cabeçalho sobe para o core, ao lado de core/waf.py.
-    desafio_cloudflare = resp.headers.get("cf-mitigated") == "challenge"
-    if desafio_cloudflare or (resp.status_code == 403 and _MARCA_SENSOR_AKAMAI in resp.content):
+    # predicado do cabeçalho sobe para o core, ao lado de core/anti_bot.py.
+    if resp.headers.get("cf-mitigated") == "challenge":
         raise BotChallengeBlockedError(tribunal, resp.url)
 
 

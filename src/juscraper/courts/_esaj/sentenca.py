@@ -20,6 +20,7 @@ from ...core.lote import DownloadEmLote, baixar_em_lote
 from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
 from .pasta import gravar_pdf, pdf_pela_pasta
+from .schemas import InputBaixarSentencasEsaj
 
 logger = logging.getLogger("juscraper._esaj.sentenca")
 
@@ -122,7 +123,9 @@ class EsajSentencaScraper(EsajSearchScraper):
         )
         return str(gravar_pdf(conteudo, destino))
 
-    def baixar_sentencas(self, cjpg: pd.DataFrame, diretorio: str | None = None) -> pd.DataFrame:
+    def baixar_sentencas(
+        self, cjpg: pd.DataFrame, diretorio: str | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
         """Baixa o PDF da sentença de cada linha do cjpg; ver :meth:`baixar_sentenca`.
 
         Args:
@@ -130,6 +133,13 @@ class EsajSentencaScraper(EsajSearchScraper):
                 colunas ``cd_processo``, ``cd_foro``, ``nm_alias`` e
                 ``cd_documento``.
             diretorio: Pasta de destino. Default :attr:`download_path`.
+            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
+                pasta assim que baixada, e repetir a chamada com a mesma tabela e
+                a mesma pasta baixa só as que faltam ou que falharam por motivo
+                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
+                tabela devolvida é a da pasta, com índice novo. A pasta com
+                outra tabela levanta ``PastaRecusadaError`` antes de qualquer
+                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Returns:
             As linhas de entrada com ``caminho_sentenca`` (``None``
@@ -155,4 +165,8 @@ class EsajSentencaScraper(EsajSearchScraper):
             ),
             _LOTE_SENTENCA,
             f"{type(self).__name__}.baixar_sentencas",
+            inp=None if retomada is None else InputBaixarSentencasEsaj(
+                cjpg=cjpg, diretorio=diretorio, retomada=retomada
+            ),
+            tribunal=self.tribunal_name,
         )

@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from pydantic import ConfigDict
 
-from ...schemas import CnjInputBase, OutputCnjConsultaBase
-from .._pje_api.schemas import CamposProcessoPJe, DownloadPecasMixin
+from ...schemas import OutputCnjConsultaBase
+from .._pje_api.schemas import CamposProcessoPJe, CnjInputPJe
 
 
-class InputCpopgTRF3(CnjInputBase, DownloadPecasMixin):
+class InputCpopgTRF3(CnjInputPJe):
     """Entrada aceita por :meth:`TRF3Scraper.cpopg`.
 
     Herda ``id_cnj``; ``download_pecas`` + ``diretorio`` pedem o PDF de cada
@@ -20,7 +20,7 @@ class InputCpopgTRF3(CnjInputBase, DownloadPecasMixin):
     """
 
 
-class InputCposgTRF3(CnjInputBase, DownloadPecasMixin):
+class InputCposgTRF3(CnjInputPJe):
     """Entrada aceita por :meth:`TRF3Scraper.cposg`. Mesmos campos do ``cpopg``."""
 
 

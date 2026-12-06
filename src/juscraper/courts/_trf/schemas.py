@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from pydantic import ConfigDict
 
-from ...schemas import CnjInputBase, OutputCnjConsultaBase
+from ...schemas import CnjInputBase, OutputCnjConsultaBase, RetomadaMixin
 
 
-class InputCpopgTRF(CnjInputBase):
+class InputCpopgTRF(CnjInputBase, RetomadaMixin):
     """Accepted input for ``TRF5Scraper.cpopg`` and ``TJPEScraper.cpopg``.
 
     Inherits ``id_cnj``; aceita também os filtros opcionais de download
