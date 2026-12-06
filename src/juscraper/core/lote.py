@@ -278,12 +278,13 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
     def falha(motivo: str | None) -> LinhasDoItem:
         return LinhasDoItem(None, motivo)
 
+    def linhas(item: _Item, consulta: LinhasDoItem) -> list[dict[str, Any]]:
+        return consulta.linhas if consulta.linhas is not None else sem_consulta(item, consulta.motivo)
+
     if inp is None or inp.retomada is None:
         consultas = consultar_em_lote(itens, consultar, falha, sleep_time=sleep_time)
         return tabela([
-            linha
-            for item, consulta in zip(itens, consultas, strict=True)
-            for linha in (consulta.linhas if consulta.linhas is not None else sem_consulta(item, consulta.motivo))
+            linha for item, consulta in zip(itens, consultas, strict=True) for linha in linhas(item, consulta)
         ])
     pasta = baixar_com_retomada(
         inp,
@@ -293,7 +294,7 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
         identidade=identidade,
         baixar=lambda retomada: consultar_em_lote(
             itens, consultar, falha, sleep_time=sleep_time, retomada=retomada,
-            tabela_do_item=lambda _item, consulta: tabela(consulta.linhas or []),
+            tabela_do_item=lambda item, consulta: tabela(linhas(item, consulta)),
         ),
     )
     lida = tabela_da_retomada(str(pasta), lambda _: tabela([]))
