@@ -495,7 +495,7 @@ class EsajSearchScraper(HTTPScraper):
             paginas=paginas,
             kwargs=kwargs,
             validate_pesquisa=functools.partial(self._validate_pesquisa, endpoint=endpoint),
-            janelas_na_retomada=JanelasNaRetomada(self.tribunal_name, endpoint, download, parse),
+            janelas_na_retomada=JanelasNaRetomada(self.tribunal_name, endpoint, download, parse, dedup_key),
         )
         if chunked is not None:
             resultado = chunked
@@ -858,8 +858,9 @@ class EsajSearchScraper(HTTPScraper):
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
                 percorrido de forma recursiva; ou a pasta de ``retomada``
-                (com o ``manifest.json``), lida na ordem da coleta, sem os
-                acórdãos repetidos entre janelas (:func:`ler_pasta_do_esaj`).
+                (com o ``manifest.json``), lida na ordem da coleta
+                (:func:`ler_pasta_do_esaj`). Os acórdãos repetidos entre
+                janelas saem no :meth:`cjsg`, e não aqui.
 
         Returns:
             (pd.DataFrame): Uma linha por acórdão; vazio quando o diretório
@@ -871,7 +872,7 @@ class EsajSearchScraper(HTTPScraper):
             ValueError: Quando nenhum arquivo de um diretório pode ser lido.
             FileNotFoundError: Quando ``path`` não existe.
         """
-        da_retomada = ler_pasta_do_esaj(path, cjsg_ler_paginas, "cd_acordao")
+        da_retomada = ler_pasta_do_esaj(path, cjsg_ler_paginas)
         return cjsg_parse_manager(path) if da_retomada is None else da_retomada
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------

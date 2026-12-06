@@ -380,14 +380,15 @@ class EsajCjpgScraper(EsajSentencaScraper):
         )
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
-        """Lê os arquivos HTML baixados por :meth:`cjpg_download`.
+        """Lê os arquivos HTML baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
 
         Página que falha num diretório levanta ``ColetaParcialError``, com o
         DataFrame das demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
-                percorrido de forma recursiva.
+                percorrido de forma recursiva, ou a pasta de ``retomada``
+                que :meth:`cjpg_download` devolve.
 
         Returns:
             Uma linha por processo; vazio quando o diretório não tem arquivo
@@ -399,5 +400,5 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``ColetaParcialError`` ou o ``ValueError`` de
                 :func:`cjpg_parse_manager`.
         """
-        da_retomada = ler_pasta_do_esaj(path, cjpg_ler_paginas, "id_processo")
+        da_retomada = ler_pasta_do_esaj(path, cjpg_ler_paginas)
         return cjpg_parse_manager(path) if da_retomada is None else da_retomada

@@ -714,7 +714,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `auto_chunk` each window is stored apart: a resume skips the windows
   already complete, the collection stops at the first window that fails
   (without `retomada`, it moves on to the others), and decisions repeated
-  across windows are dropped when the folder is read. TJAP does not publish
+  across windows are dropped from the result and from the partial result
+  (`cjsg_parse` on the folder returns every row). TJAP does not publish
   the total: a short page already stored ends the resume without a request,
   and there is no warning of a changed total.
   STF `listar_decisoes` and Falcão `listar_decisoes` and

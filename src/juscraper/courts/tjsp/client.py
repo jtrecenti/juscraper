@@ -325,7 +325,8 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
             QueryTooLongError: Quando ``pesquisa`` excede 120 chars.
 
         Returns:
-            Caminho do diretório onde os HTMLs foram salvos.
+            Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
+                a pasta dela, que :meth:`cjsg_parse` lê.
         """
         pesquisa = normalize_pesquisa(pesquisa)
         validate_pesquisa_length(pesquisa, endpoint="CJSG")

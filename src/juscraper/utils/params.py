@@ -818,8 +818,9 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
     # conferir ou avisar antes desse erro seria ruído. Por par: converte e confere cada limite
     # (o ilegível não ganha o outro lado nem o aviso de "assumindo"), completa o limite aberto
-    # e confere a janela. O preenchimento é idempotente: na família eSAJ e no cjpg do TJSP,
-    # ``run_auto_chunk`` já completou o par de julgamento antes.
+    # e confere a janela. Na família eSAJ, a busca de uma janela só chega aqui com o fim aberto:
+    # é este pipeline que o completa, avisa e o registra na pasta da retomada; ``run_auto_chunk``
+    # só o completa antes na busca dividida, e aí o preenchimento é idempotente.
     schema_field_names = set(schema_cls.model_fields.keys())
     # Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
     fins_da_retomada = fins_abertos_da_pasta(kwargs.get("retomada"))

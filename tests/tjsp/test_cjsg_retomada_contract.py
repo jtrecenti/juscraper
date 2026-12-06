@@ -144,6 +144,40 @@ def test_cjsg_dividido_em_janelas_grava_cada_uma_e_nao_pede_a_completa(tmp_path,
     pd.testing.assert_frame_equal(_ordenada(df), _ordenada(sem_retomada))
 
 
+@responses.activate(registry=OrderedRegistry)
+@pytest.mark.filterwarnings("ignore:TJSP.*fora do intervalo pedido:UserWarning")  # a amostra é de 01/10/2026
+def test_cjsg_dividido_tira_os_repetidos_tambem_do_parcial(tmp_path, mocker):
+    """As duas primeiras janelas gravam o mesmo acórdão; a terceira falha, e o parcial o traz uma vez."""
+    mocker.patch("time.sleep")
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path / "html"))
+    for _ in range(2):
+        _add_post()
+        _add_get(1, UMA_PAGINA)
+    _add_post()
+    _add_get(1, status=404)
+    with pytest.raises(ColetaParcialError) as erro:
+        tjsp.cjsg(
+            PESQUISA, data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2025",
+            retomada=tmp_path / "coleta",
+        )
+    assert len(_paginas_gravadas(tmp_path / "coleta")) == 2
+    assert len(erro.value.resultado) == 1
+
+
+@responses.activate
+def test_cjsg_completo_nao_abre_a_busca_de_novo(tmp_path, mocker):
+    mocker.patch("time.sleep")
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path / "html"))
+    _add_post()
+    _add_get(1, "cjsg/results_normal_page_01.html")
+    _add_get(2, "cjsg/results_normal_page_02.html")
+    df = tjsp.cjsg(PESQUISA, paginas=range(1, 3), retomada=tmp_path / "coleta")
+    responses.reset()
+
+    pd.testing.assert_frame_equal(tjsp.cjsg(PESQUISA, paginas=range(1, 3), retomada=tmp_path / "coleta"), df)
+    assert len(responses.calls) == 0
+
+
 def test_cjsg_dividido_recusa_paginas(tmp_path):
     with pytest.raises(ValueError, match="paginas"):
         jus.scraper("tjsp").cjsg(

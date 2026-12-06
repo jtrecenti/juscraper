@@ -85,3 +85,15 @@ def test_cjsg_com_outra_busca_recusa_a_pasta_antes_de_requisitar(tmp_path, mocke
     with pytest.raises(PastaRecusadaError, match="pesquisa"):
         tjap.cjsg("outra busca", retomada=tmp_path / "coleta")
     assert len(responses.calls) == n_chamadas
+
+
+@responses.activate
+def test_cjsg_com_paginas_fora_de_ordem_le_a_pasta_na_ordem_pedida(tmp_path, mocker):
+    mocker.patch("time.sleep")
+    tjap = jus.scraper("tjap")
+    for _ in range(2):
+        _add_page(20, "cjsg/results_normal_page_02.json")
+        _add_page(0, "cjsg/results_normal_page_01.json")
+    sem_retomada = tjap.cjsg(PESQUISA, paginas=[2, 1])
+
+    pd.testing.assert_frame_equal(tjap.cjsg(PESQUISA, paginas=[2, 1], retomada=tmp_path / "coleta"), sem_retomada)

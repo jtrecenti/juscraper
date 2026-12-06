@@ -202,6 +202,8 @@ def cjsg_download_manager(
     conferencia = ConferenciaDePaginas("TJAP", itens="itens")
     paginas = inp.paginas_normalizadas
     destino = _DestinoDasPaginas(retomada, ler_parcial)
+    if retomada is not None and paginas is not None:
+        retomada.ordenar(list(paginas_unicas(paginas)))  # a leitura da pasta segue a ordem pedida
     for gravada_n, gravada in destino.gravadas.items():
         conferencia.registrar(gravada_n, gravada.chaves)
 
