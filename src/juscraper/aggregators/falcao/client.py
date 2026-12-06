@@ -690,11 +690,11 @@ class FalcaoScraper(HTTPScraper):
             data_do_item=data_juntada,
             anunciar_divisao=anunciar,
             nota_da_divisao=nota_do_bloqueio(com_retomada=checkpoint is not None),
-            # A pasta dividida antes do corte proporcional segue partindo ao meio, e refaz as mesmas janelas.
-            corte_proporcional=checkpoint is None or checkpoint.corte_proporcional,
         )
+        # O checkpoint dividido antes do corte proporcional segue partindo ao meio, com as mesmas janelas.
+        corte = checkpoint is None or checkpoint.corte_proporcional
         try:
-            paginas = baixar_dividindo_por_data(busca, inp.data_juntada_inicio, fim)
+            paginas = baixar_dividindo_por_data(busca, inp.data_juntada_inicio, fim, corte_proporcional=corte)
         except Exception as erro:
             if isinstance(buscar, _BuscaNoCheckpoint):
                 buscar.descartar_reprovada(erro)

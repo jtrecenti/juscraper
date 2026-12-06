@@ -22,7 +22,10 @@ _Pagina = TypeVar("_Pagina")
 # O corte proporcional (``BuscaComTeto.partes_do_corte``): cada parte mira 80% do alcance, e um corte faz no máximo
 # 8 partes. Medido em 05/12/2026 com teto 200 e 10 por página (o Falcão), contra o corte ao meio: sem o máximo, a busca
 # sem data inicial, fechada no piso de 1900, espalhava as partes por décadas vazias e chegava a pedir 1% a mais; com
-# ele, poupa em média 3,8% dos pedidos e nunca pede mais. A margem de 80% poupou mais que ``ceil(total / alcance) + 1``.
+# ele, poupa de 1,3% a 7% dos pedidos (3,9% em média) e nunca pede mais. A margem de 80% poupou mais que
+# ``ceil(total / alcance) + 1`` partes.
+# Mudar um dos dois números muda as janelas das pastas de retomada já divididas, que gravam só o nome da regra
+# (``CORTE_PROPORCIONAL``, em ``utils/pagination/retomada.py``): grave outro nome e mantenha esta regra para elas.
 _OCUPACAO_DO_CORTE = 0.8
 _MAXIMO_DE_PARTES = 8
 
@@ -110,14 +113,6 @@ class BuscaComTeto(Generic[_Pagina]):
             comum sobem como vieram da página 1 de uma lista, sem virar
             ``ColetaParcialError`` com as listas anteriores: como na página 1
             da busca, quem chamou refaz a busca com outros filtros.
-        corte_proporcional: Se a janela acima do alcance com o total real
-            (a contagem que não parou) é cortada de uma vez em partes de
-            mesmo tamanho em dias, tantas quantas deixam cada uma com cerca
-            de 80% do alcance, até oito (:meth:`partes_do_corte`). A janela com a
-            contagem parada, de total desconhecido, é partida ao meio. ``False``
-            parte ao meio toda janela, como antes do corte proporcional: é a
-            regra da pasta de retomada dividida por essa versão, que refaz as
-            mesmas janelas.
     """
 
     tribunal: str
@@ -141,7 +136,6 @@ class BuscaComTeto(Generic[_Pagina]):
     lista_acima_do_teto: bool = True
     listas_da_janela: Callable[[_Pagina], list[Callable[[int], _Pagina]] | None] | None = None
     recusas: tuple[type[Exception], ...] = ()
-    corte_proporcional: bool = True
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""

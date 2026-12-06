@@ -25,6 +25,7 @@ from typing import cast
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
+from ...utils.pagination.retomada import CORTE_PROPORCIONAL, corte_proporcional_gravado
 from .parse import RESPOSTA
 
 MANIFESTO = "manifest.json"
@@ -32,9 +33,6 @@ MANIFESTO = "manifest.json"
 JANELAS = "janelas"
 
 _VERSAO = 1
-
-# A regra de corte da divisão gravada em ``divisao`` (``BuscaComTeto.corte_proporcional``); sem ela, ao meio.
-_CORTE_PROPORCIONAL = "proporcional"
 
 
 def gravar_json(arquivo: Path, conteudo: dict) -> None:
@@ -92,11 +90,7 @@ def _abrir(diretorio: Path, identidade: dict) -> tuple[int | None, dict | None]:
             f"(parâmetros do backend que diferem: {', '.join(diferentes)}). "
             "Repita os mesmos filtros ou use outra pasta."
         )
-    if divisao is not None and divisao.get("corte", _CORTE_PROPORCIONAL) != _CORTE_PROPORCIONAL:
-        raise ValueError(
-            f"A pasta de retomada {diretorio} divide a busca pela regra de corte {divisao['corte']!r}, que esta "
-            "versão do juscraper não conhece; retome com a versão que a criou, ou use outra pasta."
-        )
+    corte_proporcional_gravado(divisao, diretorio)  # levanta na regra de corte desconhecida
     return total, divisao
 
 
@@ -166,13 +160,8 @@ class Checkpoint:
 
     @property
     def corte_proporcional(self) -> bool:
-        """Se as janelas da divisão se cortam na proporção do total; ``False`` na pasta dividida antes dessa regra.
-
-        A pasta dividida antes do corte proporcional não grava a regra e parte
-        as janelas ao meio, como na sessão que a começou: refaz as mesmas
-        janelas e lê do disco as páginas já recebidas.
-        """
-        return self.divisao is None or self.divisao.get("corte") == _CORTE_PROPORCIONAL
+        """Se as janelas da divisão se cortam na proporção do total (:func:`corte_proporcional_gravado`)."""
+        return corte_proporcional_gravado(self.divisao, self.diretorio)
 
     @property
     def divisao_concluida(self) -> bool:
@@ -193,7 +182,7 @@ class Checkpoint:
         teto, parte a janela antes de baixá-la. Sem ele (janela de um dia só,
         que não é partida), a página é pedida de novo com o fim.
         """
-        self.divisao = {"fim": fim, "concluida": False, "corte": _CORTE_PROPORCIONAL}
+        self.divisao = {"fim": fim, "concluida": False, "corte": CORTE_PROPORCIONAL}
         self._gravar()
         primeira = self.diretorio / f"{self.colecao}_0001.json"
         if inicio_da_busca is not None and primeira.exists():
