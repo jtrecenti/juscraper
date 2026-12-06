@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
@@ -12,9 +13,10 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
 
+from . import modais
 from .download import avisar_expressao_exata, cjsg_download_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGSTM
+from .schemas import InputBaixarModaisSTM, InputCJSGSTM
 
 
 class STMScraper(HTTPScraper):
@@ -35,12 +37,13 @@ class STMScraper(HTTPScraper):
         sleep_time: Segundos entre duas páginas de resultados (default 1).
         download_path: Pasta de downloads. ``None`` usa um diretório temporário.
         verbose: Nível de detalhe do log.
-        politica: Ajustes do perfil HTTP ``cjsg``, por campo de
+        politica: Ajustes dos perfis HTTP ``cjsg`` e ``modais``, por campo de
             :class:`~juscraper.core.http.RequestPolicy`.
     """
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60),
+        "modais": RequestPolicy(timeout=60),
     }
 
     def __init__(
@@ -128,9 +131,12 @@ class STMScraper(HTTPScraper):
                 antigo, com ``processo``, ``classe``, ``relator``,
                 ``relator_acordao``, ``revisor``, ``assunto``,
                 ``data_autuacao``, ``data_julgamento``, ``data_publicacao``,
-                ``ementa``, ``url_inteiro_teor`` (endereço do inteiro teor) e
-                ``id_documento``. Busca sem resultados devolve o DataFrame
-                vazio com as mesmas colunas.
+                ``ementa``, ``url_inteiro_teor`` (endereço do inteiro teor),
+                ``id_documento`` e ``modais`` (lista dos modais que o painel
+                do acórdão oferece, entre ``"referencia_legislativa"``,
+                ``"notas"`` e ``"thesaurus"``, que :meth:`baixar_modais`
+                baixa). Busca sem resultados devolve o DataFrame vazio com as
+                mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -209,3 +215,79 @@ class STMScraper(HTTPScraper):
                 do WAF, como em :meth:`cjsg`.
         """
         return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+
+    def baixar_modais(
+        self,
+        acordaos: pd.DataFrame | str | Iterable[str],
+        tipos: list[modais.TipoModal] | None = None,
+        retomada: str | Path | None = None,
+    ) -> pd.DataFrame:
+        """Baixa os modais de cada acórdão: referência legislativa, notas e indexação (tesauro).
+
+        Cada modal é um pedido ao portal, com ``sleep_time`` entre um e outro.
+        Com o DataFrame do :meth:`cjsg`, só são pedidos os modais da coluna
+        ``modais``, os que o painel do acórdão oferece; com uma lista de
+        ``id_documento``, são pedidos todos os ``tipos`` de cada acórdão, e os
+        que ele não tem saem ``nao_encontrado``.
+
+        A resposta sem texto é pedida mais uma vez. O modal que continua só com
+        espaços sai com ``vazio=True`` e ``texto`` ``None``: o portal oferece o
+        botão e serve o modal vazio (na coleta de 05/12/2026, 0,5% dos 71.597
+        modais, quase todos de notas). O que continua sem corpo sai
+        ``nao_encontrado``. A falha de um modal não interrompe o lote; o
+        bloqueio do WAF, sim, e os modais seguintes saem
+        ``bloqueio_anti_bot``, sem pedido.
+
+        Args:
+            acordaos: O DataFrame do :meth:`cjsg` (colunas ``id_documento`` e
+                ``modais``), uma lista de ``id_documento`` ou um só.
+            tipos: Os modais pedidos, entre ``"referencia_legislativa"``,
+                ``"notas"`` e ``"thesaurus"`` (a indexação). ``None``, o
+                default, pede os três.
+            retomada: Pasta da coleta retomável. Cada modal baixado vai para
+                ela, e repetir a chamada com a mesma entrada e a mesma pasta
+                baixa só os que faltam e os que falharam por motivo
+                passageiro. Detalhes em ``docs/api-conventions.qmd``,
+                "Resumable collection".
+
+        Raises:
+            ValidationError: Quando ``acordaos`` não tem ``id_documento``, traz
+                um vazio, ou ``tipos`` tem um modal desconhecido.
+            PastaRecusadaError: Quando a pasta de ``retomada`` é de outra
+                coleta.
+
+        Returns:
+            Uma linha por acórdão e modal, na ordem da entrada e, em cada
+                acórdão, na de referência legislativa, notas e indexação, com
+                ``id_documento``, ``tipo``, ``texto`` (o modal sem HTML, um
+                item por linha; ``None`` no vazio e na falha), ``html`` (o
+                fragmento bruto), ``vazio`` e ``motivo_falha`` (``None`` no
+                sucesso, ``nao_encontrado``, ``resposta_inesperada``,
+                ``bloqueio_anti_bot`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`). As falhas
+                saem também num único ``UserWarning`` ao fim.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stm = jus.scraper("stm")
+            >>> acordaos = stm.cjsg("deserção", paginas=1)
+            >>> modais = stm.baixar_modais(acordaos, tipos=["referencia_legislativa"])
+        """
+        # O validador do schema converte ``acordaos`` (DataFrame, lista ou um id) na lista de acórdãos.
+        inp = InputBaixarModaisSTM.model_validate({"acordaos": acordaos, "tipos": tipos, "retomada": retomada})
+        pedidos = modais.pedidos_de_modal([(a.id_documento, a.modais) for a in inp.acordaos], inp.tipos)
+        baixado = baixar_com_retomada(
+            inp,
+            tribunal="STM",
+            metodo="baixar_modais",
+            unidade="item",
+            baixar=lambda pasta: modais.baixar_modais(
+                pedidos, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=pasta
+            ),
+        )
+        if isinstance(baixado, str):
+            tabela = tabela_da_retomada(baixado, modais.tabela_vazia)
+        else:
+            tabela = modais.tabela_de_modais(pedidos, baixado)
+        modais.avisar_falhas_de_modais(tabela, "STMScraper.baixar_modais")
+        return tabela
