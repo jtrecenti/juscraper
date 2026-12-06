@@ -8,7 +8,7 @@ pytest.importorskip(
     "txtcaptcha",
     reason=(
         "TJMG hits a numeric image captcha solved via txtcaptcha "
-        '(extra opcional `[tjmg]`; instale com `uv pip install -e ".[tjmg]"`).'
+        '(extra opcional `[captcha]`; instale com `uv pip install -e ".[captcha]"`).'
     ),
 )
 

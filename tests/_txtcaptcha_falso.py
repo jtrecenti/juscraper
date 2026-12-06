@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from tests._extra_ausente import simular_extra_ausente
+
 
 @dataclass(frozen=True)
 class LeituraDoCaptcha:
@@ -46,5 +48,5 @@ class TxtcaptchaFalso:
         return self.resposta
 
     def ausente(self) -> None:
-        """Simula o pacote não instalado: ``None`` em ``sys.modules`` faz o ``import`` levantar ``ImportError``."""
-        self._monkeypatch.setitem(sys.modules, "txtcaptcha", None)
+        """Simula o pacote não instalado, por :func:`~tests._extra_ausente.simular_extra_ausente`."""
+        simular_extra_ausente(self._monkeypatch, "txtcaptcha")

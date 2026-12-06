@@ -9,6 +9,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -97,7 +98,9 @@ def _fetch_page(request_fn: RequestFn, inp: InputCJSGTJGO, page: int) -> str:
     return exigir_pagina(resp.text, _PAGINA_DA_BUSCA, pagina=page, url=SEARCH_URL)
 
 
-def cjsg_download(inp: InputCJSGTJGO, *, request_fn: RequestFn, sleep_time: float) -> list:
+def cjsg_download(
+    inp: InputCJSGTJGO, *, request_fn: RequestFn, sleep_time: float, retomada: Retomada | None = None
+) -> list:
     """Faz a busca no TJGO e devolve o HTML bruto de cada página.
 
     Args:
@@ -110,6 +113,8 @@ def cjsg_download(inp: InputCJSGTJGO, *, request_fn: RequestFn, sleep_time: floa
             ``core.http.HTTPScraper``).
         sleep_time: Pausa, em segundos, antes de cada pagina depois da
             primeira.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
+            as tabelas ficam na pasta.
 
     Raises:
         PaginaInesperadaError: Uma resposta não é a página da busca; a página
@@ -146,4 +151,5 @@ def cjsg_download(inp: InputCJSGTJGO, *, request_fn: RequestFn, sleep_time: floa
         sleep_time=sleep_time,
         pagina_1=first,
         itens_da_pagina=resultados_da_pagina,
+        retomada=retomada,
     )

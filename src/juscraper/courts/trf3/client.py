@@ -9,7 +9,7 @@ servindo TRF5 e TJPE. O fluxo da consulta é o da família
 :mod:`juscraper.courts._pje_api`, que o TRF1 também usa; as instalações do
 TRF3 ficam em :mod:`juscraper.courts.trf3.download`. As requisições à consulta passam pelo
 ``curl_cffi`` com TLS do Chrome (extra ``juscraper[tls]``,
-:mod:`juscraper.courts.trf3._tls`).
+:mod:`juscraper.core.tls_navegador`).
 
 ``cjsg`` pesquisa jurisprudência em ``web.trf3.jus.br/jurisprudencia``, uma
 aplicação ASP.NET separada do PJe, também atrás do Akamai. Não usa a sessão
@@ -26,17 +26,16 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
-import requests
 
 from ...core.http import RequestPolicy
 from ...schemas import CnjInputBase
+from ...utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
-from ._tls import montar_tls_navegador
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
 from .cjsg_parse import cjsg_parse_manager
-from .cjsg_schemas import InputCJSGTRF3, validar_combinacoes
+from .cjsg_schemas import InputCJSGTRF3
 from .download import APLICACAO_1G, APLICACAO_2G, BASE_URL_1G, BASE_URL_2G, TRIBUNAL
 from .schemas import InputCpopgTRF3, InputCposgTRF3
 
@@ -92,20 +91,6 @@ class TRF3Scraper(PJeAPIScraper):
     INPUT_CPOPG: type[CnjInputBase] = InputCpopgTRF3
     INPUT_CPOSG: type[CnjInputBase] = InputCposgTRF3
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = _PERFIS_HTTP
-
-    def _configure_session(self, session: requests.Session) -> None:
-        """Cabeçalhos de uma chamada XHR do Chrome e TLS de navegador nas duas aplicações da consulta.
-
-        O ``cjsg`` usa sessão própria e não passa por aqui.
-        """
-        super()._configure_session(session)
-        montar_tls_navegador(session, [self.APLICACAO_1G.api_url, self.APLICACAO_2G.api_url])
-
-    def _alvo(self, endpoint: str) -> tuple[type[CnjInputBase], AplicacaoPJe]:
-        """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
-        if endpoint == "cposg":
-            return self.INPUT_CPOSG, self.APLICACAO_2G
-        return self.INPUT_CPOPG, self.APLICACAO_1G
 
     def cpopg(
         self,
@@ -169,12 +154,12 @@ class TRF3Scraper(PJeAPIScraper):
                 ``pecas_falhas``. Aguarde alguns minutos ou troque de IP e peça
                 de novo só as linhas com ``motivo_falha``. Um erro ao gravar
                 uma peça (disco cheio, sem permissão) para as peças daquele
-                processo do mesmo jeito, com ``resposta_inesperada``, e o lote
+                processo do mesmo jeito, com ``erro_de_gravacao``, e o lote
                 segue.
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:
@@ -190,40 +175,6 @@ class TRF3Scraper(PJeAPIScraper):
             :class:`InputCpopgTRF3`: schema dos argumentos aceitos.
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
-
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
-        """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
-
-        Mesmo retorno e mesmos avisos de :meth:`cpopg_download`, consultando a
-        aplicação de 2º grau. Os argumentos são os de :meth:`cposg`, mas não
-        baixa peças: ``download_pecas=True`` ou um ``diretorio`` levantam
-        ``TypeError``.
-
-        Returns:
-            Lista alinhada à entrada, com o dicionário de envelopes JSON de
-                cada processo ou ``None``.
-        """
-        return self._download("cposg", "cposg_download", id_cnj, **kwargs)
-
-    def cposg_parse(self, brutos: list[dict[str, Any] | None], id_cnj_list: list[str]) -> pd.DataFrame:
-        """Transforma a saída de :meth:`cposg_download` num DataFrame, uma linha por CNJ.
-
-        Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha``.
-
-        Args:
-            brutos: Lista devolvida por :meth:`cposg_download`, com um
-                dicionário de envelopes JSON ou ``None`` por CNJ.
-            id_cnj_list: CNJs na mesma ordem de ``brutos``.
-
-        Returns:
-            Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
-                ``motivo_falha``.
-
-        Raises:
-            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
-            ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
-        """
-        return self._parse(brutos, id_cnj_list, "cposg_parse")
 
     def cposg(
         self,
@@ -262,7 +213,7 @@ class TRF3Scraper(PJeAPIScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
+            ExtraAusenteError: O extra ``juscraper[tls]`` (``curl_cffi``) não está
                 instalado.
 
         Avisos:
@@ -325,7 +276,7 @@ class TRF3Scraper(PJeAPIScraper):
                   ``"11ª Turma Recursal da Seção Judiciária de São Paulo"``)
                   ou pelo nome indexado da opção (``"TERCEIRA TURMA"``,
                   ``"11ª TURMA RECURSAL DE SÃO PAULO"``), sem diferença de
-                  caixa e de espaços. O valor da coluna ``orgao_julgador``
+                  acento, caixa e espaços. O valor da coluna ``orgao_julgador``
                   do resultado também serve: "1a. seção" vira "1A", como no
                   formulário, então ``"QUINTA TURMA - 1A. SEÇÃO"`` casa com
                   a opção ``QUINTA TURMA - 1a. SEÇÃO``. A busca manda o par
@@ -374,6 +325,11 @@ class TRF3Scraper(PJeAPIScraper):
                   formatos. Não combina com ``data_julgamento_*``.
                 * ``tamanho_pagina`` (Literal[10, 30, 50]): 10 (default), 30 ou 50 documentos
                   por página.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
@@ -431,13 +387,14 @@ class TRF3Scraper(PJeAPIScraper):
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> list[str]:
+    ) -> list[str] | str:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
-            HTML de cada página baixada, na ordem pedida.
+            HTML de cada página baixada, na ordem pedida; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTRF3,
@@ -448,22 +405,27 @@ class TRF3Scraper(PJeAPIScraper):
             conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
-        validar_combinacoes(inp)
-        with build_cjsg_session() as session:
-            return cjsg_download_manager(
-                inp,
-                request_fn=self._request_with_retry,
-                session=session,
-                sleep_time=self.sleep_time,
-            )
 
-    def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
+        def baixar(retomada: Retomada | None) -> list[str]:
+            with build_cjsg_session() as session:
+                return cjsg_download_manager(
+                    inp,
+                    request_fn=self._request_with_retry,
+                    session=session,
+                    sleep_time=self.sleep_time,
+                    retomada=retomada,
+                )
+
+        return baixar_com_retomada(inp, tribunal="TRF3", metodo="cjsg", baixar=baixar)
+
+    def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

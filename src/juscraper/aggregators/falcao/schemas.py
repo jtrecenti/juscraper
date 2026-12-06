@@ -17,12 +17,12 @@ Particularidades do backend refletidas aqui:
 """
 from __future__ import annotations
 
-from pathlib import Path
 from typing import ClassVar
 
-from pydantic import ConfigDict, field_validator
+from pydantic import ConfigDict, field_validator, model_validator
 
-from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, SearchBase
+from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase
+from .download import DATA_INICIO_PISO
 
 COLECOES: tuple[str, ...] = (
     "acordaos",
@@ -44,7 +44,7 @@ TAMANHOS_PERMITIDOS: tuple[int, ...] = (5, 10)
 """Tamanhos de pagina que o backend libera para usuario nao autenticado."""
 
 
-class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
+class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     """Filtros aceitos por :meth:`FalcaoScraper.listar_decisoes`.
 
     Herda ``pesquisa`` (obrigatorio) e ``paginas`` de :class:`SearchBase`
@@ -73,19 +73,21 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
             ``pesquisaSomenteNasEmentas``.
         ordenacao: Ordem dos resultados. Um de :data:`ORDENACOES`. Backend:
             ``ordenacao``. Default ``None``, que o client resolve: ``menos_recente``
-            na coleta de todas as paginas e com ``checkpoint_dir``, salvo em
+            na coleta de todas as paginas e com ``retomada``, salvo em
             ``precedentes``; relevancia do backend nos demais casos.
         data_juntada_inicio: Limite inferior de ``dataJuntada`` (ISO
             ``AAAA-MM-DD``). Backend: ``dataInicio``. Opcional.
         data_juntada_fim: Limite superior de ``dataJuntada`` (ISO
             ``AAAA-MM-DD``). Backend: ``dataFim``. Opcional; sem
             ``data_juntada_inicio``, ``dataInicio`` vai como ``1900-01-01``.
-        checkpoint_dir: Diretorio de paginas e manifesto da coleta retomavel.
-            Nao vai ao backend. Default ``None`` (sem checkpoint).
-        resume: Retoma o checkpoint da mesma busca, sem requisitar as paginas
-            ja gravadas. Exige ``checkpoint_dir``. Default ``False``.
+        retomada: Pasta de paginas e manifesto da coleta retomavel
+            (:class:`RetomadaMixin`); a pasta com a coleta da mesma busca e
+            retomada sem requisitar as paginas ja gravadas. Nao vai ao
+            backend. Default ``None``. Os nomes antigos ``checkpoint_dir`` e
+            ``resume`` sao resolvidos no client, antes do schema.
         auto_chunk: Com ``paginas=None``, divide por ``data_juntada`` a busca
-            cuja contagem para no teto de 10000 (:class:`AutoChunkMixin`).
+            com mais de 200 documentos, que o backend não entrega inteira
+            (:class:`AutoChunkMixin`).
             Nao vai ao backend. Default ``True``.
 
     Os nomes ``data_juntada_*`` sao explicitos de proposito: o backend filtra
@@ -112,8 +114,6 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
     ordenacao: str | None = None
     data_juntada_inicio: str | None = None
     data_juntada_fim: str | None = None
-    checkpoint_dir: str | Path | None = None
-    resume: bool = False
 
     model_config = ConfigDict(
         extra="forbid",
@@ -147,6 +147,20 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin):
                 f"ordenacao invalida: {v!r}. Aceitas: {', '.join(ORDENACOES)}."
             )
         return v
+
+    @model_validator(mode="after")
+    def _fim_depois_do_piso(self) -> InputListarDecisoesFalcao:
+        """Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
+
+        As duas datas chegam em ISO (o client as converte antes do schema), que ordena como texto.
+        """
+        fim = self.data_juntada_fim
+        if self.data_juntada_inicio is None and fim is not None and fim < DATA_INICIO_PISO:
+            raise ValueError(
+                f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
+                "o início que a busca envia quando só o limite superior é informado."
+            )
+        return self
 
 
 class OutputListarDecisoesFalcao(OutputCJSGBase):

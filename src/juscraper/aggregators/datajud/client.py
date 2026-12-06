@@ -21,6 +21,7 @@ from ...core.failures import (
     exemplos_do_aviso,
     motivo_falha,
     status_http,
+    texto_do_erro,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.parse_utils import juntar_tabelas
@@ -371,9 +372,9 @@ class DatajudScraper(HTTPScraper):
                 início depois do fim), quando
                 ``ano_ajuizamento`` coexiste com ``data_ajuizamento_*``,
                 quando ``query`` coexiste com filtros amigáveis, ou
-                quando um nome em ``tipos_movimentacao`` não está mapeado.
-            ValueError: Quando nem ``tribunal`` nem ``numero_processo``
-                são informados, ou quando a sigla não tem alias mapeado.
+                quando um nome em ``tipos_movimentacao`` não está mapeado,
+                quando nem ``tribunal`` nem ``numero_processo`` são
+                informados, ou quando a sigla não tem alias mapeado.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -458,18 +459,9 @@ class DatajudScraper(HTTPScraper):
         reutilizada por :meth:`contar_processos` sem duplicar código.
         """
         if tribunal:
-            alias = TRIBUNAL_TO_ALIAS.get(tribunal.upper())
-            if not alias:
-                raise ValueError(
-                    f"Tribunal {tribunal!r} não encontrado nos mappings do DataJud. "
-                    f"Verifique a sigla (ex: TJSP, TRT2, TRE-SP)."
-                )
-            return [(alias, numero_processo)]
-        if numero_processo:
-            return _group_cnjs_by_alias(numero_processo)
-        raise ValueError(
-            "É necessário especificar 'tribunal' (sigla) ou 'numero_processo' (CNJ)."
-        )
+            return [(TRIBUNAL_TO_ALIAS[tribunal.upper()], numero_processo)]
+        # O schema exige ``tribunal`` ou ``numero_processo`` e recusa a sigla sem alias.
+        return _group_cnjs_by_alias(numero_processo or [])
 
     def listar_processos(
         self,
@@ -573,10 +565,10 @@ class DatajudScraper(HTTPScraper):
                 ``ano_ajuizamento`` não-int, ``data_ajuizamento_*`` ilegível,
                 mesmo sozinho, ou com o início depois do fim), quando ``ano_ajuizamento`` coexiste com
                 ``data_ajuizamento_*``, quando ``query`` coexiste com
-                filtros amigáveis, ou quando um nome em ``tipos_movimentacao``
-                não está mapeado.
-            ValueError: Quando nem ``tribunal`` nem ``numero_processo`` são
-                informados, ou quando a sigla não tem alias mapeado.
+                filtros amigáveis, quando um nome em ``tipos_movimentacao``
+                não está mapeado, quando nem ``tribunal`` nem
+                ``numero_processo`` são informados, ou quando a sigla não tem
+                alias mapeado.
             ColetaParcialError: Se uma falha HTTP, de parsing ou de paginação
                 impedir a conclusão da coleta. ``erro.resultado`` contém os
                 registros preservados e ``erro.falhas`` contém as causas. Na
@@ -668,7 +660,7 @@ class DatajudScraper(HTTPScraper):
             except ColetaParcialError as exc:
                 frame = exc.resultado
                 falhas.extend(exc.falhas)
-                diagnosticos.append(str(exc))
+                diagnosticos.append(texto_do_erro(exc))
                 token_recusado = next((causa for *_, causa in exc.falhas if e_token_invalido(causa)), None)
             frames.append(frame)
             if token_recusado is not None:  # A chave inválida recusa todos os aliases.

@@ -23,6 +23,7 @@ from bs4.element import Tag
 from tqdm import tqdm
 
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
+from ...core.failures import descrever_erro
 from ...core.parse_utils import juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 from ...utils.texto import para_ascii
@@ -285,7 +286,11 @@ def _read_html(path: str | Path) -> str:
     O ``\r\n`` das respostas do eSAJ sai do texto em :func:`normalizar_texto`,
     aplicada à ementa e aos demais campos.
     """
-    raw = Path(path).read_bytes()
+    return _texto_do_html(Path(path).read_bytes())
+
+
+def _texto_do_html(raw: bytes) -> str:
+    """Os bytes da página em texto: UTF-8, ou latin1 com os caracteres do windows-1252 (:func:`_read_html`)."""
     try:
         texto = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -379,8 +384,21 @@ def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
 
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
-    content = _read_html(path)
+    return _parse_html(_read_html(path))
 
+
+def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
+    """As páginas do cjsg como chegam do portal (o texto decodificado em latin1), lidas como o arquivo gravado.
+
+    É a tabela que a retomada grava de cada página: a mesma do
+    :meth:`~juscraper.courts._esaj.base.EsajSearchScraper.cjsg_parse` da
+    página salva em disco, que é o texto em latin1.
+    """
+    tabelas = [_parse_html(_texto_do_html(pagina.encode("latin1"))) for pagina in paginas]
+    return juntar_tabelas(tabelas, pd.DataFrame(columns=_COLUNAS_CJSG))
+
+
+def _parse_html(content: str) -> pd.DataFrame:
     soup = BeautifulSoup(content, "html.parser")
     processos: list[dict] = []
 
@@ -511,13 +529,13 @@ def ler_diretorio(
     if not resultados:
         raise ValueError(
             f"Nenhum dos {len(arquivos)} arquivo(s) em {pasta} pôde ser "
-            f"processado. Primeiro erro, em {perdidas[0]}: {erro}"
+            f"processado. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro)}"
         ) from erro
     # Todas as páginas perdidas vão na mensagem, e não só os exemplos de
     # resumir_falhas: é por ela que se sabe quais baixar de novo.
     raise ColetaParcialError(
         f"{endpoint}: {len(falhas)} de {len(arquivos)} página(s) em {pasta} falharam: "
-        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {erro}. "
+        f"{', '.join(perdidas)}. Primeiro erro, em {perdidas[0]}: {descrever_erro(erro)}. "
         f"As {len(resultados)} página(s) lidas estão no atributo .resultado do erro; "
         ".falhas traz a exceção de cada página que falhou, na ordem da mensagem.",
         resultado=resultado,

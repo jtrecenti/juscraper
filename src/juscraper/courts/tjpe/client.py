@@ -1,6 +1,7 @@
 """Scraper for the Tribunal de Justica de Pernambuco (TJPE)."""
 
 
+import functools
 from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar, NoReturn
@@ -9,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .._trf.schemas import InputCpopgTRF
@@ -128,7 +130,7 @@ class TJPEScraper(HTTPScraper):
         Raises:
             TypeError: Kwarg desconhecido, ``download_pecas=True`` ou ``diretorio``.
             ValidationError: CNJ em formato inválido.
-            ImportError: O WAF desafiou e o Playwright não está instalado.
+            ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -219,7 +221,7 @@ class TJPEScraper(HTTPScraper):
 
         Raises:
             TypeError: Kwarg desconhecido.
-            ImportError: O WAF desafiou e o Playwright não está instalado,
+            ExtraAusenteError: O WAF desafiou e o Playwright não está instalado,
                 inclusive durante o download das peças.
 
         Avisos:
@@ -261,7 +263,7 @@ class TJPEScraper(HTTPScraper):
         *,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as páginas brutas do cjsg do TJPE.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -273,7 +275,7 @@ class TJPEScraper(HTTPScraper):
         Returns:
             Lista de strings HTML brutas, uma por página: sem
                 ``meio_tramitacao``, as páginas dos físicos e depois as dos
-                eletrônicos.
+                eletrônicos. Com ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJPE,
@@ -291,13 +293,21 @@ class TJPEScraper(HTTPScraper):
             tipo_decisao=tipo_decisao,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download_dos_meios(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJPE",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_dos_meios(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
+        )
 
-    def cjsg_parse(self, raw_pages: list, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada, tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
         """Parseia as páginas brutas de :meth:`cjsg_download` em DataFrame.
 
         Args:
-            raw_pages: Lista devolvida por :meth:`cjsg_download`.
+            raw_pages: Lista devolvida por :meth:`cjsg_download`, ou a pasta
+                de ``retomada``, cujas tabelas são juntadas.
             tipo_decisao: O pedido em :meth:`cjsg_download`. A página sem
                 resultado não diz o tipo, e a busca vazia traz as colunas da
                 busca com resultados desse tipo (em ``"todos"``, as dos dois).
@@ -309,7 +319,7 @@ class TJPEScraper(HTTPScraper):
             BuscaRecusadaError: Quando uma página é o formulário com a
                 mensagem de validação do portal, como em :meth:`cjsg`.
         """
-        return cjsg_parse(raw_pages, tipo_decisao=tipo_decisao)
+        return tabela_da_retomada(raw_pages, functools.partial(cjsg_parse, tipo_decisao=tipo_decisao))
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -398,9 +408,18 @@ class TJPEScraper(HTTPScraper):
                 emite ``UserWarning`` quando a busca chega ao teto. Sem
                 efeito com ``paginas`` explícito. Sem ``meio_tramitacao``,
                 vale para cada meio.
-            **kwargs: Nenhum outro parâmetro é aceito: todos os filtros de
-                :class:`InputCJSGTJPE` são parâmetros nomeados, e qualquer
-                outro nome levanta ``TypeError``.
+            **kwargs: Filtro aceito só por nome; qualquer outro nome levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam; na busca dividida por data, a janela
+                  completa não é aberta de novo. Sem ``meio_tramitacao``, cada
+                  meio grava na sua parte da pasta. Cada retomada abre de novo
+                  a busca de cada meio (três requisições), para ler o total
+                  de agora. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

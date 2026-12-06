@@ -7,6 +7,7 @@ com filtro, ``paginas`` ou download próprio faz a sua.
 """
 import pandas as pd
 import pytest
+from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjes.client import TJESScraper
@@ -60,8 +61,8 @@ class TestCJSGTJES(CJSGComum):
         assert len(df) > 0
 
     def test_cjsg_rejects_pje1g(self, scraper: TJESScraper):
-        """cjsg raises ValueError when core='pje1g' (use cjpg instead)."""
-        with pytest.raises(ValueError, match="cjpg"):
+        """cjsg raises ValidationError when core='pje1g' (use cjpg instead)."""
+        with pytest.raises(ValidationError, match="cjpg"):
             # Core de 1º grau de propósito.
             scraper.cjsg("direito", core="pje1g", paginas=1)  # type: ignore[arg-type]
 

@@ -8,6 +8,7 @@ import pandas as pd
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search, ler_data_usuario
 
 from .download import cjsg_download_manager
@@ -137,6 +138,11 @@ class TJPBScraper(HTTPScraper):
                   ``dt_ementa``); o cliente aplica um post-filter local sobre
                   ``data_julgamento`` para garantir que a janela pedida bate
                   com o que é devolvido (refs #195).
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
@@ -182,7 +188,7 @@ class TJPBScraper(HTTPScraper):
                 **kwargs,
             )
         except ColetaParcialError as exc:
-            exc.resultado = _na_janela_de_julgamento(exc.resultado, raw_inicio, raw_fim)
+            exc.ajustar_resultado(lambda tabela: _na_janela_de_julgamento(tabela, raw_inicio, raw_fim))
             raise
         return _na_janela_de_julgamento(self.cjsg_parse(brutos), raw_inicio, raw_fim)
 
@@ -199,14 +205,15 @@ class TJPBScraper(HTTPScraper):
         decisoes: bool = False,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas JSON brutas da busca de jurisprudência do TJPB.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista de respostas JSON cruas (uma por página).
+            Lista de respostas JSON cruas (uma por página); com ``retomada``,
+                a pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJPB,
@@ -223,15 +230,25 @@ class TJPBScraper(HTTPScraper):
             decisoes=decisoes,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJPB",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
+        )
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Parse downloaded CJSG JSON responses.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas. O
+                pós-filtro de ``data_julgamento`` de :meth:`cjsg` não é
+                aplicado aqui.
 
         Returns:
             DataFrame com as decisões.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

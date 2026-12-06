@@ -2,7 +2,8 @@
 
 Dois casos: o portal que informa o total inteiro e corta a entrega num teto
 (TJBA, TJMT, TJPB, TJRO), e o que para a própria contagem no teto (ComunicaCNJ,
-Falcão, TJPA), em que o total real fica desconhecido.
+TJPA), em que o total real fica desconhecido. O Falcão junta os dois: entrega
+os 200 primeiros e conta até 10000.
 """
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ def limitar_ao_teto(paginas: Paginas | None, n_pags: int, teto: int, *, tribunal
 class ContagemComTeto(NamedTuple):
     """O portal que para a contagem num teto de resultados, para :func:`avisar_contagem_no_teto`.
 
-    No ComunicaCNJ, no Falcão e no TJPA, a contagem para em 10000: no teto, ela não diz
+    No ComunicaCNJ e no TJPA, a contagem para em 10000: no teto, ela não diz
     se a busca tem exatamente esse número ou mais, e o total de páginas lido
     nela fecha na última página do teto. É outro caso que o do ``teto`` de
     :func:`~juscraper.utils.pagination.baixar_paginas_pedidas` (TJBA, TJMT,

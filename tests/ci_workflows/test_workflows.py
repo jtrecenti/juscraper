@@ -20,7 +20,7 @@ WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
 # A única instalação fora do lock: a perna do piso do pandas troca o pandas do
 # lock pela série do piso declarado no pyproject.toml.
-INSTALACAO_DO_PISO = 'uv pip install "pandas==2.0.*" "numpy<2"'
+INSTALACAO_DO_PISO = 'uv pip install "pandas==2.0.*" "numpy<2" "pyarrow<26"'
 BASE_DO_EVENTO = (
     "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 )

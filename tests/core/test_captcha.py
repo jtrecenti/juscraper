@@ -1,7 +1,6 @@
 """Leitura de captcha de imagem pelo ``txtcaptcha`` (``core/captcha.py``), com a regressão #271 (CWE-377)."""
 from __future__ import annotations
 
-import ast
 import os
 import re
 import sys
@@ -10,8 +9,8 @@ import tempfile
 import pytest
 
 from juscraper.core.captcha import decifrar_captcha, exigir_txtcaptcha
-from juscraper.core.exceptions import TxtcaptchaAusenteError
-from tests._ast_do_pacote import arvores_do_pacote, importa_modulo
+from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError
+from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 
 PNG = b"\x89PNG\r\n\x1a\nimagem do captcha"
@@ -63,6 +62,7 @@ def test_leitura_vazia_vira_codigo_vazio(txtcaptcha_falso: TxtcaptchaFalso, resp
 
 def test_sem_txtcaptcha_levanta_o_erro_comum(txtcaptcha_falso: TxtcaptchaFalso) -> None:
     """Um erro só, que é ``ImportError`` (o do TRF6) e ``RuntimeError`` (o do TJMG), com o que instalar."""
+    assert issubclass(TxtcaptchaAusenteError, ExtraAusenteError)
     assert issubclass(TxtcaptchaAusenteError, ImportError)
     assert issubclass(TxtcaptchaAusenteError, RuntimeError)
     txtcaptcha_falso.ausente()
@@ -73,7 +73,8 @@ def test_sem_txtcaptcha_levanta_o_erro_comum(txtcaptcha_falso: TxtcaptchaFalso) 
         assert erro.value.tribunal == "TRF6"
         assert erro.value.name == "txtcaptcha"
         assert str(erro.value).startswith("TRF6: ")
-        assert "pip install juscraper[tjmg]" in str(erro.value)
+        assert (erro.value.pacote, erro.value.extra) == ("txtcaptcha", "captcha")
+        assert "pip install 'juscraper[captcha]'" in str(erro.value)
         assert isinstance(erro.value.__cause__, ImportError)
     assert txtcaptcha_falso.chamadas == []
 
@@ -91,7 +92,7 @@ def test_txtcaptcha_so_importado_no_helper() -> None:
     """
     fora = [
         f"{modulo}:{no.lineno}" for modulo, arvore in arvores_do_pacote().items() if modulo != "core/captcha.py"
-        for no in ast.walk(arvore)
+        for no in nos_da_arvore(arvore)
         if importa_modulo(no, "txtcaptcha")
     ]
     assert fora == []

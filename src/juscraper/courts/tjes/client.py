@@ -8,9 +8,10 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import CJPG_CORE, CJSG_CORES, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
+from .download import CJPG_CORE, DEFAULT_CORE, DEFAULT_PER_PAGE, cjsg_download
 from .parse import cjsg_parse
 from .schemas import CoreCJSG, InputCJPGTJES, InputCJSGTJES, OrdenacaoCJSG
 
@@ -69,20 +70,16 @@ class TJESScraper(HTTPScraper):
         data_julgamento_inicio: str | date | None = None,
         data_julgamento_fim: str | date | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa os resultados JSON brutos da pesquisa de jurisprudência do TJES.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Respostas JSON brutas, uma por página.
+            Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
+                que :meth:`cjsg_parse` lê.
         """
-        if core not in CJSG_CORES:
-            raise ValueError(
-                f"cjsg nao suporta core='{core}'. Use um de: {', '.join(sorted(CJSG_CORES))}. "
-                "Para primeiro grau (pje1g), use cjpg()."
-            )
         inp = apply_input_pipeline_search(
             InputCJSGTJES,
             "TJESScraper.cjsg_download()",
@@ -102,24 +99,31 @@ class TJESScraper(HTTPScraper):
             ordenacao=ordenacao,
             tamanho_pagina=tamanho_pagina,
         )
-        return cjsg_download(
+        return baixar_com_retomada(
             inp,
-            core=inp.core,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
+            tribunal="TJES",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
+                inp,
+                core=inp.core,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+            ),
         )
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados brutos da pesquisa do TJES em DataFrame.
 
         Args:
             resultados_brutos: Respostas JSON brutas devolvidas por
-                :meth:`cjsg_download`.
+                :meth:`cjsg_download`, ou a pasta de ``retomada``, cujas
+                tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse)
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -174,13 +178,19 @@ class TJESScraper(HTTPScraper):
                 ``data_publicacao_*`` levanta ``TypeError``.
             data_julgamento_fim: Fim do intervalo de datas (mesmos formatos e mesmo
                 campo do backend).
-            **kwargs: Nenhum nome extra é aceito; qualquer outro levanta ``TypeError``.
+            **kwargs: Só o filtro abaixo; qualquer outro nome levanta ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos, inclusive
                 ``data_publicacao_*``.
-            ValidationError: Para os demais erros de validação do schema.
-            ValueError: Quando ``core`` não é um dos cores de segundo grau (para
+            ValidationError: Para os demais erros de validação do schema,
+                inclusive ``core`` fora dos cores de segundo grau (para
                 ``pje1g``, usar :meth:`cjpg`).
 
         Returns:
@@ -219,8 +229,11 @@ class TJESScraper(HTTPScraper):
         kwargs: dict,
         *,
         tamanho_pagina: int,
-    ) -> list[dict]:
-        """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g."""
+    ) -> list[dict] | str:
+        """Shared logic for cjpg_download — delegates to cjsg_download with core=pje1g.
+
+        Com ``retomada``, devolve a pasta, gravada como do ``cjpg``.
+        """
         inp = apply_input_pipeline_search(
             InputCJPGTJES,
             "TJESScraper.cjpg_download()",
@@ -231,11 +244,17 @@ class TJESScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
         )
 
-        return cjsg_download(
+        return baixar_com_retomada(
             inp,
-            core=CJPG_CORE,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
+            tribunal="TJES",
+            metodo="cjpg",
+            baixar=lambda retomada: cjsg_download(
+                inp,
+                core=CJPG_CORE,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+            ),
         )
 
     def cjpg_download(
@@ -244,31 +263,33 @@ class TJESScraper(HTTPScraper):
         paginas: int | np.integer | list | range | None = None,
         tamanho_pagina: int = DEFAULT_PER_PAGE,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa os resultados JSON brutos da pesquisa de primeiro grau do TJES (core ``pje1g``).
 
         Aceita os mesmos parâmetros de :meth:`cjpg`; veja lá a
         lista completa.
 
         Returns:
-            Respostas JSON brutas, uma por página.
+            Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
+                que :meth:`cjpg_parse` lê.
         """
-        resultados: list = self._cjpg_download_internal(
+        resultados: list | str = self._cjpg_download_internal(
             pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina
         )
         return resultados
 
-    def cjpg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados brutos de primeiro grau do TJES em DataFrame.
 
         Args:
             resultados_brutos: Respostas JSON brutas devolvidas por
-                :meth:`cjpg_download`.
+                :meth:`cjpg_download`, ou a pasta de ``retomada``, cujas
+                tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse)
 
     def cjpg(
         self,
@@ -303,6 +324,11 @@ class TJESScraper(HTTPScraper):
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): Intervalo de datas, que o TJES aplica a
                   ``dt_juntada``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
@@ -317,4 +343,4 @@ class TJESScraper(HTTPScraper):
             >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
         brutos = self._cjpg_download_internal(pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina)
-        return cjsg_parse(brutos)
+        return tabela_da_retomada(brutos, cjsg_parse)

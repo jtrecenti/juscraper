@@ -14,9 +14,11 @@ from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
+    ExtraAusenteError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
     RetryExhaustedError,
+    TxtcaptchaAusenteError,
     WafChallengeError,
 )
 from juscraper.core.failures import (
@@ -32,13 +34,16 @@ from juscraper.core.failures import (
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    descrever_erro,
     e_status,
     e_token_invalido,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
     status_http,
+    texto_do_erro,
 )
 
 
@@ -139,6 +144,26 @@ def test_avisar_falhas_fecha_com_a_consequencia_pedida():
         avisar_falhas(["peça 1: http_404"], "Scraper.metodo", "download(s) de peça", "Veja a coluna x.")
 
 
+def test_avisar_falhas_explica_o_nao_encontrado_com_o_sinal_do_chamador():
+    """Com ``nao_encontrado`` na lista, o aviso acaba com o sinal que o scraper passou."""
+    falhas = ["processo 1: timeout", "processo 2: nao_encontrado"]
+    with pytest.warns(UserWarning, match=r"nao_encontrado\. nao_encontrado: a fonte diz 404\. Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado="a fonte diz 404")
+
+
+@pytest.mark.parametrize(
+    ("falhas", "sinal"),
+    [
+        (["processo 1: timeout"], "a fonte diz 404"),
+        (["processo 2: nao_encontrado"], None),
+    ],
+    ids=["sem_nao_encontrado", "sem_sinal"],
+)
+def test_avisar_falhas_sem_nao_encontrado_ou_sem_sinal_nao_acrescenta_frase(falhas, sinal):
+    with pytest.warns(UserWarning, match=r"Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado=sinal)
+
+
 class _ComMotivo(RuntimeError, failures.ErroComMotivo):
     motivo = "limite_de_requisicoes"
 
@@ -180,6 +205,25 @@ def test_pagina_inesperada_tem_motivo_resposta_inesperada():
 def test_avisar_falhas_sem_falha_nao_avisa(recwarn):
     avisar_falhas([], "Scraper.metodo", "download(s) de documento")
     assert len(recwarn) == 0
+
+
+def test_descrever_erro_traz_o_repr_e_as_notas():
+    erro = ValueError("x")
+    assert descrever_erro(erro) == "ValueError('x')"
+    erro.add_note("Primeira.")
+    erro.add_note("Segunda.")
+    # Sem o ponto final, que a frase de quem chama fecha.
+    assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda"
+    assert texto_do_erro(erro) == "x Primeira. Segunda."
+
+
+def test_descrever_erro_aceita_nota_que_nao_e_texto():
+    """A nota fora de ``str`` (que o traceback aceita) sai pelo ``str`` dela, sem derrubar a mensagem."""
+    erro = ValueError("x")
+    vars(erro)["__notes__"] = [42]
+    assert descrever_erro(erro) == "ValueError('x') 42"
+    vars(erro)["__notes__"] = "não é lista"
+    assert descrever_erro(erro) == "ValueError('x')"
 
 
 def test_anotar_falhas_anteriores_so_com_falhas():
@@ -358,6 +402,11 @@ def test_linhas_de_processos():
     ]
 
 
+def test_linha_com_colunas_mantem_os_valores_e_as_chaves_de_fora():
+    assert linha_com_colunas({"extra": 1, "b": 2}, ("a", "b")) == {"a": None, "b": 2, "extra": 1}
+    assert list(linha_com_colunas({"extra": 1, "b": 2}, ("a", "b"))) == ["a", "b", "extra"]
+
+
 def test_avisar_falhas_de_processos():
     esperado = r"X\.cpopg: 1 consulta\(s\) de processo falharam. Falhas: processo 2: timeout\."
     with pytest.warns(UserWarning, match=esperado):
@@ -387,15 +436,19 @@ def _buscar(erro: BaseException | None, html: str | None = None):
         (_buscar(requests.ReadTimeout()), (None, "timeout")),
         (_buscar(CaptchaEsgotadoError("TRF6: captcha recusado")), (None, "captcha_esgotado")),
         (_buscar(RuntimeError("formulário sem captcha")), (None, "resposta_inesperada")),
+        # Só o extra ausente propaga; outro ``ImportError`` é falha do CNJ.
+        (_buscar(ImportError("módulo interno")), (None, "resposta_inesperada")),
     ],
 )
 def test_consultar_processo(buscar, esperado):
     assert consultar_processo(buscar, "1", tribunal="TRF6", logger=logging.getLogger("teste")) == esperado
 
 
-def test_consultar_processo_propaga_import_error():
-    with pytest.raises(ImportError):
-        consultar_processo(_buscar(ImportError("txtcaptcha")), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+def test_consultar_processo_propaga_extra_ausente():
+    erro = TxtcaptchaAusenteError("TRF6")
+    with pytest.raises(ExtraAusenteError) as capturado:
+        consultar_processo(_buscar(erro), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+    assert capturado.value is erro
 
 
 def test_consultar_processo_busca_o_cnj_pedido():
