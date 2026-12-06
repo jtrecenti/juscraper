@@ -32,9 +32,10 @@ AVISO_PASTA_LEGADA = (
 
 
 def pasta_legada(pasta: str | os.PathLike[str] | None) -> bool:
-    """Se ``pasta`` guarda o checkpoint antigo do STF: o manifesto sem ``formato``, com ``version`` ou ``root``.
+    """Se ``pasta`` guarda o checkpoint antigo do STF.
 
-    O manifesto ilegível não é do formato antigo: a pasta vai ao motor comum,
+    É o manifesto sem ``formato``, com ``version`` e ``root`` ou
+    ``reference_time``. O manifesto ilegível não é do formato antigo: a pasta vai ao motor comum,
     que a recusa como corrompida.
     """
     if pasta is None:
@@ -45,7 +46,8 @@ def pasta_legada(pasta: str | os.PathLike[str] | None) -> bool:
         return False
     if not isinstance(manifesto, dict) or "formato" in manifesto:
         return False
-    return "version" in manifesto or "root" in manifesto
+    # O manifesto do Falcão também tem ``version``, mas não ``root`` nem ``reference_time``.
+    return "version" in manifesto and ("root" in manifesto or "reference_time" in manifesto)
 
 
 def utc_now() -> str:

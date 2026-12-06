@@ -23,7 +23,6 @@ levanta ``ValueError``, como sempre.
 from __future__ import annotations
 
 import math
-import time
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -31,7 +30,8 @@ from typing import TYPE_CHECKING
 
 from ...core.avisos import avisar
 from ...core.exceptions import PastaRecusadaError
-from ...core.parse_utils import tabela
+from ...core.intervalo import IntervaloEntrePedidos
+from ...core.parse_utils import coerce_date_columns, tabela
 from ...utils.divisao_por_data import partir_ao_meio
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.retomada import chave_da_janela
@@ -47,6 +47,13 @@ if TYPE_CHECKING:
 
 SEM_DATA = "sem_data"
 """A chave do residual sem data na pasta."""
+
+COLUNAS_DE_DATA = ["data_julgamento", "data_publicacao"]
+"""As colunas convertidas em ``date``: na página gravada, e assim no resultado parcial, como no resultado inteiro."""
+
+
+class _JanelaQueNaoFecha(ValueError):
+    """A conferência das páginas de uma janela não fecha: contagem que mudou, página incompleta ou ID repetido."""
 
 
 def exact_total(response: dict) -> int:
@@ -163,8 +170,7 @@ class Coleta:
         self.referencia = datetime.now(UTC).isoformat(timespec="milliseconds")
         self.retomada: Retomada | None = None
         self.linhas: list[dict] = []
-        self.contadas: set[str] = set()
-        self.requisitou = False
+        self._intervalo = IntervaloEntrePedidos()
 
     def run(self) -> pd.DataFrame:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
@@ -242,13 +248,9 @@ class Coleta:
         return payload
 
     def request(self, payload: dict, page: int | None = None) -> dict:
-        """Espaça buscas e exige contagem exata em cada resposta; ``page`` vai para o erro."""
-        if self.requisitou:
-            time.sleep(self.intervalo)
-        self.requisitou = True
-        resposta = self.buscar(payload, page)
-        exact_total(resposta)
-        return resposta
+        """Espaça as buscas; ``page`` vai para o erro. Quem chama lê a contagem exata (:func:`exact_total`)."""
+        with self._intervalo.pedido(self.intervalo):
+            return self.buscar(payload, page)
 
     def count(self, janela: Janela) -> int:
         """Consulta a contagem da janela sem requisitar documentos."""
@@ -264,19 +266,19 @@ class Coleta:
         filhas = None if parte is None else parte.listas("")
         if parte is not None and filhas is not None:
             antes = self._total_gravado(janela, parte)
-            return self._coletar_filhas(janela, parte, antes, [Janela.da_chave(chave) for chave in filhas if chave])
+            filhas_gravadas = [Janela.da_chave(chave) for chave in filhas if chave]
+            return self._coletar_filhas(janela, parte, antes, filhas_gravadas, contada_agora=False)
         total = self._contar_ao_abrir(janela, parte)
         if self.selecao is None and total > MAX_REGISTROS:
             novas = self.split(janela, total)
             if parte is not None:
                 parte.registrar_listas("", [filha.chave for filha in novas])
-            return self._coletar_filhas(janela, parte, total, novas)
+            return self._coletar_filhas(janela, parte, total, novas, contada_agora=True)
         return self._coletar_paginas(janela, parte, total)
 
     def _contar_ao_abrir(self, janela: Janela, parte: Retomada | None) -> int:
         """Conta a janela; se o total mudou desde a sessão anterior, a tentativa gravada sai, com aviso."""
         total = self.count(janela)
-        self.contadas.add(janela.chave)
         if parte is None:
             return total
         anterior = parte.total_da_janela("")
@@ -291,9 +293,13 @@ class Coleta:
         return total
 
     def _coletar_filhas(
-        self, janela: Janela, parte: Retomada | None, antes: int, filhas: list[Janela]
+        self, janela: Janela, parte: Retomada | None, antes: int, filhas: list[Janela], *, contada_agora: bool
     ) -> tuple[int, list[Hashable]]:
-        """Confere partições e duplicatas antes de concluir o conjunto."""
+        """Confere partições e duplicatas antes de concluir o conjunto.
+
+        ``contada_agora`` diz se ``antes`` foi contado nesta sessão: aí a
+        contagem que muda levanta; o total gravado numa sessão anterior só avisa.
+        """
         totais: list[int] = []
         ids: list[Hashable] = []
         for filha in filhas:
@@ -304,7 +310,7 @@ class Coleta:
             raise ValueError("IDs de documentos STF duplicados entre janelas concluídas.")
         depois = self.count(janela)
         if depois != antes or sum(totais) != depois:
-            if janela.chave in self.contadas:
+            if contada_agora:
                 raise ValueError("Contagem STF mudou durante a coleta das janelas; resultado não é integral.")
             pasta = "" if parte is None else f" em {parte.pasta}"
             avisar(
@@ -359,13 +365,36 @@ class Coleta:
     # ------------------------------------------------------------------ páginas
 
     def _coletar_paginas(self, janela: Janela, parte: Retomada | None, total: int) -> tuple[int, list[Hashable]]:
-        """Baixa as páginas que faltam e conclui a janela depois de reconciliar as contagens."""
+        """Baixa as páginas que faltam e conclui a janela depois de reconciliar as contagens.
+
+        As páginas de uma sessão anterior que não fecham com as de agora (o
+        índice mudou sem mudar o total da janela, e um documento passou de
+        uma página a outra) saem da pasta, e a janela é baixada de novo desde
+        a página 1, uma vez, com aviso: sem isso, toda retomada pararia ali.
+        """
         # A contagem vem antes das páginas: a pedida além do total vai para o log, sem requisição.
         paginas = paginas_no_intervalo(self.selecao, math.ceil(total / self.inp.tamanho_pagina), tribunal="STF")
-        gravadas = {}
-        if parte is not None:
-            parte.ordenar(paginas)
-            gravadas = parte.gravadas()
+        if parte is None:
+            return self._baixar_tentativa(janela, parte, total, paginas)
+        parte.ordenar(paginas)
+        havia_gravadas = bool(parte.gravadas())
+        try:
+            return self._baixar_tentativa(janela, parte, total, paginas)
+        except _JanelaQueNaoFecha as exc:
+            if not havia_gravadas:
+                raise
+            n_paginas = parte.descartar()
+            avisar(
+                f"STF: as páginas {janela.rotulo} gravadas na sessão anterior em {parte.pasta} não fecham com as "
+                f"de agora ({exc}). As {n_paginas} páginas dela saem do resultado, e ela é baixada de novo desde "
+                "a página 1."
+            )
+            return self._baixar_tentativa(janela, parte, total, paginas)
+
+    def _baixar_tentativa(
+        self, janela: Janela, parte: Retomada | None, total: int, paginas: list[int]
+    ) -> tuple[int, list[Hashable]]:
+        gravadas = {} if parte is None else parte.gravadas()
         vistos: set[Hashable] = set()
         ids: list[Hashable] = []
         for pagina in paginas:
@@ -375,7 +404,7 @@ class Coleta:
             ids += novos
         depois = self.count(janela)
         if total != depois or (self.selecao is None and len(vistos) != total):
-            raise ValueError("Contagem STF mudou ao concluir a janela.")
+            raise _JanelaQueNaoFecha("Contagem STF mudou ao concluir a janela.")
         if parte is not None:
             parte.concluir()
         return total, ids
@@ -387,14 +416,15 @@ class Coleta:
         # Na coleta integral, a página é da janela de datas, não a que o usuário vê.
         response = self.request(payload, pagina if self.selecao is not None else None)
         if exact_total(response) != total:
-            raise ValueError("Contagem STF mudou durante a janela.")
+            raise _JanelaQueNaoFecha("Contagem STF mudou durante a janela.")
         rows = parse_decisoes([response])
         ids: list[Hashable] = [doc for _, doc in document_ids(rows, self.inp.base)]
         expected = max(0, min(payload["size"], total - payload["from"]))
         if len(rows) != expected or vistos.intersection(ids):
-            raise ValueError("Página STF incompleta ou com IDs duplicados entre páginas.")
+            raise _JanelaQueNaoFecha("Página STF incompleta ou com IDs duplicados entre páginas.")
         if parte is None:
             self.linhas += rows
         else:
-            parte.gravar(pagina, tabela(rows, COLUNAS_BUSCA_VAZIA), (len(rows), ids))
+            tabela_da_pagina = coerce_date_columns(tabela(rows, COLUNAS_BUSCA_VAZIA), COLUNAS_DE_DATA)
+            parte.gravar(pagina, tabela_da_pagina, (len(rows), ids))
         return ids

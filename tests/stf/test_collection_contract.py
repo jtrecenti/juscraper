@@ -11,24 +11,12 @@ from juscraper.courts.stf._coleta import bounds_payload, exact_total
 from juscraper.courts.stf.download import build_payload
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
 from tests._helpers import load_sample
-from tests.stf._collection_helpers import Source, filtros, make_rows
+from tests.stf._collection_helpers import Source, data_payloads, filtros, make_rows, manifest
 
 
 @pytest.fixture
 def stf():
     return jus.scraper("stf", waf_token="secret-test-token", sleep_time=0)
-
-
-def manifest(directory):
-    return json.loads((directory / "manifest.json").read_text())
-
-
-def write_manifest(directory, value):
-    (directory / "manifest.json").write_text(json.dumps(value))
-
-
-def data_payloads(source):
-    return [body for body in source.payloads if body["size"]]
 
 
 @pytest.mark.parametrize("total", [0, 10000, 10001])

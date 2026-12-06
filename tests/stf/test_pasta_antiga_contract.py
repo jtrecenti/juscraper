@@ -20,7 +20,14 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts.stf._checkpoint import Checkpoint
-from tests.stf._collection_helpers import Source, coletar_no_formato_antigo, make_rows
+from tests.stf._collection_helpers import (
+    Source,
+    coletar_no_formato_antigo,
+    data_payloads,
+    make_rows,
+    manifest,
+    write_manifest,
+)
 
 AVISO = "formato antigo do STF"
 
@@ -28,18 +35,6 @@ AVISO = "formato antigo do STF"
 @pytest.fixture
 def stf():
     return jus.scraper("stf", waf_token="secret-test-token", sleep_time=0)
-
-
-def manifest(directory):
-    return json.loads((directory / "manifest.json").read_text())
-
-
-def write_manifest(directory, value):
-    (directory / "manifest.json").write_text(json.dumps(value))
-
-
-def data_payloads(source):
-    return [body for body in source.payloads if body["size"]]
 
 
 def retomar(stf, **kwargs):
@@ -63,6 +58,16 @@ def test_pasta_antiga_completa_e_lida_sem_requisicao_e_com_aviso(stf, tmp_path):
     assert str(tmp_path) in str(avisos[0].message)
     assert manifest(tmp_path)["version"] == 1
     assert not (tmp_path / "indice.jsonl").exists()
+
+
+@responses.activate
+def test_manifesto_de_outro_raspador_com_version_nao_e_pasta_antiga_do_stf(stf, tmp_path):
+    """O checkpoint do Falcão também tem ``version``: vai ao motor comum, que o recusa, sem o aviso do STF."""
+    source = Source(make_rows(1)).install()
+    write_manifest(tmp_path, {"version": 1, "identity": {}, "total": 3})
+    with pytest.raises(PastaRecusadaError, match="corrompido"):
+        stf.listar_decisoes(retomada=tmp_path)
+    assert not source.payloads
 
 
 @responses.activate

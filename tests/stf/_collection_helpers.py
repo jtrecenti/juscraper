@@ -127,6 +127,21 @@ class Source:
         return rows
 
 
+def data_payloads(source):
+    """Os pedidos de páginas (``size`` > 0), sem os de contagem."""
+    return [body for body in source.payloads if body["size"]]
+
+
+def manifest(directory):
+    """O ``manifest.json`` da pasta de retomada."""
+    return json.loads((directory / "manifest.json").read_text())
+
+
+def write_manifest(directory, value):
+    """Regrava o ``manifest.json`` da pasta de retomada."""
+    (directory / "manifest.json").write_text(json.dumps(value))
+
+
 def add_sample(sample, integral=False, **kwargs):
     """Registra a resposta para o payload esperado; ``integral`` é a coleta com ``paginas=None``."""
     response = json.loads(load_sample("stf", f"listar_decisoes/{sample}"))

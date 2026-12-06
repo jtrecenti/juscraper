@@ -19,7 +19,7 @@ from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
 from ._checkpoint import AVISO_PASTA_LEGADA, pasta_legada
-from ._coleta import Coleta
+from ._coleta import COLUNAS_DE_DATA, Coleta
 from ._collection import Collection
 from ._input import search_input
 from ._tls import _STFTLSAdapter
@@ -169,8 +169,8 @@ class STFScraper(HTTPScraper):
                   no formato comum (cada página em Parquet, cada janela de
                   datas à parte). Sem ela, não grava arquivos. A pasta com a
                   coleta da mesma busca é retomada; a vazia ou ausente começa
-                  uma coleta nova; a de outra busca, corrompida ou com outros
-                  arquivos levanta ``PastaRecusadaError`` antes de requisitar e
+                  uma coleta nova; a de outra busca, com o manifesto corrompido ou
+                  com outros arquivos levanta ``PastaRecusadaError`` antes de requisitar e
                   nunca é sobrescrita. A pasta no formato antigo do STF
                   (gravada até a 0.6.0) continua sendo lida e retomada, com
                   ``DeprecationWarning``, até a 0.8.0. ``checkpoint_dir`` é o
@@ -182,8 +182,8 @@ class STFScraper(HTTPScraper):
             ValidationError: Quando um filtro tem formato inválido.
             ValueError: Página além do teto, dia saturado, contagem inexata ou
                 alterada, IDs inválidos. A subclasse ``PastaRecusadaError`` sai
-                quando a pasta de ``retomada`` é de outra busca, está
-                corrompida, tem outros arquivos ou guarda IDs duplicados entre
+                quando a pasta de ``retomada`` é de outra busca, tem o
+                manifesto corrompido, tem outros arquivos ou guarda IDs duplicados entre
                 janelas concluídas.
             ColetaParcialError: Com ``retomada``, quando a coleta para (por
                 qualquer dos erros daqui) com alguma página gravada: o
@@ -234,7 +234,7 @@ class STFScraper(HTTPScraper):
             df = Collection(self._buscar, self.sleep_time, inp, limites).run()
         else:
             df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
-        coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
+        coerce_date_columns(df, COLUNAS_DE_DATA)
         return df
 
     def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:

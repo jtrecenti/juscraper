@@ -17,16 +17,12 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.utils.pagination import retomada as retomada_mod
-from tests.stf._collection_helpers import Source, make_rows
+from tests.stf._collection_helpers import Source, data_payloads, make_rows
 
 
 @pytest.fixture
 def stf():
     return jus.scraper("stf", waf_token="secret-test-token", sleep_time=0)
-
-
-def data_payloads(source):
-    return [body for body in source.payloads if body["size"]]
 
 
 def indice(pasta):
@@ -136,6 +132,40 @@ def test_mesmo_total_continua_de_onde_parou_sem_garantir_snapshot(stf, tmp_path)
     assert [body["from"] for body in data_payloads(source)] == [2]
     assert antigo in set(df.id)
     assert "substituto" not in set(df.id)
+
+
+@responses.activate
+def test_paginas_gravadas_que_nao_fecham_com_as_de_agora_recomecam_a_janela_uma_vez(stf, tmp_path):
+    """Mesmo total, mas um documento passou de página: a janela recomeça na mesma sessão, em vez de parar sempre ali."""
+    source = Source(make_rows(6)).install()
+    source.before = parar_em(lambda body: body["from"] == 2)
+    with pytest.raises(ColetaParcialError):
+        stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
+    # Sai o último e entra um no começo: o total fica, e a página 2 de agora repete um ID da página 1 gravada.
+    source.rows = [dict(source.rows[0], id="doc-novo"), *source.rows[:-1]]
+
+    source.before = None
+    source.payloads.clear()
+    with pytest.warns(UserWarning, match=r"gravadas na sessão anterior.*não fecham.*1 páginas dela saem"):
+        df = stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
+
+    assert df.id.tolist() == [row["id"] for row in source.rows]
+    assert [body["from"] for body in data_payloads(source)] == [2, 0, 2, 4]
+    source.payloads.clear()
+    pd.testing.assert_frame_equal(stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path), df)
+    assert not source.payloads
+
+
+@responses.activate
+def test_resultado_parcial_traz_as_datas_como_o_inteiro(stf, tmp_path):
+    source = Source(make_rows(4)).install()
+    inteiro = stf.listar_decisoes(tamanho_pagina=2)
+    source.before = parar_em(lambda body: body["from"] == 2)
+    with pytest.raises(ColetaParcialError) as erro:
+        stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
+    parcial = erro.value.resultado
+    for coluna in ("data_julgamento", "data_publicacao"):
+        assert parcial[coluna].tolist() == inteiro[coluna].iloc[:2].tolist()
 
 
 @pytest.mark.parametrize(
