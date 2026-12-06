@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import field_validator, model_validator
 
-from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, RetomadaMixin, SearchBase
 from ...utils.params import exigir_algum_criterio, validate_intervalo_datas
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
@@ -13,7 +13,7 @@ Competencia = Literal["1", "2", "3"]
 Origem = Literal["1", "2", "3", "4", "5"]
 
 
-class InputCJSGTJRJ(SearchBase):
+class InputCJSGTJRJ(SearchBase, RetomadaMixin):
     """Accepted input for TJRJ ``cjsg`` / ``cjsg_download``.
 
     Endpoint ASPX (ejuris). O TJRJ so expoe filtro por ano

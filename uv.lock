@@ -2193,6 +2193,7 @@ source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "pandas" },
+    { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "requests" },
@@ -2231,7 +2232,6 @@ docs = [
     { name = "ipykernel" },
     { name = "ipywidgets" },
     { name = "jupyter" },
-    { name = "pyarrow" },
     { name = "quartodoc" },
 ]
 firefox = [
@@ -2281,7 +2281,7 @@ requires-dist = [
     { name = "playwright", marker = "extra == 'govbr'", specifier = ">=1.49" },
     { name = "playwright", marker = "extra == 'waf'", specifier = ">=1.49" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.0.0" },
-    { name = "pyarrow", marker = "extra == 'docs'", specifier = ">=23.0.1" },
+    { name = "pyarrow", specifier = ">=23.0.1" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pyjwt", specifier = ">=2.10.1" },
     { name = "pylint", marker = "extra == 'dev'", specifier = ">=4.1.3" },

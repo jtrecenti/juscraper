@@ -14,6 +14,7 @@ from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError
 from ..core.failures import resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
+from .pagination.retomada import fins_abertos_da_pasta
 
 # As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com :func:`pop_datas_canonicas` depois de lê-las.
@@ -341,6 +342,7 @@ def fill_open_ended_dates(
     *,
     formato: str = "%d/%m/%Y",
     rotulo: str = "data_julgamento",
+    fim_da_retomada: str | None = None,
 ) -> None:
     """Preenche par ``data_<rotulo>_inicio/fim`` quando exatamente um lado é ``None``.
 
@@ -362,6 +364,9 @@ def fill_open_ended_dates(
         formato: ``strftime`` format do backend (``"%d/%m/%Y"`` para eSAJ,
             ``"%Y-%m-%d"`` para backends ISO). Default eSAJ.
         rotulo: ``"data_julgamento"`` (default) ou ``"data_publicacao"``.
+        fim_da_retomada: O ``_fim`` que a primeira sessão da pasta de
+            ``retomada`` preencheu, usado no lugar de hoje: a retomada em
+            outro dia repete a mesma busca.
     """
     key_inicio = f"{rotulo}_inicio"
     key_fim = f"{rotulo}_fim"
@@ -378,10 +383,14 @@ def fill_open_ended_dates(
             UserWarning,
         )
     elif val_fim is None and val_inicio is not None:
-        hoje = datetime.now().astimezone().strftime(formato)
-        datas[key_fim] = hoje
+        if fim_da_retomada is not None:
+            datas[key_fim] = fim_da_retomada
+            origem = "a data atual na primeira sessão desta retomada"
+        else:
+            datas[key_fim] = datetime.now().astimezone().strftime(formato)
+            origem = "data atual"
         avisar(
-            f"'{key_fim}' não foi informada -- assumindo {hoje!r} (data atual). "
+            f"'{key_fim}' não foi informada -- assumindo {datas[key_fim]!r} ({origem}). "
             f"Para buscar uma janela diferente, passe '{key_fim}' explicitamente.",
             UserWarning,
         )
@@ -795,11 +804,19 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     # e confere a janela. O preenchimento é idempotente: na família eSAJ e no cjpg do TJSP,
     # ``run_auto_chunk`` já completou o par de julgamento antes.
     schema_field_names = set(schema_cls.model_fields.keys())
+    # Com retomada, o fim aberto é o que a primeira sessão da pasta preencheu, e não hoje.
+    fins_da_retomada = fins_abertos_da_pasta(kwargs.get("retomada"))
+    fins_abertos: dict[str, str] = {}
     for rotulo in ("data_julgamento", "data_publicacao"):
         if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
             continue
         converter_intervalo_usuario(datas, rotulo, date_format)
-        fill_open_ended_dates(datas, formato=date_format, rotulo=rotulo)
+        aberto = datas.get(f"{rotulo}_fim") is None and datas.get(f"{rotulo}_inicio") is not None
+        fill_open_ended_dates(
+            datas, formato=date_format, rotulo=rotulo, fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim")
+        )
+        if aberto:
+            fins_abertos[f"{rotulo}_fim"] = datas[f"{rotulo}_fim"]
         validate_intervalo_datas(
             datas[f"{rotulo}_inicio"],
             datas[f"{rotulo}_fim"],
@@ -816,7 +833,10 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
         canonical_filters,
         kwargs,
     )
-    return _validate_pipeline_schema(schema_cls, method_name, schema_sources)
+    modelo = _validate_pipeline_schema(schema_cls, method_name, schema_sources)
+    if fins_abertos and callable(registrar := getattr(modelo, "registrar_fins_abertos", None)):
+        registrar(fins_abertos)  # o RetomadaMixin leva os fins preenchidos ao manifesto da pasta
+    return modelo
 
 
 __all__ = [

@@ -112,6 +112,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("trf5", "cpopg"): ("juscraper.courts._trf.schemas", "InputCpopgTRF"),
     # TRF1 e TRF3: consulta pública do PJe pela API JSON (família ``_pje_api``).
     ("trf1", "cpopg"): ("juscraper.courts.trf1.schemas", "InputCpopgTRF1"),
+    ("trf1", "cposg"): ("juscraper.courts.trf1.schemas", "InputCposgTRF1"),
     ("trf3", "cpopg"): ("juscraper.courts.trf3.schemas", "InputCpopgTRF3"),
     ("trf3", "cposg"): ("juscraper.courts.trf3.schemas", "InputCposgTRF3"),
     # Busca de jurisprudência do TRF3 (portal próprio, fora do PJe).
@@ -218,6 +219,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "OutputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "OutputCJPGTJTO"),
     ("trf1", "cpopg"): ("juscraper.courts.trf1.schemas", "OutputCpopgTRF1"),
+    ("trf1", "cposg"): ("juscraper.courts.trf1.schemas", "OutputCposgTRF1"),
     ("trf3", "cpopg"): ("juscraper.courts.trf3.schemas", "OutputCpopgTRF3"),
     ("trf3", "cposg"): ("juscraper.courts.trf3.schemas", "OutputCposgTRF3"),
     ("trf3", "cjsg"): ("juscraper.courts.trf3.cjsg_schemas", "OutputCJSGTRF3"),
@@ -476,8 +478,9 @@ def _valor_neutro(anotacao: object) -> Any:
 
 
 #: Campos opcionais que o payload minimo informa assim mesmo: a busca sem termo
-#: nem filtro e recusada no schema do portal que exige um criterio (cjpg do eSAJ).
-_SEMPRE_INFORMADOS = frozenset({"pesquisa"})
+#: nem filtro e recusada no schema do portal que exige um criterio (cjpg do eSAJ),
+#: e o DataJud exige ``tribunal`` ou ``numero_processo`` para escolher o alias.
+_SEMPRE_INFORMADOS = frozenset({"pesquisa", "numero_processo"})
 
 
 def payload_minimo(schema: type[BaseModel]) -> dict[str, Any]:

@@ -47,10 +47,8 @@ text filter that combines with it.
 
 Some portals refuse a search without a term or without any field filled
 in. juscraper checks those requirements before any request and raises
-`ValueError` naming the parameters that would satisfy the portal: a
-`ValidationError` (a subclass of `ValueError`) where the schema checks
-them, a plain `ValueError` in TRF3 and ComunicaCNJ. A `pesquisa` with only
-spaces counts as missing.
+`ValidationError` (a subclass of `ValueError`) naming the parameters that
+would satisfy the portal. A `pesquisa` with only spaces counts as missing.
 
 | Tribunal and method | What the portal requires |
 |---|---|
@@ -671,11 +669,11 @@ What to expect from a split search:
   still missing, to resume with `data_*_inicio` and `data_*_fim`. In
   Falcão, the downloaded pages also stay on disk, as in any failed
   collection.
-- Falcão also splits with `checkpoint_dir`. The first session stores in
+- Falcão also splits with `retomada`. The first session stores in
   `manifest.json` the end of the windows (`data_juntada_fim`, or today), so a
   resume on another day rebuilds the same windows; documents filed after that
   end are left out. Each window keeps its pages under `janelas/`, and
-  `resume=True` reads them from disk and requests only the missing ones,
+  repeating the call reads them from disk and requests only the missing ones,
   without repeating the split warning, which only the first session emits.
   Page 1 of the search is not requested again with the fixed end, even
   without `data_juntada_fim`, except when `data_juntada_inicio` is today
@@ -688,6 +686,90 @@ What to expect from a split search:
 With `auto_chunk=False`, `paginas=None` downloads the pages up to the cap
 and emits a `UserWarning`. An explicit `paginas` never splits: page numbers
 refer to the single search, and a page beyond the cap raises `ValueError`.
+
+## Resumable collection (`retomada`)
+
+Collecting a whole court takes hours to days (TJDFT, with about 3.5 million
+decisions, takes about 40 hours). Pass `retomada` with a folder, and each page
+is stored there as soon as it is read; calling the method again with the same
+parameters and the same folder downloads only what is missing:
+
+```python
+import juscraper as jus
+
+tjdft = jus.scraper("tjdft")
+df = tjdft.cjsg("", retomada="coletas/tjdft")   # interrupted at page 30,000...
+df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
+```
+
+- Each page is stored as a Parquet table with pyarrow, a dependency of
+  juscraper. With numpy 1, pin `pyarrow<26`: pyarrow 26 needs numpy 2.
+- It works in every method whose pages go through the shared page loop or
+  the split by date: the `cjsg` of STM, TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
+  TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
+  TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
+  Not yet in the eSAJ family (TJSP, TJAC, TJAL, TJAM, TJCE, TJMS).
+  STF `listar_decisoes` and Falcão `listar_decisoes` and
+  `listar_decisoes_download` take the same `retomada`, with their own folder
+  format (STF: the windows of its split and a checksum per page; Falcão: the
+  JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
+  `retomada`, and `resume` is deprecated and ignored: a folder holding the
+  same search always resumes.
+- An empty or missing folder starts a collection (so does one holding only
+  the lock and the temporary manifest a crashed first session leaves); a
+  folder holding the same search resumes it; a folder holding another search
+  (any other parameter, including `paginas`) raises `PastaRecusadaError`, a
+  `ValueError`, before any request, listing the parameters that differ, and
+  so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
+  collection already complete returns what is in the folder without any
+  request.
+- What is stored is the table each page yields, the same rows and columns the
+  method returns, not the raw page: a page already stored is not requested
+  again, and the result of a resumed collection is the same as an
+  uninterrupted one. With `retomada`, `cjsg_download` (and `cjpg_download`)
+  returns the folder, and `cjsg_parse` reads it, so the return annotation of
+  these `*_download` methods is `list | str`.
+- The resumed session requests the first requested page again, only to read
+  the current total (one extra request per session, so a total that shrank
+  never leaves the resume asking for a page past the end). If the total
+  changed since the stored pages were read, a `UserWarning` says so: the
+  portal keeps indexing, and the pages may repeat or skip items across the
+  sessions. Use a new folder for a fresh snapshot.
+- A search with only `data_*_inicio` gets `data_*_fim` = today. The folder
+  stores that end, and a resume on another day uses it instead of the new
+  today, so it repeats the same search.
+- A folder whose earlier call stopped before storing anything (a refused
+  argument, a failed first request) takes a new search.
+- When a request fails after some page is stored, `ColetaParcialError.resultado`
+  holds every table in the folder, from this session and earlier ones, and the
+  message says to repeat the same call. The tables are read on the first access
+  to `.resultado`, not when the collection stops, so the error of a folder with
+  tens of thousands of pages is raised without waiting for that read; keep the
+  folder in place until you read `.resultado`. If that read fails, the failure
+  is raised on the access, with a note. Interrupting with Ctrl-C also keeps
+  what was stored.
+- With the split by date (`auto_chunk`), the search goes to the portal as
+  asked, also without an end date, but the first session fixes in the folder
+  the end (today) that closes the windows it splits into, so a resume on
+  another day rebuilds the same windows; what the portal adds after that end
+  is left out. The count of each visited window is stored, and a resume does not
+  request it again.
+- A search that answers with an index of lists (the categorized search of
+  TJMG, one list per category; the window of TJPE, whose list of the asked
+  decision type is opened from the type choice) stores each list apart, with
+  its own count: a resume skips the lists already complete, and, in the split
+  by date, the windows whose lists are all complete, without requesting their
+  index. Without `meio_tramitacao`, each of the two TJPE searches (physical
+  and electronic) has its own part of the folder. A resume still opens the
+  search itself to read the current total: in TJMG, the captcha session and
+  page 1; in TJPE, three requests for each search.
+- A folder keeps the path its first session took, even if the total crosses
+  the cap between sessions: a split search stays split, in the same windows,
+  and a search downloaded without the split that now passes the cap raises
+  `ValueError` (splitting it would download again, apart, what the folder
+  already has; use another folder for the current search).
+- Two runs cannot share a folder at the same time: the second raises
+  `ValueError`.
 
 ## Pre-scraping count (`count_only`)
 
@@ -946,7 +1028,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 Batch methods keep one row per requested item even when the item fails, and
 say why in the `motivo_falha` column (`None` when the item was read). This
 holds for TJSP `cpopg` (table `basicos`) and `cposg`; for `cpopg` of TRF1,
-TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF3 and TJMG; for `baixar_acordaos`,
+TRF3, TRF5, TRF6 and TJPE, and `cposg` of TRF1, TRF3 and TJMG; for `baixar_acordaos`,
 `baixar_acordaos_por_processo` and `baixar_sentencas` in the eSAJ courts; and for the batch methods of JusBR and
 PDPJ. The failures of a call go into a single `UserWarning` at the end.
 DataJud `contar_processos` uses the same values in its `error` column, without
@@ -965,10 +1047,10 @@ partial Elasticsearch response.
 | `resposta_inesperada` | A page outside the known format, a compressed body that does not decompress, or another error without its own reason. |
 | `nao_pdf` | The PDF endpoint answered with something else; nothing was written. |
 | `sem_acordao` | The process was found, but without an accessible acórdão on that date. |
-| `bloqueio_anti_bot` | A bot manager (Akamai, CloudFront, AWS WAF, F5) challenged or blocked the request. |
+| `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
-| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores` and TJSP `cpopg`/`cposg`. |
+| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
 
 An anti-bot block holds for the whole session. In the PJe `cpopg`/`cposg`
 (TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos`,
@@ -996,14 +1078,14 @@ one appeal (`recurso`): a case number with no appeal gets a row with only
 "Nenhum processo encontrado"), and an appeal whose parties page failed keeps
 its data, with `partes=None` and the reason in `motivo_falha`.
 
-TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF3
-`cposg(..., download_pecas=True)`, also add
+TRF1, TRF3, TRF5 and TJPE `cpopg(..., download_pecas=True)`, and TRF1 and
+TRF3 `cposg(..., download_pecas=True)`, also add
 `pecas_falhas`, a list per process of `{"id": ..., "motivo_falha": ...}` for
 the documents that failed; a failed document does not change the process's
 `motivo_falha`. In TRF1, TRF3, TRF5 and TJPE, an error writing a document to disk
 (disk full, no permission) stops that process's documents: it and the ones
 not yet requested go to `pecas_falhas`, the row keeps the detail with
-`motivo_falha` `resposta_inesperada`, and the batch goes on. In TRF5 and
+`motivo_falha` `erro_de_gravacao`, and the batch goes on. In TRF5 and
 TJPE, when the PJe session expires in the middle of a process's documents, the
 session is renewed once per process and the remaining documents are requested
 in the new one. In their `cpopg` and `cpopg_download`, renewed sessions that
@@ -1109,6 +1191,21 @@ Each entry gives the measurement date; the portals change without notice.
   `politica={"cjsg": {"max_retries": 6}}` waits longer, but a persistent
   `RetryExhaustedError(status_code=503)` means the API is down, not that the
   search is wrong.
+
+### Falcão `listar_decisoes`
+
+- **HTTP 400 "Request execution cancelled" on any search.** The backend
+  answers some requests with HTTP 400 and `developerMessage: "Request
+  execution cancelled"` in well under a second, whatever the filters. On
+  05/12/2026 it came in 15 of 32 requests, with and without `ordenacao`, date
+  and other filters, in all five collections, and the same request repeated
+  one second later succeeded. It is not a rejection of the search: juscraper
+  repeats it up to 20 times per page, waiting 1, 2, 3, 4 and then 5 seconds
+  between requests (or `sleep_time`, if larger), and only then raises
+  `FalhaPassageiraDoBackendError` (a `requests.HTTPError`, importable from
+  `juscraper.aggregators.falcao`). Any other HTTP 400 is raised at once, with
+  the backend's `userMessage` in the message and its `developerMessage` in
+  `error.response`.
 
 ## Rate limiting and retry behaviour
 

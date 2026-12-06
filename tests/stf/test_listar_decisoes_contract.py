@@ -7,7 +7,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError, WafChallengeError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError, WafChallengeError
 from juscraper.courts.stf.download import BASE_URL
 from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
@@ -92,18 +92,27 @@ def test_pagina_alem_do_teto_falha_sem_requisicao(stf):
 
 
 @responses.activate
-def test_limite_da_api_vira_value_error_sem_retry(stf, mocker):
-    """O 403 com ``detail`` e regra da API: sobe ``ValueError`` na primeira resposta."""
+def test_limite_da_api_vira_busca_recusada_sem_retry(stf, mocker):
+    """O 403 com ``detail`` e regra da API: sobe ``BuscaRecusadaError`` (``ValueError``) na primeira resposta.
+
+    O corpo é o real (``recusa_limite_por_consulta.json``, 251 por página, captura de 05/12/2026).
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
         BASE_URL,
-        json={"detail": "Excedido o limite de 250 documentos por consulta."},
+        body=load_sample("stf", "listar_decisoes/recusa_limite_por_consulta.json"),
         status=403,
+        content_type="application/json",
     )
 
-    with pytest.raises(ValueError, match="limite de 250"):
+    with pytest.raises(BuscaRecusadaError) as erro:
         stf.listar_decisoes("pejotização", paginas=1)
+    assert erro.value.args == (
+        'STF busca: o portal recusou a busca: "Excedido o limite de 250 documentos por consulta."',
+    )
+    assert (erro.value.tribunal, erro.value.etapa) == ("STF", "busca")
+    assert isinstance(erro.value, ValueError)
     assert len(responses.calls) == 1
 
 

@@ -28,10 +28,15 @@ from __future__ import annotations
 import contextlib
 import logging
 import time
-from collections.abc import Callable, Collection, Sequence
-from typing import Any, ClassVar, Protocol, TypeVar
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeVar
 
 import requests
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
 
 from juscraper.core.avisos import avisar
 from juscraper.core.exceptions import (
@@ -131,6 +136,13 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_ERRO_DE_GRAVACAO,
 )
 """Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP."""
+
+MOTIVOS_DEFINITIVOS: frozenset[str] = frozenset({MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, MOTIVO_ENTRADA_INVALIDA})
+"""Os motivos que repetir a consulta não muda: o item gravado com um deles não é pedido de novo na retomada.
+
+Os demais (falha de rede, de status, bloqueio, captcha, resposta fora do
+formato) são passageiros, e a retomada pede o item outra vez.
+"""
 
 EXCECOES_DE_FALHA_POR_LINHA: tuple[type[BaseException], ...] = (
     RetryExhaustedError,
@@ -401,15 +413,17 @@ _Consulta = TypeVar("_Consulta", bound=_ComMotivo)
 _Item = TypeVar("_Item")
 
 
-def consultar_em_lote(
+def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a pasta da retomada
     cnjs: Collection[_Item],
     consultar: Callable[[_Item], _Consulta],
     falha: Callable[[str | None], _Consulta],
     *,
     sleep_time: float,
     encerrar: Callable[[list[_Consulta]], bool] | None = None,
+    retomada: Retomada | None = None,
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame] | None = None,
 ) -> list[_Consulta]:
-    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado.
+    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
     O bloqueio anti-bot vale para a sessão inteira: a consulta que sai com
     :data:`MOTIVO_BLOQUEIO_ANTI_BOT` encerra o lote. ``encerrar`` acrescenta
@@ -417,27 +431,79 @@ def consultar_em_lote(
     ``falha(motivo)``, com o motivo da última consulta, sem novo pedido.
     Entre duas consultas, pausa ``sleep_time`` segundos.
 
+    Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
+    posição dele na entrada (1-based), como a tabela ``tabela_do_item(item,
+    consulta)`` e com o motivo da consulta. O item já gravado sem falha, ou
+    com falha que repetir não muda (:data:`MOTIVOS_DEFINITIVOS`), não é
+    consultado de novo, nem entra no retorno; o que falhou por motivo
+    passageiro é pedido outra vez, e a gravação nova vale. O item que o
+    encerramento deixou sem consulta sai no retorno com ``falha(motivo)``,
+    mas não vai para a pasta, e a retomada o pede.
+
     Args:
         cnjs: CNJs a consultar, em geral dentro de ``tqdm`` para a barra de
             progresso. Pode ser outro item, como as linhas de um DataFrame
             nos downloads em lote do eSAJ.
         consultar: Consulta de um CNJ. Não levanta para falha do item, que
             vem no ``motivo`` do resultado: uma exceção, inclusive de
-            bloqueio, propaga e descarta o lote.
+            bloqueio, propaga e descarta o lote (com ``retomada``, os itens
+            gravados ficam na pasta).
         falha: Resultado de um CNJ que o encerramento deixou sem consulta.
         sleep_time: Pausa entre consultas, em segundos.
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
+        retomada: A pasta da coleta retomável (``baixar_com_retomada``).
+        tabela_do_item: A tabela do item com a consulta dele, a que o parse
+            do raspador dá; obrigatória com ``retomada``.
+
+    Raises:
+        TypeError: ``retomada`` sem ``tabela_do_item``.
     """
+    if retomada is not None and tabela_do_item is None:
+        raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
+    gravados = {} if retomada is None else retomada.gravadas()
+    proxima = _ProximaConsulta(consultar, falha, sleep_time, encerrar)
     consultas: list[_Consulta] = []
-    for i, cnj in enumerate(cnjs):
-        consulta = consultar(cnj)
-        consultas.append(consulta)
-        if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (encerrar is not None and encerrar(consultas)):
-            consultas.extend(falha(consulta.motivo) for _ in range(len(cnjs) - i - 1))
-            break
-        if i + 1 < len(cnjs) and sleep_time:
-            time.sleep(sleep_time)
+    for posicao, cnj in enumerate(cnjs, start=1):
+        if _concluido(gravados.get(posicao)):
+            continue
+        consulta_de_verdade = proxima.encerramento is None
+        consulta = proxima(cnj, consultas)
+        # O item que o encerramento deixou sem consulta fica fora da pasta: a retomada o pede.
+        if consulta_de_verdade and retomada is not None and tabela_do_item is not None:
+            retomada.gravar(posicao, tabela_do_item(cnj, consulta), None, motivo=consulta.motivo)
     return consultas
+
+
+class _ProximaConsulta(Generic[_Item, _Consulta]):
+    """A consulta de um item no lote, com a pausa entre consultas e o encerramento do lote."""
+
+    def __init__(
+        self,
+        consultar: Callable[[_Item], _Consulta],
+        falha: Callable[[str | None], _Consulta],
+        sleep_time: float,
+        encerrar: Callable[[list[_Consulta]], bool] | None,
+    ) -> None:
+        self.consultar, self.falha, self.sleep_time, self.encerrar = consultar, falha, sleep_time, encerrar
+        self.encerramento: tuple[str | None] | None = None
+
+    def __call__(self, cnj: _Item, consultas: list[_Consulta]) -> _Consulta:
+        """A consulta de ``cnj`` (ou a falha do encerramento), acrescentada a ``consultas``, as desta sessão."""
+        if self.encerramento is not None:
+            consultas.append(self.falha(self.encerramento[0]))
+            return consultas[-1]
+        if consultas and self.sleep_time:  # antes do encerramento, ``consultas`` só tem consultas feitas
+            time.sleep(self.sleep_time)
+        consulta = self.consultar(cnj)
+        consultas.append(consulta)
+        if consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT or (self.encerrar is not None and self.encerrar(consultas)):
+            self.encerramento = (consulta.motivo,)
+        return consulta
+
+
+def _concluido(gravado: PaginaGravada | None) -> bool:
+    """Se o item gravado na pasta da retomada dispensa nova consulta: sem falha, ou com falha definitiva."""
+    return gravado is not None and (gravado.motivo is None or gravado.motivo in MOTIVOS_DEFINITIVOS)
 
 
 def linhas_de_processos(
@@ -452,7 +518,8 @@ def linhas_de_processos(
 
     O bruto ``None`` vira linha só com ``id_cnj`` e o motivo do download. O
     bruto que ``parse`` recusa também, com :data:`MOTIVO_RESPOSTA_INESPERADA`
-    quando o download não trouxe motivo, e o lote segue.
+    quando o download não trouxe motivo, e o lote segue. As colunas do
+    detalhe que faltam entram depois, por :func:`linha_com_colunas`.
     """
     rows: list[dict[str, Any]] = []
     for cnj, bruto, motivo_download in zip(cnjs, brutos, motivos, strict=True):
@@ -466,6 +533,16 @@ def linhas_de_processos(
                 motivo = motivo or MOTIVO_RESPOSTA_INESPERADA
         rows.append({**record, "id_cnj": cnj, COLUNA_MOTIVO_FALHA: motivo})
     return rows
+
+
+def linha_com_colunas(linha: Mapping[str, Any], colunas: Iterable[str]) -> dict[str, Any]:
+    """``linha`` com cada coluna de ``colunas`` que falta em ``None``, na ordem de ``colunas``.
+
+    A linha não lida traz só a chave do processo (e o motivo); sem o
+    preenchimento, um lote sem nenhuma linha lida sairia sem as colunas do
+    detalhe (#442). As chaves de ``linha`` fora de ``colunas`` vêm depois.
+    """
+    return {**dict.fromkeys(colunas), **linha}
 
 
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:

@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from juscraper import _SCRAPERS
+from tests._ast_do_pacote import nome_chamado
 from tests._helpers import classe_da_sigla
 
 CAPTURE_DIR = Path(__file__).parent / "fixtures" / "capture"
@@ -68,9 +69,8 @@ def _raspadores_chamados(tree: ast.Module) -> set[str]:
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not node.args:
             continue
-        func, primeiro = node.func, node.args[0]
-        nome = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-        if nome == "scraper" and isinstance(primeiro, ast.Constant) and isinstance(primeiro.value, str):
+        primeiro = node.args[0]
+        if nome_chamado(node) == "scraper" and isinstance(primeiro, ast.Constant) and isinstance(primeiro.value, str):
             siglas.add(primeiro.value)
     return siglas
 

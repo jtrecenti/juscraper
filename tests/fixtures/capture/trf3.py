@@ -23,12 +23,10 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
 
 import juscraper as jus
-from juscraper.courts._pje_api.download import baixar_documento, baixar_processo, buscar_processo
 from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
-from tests.fixtures.capture._pje_api import gravador
+from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca
 
 logger = logging.getLogger(__name__)
 
@@ -61,45 +59,13 @@ CENARIOS: dict[str, list[tuple[str, str]]] = {
 APLICACOES = {"cpopg": APLICACAO_1G, "cposg": APLICACAO_2G}
 
 
-def capturar_endpoint(scraper, endpoint: str) -> dict[str, Any]:
-    """Captura os cenários de um endpoint e devolve os brutos de cada um."""
-    dest = SAMPLES / endpoint
-    dest.mkdir(parents=True, exist_ok=True)
-    for antigo in dest.glob("*.json"):
-        antigo.unlink()
-    brutos: dict[str, Any] = {}
-    for cenario, cnj in CENARIOS[endpoint]:
-        logger.info("[trf3] %s/%s: %s", endpoint, cenario, cnj)
-        request_fn = gravador(scraper, cenario, dest, logger)
-        if cenario == "sem_resultado":
-            busca = buscar_processo(request_fn, APLICACOES[endpoint], cnj)
-            if busca["result"]:
-                raise RuntimeError(f"[trf3] {cnj} deveria não ter resultado em {endpoint}")
-            continue
-        bruto = baixar_processo(request_fn, APLICACOES[endpoint], cnj)
-        if bruto is None:
-            raise RuntimeError(f"[trf3] {cnj} sem resultado em {endpoint}; escolha outro CNJ")
-        brutos[cenario] = bruto
-        for recurso in ("movimentacoes", "documentos", "poloAtivo", "poloPassivo"):
-            info = bruto[recurso][0]["pageInfo"] if bruto[recurso] else "falhou"
-            logger.info("[trf3]   %s: %s", recurso, info)
-    return brutos
-
-
 def main() -> None:
     """Captura os samples do TRF3."""
     scraper = jus.scraper("trf3", sleep_time=0.5)
-    brutos_1g = capturar_endpoint(scraper, "cpopg")
-    capturar_endpoint(scraper, "cposg")
+    brutos_1g = capturar_endpoint(scraper, APLICACOES["cpopg"], CENARIOS["cpopg"], SAMPLES / "cpopg", logger)
+    capturar_endpoint(scraper, APLICACOES["cposg"], CENARIOS["cposg"], SAMPLES / "cposg", logger)
 
-    bruto = brutos_1g["paginado"]
-    id_documento = bruto["documentos"][0]["result"][0]["id"]
-    request_fn = scraper._request_with_retry  # pylint: disable=protected-access
-    pdf = baixar_documento(request_fn, APLICACAO_1G, id_documento, bruto["busca"]["idProcesso"])
-    pecas = SAMPLES / "cpopg_pecas"
-    pecas.mkdir(parents=True, exist_ok=True)
-    (pecas / "documento.pdf").write_bytes(pdf)
-    logger.info("[trf3] cpopg_pecas/documento.pdf (%s bytes)", len(pdf))
+    capturar_peca(scraper, APLICACAO_1G, brutos_1g["paginado"], SAMPLES / "cpopg_pecas" / "documento.pdf", logger)
 
 
 if __name__ == "__main__":

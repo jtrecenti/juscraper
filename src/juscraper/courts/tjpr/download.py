@@ -11,6 +11,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -247,6 +248,7 @@ def cjsg_download(
     request_fn: RequestFn,
     ler_parcial: Callable[[list[str]], pd.DataFrame],
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Downloads raw results from the TJPR 'jurisprudence search' (multiple pages).
 
@@ -260,6 +262,8 @@ def cjsg_download(
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         ler_parcial: Lê as páginas já baixadas quando uma falha depois delas.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
+        retomada: Pasta da coleta retomável, aberta pelo client; com ela, cada
+            página vai para a pasta como ``ler_parcial`` a lê, e o retorno é vazio.
 
     Raises:
         ColetaParcialError: Uma página falhou depois de outras baixadas;
@@ -295,6 +299,7 @@ def cjsg_download(
         mensagem_parcial=_mensagem_parcial,
         itens_da_pagina=_linhas,
         itens="linhas",
+        retomada=retomada,
     )
 
 

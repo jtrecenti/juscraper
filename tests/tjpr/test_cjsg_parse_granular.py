@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.courts.tjpr.download import VISUALIZAR_URL
-from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, cjsg_parse
+from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse
 from tests._helpers import load_sample
 
 EXPECTED_COLUMNS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
@@ -265,3 +265,17 @@ def test_decisao_sem_ementa_sai_ausente():
             assert "Decisão monocrática" in dados_td.get_text()
     assert df["ementa"].isna().sum() == 34
     assert not df["ementa"].str.contains("pendente de análise", na=False).any()
+
+
+@pytest.mark.parametrize(
+    ("texto", "pendente"),
+    [
+        (EMENTA_PENDENTE, True),
+        ("  conteúdo PENDENTE de análise e liberação\n  para consulta pública. ", True),
+        ("Conteudo pendente de analise e liberacao para consulta publica.", True),
+        ("APELAÇÃO CÍVEL. Conteúdo pendente de análise.", False),
+    ],
+)
+def test_ementa_pendente_ignora_caixa_acento_e_espacos(texto, pendente):
+    """O aviso de ementa não liberada é reconhecido pela chave de comparação, não pelo texto exato."""
+    assert _ementa_pendente(texto) is pendente

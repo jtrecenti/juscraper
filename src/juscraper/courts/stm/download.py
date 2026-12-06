@@ -13,6 +13,7 @@ from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
     Paginas,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
@@ -240,6 +241,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
     **busca: Any,
 ) -> list[str]:
     """Baixa as páginas de resultados da busca de jurisprudência do STM.
@@ -257,7 +259,8 @@ def cjsg_download_manager(
             outra. Herda de ``ValueError``.
 
     Returns:
-        O HTML de cada página, na ordem pedida.
+        O HTML de cada página, na ordem pedida; vazio com ``retomada``, cujas
+            tabelas ficam na pasta.
     """
     def buscar(pagina: int) -> str:
         resp = request_fn(
@@ -279,4 +282,5 @@ def cjsg_download_manager(
         sleep_time=sleep_time,
         itens_da_pagina=cjsg_documentos,
         itens="documentos",
+        retomada=retomada,
     )

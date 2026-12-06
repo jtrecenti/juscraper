@@ -220,3 +220,21 @@ def test_filtro_so_nomeado_por_posicao_levanta_typeerror(sigla, metodo):
     with pytest.raises(TypeError, match="positional argument"):
         getattr(jus.scraper(sigla.lower()), metodo)(*[None] * (len(posicionais) + 1))
     assert not responses.calls
+
+
+def test_resolver_checkpoint_deprecado_troca_os_nomes_antigos_por_retomada(tmp_path):
+    kwargs: dict[str, Any] = {"checkpoint_dir": tmp_path, "resume": True, "base": "acordaos"}
+    with pytest.warns(DeprecationWarning, match="está deprecado") as avisos:
+        deprecacao.resolver_checkpoint_deprecado(kwargs)
+    assert kwargs == {"retomada": tmp_path, "base": "acordaos"}
+    assert [str(aviso.message).split(" está")[0] for aviso in avisos] == [
+        "O parâmetro 'checkpoint_dir'", "O parâmetro 'resume'",
+    ]
+
+
+def test_resolver_checkpoint_deprecado_sem_nomes_antigos_nao_avisa(tmp_path):
+    kwargs: dict[str, Any] = {"retomada": tmp_path}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        deprecacao.resolver_checkpoint_deprecado(kwargs)
+    assert kwargs == {"retomada": tmp_path}

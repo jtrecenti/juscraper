@@ -7,6 +7,8 @@ import requests
 
 from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import (
+    BuscaRecusadaPeloBackendError,
+    FalhaPassageiraDoBackendError,
     build_pesquisa_params,
     gerar_session_id,
     identidade_da_busca,
@@ -14,7 +16,8 @@ from juscraper.aggregators.falcao.download import (
 )
 from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
+from juscraper.core.failures import motivo_falha
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
 
@@ -278,11 +281,21 @@ def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("Falcao", resp.url, "CloudFront")
 
 
-def test_verificar_resposta_403_json_vira_valueerror():
-    resp = _resposta(403, '{"userMessage":"Tentativa inválida de acesso ao sistema"}'.encode(),
-                     **{"Content-Type": "application/json"})
-    with pytest.raises(ValueError, match="Tentativa inválida de acesso"):
-        verificar_resposta(resp)
+def test_verificar_resposta_403_json_vira_busca_recusada():
+    """A recusa do backend sai com a classe comum, que é ``ValueError``, o erro que o 403 levantava antes.
+
+    O corpo real da recusa da página além do 200º documento (captura de 05/12/2026).
+    """
+    corpo = load_sample("falcao", "pesquisa/erro_403_alem_de_200_documentos.json").encode()
+    resp = _resposta(403, corpo, **{"Content-Type": "application/json"})
+    with pytest.raises(BuscaRecusadaError) as erro:
+        verificar_resposta(resp, pagina=41)
+    recusa = "Seu usuário não tem autorização para ir além da página 40! Adicione mais filtros para melhorar a busca."
+    assert erro.value.args == (f'Falcao pesquisa: o portal recusou a busca: "{recusa}"',)
+    contexto = (erro.value.mensagem_do_portal, erro.value.tribunal, erro.value.etapa, erro.value.pagina, erro.value.url)
+    assert contexto == (recusa, "Falcao", "pesquisa", 41, resp.url)
+    assert isinstance(erro.value, ValueError)
+    assert not isinstance(erro.value, requests.HTTPError)
 
 
 def test_verificar_resposta_429_longo_vira_httperror():
@@ -297,10 +310,44 @@ def test_verificar_resposta_429_longo_vira_httperror():
     assert erro.value.response is resp
 
 
+def test_verificar_resposta_400_passageiro_vira_falha_passageira():
+    """O corpo real do 400 que o backend devolve ao acaso (captura de 05/12/2026)."""
+    corpo = load_sample("falcao", "pesquisa/erro_400_passageiro.json").encode()
+    resp = _resposta(400, corpo, **{"Content-Type": "application/json"})
+    with pytest.raises(FalhaPassageiraDoBackendError, match="Request execution cancelled") as erro:
+        verificar_resposta(resp)
+    assert isinstance(erro.value, requests.HTTPError)
+    assert erro.value.response is resp
+
+
+def test_verificar_resposta_outro_400_json_vira_busca_recusada_com_a_mensagem():
+    """A recusa sai com a classe comum e continua ``requests.HTTPError``, o erro que o 400 levantava antes."""
+    resp = _resposta(400, b'{"userMessage":"Erro","developerMessage":"For input string: \\"\\""}',
+                     **{"Content-Type": "application/json"})
+    with pytest.raises(BuscaRecusadaPeloBackendError) as erro:
+        verificar_resposta(resp, pagina=2)
+    assert erro.value.args == ('Falcao pesquisa: o portal recusou a busca: "Erro"',)
+    assert (erro.value.mensagem_do_portal, erro.value.tribunal, erro.value.pagina, erro.value.url) == (
+        "Erro", "Falcao", 2, resp.url,
+    )
+    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
+    assert "For input string" not in str(erro.value)
+    assert erro.value.response is resp
+    assert isinstance(erro.value, BuscaRecusadaError)
+    assert isinstance(erro.value, requests.HTTPError)
+    assert not isinstance(erro.value, FalhaPassageiraDoBackendError)
+    # O ``HTTPError`` vem antes da página inesperada em ``motivo_falha``: o motivo segue o do 400.
+    assert motivo_falha(erro.value) == "http_400"
+
+
 @pytest.mark.parametrize(
     "status,headers,corpo",
     [
         (200, {}, b""),
+        # 400 sem JSON, ou JSON sem as mensagens do backend: segue para o ``raise_for_status``.
+        (400, {"Content-Type": "text/html"}, b"<html>Bad Request</html>"),
+        (400, {"Content-Type": "application/json"}, b'{"erro": 1}'),
+        (400, {"Content-Type": "application/json"}, b'{"developerMessage": "outro"}'),
         (429, {"x-rate-limit-retry-after-seconds": "30"}, b""),
         (429, {}, b""),
         (403, {"Server": "Apache", "Content-Type": "text/html"}, b'["lista"]'),

@@ -5,7 +5,9 @@ import copy
 import pickle
 
 import pytest
+import requests
 
+from juscraper.aggregators.falcao.download import BuscaRecusadaPeloBackendError
 from juscraper.core.exceptions import (
     BotChallengeBlockedError,
     BuscaRecusadaError,
@@ -116,6 +118,27 @@ def test_erro_com_init_proprio_preserva_causa(erro, copiar):
     assert vars(copia) == vars(erro)
     assert type(copia.__cause__) is ValueError
     assert copia.__cause__.args == ("causa original",)
+
+
+@pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
+def test_recusa_que_tambem_e_http_error_sobrevive_a_pickle_e_copy(copiar):
+    """O formato do objeto é o do ``OSError``, base do ``requests.HTTPError``, e não o do ``ValueError``.
+
+    ``_recriar_sem_init`` usa o ``__new__`` da base em C (``ValueError.__new__`` levantaria ``TypeError``) e
+    repõe ``args``, que o ``OSError`` de ``__init__`` próprio deixa vazio.
+    """
+    resposta = requests.Response()
+    resposta.status_code = 400
+    resposta.url = URL
+    erro = BuscaRecusadaPeloBackendError("Erro", response=resposta)
+
+    copia = copiar(erro)
+
+    assert type(copia) is type(erro)
+    assert copia.args == erro.args == ('Falcao pesquisa: o portal recusou a busca: "Erro"',)
+    assert str(copia) == str(erro)
+    assert (copia.mensagem_do_portal, copia.tribunal, copia.etapa, copia.url) == ("Erro", "Falcao", "pesquisa", URL)
+    assert copia.response.status_code == 400
 
 
 def test_pagina_inesperada_e_capturada_como_os_erros_que_substitui():

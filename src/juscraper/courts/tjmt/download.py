@@ -10,7 +10,7 @@ from juscraper.core.exceptions import TRECHO_DO_CORPO, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
+from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_tabela
@@ -378,32 +378,29 @@ def _request_api_page(
         return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
 
 
-def cjsg_download(
+def montar_busca(
     inp: InputCJSGTJMT,
     *,
     request_fn: RequestFn,
     session: requests.Session,
     api_config_provider: Callable[..., dict[str, str]] | None = None,
     sleep_time: float = 1.0,
-) -> list:
-    """Baixa resultados JSON brutos da API de jurisprudência do TJMT.
+) -> BuscaComTeto[dict]:
+    """A busca de ``inp`` na API de jurisprudência do TJMT, pronta para :func:`baixar_cjsg`.
+
+    Recusa antes de qualquer requisição a página pedida além do teto, lê a
+    configuração da API e a aplica à sessão.
 
     Args:
         inp: Entrada validada pelo método público (:class:`InputCJSGTJMT`).
-            ``paginas_normalizadas`` diz as páginas a baixar, 1-based; ``None``
-            baixa todas, e a busca acima do teto de ``MAX_RESULTS``
-            resultados é dividida por data de publicação (ver
-            ``auto_chunk``). ``tipo_consulta`` é ``"Acordao"`` ou
-            ``"DecisaoMonocratica"``; ``tamanho_pagina``, no máximo
-            ``MAX_RESULTS``. As datas de publicação (fim inclusivo) chegam
-            em ISO, como ``apply_input_pipeline_search`` as entrega (o
-            ``BACKEND_DATE_FORMAT`` do schema); ``relator``, ``orgao_julgador``,
-            ``tipo_processo`` e ``classe`` vão na forma da API
-            (:func:`_filtros_da_api`). A validação de entrada é toda do
-            schema: aqui não se confere de novo. Com
-            ``paginas_normalizadas`` ``None``, ``auto_chunk`` divide por data
-            de publicação a busca que passa de ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+            ``tipo_consulta`` é ``"Acordao"`` ou ``"DecisaoMonocratica"``;
+            ``tamanho_pagina``, no máximo ``MAX_RESULTS``. As datas de
+            publicação (fim inclusivo) chegam em ISO, como
+            ``apply_input_pipeline_search`` as entrega (o
+            ``BACKEND_DATE_FORMAT`` do schema); ``relator``,
+            ``orgao_julgador``, ``tipo_processo`` e ``classe`` vão na forma da
+            API (:func:`_filtros_da_api`). A validação de entrada é toda do
+            schema: aqui não se confere de novo.
         request_fn: Callable HTTP que trata retries e ``raise_for_status``,
             normalmente ``TJMTScraper._request_with_retry`` (via
             ``core.http.HTTPScraper``), centralizando o backoff exponencial
@@ -418,6 +415,61 @@ def cjsg_download(
             para todas as janelas da busca dividida.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
             o client passa ``self.sleep_time``.
+
+    Returns:
+        A busca, com o teto de ``MAX_RESULTS`` resultados e o piso de data de
+            publicação.
+    """
+    quantidade = inp.tamanho_pagina
+
+    # A API responde HTTP 500 além do teto; a página pedida além dele é
+    # recusada aqui, antes de qualquer requisição.
+    recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // quantidade, tribunal="TJMT")
+    filtros = _filtros_da_api(inp)
+    resposta = _RESPOSTAS[inp.tipo_consulta]
+    cfg = _initial_api_config(request_fn, api_config_provider)
+    api_url = cfg["api_url"]
+    _apply_api_config(session, cfg)
+
+    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
+        """A página 1-based da consulta; a API conta as páginas a partir de 0."""
+        params = _build_params(inp, filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
+        try:
+            # O perfil ``expect_json`` levanta o 200 sem JSON que persiste nas
+            # tentativas; ``exigir_json``, o mesmo sem ele e o JSON que não é objeto.
+            resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
+            data = exigir_json(resp, dict)
+        except InvalidJSONResponseError as exc:
+            raise TJMTJSONInvalidoError(
+                exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet, forma_errada=exc.forma_errada
+            ) from exc
+        return _validate_response(data, resp, resposta)
+
+    return BuscaComTeto(
+        tribunal="TJMT",
+        rotulo="data_publicacao",
+        teto=MAX_RESULTS,
+        por_pagina=quantidade,
+        piso=PISO_DATA_PUBLICACAO,
+        buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
+        **leitores_json(resposta),
+        parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
+        sleep_time=sleep_time,
+    )
+
+
+def baixar_cjsg(inp: InputCJSGTJMT, busca: BuscaComTeto[dict], *, retomada: Retomada | None = None) -> list:
+    """Baixa resultados JSON brutos da API de jurisprudência do TJMT.
+
+    Args:
+        inp: A mesma entrada de :func:`montar_busca`.
+            ``paginas_normalizadas`` diz as páginas a baixar, 1-based; ``None``
+            baixa todas, e ``auto_chunk`` divide por data de publicação a busca
+            que passa de ``MAX_RESULTS`` (ver
+            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+        busca: A busca de ``inp``, de :func:`montar_busca`.
+        retomada: A pasta da coleta retomável; com ela, cada página vai para a
+            pasta e o retorno é vazio.
 
     Avisos:
         ``UserWarning``: sem ``paginas`` e com ``auto_chunk=False``, quando a
@@ -442,43 +494,11 @@ def cjsg_download(
             sido dividida por data; ``resultado`` traz a tabela do que foi
             baixado.
     """
-    quantidade = inp.tamanho_pagina
-
-    # A API responde HTTP 500 além do teto; a página pedida além dele é
-    # recusada aqui, antes de qualquer requisição.
-    paginas = inp.paginas_normalizadas
-    recusar_alem_do_teto(paginas, MAX_RESULTS // quantidade, tribunal="TJMT")
-    filtros = _filtros_da_api(inp)
-    resposta = _RESPOSTAS[inp.tipo_consulta]
-    cfg = _initial_api_config(request_fn, api_config_provider)
-    api_url = cfg["api_url"]
-    _apply_api_config(session, cfg)
-
-    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
-        """A página 1-based da consulta; a API conta as páginas a partir de 0."""
-        params = _build_params(inp, filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
-        try:
-            # O perfil ``expect_json`` levanta o 200 sem JSON que persiste nas
-            # tentativas; ``exigir_json``, o mesmo sem ele e o JSON que não é objeto.
-            resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
-            data = exigir_json(resp, dict)
-        except InvalidJSONResponseError as exc:
-            raise TJMTJSONInvalidoError(
-                exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet, forma_errada=exc.forma_errada
-            ) from exc
-        return _validate_response(data, resp, resposta)
-
-    busca: BuscaComTeto[dict] = BuscaComTeto(
-        tribunal="TJMT",
-        rotulo="data_publicacao",
-        teto=MAX_RESULTS,
-        por_pagina=quantidade,
-        piso=PISO_DATA_PUBLICACAO,
-        buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
-        **leitores_json(resposta),
-        parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
-        sleep_time=sleep_time,
-    )
     return baixar_com_teto(
-        busca, paginas, inp.data_publicacao_inicio, inp.data_publicacao_fim, auto_chunk=inp.auto_chunk
+        busca,
+        inp.paginas_normalizadas,
+        inp.data_publicacao_inicio,
+        inp.data_publicacao_fim,
+        auto_chunk=inp.auto_chunk,
+        retomada=retomada,
     )

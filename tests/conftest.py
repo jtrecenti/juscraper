@@ -78,7 +78,7 @@ def pytest_runtest_makereport(item, call):
         and call.excinfo.errisinstance((BotChallengeBlockedError, BloqueioAntiBotWarning))
     ):
         report.outcome = "skipped"
-        report.wasxfail = "bloqueio anti-bot (Akamai) — falha ambiental, não regressão"
+        report.wasxfail = "bloqueio anti-bot (Akamai, Cloudflare) — falha ambiental, não regressão"
     return report
 
 
@@ -93,6 +93,26 @@ def _isolar_credencial_pdpj(monkeypatch, tmp_path_factory):
     monkeypatch.delenv("PDPJ_JWT", raising=False)
     monkeypatch.delenv("JUSBR_JWT", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg_config")))
+
+
+@pytest.fixture
+def tls_real():
+    """Pedida pelo teste que precisa do adapter de TLS de navegador montado no raspador."""
+
+
+@pytest.fixture(autouse=True)
+def _sem_tls_navegador(monkeypatch, request):
+    """Nos testes offline, a família ``_pje_api`` não monta o adapter de TLS e o ``responses`` intercepta.
+
+    O adapter (:mod:`juscraper.core.tls_navegador`) sobrescreve
+    ``HTTPAdapter.send``, que é onde o ``responses`` faz o mock. Testes
+    ``integration`` e os que pedem ``tls_real`` usam o adapter real. O ``cjsg``
+    do TRF3 monta o adapter por outro caminho; ``tests/trf3/conftest.py``
+    desliga esse.
+    """
+    if request.node.get_closest_marker("integration") is not None or "tls_real" in request.fixturenames:
+        return
+    monkeypatch.setattr("juscraper.courts._pje_api.base.montar_tls_navegador", lambda *_: None)
 
 
 @pytest.fixture

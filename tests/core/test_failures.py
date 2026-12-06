@@ -36,6 +36,7 @@ from juscraper.core.failures import (
     consultar_processo,
     e_status,
     e_token_invalido,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
@@ -378,6 +379,11 @@ def test_linhas_de_processos():
         {"id_cnj": "3", COLUNA_MOTIVO_FALHA: "resposta_inesperada"},
         {"id_cnj": "4", COLUNA_MOTIVO_FALHA: "bloqueio_anti_bot"},
     ]
+
+
+def test_linha_com_colunas_mantem_os_valores_e_as_chaves_de_fora():
+    assert linha_com_colunas({"extra": 1, "b": 2}, ("a", "b")) == {"a": None, "b": 2, "extra": 1}
+    assert list(linha_com_colunas({"extra": 1, "b": 2}, ("a", "b"))) == ["a", "b", "extra"]
 
 
 def test_avisar_falhas_de_processos():
