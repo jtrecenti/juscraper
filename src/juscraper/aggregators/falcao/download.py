@@ -205,14 +205,9 @@ def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) ->
         resp.headers.setdefault("Retry-After", str(max(0, espera)))
 
 
-def nota_do_bloqueio(*, com_retomada: bool) -> str:
-    """O fim do aviso da divisão por data: a coleta faz muitas requisições, e o 429 bloqueia o IP por horas (#350)."""
-    continuar = (
-        "repita a chamada com a mesma retomada= depois do bloqueio"
-        if com_retomada
-        else "passe retomada=<pasta> para continuar depois do bloqueio sem pedir de novo as páginas recebidas"
-    )
-    return f" O backend bloqueia o IP por horas depois de muitas requisições (HTTP 429): {continuar}."
+# O fim do aviso da divisão por data, antes da dica de ``retomada`` comum: a coleta faz muitas requisições,
+# e o 429 bloqueia o IP por horas (#350).
+NOTA_DO_BLOQUEIO = " O backend bloqueia o IP por horas depois de muitas requisições (HTTP 429)."
 
 
 def _envelope(resp: requests.Response) -> dict:

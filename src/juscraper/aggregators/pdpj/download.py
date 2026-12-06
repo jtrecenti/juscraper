@@ -17,9 +17,11 @@ Resposta 200 cujo corpo não tem a forma esperada levanta
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from functools import partial
-from typing import Any
+from itertools import chain
+from typing import TYPE_CHECKING, Any, cast
 
 import pandas as pd
 import requests
@@ -33,9 +35,12 @@ from ...core.failures import (
     motivo_falha,
 )
 from ...core.http import RequestFn
-from ...core.parse_utils import corpo_json, exigir_json
-from ...utils.pagination import exigir_avanco_do_cursor
-from .parse import parse_pesquisa_response
+from ...core.parse_utils import corpo_json, exigir_json, tabela
+from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
+from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -266,6 +271,66 @@ def ler_pagina_da_pesquisa(
     page_rows, proximo, total = parse_pesquisa_response(data)
     exigir_avanco_do_cursor(search_after, proximo if page_rows else None, tribunal="PDPJ", pagina=pagina)
     return page_rows, proximo, total
+
+
+def paginar_pesquisa(
+    ler_pagina: Callable[[list[Any] | None, int], tuple[list[dict[str, Any]], list[Any] | None, int | None] | None],
+    permitidas: Paginas | None,
+    retomada: Retomada | None = None,
+    *,
+    sleep_time: float = 0.0,
+) -> list[dict[str, Any]]:
+    """Segue o cursor ``searchAfter`` até a página vazia, o fim do cursor ou a maior página pedida.
+
+    ``ler_pagina(search_after, pagina)`` é :func:`ler_pagina_da_pesquisa` com a
+    requisição, os filtros e a URL do raspador.
+
+    A API devolve em cada página o cursor da seguinte; as linhas de uma
+    página entram só quando ela está em ``permitidas`` (``None`` = todas).
+    A página seguinte à última com dados vem como 404 com ``{code, message}``
+    ("Não foram encontrados registros"), e a página 1 da busca sem resultado
+    também: os dois encerram a coleta com o que já foi lido. Outro status
+    de erro levanta.
+
+    A página que devolve o mesmo ``searchAfter`` que recebeu levanta
+    ``PaginaInesperadaError`` (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`):
+    é o cursor que não avançou, e sem ``paginas`` a coleta repetiria a
+    mesma página sem fim.
+
+    Com ``retomada`` (unidade ``cursor``), cada página vai para a pasta
+    com o cursor da seguinte (a não pedida, sem linhas, só pelo cursor), e
+    a coleta começa depois da última gravada (:meth:`Retomada.retomar_cursor`);
+    o fim do cursor conclui a pasta, que não é pedida de novo. O total da
+    primeira resposta de cada sessão vai para :meth:`Retomada.observar`,
+    que avisa quando mudou. As linhas ficam na pasta, e o retorno, vazio.
+
+    Raises:
+        ColetaParcialError: Quando uma página falha depois de linhas lidas
+            (ver :meth:`PdpjScraper.pesquisa`).
+        Exception: A falha da página antes de linhas lidas sobe como veio.
+    """
+    coleta: ColetaPorCursor[list[dict[str, Any]]] = ColetaPorCursor(
+        retomada, lambda linhas: tabela(linhas or [], COLUNAS_PESQUISA),
+        ate=None if permitidas is None else maior_pagina(permitidas),
+    )
+    while coleta.por_pedir:
+        pagina = coleta.unidade
+        try:
+            lida = ler_pagina(cast("list[Any] | None", coleta.cursor), pagina)
+        except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
+            levantar_parcial_da_pesquisa(list(chain.from_iterable(coleta.guardadas)), pagina, exc)
+            raise
+        if lida is None:
+            break
+        page_rows, search_after, total = lida
+        coleta.observar(0, total)
+        coleta.guardar(page_rows if pagina_pedida(permitidas, pagina) else [], search_after or None)
+        if not search_after or not page_rows or not coleta.por_pedir:
+            break
+        if sleep_time:
+            time.sleep(sleep_time)
+    coleta.concluir()
+    return list(chain.from_iterable(coleta.guardadas))
 
 
 # O data lake responde 500, e não 404, nos endpoints por processo quando o

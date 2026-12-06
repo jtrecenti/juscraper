@@ -1,11 +1,11 @@
 """Schemas pydantic do ``cpopg`` e do ``cposg`` do TRF1 (consulta pública do PJe, API JSON)."""
 from __future__ import annotations
 
-from ...schemas import CnjInputBase, OutputCnjConsultaBase
-from .._pje_api.schemas import CamposProcessoPJe, DownloadPecasMixin
+from ...schemas import OutputCnjConsultaBase
+from .._pje_api.schemas import CamposProcessoPJe, CnjInputPJe
 
 
-class InputCpopgTRF1(CnjInputBase, DownloadPecasMixin):
+class InputCpopgTRF1(CnjInputPJe):
     """Entrada aceita por :meth:`TRF1Scraper.cpopg`.
 
     Herda ``id_cnj``; ``download_pecas`` + ``diretorio`` pedem o PDF de cada
@@ -13,7 +13,7 @@ class InputCpopgTRF1(CnjInputBase, DownloadPecasMixin):
     """
 
 
-class InputCposgTRF1(CnjInputBase, DownloadPecasMixin):
+class InputCposgTRF1(CnjInputPJe):
     """Entrada aceita por :meth:`TRF1Scraper.cposg`. Mesmos campos do ``cpopg``."""
 
 

@@ -220,12 +220,14 @@ def test_dia_acima_do_teto_nao_e_baixado_e_avisa(portal, mocker):
 
     assert len(df) == len(_acordaos()) - sum(len(acordaos) for acordaos in cheios.values())
     mensagens = [str(aviso.message) for aviso in avisos]
-    for dia, acordaos in cheios.items():
-        assert len(acordaos) > 10
-        assert (
-            f"TJMG: o dia {dia} tem {len(acordaos)} resultados, e o portal não lista a busca com mais de 10; nenhum "
-            "desses resultados foi baixado. Restrinja a busca por outro filtro para alcançá-los."
-        ) in mensagens
+    assert all(len(acordaos) > 10 for acordaos in cheios.values())
+    # Um aviso só para os dois dias cheios, em ordem de data, com a contagem de cada um.
+    listados = ", ".join(f"{dia} ({len(acordaos)})" for dia, acordaos in cheios.items())
+    assert (
+        f"TJMG: em 2 dias, os resultados passam de 10, o máximo com que o portal lista uma busca: {listados}. "
+        f"Nenhum resultado desses dias foi baixado: ficaram de fora {sum(map(len, cheios.values()))} resultados. "
+        "Restrinja a busca por outro filtro para alcançá-los."
+    ) in mensagens
     assert any(f"as janelas de data_julgamento somaram {len(df)}" in mensagem for mensagem in mensagens)
 
 

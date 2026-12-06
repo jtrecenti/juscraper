@@ -19,6 +19,15 @@ if TYPE_CHECKING:
     import pandas as pd
 
 _Pagina = TypeVar("_Pagina")
+# O corte proporcional (``BuscaComTeto.partes_do_corte``): cada parte mira 80% do alcance, e um corte faz no máximo
+# 8 partes. Medido em 05/12/2026 com teto 200 e 10 por página (o Falcão), contra o corte ao meio: sem o máximo, a busca
+# sem data inicial, fechada no piso de 1900, espalhava as partes por décadas vazias e chegava a pedir 1% a mais; com
+# ele, poupa de 1,3% a 7% dos pedidos (3,9% em média) e nunca pede mais. A margem de 80% poupou mais que
+# ``ceil(total / alcance) + 1`` partes.
+# Mudar um dos dois números muda as janelas das pastas de retomada já divididas, que gravam só o nome da regra
+# (``CORTE_PROPORCIONAL``, em ``utils/pagination/retomada.py``): grave outro nome e mantenha esta regra para elas.
+_OCUPACAO_DO_CORTE = 0.8
+_MAXIMO_DE_PARTES = 8
 
 
 @dataclass(frozen=True)
@@ -48,21 +57,16 @@ class BuscaComTeto(Generic[_Pagina]):
             página não repete outra da mesma janela.
         parse: Transforma páginas em DataFrame, para o resultado parcial.
         sleep_time: Segundos de espera entre requisições.
-        contagem_para_no_teto: A contagem do portal para em ``teto``
-            (ComunicaCNJ e TJPA), em vez de trazer o total inteiro. A janela com a
-            contagem no teto pode ter mais resultados e é dividida, e os avisos
-            dizem "pelo menos". Sem o total real, não há a conferência de que
-            as janelas somam no máximo o dobro da busca: ``data_do_item``
-            faz esse papel. O portal serve a última página parcial, e o
-            alcance é o próprio teto.
-        teto_da_contagem: Onde a contagem do portal para, quando acima de
-            ``teto`` (Falcão: entrega os 200 primeiros e conta até 10000).
+        teto_da_contagem: Onde a contagem do portal para, quando ela não traz o
+            total inteiro: no próprio ``teto`` (ComunicaCNJ, TJPA e TJPE) ou
+            acima dele (Falcão: entrega os 200 primeiros e conta até 10000).
             Abaixo dele, a contagem é o total real, e a janela que passa do
             alcance é dividida como no portal que informa o total inteiro.
-            Nele, a contagem não diz o total: os avisos dizem "pelo menos", e
-            a conferência da soma das janelas não vale para a busca com essa
-            contagem, como em ``contagem_para_no_teto``. ``None`` quando a
-            contagem não para (ou para em ``teto``).
+            Nele, a contagem não diz o total (:meth:`contagem_parou`): a
+            janela é dividida, os avisos dizem "pelo menos", e não há a
+            conferência de que as janelas somam no máximo o dobro da busca
+            (``data_do_item`` faz esse papel). Igual a ``teto``, muda também
+            o :attr:`alcance`. ``None`` quando a contagem traz o total inteiro.
         data_do_item: A data do filtro num resultado, ou ``None`` quando ele
             não a traz. Com ela, o item da primeira página de uma janela
             criada pela divisão que cai fora dela interrompe a coleta: o
@@ -76,8 +80,9 @@ class BuscaComTeto(Generic[_Pagina]):
             total e as requisições da coleta. ``False`` na retomada de uma coleta
             dividida, que já o emitiu: o número seria o da busca inteira, não o
             do que falta.
-        nota_da_divisao: Frase do portal acrescentada ao fim desse aviso
-            (Falcão: o bloqueio de IP de horas e a ``retomada``).
+        nota_da_divisao: Frase do portal acrescentada a esse aviso, antes da
+            dica de ``retomada``, comum a todo portal (Falcão: o bloqueio de IP
+            de horas).
         lista_acima_do_teto: Se o portal lista os primeiros resultados da busca
             que passa do teto. ``False`` quando ele só dá a contagem, sem lista
             nenhuma (TJMG, "muitos resultados (N)"): o dia que sozinho passa do
@@ -117,7 +122,6 @@ class BuscaComTeto(Generic[_Pagina]):
     chave: Callable[[Any], Hashable]
     parse: Callable[[list[_Pagina]], pd.DataFrame]
     sleep_time: float
-    contagem_para_no_teto: bool = False
     teto_da_contagem: int | None = None
     data_do_item: Callable[[Any], date | None] | None = None
     nome_dos_itens: str = "resultados"
@@ -130,20 +134,26 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
-        if self._contagem_para_em is not None and self.data_do_item is None:
-            raise TypeError("BuscaComTeto: contagem_para_no_teto ou teto_da_contagem exige data_do_item.")
+        if self.teto_da_contagem is None:
+            return
+        if self.teto_da_contagem < self.teto:
+            raise ValueError("BuscaComTeto: teto_da_contagem não pode ficar abaixo de teto.")
+        if self.data_do_item is None:
+            raise TypeError("BuscaComTeto: teto_da_contagem exige data_do_item.")
 
     @property
-    def _contagem_para_em(self) -> int | None:
-        """Onde a contagem do portal para (``teto`` ou ``teto_da_contagem``); ``None`` quando ela não para."""
-        return self.teto if self.contagem_para_no_teto else self.teto_da_contagem
+    def contagem_para_no_teto(self) -> bool:
+        """Se a contagem do portal para no próprio ``teto`` (ComunicaCNJ, TJPA e TJPE)."""
+        return self.teto_da_contagem == self.teto
 
     @property
     def alcance(self) -> int:
         """Quantos resultados as páginas inteiras dentro do teto alcançam (9.990 com 30 por página).
 
         Com a contagem que para no teto, o portal serve a última página
-        parcial (ComunicaCNJ), e o alcance é o teto.
+        parcial (ComunicaCNJ), e o alcance é o teto. Os dois fatos coincidem
+        nos portais de hoje (ComunicaCNJ, TJPA e TJPE); o portal que tiver um
+        sem o outro precisa de atributo próprio.
         """
         if self.contagem_para_no_teto:
             return self.teto
@@ -151,16 +161,26 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def passa_do_alcance(self, total: int) -> bool:
         """Se a janela de ``total`` resultados pode ter mais do que o portal entrega, e precisa ser dividida."""
-        return total >= self.teto if self.contagem_para_no_teto else total > self.alcance
+        return total > self.alcance or self.contagem_parou(total)
 
     def contagem_parou(self, total: int) -> bool:
         """Se a contagem ``total`` parou onde o portal deixa de contar, e o total real é desconhecido."""
-        limite = self._contagem_para_em
-        return limite is not None and total >= limite
+        return self.teto_da_contagem is not None and total >= self.teto_da_contagem
 
     def descrever(self, total: int) -> str:
         """``total`` para os avisos: "pelo menos 10000" quando a contagem parou."""
         return f"pelo menos {total}" if self.contagem_parou(total) else str(total)
+
+    def partes_do_corte(self, total: int) -> int:
+        """Em quantas partes o corte proporcional divide a janela de ``total`` resultados acima do alcance.
+
+        Cada parte fica, na distribuição uniforme, com cerca de 80% do
+        alcance: a margem absorve a desigualdade entre os dias, e a parte que
+        ainda passa dele é cortada de novo. De duas a oito partes: o máximo
+        limita as partes vazias quando os resultados ocupam só um trecho da
+        janela (a busca sem data inicial, fechada em ``piso``).
+        """
+        return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * self.alcance))))
 
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""

@@ -15,7 +15,12 @@ import pytest
 
 from juscraper.core.download import temporario
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
-from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_NAO_ENCONTRADO, consultar_em_lote
+from juscraper.core.failures import (
+    MOTIVO_BLOQUEIO_ANTI_BOT,
+    MOTIVO_NAO_ENCONTRADO,
+    LoteEncerradoError,
+    consultar_em_lote,
+)
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils import pagination
 from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada
@@ -75,6 +80,11 @@ def _baixar_lote(pasta, processos: list[str], fonte: _Fonte, encerrar=None) -> s
 PROCESSOS = ["a", "b", "c", "d"]
 
 
+def _motivos(tabela: pd.DataFrame) -> list[str | None]:
+    """A coluna de motivos com ``None`` no vazio (o pandas 3 lê o texto nulo do Arrow como ``nan``)."""
+    return [m if isinstance(m, str) else None for m in tabela["motivo_falha"]]
+
+
 def test_item_interrompido_retoma_sem_pedir_o_que_esta_gravado(tmp_path):
     with pytest.raises(ColetaParcialError) as erro:
         _baixar_lote(tmp_path, PROCESSOS, _Fonte(levantar=("c",)))
@@ -97,26 +107,30 @@ def test_item_com_falha_passageira_e_pedido_de_novo_e_a_definitiva_nao(tmp_path)
     assert fonte.pedidos == ["b"]
     tabela = tabela_da_retomada(caminho, _ler)
     assert list(tabela["id_cnj"]) == PROCESSOS
-    assert list(tabela["motivo_falha"]) == [MOTIVO_NAO_ENCONTRADO, None, None, None]
+    assert _motivos(tabela) == [MOTIVO_NAO_ENCONTRADO, None, None, None]
 
 
 def test_encerramento_deixa_os_seguintes_fora_da_pasta_e_a_retomada_os_pede(tmp_path):
-    """O bloqueio encerra o lote; os itens seguintes não vão para a pasta e voltam na retomada."""
+    """O bloqueio encerra o lote com coleta parcial; os itens seguintes não vão para a pasta e voltam na retomada."""
     fonte = _Fonte({"b": MOTIVO_BLOQUEIO_ANTI_BOT})
-    caminho = _baixar_lote(tmp_path, PROCESSOS, fonte)
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar_lote(tmp_path, PROCESSOS, fonte)
     assert fonte.pedidos == ["a", "b"]
-    assert list(tabela_da_retomada(caminho, _ler)["motivo_falha"]) == [None, MOTIVO_BLOQUEIO_ANTI_BOT]
+    assert isinstance(erro.value.__cause__, LoteEncerradoError)
+    assert (erro.value.__cause__.motivo, erro.value.__cause__.sem_consulta) == (MOTIVO_BLOQUEIO_ANTI_BOT, 2)
+    assert _motivos(erro.value.resultado) == [None, MOTIVO_BLOQUEIO_ANTI_BOT]
 
     fonte = _Fonte()
-    _baixar_lote(tmp_path, PROCESSOS, fonte)
+    caminho = _baixar_lote(tmp_path, PROCESSOS, fonte)
 
     assert fonte.pedidos == ["b", "c", "d"]
-    assert list(tabela_da_retomada(caminho, _ler)["motivo_falha"]) == [None] * 4
+    assert _motivos(tabela_da_retomada(caminho, _ler)) == [None] * 4
 
 
 def test_item_que_o_encerramento_deixou_sem_consulta_volta_mesmo_sem_motivo(tmp_path):
     """``encerrar`` pode parar o lote numa consulta sem falha: os seguintes saem sem motivo e voltam na retomada."""
-    _baixar_lote(tmp_path, PROCESSOS, _Fonte(), encerrar=lambda consultas: len(consultas) == 2)
+    with pytest.raises(ColetaParcialError, match="critério de encerramento, e 2 item"):
+        _baixar_lote(tmp_path, PROCESSOS, _Fonte(), encerrar=lambda consultas: len(consultas) == 2)
 
     fonte = _Fonte()
     _baixar_lote(tmp_path, PROCESSOS, fonte)
