@@ -56,24 +56,37 @@ AVISO_PASTA_ANTIGA = (
 )
 
 
+def _manifesto(pasta: str | os.PathLike[str]) -> dict | None:
+    """O manifesto da ``pasta``; ``None`` se ele não existe, não se lê ou não é um objeto JSON."""
+    try:
+        manifesto = json.loads((Path(pasta) / MANIFESTO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return manifesto if isinstance(manifesto, dict) else None
+
+
 def pasta_antiga(pasta: str | os.PathLike[str]) -> bool:
     """Se ``pasta`` guarda o checkpoint antigo do Falcao.
 
     É o manifesto sem ``formato`` (o do motor comum), com ``version``,
-    ``identity`` e ``total``, e sem ``root`` nem ``reference_time``, que são da
-    pasta antiga do STF. O manifesto ilegível não é do formato antigo: a pasta
-    vai ao motor comum, que a recusa como corrompida.
+    ``identity`` e ``total``, e a identidade com a ``colecao`` do Falcao. O
+    manifesto ilegível não é do formato antigo: a pasta vai ao motor comum,
+    que a recusa como corrompida.
     """
-    try:
-        manifesto = json.loads((Path(pasta) / MANIFESTO).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
+    manifesto = _manifesto(pasta)
     return (
-        isinstance(manifesto, dict)
+        manifesto is not None
         and "formato" not in manifesto
         and {"version", "identity", "total"} <= manifesto.keys()
-        and not {"root", "reference_time"} & manifesto.keys()
+        and isinstance(manifesto["identity"], dict)
+        and "colecao" in manifesto["identity"]
     )
+
+
+def pasta_comum(pasta: str | os.PathLike[str]) -> bool:
+    """Se ``pasta`` tem o manifesto do formato comum da retomada (com ``formato``)."""
+    manifesto = _manifesto(pasta)
+    return manifesto is not None and "formato" in manifesto
 
 
 def _gravar_manifesto(diretorio: Path, identidade: dict, total: int | None, divisao: dict | None = None) -> None:
@@ -184,8 +197,12 @@ class Checkpoint:
         self.colecao: str = identidade["colecao"]
         self.total, self.divisao = _abrir(diretorio, identidade)
         self._trava = travar_pasta(diretorio)
-        # As páginas da raiz de uma busca dividida não seguem a numeração da busca: não há o que pular.
-        self.gravadas = set() if self.divisao is not None else _paginas_gravadas(diretorio, self.colecao)
+        try:
+            # As páginas da raiz de uma busca dividida não seguem a numeração da busca: não há o que pular.
+            self.gravadas = set() if self.divisao is not None else _paginas_gravadas(diretorio, self.colecao)
+        except BaseException:
+            self._trava.close()
+            raise
 
     def fechar(self) -> None:
         """Libera a trava da pasta, sem apagar nada."""

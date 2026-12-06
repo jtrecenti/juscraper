@@ -178,8 +178,9 @@ class RetomadaMixin(BaseModel):
     download passa pelo laço de páginas comum ou pela divisão por data, o
     ``cjsg`` e o ``cjpg`` do eSAJ e o ``cjsg`` do TJAP, que gravam pelo mesmo
     motor, as buscas por cursor (o ``listar_processos`` do DataJud e a
-    ``pesquisa`` do PDPJ) e o ``listar_decisoes`` do STF e do Falcão, que
-    guardam a coleta na pasta em formato próprio.
+    ``pesquisa`` do PDPJ), o ``listar_decisoes`` do Falcão, que também
+    grava pelo motor (a pasta antiga dele segue no formato próprio até a
+    0.8.0), e o do STF, que guarda a coleta na pasta em formato próprio.
     """
 
     retomada: str | Path | None = None

@@ -69,7 +69,7 @@ def _para_pandas(lida: pa.Table) -> pd.DataFrame:
     metadados do pandas guardam.
     """
     tabela: pd.DataFrame = lida.to_pandas()
-    for coluna in json.loads((lida.schema.metadata or {}).get(COLUNAS_JSON, b"[]")):
+    for coluna in json.loads(_em_json(lida.schema) or b"[]"):
         tabela[coluna] = tabela[coluna].map(lambda valor: None if valor is None else json.loads(valor))
     _repor_unidades(tabela, lida.schema.pandas_metadata or {})
     return tabela

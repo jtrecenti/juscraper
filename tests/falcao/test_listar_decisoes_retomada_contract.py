@@ -23,10 +23,10 @@ from juscraper.aggregators.falcao import _checkpoint
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from tests._helpers import urls_enviadas
+from tests.falcao._pasta_antiga import AVISO_PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
 from tests.falcao.test_falcao_divisao_contract import _JANELA, _consulta, _metades, _registrar, reduzir_tetos
 
-_AVISO_PASTA_ANTIGA = r"Falcao: a pasta de retomada .* formato antigo do Falcao.*0\.8\.0"
 _DIVIDIDA = "dividida por data_juntada"
 #: A janela dos contratos da divisão, com os tipos que ``listar_decisoes`` recebe em ``**kwargs``.
 _NA_JANELA: dict[str, Any] = dict(_JANELA)
@@ -200,10 +200,32 @@ def test_sem_divisao_avisa_do_alcance_com_a_saida_da_divisao(monkeypatch, tmp_pa
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     _register("acordaos", total=20)
 
-    with pytest.warns(UserWarning, match="só entrega os 10 primeiros.*Com auto_chunk=True"):
+    # ``auto_chunk`` faz parte da busca: a saída da divisão é outra pasta.
+    with pytest.warns(UserWarning, match="só entrega os 10 primeiros.*Com auto_chunk=True.*pasta de retomada nova"):
         df = falcao.listar_decisoes("dano moral", retomada=tmp_path / "coleta", auto_chunk=False)
 
     assert _paginas_pedidas() == [1]
+    assert len(df) == TAMANHO_PADRAO
+
+
+@responses.activate
+def test_aviso_de_alcance_convertido_em_erro_nao_perde_a_pagina_lida(monkeypatch, tmp_path):
+    """O aviso convertido em erro sai depois de a página ir para a pasta: a retomada não a pede de novo."""
+    reduzir_tetos(monkeypatch)
+    falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
+    _register("acordaos", total=20)
+
+    with pytest.raises(ColetaParcialError) as captura:
+        falcao.listar_decisoes("dano moral", retomada=tmp_path / "coleta", auto_chunk=False)
+    assert isinstance(captura.value.__cause__, UserWarning)
+    assert len(captura.value.resultado) == TAMANHO_PADRAO
+    responses.reset()
+    _register("acordaos", total=20)
+
+    df = falcao.listar_decisoes("dano moral", retomada=tmp_path / "coleta", auto_chunk=False)
+
+    # A página 1, a única no alcance, ficou na pasta: a coleta está completa e volta sem requisição nem aviso.
+    assert _paginas_pedidas() == []
     assert len(df) == TAMANHO_PADRAO
 
 
@@ -214,7 +236,7 @@ def _gravar_pasta_antiga(falcao, pasta: Path, monkeypatch, **busca) -> None:
     """A pasta antiga, gravada pelo código antigo como a 0.6.0 a gravava (a pasta nova não vai mais a ele)."""
     with monkeypatch.context() as antigo:
         antigo.setattr(_checkpoint, "pasta_antiga", lambda _pasta: True)
-        with pytest.warns(DeprecationWarning, match=_AVISO_PASTA_ANTIGA):
+        with pytest.warns(DeprecationWarning, match=AVISO_PASTA_ANTIGA):
             falcao.listar_decisoes_download("dano moral", retomada=pasta, **busca)
 
 
@@ -232,7 +254,7 @@ def test_pasta_antiga_e_retomada_com_aviso_de_deprecacao(falcao, tmp_path, monke
     responses.reset()
     _register("acordaos", total=40)
 
-    with pytest.warns(DeprecationWarning, match=_AVISO_PASTA_ANTIGA):
+    with pytest.warns(DeprecationWarning, match=AVISO_PASTA_ANTIGA):
         df = falcao.listar_decisoes("dano moral", retomada=pasta)
 
     assert _paginas_pedidas() == [3, 4]
@@ -248,12 +270,24 @@ def test_pasta_antiga_com_outra_busca_e_recusada_antes_de_requisitar(falcao, tmp
     _gravar_pasta_antiga(falcao, pasta, monkeypatch)
     responses.reset()
 
-    with pytest.warns(DeprecationWarning, match=_AVISO_PASTA_ANTIGA), pytest.raises(
+    with pytest.warns(DeprecationWarning, match=AVISO_PASTA_ANTIGA), pytest.raises(
         PastaRecusadaError, match="guarda outra busca"
     ):
         falcao.listar_decisoes("horas extras", retomada=pasta)
 
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_pasta_antiga_com_manifesto_ilegivel_e_lida_pelo_json_das_paginas(falcao, tmp_path, monkeypatch):
+    pasta = tmp_path / "coleta"
+    _register("acordaos", total=10)
+    _gravar_pasta_antiga(falcao, pasta, monkeypatch)
+    esperado = falcao.listar_decisoes_parse(pasta)
+    (pasta / "manifest.json").write_text("{", encoding="utf-8")
+
+    pd.testing.assert_frame_equal(falcao.listar_decisoes_parse(pasta), esperado)
+    assert len(esperado) == TAMANHO_PADRAO
 
 
 @responses.activate

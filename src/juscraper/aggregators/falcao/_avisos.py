@@ -57,7 +57,11 @@ def avisar_alcance(
             "para baixar a busca inteira, dividida por data de juntada (auto_chunk=True), use outra pasta."
         )
     else:
-        saida = "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."
+        # ``auto_chunk`` faz parte da busca da pasta: a mesma pasta recusaria a divisão.
+        pasta_nova = "numa pasta de retomada nova, " if inp.retomada is not None else ""
+        saida = (
+            f"Com auto_chunk=True (o default), {pasta_nova}a busca é dividida por data de juntada e baixada inteira."
+        )
     quantos = descrever_contagem(total, limites.teto_da_contagem)  # o de BuscaComTeto.descrever
     avisar(
         f"Falcao: a busca tem {quantos} resultados, e o backend só entrega os {alcance} primeiros ao usuário "

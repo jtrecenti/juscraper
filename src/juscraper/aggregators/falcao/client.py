@@ -13,6 +13,7 @@ devolve um ``pandas.DataFrame``. O par :meth:`listar_decisoes_download` /
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
@@ -207,12 +208,20 @@ class FalcaoScraper(HTTPScraper):
 
         Limites da retomada:
 
-        * Entre sessões o índice pode mudar. Na coleta sem divisão, a
-          retomada pede de novo a menor página pedida, só para ler o total
-          de agora; se ele mudou, as páginas já gravadas são mantidas e um
-          ``UserWarning`` avisa que elas podem repetir ou omitir documentos
-          em relação às novas. Mudança que conserva o total (inclusive a
-          contagem parada em 10000) não é detectada.
+        * Entre sessões o índice pode mudar. Com ``paginas`` explícito,
+          ``auto_chunk=False`` ou em ``precedentes``, a retomada pede de
+          novo a menor página pedida, só para ler o total de agora; se ele
+          mudou, as páginas já gravadas são mantidas e um ``UserWarning``
+          avisa que elas podem repetir ou omitir documentos em relação às
+          novas. Mudança que conserva o total (inclusive a contagem parada
+          em 10000) não é detectada.
+        * Com ``paginas=None`` e ``auto_chunk=True`` (o default), a coleta
+          passa pela divisão por data, também quando a busca cabe nos 200
+          documentos, e a janela visitada (a busca inteira, quando não se
+          divide) segue pelo total gravado, sem contá-lo de novo: o total que
+          muda entre as sessões não é avisado. Se ele encolheu, a página
+          gravada como existente pode voltar vazia, e a retomada levanta
+          nela a cada sessão; a saída é outra pasta.
         * A pasta completa não é reaberta para documentos novos, e a
           retomada não gasta requisição. Para os documentos juntados depois,
           faça outra coleta, em outra pasta, com ``data_juntada_inicio``.
@@ -505,9 +514,13 @@ class FalcaoScraper(HTTPScraper):
                 colunas canônicas).
         """
         pasta = Path(diretorio)
-        if (pasta / MANIFESTO).is_file() and not _checkpoint.pasta_antiga(pasta):
+        if _checkpoint.pasta_comum(pasta):
             return tabela_da_retomada(pasta, lambda _paginas: _tabela([]))
         arquivos = sorted(a for a in pasta.rglob("*.json") if a.name != MANIFESTO)
+        # Sem JSON de página, o manifesto ilegível é o da pasta comum, que a leitura recusa como corrompida;
+        # com eles, é a pasta antiga, lida pelo JSON das páginas.
+        if not arquivos and (pasta / MANIFESTO).is_file():
+            return tabela_da_retomada(pasta, lambda _paginas: _tabela([]))
         return _tabela(
             (json.loads(arquivo.read_text(encoding="utf-8")), arquivo.stem.rsplit("_", 1)[0]) for arquivo in arquivos
         )
@@ -557,24 +570,41 @@ class FalcaoScraper(HTTPScraper):
         return self._baixar_paginas(inp, retomada)
 
     def _baixar_paginas(self, inp: InputListarDecisoesFalcao, retomada: Retomada | None) -> list[dict]:
-        """As páginas pedidas, ou as que o backend entrega com ``paginas=None``, pelo laço de páginas comum."""
+        """As páginas pedidas, ou as que o backend entrega com ``paginas=None``, pelo laço de páginas comum.
+
+        O aviso de alcance sai depois do laço: na contagem, ele viria antes de
+        a página 1 ir para a pasta, e o aviso convertido em erro a perderia. Na
+        coleta que para, ele sai antes do erro, salvo se convertido em erro,
+        que não toma o lugar do erro da coleta.
+        """
+        lidos: list[tuple[int, int]] = []
 
         def contagem(dados: dict) -> Contagem[int]:
             total, total_paginas = self._total_da_resposta(dados, inp.tamanho_pagina)
-            self._registrar_total(inp, total, total_paginas)
+            if not lidos:
+                lidos.append((total, total_paginas))
             return Contagem(n_pags=total_paginas, n_resultados=total, resultados_por_pagina=inp.tamanho_pagina)
 
-        return baixar_paginas_pedidas(
-            inp.paginas_normalizadas,
-            partial(self._buscar_pagina, inp),
-            contagem,
-            tribunal="Falcao",
-            ler_parcial=partial(_tabela_da_colecao, inp.colecao),
-            sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida da pasta não espera
-            itens_da_pagina=RESPOSTA.itens_da_pagina,
-            itens="documentos",
-            retomada=retomada,
-        )
+        try:
+            paginas = baixar_paginas_pedidas(
+                inp.paginas_normalizadas,
+                partial(self._buscar_pagina, inp),
+                contagem,
+                tribunal="Falcao",
+                ler_parcial=partial(_tabela_da_colecao, inp.colecao),
+                sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida da pasta não espera
+                itens_da_pagina=RESPOSTA.itens_da_pagina,
+                itens="documentos",
+                retomada=retomada,
+            )
+        except BaseException:
+            if lidos:
+                with contextlib.suppress(Warning):
+                    self._registrar_total(inp, *lidos[0])
+            raise
+        if lidos:  # a pasta completa volta sem requisição, e sem aviso
+            self._registrar_total(inp, *lidos[0])
+        return paginas
 
     def _registrar_total(
         self, inp: InputListarDecisoesFalcao, total: int, total_paginas: int, *, pasta_antiga: bool = False
@@ -598,7 +628,8 @@ class FalcaoScraper(HTTPScraper):
     ) -> bool:
         """Requisita as páginas pedidas que faltam em ``destino``.
 
-        Sem ``checkpoint`` (a pasta antiga de ``retomada``), ``destino`` está vazio e nada é pulado. Com
+        Sem ``checkpoint`` (o download sem ``retomada``), ``destino`` está
+        vazio e nada é pulado; com ele, é a pasta antiga de ``retomada``. Com
         ``dividir``, se a busca passa do alcance (``_ALCANCE``), para depois da
         primeira página, já gravada, e devolve ``True``: a busca vai ser dividida por data.
         """

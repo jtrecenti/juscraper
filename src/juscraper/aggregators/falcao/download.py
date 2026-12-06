@@ -235,6 +235,11 @@ def _verificar_400(resp: requests.Response, pagina: int | None) -> None:
         raise BuscaRecusadaPeloBackendError(str(mensagem), response=resp, pagina=pagina)
 
 
+def _csv_ordenado(valor: str) -> str:
+    """Os valores do CSV em ordem: a mesma lista em outra ordem é a mesma busca."""
+    return ",".join(sorted(valor.split(",")))
+
+
 def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
     """Parametros que definem a busca de um checkpoint, sem pagina nem sessao.
 
@@ -245,7 +250,7 @@ def identidade_da_busca(params: dict[str, Any]) -> dict[str, Any]:
     identidade = {k: v for k, v in params.items() if k not in ("sessionId", "page")}
     for chave in _FILTROS_CSV.values():
         if chave in identidade:
-            identidade[chave] = ",".join(sorted(identidade[chave].split(",")))
+            identidade[chave] = _csv_ordenado(identidade[chave])
     return identidade
 
 
@@ -259,7 +264,7 @@ def filtros_ordenados(inp: InputListarDecisoesFalcao) -> dict[str, str | None]:
     campos do schema de mesmo nome.
     """
     return {
-        nome: None if valor is None or valor == [] else ",".join(sorted(_as_csv(valor).split(",")))
+        nome: None if valor is None or valor == [] else _csv_ordenado(_as_csv(valor))
         for nome in _FILTROS_CSV
         for valor in [getattr(inp, nome)]
     }

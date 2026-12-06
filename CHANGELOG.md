@@ -22,7 +22,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   - `paginas` e `auto_chunk` passam a fazer parte da busca: a pasta coletada com outra seleção de páginas, ou com outro `auto_chunk`, levanta `PastaRecusadaError` antes de requisitar. Antes, a pasta sem divisão aceitava outra seleção. A ordem dos valores dos filtros com vírgula (`tribunais` e os demais) continua fora da busca, e o valor único em texto ou em lista é a mesma busca.
   - A pasta de outra busca, com o manifesto corrompido ou com outros arquivos levanta `PastaRecusadaError` (subclasse de `ValueError`, a exceção de antes), e nada nela é apagado.
   - A falha com página gravada, desta sessão ou de outra, levanta `ColetaParcialError` (subclasse de `RuntimeError`), com o que está na pasta em `.resultado` e o erro original em `__cause__`. Antes, o erro subia como veio (`requests.HTTPError`, `BuscaRecusadaError`), com uma nota da pasta: quem o capturava com `retomada` passa a capturar também `ColetaParcialError`.
-  - Sem divisão (`paginas` explícito, `auto_chunk=False` ou `precedentes`), a retomada pede de novo a menor página pedida, só para ler o total de agora; se ele mudou desde a sessão anterior, `UserWarning`, e a coleta segue. Na divisão por data, a janela visitada não é contada de novo: a retomada a parte pelo total gravado.
+  - Sem divisão (`paginas` explícito, `auto_chunk=False` ou `precedentes`), a retomada pede de novo a menor página pedida, só para ler o total de agora; se ele mudou desde a sessão anterior, `UserWarning`, e a coleta segue. Com `paginas=None` e `auto_chunk=True` (o default), a coleta passa pela divisão por data, também quando a busca cabe nos 200 documentos, e a janela visitada (a busca inteira, quando não se divide) não é contada de novo: a retomada segue pelo total gravado, e o total que muda entre as sessões não é avisado. Antes, toda sessão relia o total e avisava.
   - A página reprovada na conferência (documento de fora da janela) não vai para a pasta, e a retomada a pede de novo; as demais páginas da janela ficam. Antes, a janela inteira era apagada.
   - Duas execuções na mesma pasta ao mesmo tempo: a segunda levanta `PastaRecusadaError`.
 
@@ -89,9 +89,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | Nome antigo | Nome canônico |
   | --- | --- |
   | `checkpoint_dir` | `retomada` |
+  | `resume` | sem substituto (ignorado) |
 
 - Falcão `listar_decisoes` e `listar_decisoes_download`: a pasta de `retomada` (ou `checkpoint_dir`) no formato antigo do Falcão, gravada até a 0.6.0 (o `manifest.json` com `version`, `identity` e `total`, e o JSON de cada página), continua lida e retomada como antes, até a conclusão, com `DeprecationWarning`. A pasta de outra busca ou corrompida é recusada antes de requisitar (agora com `PastaRecusadaError`, subclasse de `ValueError`), e duas execuções na mesma pasta ao mesmo tempo também (a segunda levanta `PastaRecusadaError`). A coleta em pasta nova ou vazia usa o formato comum (ver Changed). Não há conversão da pasta antiga para o formato novo: conclua nela a coleta começada, ou comece outra numa pasta nova. Deprecado a partir da 0.7.0; a leitura do formato antigo sai na 0.8.0.
-  | `resume` | sem substituto (ignorado) |
 
 - TRF1 `cpopg_parse`: `htmls`, o nome do primeiro parâmetro no portal JSF, passa a ser alias deprecado de `brutos` e emite `DeprecationWarning`; passar os dois levanta `ValueError`. O conteúdo precisa ser o dicionário que `cpopg_download` devolve agora (ver `Changed`). Deprecado a partir da 0.7.0, com remoção prevista na 0.8.0.
 
