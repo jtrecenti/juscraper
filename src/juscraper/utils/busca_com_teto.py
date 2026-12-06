@@ -55,11 +55,9 @@ class BuscaComTeto(Generic[_Pagina]):
             alcance é dividida como no portal que informa o total inteiro.
             Nele, a contagem não diz o total (:meth:`contagem_parou`): a
             janela é dividida, os avisos dizem "pelo menos", e não há a
-            conferência de que as janelas somam no máximo o dobro da busca;
-            ``data_do_item``, obrigatória, faz esse papel. No portal cuja
-            contagem para no teto (:attr:`contagem_para_no_teto`), a última
-            página parcial é servida, e o alcance é o próprio teto. ``None``
-            quando a contagem traz o total inteiro.
+            conferência de que as janelas somam no máximo o dobro da busca
+            (``data_do_item`` faz esse papel). Igual a ``teto``, muda também
+            o :attr:`alcance`. ``None`` quando a contagem traz o total inteiro.
         data_do_item: A data do filtro num resultado, ou ``None`` quando ele
             não a traz. Com ela, o item da primeira página de uma janela
             criada pela divisão que cai fora dela interrompe a coleta: o
@@ -144,7 +142,9 @@ class BuscaComTeto(Generic[_Pagina]):
         """Quantos resultados as páginas inteiras dentro do teto alcançam (9.990 com 30 por página).
 
         Com a contagem que para no teto, o portal serve a última página
-        parcial (ComunicaCNJ), e o alcance é o teto.
+        parcial (ComunicaCNJ), e o alcance é o teto. Os dois fatos coincidem
+        nos portais de hoje (ComunicaCNJ, TJPA e TJPE); o portal que tiver um
+        sem o outro precisa de atributo próprio.
         """
         if self.contagem_para_no_teto:
             return self.teto

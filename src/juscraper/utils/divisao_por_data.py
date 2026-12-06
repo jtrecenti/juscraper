@@ -664,24 +664,28 @@ def _aviso_dos_dias_cortados(busca: BuscaComTeto, dias: list[tuple[date, int]]) 
     listados = ", ".join(f"{dia} ({busca.descrever(total)})" for dia, total in dias[:_DIAS_NO_AVISO])
     if len(dias) > _DIAS_NO_AVISO:
         listados += f" e mais {_n_dias(len(dias) - _DIAS_NO_AVISO)}"
-    if busca.lista_acima_do_teto:
-        teto, entregues = f"dos {busca.alcance} primeiros que o portal entrega de uma busca", busca.alcance
-    else:
-        teto, entregues = f"de {busca.alcance}, o máximo com que o portal lista uma busca", 0
     desses = "desse dia" if len(dias) == 1 else "desses dias"
-    fora = sum(total - entregues for _, total in dias)
-    abertura = f"os resultados passam {teto}"
-    if not fora:  # só a contagem que para no teto, que não diz se o dia tem mais que ele
+    if busca.contagem_para_no_teto:  # a contagem no teto não diz se o dia tem mais que ele
         abertura = f"a contagem chega aos {busca.alcance} resultados que o portal entrega de uma busca"
         perda = f"Os demais {desses}, se houver, não foram baixados: a contagem parou no teto e não diz quantos são."
     else:
+        if busca.lista_acima_do_teto:
+            passam, entregues = f"dos {busca.alcance} primeiros que o portal entrega de uma busca", busca.alcance
+            quais = f"Os demais {desses} não foram baixados"
+        else:
+            passam, entregues = f"de {busca.alcance}, o máximo com que o portal lista uma busca", 0
+            quais = f"Nenhum resultado {desses} foi baixado"
+        abertura = f"os resultados passam {passam}"
         pelo_menos = "pelo menos " if any(busca.contagem_parou(total) for _, total in dias) else ""
-        quais = f"Os demais {desses} não foram baixados" if entregues else f"Nenhum resultado {desses} foi baixado"
-        perda = f"{quais}: ficaram de fora {pelo_menos}{fora} resultados."
+        perda = f"{quais}: ficaram de fora {pelo_menos}{sum(total - entregues for _, total in dias)} resultados."
     return (
         f"{busca.tribunal}: em {_n_dias(len(dias))}, {abertura}: {listados}. {perda} "
         "Restrinja a busca por outro filtro para alcançá-los."
     )
+
+
+def _n_dias(n: int) -> str:
+    return "1 dia" if n == 1 else f"{n} dias"
 
 
 def _contar(busca: BuscaComTeto[_Pagina], primeira: _Pagina, onde: str) -> int:
@@ -913,10 +917,6 @@ def _iso(valor: date | None) -> str | None:
 def _chave(janela: IntervaloDeDatas) -> str:
     """A janela como chave do índice e nome de pasta na retomada."""
     return chave_da_janela(_iso(janela[0]), _iso(janela[1]))
-
-
-def _n_dias(n: int) -> str:
-    return "1 dia" if n == 1 else f"{n} dias"
 
 
 def _descricao_da_barra(busca: BuscaComTeto, janela: IntervaloDeDatas) -> str:

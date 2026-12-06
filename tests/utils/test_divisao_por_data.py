@@ -246,16 +246,15 @@ def test_dia_que_sozinho_passa_do_teto_vem_ate_o_teto_com_aviso():
     assert (cheio, cheio, 4) not in portal.pedidos
 
 
-def _dias_cheios(n_dias: int, por_dia: int = 9) -> tuple[list[date], list[dict]]:
-    """``n_dias`` seguidos a partir de ``PISO``, cada um com ``por_dia`` itens, e os itens."""
-    dias = [PISO + timedelta(days=d) for d in range(n_dias)]
-    return dias, [{"id": 100 * n + i, "data": dia} for n, dia in enumerate(dias) for i in range(por_dia)]
+def _dias_cheios(n_dias: int) -> list[dict]:
+    """9 itens em cada um de ``n_dias`` dias seguidos, a partir de ``PISO``."""
+    return [{"id": 100 * d + i, "data": PISO + timedelta(days=d)} for d in range(n_dias) for i in range(9)]
 
 
 def test_varios_dias_acima_do_teto_dao_um_aviso_so_ao_fim():
     """Um aviso por dia soltaria centenas num termo amplo: sai um, com 10 dias, "e mais N" e o que faltou."""
-    dias, itens = _dias_cheios(12)
-    portal = _Portal(itens, teto=6)
+    dias = [PISO + timedelta(days=d) for d in range(12)]
+    portal = _Portal(_dias_cheios(12), teto=6)
 
     with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
         paginas = _baixar(portal)
@@ -272,7 +271,9 @@ def test_varios_dias_acima_do_teto_dao_um_aviso_so_ao_fim():
 
 def test_dias_acima_do_teto_com_a_contagem_parada_dizem_pelo_menos():
     """Como o Falcão: o dia contado em 20 tem pelo menos 14 fora do alcance; o contado em 9, exatamente 3."""
-    portal = _Portal([{"id": i, "data": PISO} for i in range(25)] + _dias_cheios(2)[1][9:], teto=6)
+    contado_em_20 = [{"id": i, "data": PISO} for i in range(25)]
+    contado_em_9 = [{"id": 100 + i, "data": PISO + timedelta(days=1)} for i in range(9)]
+    portal = _Portal(contado_em_20 + contado_em_9, teto=6)
     portal.teto_da_contagem = 20
 
     with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
@@ -303,12 +304,11 @@ def _portal_que_cai_depois_do_dia_cheio() -> _Portal:
 
 
 def test_coleta_parcial_avisa_os_dias_acima_do_teto_antes_do_erro():
-    cheio = _CHEIO
     portal = _portal_que_cai_depois_do_dia_cheio()
     with pytest.warns(UserWarning, match="^TJXX: ") as avisos, pytest.raises(ColetaParcialError) as erro:
         _baixar(portal)
 
-    assert f"em 1 dia, os resultados passam dos 6 primeiros que o portal entrega de uma busca: {cheio} (9)" in str(
+    assert f"em 1 dia, os resultados passam dos 6 primeiros que o portal entrega de uma busca: {_CHEIO} (9)" in str(
         avisos[-1].message
     )
     assert _ids([{"itens": erro.value.resultado.to_dict("records")}]) == list(range(100, 106))
@@ -579,14 +579,14 @@ def test_item_sem_chave_nao_conta_como_repetido_entre_janelas():
     assert _ids(paginas) == [None, 5, None]
 
 
-@pytest.mark.parametrize("contagem_para", [{"teto_da_contagem": 6}, {"teto_da_contagem": 20}])
-def test_contagem_que_para_exige_a_trava_das_datas(contagem_para):
+@pytest.mark.parametrize("teto_da_contagem", [6, 20])
+def test_contagem_que_para_exige_a_trava_das_datas(teto_da_contagem):
     with pytest.raises(TypeError, match="exige data_do_item"):
         BuscaComTeto(
             tribunal="TJXX", rotulo="data_julgamento", teto=6, por_pagina=POR_PAGINA, piso=PISO,
             buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
             itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
-            **contagem_para,
+            teto_da_contagem=teto_da_contagem,
         )
 
 
@@ -1261,7 +1261,7 @@ def test_divisao_com_indice_retomada_mantem_os_itens_sem_chave(tmp_path):
 
 
 def test_retomada_avisa_os_dias_acima_do_teto_num_aviso_so(tmp_path):
-    portal = _Portal(_dias_cheios(3)[1], teto=6)
+    portal = _Portal(_dias_cheios(3), teto=6)
 
     with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
         df = _baixar_na_pasta(portal, tmp_path)
