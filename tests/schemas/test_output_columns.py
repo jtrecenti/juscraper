@@ -304,6 +304,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "README.md": "descrição dos samples",
         },
     ),
+    ("stm", "listar_processos"): Leitura(pasta="processos", ignorar={"README.md": "descrição dos samples"}),
     ("tjpr", "cjsg"): Leitura(
         ignorar={
             "home.html": "página inicial, não chega ao parser",

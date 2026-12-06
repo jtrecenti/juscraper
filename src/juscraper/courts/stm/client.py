@@ -13,18 +13,20 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.params import DATE_CANONICAL, apply_input_pipeline_search
 
 from .download import avisar_expressao_exata, cjsg_download_manager
+from .listar_processos_download import processos_download_manager
+from .listar_processos_parse import processos_parse_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGSTM
+from .schemas import InputCJSGSTM, InputListarProcessosSTM
 
 
 class STMScraper(HTTPScraper):
     """Raspador do Superior Tribunal Militar.
 
     Usa a Consulta Judicial Unificada da Justiça Militar da União
-    (``jurisprudencia.stm.jus.br``), na aba de jurisprudência, que reúne os
-    acórdãos do STM. A aba de processos do mesmo portal, que cobre também as
-    Auditorias das Circunscrições Judiciárias Militares, não está
-    implementada.
+    (``jurisprudencia.stm.jus.br``): a aba de jurisprudência, que reúne os
+    acórdãos do STM (:meth:`cjsg`), e a aba de processos, que cobre também as
+    Auditorias das Circunscrições Judiciárias Militares
+    (:meth:`listar_processos`).
 
     O portal fica atrás de um WAF que recusa pedidos conforme o IP de origem
     (em 16/11/2026, recusou todos os de um IP de datacenter fora do Brasil);
@@ -35,12 +37,14 @@ class STMScraper(HTTPScraper):
         sleep_time: Segundos entre duas páginas de resultados (default 1).
         download_path: Pasta de downloads. ``None`` usa um diretório temporário.
         verbose: Nível de detalhe do log.
-        politica: Ajustes do perfil HTTP ``cjsg``, por campo de
+        politica: Ajustes dos perfis HTTP ``cjsg`` e ``processos``, por campo de
             :class:`~juscraper.core.http.RequestPolicy`.
     """
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60),
+        # A página de processos passa de 2 MB (200 processos) e o portal leva até 30 s para servi-la.
+        "processos": RequestPolicy(timeout=90),
     }
 
     def __init__(
@@ -209,3 +213,154 @@ class STMScraper(HTTPScraper):
                 do WAF, como em :meth:`cjsg`.
         """
         return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
+
+    def listar_processos(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame:
+        """Lista processos do STM e das Auditorias da Justiça Militar da União.
+
+        Usa a aba "Processos" do portal, com a capa de cada processo, os
+        assuntos, as partes, os representantes e os feitos relacionados.
+
+        Args:
+            pesquisa: Número do processo, completo ou parcial
+                (``"7000374-06.2020.7.00.0000"``). ``None`` ou vazio lista os
+                processos que os filtros selecionam; sem filtro, o portal
+                inteiro (159.701 processos em 05/12/2026, 799 páginas).
+            paginas: Páginas 1-based, de 200 processos cada; ``None`` baixa
+                todas. Default ``None``.
+            **kwargs: Filtros aceitos pelo schema
+                :class:`InputListarProcessosSTM`, os da coluna "Filtrar por"
+                do portal: opcionais (``None`` = sem filtro) e comparados com
+                o valor exato que o portal exibe, em maiúsculas.
+
+                * ``meio`` (Literal["ELETRÔNICO", "FÍSICO"] | None): Meio de
+                  tramitação.
+                * ``cjm`` (str | None): Circunscrição Judiciária Militar
+                  (``"11ª CJM"``).
+                * ``orgao`` (str | None): Órgão (``"SUPERIOR TRIBUNAL
+                  MILITAR"``, ``"AUDITORIA DA 10ª CJM"``).
+                * ``conselho`` (str | None): Conselho de Justiça
+                  (``"CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO"``).
+                * ``classe`` (str | None): Classe processual
+                  (``"DESERÇÃO DE PRAÇA"``).
+                * ``assunto`` (str | None): Assunto, como o portal o lista no
+                  filtro.
+                * ``situacao`` (str | None): Situação do processo
+                  (``"ARQUIVADO"``).
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
+
+        Raises:
+            TypeError: Quando um kwarg desconhecido é passado.
+            ValidationError: Quando um filtro tem valor inválido, como um
+                ``meio`` fora das duas opções.
+            ValueError: Quando a página devolvida não traz o contador de
+                documentos nem o aviso de busca vazia, quando uma página
+                dentro do total vem sem processos, quando a primeira de várias
+                não vem cheia (200 processos) ou quando uma página repete
+                processos de outra
+                (:class:`~juscraper.core.exceptions.PaginaInesperadaError`,
+                subclasse de ``ValueError``).
+            BotChallengeBlockedError: Quando o WAF do portal recusa a
+                requisição.
+
+        Returns:
+            Uma linha por processo, da autuação mais recente para a mais
+                antiga, com os campos da capa (``processo``, ``classe``,
+                ``orgao``, ``conselho``, ``relator``, ``relator_acordao``,
+                ``revisor``, ``juiz``, ``situacao``, ``data_autuacao``, com a
+                hora, ``data_crime``, ``decisao``, ``observacao``,
+                ``autos_findos``, ``origem``, ``cidade_origem``,
+                ``encarregado``, ``requerente`` e ``requerido``), ``meio``
+                (``"ELETRÔNICO"`` ou ``"FÍSICO"``), ``titulo``, ``assunto``
+                (os assuntos num texto só, numerados como no portal),
+                ``partes`` (lista de dicionários com ``tipo``, ``nome`` e
+                ``qualificacao``, o posto e a força do ícone do portal),
+                ``representantes`` (lista de dicionários com ``tipo``,
+                ``nome`` e ``partes``, os nomes de quem ele representa),
+                ``feitos_relacionados`` (lista de dicionários com
+                ``descricao`` e ``processo``, nos processos em papel),
+                ``outros_campos`` (rótulo novo da capa, que não tem coluna),
+                ``id_processo`` (identificador das movimentações dos
+                processos em papel) e ``url_processo`` (endereço dos
+                eletrônicos no eproc). O mesmo número aparece em classes e
+                órgãos diferentes: a chave de um processo é ``processo``,
+                ``classe`` e ``orgao``. Busca sem resultados devolve o
+                DataFrame vazio com as mesmas colunas.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stm = jus.scraper("stm")
+            >>> df = stm.listar_processos("0000002-80.2014.7.10.0010")
+            >>> df = stm.listar_processos(orgao="AUDITORIA DA 10ª CJM", meio="FÍSICO", retomada="stm_processos")
+
+        See Also:
+            :class:`InputListarProcessosSTM` — schema pydantic é a fonte da
+            verdade dos filtros aceitos.
+        """
+        return self.listar_processos_parse(self.listar_processos_download(
+            pesquisa=pesquisa,
+            paginas=paginas,
+            **kwargs,
+        ))
+
+    def listar_processos_download(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> list[str] | str:
+        """Baixa as páginas de resultados da busca de processos do STM.
+
+        Aceita os mesmos parâmetros de :meth:`listar_processos`; veja lá a
+        lista completa.
+
+        Returns:
+            O HTML de cada página, na ordem pedida; com ``retomada``, a pasta,
+                que :meth:`listar_processos_parse` lê.
+        """
+        inp = apply_input_pipeline_search(
+            InputListarProcessosSTM,
+            "STMScraper.listar_processos_download()",
+            pesquisa="" if pesquisa is None else pesquisa,
+            paginas=paginas,
+            kwargs=kwargs,
+        )
+        filtros = inp.model_dump(exclude={"pesquisa", "paginas", "retomada"})
+        return baixar_com_retomada(
+            inp,
+            tribunal="STM",
+            metodo="listar_processos",
+            baixar=lambda retomada: processos_download_manager(
+                inp.pesquisa.strip(),
+                inp.paginas_normalizadas,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+                **filtros,
+            ),
+        )
+
+    def listar_processos_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
+        """Extrai os processos das páginas baixadas por :meth:`listar_processos_download`.
+
+        Args:
+            resultados_brutos: Lista devolvida por
+                :meth:`listar_processos_download`, ou a pasta de
+                ``retomada``, cujas tabelas são juntadas.
+
+        Returns:
+            O DataFrame descrito em :meth:`listar_processos`.
+
+        Raises:
+            BotChallengeBlockedError: Quando uma página é a "Request Rejected"
+                do WAF.
+        """
+        return tabela_da_retomada(resultados_brutos, processos_parse_manager)
