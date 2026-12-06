@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -88,7 +89,14 @@ class TJAPScraper(HTTPScraper):
             classe: Classe processual.
             votacao: ``"0"`` para todas (default), ``"Unânime"`` ou ``"Maioria"``.
             origem: Origem (comarca).
-            **kwargs: Nenhum nome extra é aceito; qualquer outro levanta ``TypeError``.
+            **kwargs: Só este nome extra é aceito; qualquer outro levanta ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Sem o total no portal, a retomada não
+                  avisa de total que mudou. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             Uma linha por decisão.
@@ -147,14 +155,15 @@ class TJAPScraper(HTTPScraper):
         votacao: Votacao = "0",
         origem: str | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas JSON brutas da CJSG do TJAP.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista das respostas JSON brutas, uma por página.
+            Lista das respostas JSON brutas, uma por página; com ``retomada``,
+                a pasta dela, que :meth:`cjsg_parse` lê.
 
         Raises:
             TJAPSecurityCheckError: Quando o TJAP devolve "A verificação de segurança
@@ -183,13 +192,22 @@ class TJAPScraper(HTTPScraper):
             votacao=votacao,
             origem=origem,
         )
-        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJAP",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada,
+                ler_parcial=cjsg_parse_manager,
+            ),
+        )
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou
+                a pasta de ``retomada``.
 
         Returns:
             Uma linha por decisão.
@@ -200,4 +218,4 @@ class TJAPScraper(HTTPScraper):
             TJAPApiError: Uma resposta é outro envelope de erro do Tucujuris,
                 como "Parametros insuficientes para a consulta.".
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)
