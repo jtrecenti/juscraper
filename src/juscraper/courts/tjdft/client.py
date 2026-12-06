@@ -8,6 +8,7 @@ import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.schemas import BuscarEm
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
@@ -60,7 +61,7 @@ class TJDFTScraper(HTTPScraper):
         buscar_em: BuscarEm | None = None,
         tamanho_pagina: int | None = None,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas cruas da pesquisa de jurisprudência do TJDFT.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -79,7 +80,8 @@ class TJDFTScraper(HTTPScraper):
             **kwargs: Filtros aceitos por :meth:`cjsg`; veja lá.
 
         Returns:
-            Os registros do JSON da API, um por acórdão.
+            Os registros do JSON da API, um por acórdão; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         # ``None`` deixa valer o default do schema.
         if tamanho_pagina is not None:
@@ -96,26 +98,32 @@ class TJDFTScraper(HTTPScraper):
             sinonimos=sinonimos,
             espelho=espelho,
         )
-        brutos: list = cjsg_download(
+        return baixar_com_retomada(
             inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            base_url=self.BASE_URL,
+            tribunal="TJDFT",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
+                inp,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                base_url=self.BASE_URL,
+                retomada=retomada,
+            ),
         )
-        return brutos
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os registros brutos da API no DataFrame de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Registros devolvidos por
-                :meth:`cjsg_download`.
+                :meth:`cjsg_download`, ou a pasta de ``retomada``, cujas
+                tabelas são juntadas.
 
         Returns:
             O mesmo DataFrame de :meth:`cjsg`, uma linha por registro, com as
                 colunas e as datas descritas lá.
         """
-        return cjsg_tabela(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_tabela)
 
     def cjsg(
         self,
@@ -154,6 +162,11 @@ class TJDFTScraper(HTTPScraper):
                 * ``data_publicacao_inicio`` / ``data_publicacao_fim``
                   (str | date | None): Intervalo de publicação, nos mesmos
                   formatos. ``None`` não filtra. Backend: ``dataPublicacao``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo

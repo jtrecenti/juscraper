@@ -13,13 +13,20 @@ Os samples sao saneados para caber no repositorio: ``decisao_texto``,
 ``collection/limites.json`` e a resposta a consulta de limites da coleta
 integral (``bounds_payload``, sem hits): o servidor falso de
 ``tests/stf/_collection_helpers.py`` a usa como molde do envelope.
+
+``listar_decisoes/recusa_limite_por_consulta.json`` e o corpo do HTTP 403 com
+que a API recusa mais de 250 documentos por pagina (``detail``), gravado como
+veio. O pedido vai pela sessao do scraper, e nao por ``_buscar``, porque o erro
+da recusa nao guarda a resposta, e o corpo cru e o que se grava.
 """
 import json
 import logging
 import time
 
+from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.stf._collection import bounds_payload
-from juscraper.courts.stf.client import STFScraper
+from juscraper.courts.stf.client import STFScraper, _levantar_limite_da_api
+from juscraper.courts.stf.download import BASE_URL
 from tests.stf._collection_helpers import payload_esperado
 
 from ._util import dump, samples_dir_for
@@ -48,6 +55,19 @@ def _capture(stf: STFScraper, endpoint: str, filename: str, payload: dict | None
     logger.info("[stf] wrote %s/%s", endpoint, filename)
 
 
+def _capture_recusa(stf: STFScraper, filename: str, **payload_kwargs) -> None:
+    """Grava o corpo da recusa da API, conferido como o raspador o confere."""
+    time.sleep(stf.sleep_time)
+    resp = stf.session.post(BASE_URL, json=payload_esperado(**payload_kwargs), timeout=60)
+    try:
+        _levantar_limite_da_api(resp)
+    except BuscaRecusadaError:
+        dump(samples_dir_for("stf", "listar_decisoes") / filename, resp.content)
+        logger.info("[stf] wrote listar_decisoes/%s (HTTP %s)", filename, resp.status_code)
+        return
+    raise SystemExit(f"[stf] a API não recusou a busca (HTTP {resp.status_code}); {filename} não foi gravado")
+
+
 def main() -> None:
     """Capture JSON samples for STF."""
     stf = STFScraper()
@@ -68,6 +88,7 @@ def main() -> None:
              pesquisa="pejotização", base="acordaos", classe="Rcl", tamanho_pagina=0)
     _capture(stf, "collection", "limites.json",
              bounds_payload(payload_esperado("pejotização", classe="Rcl", tamanho_pagina=0), "julgamento_data"))
+    _capture_recusa(stf, "recusa_limite_por_consulta.json", pesquisa="pejotização", pagina=1, tamanho_pagina=251)
 
 
 if __name__ == "__main__":

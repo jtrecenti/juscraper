@@ -29,6 +29,7 @@ outro nome. A revisão cobre esses casos.
 from __future__ import annotations
 
 import ast
+import functools
 from collections.abc import Iterator
 
 import pytest
@@ -105,8 +106,12 @@ def _levanta_erro_de_entrada(corpo: list[ast.stmt]) -> bool:
     return False
 
 
-def recusas(arvore: ast.Module, caminho: str) -> list[tuple[str, int]]:
-    """``(caminho::função if <teste>, linha)`` de cada recusa decidida sobre o ``inp`` validado."""
+@functools.cache
+def recusas(arvore: ast.Module, caminho: str) -> tuple[tuple[str, int], ...]:
+    """``(caminho::função if <teste>, linha)`` de cada recusa decidida sobre o ``inp`` validado.
+
+    Em cache: os dois testes do pacote leem as mesmas recusas.
+    """
     achados: list[tuple[str, int]] = []
     derivados_por_funcao: dict[ast.AST, set[str]] = {}
     for escopo, no, contendo in nos_com_escopo(arvore):
@@ -119,7 +124,7 @@ def recusas(arvore: ast.Module, caminho: str) -> list[tuple[str, int]]:
             for teste in _sem_aninhadas(no)
             if isinstance(teste, ast.If) and _le_inp(teste.test, derivados) and _levanta_erro_de_entrada(teste.body)
         )
-    return sorted(achados, key=lambda achado: achado[1])
+    return tuple(sorted(achados, key=lambda achado: achado[1]))
 
 
 def violacoes(arvore: ast.Module, caminho: str) -> list[str]:

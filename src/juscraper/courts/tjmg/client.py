@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.cnj import clean_cnj
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 
 from .cposg_download import PERFIL_CPOSG
@@ -98,7 +99,7 @@ class TJMGScraper(HTTPScraper):
         *,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
@@ -106,7 +107,8 @@ class TJMGScraper(HTTPScraper):
         DataFrame).
 
         Returns:
-            HTML bruto de cada página baixada.
+            HTML bruto de cada página baixada; com ``retomada``, a pasta, que
+                :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJMG,
@@ -125,14 +127,20 @@ class TJMGScraper(HTTPScraper):
             auto_chunk=auto_chunk,
         )
 
-        return _cjsg_download(
+        return baixar_com_retomada(
             inp,
-            sleep_time=self.sleep_time,
-            request_fn=self._request_with_retry,
-            session=self.session,
+            tribunal="TJMG",
+            metodo="cjsg",
+            baixar=lambda retomada: _cjsg_download(
+                inp,
+                sleep_time=self.sleep_time,
+                request_fn=self._request_with_retry,
+                session=self.session,
+                retomada=retomada,
+            ),
         )
 
-    def cjsg_parse(self, raw_pages: list) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
 
         A página "muitos resultados" levanta ``ValueError``, como no
@@ -140,12 +148,13 @@ class TJMGScraper(HTTPScraper):
         levanta :class:`~juscraper.courts.tjmg.parse.TJMGBuscaSemListaError`.
 
         Args:
-            raw_pages: Páginas devolvidas por :meth:`cjsg_download`.
+            raw_pages: Páginas devolvidas por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por acórdão, o mesmo DataFrame de :meth:`cjsg`.
         """
-        return _cjsg_parse(raw_pages)
+        return tabela_da_retomada(raw_pages, _cjsg_parse)
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -202,6 +211,14 @@ class TJMGScraper(HTTPScraper):
                   (str | date | None): nos mesmos formatos. Backend:
                   ``dataPublicacaoInicial`` /
                   ``dataPublicacaoFinal``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam: na busca categorizada, a lista completa
+                  não é pedida de novo, e na dividida por data, nem a janela
+                  completa. Cada retomada abre a sessão do captcha e pede a
+                  página 1 da busca. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

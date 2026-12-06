@@ -17,6 +17,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 from ...utils.params import exigir_algum_criterio, informado
@@ -25,7 +26,7 @@ from ...utils.params import exigir_algum_criterio, informado
 TipoDecisao = Literal["acordaos", "monocraticas", "todos"]
 
 
-class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin):
+class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJPE ``cjsg`` / ``cjsg_download``.
 
     Endpoint JSF/RichFaces com ViewState. Os kwargs que sobram caem aqui e

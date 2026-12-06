@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import model_validator
 
-from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, SearchBase
+from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, RetomadaMixin, SearchBase
 from ...utils.params import exigir_algum_criterio
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJAPScraper``.
@@ -20,7 +20,7 @@ Orgao = Literal["0", "tj", "recursal"]
 Votacao = Literal["0", "Unânime", "Maioria"]
 
 
-class InputCJSGTJAP(SearchBase):
+class InputCJSGTJAP(SearchBase, RetomadaMixin):
     """Accepted input for TJAP ``cjsg`` / ``cjsg_download``.
 
     Endpoint REST JSON da plataforma Tucujuris. Kwargs desconhecidos sao

@@ -2,7 +2,7 @@
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRN
@@ -60,6 +60,7 @@ def cjsg_download_manager(
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw results from the TJRN jurisprudence search.
 
@@ -74,6 +75,8 @@ def cjsg_download_manager(
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Raises:
         PaginaInesperadaError: Quando a primeira página pedida não traz
@@ -97,4 +100,5 @@ def cjsg_download_manager(
         sleep_time=sleep_time,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="decisões",
+        retomada=retomada,
     )

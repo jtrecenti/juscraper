@@ -169,6 +169,17 @@ class ConferenciaDePaginas:
                 f"{prefixo}{origem} repete os itens da página {repetida}; o portal ignorou o pedido de página.", **erro
             )
 
+    def registrar(self, pagina: int, chaves: Iterable[Hashable]) -> None:
+        """Guarda as chaves de uma página conferida antes, sem conferi-la de novo.
+
+        É a página gravada numa sessão anterior da retomada: conferida quando
+        chegou, com o total de então, ela entra só na conferência de repetição
+        das páginas novas.
+        """
+        conjunto = frozenset(chaves) - {None, ""}
+        if conjunto:
+            self._vistas.setdefault(conjunto, pagina)
+
     def conferir_itens(self, pagina: int, lidos: ItensDaPagina | None, *, url: str | None = None) -> None:
         """:meth:`conferir` com o que o gancho ``itens_da_pagina`` leu: ``(n_itens, chaves)``, ou ``None`` sem a lista.
 

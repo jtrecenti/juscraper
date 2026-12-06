@@ -8,11 +8,12 @@ de cada lugar já divergiram (o ``AttributeError`` de um, o ``RuntimeError`` de
 outro).
 """
 import ast
+from typing import TypeGuard
 
 import pytest
 
-from juscraper.core.failures import ErroComMotivo
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado
+from juscraper.core.failures import MOTIVOS_FALHA, ErroComMotivo
+from tests._ast_do_pacote import Funcao, argumento_nomeado, arvores_do_pacote, nome_chamado, nomes_em, nos_da_arvore
 from tests._helpers import excecoes_do_pacote
 
 MODULOS_DO_EXCEPT_POR_LINHA = [
@@ -42,7 +43,7 @@ MOTIVO_SO_EM = "core/failures.py"
 def test_except_do_lote_usa_constante_e_nao_tupla_escrita_a_mao(modulo):
     """O ``except`` do lote e da leitura por arquivo nomeia uma constante, como ``FALHAS_DE_LEITURA``."""
     tuplas = [
-        f"{modulo}:{no.lineno}" for no in ast.walk(arvores_do_pacote()[modulo])
+        f"{modulo}:{no.lineno}" for no in nos_da_arvore(arvores_do_pacote()[modulo])
         if isinstance(no, ast.ExceptHandler) and isinstance(no.type, ast.Tuple)
     ]
     assert tuplas == []
@@ -72,7 +73,7 @@ def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
     ``except ... as <erro>`` dentro do bloco.
     """
     linhas = []
-    for no in ast.walk(arvore):
+    for no in nos_da_arvore(arvore):
         if (
             isinstance(no, ast.Call) and nome_chamado(no) == "isinstance" and len(no.args) >= 2
             and "ErroDeGravacaoError" in ast.unparse(no.args[1])
@@ -154,7 +155,7 @@ def _le_status_da_resposta(no: ast.AST) -> bool:
 
 def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas que leem o status da resposta de uma exceção, em vez de chamar ``status_http`` ou ``e_status``."""
-    return [no.lineno for no in ast.walk(arvore) if isinstance(no, ast.expr) and _le_status_da_resposta(no)]
+    return [no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.expr) and _le_status_da_resposta(no)]
 
 
 def test_status_do_http_error_so_por_e_status():
@@ -180,3 +181,220 @@ resp.status_code == 403
 getattr(resp, "status_code", None)
 '''
     assert sorted(_status_lido_a_mao(ast.parse(codigo))) == [2, 3, 4]
+
+
+_TIPOS_DE_ERRO_DE_DISCO = frozenset({
+    "OSError", "IOError", "EnvironmentError", "ErroDeGravacaoError",
+    "PermissionError", "FileExistsError", "FileNotFoundError", "IsADirectoryError", "NotADirectoryError",
+})
+
+
+def _motivo_escrito_no_except_de_disco(arvore: ast.Module) -> list[int]:
+    """Linhas do ``except`` que captura erro de disco e escreve o motivo, por constante ``MOTIVO_*`` ou literal."""
+    linhas: list[int] = []
+    for no in nos_da_arvore(arvore):
+        if not (isinstance(no, ast.ExceptHandler) and no.type is not None):
+            continue
+        if not nomes_em(no.type) & _TIPOS_DE_ERRO_DE_DISCO:
+            continue
+        linhas.extend(
+            filho.lineno for corpo in no.body for filho in ast.walk(corpo)
+            if (isinstance(filho, ast.Name) and filho.id.startswith("MOTIVO_"))
+            or (isinstance(filho, ast.Constant) and filho.value in MOTIVOS_FALHA)
+        )
+    return linhas
+
+
+def test_erro_de_disco_sem_motivo_escrito_no_except():
+    """O ``except OSError`` não escreve o motivo: o ``ErroDeGravacaoError`` sai ``erro_de_gravacao`` pela fonte única.
+
+    As peças do ``_trf`` passavam ``MOTIVO_RESPOSTA_INESPERADA`` no ``except OSError``
+    da gravação, e o disco cheio saía ``resposta_inesperada``.
+    """
+    fora = [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items()
+        for linha in _motivo_escrito_no_except_de_disco(arvore)
+    ]
+    assert fora == []
+
+
+def test_gate_do_erro_de_disco_ve_cada_forma():
+    """O gate acha a constante e o literal no ``except`` de disco (subclasse e atributo inclusos), mas não em outro."""
+    codigo = '''
+try:
+    gravar()
+except OSError:
+    encerrar(MOTIVO_RESPOSTA_INESPERADA)
+except (BotChallengeBlockedError, ErroDeGravacaoError):
+    motivo = "resposta_inesperada"
+except ValueError:
+    motivo = MOTIVO_RESPOSTA_INESPERADA
+except PermissionError:
+    motivo = MOTIVO_RESPOSTA_INESPERADA
+except download.ErroDeGravacaoError:
+    motivo = MOTIVO_RESPOSTA_INESPERADA
+'''
+    assert sorted(_motivo_escrito_no_except_de_disco(ast.parse(codigo))) == [5, 7, 11, 13]
+
+
+PECAS_SO_EM = "core/pecas.py"
+
+
+_CONSTRUTORES_DA_CONSULTA = frozenset({"ConsultaComPecas", "_Consulta"})
+
+
+def _encerramento_de_pecas(arvore: ast.Module) -> list[int]:
+    """Linhas que encerram peças à mão.
+
+    Função ``*encerrar_pecas`` definida, ``encerradas=`` numa chamada ou a
+    consulta montada com o 5º campo (``encerradas``) posicional.
+    """
+    return [
+        no.lineno for no in nos_da_arvore(arvore)
+        if (isinstance(no, Funcao) and no.name.endswith("encerrar_pecas"))
+        or (isinstance(no, ast.Call) and (
+            argumento_nomeado(no, "encerradas") is not None
+            or (len(no.args) >= 5 and nome_chamado(no) in _CONSTRUTORES_DA_CONSULTA)
+        ))
+    ]
+
+
+def test_pecas_encerradas_so_por_encerrar_pecas():
+    """As peças que param num bloqueio ou num erro ao gravar saem de ``core/pecas.py::encerrar_pecas``.
+
+    O ``_trf`` e o ``_pje_api`` tinham cada um o seu ``_encerrar_pecas``, e um
+    deles escolhia o motivo do erro de disco por constante.
+    """
+    fora = [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != PECAS_SO_EM
+        for linha in _encerramento_de_pecas(arvore)
+    ]
+    assert fora == []
+
+
+def test_gate_das_pecas_encerradas_ve_cada_forma():
+    """O gate acha a função e o ``encerradas=``, nomeado ou posicional, mas não a chamada do helper."""
+    codigo = '''
+def _encerrar_pecas(consulta):
+    return consulta._replace(encerradas=2)
+_Consulta(html, motivo, [], [], encerradas=1)
+encerrar_pecas(parcial, ids, exc, rotulo="TRF5, processo 1", logger=logger)
+async def encerrar_pecas(consulta): ...
+pecas.ConsultaComPecas(html, motivo, [], falhas, len(extras))
+_Consulta(html, None, paths, falhas)
+'''
+    assert sorted(_encerramento_de_pecas(ast.parse(codigo))) == [2, 3, 4, 6, 7]
+
+
+COLUNAS_SO_EM = "core/failures.py"
+
+
+def _colunas_preenchidas_a_mao(arvore: ast.Module) -> list[int]:
+    """Linhas de ``{**dict.fromkeys(...), ...}``, a linha preenchida sem ``linha_com_colunas``."""
+    return [
+        no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Dict)
+        and any(
+            chave is None and isinstance(valor, ast.Call) and ast.unparse(valor.func) == "dict.fromkeys"
+            for chave, valor in zip(no.keys, no.values, strict=True)
+        )
+    ]
+
+
+def test_linha_nao_lida_preenchida_so_por_linha_com_colunas():
+    """As colunas que faltam na linha não lida vêm de ``core/failures.py::linha_com_colunas``.
+
+    O ``_trf``, o ``_pje_api``, o TRF6 e o PDPJ tinham cada um a sua cópia.
+    """
+    fora = [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != COLUNAS_SO_EM
+        for linha in _colunas_preenchidas_a_mao(arvore)
+    ]
+    assert fora == []
+
+
+def test_gate_das_colunas_ve_cada_forma():
+    """O gate acha o desempacotamento de ``dict.fromkeys``, mas não o ``dict.fromkeys`` solto."""
+    codigo = '''
+linha = {**dict.fromkeys(COLUNAS_DETALHE), **row}
+linha = {"id_cnj": cnj, **dict.fromkeys(COLUNAS)}
+ordem = list(dict.fromkeys(colunas))
+'''
+    assert sorted(_colunas_preenchidas_a_mao(ast.parse(codigo))) == [2, 3]
+
+
+def _anotada_como_excecao(anotacao: ast.expr | None) -> bool:
+    """A anotação cita ``Exception``, ``BaseException`` ou uma classe ``...Error`` (também ``requests.HTTPError``)."""
+    return anotacao is not None and any(
+        nome in {"Exception", "BaseException"} or nome.endswith("Error") for nome in nomes_em(anotacao)
+    )
+
+
+_NOMES_DE_EXCECAO = frozenset({"exc", "erro", "err", "error", "excecao"})
+"""Nomes que o pacote dá à exceção desempacotada num laço, como ``for i, f, exc in falhas``."""
+
+
+def _nome_de_excecao(no: ast.AST) -> TypeGuard[ast.Name]:
+    return isinstance(no, ast.Name) and (no.id in _NOMES_DE_EXCECAO or no.id.startswith("erro_"))
+
+
+def _excecoes_por_repr(arvore: ast.Module) -> list[int]:
+    """Linhas que descrevem uma exceção por ``{<erro>!r}`` ou ``repr(<erro>)``, sem as notas.
+
+    A exceção é o nome de um ``except ... as <erro>`` da função (ou de uma que
+    a contém), um parâmetro anotado como exceção ou ``exc``, ``erro``, ``err``,
+    ``error``, ``excecao`` ou ``erro_*`` desempacotado num laço.
+    """
+    linhas: set[int] = set()
+    for funcao in nos_da_arvore(arvore):
+        if not isinstance(funcao, Funcao):
+            continue
+        argumentos = [*funcao.args.posonlyargs, *funcao.args.args, *funcao.args.kwonlyargs]
+        excecoes = {arg.arg for arg in argumentos if _anotada_como_excecao(arg.annotation)}
+        citadas: list[tuple[int, ast.expr]] = []
+        for no in ast.walk(funcao):
+            if isinstance(no, ast.ExceptHandler) and no.name:
+                excecoes.add(no.name)
+            elif isinstance(no, ast.For | ast.AsyncFor | ast.comprehension):
+                excecoes |= {alvo.id for alvo in ast.walk(no.target) if _nome_de_excecao(alvo)}
+            elif isinstance(no, ast.FormattedValue) and no.conversion == ord("r"):
+                citadas.append((no.lineno, no.value))
+            elif isinstance(no, ast.Call) and nome_chamado(no) == "repr" and no.args:
+                citadas.append((no.lineno, no.args[0]))
+        linhas.update(linha for linha, valor in citadas if isinstance(valor, ast.Name) and valor.id in excecoes)
+    return sorted(linhas)
+
+
+def test_excecao_na_mensagem_so_por_descrever_erro():
+    """Fora de ``core/failures.py``, a mensagem que cita uma exceção a descreve por ``descrever_erro``.
+
+    ``{exc!r}`` não mostra as notas do erro, e elas trazem a pasta que ficou
+    com os arquivos baixados ou as falhas anteriores ao 401. O ``ColetaParcialError``
+    do laço de páginas, da divisão por data, do PDPJ e do TJPE as perdia.
+    """
+    fora = [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
+        for linha in _excecoes_por_repr(arvore)
+    ]
+    assert fora == []
+
+
+def test_gate_do_repr_ve_cada_forma():
+    """O gate acha o ``!r`` e o ``repr`` do erro capturado e do parâmetro de exceção, mas não de outro valor."""
+    codigo = '''
+def mensagem(pagina: int, exc: Exception, causa: BaseException | None) -> str:
+    return f"{pagina!r} {exc!r} {causa!r}"
+
+def baixar(valor):
+    try:
+        pedir(valor)
+    except ValueError as erro:
+        def dizer():
+            return f"{erro!r}"
+        raise RuntimeError(repr(erro) + repr(valor) + f"{valor!r} {erro}")
+
+def resumir(falhas):
+    textos = [f"{i} a {f}: {exc!r}" for i, f, exc in falhas]
+    for pagina, erro_da_pagina in falhas:
+        textos.append(f"{pagina!r}: {erro_da_pagina!r}")
+'''
+    assert _excecoes_por_repr(ast.parse(codigo)) == [3, 10, 11, 14, 16]

@@ -11,13 +11,15 @@ from pydantic import ValidationError
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 
 
-def test_resume_sem_checkpoint_dir_e_recusado():
-    with pytest.raises(ValidationError, match=r"resume=True exige checkpoint_dir\."):
-        InputListarDecisoesFalcao(pesquisa="dano moral", resume=True)
+def test_retomada_e_campo_do_schema(tmp_path):
+    assert InputListarDecisoesFalcao(pesquisa="dano moral", retomada=tmp_path).retomada == tmp_path
 
 
-def test_resume_com_checkpoint_dir_passa(tmp_path):
-    assert InputListarDecisoesFalcao(pesquisa="dano moral", resume=True, checkpoint_dir=tmp_path).resume
+@pytest.mark.parametrize("antigo", ["checkpoint_dir", "resume"])
+def test_nomes_antigos_nao_sao_campos_do_schema(antigo):
+    """O client os resolve antes do schema (``resolver_checkpoint_deprecado``)."""
+    with pytest.raises(ValidationError, match=antigo):
+        InputListarDecisoesFalcao.model_validate({"pesquisa": "dano moral", antigo: True})
 
 
 def test_fim_sozinho_antes_do_piso_e_recusado():

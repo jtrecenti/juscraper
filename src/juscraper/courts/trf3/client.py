@@ -29,6 +29,7 @@ import pandas as pd
 
 from ...core.http import RequestPolicy
 from ...schemas import CnjInputBase
+from ...utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
@@ -153,7 +154,7 @@ class TRF3Scraper(PJeAPIScraper):
                 ``pecas_falhas``. Aguarde alguns minutos ou troque de IP e peça
                 de novo só as linhas com ``motivo_falha``. Um erro ao gravar
                 uma peça (disco cheio, sem permissão) para as peças daquele
-                processo do mesmo jeito, com ``resposta_inesperada``, e o lote
+                processo do mesmo jeito, com ``erro_de_gravacao``, e o lote
                 segue.
 
         Raises:
@@ -275,7 +276,7 @@ class TRF3Scraper(PJeAPIScraper):
                   ``"11ª Turma Recursal da Seção Judiciária de São Paulo"``)
                   ou pelo nome indexado da opção (``"TERCEIRA TURMA"``,
                   ``"11ª TURMA RECURSAL DE SÃO PAULO"``), sem diferença de
-                  caixa e de espaços. O valor da coluna ``orgao_julgador``
+                  acento, caixa e espaços. O valor da coluna ``orgao_julgador``
                   do resultado também serve: "1a. seção" vira "1A", como no
                   formulário, então ``"QUINTA TURMA - 1A. SEÇÃO"`` casa com
                   a opção ``QUINTA TURMA - 1a. SEÇÃO``. A busca manda o par
@@ -324,6 +325,11 @@ class TRF3Scraper(PJeAPIScraper):
                   formatos. Não combina com ``data_julgamento_*``.
                 * ``tamanho_pagina`` (Literal[10, 30, 50]): 10 (default), 30 ou 50 documentos
                   por página.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             TypeError: Quando todos os erros são kwargs desconhecidos.
@@ -381,13 +387,14 @@ class TRF3Scraper(PJeAPIScraper):
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> list[str]:
+    ) -> list[str] | str:
         """Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
 
         Returns:
-            HTML de cada página baixada, na ordem pedida.
+            HTML de cada página baixada, na ordem pedida; com ``retomada``, a
+                pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTRF3,
@@ -398,21 +405,27 @@ class TRF3Scraper(PJeAPIScraper):
             conferir_pesquisa=True,
             nullable_pesquisa=True,
         )
-        with build_cjsg_session() as session:
-            return cjsg_download_manager(
-                inp,
-                request_fn=self._request_with_retry,
-                session=session,
-                sleep_time=self.sleep_time,
-            )
 
-    def cjsg_parse(self, resultados_brutos: list[str]) -> pd.DataFrame:
+        def baixar(retomada: Retomada | None) -> list[str]:
+            with build_cjsg_session() as session:
+                return cjsg_download_manager(
+                    inp,
+                    request_fn=self._request_with_retry,
+                    session=session,
+                    sleep_time=self.sleep_time,
+                    retomada=retomada,
+                )
+
+        return baixar_com_retomada(inp, tribunal="TRF3", metodo="cjsg", baixar=baixar)
+
+    def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Converte as páginas de :meth:`cjsg_download` em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

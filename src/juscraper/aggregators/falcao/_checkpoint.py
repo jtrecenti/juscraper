@@ -56,17 +56,17 @@ def _divisao_valida(divisao: object) -> bool:
     )
 
 
-def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> tuple[int | None, dict | None]:
-    """Cria o checkpoint ou valida o existente; devolve o total e a divisão da sessão anterior."""
-    if not resume:
+def _abrir(diretorio: Path, identidade: dict) -> tuple[int | None, dict | None]:
+    """Cria o checkpoint na pasta vazia ou ausente, ou valida o existente; devolve o total e a divisão anterior."""
+    if not (diretorio / MANIFESTO).exists():
         if diretorio.exists() and (not diretorio.is_dir() or any(diretorio.iterdir())):
             raise ValueError(
-                f"checkpoint_dir ocupado ({diretorio}); use resume=True para continuar a coleta "
-                "ou outro diretório para uma coleta nova."
+                f"A pasta de retomada {diretorio} tem arquivos que não são de uma coleta do Falcao; "
+                "use uma pasta vazia ou nova."
             )
         _gravar_manifesto(diretorio, identidade, None)
         return None, None
-    corrompido = f"Checkpoint inexistente ou corrompido em {diretorio}"
+    corrompido = f"O manifesto da pasta de retomada {diretorio} está corrompido"
     try:
         manifesto = json.loads((diretorio / MANIFESTO).read_text(encoding="utf-8"))
         versao, anterior, total = manifesto["version"], manifesto["identity"], manifesto["total"]
@@ -83,9 +83,9 @@ def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> tuple[int | No
     if anterior != identidade:
         diferentes = sorted(k for k in anterior.keys() | identidade.keys() if anterior.get(k) != identidade.get(k))
         raise ValueError(
-            f"Checkpoint incompatível com a busca: {diretorio} guarda outra busca "
+            f"A pasta de retomada {diretorio} guarda outra busca "
             f"(parâmetros do backend que diferem: {', '.join(diferentes)}). "
-            "Repita os mesmos filtros ou use outro diretório."
+            "Repita os mesmos filtros ou use outra pasta."
         )
     return total, divisao
 
@@ -132,19 +132,20 @@ class Checkpoint:
         diretorio: Pasta do checkpoint.
         identidade: Parâmetros da busca enviados ao backend, sem página nem
             sessão. ``colecao`` entra no nome dos arquivos de página.
-        resume: ``False`` exige pasta ausente ou vazia; ``True`` exige o
-            manifesto de uma busca com a mesma ``identidade``.
+
+    A pasta com :data:`MANIFESTO` é retomada e precisa guardar a mesma
+    ``identidade``; a vazia ou ausente começa uma coleta nova.
 
     Raises:
-        ValueError: Pasta ocupada sem ``resume``; checkpoint inexistente,
-            corrompido ou de outra busca com ``resume``.
+        ValueError: Pasta com outros arquivos e sem manifesto; manifesto
+            corrompido ou de outra busca.
     """
 
-    def __init__(self, diretorio: Path, identidade: dict, *, resume: bool) -> None:
+    def __init__(self, diretorio: Path, identidade: dict) -> None:
         self.diretorio = diretorio
         self.identidade = identidade
         self.colecao: str = identidade["colecao"]
-        self.total, self.divisao = _abrir(diretorio, identidade, resume=resume)
+        self.total, self.divisao = _abrir(diretorio, identidade)
         # As páginas da raiz de uma busca dividida não seguem a numeração da busca: não há o que pular.
         self.gravadas = set() if self.divisao is not None else _paginas_gravadas(diretorio, self.colecao)
 

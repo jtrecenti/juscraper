@@ -20,13 +20,14 @@ from ...schemas import (
     OutputCJSGBase,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
+    RetomadaMixin,
     SearchBase,
 )
 from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
 
-class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin):
+class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJMG ``cjsg`` / ``cjsg_download``.
 
     Endpoint HTML com captcha numerico de 5 digitos decodificado via
@@ -34,6 +35,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     ``extra="forbid"`` herdado de :class:`SearchBase`. Filtros de data herdados dos mixins.
     ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento a busca que o
     portal recusa por passar de 5.000 resultados ("muitos resultados").
+    ``retomada`` (de :class:`RetomadaMixin`) é a pasta da coleta retomável.
     ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
     do captcha: o formulario exige as palavras ou um campo que a biblioteca
     nao envia (orgao julgador, relator, referencia legislativa).

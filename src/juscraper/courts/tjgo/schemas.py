@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, model_validator
 
-from ...schemas import DataPublicacaoMixin, OutputCJSGBase, SearchBase, TamanhoPagina
+from ...schemas import DataPublicacaoMixin, OutputCJSGBase, RetomadaMixin, SearchBase, TamanhoPagina
 from ...schemas.types import _coerce_id_filtro_unico
 
 # Opcoes do seletor "Instancia" do formulario do Projudi (nov/2026): ``15``
@@ -45,7 +45,7 @@ ORGAOS_POR_INSTANCIA_E_AREA: dict[tuple[str, str], frozenset[str]] = {
 }
 
 
-class InputCJSGTJGO(SearchBase, DataPublicacaoMixin):
+class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
     """Accepted input for TJGO ``cjsg`` / ``cjsg_download``.
 
     Endpoint HTML Projudi. Filtro de data de publicacao vem de

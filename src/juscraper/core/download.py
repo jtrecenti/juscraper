@@ -19,6 +19,11 @@ class ErroDeGravacaoError(OSError, ErroComMotivo):
     motivo = MOTIVO_ERRO_DE_GRAVACAO
 
 
+def temporario(destino: Path) -> Path:
+    """O arquivo temporário em que :func:`gravar_arquivo` grava antes de renomear para ``destino``."""
+    return destino.with_suffix(".tmp")
+
+
 def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
     """Grava ``conteudo`` em ``destino`` por arquivo temporário renomeado.
 
@@ -29,14 +34,14 @@ def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
     Raises:
         ErroDeGravacaoError: O ``OSError`` da criação das pastas ou da gravação.
     """
-    temporario = destino.with_suffix(".tmp")
+    provisorio = temporario(destino)
     try:
         destino.parent.mkdir(parents=True, exist_ok=True)
-        temporario.write_bytes(conteudo)
-        temporario.replace(destino)
+        provisorio.write_bytes(conteudo)
+        provisorio.replace(destino)
     except OSError as exc:
         with contextlib.suppress(OSError):
-            temporario.unlink(missing_ok=True)
+            provisorio.unlink(missing_ok=True)
         raise erro_de_gravacao(exc) from exc
     return destino
 
@@ -53,17 +58,17 @@ def gravar_textos(destinos: dict[Path, str]) -> None:
         ErroDeGravacaoError: O ``OSError`` da criação das pastas, da gravação
             ou da renomeação; os temporários são apagados.
     """
-    temporarios = {destino: destino.with_suffix(".tmp") for destino in destinos}
+    temporarios = {destino: temporario(destino) for destino in destinos}
     try:
         for destino, texto in destinos.items():
             destino.parent.mkdir(parents=True, exist_ok=True)
             temporarios[destino].write_text(texto, encoding="utf-8")
-        for destino, temporario in temporarios.items():
-            temporario.replace(destino)
+        for destino, provisorio in temporarios.items():
+            provisorio.replace(destino)
     except OSError as exc:
-        for temporario in temporarios.values():
+        for provisorio in temporarios.values():
             with contextlib.suppress(OSError):
-                temporario.unlink(missing_ok=True)
+                provisorio.unlink(missing_ok=True)
         raise erro_de_gravacao(exc) from exc
 
 

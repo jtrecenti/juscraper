@@ -19,7 +19,8 @@ from juscraper.utils.divisao_por_data import (
     leitores_json,
     partir_ao_meio,
 )
-from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
+from juscraper.utils.pagination import RespostaJson, Retomada, selecao_de_paginas, tabela_da_retomada
+from tests._helpers import com_nota
 
 HOJE = date(2024, 12, 31)
 PISO = date(2024, 1, 1)
@@ -46,15 +47,17 @@ class _Portal:
         self.teto = teto
         self.pedidos: list[tuple[date | None, date | None, int]] = []
         self.falhar_em: tuple[date | None, date | None, int] | None = None
+        self.nota: str | None = None
         self.ignora_datas = False
-        # Como o ComunicaCNJ: a contagem para no teto, em vez de trazer o total inteiro.
-        self.contagem_para_no_teto = False
+        # Onde a contagem para (``BuscaComTeto.teto_da_contagem``): no teto, como no ComunicaCNJ, ou acima
+        # dele, como no Falcão. ``None`` traz o total inteiro.
+        self.teto_da_contagem: int | None = None
 
     def buscar(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
         janela = (_data(inicio), _data(fim))
         self.pedidos.append((*janela, pagina))
         if (*janela, pagina) == self.falhar_em:
-            raise ConnectionError("portal caiu")
+            raise com_nota(ConnectionError("portal caiu"), self.nota)
         assert pagina * POR_PAGINA <= self.teto or pagina == 1, "pedido além do teto do portal"
         if self.ignora_datas:
             janela = (None, None)
@@ -64,7 +67,7 @@ class _Portal:
             or (item["data"] is not None and (janela[0] or date.min) <= item["data"] <= (janela[1] or date.max))
         ]
         corte = (pagina - 1) * POR_PAGINA
-        total = min(len(na_janela), self.teto) if self.contagem_para_no_teto else len(na_janela)
+        total = len(na_janela) if self.teto_da_contagem is None else min(len(na_janela), self.teto_da_contagem)
         return {"total": total, "itens": na_janela[corte:corte + POR_PAGINA]}
 
 
@@ -76,7 +79,7 @@ def _baixar(
     )
 
 
-def _busca(portal: _Portal, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
+def _busca(portal: _Portal, sleep_time: float = 0.0, nota_da_divisao: str = "") -> BuscaComTeto[dict]:
     return BuscaComTeto(
         tribunal="TJXX",
         rotulo="data_julgamento",
@@ -89,8 +92,9 @@ def _busca(portal: _Portal, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
         chave=lambda item: item["id"],
         parse=lambda paginas: pd.DataFrame([item for pagina in paginas for item in pagina["itens"]]),
         sleep_time=sleep_time,
-        contagem_para_no_teto=portal.contagem_para_no_teto,
-        data_do_item=(lambda item: item["data"]) if portal.contagem_para_no_teto else None,
+        teto_da_contagem=portal.teto_da_contagem,
+        data_do_item=None if portal.teto_da_contagem is None else (lambda item: item["data"]),
+        nota_da_divisao=nota_da_divisao,
     )
 
 
@@ -130,11 +134,12 @@ def test_busca_acima_do_teto_e_dividida_ate_caber_e_devolve_tudo():
     with pytest.warns(UserWarning, match="a busca tem 25 resultados") as avisos:
         paginas = _baixar(portal)
 
-    # Um aviso só, na primeira divisão, com o tamanho da coleta.
+    # Um aviso só, na primeira divisão, com o tamanho da coleta e a dica de retomada, sem nota do portal.
     assert [str(aviso.message) for aviso in avisos] == [
         "TJXX: a busca tem 25 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
         "data_julgamento e baixada inteira, em cerca de 13 requisições. Para baixar só até o teto, passe "
-        "auto_chunk=False."
+        "auto_chunk=False. Com retomada=<pasta>, a coleta interrompida continua na chamada repetida com a mesma "
+        "pasta, sem pedir de novo as páginas recebidas."
     ]
 
     # Da janela mais recente para a mais antiga, e dentro de cada uma na ordem do portal.
@@ -147,7 +152,7 @@ def test_busca_acima_do_teto_e_dividida_ate_caber_e_devolve_tudo():
 def test_contagem_que_para_no_teto_divide_a_janela_no_teto_e_devolve_tudo():
     """ComunicaCNJ: a contagem 6 com teto 6 pode ser 6 ou mais, e as janelas somam além do dobro dela."""
     portal = _Portal(_um_por_dia(25), teto=6)
-    portal.contagem_para_no_teto = True
+    portal.teto_da_contagem = portal.teto
 
     with pytest.warns(UserWarning, match="a busca tem pelo menos 6 resultados") as avisos:
         paginas = _baixar(portal)
@@ -159,12 +164,44 @@ def test_contagem_que_para_no_teto_divide_a_janela_no_teto_e_devolve_tudo():
 def test_contagem_no_teto_num_dia_so_avisa_pelo_menos():
     cheio = PISO + timedelta(days=40)
     portal = _Portal([{"id": i, "data": cheio} for i in range(100, 109)], teto=6)
-    portal.contagem_para_no_teto = True
+    portal.teto_da_contagem = portal.teto
 
-    with pytest.warns(UserWarning, match=rf"o dia {cheio} tem pelo menos 6 resultados"):
+    with pytest.warns(UserWarning, match=rf"em 1 dia, .*: {cheio} \(pelo menos 6\)\. .*se houver") as avisos:
         paginas = _baixar(portal)
 
+    assert str(avisos[-1].message) == (
+        f"TJXX: em 1 dia, a contagem chega aos 6 resultados que o portal entrega de uma busca: {cheio} (pelo "
+        "menos 6). Os demais desse dia, se houver, não foram baixados: a contagem parou no teto e não diz quantos "
+        "são. Restrinja a busca por outro filtro para alcançá-los."
+    )
+
     assert _ids(paginas) == [100, 101, 102, 103, 104, 105]
+
+
+def test_contagem_que_para_acima_do_teto_divide_e_diz_pelo_menos_so_quando_parou():
+    """Falcão: entrega 6 e conta até 20. A contagem parada diz "pelo menos"; abaixo dela, é o total real."""
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.teto_da_contagem = 20
+    nota = " O portal bloqueia o IP."
+
+    with pytest.warns(UserWarning, match="a busca tem pelo menos 20 resultados") as avisos:
+        paginas = baixar_dividindo_por_data(_busca(portal, nota_da_divisao=nota), None, None)
+
+    assert [str(aviso.message) for aviso in avisos] == [
+        "TJXX: a busca tem pelo menos 20 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
+        "data_julgamento e baixada inteira, em pelo menos 10 requisições. A contagem parou e não diz o total: um "
+        "termo amplo pode render o teto em cada dia do intervalo, numa coleta muito longa. Para baixar só até o "
+        "teto, passe auto_chunk=False. O portal bloqueia o IP. Com retomada=<pasta>, a coleta interrompida continua "
+        "na chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas."
+    ]
+    assert _ids(paginas) == list(reversed(range(25)))
+
+    portal = _Portal(_um_por_dia(10), teto=6)
+    portal.teto_da_contagem = 20
+    with pytest.warns(UserWarning, match="a busca tem 10 resultados") as avisos:
+        paginas = _baixar(portal)
+    assert "em cerca de 5 requisições. Para baixar" in str(avisos[0].message)
+    assert _ids(paginas) == list(reversed(range(10)))
 
 
 def test_limites_de_quem_chamou_sao_o_ponto_de_partida_da_divisao():
@@ -203,12 +240,89 @@ def test_dia_que_sozinho_passa_do_teto_vem_ate_o_teto_com_aviso():
     itens = [{"id": i, "data": cheio} for i in range(100, 109)] + _um_por_dia(4)
     portal = _Portal(itens, teto=6)
 
-    with pytest.warns(UserWarning, match=rf"o dia {cheio} tem 9 resultados.*só entrega os 6 primeiros") as avisos:
+    with pytest.warns(UserWarning, match=rf"passam dos 6 primeiros .*: {cheio} \(9\)\. .*de fora 3 ") as avisos:
         paginas = _baixar(portal)
 
     assert len(avisos) == 2  # o da primeira divisão e o do dia
     assert _ids(paginas) == [100, 101, 102, 103, 104, 105, 3, 2, 1, 0]
     assert (cheio, cheio, 4) not in portal.pedidos
+
+
+def _dias_cheios(n_dias: int) -> list[dict]:
+    """9 itens em cada um de ``n_dias`` dias seguidos, a partir de ``PISO``."""
+    return [{"id": 100 * d + i, "data": PISO + timedelta(days=d)} for d in range(n_dias) for i in range(9)]
+
+
+def test_varios_dias_acima_do_teto_dao_um_aviso_so_ao_fim():
+    """Um aviso por dia soltaria centenas num termo amplo: sai um, com 10 dias, "e mais N" e o que faltou."""
+    dias = [PISO + timedelta(days=d) for d in range(12)]
+    portal = _Portal(_dias_cheios(12), teto=6)
+
+    with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
+        paginas = _baixar(portal)
+
+    assert len(avisos) == 2  # o da primeira divisão e o dos dias
+    listados = ", ".join(f"{dia} (9)" for dia in dias[:10])
+    assert str(avisos[1].message) == (
+        f"TJXX: em 12 dias, os resultados passam dos 6 primeiros que o portal entrega de uma busca: {listados} e "
+        "mais 2 dias. Os demais desses dias não foram baixados: ficaram de fora 36 resultados. Restrinja a busca "
+        "por outro filtro para alcançá-los."
+    )
+    assert len(_ids(paginas)) == 12 * 6
+
+
+def test_dias_acima_do_teto_com_a_contagem_parada_dizem_pelo_menos():
+    """Como o Falcão: o dia contado em 20 tem pelo menos 14 fora do alcance; o contado em 9, exatamente 3."""
+    contado_em_20 = [{"id": i, "data": PISO} for i in range(25)]
+    contado_em_9 = [{"id": 100 + i, "data": PISO + timedelta(days=1)} for i in range(9)]
+    portal = _Portal(contado_em_20 + contado_em_9, teto=6)
+    portal.teto_da_contagem = 20
+
+    with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
+        _baixar(portal)
+
+    assert str(avisos[-1].message) == (
+        f"TJXX: em 2 dias, os resultados passam dos 6 primeiros que o portal entrega de uma busca: {PISO} (pelo "
+        f"menos 20), {PISO + timedelta(days=1)} (9). Os demais desses dias não foram baixados: ficaram de fora pelo "
+        "menos 17 resultados. Restrinja a busca por outro filtro para alcançá-los."
+    )
+
+
+_CHEIO = PISO + timedelta(days=40)
+
+
+def _portal_que_cai_depois_do_dia_cheio() -> _Portal:
+    """O dia ``_CHEIO`` passa do teto de 6 e é baixado; a primeira janela mais antiga que ele cai."""
+    portal = _Portal([{"id": i, "data": _CHEIO} for i in range(100, 109)] + _um_por_dia(4), teto=6)
+    buscar = portal.buscar
+
+    def cai_antes_do_dia_cheio(inicio: str | None, fim: str | None, pagina: int) -> dict:
+        if fim is not None and date.fromisoformat(fim) < _CHEIO:
+            raise ConnectionError("portal caiu")
+        return buscar(inicio, fim, pagina)
+
+    portal.buscar = cai_antes_do_dia_cheio  # type: ignore[method-assign]
+    return portal
+
+
+def test_coleta_parcial_avisa_os_dias_acima_do_teto_antes_do_erro():
+    portal = _portal_que_cai_depois_do_dia_cheio()
+    with pytest.warns(UserWarning, match="^TJXX: ") as avisos, pytest.raises(ColetaParcialError) as erro:
+        _baixar(portal)
+
+    assert f"em 1 dia, os resultados passam dos 6 primeiros que o portal entrega de uma busca: {_CHEIO} (9)" in str(
+        avisos[-1].message
+    )
+    assert _ids([{"itens": erro.value.resultado.to_dict("records")}]) == list(range(100, 106))
+
+
+@pytest.mark.filterwarnings("ignore:.*Ela será dividida:UserWarning")
+def test_com_avisos_como_erro_a_coleta_parcial_levanta_o_erro_e_nao_o_aviso_dos_dias():
+    """Com ``-W error`` (como nesta suíte), o aviso dos dias não toma o lugar do erro, que traz o parcial."""
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(_portal_que_cai_depois_do_dia_cheio())
+
+    assert len(erro.value.resultado) == 6
 
 
 class _PortalSemListaAcimaDoTeto(_Portal):
@@ -231,9 +345,11 @@ def test_sem_lista_acima_do_teto_o_dia_cheio_fica_de_fora_com_avisos():
     assert [str(aviso.message) for aviso in avisos] == [
         "TJXX: a busca tem 13 resultados, e o portal não lista a busca com mais de 6. Ela será dividida por "
         "data_julgamento e baixada inteira, em cerca de 7 requisições. Para não dividir, restrinja a busca; com "
-        "auto_chunk=False, a busca acima do teto levanta.",
-        f"TJXX: o dia {cheio} tem 9 resultados, e o portal não lista a busca com mais de 6; nenhum desses "
-        "resultados foi baixado. Restrinja a busca por outro filtro para alcançá-los.",
+        "auto_chunk=False, a busca acima do teto levanta. Com retomada=<pasta>, a coleta interrompida continua na "
+        "chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas.",
+        f"TJXX: em 1 dia, os resultados passam de 6, o máximo com que o portal lista uma busca: {cheio} (9). "
+        "Nenhum resultado desse dia foi baixado: ficaram de fora 9 resultados. Restrinja a busca por outro filtro "
+        "para alcançá-los.",
         "TJXX: a busca informou 13 resultados, e as janelas de data_julgamento somaram 4. A diferença não foi "
         "baixada: é registro sem essa data, com data fora do intervalo dividido, ou que saiu do índice do portal "
         "durante a coleta.",
@@ -247,7 +363,7 @@ def test_sem_lista_acima_do_teto_a_busca_de_um_dia_cheio_volta_vazia():
     portal = _PortalSemListaAcimaDoTeto([{"id": i, "data": cheio} for i in range(9)], teto=6)
     busca = replace(_busca(portal), lista_acima_do_teto=False)
 
-    with pytest.warns(UserWarning, match=f"o dia {cheio} tem 9 resultados") as avisos:
+    with pytest.warns(UserWarning, match=rf"em 1 dia, .*: {cheio} \(9\)") as avisos:
         assert baixar_dividindo_por_data(busca, cheio.isoformat(), cheio.isoformat()) == []
 
     assert len(avisos) == 1
@@ -337,6 +453,18 @@ def test_falha_depois_da_divisao_preserva_o_que_foi_baixado():
     assert portal.pedidos[-1] == falha
 
 
+def test_nota_da_falha_da_janela_entra_na_mensagem():
+    """A nota do erro da janela sai na mensagem, que o ``{exc!r}`` não mostrava."""
+    portal = _Portal(_um_por_dia(25), teto=6)
+    _baixar(portal)
+    portal.falhar_em = [pedido for pedido in portal.pedidos if pedido[2] == 3][2]
+    portal.pedidos = []
+    portal.nota = "Antes do 401, 2 download(s) falharam."
+
+    with pytest.raises(ColetaParcialError, match=r": ConnectionError\('portal caiu'\) Antes do 401, 2 download"):
+        _baixar(portal)
+
+
 @pytest.mark.parametrize("falha", [(None, None, 1), (date(2024, 7, 2), HOJE, 1)])
 def test_falha_sem_pagina_baixada_sobe_como_veio(falha):
     portal = _Portal(_um_por_dia(25), teto=6)
@@ -374,7 +502,7 @@ def test_pagina_que_nao_divide_o_teto_para_na_ultima_pagina_inteira():
     assert len(portal.pedidos) > 4  # foi dividida, em vez de pedir a página 4 da busca inteira
 
 
-@pytest.mark.filterwarnings("ignore:.*o dia .* tem 25 resultados:UserWarning")
+@pytest.mark.filterwarnings("ignore:.*os resultados passam dos 6 primeiros:UserWarning")
 def test_portal_que_ignora_o_filtro_de_data_interrompe_a_coleta():
     """Sem a trava, a divisão desceria a cada dia do intervalo baixando o teto em todos."""
     portal = _Portal(_um_por_dia(25), teto=6)
@@ -426,11 +554,11 @@ def test_pagina_seguinte_conferida(troca, mensagem):
         _baixar(portal)
 
 
-@pytest.mark.filterwarnings("ignore:.*o dia .* tem pelo menos:UserWarning")
+@pytest.mark.filterwarnings("ignore:.*a contagem chega aos 6 resultados:UserWarning")
 def test_contagem_no_teto_sem_a_conferencia_da_soma_para_pela_data_dos_itens():
     """Sem total real, a soma não acusa o filtro ignorado; a data de um item fora da janela acusa."""
     portal = _Portal(_um_por_dia(25), teto=6)
-    portal.contagem_para_no_teto = True
+    portal.teto_da_contagem = portal.teto
     portal.ignora_datas = True
 
     with pytest.raises((ColetaParcialError, RespostaInesperadaDaDivisaoError)) as erro:
@@ -446,7 +574,7 @@ def test_so_o_fim_antes_do_piso_nao_inverte_a_janela():
     antes = PISO - timedelta(days=10)
     portal = _Portal([{"id": i, "data": antes} for i in range(9)], teto=6)
 
-    with pytest.warns(UserWarning, match=rf"o dia {antes} tem 9 resultados"):
+    with pytest.warns(UserWarning, match=rf"em 1 dia, .*: {antes} \(9\)"):
         paginas = _baixar(portal, None, antes)
 
     assert portal.pedidos[1] == (antes, antes, 1)
@@ -465,14 +593,42 @@ def test_item_sem_chave_nao_conta_como_repetido_entre_janelas():
     assert _ids(paginas) == [None, 5, None]
 
 
-def test_contagem_que_para_no_teto_exige_a_trava_das_datas():
+@pytest.mark.parametrize("teto_da_contagem", [6, 20])
+def test_contagem_que_para_exige_a_trava_das_datas(teto_da_contagem):
     with pytest.raises(TypeError, match="exige data_do_item"):
         BuscaComTeto(
             tribunal="TJXX", rotulo="data_julgamento", teto=6, por_pagina=POR_PAGINA, piso=PISO,
             buscar=_Portal([], teto=6).buscar, contar_resultados=lambda pagina: pagina.get("total"),
             itens=lambda pagina: pagina.get("itens"), chave=lambda item: item["id"], parse=pd.DataFrame, sleep_time=0,
-            contagem_para_no_teto=True,
+            teto_da_contagem=teto_da_contagem,
         )
+
+
+@pytest.mark.parametrize(
+    ("teto_da_contagem", "alcance", "parou"),
+    [
+        (None, 9, []),  # total inteiro: a última página inteira dentro do teto
+        (10, 10, [10, 19, 20]),  # para no teto (ComunicaCNJ): a última página é a parcial, e o teto diz "pelo menos"
+        (20, 9, [20]),  # para acima do teto (Falcão): abaixo de 20, a contagem é o total real
+    ],
+)
+def test_teto_da_contagem_diz_onde_a_contagem_para_no_teto_ou_acima_dele(teto_da_contagem, alcance, parou):
+    """O campo único faz o que faziam ``contagem_para_no_teto`` (no teto) e ``teto_da_contagem`` (acima)."""
+    busca = replace(
+        _busca(_Portal([], teto=10)), por_pagina=3, teto_da_contagem=teto_da_contagem, data_do_item=lambda i: i["data"]
+    )
+    totais = [9, 10, 19, 20]
+
+    assert busca.alcance == alcance
+    assert busca.contagem_para_no_teto is (teto_da_contagem == 10)
+    assert [total for total in totais if busca.contagem_parou(total)] == parou
+    assert [total for total in totais if busca.passa_do_alcance(total)] == [10, 19, 20]
+    assert [busca.descrever(total) for total in (9, 20)] == ["9", "pelo menos 20" if parou else "20"]
+
+
+def test_teto_da_contagem_abaixo_do_teto_levanta():
+    with pytest.raises(ValueError, match="abaixo de teto"):
+        replace(_busca(_Portal([], teto=10)), teto_da_contagem=5, data_do_item=lambda item: item["data"])
 
 
 def test_leitores_json_leem_contagem_itens_e_chave_nos_caminhos_da_resposta():
@@ -535,7 +691,7 @@ def test_baixar_com_teto_divide_dentro_dos_limites_de_quem_chamou():
 def _portal_com_contagem_no_teto(n: int) -> _Portal:
     """Como o TJPA: a contagem para no teto de 10, e a página além dele é recusada."""
     portal = _Portal(_um_por_dia(n), teto=10)
-    portal.contagem_para_no_teto = True
+    portal.teto_da_contagem = portal.teto
     return portal
 
 
@@ -606,6 +762,80 @@ def test_contagem_da_busca_confere_os_itens_da_pagina():
     assert erro.value.tribunal == "TJXX"
 
 
+# ---------------------------------------------------------------- retomada
+
+def _baixar_na_pasta(portal: _Portal, pasta, inicio: date | None = None) -> pd.DataFrame:
+    """A divisão com ``retomada`` (como o ``*_download``) e a leitura da pasta (como o ``*_parse``)."""
+    busca = _busca(portal)
+    retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+    try:
+        assert baixar_dividindo_por_data(busca, inicio.isoformat() if inicio else None, None, retomada=retomada) == []
+    finally:
+        retomada.fechar()
+    return tabela_da_retomada(pasta, busca.parse)
+
+
+class _PortalQueRepete(_Portal):
+    """Devolve também o item da véspera do início da janela: ele se repete entre janelas."""
+
+    def buscar(self, inicio, fim, pagina):
+        resposta = super().buscar(inicio, fim, pagina)
+        dia = _data(inicio)
+        if any(item["data"] == dia for item in resposta["itens"]):
+            vespera = [item for item in self.itens if dia and item["data"] == dia - timedelta(days=1)]
+            resposta["itens"].extend(dict(item) for item in vespera)
+        return resposta
+
+
+def test_retomada_da_divisao_da_o_mesmo_resultado_sem_os_repetidos(tmp_path):
+    esperado = _ids(_baixar(_PortalQueRepete(_um_por_dia(25), teto=6), fim=HOJE))
+
+    df = _baixar_na_pasta(_PortalQueRepete(_um_por_dia(25), teto=6), tmp_path)
+
+    assert df["id"].tolist() == esperado
+
+
+def test_retomada_da_divisao_pula_janelas_e_paginas_gravadas(tmp_path, recwarn):
+    completo = _PortalQueRepete(_um_por_dia(25), teto=6)
+    esperado = _baixar_na_pasta(completo, tmp_path / "completo")["id"].tolist()
+    falha = [pedido for pedido in completo.pedidos if pedido[2] == 3][2]
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    portal.falhar_em = falha
+
+    with pytest.raises(ColetaParcialError, match="Parou na janela") as erro:
+        _baixar_na_pasta(portal, tmp_path / "pasta")
+    assert len(erro.value.resultado) > 0
+    antes = list(portal.pedidos[:-1])
+    avisos = len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)])
+
+    portal = _PortalQueRepete(_um_por_dia(25), teto=6)
+    df = _baixar_na_pasta(portal, tmp_path / "pasta")
+
+    assert df["id"].tolist() == esperado
+    assert not set(portal.pedidos) & set(antes)  # nada do que já veio é pedido de novo
+    assert portal.pedidos[0] == falha
+    assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
+
+
+def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
+    portal = _Portal(_um_por_dia(25), teto=6)
+    portal.falhar_em = (None, None, 1)
+    with pytest.raises(ConnectionError, match="portal caiu"):
+        _baixar_na_pasta(portal, tmp_path)
+
+    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE + timedelta(days=30))
+    portal = _Portal(_um_por_dia(25), teto=6)
+    _baixar_na_pasta(portal, tmp_path)
+
+    # A busca vai como pedida, sem data final; o fim fixado na primeira sessão, e não o hoje
+    # da retomada, fecha as janelas em que ela se parte.
+    assert portal.pedidos[0] == (None, None, 1)
+    filhas = portal.pedidos[1:]
+    assert filhas
+    assert max(fim for _, fim, _ in filhas if fim is not None) == HOJE
+    assert all(fim is not None for _, fim, _ in filhas)
+
+
 class _PortalComIndice(_Portal):
     """Responde à busca e a cada janela com o índice das listas, sem itens, como a escolha do TJPE.
 
@@ -618,7 +848,10 @@ class _PortalComIndice(_Portal):
         super().__init__(itens, teto)
         self.pedidas = pedidas
         self.pedidos_de_lista: list[tuple[str, int]] = []
+        # Os mesmos pedidos, com a janela: ``(inicio, fim, lista, pagina)``.
+        self.pedidos_nas_janelas: list[tuple[str | None, str | None, str, int]] = []
         self.falhar_na_lista: tuple[str, int] | None = None
+        self.falhar_na_janela: tuple[str | None, str | None, str, int] | None = None
         self.recusar_lista: str | None = None
 
     def _na_janela(self, janela: tuple[str | None, str | None], lista: str | None = None) -> list[dict]:
@@ -638,8 +871,9 @@ class _PortalComIndice(_Portal):
 
     def lista(self, janela: tuple[str | None, str | None], nome: str, pagina: int) -> dict:
         self.pedidos_de_lista.append((nome, pagina))
-        if (nome, pagina) == self.falhar_na_lista:
-            raise ConnectionError("portal caiu")
+        if (nome, pagina) == self.falhar_na_lista or (*janela, nome, pagina) == self.falhar_na_janela:
+            raise com_nota(ConnectionError("portal caiu"), self.nota)
+        self.pedidos_nas_janelas.append((*janela, nome, pagina))
         if (nome, pagina) == (self.recusar_lista, 1):
             raise _RecusaDoPortal("busca recusada")
         selecionados = self._na_janela(janela, nome)
@@ -745,6 +979,15 @@ def test_laco_comum_falha_numa_lista_guarda_o_que_veio(falha, mensagem, n_linhas
     assert isinstance(erro.value.__cause__, ConnectionError)
 
 
+def test_nota_da_falha_numa_lista_entra_na_mensagem():
+    portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
+    portal.falhar_na_lista = ("b", 2)
+    portal.nota = "Os arquivos baixados ficaram em /tmp/x."
+
+    with pytest.raises(ColetaParcialError, match=r"falhou \(ConnectionError\('portal caiu'\) Os arquivos baixados"):
+        baixar_com_teto(portal.busca(), selecao_de_paginas([1, 2]), None, None, auto_chunk=True)
+
+
 def test_laco_comum_recusa_na_pagina_1_de_uma_lista_sobe_como_veio():
     portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=20)
     portal.recusar_lista = "b"
@@ -783,3 +1026,270 @@ def test_laco_comum_sem_lista_acima_do_teto_nao_tem_teto_de_paginas():
     )
 
     assert sorted(_ids(paginas)) == list(range(10))
+
+
+# ------------------------------------------------- retomada com a página 1 já baixada
+
+def _na_pasta(pasta) -> Retomada:
+    return Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
+
+
+@pytest.mark.parametrize("auto_chunk", [True, False])
+def test_retomada_com_a_primeira_ja_baixada_nao_a_pede_de_novo(tmp_path, auto_chunk):
+    """Na divisão e no laço comum, a página 1 que o raspador já abriu vai para a pasta sem novo pedido."""
+    esperado = _ids(_baixar(_Portal(_um_por_dia(25), teto=6), fim=HOJE))
+    portal = _Portal(_um_por_dia(25), teto=6)
+    primeira = portal.buscar(None, None, 1)
+    retomada = _na_pasta(tmp_path)
+    paginas = None if auto_chunk else selecao_de_paginas(range(1, 4))
+    try:
+        devolvidas = baixar_com_teto(
+            _busca(portal), paginas, None, None, auto_chunk=auto_chunk, primeira=primeira, retomada=retomada
+        )
+    finally:
+        retomada.fechar()
+
+    assert devolvidas == []
+    assert portal.pedidos.count((None, None, 1)) == 1
+    ids = tabela_da_retomada(tmp_path, _busca(portal).parse)["id"].tolist()
+    assert ids == (esperado if auto_chunk else list(range(24, 18, -1)))
+
+
+def test_retomada_da_divisao_ja_partida_usa_a_primeira_sem_contar_de_novo(tmp_path):
+    """Na retomada, o total da janela raiz vem da pasta; a primeira já baixada não é pedida nem anuncia a divisão."""
+    _baixar_na_pasta(_Portal(_um_por_dia(25), teto=6), tmp_path)
+    portal = _Portal(_um_por_dia(25), teto=6)
+    retomada = _na_pasta(tmp_path)
+    try:
+        baixar_com_teto(
+            _busca(portal), None, None, None, auto_chunk=True,
+            primeira=portal.buscar(None, None, 1), retomada=retomada,
+        )
+    finally:
+        retomada.fechar()
+
+    assert portal.pedidos == [(None, None, 1)]  # só o da página já baixada
+
+
+def test_busca_vazia_com_a_primeira_ja_baixada_vai_para_a_pasta(tmp_path):
+    portal = _Portal([], teto=6)
+    retomada = _na_pasta(tmp_path)
+    try:
+        baixar_com_teto(
+            _busca(portal), selecao_de_paginas([1]), None, None, auto_chunk=False,
+            primeira=portal.buscar(None, None, 1), retomada=retomada,
+        )
+    finally:
+        retomada.fechar()
+
+    assert portal.pedidos == [(None, None, 1)]
+    assert list(tmp_path.rglob("*.parquet"))
+
+
+# ------------------------------------------------- retomada com índice de listas
+
+def _em_tres_listas(n: int) -> list[dict]:
+    """``n`` itens, um por dia a partir de ``PISO``, em três listas: o terço mais recente na "a", depois "b" e "c"."""
+    return [{**item, "lista": "abc"[2 - 3 * item["id"] // n]} for item in _um_por_dia(n)]
+
+
+def _indice_na_pasta(portal: _PortalComIndice, pasta, paginas=None) -> pd.DataFrame:
+    """``baixar_com_teto`` com ``retomada`` na busca com índice, e a leitura da pasta."""
+    busca = portal.busca()
+    retomada = _na_pasta(pasta)
+    try:
+        assert baixar_com_teto(busca, paginas, None, None, auto_chunk=True, retomada=retomada) == []
+    finally:
+        retomada.fechar()
+    return tabela_da_retomada(pasta, busca.parse)
+
+
+@pytest.mark.parametrize(
+    ("falha", "mensagem", "n_linhas"),
+    [(("b", 2), r"mesma retomada=, para baixar só as que faltam\.$", 8), (("b", 1), "Parou na lista 'b'.$", 6)],
+)
+def test_laco_comum_com_indice_retoma_sem_repetir_pagina_nem_lista(tmp_path, falha, mensagem, n_linhas):
+    """Interrompida na lista do meio, a retomada pula a lista completa e as páginas gravadas, e dá o mesmo resultado."""
+    esperado = _ids(baixar_com_teto(_PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc")).busca(),
+                                    None, None, None, auto_chunk=True))
+    portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
+    portal.falhar_na_lista = falha
+
+    with pytest.raises(ColetaParcialError, match=mensagem) as erro:
+        _indice_na_pasta(portal, tmp_path)
+    # A lista "a" inteira e, na falha da página 2, a página 1 da "b".
+    assert erro.value.resultado["id"].tolist() == esperado[:n_linhas]
+    assert isinstance(erro.value.__cause__, ConnectionError)
+    antes = portal.pedidos_de_lista[:-1]
+
+    portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
+    df = _indice_na_pasta(portal, tmp_path)
+
+    assert df["id"].tolist() == esperado
+    # Da lista "a", completa, nada; da "b", a página 1 para ler o total de agora, e as que faltavam.
+    assert portal.pedidos_de_lista == [("b", 1), ("b", 2), ("b", 3), ("c", 1), ("c", 2), ("c", 3)]
+    assert set(portal.pedidos_de_lista) & set(antes) == ({("b", 1)} if falha == ("b", 2) else set())
+
+
+def test_laco_comum_com_indice_completo_so_pede_o_indice(tmp_path):
+    portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
+    primeira = _indice_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
+    portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
+
+    segunda = _indice_na_pasta(portal, tmp_path, selecao_de_paginas([1, 3]))
+
+    assert portal.pedidos == [(None, None, 1)]
+    assert portal.pedidos_de_lista == []
+    pd.testing.assert_frame_equal(primeira, segunda)
+
+
+def test_divisao_com_indice_retoma_sem_repetir_janela_nem_lista(tmp_path, recwarn):
+    """Interrompida numa lista de uma janela do meio, a retomada não pede de novo janela, lista nem página completas."""
+    esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
+                                    None, None, None, auto_chunk=True))
+    completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    assert _indice_na_pasta(completo, tmp_path / "completo")["id"].tolist() == esperado
+    falha = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    portal.falhar_na_janela = falha
+
+    with pytest.raises(ColetaParcialError, match="Parou na janela") as erro:
+        _indice_na_pasta(portal, tmp_path / "pasta")
+    assert 0 < len(erro.value.resultado) < len(esperado)
+    indices_antes, listas_antes = list(portal.pedidos), list(portal.pedidos_nas_janelas)
+    avisos = len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)])
+
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    df = _indice_na_pasta(portal, tmp_path / "pasta")
+
+    assert df["id"].tolist() == esperado
+    janela = (_data(falha[0]), _data(falha[1]), 1)
+    # De novo, só o índice da busca (que baixar_com_teto lê antes de decidir) e o da janela interrompida,
+    # e a página 1 da lista interrompida, para ler o total; nenhuma janela nem lista completa.
+    assert set(portal.pedidos) & set(indices_antes) == {(None, None, 1), janela}
+    assert set(portal.pedidos_nas_janelas) & set(listas_antes) == {(*falha[:3], 1)}
+    assert portal.pedidos_nas_janelas[:2] == [(*falha[:3], 1), falha]
+    assert len([aviso for aviso in recwarn.list if "será dividida" in str(aviso.message)]) == avisos
+
+
+def test_divisao_com_indice_completa_so_pede_o_indice_da_busca(tmp_path):
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    primeira = _indice_na_pasta(portal, tmp_path)
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+
+    segunda = _indice_na_pasta(portal, tmp_path)
+
+    assert portal.pedidos == [(None, None, 1)]
+    assert portal.pedidos_de_lista == []
+    pd.testing.assert_frame_equal(primeira, segunda)
+
+
+def test_divisao_com_indice_retoma_em_outro_dia_nas_mesmas_janelas(tmp_path, mocker):
+    completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    esperado = _indice_na_pasta(completo, tmp_path / "completo")["id"].tolist()
+    janelas = {(inicio, fim) for inicio, fim, _ in completo.pedidos}
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path / "pasta")
+
+    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE + timedelta(days=30))
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    df = _indice_na_pasta(portal, tmp_path / "pasta")
+
+    # O fim fixado na primeira sessão, e não o hoje da retomada, fecha as janelas: as mesmas da coleta inteira.
+    assert {(inicio, fim) for inicio, fim, _ in portal.pedidos} <= janelas
+    assert df["id"].tolist() == esperado
+
+
+def test_retomada_com_indice_da_o_mesmo_resultado_sem_retomada_com_repetidos_entre_janelas(tmp_path):
+    """Os itens repetidos entre janelas saem como sem retomada (a lista devolve também o da véspera da janela)."""
+
+    class _QueRepete(_PortalComIndice):
+        def lista(self, janela, nome, pagina):
+            resposta = super().lista(janela, nome, pagina)
+            dia = _data(janela[0])
+            if dia and any(item["data"] == dia for item in resposta["itens"]):
+                vespera = [item for item in self.itens if item["data"] == dia - timedelta(days=1)]
+                resposta["itens"].extend(dict(item) for item in vespera)
+            return resposta
+
+    esperado = _ids(baixar_com_teto(_QueRepete(_itens_em_listas(12, em_b=6), teto=6).busca(),
+                                    None, None, None, auto_chunk=True))
+
+    df = _indice_na_pasta(_QueRepete(_itens_em_listas(12, em_b=6), teto=6), tmp_path)
+
+    assert len(esperado) == len(set(esperado)) == 12
+    assert df["id"].tolist() == esperado
+
+
+def test_laco_comum_com_indice_que_passa_do_teto_na_retomada_levanta_sem_baixar_de_novo(tmp_path):
+    """A busca que coube no teto e agora passa dele não é dividida: a divisão baixaria de novo o que a pasta tem."""
+    portal = _PortalComIndice(_em_tres_listas(18), teto=40, pedidas=tuple("abc"))
+    portal.falhar_na_lista = ("b", 2)
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path)
+
+    portal = _PortalComIndice(_em_tres_listas(18), teto=10, pedidas=tuple("abc"))
+    with pytest.raises(ValueError, match=r"passou do teto.*use outra pasta"):
+        _indice_na_pasta(portal, tmp_path)
+
+    assert portal.pedidos == [(None, None, 1)]
+    assert portal.pedidos_de_lista == []
+
+
+def test_divisao_com_indice_que_cabe_no_teto_na_retomada_segue_dividida(tmp_path):
+    """A busca dividida que agora cabe no teto segue nas mesmas janelas, sem baixar de novo pelo laço comum."""
+    esperado = _ids(baixar_com_teto(_PortalComIndice(_itens_em_listas(12, em_b=6), teto=6).busca(),
+                                    None, None, None, auto_chunk=True))
+    completo = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    _indice_na_pasta(completo, tmp_path / "completo")
+    portal = _PortalComIndice(_itens_em_listas(12, em_b=6), teto=6)
+    portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path / "pasta")
+
+    class _QueEncolheu(_PortalComIndice):
+        def buscar(self, inicio, fim, pagina):
+            resposta = super().buscar(inicio, fim, pagina)
+            return {**resposta, "total": 5} if (inicio, fim) == (None, None) else resposta
+
+    portal = _QueEncolheu(_itens_em_listas(12, em_b=6), teto=6)
+    df = _indice_na_pasta(portal, tmp_path / "pasta")
+
+    assert df["id"].tolist() == esperado
+    janelas = {(inicio, fim) for inicio, fim, _ in completo.pedidos}
+    assert {(inicio, fim) for inicio, fim, _ in portal.pedidos} <= janelas
+
+
+def test_divisao_com_indice_retomada_mantem_os_itens_sem_chave(tmp_path):
+    """O item sem chave de uma janela completa na pasta não tira das seguintes os seus iguais sem chave."""
+    def itens() -> list[dict]:
+        lista = _itens_em_listas(12, em_b=6)
+        lista[0]["id"] = lista[-1]["id"] = None  # o mais recente e o mais antigo, em janelas diferentes
+        return lista
+
+    esperado = baixar_com_teto(_PortalComIndice(itens(), teto=6).busca(), None, None, None, auto_chunk=True)
+    completo = _PortalComIndice(itens(), teto=6)
+    _indice_na_pasta(completo, tmp_path / "completo")
+    portal = _PortalComIndice(itens(), teto=6)
+    portal.falhar_na_janela = [pedido for pedido in completo.pedidos_nas_janelas if pedido[3] == 2][1]
+    with pytest.raises(ColetaParcialError):
+        _indice_na_pasta(portal, tmp_path / "pasta")
+
+    df = _indice_na_pasta(_PortalComIndice(itens(), teto=6), tmp_path / "pasta")
+
+    assert len(df) == sum(len(pagina["itens"]) for pagina in esperado) == 12
+    assert df["id"].isna().sum() == 2
+
+
+def test_retomada_avisa_os_dias_acima_do_teto_num_aviso_so(tmp_path):
+    portal = _Portal(_dias_cheios(3), teto=6)
+
+    with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
+        df = _baixar_na_pasta(portal, tmp_path)
+
+    dos_dias = [str(aviso.message) for aviso in avisos if "os resultados passam" in str(aviso.message)]
+    assert len(dos_dias) == 1
+    assert dos_dias[0].startswith("TJXX: em 3 dias, os resultados passam dos 6 primeiros")
+    assert len(df) == 3 * 6

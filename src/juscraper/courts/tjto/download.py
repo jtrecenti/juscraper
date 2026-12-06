@@ -12,6 +12,7 @@ from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
+    Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     exigir_pagina,
@@ -151,6 +152,7 @@ def cjsg_download_manager(
     instancia: str,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
 ) -> list:
     """Download raw HTML pages from TJTO jurisprudence search.
 
@@ -168,6 +170,8 @@ def cjsg_download_manager(
             para 429/5xx.
         sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
             normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
+            as tabelas ficam na pasta.
 
     Returns:
         List of raw HTML strings, one per page.
@@ -204,6 +208,7 @@ def cjsg_download_manager(
         mensagem_parcial=_mensagem_parcial,
         itens_da_pagina=_documentos,
         itens="documentos",
+        retomada=retomada,
     )
 
 

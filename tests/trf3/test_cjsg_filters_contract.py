@@ -130,6 +130,7 @@ def test_cjsg_filtros_so_de_acordaos_recusados_nas_outras_bases(filtro, valor, b
         ("CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL", "3"),
         ("Xucuru", "6"),
         ("favela nova brasilia", "4"),
+        ("  FAVELA   Nova Brasília ", "4"),
         # The misspelled option 10 reads "LA CATUNTA", so "Cantuta" is unique.
         ("Cantuta", "12"),
         # Typographic quotes and dashes of the labels match the typed ones.
@@ -383,6 +384,7 @@ def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo):
         ("acordaos", "QUINTA TURMA", "5ª Turma", "QUINTA TURMA"),
         ("acordaos", "QUINTA TURMA - 1A. SEÇÃO", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "QUINTA TURMA - 1a.  seção", "5ª Turma", "QUINTA TURMA - 1A"),
+        ("acordaos", "QUINTA TURMA - 1ª. SEÇÃO", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "QUINTA TURMA - 1A", "5ª Turma", "QUINTA TURMA - 1A"),
         ("acordaos", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO",
          "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO"),
@@ -390,13 +392,18 @@ def test_alias_de_pesquisa_sem_pesquisa_levanta_typeerror(metodo):
          "11ª Turma Recursal da Seção Judiciária de São Paulo", "11ª TURMA RECURSAL DE SÃO PAULO"),
         ("turmas_recursais", "11ª turma recursal de são paulo",
          "11ª Turma Recursal da Seção Judiciária de São Paulo", "11ª TURMA RECURSAL DE SÃO PAULO"),
+        # Accents, "ª" typed as "a", double spaces and mixed case reach the same key.
+        ("acordaos", "  turma suplementar da primeira  SECAO ", "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO",
+         "TURMA SUPLEMENTAR DA PRIMEIRA SEÇÃO"),
+        ("turmas_recursais", "11a  Turma Recursal de SAO PAULO",
+         "11ª Turma Recursal da Seção Judiciária de São Paulo", "11ª TURMA RECURSAL DE SÃO PAULO"),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_orgao_manda_o_par_da_opcao_do_dropdown(mocker, base, orgao, rotulo, nome_indexado):
     """Label or indexed name selects one dropdown option; both fields come from it.
 
-    Matching ignores case and spacing and applies the form's ``1a. seção`` ->
+    Matching ignores accents, case and spacing and applies the form's ``1a. seção`` ->
     ``1A`` rewrite on both sides, so the column value of old acórdãos
     (``QUINTA TURMA - 1A. SEÇÃO``) and the indexed form (``QUINTA TURMA - 1A``)
     select the option whose ``data-val-jef`` is ``QUINTA TURMA - 1a. SEÇÃO``.
