@@ -37,7 +37,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas, consultas_da_tabela
+from ...core.pecas import ConsultaComPecas, avisar_falhas_da_tabela, baixar_pecas
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -340,17 +340,6 @@ class TRFConsultaScraper(HTTPScraper):
             df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
         return df
 
-    def _avisar_tabela(self, df: pd.DataFrame, metodo: str) -> None:
-        """Os avisos do lote lidos da tabela: os processos que falharam e, com a coluna, as peças."""
-        if df.empty:
-            return
-        cnjs = df["id_cnj"].tolist()
-        motivos = [m if isinstance(m, str) else None for m in df[COLUNA_MOTIVO_FALHA]]
-        self._avisar(cnjs, motivos, metodo)
-        if "pecas_falhas" in df.columns:
-            consultas = consultas_da_tabela(motivos, df["pecas_falhas"].tolist())
-            avisar_falhas_de_pecas(cnjs, consultas, self._rotulo(metodo))
-
     def _consultar(self, cnj: str, pecas_dir: str | None) -> _Consulta:
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""
         html, motivo = consultar_processo(self._fetch_one, cnj, tribunal=self.TRIBUNAL_NAME, logger=logger)
@@ -410,7 +399,7 @@ class TRFConsultaScraper(HTTPScraper):
         inp, cnjs = self._validar(id_cnj, "cpopg_download", **kwargs)
         if inp.retomada is not None:
             pasta = self._baixar_na_pasta(inp, cnjs, None)
-            self._avisar_tabela(self.cpopg_parse(pasta), "cpopg_download")
+            avisar_falhas_da_tabela(self.cpopg_parse(pasta), self._rotulo("cpopg_download"))
             return pasta
         consultas = self._baixar(cnjs)
         self._avisar(cnjs, [c.motivo for c in consultas], "cpopg_download")
@@ -583,7 +572,7 @@ class TRFConsultaScraper(HTTPScraper):
         else:
             pasta = self._baixar_na_pasta(inp, cnjs, pecas_dir)
             df = tabela_da_retomada(pasta, lambda _: self._tabela([], [], pecas=download_pecas))
-        self._avisar_tabela(df, "cpopg")
+        avisar_falhas_da_tabela(df, self._rotulo("cpopg"))
         return df
 
     def _pecas_do_processo(

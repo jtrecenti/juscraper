@@ -30,7 +30,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper
-from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas, consultas_da_tabela
+from ...core.pecas import ConsultaComPecas, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -213,7 +213,7 @@ class PJeAPIScraper(HTTPScraper):
         inp, cnjs = self._validar(schema, metodo, id_cnj, **kwargs)
         if inp.retomada is not None:
             pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, None)
-            self._avisar_tabela(self._parse(pasta, None, metodo), metodo)
+            avisar_falhas_da_tabela(self._parse(pasta, None, metodo), f"{type(self).__name__}.{metodo}")
             return pasta
         consultas = self._baixar(cnjs, app, endpoint)
         self._avisar(cnjs, [c.motivo for c in consultas], metodo)
@@ -243,15 +243,6 @@ class PJeAPIScraper(HTTPScraper):
             df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
         return df
 
-    def _avisar_tabela(self, df: pd.DataFrame, metodo: str) -> None:
-        """Os avisos do lote lidos da tabela: os processos que falharam e, com a coluna, as peças."""
-        cnjs = df["id_cnj"].tolist()
-        motivos = [m if isinstance(m, str) else None for m in df[COLUNA_MOTIVO_FALHA]]
-        self._avisar(cnjs, motivos, metodo)
-        if "pecas_falhas" in df.columns:
-            consultas = consultas_da_tabela(motivos, df["pecas_falhas"].tolist())
-            avisar_falhas_de_pecas(cnjs, consultas, f"{type(self).__name__}.{metodo}")
-
     def _consulta(
         self,
         endpoint: str,
@@ -273,7 +264,7 @@ class PJeAPIScraper(HTTPScraper):
         else:
             pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, pecas_dir)
             df = tabela_da_retomada(pasta, lambda _: self._tabela([], [], pecas=download_pecas))
-        self._avisar_tabela(df, endpoint)
+        avisar_falhas_da_tabela(df, f"{type(self).__name__}.{endpoint}")
         return df
 
     def _pecas_do_processo(self, cnj: str, bruto: dict[str, Any], app: AplicacaoPJe, base_dir: str) -> _Consulta:

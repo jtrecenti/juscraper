@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Generic, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from .download import gravar_arquivo
 from .exceptions import BotChallengeBlockedError, ExtraAusenteError
@@ -20,8 +20,12 @@ from .failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ERRO_DE_GRAVACAO,
     avisar_falhas,
+    avisar_falhas_de_processos,
     motivo_falha_ou_inesperada,
 )
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 _Bruto = TypeVar("_Bruto")
 
@@ -169,3 +173,18 @@ def consultas_da_tabela(motivos: Sequence[object], pecas_falhas: Sequence[object
             encerradas += 1
         consultas.append(ConsultaComPecas(None, motivo_texto, [], lista, encerradas))
     return consultas
+
+
+def avisar_falhas_da_tabela(df: pd.DataFrame, rotulo: str) -> None:
+    """Os avisos do lote lidos da tabela do ``cpopg`` (a da pasta de ``retomada``).
+
+    Os processos que falharam e, com a coluna ``pecas_falhas``, as peças
+    (:func:`consultas_da_tabela`).
+    """
+    if df.empty:
+        return
+    cnjs = df["id_cnj"].tolist()
+    motivos = [m if isinstance(m, str) else None for m in df[COLUNA_MOTIVO_FALHA]]
+    avisar_falhas_de_processos(cnjs, motivos, rotulo)
+    if "pecas_falhas" in df.columns:
+        avisar_falhas_de_pecas(cnjs, consultas_da_tabela(motivos, df["pecas_falhas"].tolist()), rotulo)

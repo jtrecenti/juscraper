@@ -32,6 +32,7 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import timeout_em_tupla, timeout_valido
+from ...core.pecas import avisar_falhas_da_tabela
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination import exigir_pagina
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -364,10 +365,7 @@ def _tabela(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataFrame:
 
 def _avisar_tabela(df: pd.DataFrame, metodo: str) -> None:
     """Os avisos do :meth:`TRF6Scraper.cpopg` lidos da tabela: os processos que falharam e os sem polos."""
-    if df.empty:
-        return
-    motivos = [m if isinstance(m, str) else None for m in df[COLUNA_MOTIVO_FALHA]]
-    avisar_falhas_de_processos(df["id_cnj"].tolist(), motivos, f"TRF6Scraper.{metodo}")
+    avisar_falhas_da_tabela(df, f"TRF6Scraper.{metodo}")
     _avisar_sem_polos(df, metodo)
 
 
