@@ -10,7 +10,6 @@ The TJPE website is a stateful JSF/RichFaces application.  The search flow is:
 
 import functools
 import logging
-import math
 import re
 import time
 from collections.abc import Callable, Hashable
@@ -66,8 +65,6 @@ MAX_RESULTS = 1000
 # acórdão mais antigo do acervo é de 22/10/1979 (busca só por data, nos
 # físicos; nenhum eletrônico antes de 2008), em 01/12/2026.
 PISO_DATA_JULGAMENTO = date(1979, 1, 1)
-# A última página do teto, recusada antes da primeira requisição: a ``ultima_pagina`` de ``_busca_com_teto``.
-_PAGINAS_NO_TETO = math.ceil(MAX_RESULTS / RESULTS_PER_PAGE)
 
 # Hint do calendario RichFaces (mes/ano corrente exibido pelo widget). O
 # backend nao filtra por esses campos — sao echo do estado UI. Congelados
@@ -588,7 +585,10 @@ def cjsg_download(
             baixada, ou uma requisição falha depois da divisão por data.
     """
     paginas = inp.paginas_normalizadas
-    recusar_alem_do_teto(paginas, _PAGINAS_NO_TETO, tribunal="TJPE")
+    # Montar a busca não faz requisição: a página além do teto levanta antes da primeira. O teto e o aviso dela
+    # não dependem da escolha nem do tipo, que vêm depois.
+    busca = _busca_com_teto(inp, None, _ACORDAOS, request_fn=request_fn, sleep_time=sleep_time)
+    recusar_alem_do_teto(paginas, busca.ultima_pagina, tribunal="TJPE")
     escolha = _abrir_busca(request_fn, inp, sleep_time)
     dividir = paginas is None and inp.auto_chunk and escolha.no_teto
     if retomada is not None:  # a escolha da sessão que começou a pasta
@@ -622,7 +622,6 @@ def cjsg_download(
         n_linhas=_documentos(results_html)[0],
     )
     logger.info("TJPE: %d documents found (%d pages)", contagem.n_resultados, contagem.n_pags)
-    busca = _busca_com_teto(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
     busca.avisar_contagem_no_teto(paginas, escolha.soma, contagem.n_pags)  # a soma dos dois tipos, que o teto corta
 
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
@@ -790,8 +789,9 @@ def _busca_com_teto(
 
     Cada janela abre a sua sessão (:func:`_abrir_busca`), salvo a da busca
     original, que usa a ``escolha`` já aberta. O laço sem divisão de
-    :func:`cjsg_download` não baixa por ela: usa dela só o aviso da contagem
-    parada (:meth:`~juscraper.utils.busca_com_teto.BuscaComTeto.avisar_contagem_no_teto`).
+    :func:`cjsg_download` não baixa por ela, e usa dela só o teto: a última
+    página, recusada antes da primeira requisição, e o aviso da contagem parada
+    (:meth:`~juscraper.utils.busca_com_teto.BuscaComTeto.avisar_contagem_no_teto`).
     """
     guardadas = {_intervalo(inp): escolha} if escolha else {}
 
