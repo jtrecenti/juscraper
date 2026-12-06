@@ -75,6 +75,7 @@ from juscraper.core.failures import MOTIVOS_FALHA
 from juscraper.core.parse_utils import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
@@ -121,6 +122,17 @@ def _xhr_tjrj(arquivo: Path) -> tuple:
 def _detalhe_com_cnj(arquivo: Path) -> tuple:
     """``([html], [cnj])`` do ``cpopg_parse`` do PJe (TRF1, TRF5, TJPE) e do eproc (TRF6)."""
     return ([_texto(arquivo)], [CNJ_FICTICIO])
+
+
+def _pagina_json(arquivo: Path) -> tuple:
+    """A página JSON como a única do download; o XML de erro do eproc chega como texto."""
+    return ([_json(arquivo) if arquivo.suffix == ".json" else _texto(arquivo)],)
+
+
+def _pauta_stm(arquivo: Path) -> tuple:
+    """A pauta de uma sessão, como o ``pautas_download`` a entrega ao parse."""
+    pagina = _json(arquivo)
+    return ([ConsultaDePauta("0" * 30, [pagina] if pagina["data"] else [], None)],)
 
 
 def _registros_tjdft(arquivo: Path) -> tuple:
@@ -304,6 +316,12 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "README.md": "descrição dos samples",
         },
     ),
+    ("stm", "listar_sessoes"): Leitura(
+        _pagina_json,
+        pasta="sessoes",
+        ignorar={"README.md": "descrição dos samples", "erro_data.xml": f"XML de erro do eproc, {PARSER_LEVANTA}"},
+    ),
+    ("stm", "pautas"): Leitura(_pauta_stm, pasta="pautas", ignorar={"README.md": "descrição dos samples"}),
     ("tjpr", "cjsg"): Leitura(
         ignorar={
             "home.html": "página inicial, não chega ao parser",
