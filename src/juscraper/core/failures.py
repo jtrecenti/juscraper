@@ -357,10 +357,13 @@ def avisar_falhas(
     if not falhas:
         return
     bloqueio = any(MOTIVO_BLOQUEIO_ANTI_BOT in falha for falha in falhas)
-    frases = [f"{metodo}: {resumir_falhas(falhas, descricao)}"]
+    sinal = ""
     if sinal_nao_encontrado and any(falha.endswith(f": {MOTIVO_NAO_ENCONTRADO}") for falha in falhas):
-        frases.append(f"{MOTIVO_NAO_ENCONTRADO}: {sinal_nao_encontrado}.")
-    avisar(" ".join([*frases, consequencia]), BloqueioAntiBotWarning if bloqueio else UserWarning)
+        sinal = f" {MOTIVO_NAO_ENCONTRADO}: {sinal_nao_encontrado}."
+    avisar(
+        f"{metodo}: {resumir_falhas(falhas, descricao)}{sinal} {consequencia}",
+        BloqueioAntiBotWarning if bloqueio else UserWarning,
+    )
 
 
 def anotar_falhas_anteriores(erro: BaseException, falhas: list[str], descricao: str) -> None:
