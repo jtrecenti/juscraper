@@ -277,6 +277,47 @@ def ler_data_hora_br(valor: object) -> datetime | None:
         return None
 
 
+#: Os caracteres que o windows-1252 dá aos bytes 0x80-0x9F (os cinco sem caractere ficam de fora).
+_CP1252_ALTO = {bytes([b]).decode("cp1252"): b for b in range(0x80, 0xA0) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)}
+#: Um par de mojibake: o primeiro byte de um caractere UTF-8 de dois bytes lido como windows-1252 ("Ã", "Â")
+#: seguido do segundo byte lido do mesmo jeito (0x80-0xBF: o caractere do windows-1252 ou o controle C1 cru).
+_PAR_MOJIBAKE = re.compile("[ÂÃ][\x80-\xbf" + "".join(_CP1252_ALTO) + "]")
+_PASSADAS_MOJIBAKE = 5
+
+
+def _desfazer_par(par: re.Match[str]) -> str:
+    try:
+        return bytes(_CP1252_ALTO.get(ch, ord(ch)) for ch in par.group(0)).decode("utf-8")
+    except UnicodeDecodeError:
+        return par.group(0)
+
+
+def desfazer_mojibake(texto: str) -> str:
+    r"""Desfaz o UTF-8 que a origem gravou como windows-1252 (``"IntimaÃ§Ã£o"`` volta a ``"Intimação"``).
+
+    Troca cada par ``Ã``/``Â`` + segundo byte que volta a um caractere UTF-8
+    válido, e não o texto inteiro, para pegar o texto misto (``"alteração do
+    Ã³rgÃ£o"``), em que a conversão do texto todo falharia no ``ç`` legítimo.
+    Repete até cinco vezes, para o texto convertido mais de uma vez
+    (``"deliberaÃ\x83Â§Ã\x83Â£o"``). O controle C1 solto, fora de um par,
+    fica como veio. A caixa não é adivinhada: o texto que a origem passou a
+    maiúsculas depois do mojibake (``"ROGÃ©RIO"``) volta com a letra que o
+    par codificava (``"ROGéRIO"``).
+
+    Examples: Exemplo
+        >>> desfazer_mojibake("IntimaÃ§Ã£o do Ã³rgÃ£o")
+        'Intimação do órgão'
+        >>> desfazer_mojibake("SÃO PAULO")
+        'SÃO PAULO'
+    """
+    for _ in range(_PASSADAS_MOJIBAKE):
+        novo = _PAR_MOJIBAKE.sub(_desfazer_par, texto)
+        if novo == texto:
+            break
+        texto = novo
+    return texto
+
+
 _DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
 
 

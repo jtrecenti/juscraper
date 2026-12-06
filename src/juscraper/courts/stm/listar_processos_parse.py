@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...core.parse_utils import ler_data_hora_br
+from ...core.parse_utils import desfazer_mojibake, ler_data_hora_br
 from .parse import levantar_se_bloqueio
 
 COLUNAS = [
@@ -99,8 +99,12 @@ _BR = re.compile(r"<br\s*/?>", re.I)
 
 
 def _texto(fragmento: str) -> str | None:
-    """Texto de um pedaço de HTML: sem tags, com as entidades desfeitas e os espaços reduzidos."""
-    texto = htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento)))
+    r"""Texto de um pedaço de HTML: sem tags, com as entidades e o mojibake desfeitos e os espaços reduzidos.
+
+    O mojibake sai antes de reduzir os espaços: ``str.split`` cortaria o par
+    ``"Ã\xa0"`` (o ``à``) e o ``"Ã\x85"`` (o ``Å``), cujo segundo caractere é espaço.
+    """
+    texto = desfazer_mojibake(htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento))))
     linhas = (" ".join(linha.split()) for linha in texto.split("\n"))
     return "\n".join(linha for linha in linhas if linha) or None
 

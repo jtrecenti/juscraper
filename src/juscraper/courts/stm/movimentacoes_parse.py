@@ -19,7 +19,7 @@ import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
-from ...core.parse_utils import ler_data_hora_br
+from ...core.parse_utils import desfazer_mojibake, ler_data_hora_br
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.
 COLUNAS = [
@@ -70,8 +70,8 @@ processo de novo, porque não é definitivo.
 
 
 def _texto(trecho: str) -> str | None:
-    """O trecho sem entidades e com as quebras ``<br/>`` como fim de linha, ou ``None`` se vazio."""
-    texto = html.unescape(_QUEBRA.sub("\n", trecho)).strip()
+    """O trecho sem entidades nem mojibake e com as quebras ``<br/>`` como fim de linha, ou ``None`` se vazio."""
+    texto = desfazer_mojibake(html.unescape(_QUEBRA.sub("\n", trecho))).strip()
     return texto or None
 
 
