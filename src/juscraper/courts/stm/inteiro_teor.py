@@ -79,8 +79,8 @@ def endereco_e_nome(url_inteiro_teor: object) -> tuple[str, str]:
     if isinstance(url_inteiro_teor, str):
         url = url_corrigida(url_inteiro_teor.strip())
         partes = urlsplit(url)
-        consulta = parse_qs(partes.query)
         if partes.scheme == "https" and partes.netloc == _HOST_EPROC and partes.path == _CAMINHO_DO_EPROC:
+            consulta = parse_qs(partes.query)
             uuids = consulta.get("uuid", [])
             if consulta.get("acao") == ["visualizar_acordao"] and len(uuids) == 1 and _UUID.fullmatch(uuids[0]):
                 return url, f"{uuids[0]}.pdf"
@@ -100,7 +100,8 @@ def pdf_ja_baixado(destino: Path) -> bool:
     """Se ``destino`` já é um PDF: existe e começa com ``%PDF-``.
 
     O arquivo vazio, truncado antes do cabeçalho ou ilegível conta como não
-    baixado, e o download é refeito.
+    baixado, e o download é refeito. O PDF cortado no meio passaria, mas
+    :func:`~juscraper.core.download.gravar_arquivo` não o deixa no destino.
     """
     try:
         with destino.open("rb") as arquivo:

@@ -27,19 +27,21 @@ logger = logging.getLogger("juscraper.stm")
 COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 """Coluna do caminho do PDF em :meth:`STMScraper.baixar_inteiros_teores`."""
 
+
+def _rotulo(linha: tuple[object, ...]) -> str:
+    """O processo da linha (de ``itertuples``), ou o endereço quando a célula do processo está vazia ou ``NaN``."""
+    processo = getattr(linha, "processo", None)
+    return str(processo if isinstance(processo, str) and processo else getattr(linha, "url_inteiro_teor", None))
+
+
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
     origem="cjsg",
     colunas=("url_inteiro_teor",),
     coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
     descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=lambda linha: _rotulo(getattr(linha, "processo", None), linha.url_inteiro_teor),
+    rotulo=_rotulo,
 )
-
-
-def _rotulo(processo: object, url_inteiro_teor: object) -> str:
-    """O processo da linha, ou o endereço quando a célula do processo está vazia (``None``, ``NaN``)."""
-    return str(processo if isinstance(processo, str) and processo else url_inteiro_teor)
 
 
 class STMScraper(HTTPScraper):
@@ -250,12 +252,9 @@ class STMScraper(HTTPScraper):
         tribunal o publica; a extração de texto fica com quem usa a
         biblioteca (os PDFs antigos, de ``www2``, são digitalizações).
 
-        O PDF que já está no destino (o arquivo começa com ``%PDF-``) não é
-        baixado de novo: o caminho volta sem pedido. O arquivo que não começa
-        com ``%PDF-`` (vazio, uma página HTML, cortado antes do cabeçalho) é
-        baixado outra vez; o PDF cortado no meio não é reconhecido, mas a
-        gravação da biblioteca não o deixa (arquivo temporário renomeado).
-        Vale também no lote, com ou sem ``retomada``.
+        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
+        sem pedido; o arquivo que não começa assim (vazio, uma página HTML) é
+        baixado outra vez.
 
         Args:
             url_inteiro_teor: Endereço do inteiro teor, como vem na coluna
