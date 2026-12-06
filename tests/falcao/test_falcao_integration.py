@@ -134,6 +134,21 @@ class TestFalcaoIntegration:
         assert pedidos.call_count == 0
         pd.testing.assert_frame_equal(primeira, segunda)
 
+    def test_coleta_integral_acima_de_200_documentos_divide_por_data(self):
+        """O backend recusa a página além do 200º documento (05/12/2026): a coleta integral divide por data.
+
+        Uma busca que passa um pouco de 200 (medido em 05/12/2026: 153 de 04 a 06/03/2024 e 204 até o dia 7),
+        para gastar o mínimo da cota: cerca de 23 pedidos.
+        """
+        with pytest.warns(UserWarning, match="dividida por data_juntada"):
+            df = self.scraper.listar_decisoes(
+                "dano moral", tribunais="TST", data_juntada_inicio="2024-03-04", data_juntada_fim="2024-03-07",
+            )
+        assert len(df) > 200
+        assert df["idDocumentoAcordao"].is_unique
+        datas = pd.to_datetime(df["data_juntada"], format="%d/%m/%Y")
+        assert datas.between("2024-03-04", "2024-03-07").all()
+
     def test_paginacao_tamanho_10(self, acordaos_dano_moral):
         assert len(acordaos_dano_moral) == 10
 

@@ -286,16 +286,14 @@ def test_checkpoint_completo_nao_requisita_pagina_alem_do_total(falcao, tmp_path
 
 
 @responses.activate
-def test_retomada_de_checkpoint_completo_no_teto_repete_o_aviso(falcao, tmp_path, monkeypatch):
-    monkeypatch.setattr("juscraper.aggregators.falcao.client._MAX_RESULTADOS", 20)
+def test_retomada_de_checkpoint_completo_no_alcance_repete_o_aviso(falcao, tmp_path):
     checkpoint = tmp_path / "coleta"
-    for pagina in (1, 2):
-        _register("acordaos", total=20, pagina=pagina)
-    with pytest.warns(UserWarning, match="teto"):
+    _register("acordaos", total=528)
+    with pytest.warns(UserWarning, match="só entrega os 200 primeiros"):
         falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
     responses.reset()
 
-    with pytest.warns(UserWarning, match="teto"):
+    with pytest.warns(UserWarning, match="só entrega os 200 primeiros"):
         falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
 
     assert len(responses.calls) == 0

@@ -46,10 +46,8 @@ from ...utils.divisao_por_data import (
 )
 from ...utils.pagination import (
     ConferenciaDePaginas,
-    ContagemComTeto,
     PaginaEsperada,
     Paginas,
-    avisar_contagem_no_teto,
     exigir_pagina,
     exigir_pagina_cheia,
     paginas_no_intervalo,
@@ -68,6 +66,7 @@ from .download import (
     build_pesquisa_params,
     gerar_session_id,
     identidade_da_busca,
+    nota_do_bloqueio,
     verificar_resposta,
 )
 from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
@@ -76,10 +75,14 @@ from .schemas import COLECOES, InputListarDecisoesFalcao
 logger = logging.getLogger(__name__)
 
 
-# Teto imposto pelo backend Elasticsearch: ``page*size`` acima de 10000 e
-# rejeitado, e ``quantidadeTotal`` tambem para em 10000, entao o total
-# reportado nao distingue "exatamente 10000" de "10000 ou mais".
-_MAX_RESULTADOS = 10000
+# Onde a contagem do backend (``quantidadeTotal``, do Elasticsearch) para: no teto, ela não distingue
+# "exatamente 10000" de "10000 ou mais"; abaixo dele, é o total real.
+_TETO_DA_CONTAGEM = 10000
+
+# Documentos que o backend entrega de uma busca ao usuário não autenticado. Desde 05/12/2026, a página que
+# começa depois do 200º recebe HTTP 403 JSON (``tests/falcao/samples/pesquisa/erro_403_alem_de_200_documentos.json``):
+# com 10 por página, a 21ª; com 5, a 41ª. Ver CONTRIBUTING > Divisão por data e checkpoint do Falcão.
+_ALCANCE = 200
 
 # A coleção sem data de juntada: não se divide por data, e nela também ``menos_recente`` variou entre
 # chamadas (medido em 05/12/2026; ver CONTRIBUTING > Divisão por data e checkpoint do Falcão).
@@ -204,7 +207,7 @@ class FalcaoScraper(HTTPScraper):
         * Entre sessões o índice pode mudar. Se o total da busca mudar, as
           páginas já gravadas são mantidas e um ``UserWarning`` avisa que
           elas podem repetir ou omitir documentos em relação às novas.
-          Mudança que conserva o total (inclusive acima do teto de 10000)
+          Mudança que conserva o total (inclusive a contagem parada em 10000)
           não é detectada: conferi-lá exigiria requisitar de novo as
           páginas gravadas.
         * A pasta completa não é reaberta para documentos novos: vale
@@ -224,19 +227,24 @@ class FalcaoScraper(HTTPScraper):
           as janelas com esses repetidos. A pasta dividida só retoma
           com ``paginas=None`` e ``auto_chunk=True`` (``ValueError`` antes
           de requisitar), e o que já tem páginas de uma coleta sem divisão
-          (``auto_chunk=False``) segue sem dividir, até o teto.
+          (``auto_chunk=False``, ou de antes do limite de 200 documentos)
+          segue sem dividir, até esse limite, com ``UserWarning``. A pasta
+          dividida antes do limite continua retomável: a janela que passa
+          de 200 documentos é partida de novo.
 
         Args:
             pesquisa: Termo de busca livre (parâmetro ``texto``).
                 Obrigatório.
             paginas: Páginas 1-based; ``None``
-                baixa todas. O backend para a contagem (``quantidadeTotal``)
-                em 10000 e só entrega esses resultados: quando a contagem
-                chega lá, ``None`` divide a busca por data de juntada (ver
-                ``auto_chunk``). Sem a divisão, ``None`` baixa os 10000
+                baixa todas. O backend só entrega ao usuário não
+                autenticado os 200 primeiros documentos de uma busca (desde
+                05/12/2026; as 20 primeiras páginas de 10, ou as 40 de 5), e
+                para a contagem (``quantidadeTotal``) em 10000. Quando a
+                busca passa de 200, ``None`` a divide por data de juntada
+                (ver ``auto_chunk``). Sem a divisão, ``None`` baixa os 200
                 primeiros e emite ``UserWarning``. Default ``None``. Página
-                selecionada além do teto levanta ``ValueError`` antes de
-                qualquer requisição.
+                selecionada além do 200º documento levanta ``ValueError``
+                antes de qualquer requisição.
             **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesFalcao`.
                 Listados abaixo (todos opcionais salvo indicação):
 
@@ -287,16 +295,19 @@ class FalcaoScraper(HTTPScraper):
                   deprecado, e ``resume`` é deprecado e ignorado (os dois
                   com ``DeprecationWarning``).
                 * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``
-                  e a contagem no teto de 10000, a busca é dividida ao meio
-                  por data de juntada até cada janela ficar abaixo do teto,
+                  e mais de 200 documentos na contagem, a busca é dividida ao
+                  meio por data de juntada até cada janela ter no máximo 200,
                   e todas são baixadas, da mais recente para a mais antiga;
                   a busca sem data começa em 01/01/1900, o mesmo início que
                   ela envia só com ``data_juntada_fim``. Sem ``ordenacao``,
-                  as janelas, como a busca, pedem ``menos_recente``. Como a
-                  contagem não diz o total real, a primeira divisão emite ``UserWarning`` com o mínimo de
-                  requisições; lembre do bloqueio de horas do backend antes
-                  de coletar um termo amplo. O dia que sozinho fica no teto
-                  vem até 10000, com ``UserWarning``, e o documento que
+                  as janelas, como a busca, pedem ``menos_recente``. A
+                  primeira divisão emite ``UserWarning`` com o número de
+                  requisições (o mínimo, quando a contagem parou em 10000) e
+                  o bloqueio de IP de horas do backend: a coleta dividida de
+                  um termo amplo faz milhares de requisições, e só a
+                  ``retomada`` continua depois do bloqueio sem pedir de novo o
+                  que chegou. O dia que sozinho passa de 200 vem até 200,
+                  com ``UserWarning``, e o documento que
                   reaparece em outra janela sai uma vez só. A coleta para
                   com erro se uma janela trouxer documento juntado fora
                   dela. Se uma requisição falha depois da divisão, levanta
@@ -324,8 +335,9 @@ class FalcaoScraper(HTTPScraper):
                 inválido (``colecao``/``tamanho_pagina``/``ordenacao`` fora do
                 domínio), ``data_juntada_fim`` sozinho é anterior a
                 1900-01-01.
-            ValueError: Quando uma data é inválida ou o intervalo está
-                invertido. Também quando a pasta de ``retomada`` guarda outra busca,
+            ValueError: Quando uma data é inválida, o intervalo está
+                invertido ou uma página pedida passa do 200º documento. Também
+                quando a pasta de ``retomada`` guarda outra busca,
                 está corrompida ou tem arquivos que não são de uma coleta,
                 ou quando ``retomada`` e ``checkpoint_dir`` vêm juntos.
             PaginaInesperadaError: Quando uma resposta não traz a lista
@@ -335,9 +347,9 @@ class FalcaoScraper(HTTPScraper):
                 gravada: a retomada a requisita de novo.
                 Herda de ``ValueError``.
             BuscaRecusadaError: Quando o backend recusa a busca e diz por
-                quê (403 ou 400 com ``userMessage``; em 05/12/2026, a página
-                além do 200º documento sai assim). A mensagem traz a do
-                backend. No 400, sai a subclasse
+                quê (403 ou 400 com ``userMessage``; é assim que ele recusa a
+                página além do 200º documento, que a coleta não pede, se o
+                limite baixar). A mensagem traz a do backend. No 400, sai a subclasse
                 :class:`~juscraper.aggregators.falcao.BuscaRecusadaPeloBackendError`,
                 que também é ``requests.HTTPError``, com a resposta em
                 ``.response``. Subclasse de ``PaginaInesperadaError``.
@@ -503,7 +515,7 @@ class FalcaoScraper(HTTPScraper):
         """Valida a entrada, pagina a busca e grava cada pagina em ``base`` ou no checkpoint."""
         inp = self._validar_input(pesquisa, normalize_paginas(paginas), kwargs, metodo)
         # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
-        teto = self._total_paginas(_MAX_RESULTADOS, inp.tamanho_pagina)
+        teto = self._total_paginas(_ALCANCE, inp.tamanho_pagina)
         recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
         dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != _SEM_DATA_DE_JUNTADA
         if inp.retomada is None:
@@ -540,14 +552,15 @@ class FalcaoScraper(HTTPScraper):
     def _coletar_no_checkpoint(
         self, inp: InputListarDecisoesFalcao, checkpoint: _checkpoint.Checkpoint, *, dividir: bool,
     ) -> None:
-        """Coleta no checkpoint as páginas que faltam, dividindo por data a busca que chega ao teto.
+        """Coleta no checkpoint as páginas que faltam, dividindo por data a busca que passa do alcance.
 
         A primeira sessão decide a divisão pela contagem e fixa no manifesto o
         fim das janelas (``data_juntada_fim`` ou a data de hoje), fora da
         identidade da busca. A retomada de uma busca dividida segue a divisão,
         sem requisitar de novo a busca inteira. O checkpoint que já tem páginas
-        de uma coleta sem divisão (``auto_chunk=False`` numa sessão anterior)
-        não é dividido: segue até o teto e avisa.
+        de uma coleta sem divisão (``auto_chunk=False`` numa sessão anterior, ou
+        de antes do limite de 200 documentos) não é dividido: segue até o
+        alcance e avisa.
 
         O aviso do custo da divisão sai só na sessão que a decide: na
         retomada, o número seria o da busca inteira, não o do que falta.
@@ -578,33 +591,33 @@ class FalcaoScraper(HTTPScraper):
         """Requisita as páginas pedidas que faltam em ``destino``.
 
         Sem ``checkpoint``, ``destino`` está vazio e nada é pulado. Com
-        ``dividir``, se a contagem chega ao teto, para depois da primeira
-        página, já gravada, e devolve ``True``: a busca vai ser dividida por data.
+        ``dividir``, se a busca passa do alcance (``_ALCANCE``), para depois da
+        primeira página, já gravada, e devolve ``True``: a busca vai ser dividida por data.
         """
         gravadas = checkpoint.gravadas if checkpoint is not None else set()
         total_anterior = checkpoint.total if checkpoint is not None else None
-        # A página além do teto já foi recusada em ``_baixar``; a além do total real sai depois de lê-lo.
+        # A página além do alcance já foi recusada em ``_baixar``; a além do total real sai depois de lê-lo.
         alcancaveis = inp.paginas_normalizadas
         # A menor pagina pendente serve tambem para ler o total; com
         # ``paginas`` que nao inclui a 1, isso poupa uma requisicao.
         primeira = self._primeira_pendente(alcancaveis, gravadas, total_anterior, inp.tamanho_pagina)
         if primeira is None:
             if total_anterior is not None:
-                self._avisar_sem_pendentes(inp, alcancaveis, total_anterior)
+                self._avisar_sem_pendentes(inp, alcancaveis, total_anterior, gravadas)
             return False
         arquivo_inicial = destino / f"{inp.colecao}_{primeira:04d}.json"
         total, total_paginas, conferencia = self._abrir_coleta(inp, primeira, arquivo_inicial, gravadas)
         if checkpoint is not None:
             checkpoint.observar(total)
-        if dividir and total >= _MAX_RESULTADOS:
+        if dividir and total > _ALCANCE:
             return True
         if self.verbose:
             logger.info(
-                "Falcao/%s: %d resultados (teto %d) em %d paginas de %d.",
-                inp.colecao, total, _MAX_RESULTADOS, total_paginas,
+                "Falcao/%s: %d resultados (entrega até %d) em %d paginas de %d.",
+                inp.colecao, total, _ALCANCE, total_paginas,
                 inp.tamanho_pagina,
             )
-        self._avisar_teto(inp, total, total_paginas)
+        self._avisar_alcance(inp, total, total_paginas)
 
         pendentes = [
             p
@@ -635,7 +648,7 @@ class FalcaoScraper(HTTPScraper):
         *,
         anunciar: bool = True,
     ) -> None:
-        """Baixa em ``destino`` a busca cuja contagem chegou ao teto, dividida por data de juntada.
+        """Baixa em ``destino`` a busca que passa do alcance, dividida por data de juntada.
 
         Sem ``checkpoint``, a página 1 da busca, já gravada por ``_coletar`` na
         mesma ordem, é a primeira que a divisão pede: sai do disco, sem nova
@@ -665,7 +678,8 @@ class FalcaoScraper(HTTPScraper):
         busca = BuscaComTeto(
             tribunal="Falcao",
             rotulo="data_juntada",
-            teto=_MAX_RESULTADOS,
+            teto=_ALCANCE,
+            teto_da_contagem=_TETO_DA_CONTAGEM,
             por_pagina=inp.tamanho_pagina,
             # O mesmo ``dataInicio`` da busca só com o fim: as janelas cobrem o que ela cobre.
             piso=DATA_INICIO_PISO_DATE,
@@ -673,9 +687,9 @@ class FalcaoScraper(HTTPScraper):
             **leitores_json(RESPOSTA),
             parse=parse,
             sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida do disco não espera
-            contagem_para_no_teto=True,
             data_do_item=data_juntada,
             anunciar_divisao=anunciar,
+            nota_da_divisao=nota_do_bloqueio(com_retomada=checkpoint is not None),
         )
         try:
             paginas = baixar_dividindo_por_data(busca, inp.data_juntada_inicio, fim)
@@ -743,13 +757,15 @@ class FalcaoScraper(HTTPScraper):
         return total, total_paginas, conferencia
 
     def _avisar_sem_pendentes(
-        self, inp: InputListarDecisoesFalcao, alcancaveis: Paginas | None, total_anterior: int,
+        self, inp: InputListarDecisoesFalcao, alcancaveis: Paginas | None, total_anterior: int, gravadas: set[int],
     ) -> None:
-        """Retomada sem nada a requisitar: avisa das pedidas além do total registrado e do teto."""
+        """Retomada sem nada a requisitar: avisa das pedidas além do total e do alcance, salvo na pasta completa."""
         ultima = self._total_paginas(total_anterior, inp.tamanho_pagina)
         if alcancaveis is not None:
             paginas_no_intervalo(alcancaveis, ultima, tribunal="Falcao")
-        self._avisar_teto(inp, total_anterior, ultima)
+        if not gravadas.issuperset(range(1, math.ceil(total_anterior / inp.tamanho_pagina) + 1)):
+            # A pasta de antes do limite pode ter páginas além do alcance: a coleta parou na última delas.
+            self._avisar_alcance(inp, total_anterior, max(ultima, max(gravadas, default=0)))
 
     def _primeira_pendente(
         self, alcancaveis: Paginas | None, gravadas: set[int], total_anterior: int | None, tamanho_pagina: int,
@@ -758,13 +774,13 @@ class FalcaoScraper(HTTPScraper):
 
         É a menor, como em :func:`baixar_paginas_pedidas`: se ela passa do
         total, as demais também passam, e nenhuma outra requisição é gasta.
-        ``alcancaveis`` são as páginas pedidas dentro do teto (``None``, todas):
+        ``alcancaveis`` são as páginas pedidas dentro do alcance (``None``, todas):
         o backend rejeita as demais. Na retomada, vale o total da sessão
         anterior: página além dele não gasta a cota, e o checkpoint completo
         não requisita nada.
         """
-        ultima = self._total_paginas(_MAX_RESULTADOS if total_anterior is None else total_anterior, tamanho_pagina)
-        # Pedidas dentro do teto (``_baixar``): percorrê-las custa no máximo ``ultima`` passos.
+        ultima = self._total_paginas(_ALCANCE if total_anterior is None else total_anterior, tamanho_pagina)
+        # Pedidas dentro do alcance (``_baixar``): percorrê-las custa no máximo ``ultima`` passos.
         candidatas = range(1, ultima + 1) if alcancaveis is None else paginas_unicas(alcancaveis)
         return min((p for p in candidatas if p <= ultima and p not in gravadas), default=None)
 
@@ -857,14 +873,33 @@ class FalcaoScraper(HTTPScraper):
             )
 
     @staticmethod
-    def _avisar_teto(inp: InputListarDecisoesFalcao, total: int, total_paginas: int) -> None:
-        # Montado na chamada, e não no módulo: os testes reduzem ``_MAX_RESULTADOS`` para não pedir mil páginas.
-        contagem = ContagemComTeto("Falcao", _MAX_RESULTADOS, "data_juntada")
-        avisar_contagem_no_teto(contagem, inp.paginas_normalizadas, total, total_paginas)
+    def _avisar_alcance(inp: InputListarDecisoesFalcao, total: int, total_paginas: int) -> None:
+        """Com ``paginas=None``, avisa que a coleta sem divisão para no alcance e diz o que fazer.
+
+        Chega aqui ``precedentes``, ``auto_chunk=False`` e a pasta de ``retomada`` sem divisão.
+        """
+        if inp.paginas_normalizadas is not None or total <= _ALCANCE:
+            return
+        if inp.colecao == _SEM_DATA_DE_JUNTADA:
+            saida = (
+                "A coleção precedentes não tem data de juntada: restrinja a busca por outro filtro para alcançá-los."
+            )
+        elif inp.retomada is not None:
+            saida = (
+                "A pasta de retomada tem páginas de uma coleta sem divisão por data, que segue sem dividir; "
+                "para baixar a busca inteira, dividida por data de juntada (auto_chunk=True), use outra pasta."
+            )
+        else:
+            saida = "Com auto_chunk=True (o default), a busca é dividida por data de juntada e baixada inteira."
+        quantos = f"pelo menos {total}" if total >= _TETO_DA_CONTAGEM else str(total)
+        avisar(
+            f"Falcao: a busca tem {quantos} resultados, e o backend só entrega os {_ALCANCE} primeiros ao usuário "
+            f"não autenticado; a coleta para na página {total_paginas}, e os demais não foram baixados. {saida}"
+        )
 
     @staticmethod
     def _total_da_resposta(dados: dict, tamanho_pagina: int) -> tuple[int, int]:
-        """``quantidadeTotal`` e as páginas alcançáveis até o teto; a contagem ausente levanta.
+        """``quantidadeTotal`` e as páginas que o backend entrega; a contagem ausente levanta.
 
         A contagem que falta ou não é inteiro vai como ``None`` para
         :func:`~juscraper.utils.pagination.contagem_pelos_resultados` (por ``RESPOSTA.contagem``), que levanta
@@ -872,13 +907,13 @@ class FalcaoScraper(HTTPScraper):
         """
         contagem = RESPOSTA.contagem(dados, resultados_por_pagina=tamanho_pagina, tribunal="Falcao")
         total = contagem.n_resultados
-        # As páginas da contagem não valem: o portal só alcança os ``_MAX_RESULTADOS`` primeiros resultados.
+        # As páginas da contagem não valem: o backend só entrega os ``_ALCANCE`` primeiros documentos.
         return total, FalcaoScraper._total_paginas(total, tamanho_pagina)
 
     @staticmethod
     def _total_paginas(total: int, tamanho_pagina: int) -> int:
-        alcancavel = min(total, _MAX_RESULTADOS)
-        return max(1, math.ceil(alcancavel / tamanho_pagina))
+        """As páginas de uma busca de ``total`` documentos que o backend entrega (``_ALCANCE``)."""
+        return max(1, math.ceil(min(total, _ALCANCE) / tamanho_pagina))
 
 
 class _BuscaNoCheckpoint:
