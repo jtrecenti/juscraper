@@ -61,12 +61,12 @@ from .download import (
     DATA_INICIO_PISO_DATE,
     DEFAULT_HEADERS,
     FALHA_PASSAGEIRA,
+    NOTA_DO_BLOQUEIO,
     SEARCH_URL,
     FalhaPassageiraDoBackendError,
     build_pesquisa_params,
     gerar_session_id,
     identidade_da_busca,
-    nota_do_bloqueio,
     verificar_resposta,
 )
 from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
@@ -689,7 +689,7 @@ class FalcaoScraper(HTTPScraper):
             sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida do disco não espera
             data_do_item=data_juntada,
             anunciar_divisao=anunciar,
-            nota_da_divisao=nota_do_bloqueio(com_retomada=checkpoint is not None),
+            nota_da_divisao=NOTA_DO_BLOQUEIO,
         )
         try:
             paginas = baixar_dividindo_por_data(busca, inp.data_juntada_inicio, fim)
