@@ -76,12 +76,17 @@ class InputListarSessoesSTM(PaginasMixin, DataJulgamentoMixin, RetomadaMixin):
     @classmethod
     def _converter_datas(cls, dados: object) -> object:
         """Lê ``data_julgamento_*`` nos formatos de toda a biblioteca e as reescreve em ``DD/MM/AAAA``."""
-        # Com campo desconhecido, a conversão espera: o ``extra_forbidden`` sai antes, como ``TypeError``.
-        if not isinstance(dados, dict) or not dados.keys() <= cls.model_fields.keys():
+        if not isinstance(dados, dict):
             return dados
-        dados = dict(dados)
-        converter_intervalo_usuario(dados, "data_julgamento", cls.BACKEND_DATE_FORMAT)
-        return dados
+        convertidos = dict(dados)
+        try:
+            converter_intervalo_usuario(convertidos, "data_julgamento", cls.BACKEND_DATE_FORMAT)
+        except ValueError:
+            # Com campo desconhecido, o ``extra_forbidden`` sai antes, como ``TypeError``, e a data espera.
+            if dados.keys() <= cls.model_fields.keys():
+                raise
+            return dados
+        return convertidos
 
 
 class OutputListarSessoesSTM(BaseModel):
@@ -151,7 +156,7 @@ class OutputPautasSTM(BaseModel):
     processo: str | None = None
     assunto: str | None = None
     sigilo: int | None = None
-    orgao: str | None = None
+    sigla_orgao: str | None = None
     cod_status: str | None = None
     url_processo: str | None = None
     url_acompanhar: str | None = None

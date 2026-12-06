@@ -186,6 +186,9 @@ def pautas_download_manager(
         retomada=retomada,
         tabela_do_item=_tabela_do_item if retomada is not None else None,
     )
+    if retomada is None:
+        # A sessão que o lote encerrado não pediu sai com o id da entrada, e não com ``None``.
+        consultas = [c._replace(id_sessao=i) for c, i in zip(consultas, ids, strict=True)]
     falhas = [f"sessão {c.id_sessao}: {c.motivo}" for c in consultas if c.motivo]
     avisar_falhas(falhas, metodo, "consulta(s) de pauta", "Essas sessões saem numa linha com o motivo_falha.")
     vazias = [str(c.id_sessao) for c in consultas if c.paginas == []]

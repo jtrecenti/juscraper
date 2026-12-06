@@ -20,10 +20,11 @@ from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_RESPOSTA_INESPERADA
+from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ENTRADA_INVALIDA, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.courts.stm.listar_sessoes_parse import COLUNAS as COLUNAS_SESSOES
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.pautas_parse import COLUNAS as COLUNAS_PAUTAS
+from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, build_pauta_data, build_sessoes_data
 from tests._helpers import corpo_form_enviado, load_sample
 
@@ -180,6 +181,14 @@ def test_kwarg_desconhecido_e_data_invalida_levantam_antes_de_pedir():
         _stm().listar_sessoes(data_julgamento_inicio="01/02/2024", data_julgamento_fim="01/01/2024")
 
 
+def test_kwarg_desconhecido_cita_o_metodo_chamado_mesmo_com_data_em_date():
+    """A data em ``date`` ao lado do kwarg errado não vira erro de tipo: sai o ``TypeError`` com a sugestão."""
+    with pytest.raises(TypeError, match=r"STMScraper\.listar_sessoes\(\).*retomda.*retomada"):
+        _stm().listar_sessoes(data_julgamento_inicio=datetime.date(2025, 1, 1), retomda="x")
+    with pytest.raises(TypeError, match=r"STMScraper\.pautas\(\).*kwarg_inventado"):
+        _stm().pautas(SESSAO_GRANDE, kwarg_inventado=1)
+
+
 @responses.activate
 def test_chave_nova_do_eproc_vai_para_outros_campos():
     pagina = _json("sessoes/primeiro_trimestre_2024.json")
@@ -232,6 +241,7 @@ def test_pauta_de_uma_sessao_com_os_processos_em_ordem(recwarn):
     assert df["processo"].str.fullmatch(r"\d{7}-\d{2}\.\d{4}\.7\.\d{2}\.\d{4}").all()
     assert df.loc[0, "processo"] == "7000521-56.2025.7.00.0000"
     assert df.loc[0, "assunto"] == "Art. 302, CPM - Ingresso clandestino"
+    assert (df["sigla_orgao"] == "PLENARIO").all()  # a mesma coluna de listar_sessoes, a sigla do órgão
     assert df["sigilo"].dtype == "Int64"
     assert (df["sigilo"] == 0).all()
     assert df["url_processo"].str.startswith(f"{EPROC_URL}?acao=processo_seleciona_publica&").all()
@@ -300,6 +310,21 @@ def test_id_fora_da_forma_sai_entrada_invalida_sem_pedido():
     assert len(responses.calls) == 0
     assert df["motivo_falha"].tolist() == [MOTIVO_ENTRADA_INVALIDA] * 2
     assert df["id_sessao"].tolist() == ["123", None]
+
+
+def test_lote_encerrado_guarda_o_id_das_sessoes_nao_pedidas(mocker):
+    """O bloqueio encerra o lote; a sessão seguinte sai com o motivo e com o id da entrada, e não ``None``."""
+    mocker.patch(
+        "juscraper.courts.stm.sessoes_download._consultar",
+        side_effect=lambda _fn, id_sessao, _sleep: ConsultaDePauta(id_sessao, None, MOTIVO_BLOQUEIO_ANTI_BOT),
+    )
+    outra = "1" * 30
+
+    with pytest.warns(UserWarning, match=f"sessão {outra}: {MOTIVO_BLOQUEIO_ANTI_BOT}"):
+        df = _stm().pautas([SESSAO_GRANDE, outra])
+
+    assert df["id_sessao"].tolist() == [SESSAO_GRANDE, outra]
+    assert df["motivo_falha"].tolist() == [MOTIVO_BLOQUEIO_ANTI_BOT] * 2
 
 
 @responses.activate

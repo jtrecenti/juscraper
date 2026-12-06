@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
+from juscraper.core.base import rotulo_do_metodo_chamado
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import (
@@ -33,7 +34,7 @@ def _validar(schema: type[_Schema], metodo: str, dados: dict[str, Any]) -> _Sche
     try:
         return schema.model_validate(dados)
     except ValidationError as exc:
-        raise_on_extra_kwargs(exc, metodo, schema_cls=schema)
+        raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(metodo), schema_cls=schema)
         raise
 
 
@@ -369,7 +370,8 @@ class STMScraper(HTTPScraper):
                 ``id_sessao``, ``ordem`` (a posição na pauta), ``processo``
                 (CNJ com máscara), ``assunto`` (o assunto principal),
                 ``sigilo`` (o nível de sigilo no eproc, 0 sem sigilo),
-                ``orgao``, ``cod_status``, ``url_processo`` (a consulta
+                ``sigla_orgao`` (a do órgão julgador, como em
+                :meth:`listar_sessoes`), ``cod_status``, ``url_processo`` (a consulta
                 pública do processo), ``url_acompanhar``, ``id_item``,
                 ``id_processo_eproc``, ``outros_campos`` e ``motivo_falha``.
                 A sessão cuja consulta falhou sai numa linha com
