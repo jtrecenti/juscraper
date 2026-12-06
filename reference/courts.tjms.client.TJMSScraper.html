@@ -247,7 +247,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjms.client.TJMSScraper.cjpg_parse">cjpg_parse</a></td>
-<td>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjpg_download"><code>cjpg_download</code></a>.</td>
+<td>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjms.client.TJMSScraper.cjsg">cjsg</a></td>
@@ -259,7 +259,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.tjms.client.TJMSScraper.cjsg_parse">cjsg_parse</a></td>
-<td>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjsg_download"><code>cjsg_download</code></a>.</td>
+<td>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.tjms.client.TJMSScraper.listar_assuntos">listar_assuntos</a></td>
@@ -641,7 +641,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos por <code>InputCJPGEsaj</code> (todos opcionais; <code>None</code> = sem filtro): * <code>classe</code> (int | str | list[int | str] | None): ID(s) internos de classe processual. Backend: <code>classeTreeSelection.values</code> (CSV). * <code>assunto</code> (int | str | list[int | str] | None): ID(s) internos de assunto. Backend: <code>assuntoTreeSelection.values</code> (CSV). * <code>vara</code> (int | str | list[int | str] | None): ID(s) internos de vara, no formato em árvore do eSAJ (ex.: <code>"1-1-1"</code>). Backend: <code>varasTreeSelection.values</code> (CSV). * <code>id_processo</code> (str | None): Número CNJ formatado para filtrar uma instância especifica. Normalizado via <code>clean_cnj</code> antes do envio. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. Quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas, baixa cada uma e concatena com dedup por <code>id_processo</code>. Veja a seção “Auto-chunking” abaixo. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só o GET inicial, extrai o total de resultados via <code>cjpg_n_results</code> e retorna <code>int</code> em vez de <code>pd.DataFrame</code>. Útil pra estimar wall-clock antes de coleta longa (issue #92). Com <code>auto_chunk=True</code> + janela &gt; 1 ano, itera janelas disjuntas e soma — soma bruta (sem dedup por <code>id_processo</code>). <code>paginas</code> e ignorado (emite <code>UserWarning</code>).</td>
+<td>Filtros aceitos por <code>InputCJPGEsaj</code> (todos opcionais; <code>None</code> = sem filtro): * <code>classe</code> (int | str | list[int | str] | None): ID(s) internos de classe processual. Backend: <code>classeTreeSelection.values</code> (CSV). * <code>assunto</code> (int | str | list[int | str] | None): ID(s) internos de assunto. Backend: <code>assuntoTreeSelection.values</code> (CSV). * <code>vara</code> (int | str | list[int | str] | None): ID(s) internos de vara, no formato em árvore do eSAJ (ex.: <code>"1-1-1"</code>). Backend: <code>varasTreeSelection.values</code> (CSV). * <code>id_processo</code> (str | None): Número CNJ formatado para filtrar uma instância especifica. Normalizado via <code>clean_cnj</code> antes do envio. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>auto_chunk</code> (bool): Default <code>True</code>. Quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas, baixa cada uma e concatena com dedup por <code>id_processo</code>. Veja a seção “Auto-chunking” abaixo. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só o GET inicial, extrai o total de resultados via <code>cjpg_n_results</code> e retorna <code>int</code> em vez de <code>pd.DataFrame</code>. Útil pra estimar wall-clock antes de coleta longa (issue #92). Com <code>auto_chunk=True</code> + janela &gt; 1 ano, itera janelas disjuntas e soma — soma bruta (sem dedup por <code>id_processo</code>). <code>paginas</code> e ignorado (emite <code>UserWarning</code>). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; com <code>auto_chunk</code>, cada janela vai para a sua parte da pasta, e a janela completa não é pedida de novo. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -822,7 +822,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>str</code></td>
-<td>Caminho do diretório onde os HTMLs foram salvos.</td>
+<td>Caminho do diretório onde os HTMLs foram salvos; com <code>retomada</code>, a pasta dela, que <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjpg_parse"><code>cjpg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -831,7 +831,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjms.client.TJMSScraper.cjpg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjms.client.TJMSScraper.cjpg_parse">cjpg_parse</h3>
 <div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>courts.tjms.client.TJMSScraper.cjpg_parse(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjpg_download"><code>cjpg_download</code></a>.</p>
+<p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjpg_download"><code>cjpg_download</code></a>, ou a pasta de <code>retomada</code>.</p>
 <p>Página que falha num diretório levanta <code>ColetaParcialError</code>, com o DataFrame das demais em <code>.resultado</code>. Ver <code>cjpg_parse_manager</code>.</p>
 <section id="parameters-6" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
@@ -848,7 +848,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>path</td>
 <td><code>str</code> | <code>Path</code></td>
-<td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva.</td>
+<td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva, ou a pasta de <code>retomada</code> que <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjpg_download"><code>cjpg_download</code></a> devolve.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -926,7 +926,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros aceitos pelo schema configurado em <code>INPUT_CJSG</code> (default <code>InputCJSGEsajPuro</code>, herdado por TJAC/TJAL/TJAM/TJCE/TJMS). Subclasses podem trocar <code>INPUT_CJSG</code> e mudar a lista de filtros — TJSP usa <code>InputCJSGTJSP</code>. Filtros do schema padrão (todos opcionais; <code>None</code> = sem filtro): * <code>ementa</code> (str | None): Termo buscado especificamente na ementa. * <code>numero_recurso</code> (str | None): Número do recurso. * <code>classe</code> (int | str | list[int | str] | None): ID(s) interno(s) da classe processual. Backend: <code>classesTreeSelection.values</code> (CSV). * <code>assunto</code> (int | str | list[int | str] | None): ID(s) interno(s) do assunto. Backend: <code>assuntosTreeSelection.values</code> (CSV). * <code>comarca</code> (int | str | None): ID interno da comarca. Backend: <code>cdComarca</code> (single-value, não aceita lista). * <code>orgao_julgador</code> (int | str | list[int | str] | None): ID(s) interno(s) do órgão julgador. Backend: <code>secoesTreeSelection.values</code> (CSV). * <code>origem</code> (Literal[“T”, “R”]): <code>"T"</code> (segundo grau, default) ou <code>"R"</code> (colegio recursal). * <code>tipo_decisao</code> (Literal[“acordao”, “monocratica”]): Default <code>"acordao"</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): Intervalo de publicação, nos mesmos formatos. * <code>auto_chunk</code> (bool): Default <code>True</code>. Quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas, baixa cada uma e concatena com dedup por <code>cd_acordao</code>. Veja a seção “Auto-chunking” abaixo. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só a chamada inicial da página 1, extrai o total de resultados via <code>cjsg_n_results</code> e retorna <code>int</code> em vez de <code>pd.DataFrame</code>. Útil pra estimar wall-clock antes de uma coleta longa (issue #92). Com <code>auto_chunk=True</code> + janela &gt; 1 ano, itera janelas disjuntas e soma — <strong>soma bruta</strong> (sem dedup por <code>cd_acordao</code>), pode divergir ligeiramente de <code>len(cjsg(...))</code> quando há acórdãos republicados. <code>paginas</code> é ignorado (emite <code>UserWarning</code>).</td>
+<td>Filtros aceitos pelo schema configurado em <code>INPUT_CJSG</code> (default <code>InputCJSGEsajPuro</code>, herdado por TJAC/TJAL/TJAM/TJCE/TJMS). Subclasses podem trocar <code>INPUT_CJSG</code> e mudar a lista de filtros — TJSP usa <code>InputCJSGTJSP</code>. Filtros do schema padrão (todos opcionais; <code>None</code> = sem filtro): * <code>ementa</code> (str | None): Termo buscado especificamente na ementa. * <code>numero_recurso</code> (str | None): Número do recurso. * <code>classe</code> (int | str | list[int | str] | None): ID(s) interno(s) da classe processual. Backend: <code>classesTreeSelection.values</code> (CSV). * <code>assunto</code> (int | str | list[int | str] | None): ID(s) interno(s) do assunto. Backend: <code>assuntosTreeSelection.values</code> (CSV). * <code>comarca</code> (int | str | None): ID interno da comarca. Backend: <code>cdComarca</code> (single-value, não aceita lista). * <code>orgao_julgador</code> (int | str | list[int | str] | None): ID(s) interno(s) do órgão julgador. Backend: <code>secoesTreeSelection.values</code> (CSV). * <code>origem</code> (Literal[“T”, “R”]): <code>"T"</code> (segundo grau, default) ou <code>"R"</code> (colegio recursal). * <code>tipo_decisao</code> (Literal[“acordao”, “monocratica”]): Default <code>"acordao"</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo de julgamento. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>. * <code>data_publicacao_inicio</code> / <code>data_publicacao_fim</code> (str | date | None): Intervalo de publicação, nos mesmos formatos. * <code>auto_chunk</code> (bool): Default <code>True</code>. Quando o intervalo <code>data_julgamento_*</code> excede 1 ano, divide internamente em janelas, baixa cada uma e concatena com dedup por <code>cd_acordao</code>. Veja a seção “Auto-chunking” abaixo. * <code>count_only</code> (bool): Default <code>False</code>. Se <code>True</code>, faz só a chamada inicial da página 1, extrai o total de resultados via <code>cjsg_n_results</code> e retorna <code>int</code> em vez de <code>pd.DataFrame</code>. Útil pra estimar wall-clock antes de uma coleta longa (issue #92). Com <code>auto_chunk=True</code> + janela &gt; 1 ano, itera janelas disjuntas e soma — <strong>soma bruta</strong> (sem dedup por <code>cd_acordao</code>), pode divergir ligeiramente de <code>len(cjsg(...))</code> quando há acórdãos republicados. <code>paginas</code> é ignorado (emite <code>UserWarning</code>). * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam; com <code>auto_chunk</code>, cada janela vai para a sua parte da pasta, e a janela completa não é pedida de novo. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -1082,7 +1082,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>str</code></td>
-<td>Caminho do diretório onde os HTMLs foram salvos.</td>
+<td>Caminho do diretório onde os HTMLs foram salvos; com <code>retomada</code>, a pasta dela, que <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjsg_parse"><code>cjsg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -1091,7 +1091,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.tjms.client.TJMSScraper.cjsg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjms.client.TJMSScraper.cjsg_parse">cjsg_parse</h3>
 <div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>courts.tjms.client.TJMSScraper.cjsg_parse(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjsg_download"><code>cjsg_download</code></a>.</p>
+<p>Lê os arquivos HTML baixados por <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjsg_download"><code>cjsg_download</code></a>, ou a pasta de <code>retomada</code>.</p>
 <section id="parameters-9" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-9">Parameters</h4>
 <table class="caption-top table">
@@ -1107,7 +1107,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>path</td>
 <td><code>str</code> | <code>Path</code></td>
-<td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva.</td>
+<td>Arquivo HTML ou diretório com os arquivos baixados, percorrido de forma recursiva; ou a pasta de <code>retomada</code> (com o <code>manifest.json</code>), lida na ordem da coleta (<code>ler_pasta_do_esaj</code>). Os acórdãos repetidos entre janelas saem no <a href="../reference/courts.tjms.client.TJMSScraper.html#juscraper.courts.tjms.client.TJMSScraper.cjsg"><code>cjsg</code></a>, e não aqui.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
