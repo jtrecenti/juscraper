@@ -17,9 +17,14 @@ O portal responde a esse pedido de três jeitos, sempre com HTTP 200 (medido em
   pelo botão veio assim.
 
 Como a resposta sem texto também pode ser erro passageiro do servidor, ela é
-pedida mais uma vez, depois de ``sleep_time``. Se continuar só com espaços, a
-linha sai com ``vazio=True``; se continuar sem corpo, sai com o motivo
+pedida mais uma vez, depois de ``sleep_time``. Se uma das duas veio com corpo
+(só espaços ou só tags, sem texto), o modal existe, e a linha sai com
+``vazio=True``; se as duas vieram sem corpo, sai com o motivo
 ``nao_encontrado``.
+
+O texto do modal traz as aspas do windows-1252 como controles C1 (U+0093 e
+U+0094 no lugar de ``“l”``), como a ementa do ``cjsg``; ``texto`` sai com os
+caracteres, e ``html``, como veio.
 """
 from __future__ import annotations
 
@@ -41,7 +46,7 @@ from juscraper.core.failures import (
     consultar_processo,
 )
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import html_para_texto
+from juscraper.core.parse_utils import html_para_texto, traduzir_c1_cp1252
 from juscraper.utils.pagination import Retomada
 
 from .download import conferir_bloqueio
@@ -130,11 +135,12 @@ def baixar_modal(request_fn: RequestFn, pedido: PedidoDeModal, *, sleep_time: fl
         BotChallengeBlockedError: O WAF recusou o pedido.
     """
     html = _pedir_modal(request_fn, pedido)
-    if not html.strip():
+    if not html_para_texto(html):
         logger.info("STM: modal %s de %s sem texto; pedido mais uma vez.", pedido.tipo, pedido.id_documento)
         if sleep_time:
             time.sleep(sleep_time)
-        html = _pedir_modal(request_fn, pedido)
+        # A segunda resposta vale, salvo se vier sem corpo depois de uma com corpo: o modal existe.
+        html = _pedir_modal(request_fn, pedido) or html
     if not html:
         raise ModalAusenteError(f"STM: modal {pedido.tipo} de {pedido.id_documento} sem corpo nas duas tentativas.")
     return html
@@ -164,7 +170,7 @@ def _pedir_modal(request_fn: RequestFn, pedido: PedidoDeModal) -> str:
 def linha_do_modal(pedido: PedidoDeModal, consulta: ConsultaDeModal) -> dict[str, object]:
     """A linha de um modal: o texto (``None`` no vazio e na falha), o HTML bruto, ``vazio`` e ``motivo_falha``."""
     html = consulta.html
-    texto = html_para_texto(html) if html is not None else None
+    texto = html_para_texto(traduzir_c1_cp1252(html)) if html is not None else None
     return {
         "id_documento": pedido.id_documento,
         "tipo": pedido.tipo,

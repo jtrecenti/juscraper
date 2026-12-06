@@ -23,6 +23,7 @@ from tests._helpers import load_sample, load_sample_bytes, params_enviados
 ID = "fde435a51e657229ddd7f670b2a704e3"  # o acórdão de cjsg/single_page.html
 ID_VAZIO = "00a29c68e4e2bb49470a658c15b12c02"
 ID_SEM_NOTAS = "0005e6ecf99453537a4916ce814ccadd"
+ID_C1 = "0194b2f138c49034dbff62434598e666"
 
 
 def _modal(id_documento: str, tipo: str, sample: str | None = None, **kwargs) -> None:
@@ -166,6 +167,46 @@ def test_modal_vazio_que_volta_com_texto_na_segunda_vez(stm):
 
 
 @responses.activate
+def test_modal_so_com_tags_tambem_e_pedido_de_novo(stm):
+    """``<br/>`` sem texto é modal vazio como o só de tabulações: pedido mais uma vez, sai ``vazio``."""
+    _modal(ID_VAZIO, "notas", body="<br/>\t\t")
+
+    df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
+
+    assert len(responses.calls) == 2
+    assert df["vazio"].tolist() == [True]
+    assert df["texto"].tolist() == [None]
+
+
+@responses.activate
+def test_modal_vazio_que_volta_sem_corpo_continua_vazio(stm):
+    """O modal veio só com espaços e, na segunda vez, sem corpo: ele existe, e a linha sai ``vazio``."""
+    _modal(ID_VAZIO, "notas", "notas_vazio.html")
+    _modal(ID_VAZIO, "notas", "notas_ausente.html")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
+
+    linha = df.iloc[0]
+    assert linha["vazio"] == True  # noqa: E712 - a coluna é object, e a célula pode ser numpy.bool_
+    assert linha["motivo_falha"] is None
+    assert linha["html"] == "\t" * 12
+
+
+@responses.activate
+def test_aspas_do_windows_1252_saem_como_caracteres_no_texto(stm):
+    """O modal traz os controles C1 U+0093 e U+0094 no lugar de “l”; ``texto`` sai com as aspas, ``html`` como veio."""
+    _modal(ID_C1, "referencia_legislativa", "referencia_legislativa_c1.html")
+
+    linha = stm.baixar_modais([ID_C1], tipos=["referencia_legislativa"]).iloc[0]
+
+    assert "Arts. 58; 70, II, “l”; 72" in linha["texto"]
+    assert not re.search("[\x80-\x9f]", linha["texto"])
+    assert "\x93l\x94" in linha["html"]
+
+
+@responses.activate
 def test_modal_sem_corpo_sai_nao_encontrado_com_aviso(stm):
     """O acórdão sem o modal: o portal responde sem corpo, nas duas vezes; a linha sai ``nao_encontrado``."""
     _modal(ID_SEM_NOTAS, "notas", "notas_ausente.html")
@@ -248,6 +289,20 @@ def test_retomada_com_outra_entrada_e_recusada(stm, tmp_path):
     assert len(responses.calls) == 1
 
 
+@responses.activate
+def test_retomada_aceita_os_mesmos_tipos_em_outra_ordem(stm, tmp_path):
+    """``tipos`` em outra ordem, repetido ou com os três é a mesma coleta: a pasta é aceita, sem pedido novo."""
+    _modal(ID, "referencia_legislativa", "referencia_legislativa.html")
+    _modal(ID, "notas", "notas.html")
+    _modal(ID, "thesaurus", "thesaurus.html")
+    stm.baixar_modais([ID], retomada=tmp_path)
+
+    df = stm.baixar_modais([ID], tipos=["thesaurus", "notas", "notas", "referencia_legislativa"], retomada=tmp_path)
+
+    assert len(responses.calls) == 3
+    assert df["tipo"].tolist() == list(TIPOS_MODAL)
+
+
 def test_cjsg_vazio_nao_pede_nada(stm):
     df = stm.baixar_modais(_cjsg("no_results.html"))
 
@@ -262,8 +317,9 @@ def test_cjsg_vazio_nao_pede_nada(stm):
         (pd.DataFrame({"id_documento": [None]}), None),
         (["  "], None),
         ([ID], ["ementa"]),
+        ([ID], []),
     ],
-    ids=["sem-id_documento", "id-vazio-no-dataframe", "id-vazio-na-lista", "tipo-desconhecido"],
+    ids=["sem-id_documento", "id-vazio-no-dataframe", "id-vazio-na-lista", "tipo-desconhecido", "tipos-vazio"],
 )
 def test_entrada_invalida_levanta_antes_de_pedir(stm, acordaos, tipos):
     with responses.RequestsMock() as rsps, pytest.raises(ValidationError):

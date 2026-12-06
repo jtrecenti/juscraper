@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
-from .modais import TipoModal
+from .modais import TIPOS_MODAL, TipoModal
 
 
 class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -91,13 +91,25 @@ class InputBaixarModaisSTM(RetomadaMixin):
     ``acordaos`` aceita o DataFrame do ``cjsg`` (colunas ``id_documento`` e,
     se houver, ``modais``), uma lista de ``id_documento`` ou um só, e é
     guardado como lista de :class:`AcordaoComModais`. ``tipos`` ``None`` pede
-    os três modais.
+    os três modais; a lista é guardada na ordem de ``TIPOS_MODAL``, sem
+    repetição, e a dos três vira ``None``, para a mesma coleta ter a mesma
+    identidade na pasta de ``retomada``. A lista vazia é recusada.
     """
 
     acordaos: list[AcordaoComModais]
     tipos: list[TipoModal] | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("tipos")
+    @classmethod
+    def _normalizar_tipos(cls, valor: list[TipoModal] | None) -> list[TipoModal] | None:
+        if valor is None:
+            return None
+        if not valor:
+            raise ValueError("tipos vazio não pede modal nenhum; use None para os três.")
+        tipos = [tipo for tipo in TIPOS_MODAL if tipo in valor]
+        return None if len(tipos) == len(TIPOS_MODAL) else tipos
 
     @field_validator("acordaos", mode="before")
     @classmethod

@@ -239,20 +239,21 @@ class STMScraper(HTTPScraper):
         ``id_documento``, são pedidos todos os ``tipos`` de cada acórdão, e os
         que ele não tem saem ``nao_encontrado``.
 
-        A resposta sem texto é pedida mais uma vez. O modal que continua só com
-        espaços sai com ``vazio=True`` e ``texto`` ``None``: o portal oferece o
-        botão e serve o modal vazio (na coleta de 05/12/2026, 0,5% dos 71.597
-        modais, quase todos de notas). O que continua sem corpo sai
-        ``nao_encontrado``. A falha de um modal não interrompe o lote; o
-        bloqueio do WAF, sim, e os modais seguintes saem
-        ``bloqueio_anti_bot``, sem pedido.
+        A resposta sem texto é pedida mais uma vez. O modal que continua sem
+        texto (só espaços ou tags) sai com ``vazio=True`` e ``texto`` ``None``:
+        o portal oferece o botão e serve o modal vazio (na coleta de
+        05/12/2026, 0,5% dos 71.597 modais, quase todos de notas). O que veio
+        sem corpo nas duas vezes sai ``nao_encontrado``. A falha de um modal
+        não interrompe o lote; o bloqueio do WAF, sim, e os modais seguintes
+        saem ``bloqueio_anti_bot``, sem pedido (com ``retomada``, o bloqueio
+        levanta ``ColetaParcialError``).
 
         Args:
             acordaos: O DataFrame do :meth:`cjsg` (colunas ``id_documento`` e
                 ``modais``), uma lista de ``id_documento`` ou um só.
             tipos: Os modais pedidos, entre ``"referencia_legislativa"``,
-                ``"notas"`` e ``"thesaurus"`` (a indexação). ``None``, o
-                default, pede os três.
+                ``"notas"`` e ``"thesaurus"`` (a indexação), em qualquer
+                ordem. ``None``, o default, pede os três.
             retomada: Pasta da coleta retomável. Cada modal baixado vai para
                 ela, e repetir a chamada com a mesma entrada e a mesma pasta
                 baixa só os que faltam e os que falharam por motivo
@@ -261,9 +262,12 @@ class STMScraper(HTTPScraper):
 
         Raises:
             ValidationError: Quando ``acordaos`` não tem ``id_documento``, traz
-                um vazio, ou ``tipos`` tem um modal desconhecido.
+                um vazio, ou ``tipos`` é vazio ou tem um modal desconhecido.
             PastaRecusadaError: Quando a pasta de ``retomada`` é de outra
                 coleta.
+            ColetaParcialError: Com ``retomada``, quando o bloqueio do WAF
+                encerra o lote; a pasta guarda os modais já baixados, e
+                repetir a chamada pede os que faltam.
 
         Returns:
             Uma linha por acórdão e modal, na ordem da entrada e, em cada
