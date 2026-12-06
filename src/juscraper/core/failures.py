@@ -308,6 +308,16 @@ def e_token_invalido(exc: BaseException) -> bool:
     return e_status(exc, STATUS_TOKEN_INVALIDO)
 
 
+def notas_do_erro(exc: BaseException) -> list[str]:
+    """As notas (``__notes__``) de ``exc``, como texto; lista vazia sem notas.
+
+    Nota que não é ``str``, que o traceback aceita, sai pelo ``str`` dela, em
+    vez de derrubar a mensagem que a cita.
+    """
+    notas = getattr(exc, "__notes__", None)
+    return [str(nota) for nota in notas] if isinstance(notas, list | tuple) else []
+
+
 def descrever_erro(exc: BaseException) -> str:
     """O ``repr`` de ``exc`` seguido das notas dele, para embutir o erro original numa mensagem.
 
@@ -316,7 +326,7 @@ def descrever_erro(exc: BaseException) -> str:
     arquivos baixados ou as falhas anteriores ao 401. Toda mensagem que cita
     a exceção de uma janela, página ou busca a descreve por aqui.
     """
-    return " ".join([repr(exc), *getattr(exc, "__notes__", [])])
+    return " ".join([repr(exc), *notas_do_erro(exc)])
 
 
 def resumir_falhas(falhas: list[str], descricao: str) -> str:

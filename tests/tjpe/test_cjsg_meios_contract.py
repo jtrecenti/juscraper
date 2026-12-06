@@ -221,3 +221,16 @@ def test_nota_do_erro_de_leitura_do_meio_anterior_entra_na_nota_da_falha(mocker)
     _levantar_parcial_dos_meios(exc, ["<html/>"], "ELETRONICO", None, "acordaos")
 
     assert "(TypeError('item inesperado') cjsg_parse: é o item 1 da lista" in exc.__notes__[0]
+
+
+def test_nota_da_coleta_parcial_do_meio_entra_na_mensagem(mocker):
+    """O ``ColetaParcialError`` da paginação do meio leva as notas dele para a mensagem final."""
+    mocker.patch("juscraper.courts.tjpe.download.cjsg_parse", return_value=pd.DataFrame({"n": [1]}))
+    parcial = _com_nota(
+        ColetaParcialError("TJPE: a página 2 falhou.", resultado=pd.DataFrame({"n": [2]}), falhas=[]),
+        "Os arquivos baixados ficaram em /tmp/x.",
+    )
+
+    esperado = r"^TJPE: a página 2 falhou\. Os arquivos baixados ficaram em /tmp/x\. Essa é a busca"
+    with pytest.raises(ColetaParcialError, match=esperado):
+        _levantar_parcial_dos_meios(parcial, ["<html/>"], "ELETRONICO", None, "acordaos")

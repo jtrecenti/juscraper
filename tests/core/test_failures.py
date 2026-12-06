@@ -214,6 +214,15 @@ def test_descrever_erro_traz_o_repr_e_as_notas():
     assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda."
 
 
+def test_descrever_erro_aceita_nota_que_nao_e_texto():
+    """A nota fora de ``str`` (que o traceback aceita) sai pelo ``str`` dela, sem derrubar a mensagem."""
+    erro = ValueError("x")
+    vars(erro)["__notes__"] = [42]
+    assert descrever_erro(erro) == "ValueError('x') 42"
+    vars(erro)["__notes__"] = "não é lista"
+    assert descrever_erro(erro) == "ValueError('x')"
+
+
 def test_anotar_falhas_anteriores_so_com_falhas():
     com_falhas = _http_error(401)
     anotar_falhas_anteriores(com_falhas, ["doc 1: http_404"], "download(s) de documento")

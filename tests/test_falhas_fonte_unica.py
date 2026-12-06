@@ -329,11 +329,25 @@ def _anotada_como_excecao(anotacao: ast.expr | None) -> bool:
     )
 
 
+_NOMES_DE_EXCECAO = frozenset({"exc", "erro", "err", "error", "excecao"})
+"""Nomes que o pacote dá à exceção desempacotada num laço, como ``for i, f, exc in falhas``."""
+
+
+def _alvos_de_laco(funcao: ast.AST) -> set[str]:
+    """Os nomes de :data:`_NOMES_DE_EXCECAO` (ou ``erro_*``) nos alvos de ``for`` e de compreensão."""
+    alvos = [no.target for no in ast.walk(funcao) if isinstance(no, ast.For | ast.AsyncFor | ast.comprehension)]
+    return {
+        no.id for alvo in alvos for no in ast.walk(alvo)
+        if isinstance(no, ast.Name) and (no.id in _NOMES_DE_EXCECAO or no.id.startswith("erro_"))
+    }
+
+
 def _excecoes_por_repr(arvore: ast.Module) -> list[int]:
     """Linhas que descrevem uma exceção por ``{<erro>!r}`` ou ``repr(<erro>)``, sem as notas.
 
     A exceção é o nome de um ``except ... as <erro>`` da função (ou de uma que
-    a contém) ou um parâmetro anotado como exceção.
+    a contém), um parâmetro anotado como exceção ou o nome de exceção
+    desempacotado num laço (:func:`_alvos_de_laco`).
     """
     linhas = set()
     for funcao in ast.walk(arvore):
@@ -342,6 +356,7 @@ def _excecoes_por_repr(arvore: ast.Module) -> list[int]:
         argumentos = [*funcao.args.posonlyargs, *funcao.args.args, *funcao.args.kwonlyargs]
         excecoes = {arg.arg for arg in argumentos if _anotada_como_excecao(arg.annotation)}
         excecoes |= {no.name for no in ast.walk(funcao) if isinstance(no, ast.ExceptHandler) and no.name}
+        excecoes |= _alvos_de_laco(funcao)
         for no in ast.walk(funcao):
             if isinstance(no, ast.FormattedValue) and no.conversion == ord("r"):
                 valor = no.value
@@ -381,5 +396,10 @@ def baixar(valor):
         def dizer():
             return f"{erro!r}"
         raise RuntimeError(repr(erro) + repr(valor) + f"{valor!r} {erro}")
+
+def resumir(falhas):
+    textos = [f"{i} a {f}: {exc!r}" for i, f, exc in falhas]
+    for pagina, erro_da_pagina in falhas:
+        textos.append(f"{pagina!r}: {erro_da_pagina!r}")
 '''
-    assert _excecoes_por_repr(ast.parse(codigo)) == [3, 10, 11]
+    assert _excecoes_por_repr(ast.parse(codigo)) == [3, 10, 11, 14, 16]
