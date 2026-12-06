@@ -224,6 +224,10 @@ def test_404_vira_linha_nao_encontrado_e_o_outro_processo_segue(metodo):
     mensagem = str(avisos[0].message)
     assert f"PdpjScraper.{metodo}: 1 consulta(s) de processo falharam" in mensagem
     assert f"processo {OUTRO}: nao_encontrado" in mensagem
+    assert (
+        f"processo {OUTRO}: nao_encontrado. nao_encontrado: a API respondeu 404 no endpoint do processo, ou 500 "
+        "com 404 na pesquisa por numeroProcesso. As linhas"
+    ) in mensagem
 
 
 @responses.activate

@@ -95,6 +95,10 @@ logger = logging.getLogger(__name__)
 
 _ITEM_CONSULTA = "consulta(s) de processo"
 _ITEM_DOWNLOAD = "download(s) de documento"
+_SINAL_NAO_ENCONTRADO = (
+    "a API respondeu 404 no endpoint do processo, ou 500 com 404 na pesquisa por numeroProcesso"
+)
+"""Sinal do ``nao_encontrado`` no aviso dos métodos por processo; ver :class:`PdpjScraper`."""
 
 # Status retentáveis dos dois perfis: os do core sem o 403. No PDPJ, com token
 # válido, o 403 nega um recurso só (um documento sigiloso, por exemplo), e
@@ -290,7 +294,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         except ErroSsoPdpj as erro_sso:
             anotar_falhas_antes_do_sso(erro_sso, falhas, _ITEM_CONSULTA)
             raise
-        avisar_falhas(falhas, origem, _ITEM_CONSULTA)
+        avisar_falhas(falhas, origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
         return rows
 
     def _consultar_processo(
@@ -815,11 +819,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 documento a baixar, sai vazio com as mesmas colunas.
 
         Raises:
-            ValidationError: Quando ``base_df`` não é um DataFrame ou
-                ``max_docs_per_process`` e negativo.
-            ValueError: Quando ``with_text`` e ``with_binary`` são ambos
-                ``False``, ou quando ``base_df`` não tem coluna
-                ``id_documento`` nem ``detalhes``.
+            ValidationError: Quando ``base_df`` não é um DataFrame ou não tem
+                coluna ``id_documento`` nem ``detalhes``, quando
+                ``max_docs_per_process`` é negativo ou quando ``with_text`` e
+                ``with_binary`` são ambos ``False``.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). O erro atinge o lote inteiro, então
                 propaga e as linhas já baixadas se perdem; as falhas
@@ -856,10 +859,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         base_df = inp.base_df
         max_docs_per_process = inp.max_docs_per_process
         conteudos = Conteudos(texto=inp.with_text, binario=inp.with_binary)
-        if not conteudos.texto and not conteudos.binario:
-            raise ValueError(
-                "Pelo menos um de 'with_text' ou 'with_binary' deve ser True."
-            )
 
         docs_df = self._coerce_to_documentos_df(base_df)
         if docs_df.empty:
@@ -967,11 +966,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             return base_df
         if base_df.empty:
             return pd.DataFrame(columns=list(COLUNAS_DOCUMENTO))
-        if "detalhes" not in base_df.columns:
-            raise ValueError(
-                "base_df precisa ter coluna 'id_documento' (de PdpjScraper.documentos) "
-                "ou 'detalhes' (de PdpjScraper.cpopg)."
-            )
         rows: list[dict[str, Any]] = []
         for _, linha in base_df.iterrows():
             cnj = linha.get("processo")

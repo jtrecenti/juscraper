@@ -16,7 +16,7 @@ import griffe
 import pytest
 
 from tests._api_publicada import pacote as carregar_pacote
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 
 CABECALHO = "Examples: Exemplo"
 _NOS_COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
@@ -64,7 +64,7 @@ def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
 def _violacoes_do_pacote() -> list[str]:
     violacoes = []
     for relativo, arvore in arvores_do_pacote().items():
-        for no in ast.walk(arvore):
+        for no in nos_da_arvore(arvore):
             if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
                 continue
             primeiro = no.body[0]

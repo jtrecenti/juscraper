@@ -11,7 +11,7 @@ from juscraper.courts.stf._checkpoint import Attempt, Checkpoint, Window
 @pytest.fixture
 def checkpoint(tmp_path):
     aberto = Checkpoint(
-        tmp_path / "checkpoint", resume=False, identity={"base": "acordaos", "pages": None, "page_size": 1},
+        tmp_path / "checkpoint", identity={"base": "acordaos", "pages": None, "page_size": 1},
     )
     yield aberto
     aberto.close()
@@ -22,7 +22,7 @@ def validar_na_retomada(checkpoint, janela):
     checkpoint.manifest.root = janela
     checkpoint.save()
     checkpoint.close()
-    retomado = Checkpoint(checkpoint.directory, resume=True, identity=checkpoint.manifest.identity)
+    retomado = Checkpoint(checkpoint.directory, identity=checkpoint.manifest.identity)
     retomado.close()
 
 
@@ -66,8 +66,8 @@ def test_rejeita_limite_gravado_fora_de_iso(checkpoint, campo, valor):
     manifesto["root"][campo] = valor
     caminho.write_text(json.dumps(manifesto), encoding="utf-8")
     checkpoint.close()
-    with pytest.raises(ValueError, match=f"(?s)Checkpoint incompatível ou corrompido.*root.{campo}"):
-        Checkpoint(checkpoint.directory, resume=True, identity=checkpoint.manifest.identity).close()
+    with pytest.raises(ValueError, match=f"(?s)guarda outra busca ou tem o checkpoint corrompido.*root.{campo}"):
+        Checkpoint(checkpoint.directory, identity=checkpoint.manifest.identity).close()
 
 
 def test_limites_gravados_em_iso_voltam_como_date(checkpoint):
@@ -77,7 +77,7 @@ def test_limites_gravados_em_iso_voltam_como_date(checkpoint):
     manifesto = json.loads((checkpoint.directory / "manifest.json").read_text(encoding="utf-8"))
     assert (manifesto["root"]["lower"], manifesto["root"]["upper"]) == ("2020-01-01", "2020-01-31")
     checkpoint.close()
-    retomado = Checkpoint(checkpoint.directory, resume=True, identity=checkpoint.manifest.identity)
+    retomado = Checkpoint(checkpoint.directory, identity=checkpoint.manifest.identity)
     retomado.close()
     assert (retomado.manifest.root.lower, retomado.manifest.root.upper) == (date(2020, 1, 1), date(2020, 1, 31))
 

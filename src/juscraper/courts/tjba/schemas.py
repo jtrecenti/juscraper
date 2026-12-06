@@ -14,6 +14,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
     TamanhoPagina,
 )
@@ -22,7 +23,7 @@ from ...schemas import (
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
-class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin):
+class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJBA ``cjsg`` / ``cjsg_download``.
 
     Endpoint GraphQL. Kwargs desconhecidos sao rejeitados por

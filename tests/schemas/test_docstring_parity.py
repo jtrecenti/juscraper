@@ -334,7 +334,7 @@ DOWNLOAD_SEM_FRASE = {
     ("juscraper.courts._trf.base", "TRFConsultaScraper", "cpopg_download"): _MOTIVO_PJE,
     ("juscraper.courts.tjpe.client", "TJPEScraper", "cpopg_download"): _MOTIVO_PJE,
     ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cpopg_download"): _MOTIVO_PJE,
-    ("juscraper.courts.trf3.client", "TRF3Scraper", "cposg_download"): _MOTIVO_PJE,
+    ("juscraper.courts._pje_api.base", "PJeAPIScraper", "cposg_download"): _MOTIVO_PJE,
     ("juscraper.courts.trf6.client", "TRF6Scraper", "cpopg_download"): (
         "o principal não tem lista de aliases nem de filtros; os parâmetros ficam no Args: do próprio download"
     ),

@@ -19,10 +19,9 @@ como uso; os métodos das classes e os nomes definidos dentro de ``if`` ou
 de ``schemas.py`` entram no registro de testes sem que o código os referencie.
 """
 
-import ast
 import re
 
-from tests._ast_do_pacote import RAIZ_PACOTE, arvores_do_pacote, nomes_publicos
+from tests._ast_do_pacote import RAIZ_PACOTE, arvores_do_pacote, nome_de, nomes_publicos, nos_da_arvore
 
 RAIZ_REPO = RAIZ_PACOTE.parents[1]
 SUBPACOTES = ("utils/", "core/")
@@ -32,14 +31,7 @@ _TRECHO_NOME = re.compile(r"`@?(?:[\w.]+\.)?(\w+)(?:\(\))?`")
 
 def usados_no_pacote() -> set[str]:
     """Nomes referenciados em ``src/juscraper`` como nome ou atributo."""
-    usados = set()
-    for arvore in arvores_do_pacote().values():
-        for no in ast.walk(arvore):
-            if isinstance(no, ast.Name):
-                usados.add(no.id)
-            elif isinstance(no, ast.Attribute):
-                usados.add(no.attr)
-    return usados
+    return {nome for arvore in arvores_do_pacote().values() for no in nos_da_arvore(arvore) if (nome := nome_de(no))}
 
 
 def citados_na_documentacao() -> set[str]:

@@ -17,6 +17,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
@@ -200,7 +201,7 @@ def test_kwarg_com_erro_de_digitacao_sugere_o_filtro_do_schema():
 def test_sem_pesquisa_nem_numero_a_mensagem_cita_o_metodo():
     mensagem = "ComunicaCNJScraper.listar_comunicacoes(): informe pesquisa, numero_processo ou os dois."
 
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
+    with pytest.raises(ValidationError, match=re.escape(mensagem)):
         jus.scraper("comunica_cnj").listar_comunicacoes()
 
 

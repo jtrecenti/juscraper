@@ -260,7 +260,7 @@ def capture_eletronico() -> None:
         RuntimeError: Uma página não passa na conferência; nada é gravado.
     """
     paginas = jus.scraper("tjpe").cjsg_download("dano moral", paginas=range(1, 3), meio_tramitacao="ELETRONICO")
-    if len(paginas) != 2:
+    if not isinstance(paginas, list) or len(paginas) != 2:
         raise RuntimeError(f"[tjpe] a busca eletrônica trouxe {len(paginas)} página(s), não 2; nada foi gravado")
     html, pagina_2 = paginas
     primeira = _conferir_eletronico(html, "página 1")

@@ -37,6 +37,7 @@ from juscraper.core.failures import (
     descrever_erro,
     e_status,
     e_token_invalido,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
@@ -140,6 +141,26 @@ def test_avisar_falhas_com_bloqueio_usa_categoria_propria_mesmo_fora_dos_exemplo
 def test_avisar_falhas_fecha_com_a_consequencia_pedida():
     with pytest.warns(UserWarning, match=r"falharam\. Falhas: peça 1: http_404\. Veja a coluna x\.$"):
         avisar_falhas(["peça 1: http_404"], "Scraper.metodo", "download(s) de peça", "Veja a coluna x.")
+
+
+def test_avisar_falhas_explica_o_nao_encontrado_com_o_sinal_do_chamador():
+    """Com ``nao_encontrado`` na lista, o aviso acaba com o sinal que o scraper passou."""
+    falhas = ["processo 1: timeout", "processo 2: nao_encontrado"]
+    with pytest.warns(UserWarning, match=r"nao_encontrado\. nao_encontrado: a fonte diz 404\. Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado="a fonte diz 404")
+
+
+@pytest.mark.parametrize(
+    ("falhas", "sinal"),
+    [
+        (["processo 1: timeout"], "a fonte diz 404"),
+        (["processo 2: nao_encontrado"], None),
+    ],
+    ids=["sem_nao_encontrado", "sem_sinal"],
+)
+def test_avisar_falhas_sem_nao_encontrado_ou_sem_sinal_nao_acrescenta_frase(falhas, sinal):
+    with pytest.warns(UserWarning, match=r"Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado=sinal)
 
 
 class _ComMotivo(RuntimeError, failures.ErroComMotivo):
@@ -367,6 +388,11 @@ def test_linhas_de_processos():
         {"id_cnj": "3", COLUNA_MOTIVO_FALHA: "resposta_inesperada"},
         {"id_cnj": "4", COLUNA_MOTIVO_FALHA: "bloqueio_anti_bot"},
     ]
+
+
+def test_linha_com_colunas_mantem_os_valores_e_as_chaves_de_fora():
+    assert linha_com_colunas({"extra": 1, "b": 2}, ("a", "b")) == {"a": None, "b": 2, "extra": 1}
+    assert list(linha_com_colunas({"extra": 1, "b": 2}, ("a", "b"))) == ["a", "b", "extra"]
 
 
 def test_avisar_falhas_de_processos():

@@ -1,7 +1,7 @@
 """Contratos (offline) do Falcao que o teste de mutação mostrou sem conferência.
 
 Repasse de ``verbose``, ``sleep_time`` e ``politica``; o nome do agregador nos
-erros e avisos; os textos que orientam o usuário (``resume``, checkpoint
+erros e avisos; os textos que orientam o usuário (``retomada``, checkpoint
 dividido, páginas preservadas); e os prefixos das pastas criadas.
 """
 import logging
@@ -9,15 +9,15 @@ import re
 
 import pytest
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.aggregators.falcao import client as falcao_client
 from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, timeout_enviado
 from tests.falcao.test_falcao_contract import _ENVELOPE_DE_ERRO, _register, _sample
-from tests.falcao.test_falcao_divisao_contract import _JANELA, _TETO, _metades, _registrar
+from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
 _MENOS_RECENTE = {"ordenacao": "menos_recente"}
 
@@ -35,10 +35,10 @@ def test_verbose_registra_o_total_no_log(caplog):
 
     with caplog.at_level(logging.INFO, logger="juscraper.aggregators.falcao.client"):
         jus.scraper("falcao", sleep_time=0).listar_decisoes("dano moral", paginas=1)
-        assert "Falcao/acordaos: 5 resultados (teto 10000) em 1 paginas de 10." in caplog.messages
+        assert "Falcao/acordaos: 5 resultados (entrega até 200) em 1 paginas de 10." in caplog.messages
         caplog.clear()
         jus.scraper("falcao", verbose=0, sleep_time=0).listar_decisoes("dano moral", paginas=1)
-        assert not any("resultados (teto" in mensagem for mensagem in caplog.messages)
+        assert not any("resultados (entrega" in mensagem for mensagem in caplog.messages)
 
 
 @responses.activate
@@ -100,31 +100,33 @@ def test_pagina_vazia_dentro_do_total_levanta_com_o_nome_do_agregador(falcao):
     assert erro.value.tribunal == "Falcao"
 
 
-_AVISO_DE_TETO = (
-    "Falcao: a contagem parou no teto de 20 resultados, e o portal não informa o total real; a coleta para na "
-    "página 2, e o resultado pode estar incompleto. Divida a busca em janelas de data_juntada_inicio/data_juntada_fim."
+_AVISO_DE_ALCANCE = (
+    "Falcao: a busca tem pelo menos 20 resultados, e o backend só entrega os 10 primeiros ao usuário não "
+    "autenticado; a coleta para na página 1, e os demais não foram baixados. A pasta de retomada tem páginas de "
+    "uma coleta sem divisão por data, que segue sem dividir; para baixar a busca inteira, dividida por data de "
+    "juntada (auto_chunk=True), use outra pasta."
 )
 
 
 @responses.activate
-def test_aviso_de_teto_cita_o_agregador_e_a_data_de_juntada(falcao, monkeypatch, tmp_path):
+def test_aviso_de_alcance_cita_o_agregador_e_a_divisao(falcao, monkeypatch, tmp_path):
     """O mesmo aviso na coleta e na retomada do checkpoint completo, que lê o total do manifesto."""
-    monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", 20)
+    reduzir_tetos(monkeypatch)
     checkpoint = tmp_path / "coleta"
     _register("acordaos", total=20)
 
-    with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_TETO)}$"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, auto_chunk=False)
+    with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_ALCANCE)}$"):
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
     responses.reset()
-    with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_TETO)}$"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, auto_chunk=False)
+    with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_ALCANCE)}$"):
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
 
     assert len(responses.calls) == 0
 
 
 @responses.activate
 def test_aviso_da_divisao_cita_o_agregador(falcao, monkeypatch):
-    monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", _TETO)
+    reduzir_tetos(monkeypatch)
     _registrar(_metades())
 
     with pytest.warns(UserWarning, match=r"^Falcao: a busca tem pelo menos 20 resultados"):
@@ -134,16 +136,11 @@ def test_aviso_da_divisao_cita_o_agregador(falcao, monkeypatch):
 # --- textos que orientam o usuário ---
 
 
-def test_resume_sem_checkpoint_dir_diz_o_que_falta(falcao):
-    with pytest.raises(ValueError, match=r"^resume=True exige checkpoint_dir\.$"):
-        falcao.listar_decisoes("dano moral", resume=True)
-
-
-def test_checkpoint_dir_e_diretorio_juntos_dizem_qual_usar(falcao, tmp_path):
-    mensagem = "Use checkpoint_dir ou diretorio, não os dois: o checkpoint já define onde gravar."
+def test_retomada_e_diretorio_juntos_dizem_qual_usar(falcao, tmp_path):
+    mensagem = "Use retomada ou diretorio, não os dois: a retomada já define onde gravar."
 
     with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
-        falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), checkpoint_dir=tmp_path / "c")
+        falcao.listar_decisoes_download("dano moral", diretorio=str(tmp_path), retomada=tmp_path / "c")
 
 
 def test_data_juntada_fim_antes_do_piso_explica_o_inicio_enviado(falcao):
@@ -152,24 +149,24 @@ def test_data_juntada_fim_antes_do_piso_explica_o_inicio_enviado(falcao):
         "o início que a busca envia quando só o limite superior é informado."
     )
 
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
+    with pytest.raises(ValidationError, match=re.escape(mensagem)):
         falcao.listar_decisoes("dano moral", data_juntada_fim="1899-12-31")
 
 
 @responses.activate
 def test_checkpoint_dividido_so_retoma_com_a_mesma_divisao(falcao, monkeypatch, tmp_path):
-    monkeypatch.setattr(falcao_client, "_MAX_RESULTADOS", _TETO)
+    reduzir_tetos(monkeypatch)
     checkpoint = tmp_path / "coleta"
     _registrar(_metades())
     with pytest.warns(UserWarning, match="dividida por data_juntada"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, **_JANELA)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
     mensagem = (
-        f"O checkpoint em {checkpoint} guarda uma busca dividida por data de juntada; "
+        f"A pasta de retomada {checkpoint} guarda uma busca dividida por data de juntada; "
         "retome com paginas=None e auto_chunk=True."
     )
 
     with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint, resume=True, paginas=1, **_JANELA)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=1, **_JANELA)
 
 
 @responses.activate
@@ -178,11 +175,11 @@ def test_falha_com_checkpoint_anota_como_retomar(falcao, tmp_path):
     _responder_com(_ENVELOPE_DE_ERRO)
 
     with pytest.raises(PaginaInesperadaError) as erro:
-        falcao.listar_decisoes_download("dano moral", checkpoint_dir=checkpoint)
+        falcao.listar_decisoes_download("dano moral", retomada=checkpoint)
 
     assert erro.value.__notes__ == [
-        f"Checkpoint da coleta em {checkpoint}. "
-        "Repita a chamada com resume=True para requisitar só as páginas que faltam."
+        f"Páginas da coleta gravadas em {checkpoint}. "
+        "Repita a chamada com a mesma retomada= para requisitar só as páginas que faltam."
     ]
 
 
@@ -211,7 +208,7 @@ def test_download_grava_em_subpasta_com_a_colecao_no_nome(falcao, tmp_path):
     assert pasta.startswith(str(tmp_path / "falcao_acordaos_"))
 
 
-@pytest.mark.parametrize("extra", [{}, {"checkpoint_dir": "coleta"}], ids=["sem-checkpoint", "com-checkpoint"])
+@pytest.mark.parametrize("extra", [{}, {"retomada": "coleta"}], ids=["sem-checkpoint", "com-checkpoint"])
 def test_kwarg_com_erro_de_digitacao_sugere_o_filtro_e_cita_o_metodo(falcao, tmp_path, extra):
     extra = {k: tmp_path / v for k, v in extra.items()}
 
