@@ -360,6 +360,7 @@ def test_cpopg_download_e_parse_separados() -> None:
     scraper = jus.scraper("trf3", sleep_time=0)
     brutos = scraper.cpopg_download([CNJ_PAGINADO, CNJ_SEM_RESULTADO])
 
+    assert isinstance(brutos, list)
     assert brutos[1] is None
     assert brutos[0] is not None
     assert set(brutos[0]) == {"busca", "dados", "poloAtivo", "poloPassivo", "outrosInteressados",

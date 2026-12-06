@@ -32,12 +32,12 @@ from ...core.failures import (
 from ...core.http import HTTPScraper
 from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas, consultas_da_tabela
 from ...core.tls_navegador import montar_tls_navegador
-from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
+from .schemas import CnjInputPJe
 
 _Consulta = ConsultaComPecas[dict[str, Any]]
 """Consulta de um CNJ, com os envelopes JSON em ``bruto``."""
@@ -64,9 +64,9 @@ class PJeAPIScraper(HTTPScraper):
     #: Instalação consultada pelo ``cposg``.
     APLICACAO_2G: ClassVar[AplicacaoPJe]
     #: Schema dos argumentos do ``cpopg`` (``extra="forbid"``).
-    INPUT_CPOPG: type[CnjInputBase]
+    INPUT_CPOPG: type[CnjInputPJe]
     #: Schema dos argumentos do ``cposg`` (``extra="forbid"``).
-    INPUT_CPOSG: type[CnjInputBase]
+    INPUT_CPOSG: type[CnjInputPJe]
 
     def __init__(
         self,
@@ -95,8 +95,8 @@ class PJeAPIScraper(HTTPScraper):
     # --- internos -------------------------------------------------------
 
     def _validar(
-        self, schema: type[CnjInputBase], endpoint: str, id_cnj: str | list[str], **kwargs: Any
-    ) -> tuple[CnjInputBase, list[str]]:
+        self, schema: type[CnjInputPJe], endpoint: str, id_cnj: str | list[str], **kwargs: Any
+    ) -> tuple[CnjInputPJe, list[str]]:
         """Valida pelo schema e devolve a entrada validada e a lista de CNJs com 20 dígitos."""
         try:
             inp = schema(id_cnj=id_cnj, **kwargs)
@@ -106,7 +106,7 @@ class PJeAPIScraper(HTTPScraper):
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
         return inp, [clean_cnj(c) for c in raw]
 
-    def _alvo(self, endpoint: str) -> tuple[type[CnjInputBase], AplicacaoPJe]:
+    def _alvo(self, endpoint: str) -> tuple[type[CnjInputPJe], AplicacaoPJe]:
         """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
         if endpoint == "cposg":
             return self.INPUT_CPOSG, self.APLICACAO_2G
@@ -220,7 +220,7 @@ class PJeAPIScraper(HTTPScraper):
         return [c.bruto for c in consultas]
 
     def _baixar_na_pasta(
-        self, inp: CnjInputBase, cnjs: list[str], app: AplicacaoPJe, endpoint: str, pecas_dir: str | None
+        self, inp: CnjInputPJe, cnjs: list[str], app: AplicacaoPJe, endpoint: str, pecas_dir: str | None
     ) -> str:
         """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
         return str(baixar_com_retomada(

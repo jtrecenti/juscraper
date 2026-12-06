@@ -38,7 +38,6 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas, consultas_da_tabela
-from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -101,7 +100,7 @@ class TRFConsultaScraper(HTTPScraper):
     #: Short name (``"TRF1"``) — drives logging, tqdm, error messages, bot check.
     TRIBUNAL_NAME: str = ""
     #: Pydantic schema validating ``cpopg`` kwargs (``extra="forbid"``).
-    INPUT_CPOPG: type[CnjInputBase] = InputCpopgTRF
+    INPUT_CPOPG: type[InputCpopgTRF] = InputCpopgTRF
     #: PJe classe form field. Every current deployment uses the ``classeJudicial``
     #: autocomplete; a deployment with another component overrides it.
     CLASSE_FIELD_NAME: str = "classeJudicial"
@@ -231,7 +230,7 @@ class TRFConsultaScraper(HTTPScraper):
         )
         return True
 
-    def _validar(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> tuple[CnjInputBase, list[str]]:
+    def _validar(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF, list[str]]:
         """Valida via pydantic e devolve a entrada validada e os CNJs limpos, com 20 dígitos.
 
         ``metodo`` é o método público chamado, citado no ``TypeError`` de kwarg
@@ -320,7 +319,7 @@ class TRFConsultaScraper(HTTPScraper):
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
         )
 
-    def _baixar_na_pasta(self, inp: CnjInputBase, cnjs: list[str], pecas_dir: str | None) -> str:
+    def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
         """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
         return str(baixar_com_retomada(
             inp,

@@ -31,11 +31,11 @@ import pandas as pd
 from ...core.avisos import avisar
 from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.http import RequestPolicy
-from ...schemas import CnjInputBase
 from ...utils.deprecacao import resolve_deprecated_alias
 from ...utils.pagination.retomada import PastaDeRetomada
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
+from .._pje_api.schemas import CnjInputPJe
 from .schemas import InputCpopgTRF1, InputCposgTRF1
 
 #: Default de ``max_renovacoes_falhas_seguidas``, que separa o parâmetro omitido do informado.
@@ -64,8 +64,8 @@ class TRF1Scraper(PJeAPIScraper):
     TRIBUNAL_NAME: str = APLICACAO_1G.tribunal
     APLICACAO_1G: ClassVar[AplicacaoPJe] = APLICACAO_1G
     APLICACAO_2G: ClassVar[AplicacaoPJe] = APLICACAO_2G
-    INPUT_CPOPG: type[CnjInputBase] = InputCpopgTRF1
-    INPUT_CPOSG: type[CnjInputBase] = InputCposgTRF1
+    INPUT_CPOPG: type[CnjInputPJe] = InputCpopgTRF1
+    INPUT_CPOSG: type[CnjInputPJe] = InputCposgTRF1
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "api": RequestPolicy(timeout=(10.0, 60.0), expect_json=True),
         "documento": RequestPolicy(timeout=(10.0, 120.0)),
