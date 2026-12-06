@@ -24,7 +24,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.client import PdpjScraper
-from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT
+from juscraper.aggregators.pdpj.download import BASE_URL, USER_AGENT, levantar_parcial_da_pesquisa
 from juscraper.core.exceptions import (
     ColetaParcialError,
     InvalidJSONResponseError,
@@ -711,3 +711,12 @@ def test_falha_do_sso_interrompe_com_as_falhas_anteriores_na_nota(metodo):
 
     notas = " ".join(getattr(erro.value, "__notes__", []))
     assert "Antes da falha do SSO, 1 consulta(s) de processo falharam" in notas
+
+
+def test_nota_da_falha_da_pesquisa_entra_na_mensagem():
+    """A nota do erro da página sai na mensagem do ``ColetaParcialError``, que o ``{exc!r}`` não mostrava."""
+    exc = requests.HTTPError("503")
+    exc.add_note("Antes da falha do SSO, 1 página(s) falharam.")
+
+    with pytest.raises(ColetaParcialError, match=r"falhou \(HTTPError\('503'\) Antes da falha do SSO, 1 "):
+        levantar_parcial_da_pesquisa([{"numeroProcesso": "1"}], 2, exc)

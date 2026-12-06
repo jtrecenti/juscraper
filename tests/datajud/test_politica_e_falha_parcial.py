@@ -922,3 +922,18 @@ def test_politica_pula_o_perfil_desconhecido_e_confere_o_busca():
     """O perfil desconhecido não esconde o campo recusado no ``busca``, citado em seguida."""
     with pytest.raises(ValueError, match="só aceita"):
         jus.scraper("datajud", politica={"listagem": {"timeout": 90}, "busca": {"retryable_statuses": [500]}})
+
+
+def test_nota_da_coleta_parcial_do_alias_entra_na_mensagem(monkeypatch):
+    """As notas do ``ColetaParcialError`` de um alias vão para a mensagem da coleta, que o ``str`` não mostrava."""
+    parcial = ColetaParcialError(
+        "DataJud: falha no alias.", resultado=pd.DataFrame(), falhas=[(None, None, ValueError("x"))]
+    )
+    parcial.add_note("Os arquivos baixados ficaram em /tmp/x.")
+
+    def falhar(_self, **_kwargs):
+        raise parcial
+
+    monkeypatch.setattr(datajud_client.DatajudScraper, "_listar_processos_por_alias", falhar)
+    with pytest.raises(ColetaParcialError, match=r"falha no alias\. Os arquivos baixados ficaram em /tmp/x\."):
+        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP")

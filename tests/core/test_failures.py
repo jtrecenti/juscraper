@@ -34,6 +34,7 @@ from juscraper.core.failures import (
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    descrever_erro,
     e_status,
     e_token_invalido,
     linha_com_colunas,
@@ -42,6 +43,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
     resumir_falhas,
     status_http,
+    texto_do_erro,
 )
 
 
@@ -203,6 +205,25 @@ def test_pagina_inesperada_tem_motivo_resposta_inesperada():
 def test_avisar_falhas_sem_falha_nao_avisa(recwarn):
     avisar_falhas([], "Scraper.metodo", "download(s) de documento")
     assert len(recwarn) == 0
+
+
+def test_descrever_erro_traz_o_repr_e_as_notas():
+    erro = ValueError("x")
+    assert descrever_erro(erro) == "ValueError('x')"
+    erro.add_note("Primeira.")
+    erro.add_note("Segunda.")
+    # Sem o ponto final, que a frase de quem chama fecha.
+    assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda"
+    assert texto_do_erro(erro) == "x Primeira. Segunda."
+
+
+def test_descrever_erro_aceita_nota_que_nao_e_texto():
+    """A nota fora de ``str`` (que o traceback aceita) sai pelo ``str`` dela, sem derrubar a mensagem."""
+    erro = ValueError("x")
+    vars(erro)["__notes__"] = [42]
+    assert descrever_erro(erro) == "ValueError('x') 42"
+    vars(erro)["__notes__"] = "não é lista"
+    assert descrever_erro(erro) == "ValueError('x')"
 
 
 def test_anotar_falhas_anteriores_so_com_falhas():

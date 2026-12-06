@@ -25,7 +25,13 @@ import pandas as pd
 import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
-from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, e_status, e_token_invalido, motivo_falha
+from ...core.failures import (
+    EXCECOES_DE_FALHA_POR_LINHA,
+    descrever_erro,
+    e_status,
+    e_token_invalido,
+    motivo_falha,
+)
 from ...core.http import RequestFn
 from ...core.parse_utils import corpo_json, exigir_json
 from ...utils.pagination import exigir_avanco_do_cursor
@@ -185,8 +191,9 @@ def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: E
     """
     if rows:
         raise ColetaParcialError(
-            f"PDPJ: a página {pagina} da pesquisa falhou ({exc!r}), e a busca parou. As {len(rows)} linha(s) "
-            f"lidas antes estão no atributo .resultado do erro; faltam as pedidas da {pagina} em diante.",
+            f"PDPJ: a página {pagina} da pesquisa falhou ({descrever_erro(exc)}), e a busca parou. "
+            f"As {len(rows)} linha(s) lidas antes estão no atributo .resultado do erro; "
+            f"faltam as pedidas da {pagina} em diante.",
             resultado=pd.DataFrame(rows),
             falhas=[(None, None, exc)],
         ) from exc
