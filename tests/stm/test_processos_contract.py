@@ -116,7 +116,13 @@ def test_eletronicos_trazem_assuntos_representantes_e_o_link_do_eproc(mocker):
     assert (df["meio"] == "ELETRÔNICO").all()
     assert df["url_processo"].str.startswith("https://eproc1g.stm.jus.br/").all()
     assert df["id_processo"].isna().all()
-    assert df["assunto"].str.startswith("1) ").all()
+    assert df["assunto"].map(len).ge(1).all()
+    assert not any(assunto.startswith(("1)", "2)")) for assuntos in df["assunto"] for assunto in assuntos)
+    dois_assuntos = df.loc[df["processo"] == "7000021-30.2026.7.04.0004", "assunto"].iloc[0]
+    assert dois_assuntos == [
+        "DIREITO PENAL MILITAR, CRIMES CONTRA A PESSOA, CRIMES CONTRA A HONRA, ART. 215, CPM - DIFAMAÇÃO",
+        "DIREITO PENAL MILITAR, CRIMES CONTRA A PESSOA, CRIMES CONTRA A HONRA, ART. 214, CPM - CALÚNIA",
+    ]
     assert isinstance(df["data_autuacao"].iloc[0], pd.Timestamp)
     primeiro = df.iloc[0]
     assert primeiro["processo"] == "7000068-04.2026.7.04.0004"
@@ -287,3 +293,17 @@ def test_data_de_autuacao_fora_do_formato_vira_nat():
     df = processos_parse_manager([html])
 
     assert df["data_autuacao"].isna().all()
+
+
+@responses.activate
+def test_retomada_devolve_os_assuntos_como_lista(mocker, tmp_path):
+    """Na pasta de ``retomada`` a lista de assuntos vai como JSON e volta lista, igual à da coleta sem pasta."""
+    mocker.patch("time.sleep")
+    orgao = "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM"
+    _add("single_page.html", orgao=orgao)
+    sem_retomada = jus.scraper("stm", sleep_time=0).listar_processos(orgao=orgao)
+
+    lida = jus.scraper("stm", sleep_time=0).listar_processos(orgao=orgao, retomada=tmp_path / "stm_processos")
+
+    assert lida["assunto"].tolist() == sem_retomada["assunto"].tolist()
+    assert all(isinstance(assuntos, list) for assuntos in lida["assunto"])
