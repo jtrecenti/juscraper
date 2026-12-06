@@ -39,6 +39,7 @@ def test_casos_cobrem_os_lotes_do_esaj():
         *((sigla, "baixar_acordaos") for sigla in _COM_BAIXAR_ACORDAOS),
         *((sigla, "baixar_acordaos_por_processo") for sigla in _COM_BAIXAR_ACORDAOS_POR_PROCESSO),
         *((sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS),
+        ("stm", "baixar_inteiros_teores"),
     }
 
 
