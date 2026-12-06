@@ -44,7 +44,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import TYPE_CHECKING, TypeVar, overload
 
 import pandas as pd
@@ -260,6 +260,33 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         if achado["hora"] is not None:
             time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
         return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+    except ValueError:
+        return None
+
+
+def ler_data_hora_br(valor: object) -> datetime | None:
+    """``datetime`` de ``DD/MM/AAAA HH:MM`` ou ``DD/MM/AAAA HH:MM:SS`` estrito; ``None`` fora do formato.
+
+    A regra de :func:`ler_data_br`, guardando a hora: a data sem hora, a data
+    ou a hora impossível (``"31/02/2024 10:00"``, ``"01/02/2024 25:00"``) e
+    o dígito fora de 0-9 saem ``None``. É a leitura da data com hora que vem
+    de um portal (a autuação e as movimentações do STM).
+
+    Examples: Exemplo
+        >>> ler_data_hora_br("24/09/2025 15:10:17")
+        datetime.datetime(2025, 9, 24, 15, 10, 17)
+        >>> ler_data_hora_br("24/09/2025") is None
+        True
+    """
+    achado = _DATA_BR_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None or achado["hora"] is None:
+        return None
+    try:
+        # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
+        return datetime.combine(
+            date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"])),
+            time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0)),
+        )
     except ValueError:
         return None
 
