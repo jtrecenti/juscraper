@@ -4,6 +4,9 @@ from __future__ import annotations
 from datetime import date
 from typing import ClassVar, Literal
 
+import pandas as pd
+from pydantic import ConfigDict
+
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
 
@@ -47,3 +50,28 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
     assunto: str | None = None
     data_autuacao: date | str | None = None
     url_inteiro_teor: str | None = None
+
+
+class InputBaixarInteirosTeoresSTM(RetomadaMixin):
+    """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
+
+    O schema documenta a assinatura pública; o client o valida só com
+    ``retomada``, para a busca da pasta.
+    """
+
+    cjsg: pd.DataFrame
+    diretorio: str | None = None
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
+    """Colunas de ``STMScraper.baixar_inteiros_teores``: as do :class:`OutputCJSGSTM`, o caminho do PDF e o motivo.
+
+    Descreve o retorno quando a entrada é o DataFrame do ``cjsg``; com outra
+    tabela, as colunas dela seguem por ``extra='allow'``, e as obrigatórias do
+    ``cjsg`` podem faltar.
+    """
+
+    caminho_inteiro_teor: str | None = None
+    motivo_falha: str | None = None
