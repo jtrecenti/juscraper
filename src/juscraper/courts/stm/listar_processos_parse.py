@@ -96,6 +96,8 @@ _SUMMARY = re.compile(r"<summary>(.*?)</summary>", re.S)
 _LINK = re.compile(r"<a[^>]*href=['\"]([^'\"]*)['\"][^>]*>(.*?)</a>", re.S)
 _TAG = re.compile(r"<[^>]+>")
 _BR = re.compile(r"<br\s*/?>", re.I)
+# Número com que o portal abre cada assunto ("1) ", "2) "), fora do valor.
+_NUMERO_DO_ASSUNTO = re.compile(r"^\d+\)\s*")
 
 
 def _texto(fragmento: str) -> str | None:
@@ -148,7 +150,6 @@ def _representante(tipo: str | None, dd: str) -> dict[str, Any]:
 def _ler_corpo(corpo: str, linha: dict[str, Any]) -> None:
     """Preenche ``linha`` com os pedaços do corpo do painel, seção a seção."""
     secao, rotulo = "Capa do Processo", None
-    assuntos: list[str] = []
     for pedaco in _PEDACO.finditer(corpo):
         if pedaco.group("titulo") is not None:
             linha["titulo"] = _texto(pedaco.group("titulo"))
@@ -157,15 +158,15 @@ def _ler_corpo(corpo: str, linha: dict[str, Any]) -> None:
         elif pedaco.group("dt") is not None:
             rotulo = (_texto(pedaco.group("dt")) or "").rstrip(":").strip()
         else:
-            _ler_valor(secao, rotulo, pedaco.group("dd"), linha, assuntos)
-    # Um texto só, como o ``assunto`` do cjsg; o portal numera os assuntos ("1) ... 2) ...").
-    linha["assunto"] = " ".join(assuntos) or None
+            _ler_valor(secao, rotulo, pedaco.group("dd"), linha)
 
 
-def _ler_valor(secao: str, rotulo: str | None, dd: str, linha: dict[str, Any], assuntos: list[str]) -> None:
+def _ler_valor(secao: str, rotulo: str | None, dd: str, linha: dict[str, Any]) -> None:
     """Põe um ``<dd>`` na coluna da seção e do rótulo; o que não tem coluna vai para ``outros_campos``."""
     if secao == "Assuntos":
-        assuntos.append(_texto(dd) or "")
+        assunto = _NUMERO_DO_ASSUNTO.sub("", _texto(dd) or "")
+        if assunto:
+            linha["assunto"].append(assunto)
     elif secao == "Partes":
         icone = _ICONE.search(dd)
         linha["partes"].append(
@@ -188,6 +189,8 @@ def parse_painel(painel: str) -> dict[str, Any]:
     O painel é uma lista só (``<dl>``), com as seções separadas por
     ``div.row-title``: "Capa do Processo", "Assuntos", "Partes",
     "Representantes" e, nos processos em papel, "Feitos Relacionados".
+    ``assunto`` é a lista dos assuntos, sem o número com que o portal abre
+    cada um ("1) ", "2) "); o processo sem assunto fica com a lista vazia.
     ``qualificacao`` de uma parte é o posto e a força do ícone que o portal
     mostra ao lado do nome. ``id_processo`` é o identificador do botão de
     movimentações, que só os processos em papel têm; ``url_processo``, o
@@ -196,7 +199,7 @@ def parse_painel(painel: str) -> dict[str, Any]:
     uuid = _UUID.search(painel)
     link = _LINK_EPROC.search(painel)
     linha: dict[str, Any] = dict.fromkeys(COLUNAS)
-    linha |= {"partes": [], "representantes": [], "feitos_relacionados": [], "outros_campos": {}}
+    linha |= {"assunto": [], "partes": [], "representantes": [], "feitos_relacionados": [], "outros_campos": {}}
     linha["id_processo"] = uuid.group(1) if uuid else None
     linha["url_processo"] = htmlmod.unescape(link.group(1)) if link else None
     linha["meio"] = "ELETRÔNICO" if link else "FÍSICO"

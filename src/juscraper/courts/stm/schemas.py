@@ -102,7 +102,7 @@ class OutputListarProcessosSTM(BaseModel):
     requerente: str | None = None
     requerido: str | None = None
     titulo: str | None = None
-    assunto: str | None = None
+    assunto: list[str] = []
     partes: list[dict[str, Any]] = []
     representantes: list[dict[str, Any]] = []
     feitos_relacionados: list[dict[str, Any]] = []
