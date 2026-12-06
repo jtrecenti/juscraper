@@ -159,7 +159,7 @@ def _ler_valor(secao: str, rotulo: str | None, dd: str, linha: dict[str, Any]) -
     elif secao == "Partes":
         icone = _ICONE.search(dd)
         linha["partes"].append(
-            {"tipo": rotulo, "nome": _texto(dd), "qualificacao": htmlmod.unescape(icone.group(1)) if icone else None}
+            {"tipo": rotulo, "nome": _texto(dd), "qualificacao": _texto(icone.group(1)) if icone else None}
         )
     elif secao == "Representantes":
         linha["representantes"].append(_representante(rotulo, dd))

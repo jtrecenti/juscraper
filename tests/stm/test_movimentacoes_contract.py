@@ -173,6 +173,14 @@ def test_resposta_fora_da_forma_falha_o_processo_e_e_pedida_de_novo(mocker):
     assert list(df["motivo_falha"]) == [MOTIVO_RESPOSTA_INESPERADA]
 
 
+def test_mojibake_no_fim_do_trecho_e_desfeito():
+    r"""O par ``"Ã\xa0"`` (o ``à``) no fim da descrição não perde o segundo caractere para o ``strip``."""
+    (movimentacao,) = movimentacoes_parse_manager([(COM_DOCUMENTO, "01/01/2020 10:00:00 - Remessa Ã\xa0", None)])[
+        "descricao"
+    ]
+    assert movimentacao == "Remessa à"
+
+
 def test_parse_recusa_data_impossivel():
     with pytest.raises(PaginaInesperadaError, match="data possível"):
         movimentacoes_parse_manager([(COM_DOCUMENTO, "31/02/2016 10:00:00 - BAIXA", None)])
@@ -260,7 +268,7 @@ def test_id_processo_aceita_um_id_e_recusa_o_que_nao_e_colecao():
 
 @responses.activate
 def test_mojibake_em_uma_e_em_duas_camadas_e_desfeito(mocker):
-    r"""O mojibake em uma camada ("IntimaÃ§Ã£o") e em duas ("PrecatÃ\x83Â³ria") volta ao texto que codificava."""
+    r"""O mojibake em uma camada ("OfÃ\xadcio") e em duas ("DecisÃ\x83Â£o") volta ao texto que codificava."""
     mocker.patch("time.sleep")
     _add(MOJIBAKE, "mojibake.html")
 
@@ -268,5 +276,5 @@ def test_mojibake_em_uma_e_em_duas_camadas_e_desfeito(mocker):
 
     textos = pd.concat([df["descricao"], df["complemento"]]).dropna()
     assert "Ofício 1268/2015" in set(textos)
-    assert textos.str.contains("Com supedâneo no art. 397", regex=False).any()
+    assert "MPM ciente da Decisão de Arquivamento." in set(textos)
     assert not textos.str.contains("[ÂÃ][\x80-\xbf]").any()

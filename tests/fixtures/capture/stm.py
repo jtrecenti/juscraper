@@ -78,7 +78,7 @@ CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
     ("movimentacoes/da_busca_de_processos.html", "f4e3311f31de48c957f56553e2899029"),
     # Resposta vazia nas duas rodadas da coleta de 05/12/2026.
     ("movimentacoes/vazio.html", "711353f21c4f5720aa2e6e192358e9e8"),
-    # Mojibake em uma e em duas camadas ("IntimaÃ§Ã£o", "PrecatÃ\x83Â³ria").
+    # Mojibake em uma e em duas camadas ("OfÃ\xadcio", "DecisÃ\x83Â£o").
     ("movimentacoes/mojibake.html", "4f10fc44959c2538eb047cd5e78f085a"),
 ]
 

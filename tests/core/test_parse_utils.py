@@ -289,6 +289,12 @@ def test_juntar_tabelas_renumera_o_indice():
         ("SÃO PAULO", "SÃO PAULO"),
         ("IRMÃ DE CARIDADE", "IRMÃ DE CARIDADE"),
         ("ALÍNEA \x93C\x94", "ALÍNEA \x93C\x94"),
+        # "Ã" legítimo no fim da palavra, antes de espaço sem quebra, aspas ou reticências; com letra depois, é o "Ô".
+        ("IRMÃ\xa0DE", "IRMÃ\xa0DE"),
+        ("“MAÇÔ", "“MAÇÔ"),
+        ("«IRMÃ»", "«IRMÃ»"),
+        ("IRMÃ…", "IRMÃ…"),
+        ("ANTÃ”NIO", "ANTÔNIO"),
         ("", ""),
     ],
 )

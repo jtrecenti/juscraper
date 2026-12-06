@@ -70,8 +70,8 @@ processo de novo, porque não é definitivo.
 
 
 def _texto(trecho: str) -> str | None:
-    """O trecho sem entidades nem mojibake e com as quebras ``<br/>`` como fim de linha, ou ``None`` se vazio."""
-    texto = desfazer_mojibake(html.unescape(_QUEBRA.sub("\n", trecho))).strip()
+    """O trecho sem entidades e com as quebras ``<br/>`` como fim de linha, ou ``None`` se vazio."""
+    texto = html.unescape(_QUEBRA.sub("\n", trecho)).strip()
     return texto or None
 
 
@@ -89,7 +89,8 @@ def ler_movimentacoes(fragmento: str, *, id_processo: object = None) -> list[dic
             movimentações.
     """
     movimentacoes = []
-    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(fragmento)):
+    # O mojibake sai antes do ``strip``, que cortaria o par ``"Ã\xa0"`` (o ``à``) no fim de um trecho.
+    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(desfazer_mojibake(fragmento))):
         if not trecho:
             continue
         urls = _DOCUMENTO.findall(trecho)

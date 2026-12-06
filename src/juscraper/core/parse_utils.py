@@ -297,9 +297,30 @@ _CP1252_ALTO = {bytes([b]).decode("cp1252"): b for b in range(0x80, 0xA0) if b n
 #: seguido do segundo byte lido do mesmo jeito (0x80-0xBF: o caractere do windows-1252 ou o controle C1 cru).
 _PAR_MOJIBAKE = re.compile("[ÂÃ][\x80-\xbf" + "".join(_CP1252_ALTO) + "]")
 _PASSADAS_MOJIBAKE = 5
+#: Segundos caracteres que também seguem um "Ã" legítimo no fim de palavra em maiúsculas (``"IRMÃ\xa0DE"``,
+#: ``"“MAÇÔ``): o espaço sem quebra, as aspas, as aspas angulares e as reticências, crus ou do windows-1252.
+_ESPACO_SEM_QUEBRA = "\xa0"
+_FECHAM_PALAVRA = frozenset("”’»«…\x94\x92\xbb\xab\x85")
+
+
+def _par_legitimo(par: re.Match[str]) -> bool:
+    """Se o par é um "Ã" legítimo seguido de espaço ou pontuação, e não mojibake.
+
+    O espaço sem quebra depois de letra maiúscula é o "Ã" do fim da palavra
+    (o mojibake dele, o ``à``, não vem em palavra maiúscula). Aspas e
+    reticências seguidas de algo que não é letra fecham a palavra (o
+    ``"ANTÃ”NIO"``, com letra depois, é o ``Ô``).
+    """
+    texto, inicio, fim = par.string, par.start(), par.end()
+    segundo = texto[inicio + 1]
+    if segundo == _ESPACO_SEM_QUEBRA:
+        return inicio > 0 and texto[inicio - 1].isupper()
+    return segundo in _FECHAM_PALAVRA and not (fim < len(texto) and texto[fim].isalpha())
 
 
 def _desfazer_par(par: re.Match[str]) -> str:
+    if _par_legitimo(par):
+        return par.group(0)
     try:
         return bytes(_CP1252_ALTO.get(ch, ord(ch)) for ch in par.group(0)).decode("utf-8")
     except UnicodeDecodeError:
@@ -313,8 +334,11 @@ def desfazer_mojibake(texto: str) -> str:
     válido, e não o texto inteiro, para pegar o texto misto (``"alteração do
     Ã³rgÃ£o"``), em que a conversão do texto todo falharia no ``ç`` legítimo.
     Repete até cinco vezes, para o texto convertido mais de uma vez
-    (``"deliberaÃ\x83Â§Ã\x83Â£o"``). O controle C1 solto, fora de um par,
-    fica como veio. A caixa não é adivinhada: o texto que a origem passou a
+    (``"deliberaÃ\x83Â§Ã\x83Â£o"``); só os caracteres de dois bytes, e não
+    os de três (``"â€œ"``, as aspas curvas), que a dupla conversão deixaria
+    sem volta. O controle C1 solto, fora de um par, fica como veio, e o "Ã"
+    legítimo seguido de espaço sem quebra, aspas ou reticências no fim da
+    palavra (``"IRMÃ\xa0DE"``, ``"“MAÇÔ``) também. A caixa não é adivinhada: o texto que a origem passou a
     maiúsculas depois do mojibake (``"ROGÃ©RIO"``) volta com a letra que o
     par codificava (``"ROGéRIO"``).
 
