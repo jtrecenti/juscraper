@@ -617,7 +617,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             ColetaParcialError: Quando uma página falha depois de linhas lidas: ``resultado`` traz
                 essas linhas, ``falhas`` tem um item ``(None, None, exc)``, ``__cause__`` e a falha da
                 página (inclusive o 401 e o ``ErroSsoPdpj``) e a mensagem diz de onde faltam as páginas.
-                Antes de alguma linha lida, as falhas abaixo sobem como vieram.
+                Antes de alguma linha lida, as falhas abaixo sobem como vieram; com ``retomada`` e
+                uma página na pasta (também de sessão anterior, ou não pedida), sobem neste erro,
+                com ``resultado`` lido da pasta.
             requests.HTTPError: Quando a requisição falha com status diferente de 404.
             RetryExhaustedError: Quando a requisição falha depois das tentativas.
             requests.Timeout: Quando a requisição estoura o prazo.
@@ -697,8 +699,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """
         coleta: ColetaPorCursor[list[dict[str, Any]]] = ColetaPorCursor(
             retomada, lambda linhas: tabela(linhas or [], COLUNAS_PESQUISA),
+            ate=None if permitidas is None else maior_pagina(permitidas),
         )
-        while not coleta.concluida:
+        while coleta.por_pedir:
             pagina = coleta.unidade
             try:
                 lida = ler_pagina_da_pesquisa(
@@ -713,8 +716,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             page_rows, search_after, total = lida
             coleta.observar(0, total)
             coleta.guardar(page_rows if pagina_pedida(permitidas, pagina) else [], search_after or None)
-            ultima = permitidas is not None and pagina >= maior_pagina(permitidas)
-            if not search_after or not page_rows or ultima:
+            if not search_after or not page_rows or not coleta.por_pedir:
                 break
             if self.sleep_time:
                 time.sleep(self.sleep_time)

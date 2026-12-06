@@ -169,13 +169,14 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
 UNIDADES: dict[str, tuple[str, str, str]] = {
     "pagina": ("página", "páginas", "as"),
     "item": ("item", "itens", "os"),
-    "cursor": ("página", "páginas", "as"),
+    "cursor": ("busca", "buscas", "as"),
 }
 """A unidade de progresso da coleta (o que cada linha do índice grava) e como as mensagens a chamam.
 
 - ``pagina``: a página numerada de uma busca (o laço comum e a divisão por data);
 - ``item``: um processo ou documento de uma lista (:func:`~juscraper.core.failures.consultar_em_lote`);
-- ``cursor``: a página de uma busca por cursor, gravada com o cursor da seguinte.
+- ``cursor``: uma requisição de uma busca por cursor, gravada com o cursor da seguinte (no DataJud,
+  depois do fallback de 504, uma página vem em várias).
 """
 
 

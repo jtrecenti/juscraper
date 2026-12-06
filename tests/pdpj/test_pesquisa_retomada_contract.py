@@ -70,7 +70,7 @@ def test_interrompida_retoma_do_cursor_sem_repetir_e_da_o_mesmo_resultado(tmp_pa
     with pytest.raises(ColetaParcialError) as erro:
         _pesquisar(_Portal(falhar=3), retomada=tmp_path)
     assert erro.value.resultado["numero_processo"].tolist() == sem_retomada["numero_processo"].tolist()[:4]
-    assert "2 páginas" in str(erro.value)
+    assert "2 buscas" in str(erro.value)
 
     portal = _Portal()
     df = _pesquisar(portal, retomada=tmp_path)

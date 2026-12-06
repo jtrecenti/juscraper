@@ -81,7 +81,7 @@ def test_interrompida_retoma_do_cursor_sem_repetir_e_da_o_mesmo_resultado(tmp_pa
     with pytest.raises(ColetaParcialError) as erro:
         _listar({"api_publica_tjsp": _Indice(cair_em=800)}, tribunal="TJSP", retomada=tmp_path)
     assert erro.value.resultado["numeroProcesso"].tolist() == _numeros(1, 800)
-    assert "2 páginas" in str(erro.value)
+    assert "2 buscas" in str(erro.value)
 
     indice = _Indice()
     df = _listar({"api_publica_tjsp": indice}, tribunal="TJSP", retomada=tmp_path)
@@ -166,3 +166,12 @@ def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
     sobra.mkdir()
     temporario(sobra / MANIFESTO).write_text("{", encoding="utf-8")
     assert len(_listar({"api_publica_tjsp": _Indice()}, tribunal="TJSP", retomada=sobra)) == TOTAL
+
+
+def test_busca_sem_linha_pedida_devolve_as_colunas_da_coleta_sem_retomada(tmp_path):
+    """As buscas não pedidas vão para a pasta com as colunas da busca vazia, e não sem colunas."""
+    sem_retomada = _listar({"api_publica_tjsp": _Indice(total=800)}, tribunal="TJSP", paginas=[3])
+    df = _listar({"api_publica_tjsp": _Indice(total=800)}, tribunal="TJSP", paginas=[3], retomada=tmp_path)
+
+    assert df.empty
+    assert list(df.columns) == list(sem_retomada.columns)

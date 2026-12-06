@@ -741,6 +741,12 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   (`cjsg_parse` on the folder returns every row). TJAP does not publish
   the total: a short page already stored ends the resume without a request,
   and there is no warning of a changed total.
+  STF `listar_decisoes` and Falcão `listar_decisoes` and
+  `listar_decisoes_download` take the same `retomada`, with their own folder
+  format (STF: the windows of its split and a checksum per page; Falcão: the
+  JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
+  `retomada`, and `resume` is deprecated and ignored: a folder holding the
+  same search always resumes.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a
@@ -749,12 +755,6 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   comes in pieces, each stored with its cursor; the next session goes back to
   `tamanho_pagina`, and its first piece closes the page where the last one
   stopped.
-  STF `listar_decisoes` and Falcão `listar_decisoes` and
-  `listar_decisoes_download` take the same `retomada`, with their own folder
-  format (STF: the windows of its split and a checksum per page; Falcão: the
-  JSON of each page). Their old `checkpoint_dir` is a deprecated alias of
-  `retomada`, and `resume` is deprecated and ignored: a folder holding the
-  same search always resumes.
 - An empty or missing folder starts a collection (so does one holding only
   the lock and the temporary manifest a crashed first session leaves); a
   folder holding the same search resumes it; a folder holding another search

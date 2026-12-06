@@ -792,7 +792,7 @@ class DatajudScraper(HTTPScraper):
         retorno, vazio.
         """
         coleta: ColetaPorCursor[pd.DataFrame] = ColetaPorCursor(
-            retomada, lambda frame: pd.DataFrame() if frame is None else frame,
+            retomada, lambda frame: _tabela_vazia() if frame is None else frame,
         )
         total = None if paginas is None else len(paginas_unicas(paginas))
         pbar = tqdm(
@@ -911,7 +911,6 @@ class DatajudScraper(HTTPScraper):
             _verificar_avanco(search_after, hits, current_page, diagnostico)
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
-                coleta.observar(-(-total_info["value"] // tamanho_pagina), total_info["value"])
             effective_size = query_payload["size"]
             size_maximo = _teto_apos_busca(size_maximo, size_pedido, effective_size)
             percorridos += len(hits)
@@ -932,6 +931,8 @@ class DatajudScraper(HTTPScraper):
             )
             if coleta.na_pasta:  # antes do ``yield``: a busca que falha não vai para a pasta
                 conferir()
+            # Só a primeira busca da sessão, e depois das conferências: o total da resposta parcial não conta.
+            coleta.observar(-(-total_info["value"] // tamanho_pagina), total_info["value"])
             yield current_page, api_response, total_info, recebidos_antes, _estado_do_cursor(
                 next_search_after, percorridos, recebidos,
             )

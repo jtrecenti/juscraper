@@ -35,15 +35,26 @@ class ColetaPorCursor(Generic[T]):
             com ela, as linhas ficam na pasta e a lista fica vazia.
     """
 
-    def __init__(self, retomada: Retomada | None, tabela: Callable[[T | None], pd.DataFrame]) -> None:
-        """Começa do início sem ``retomada``; com ela, de onde a parte parou (:meth:`Retomada.retomar_cursor`)."""
+    def __init__(
+        self, retomada: Retomada | None, tabela: Callable[[T | None], pd.DataFrame], *, ate: int | None = None,
+    ) -> None:
+        """Começa do início sem ``retomada``; com ela, de onde a parte parou (:meth:`Retomada.retomar_cursor`).
+
+        ``ate`` é a última unidade que interessa (a maior página de ``paginas``), ``None`` sem limite.
+        """
         self._retomada = retomada
+        self._ate = ate
         self._tabela = tabela
         inicio = (1, None) if retomada is None else retomada.retomar_cursor()
         self.concluida = inicio is None
         self.unidade, self.cursor = inicio or (1, None)
         self._primeira = self.unidade
         self.guardadas: list[T] = []
+
+    @property
+    def por_pedir(self) -> bool:
+        """Há unidade a pedir: a parte não está concluída e a próxima não passa de ``ate``."""
+        return not self.concluida and (self._ate is None or self.unidade <= self._ate)
 
     @property
     def na_pasta(self) -> bool:
