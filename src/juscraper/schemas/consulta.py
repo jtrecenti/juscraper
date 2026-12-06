@@ -11,9 +11,16 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
+from .mixins import RetomadaMixin
 
-class CnjInputBase(BaseModel):
-    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``)."""
+
+class CnjInputBase(RetomadaMixin):
+    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``).
+
+    Com ``retomada``, cada processo vai para a pasta assim que consultado
+    (unidade ``item``), e repetir a chamada com a mesma lista e a mesma pasta
+    consulta so os que faltam ou que falharam por motivo passageiro.
+    """
 
     id_cnj: str | list[str]
 

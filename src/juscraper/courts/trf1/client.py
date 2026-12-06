@@ -33,6 +33,7 @@ from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.http import RequestPolicy
 from ...schemas import CnjInputBase
 from ...utils.deprecacao import resolve_deprecated_alias
+from ...utils.pagination.retomada import PastaDeRetomada
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
 from .schemas import InputCpopgTRF1, InputCposgTRF1
@@ -106,19 +107,21 @@ class TRF1Scraper(PJeAPIScraper):
 
     def cpopg_parse(
         self,
-        brutos: list[dict[str, Any] | None] | None = None,
+        brutos: list[dict[str, Any] | None] | PastaDeRetomada | None = None,
         id_cnj_list: list[str] | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
         Como em :meth:`juscraper.courts._pje_api.base.PJeAPIScraper.cpopg_parse`,
-        sem a coluna ``motivo_falha``.
+        sem a coluna ``motivo_falha`` (que vem com a pasta de ``retomada``).
 
         Args:
             brutos: Lista devolvida por :meth:`cpopg_download`, com um
-                dicionário de envelopes JSON ou ``None`` por CNJ.
-            id_cnj_list: CNJs na mesma ordem de ``brutos``.
+                dicionário de envelopes JSON ou ``None`` por CNJ, ou a pasta
+                de ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``; obrigatório com a
+                lista, dispensado com a pasta.
             **kwargs: Só o alias deprecado ``htmls``, descrito abaixo.
 
         Aliases deprecados:
@@ -128,7 +131,7 @@ class TRF1Scraper(PJeAPIScraper):
               da API.
 
         Raises:
-            TypeError: ``brutos`` ou ``id_cnj_list`` ausentes, argumento
+            TypeError: ``brutos`` ausente, lista sem ``id_cnj_list``, argumento
                 desconhecido ou item de ``brutos`` que não é dicionário nem
                 ``None`` (o HTML do portal antigo, por exemplo).
             ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes,
@@ -142,6 +145,6 @@ class TRF1Scraper(PJeAPIScraper):
         brutos = resolve_deprecated_alias(kwargs, "htmls", "brutos", brutos)
         if kwargs:
             raise TypeError(mensagem_de_kwargs_inesperados(metodo, [repr(k) for k in kwargs]))
-        if brutos is None or id_cnj_list is None:
-            raise TypeError(f"{metodo} exige brutos e id_cnj_list")
+        if brutos is None:
+            raise TypeError(f"{metodo} exige brutos")
         return super().cpopg_parse(brutos, id_cnj_list)

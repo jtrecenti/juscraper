@@ -24,6 +24,7 @@ from ...schemas import (
     IdFiltroUnico,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
@@ -169,7 +170,7 @@ class OutputCJPGEsaj(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
-class InputBaixarAcordaosEsaj(BaseModel):
+class InputBaixarAcordaosEsaj(RetomadaMixin):
     """Assinatura pública dos downloads de acórdão em lote, nas duas rotas.
 
     ``baixar_acordaos`` (TJCE, TJMS e TJSP) lê o ``cd_acordao`` do ``cjsg``
@@ -177,7 +178,8 @@ class InputBaixarAcordaosEsaj(BaseModel):
     ``baixar_acordaos_por_processo`` (TJAC e TJSP) segue a movimentação do
     processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
     assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O schema
-    documenta a assinatura pública e ainda não está wired no client.
+    documenta a assinatura pública; o client o valida só com ``retomada``, para a
+    busca da pasta.
     """
 
     cjsg: pd.DataFrame
@@ -206,11 +208,12 @@ class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
     """
 
 
-class InputBaixarSentencasEsaj(BaseModel):
+class InputBaixarSentencasEsaj(RetomadaMixin):
     """Assinatura pública de ``baixar_sentencas`` (TJSP e TJMS).
 
     Base :class:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper`. O
-    schema documenta a assinatura pública e ainda não está wired no client.
+    schema documenta a assinatura pública; o client o valida só com
+    ``retomada``, para a busca da pasta.
     """
 
     cjpg: pd.DataFrame

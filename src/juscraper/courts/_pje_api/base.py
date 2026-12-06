@@ -8,6 +8,7 @@ sigla e os schemas de entrada; o ``cpopg``, o ``cposg`` e os pares
 """
 from __future__ import annotations
 
+import os
 import time
 from functools import partial
 from pathlib import Path
@@ -29,10 +30,11 @@ from ...core.failures import (
     linhas_de_processos,
 )
 from ...core.http import HTTPScraper
-from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas
+from ...core.pecas import ConsultaComPecas, avisar_falhas_de_pecas, baixar_pecas, consultas_da_tabela
 from ...core.tls_navegador import montar_tls_navegador
 from ...schemas import CnjInputBase
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
@@ -92,17 +94,17 @@ class PJeAPIScraper(HTTPScraper):
 
     # --- internos -------------------------------------------------------
 
-    def _coerce_id_cnj(
+    def _validar(
         self, schema: type[CnjInputBase], endpoint: str, id_cnj: str | list[str], **kwargs: Any
-    ) -> list[str]:
-        """Valida pelo schema e devolve a lista de CNJs com 20 dígitos."""
+    ) -> tuple[CnjInputBase, list[str]]:
+        """Valida pelo schema e devolve a entrada validada e a lista de CNJs com 20 dígitos."""
         try:
             inp = schema(id_cnj=id_cnj, **kwargs)
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, f"{type(self).__name__}.{endpoint}", schema_cls=schema)
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        return [clean_cnj(c) for c in raw]
+        return inp, [clean_cnj(c) for c in raw]
 
     def _alvo(self, endpoint: str) -> tuple[type[CnjInputBase], AplicacaoPJe]:
         """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
@@ -111,7 +113,12 @@ class PJeAPIScraper(HTTPScraper):
         return self.INPUT_CPOPG, self.APLICACAO_1G
 
     def _baixar(
-        self, cnjs: list[str], app: AplicacaoPJe, endpoint: str, pecas_dir: str | None = None
+        self,
+        cnjs: list[str],
+        app: AplicacaoPJe,
+        endpoint: str,
+        pecas_dir: str | None = None,
+        retomada: Retomada | None = None,
     ) -> list[_Consulta]:
         """A consulta de cada CNJ, na ordem da entrada.
 
@@ -122,12 +129,16 @@ class PJeAPIScraper(HTTPScraper):
         seguintes saem com ``bloqueio_anti_bot`` sem novos pedidos. Processo
         que a busca não acha sai com ``bruto`` ``None`` sem motivo.
         ``ExtraAusenteError`` (o ``juscraper[tls]`` do TRF3 e do 2º grau do TRF1) propaga.
+        Com ``retomada``, cada CNJ vai para a pasta como a linha que
+        :meth:`_tabela` dá a ele (unidade ``item``).
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
             lambda cnj: self._consultar(cnj, app, pecas_dir),
             lambda motivo: _Consulta(None, motivo, [], []),
             sleep_time=self.sleep_time,
+            retomada=retomada,
+            tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
@@ -172,30 +183,74 @@ class PJeAPIScraper(HTTPScraper):
         """Um ``UserWarning`` com os CNJs que falharam, atribuído ao método público ``metodo``."""
         avisar_falhas_de_processos(cnjs, motivos, f"{type(self).__name__}.{metodo}")
 
-    def _parse(self, brutos: list[dict[str, Any] | None], id_cnj_list: list[str], metodo: str) -> pd.DataFrame:
-        """DataFrame do fluxo em duas etapas, sem a coluna ``motivo_falha``.
+    def _parse(
+        self, brutos: list[dict[str, Any] | None] | PastaDeRetomada, id_cnj_list: list[str] | None, metodo: str
+    ) -> pd.DataFrame:
+        """DataFrame do fluxo em duas etapas, sem a coluna ``motivo_falha``; o da pasta da retomada, com ela.
 
         Um ``None`` vindo do download pode ser processo ausente ou consulta que
         falhou, e só o método composto sabe qual. O bruto que o parser recusa
-        entra no aviso.
+        entra no aviso. A pasta (o retorno do ``*_download`` com
+        ``retomada``) guarda as linhas do método composto, com o motivo.
         """
+        if isinstance(brutos, (str, os.PathLike)):
+            return tabela_da_retomada(brutos, lambda _: self._tabela([], [], pecas=False))
+        if id_cnj_list is None:
+            raise TypeError(f"{type(self).__name__}.{metodo} exige id_cnj_list com a lista de brutos")
         rows = self._linhas(brutos, id_cnj_list, [None] * len(brutos))
         self._avisar(id_cnj_list, [row.pop(COLUNA_MOTIVO_FALHA) for row in rows], metodo)
         return pd.DataFrame(rows)
 
     def _download(
         self, endpoint: str, metodo: str, id_cnj: str | list[str], **kwargs: Any
-    ) -> list[dict[str, Any] | None]:
-        """Os brutos de ``*_download``, com as falhas num aviso."""
+    ) -> list[dict[str, Any] | None] | str:
+        """Os brutos de ``*_download``, com as falhas num aviso; com ``retomada``, a pasta."""
         schema, app = self._alvo(endpoint)
         recusar_kwargs_sem_efeito(
             kwargs, schema, ("download_pecas", "diretorio"), f"{type(self).__name__}.{metodo}",
             f"para baixar as peças, use {endpoint}(..., download_pecas=True)",
         )
-        cnjs = self._coerce_id_cnj(schema, metodo, id_cnj, **kwargs)
+        inp, cnjs = self._validar(schema, metodo, id_cnj, **kwargs)
+        if inp.retomada is not None:
+            pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, None)
+            self._avisar_tabela(self._parse(pasta, None, metodo), metodo)
+            return pasta
         consultas = self._baixar(cnjs, app, endpoint)
         self._avisar(cnjs, [c.motivo for c in consultas], metodo)
         return [c.bruto for c in consultas]
+
+    def _baixar_na_pasta(
+        self, inp: CnjInputBase, cnjs: list[str], app: AplicacaoPJe, endpoint: str, pecas_dir: str | None
+    ) -> str:
+        """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
+        return str(baixar_com_retomada(
+            inp,
+            tribunal=self.TRIBUNAL_NAME,
+            metodo=endpoint,
+            unidade="item",
+            baixar=lambda retomada: self._baixar(cnjs, app, endpoint, pecas_dir, retomada),
+        ))
+
+    def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
+        """As linhas das ``consultas``, com ``motivo_falha`` por último e, com ``pecas``, as colunas das peças."""
+        rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
+        df = pd.DataFrame(rows, columns=None if rows else ["id_cnj", *COLUNAS_DETALHE, COLUNA_MOTIVO_FALHA])
+        # Sem isto, o primeiro CNJ que falha põe motivo_falha logo depois de id_cnj.
+        df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
+        if pecas:
+            df["pecas"] = [c.pecas for c in consultas]
+            # Os stubs do pandas não aceitam coluna de listas.
+            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
+        return df
+
+    def _avisar_tabela(self, df: pd.DataFrame, metodo: str) -> None:
+        """Os avisos do lote lidos da tabela: os processos que falharam e, com a coluna, as peças."""
+        cnjs = df["id_cnj"].tolist()
+        motivos = [m if isinstance(m, str) else None for m in df[COLUNA_MOTIVO_FALHA]]
+        self._avisar(cnjs, motivos, metodo)
+        if "pecas_falhas" in df.columns:
+            consultas = consultas_da_tabela(motivos, df["pecas_falhas"].tolist())
+            avisar_falhas_de_pecas(cnjs, consultas, f"{type(self).__name__}.{metodo}")
 
     def _consulta(
         self,
@@ -207,23 +262,18 @@ class PJeAPIScraper(HTTPScraper):
         **kwargs: Any,
     ) -> pd.DataFrame:
         schema, app = self._alvo(endpoint)
-        cnjs = self._coerce_id_cnj(
+        inp, cnjs = self._validar(
             schema, endpoint, id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
         pecas_dir = self._pasta_das_pecas(
             f"{type(self).__name__}.{endpoint}", diretorio=diretorio, download_pecas=download_pecas
         )
-        consultas = self._baixar(cnjs, app, endpoint, pecas_dir)
-        rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
-        self._avisar(cnjs, [row[COLUNA_MOTIVO_FALHA] for row in rows], endpoint)
-        df = pd.DataFrame(rows)
-        # Sem isto, o primeiro CNJ que falha põe motivo_falha logo depois de id_cnj.
-        df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
-        if download_pecas:
-            df["pecas"] = [c.pecas for c in consultas]
-            # Os stubs do pandas não aceitam coluna de listas.
-            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
-            avisar_falhas_de_pecas(cnjs, consultas, f"{type(self).__name__}.{endpoint}")
+        if inp.retomada is None:
+            df = self._tabela(self._baixar(cnjs, app, endpoint, pecas_dir), cnjs, pecas=download_pecas)
+        else:
+            pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, pecas_dir)
+            df = tabela_da_retomada(pasta, lambda _: self._tabela([], [], pecas=download_pecas))
+        self._avisar_tabela(df, endpoint)
         return df
 
     def _pecas_do_processo(self, cnj: str, bruto: dict[str, Any], app: AplicacaoPJe, base_dir: str) -> _Consulta:
@@ -296,7 +346,7 @@ class PJeAPIScraper(HTTPScraper):
 
     # --- API pública ----------------------------------------------------
 
-    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
+    def cpopg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
         """Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.
 
         Aceita os argumentos de :meth:`cpopg`, mas não baixa peças:
@@ -308,38 +358,46 @@ class PJeAPIScraper(HTTPScraper):
         fim; :meth:`cpopg` traz o motivo de cada uma em ``motivo_falha``. Um
         bloqueio anti-bot encerra o lote, e os CNJs restantes saem ``None``.
 
+        Com ``retomada``, cada CNJ vai para a pasta como a linha de
+        :meth:`cpopg` (com ``motivo_falha``), e o retorno é a pasta, que
+        :meth:`cpopg_parse` lê.
+
         Returns:
             Lista alinhada à entrada, com o dicionário de envelopes JSON de
-                cada processo ou ``None``.
+                cada processo ou ``None``; com ``retomada``, a pasta.
         """
         return self._download("cpopg", "cpopg_download", id_cnj, **kwargs)
 
     def cpopg_parse(
         self,
-        brutos: list[dict[str, Any] | None],
-        id_cnj_list: list[str],
+        brutos: list[dict[str, Any] | None] | PastaDeRetomada,
+        id_cnj_list: list[str] | None = None,
     ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
         Sem a coluna ``motivo_falha``: um ``None`` vindo de
         :meth:`cpopg_download` pode ser processo ausente ou consulta que
         falhou, e só :meth:`cpopg` sabe qual. O bruto que o parser recusa vira
-        linha só com ``id_cnj`` e entra num ``UserWarning``.
+        linha só com ``id_cnj`` e entra num ``UserWarning``. A pasta de
+        ``retomada`` sai como em :meth:`cpopg`, com ``motivo_falha``.
 
         Args:
             brutos: Lista devolvida por :meth:`cpopg_download`, com um
-                dicionário de envelopes JSON ou ``None`` por CNJ. Entradas
-                ``None`` viram linha só com ``id_cnj``.
-            id_cnj_list: CNJs na mesma ordem de ``brutos``.
+                dicionário de envelopes JSON ou ``None`` por CNJ (entradas
+                ``None`` viram linha só com ``id_cnj``), ou a pasta de
+                ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``; obrigatório com a
+                lista, dispensado com a pasta.
 
         Raises:
             TypeError: Item de ``brutos`` que não é dicionário nem ``None``
-                (o HTML do portal antigo, por exemplo).
+                (o HTML do portal antigo, por exemplo), ou lista sem
+                ``id_cnj_list``.
             ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
 
         Returns:
             Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
-                ``motivo_falha``.
+                ``motivo_falha`` (que vem com a pasta).
         """
         return self._parse(brutos, id_cnj_list, "cpopg_parse")
 
@@ -361,8 +419,15 @@ class PJeAPIScraper(HTTPScraper):
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
                 Quando omitido, usa ``download_path`` do construtor. Só tem
                 efeito com ``download_pecas=True``.
-            **kwargs: Nenhum outro argumento é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada CNJ vai para ela assim que consultado, e
+                  repetir a chamada com os mesmos CNJs e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com uma linha por CNJ e as colunas ``id_cnj``,
@@ -417,7 +482,7 @@ class PJeAPIScraper(HTTPScraper):
         """
         return self._consulta("cpopg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
 
-    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None]:
+    def cposg_download(self, id_cnj: str | list[str], **kwargs: Any) -> list[dict[str, Any] | None] | str:
         """Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
 
         Mesmo retorno e mesmos avisos de :meth:`cpopg_download`, consultando a
@@ -427,26 +492,31 @@ class PJeAPIScraper(HTTPScraper):
 
         Returns:
             Lista alinhada à entrada, com o dicionário de envelopes JSON de
-                cada processo ou ``None``.
+                cada processo ou ``None``; com ``retomada``, a pasta.
         """
         return self._download("cposg", "cposg_download", id_cnj, **kwargs)
 
-    def cposg_parse(self, brutos: list[dict[str, Any] | None], id_cnj_list: list[str]) -> pd.DataFrame:
+    def cposg_parse(
+        self, brutos: list[dict[str, Any] | None] | PastaDeRetomada, id_cnj_list: list[str] | None = None
+    ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cposg_download` num DataFrame, uma linha por CNJ.
 
-        Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha``.
+        Como :meth:`cpopg_parse`, sem a coluna ``motivo_falha`` (que vem com a pasta).
 
         Args:
             brutos: Lista devolvida por :meth:`cposg_download`, com um
-                dicionário de envelopes JSON ou ``None`` por CNJ.
-            id_cnj_list: CNJs na mesma ordem de ``brutos``.
+                dicionário de envelopes JSON ou ``None`` por CNJ, ou a pasta
+                de ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``brutos``; obrigatório com a
+                lista, dispensado com a pasta.
 
         Returns:
             Uma linha por CNJ, com as colunas de :meth:`cposg`, exceto
                 ``motivo_falha``.
 
         Raises:
-            TypeError: Item de ``brutos`` que não é dicionário nem ``None``.
+            TypeError: Item de ``brutos`` que não é dicionário nem ``None``,
+                ou lista sem ``id_cnj_list``.
             ValueError: ``brutos`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         return self._parse(brutos, id_cnj_list, "cposg_parse")
@@ -481,8 +551,15 @@ class PJeAPIScraper(HTTPScraper):
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``.
                 Quando omitido, usa ``download_path`` do construtor. Só tem
                 efeito com ``download_pecas=True``.
-            **kwargs: Nenhum outro argumento é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada CNJ vai para ela assim que consultado, e
+                  repetir a chamada com os mesmos CNJs e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com as mesmas colunas e o mesmo tratamento de falhas de

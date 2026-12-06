@@ -15,7 +15,13 @@ from typing import Any, Generic, NamedTuple, TypeVar
 
 from .download import gravar_arquivo
 from .exceptions import BotChallengeBlockedError, ExtraAusenteError
-from .failures import COLUNA_MOTIVO_FALHA, avisar_falhas, motivo_falha_ou_inesperada
+from .failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_BLOQUEIO_ANTI_BOT,
+    MOTIVO_ERRO_DE_GRAVACAO,
+    avisar_falhas,
+    motivo_falha_ou_inesperada,
+)
 
 _Bruto = TypeVar("_Bruto")
 
@@ -140,3 +146,26 @@ def avisar_falhas_de_pecas(cnjs: list[str], consultas: Sequence[ConsultaComPecas
         for f in c.pecas_falhas[: len(c.pecas_falhas) - c.encerradas]
     ]
     avisar_falhas(falhas, metodo, "download(s) de peça", "As peças que faltam estão na coluna pecas_falhas.")
+
+
+def consultas_da_tabela(motivos: Sequence[object], pecas_falhas: Sequence[object]) -> list[ConsultaComPecas[Any]]:
+    """As consultas de :func:`avisar_falhas_de_pecas` lidas da tabela do ``cpopg`` (a da pasta de ``retomada``).
+
+    Só as colunas ``motivo_falha`` e ``pecas_falhas`` contam. As encerradas
+    são as peças do fim de ``pecas_falhas`` com o motivo do processo, quando
+    ele é um dos dois de :func:`encerrar_pecas`: só ela dá à peça
+    ``bloqueio_anti_bot`` ou ``erro_de_gravacao``.
+    """
+    consultas: list[ConsultaComPecas[Any]] = []
+    for motivo, falhas in zip(motivos, pecas_falhas, strict=True):
+        motivo_texto = motivo if isinstance(motivo, str) else None
+        lista = list(falhas) if isinstance(falhas, (list, tuple)) else []
+        encerradas = 0
+        while (
+            motivo_texto in (MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ERRO_DE_GRAVACAO)
+            and encerradas < len(lista)
+            and lista[-1 - encerradas].get(COLUNA_MOTIVO_FALHA) == motivo_texto
+        ):
+            encerradas += 1
+        consultas.append(ConsultaComPecas(None, motivo_texto, [], lista, encerradas))
+    return consultas

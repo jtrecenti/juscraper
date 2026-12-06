@@ -67,6 +67,7 @@ from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_documento
 from .processo import linhas_movimentacao, paginas_movimentacoes, processos_da_busca
+from .schemas import InputBaixarAcordaosEsaj
 
 logger = logging.getLogger("juscraper._esaj.acordao")
 
@@ -383,13 +384,22 @@ class EsajAcordaoScraper(EsajSearchScraper):
             )
         raise AcordaoNaoEncontradoError(cnj, mensagem)
 
-    def baixar_acordaos_por_processo(self, cjsg: pd.DataFrame, diretorio: str | None = None) -> pd.DataFrame:
+    def baixar_acordaos_por_processo(
+        self, cjsg: pd.DataFrame, diretorio: str | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
         """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
 
         Args:
             cjsg: Saída de ``cjsg``, ou qualquer tabela com as
                 colunas ``processo`` e ``data_julgamento``.
             diretorio: Pasta de destino. Default :attr:`download_path`.
+            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
+                pasta assim que baixada, e repetir a chamada com a mesma tabela e
+                a mesma pasta baixa só as que faltam ou que falharam por motivo
+                passageiro (a de falha definitiva, como ``nao_encontrado``, fica); a
+                tabela devolvida é a da pasta, com índice novo. A pasta com
+                outra tabela levanta ``PastaRecusadaError`` antes de qualquer
+                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None``
@@ -414,6 +424,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
             lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, diretorio),
             _LOTE_ACORDAO,
             f"{type(self).__name__}.baixar_acordaos_por_processo",
+            inp=None if retomada is None else InputBaixarAcordaosEsaj(
+                cjsg=cjsg, diretorio=diretorio, retomada=retomada
+            ),
+            tribunal=self.tribunal_name,
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:
