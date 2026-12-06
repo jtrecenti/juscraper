@@ -543,7 +543,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro parâmetro é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada número vai para ela assim que consultado, e repetir a chamada com os mesmos números e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro (<code>nao_encontrado</code> fica); a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -639,7 +639,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro parâmetro é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td>Só <code>retomada</code>, como em <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg"><code>cposg</code></a>; nome desconhecido levanta <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -658,8 +658,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code>[<code>dict</code>]</td>
-<td>Lista alinhada com <code>id_cnj</code>, com um dicionário por processo, que <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse"><code>cposg_parse</code></a> lê: <code>id_cnj</code>; <code>resultado</code>, o HTML da página de resultado ou <code>None</code>; <code>partes</code>, <code>{número TJMG: HTML ou None}</code> de cada recurso com link de partes; <code>motivo_falha</code>, o motivo da página de resultado, também <code>nao_encontrado</code> e <code>resposta_inesperada</code> com HTML (<code>None</code> quando ela traz recursos); e <code>motivo_falha_partes</code>, <code>{número TJMG: motivo ou None}</code>, com as chaves de <code>partes</code>.</td>
+<td><code>list</code>[<code>dict</code>] | <code>str</code></td>
+<td>Lista alinhada com <code>id_cnj</code>, com um dicionário por processo, que <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse"><code>cposg_parse</code></a> lê: <code>id_cnj</code>; <code>resultado</code>, o HTML da página de resultado ou <code>None</code>; <code>partes</code>, <code>{número TJMG: HTML ou None}</code> de cada recurso com link de partes; <code>motivo_falha</code>, o motivo da página de resultado, também <code>nao_encontrado</code> e <code>resposta_inesperada</code> com HTML (<code>None</code> quando ela traz recursos); e <code>motivo_falha_partes</code>, <code>{número TJMG: motivo ou None}</code>, com as chaves de <code>partes</code>. Com <code>retomada</code>, a pasta, com as linhas de <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg"><code>cposg</code></a> de cada número, que <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse"><code>cposg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -683,8 +683,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>raw</td>
-<td><code>list</code>[<code>dict</code>]</td>
-<td>Lista devolvida por <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code>cposg_download</code></a>.</td>
+<td><code>list</code>[<code>dict</code>] | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.tjmg.client.TJMGScraper.html#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code>cposg_download</code></a>, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>

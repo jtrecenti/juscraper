@@ -587,7 +587,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro parâmetro é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada CNJ vai para ela assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro; a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -677,7 +677,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro parâmetro é aceito: <code>download_pecas=True</code>, <code>diretorio</code> ou nome desconhecido levantam <code>TypeError</code>.</td>
+<td>Só <code>retomada</code>, como em <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a>: <code>download_pecas=True</code>, <code>diretorio</code> ou nome desconhecido levantam <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -696,8 +696,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code>[<code>str</code> | None]</td>
-<td>Lista na ordem da entrada, com o HTML do detalhe de cada CNJ. <code>None</code> indica processo que a consulta pública não devolveu: segredo de justiça, CNJ inexistente ou falha da requisição. Falhas individuais não interrompem o lote; um bloqueio do WAF encerra o lote, e o CNJ bloqueado e os seguintes saem <code>None</code>. As falhas entram num único <code>UserWarning</code> ao fim; <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a> traz o motivo de cada uma em <code>motivo_falha</code>.</td>
+<td><code>list</code>[<code>str</code> | None] | <code>str</code></td>
+<td>Lista na ordem da entrada, com o HTML do detalhe de cada CNJ. <code>None</code> indica processo que a consulta pública não devolveu: segredo de justiça, CNJ inexistente ou falha da requisição. Falhas individuais não interrompem o lote; um bloqueio do WAF encerra o lote, e o CNJ bloqueado e os seguintes saem <code>None</code>. As falhas entram num único <code>UserWarning</code> ao fim; <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a> traz o motivo de cada uma em <code>motivo_falha</code>. Com <code>retomada</code>, a pasta, com a linha de <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a> de cada CNJ, que <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg_parse"><code>cpopg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -746,7 +746,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjpe.client.TJPEScraper.cpopg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjpe.client.TJPEScraper.cpopg_parse">cpopg_parse</h3>
-<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>courts.tjpe.client.TJPEScraper.cpopg_parse(htmls, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>courts.tjpe.client.TJPEScraper.cpopg_parse(htmls, id_cnj_list<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Parseia os HTMLs de <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download"><code>cpopg_download</code></a> em DataFrame, uma linha por processo.</p>
 <p>Delega a <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse"><code>juscraper.courts._trf.base.TRFConsultaScraper.cpopg_parse</code></a>, o parser da família PJe; não faz requisição.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
@@ -763,15 +763,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>htmls</td>
-<td><code>list</code>[<code>str</code> | None]</td>
-<td>HTMLs do detalhe, como <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download"><code>cpopg_download</code></a> devolve.</td>
+<td><code>list</code>[<code>str</code> | None] | <code>PastaDeRetomada</code></td>
+<td>HTMLs do detalhe, como <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download"><code>cpopg_download</code></a> devolve, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>id_cnj_list</td>
-<td><code>list</code>[<code>str</code>]</td>
-<td>CNJs na mesma ordem de <code>htmls</code>.</td>
-<td><em>required</em></td>
+<td><code>list</code>[<code>str</code>] | None</td>
+<td>CNJs na mesma ordem de <code>htmls</code>; obrigatório com a lista, dispensado com a pasta.</td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>
@@ -790,7 +790,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por CNJ, com as colunas do detalhe de <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a>, exceto <code>motivo_falha</code>: um <code>None</code> de <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou requisição que falhou, e só <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a> sabe qual. A linha de um <code>None</code> traz só <code>id_cnj</code>; um HTML que o parser recusa também, com <code>UserWarning</code>, e o lote continua.</td>
+<td>Uma linha por CNJ, com as colunas do detalhe de <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a>, exceto <code>motivo_falha</code>: um <code>None</code> de <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou requisição que falhou, e só <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a> sabe qual. A linha de um <code>None</code> traz só <code>id_cnj</code>; um HTML que o parser recusa também, com <code>UserWarning</code>, e o lote continua. A pasta de <code>retomada</code> sai como em <a href="../reference/courts.tjpe.client.TJPEScraper.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code>cpopg</code></a>, com <code>motivo_falha</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -807,6 +807,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Lista sem <code>id_cnj_list</code>.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
 <td><code>htmls</code> e <code>id_cnj_list</code> com tamanhos diferentes.</td>

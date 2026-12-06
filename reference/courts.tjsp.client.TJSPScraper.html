@@ -535,7 +535,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos">baixar_acordaos</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.baixar_acordaos(cjsg, diretorio<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.baixar_acordaos(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    cjsg,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF do acórdão de cada linha do cjsg; ver <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao"><code>baixar_acordao</code></a>.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
@@ -559,6 +564,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>diretorio</td>
 <td><code>str</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_pdf</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -596,7 +607,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo(</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    cjsg,</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF do acórdão de cada linha do cjsg; ver <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo"><code>baixar_acordao_por_processo</code></a>.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
@@ -620,6 +633,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>diretorio</td>
 <td><code>str</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_encontrado</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -767,7 +786,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas">baixar_sentencas</h3>
-<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.baixar_sentencas(cjpg, diretorio<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>courts.tjsp.client.TJSPScraper.baixar_sentencas(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    cjpg,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF da sentença de cada linha do cjpg; ver <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca"><code>baixar_sentenca</code></a>.</p>
 <section id="parameters-5" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
@@ -791,6 +815,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>diretorio</td>
 <td><code>str</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_pdf</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>

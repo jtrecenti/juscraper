@@ -278,7 +278,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro parâmetro é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada CNJ vai para ela assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro; a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -359,7 +359,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro parâmetro é aceito; <code>download_pecas=True</code> e um <code>diretorio</code>, que só valem no <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a>, levantam <code>TypeError</code>.</td>
+<td>Só <code>retomada</code>, como em <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a>; <code>download_pecas=True</code> e um <code>diretorio</code>, que só valem no <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a>, levantam <code>TypeError</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -378,8 +378,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code>[<code>str</code> | None]</td>
-<td>Lista na ordem da entrada, com o HTML do detalhe de cada CNJ. <code>None</code> indica processo que a consulta pública não devolveu: sigilo, CNJ inexistente ou falha da requisição.</td>
+<td><code>list</code>[<code>str</code> | None] | <code>str</code></td>
+<td>Lista na ordem da entrada, com o HTML do detalhe de cada CNJ. <code>None</code> indica processo que a consulta pública não devolveu: sigilo, CNJ inexistente ou falha da requisição. Com <code>retomada</code>, a pasta, com a linha de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> de cada CNJ, que <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse"><code>cpopg_parse</code></a> lê.</td>
 </tr>
 </tbody>
 </table>
@@ -406,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse">cpopg_parse</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.trf5.client.TRF5Scraper.cpopg_parse(htmls, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.trf5.client.TRF5Scraper.cpopg_parse(htmls, id_cnj_list<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Transforma a saída de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</p>
 <p>A entrada <code>None</code> vira linha com <code>id_cnj</code> e <code>None</code> nas demais colunas, para separar “consultado, mas ausente” de “nunca consultado”. Um HTML que sobreviveu ao download mas falhou no parse, ou que não é o detalhe do processo (a página “Acesso negado!”, o desafio do WAF), vira linha só com <code>id_cnj</code> preenchido, com <code>UserWarning</code>, e o lote continua. As colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a coluna <code>motivo_falha</code>: um <code>None</code> vindo de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou requisição que falhou, e só <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a> sabe qual.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
@@ -423,15 +423,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>htmls</td>
-<td><code>list</code>[<code>str</code> | None]</td>
-<td>Lista devolvida por <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a>, com o HTML ou <code>None</code> de cada CNJ.</td>
+<td><code>list</code>[<code>str</code> | None] | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code>cpopg_download</code></a>, com o HTML ou <code>None</code> de cada CNJ, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>id_cnj_list</td>
-<td><code>list</code>[<code>str</code>]</td>
-<td>CNJs na mesma ordem de <code>htmls</code>.</td>
-<td><em>required</em></td>
+<td><code>list</code>[<code>str</code>] | None</td>
+<td>CNJs na mesma ordem de <code>htmls</code>; obrigatório com a lista, dispensado com a pasta.</td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>
@@ -450,7 +450,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por CNJ, com as colunas de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a>, exceto <code>motivo_falha</code>.</td>
+<td>Uma linha por CNJ, com as colunas de <a href="../reference/courts.trf5.client.TRF5Scraper.html#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code>cpopg</code></a>, exceto <code>motivo_falha</code> (que vem com a pasta).</td>
 </tr>
 </tbody>
 </table>
@@ -467,6 +467,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Lista sem <code>id_cnj_list</code>.</td>
+</tr>
+<tr class="even">
 <td></td>
 <td><code>ValueError</code></td>
 <td>Quando <code>htmls</code> e <code>id_cnj_list</code> têm tamanhos diferentes.</td>

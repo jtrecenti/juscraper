@@ -293,7 +293,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro argumento é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada CNJ vai para ela assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro; a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -353,6 +353,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cpopg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.</p>
 <p>Aceita os argumentos de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>, mas não baixa peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>. Devolve uma lista alinhada à entrada: um dicionário por processo (chaves <code>busca</code>, <code>dados</code> e uma por recurso paginado) ou <code>None</code> para o CNJ que a consulta pública não devolveu ou cuja consulta falhou. As falhas entram num único <code>UserWarning</code> ao fim; <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a> traz o motivo de cada uma em <code>motivo_falha</code>. Um bloqueio anti-bot encerra o lote, e os CNJs restantes saem <code>None</code>.</p>
+<p>Com <code>retomada</code>, cada CNJ vai para a pasta como a linha de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a> (com <code>motivo_falha</code>), e o retorno é a pasta, que <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a> lê.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -366,8 +367,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None]</td>
-<td>Lista alinhada à entrada, com o dicionário de envelopes JSON de cada processo ou <code>None</code>.</td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | <code>str</code></td>
+<td>Lista alinhada à entrada, com o dicionário de envelopes JSON de cada processo ou <code>None</code>; com <code>retomada</code>, a pasta.</td>
 </tr>
 </tbody>
 </table>
@@ -381,7 +382,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</p>
-<p>Como em <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse"><code>juscraper.courts._pje_api.base.PJeAPIScraper.cpopg_parse</code></a>, sem a coluna <code>motivo_falha</code>.</p>
+<p>Como em <a href="../reference/courts.trf3.client.TRF3Scraper.html#juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse"><code>juscraper.courts._pje_api.base.PJeAPIScraper.cpopg_parse</code></a>, sem a coluna <code>motivo_falha</code> (que vem com a pasta de <code>retomada</code>).</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -396,14 +397,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>brutos</td>
-<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | None</td>
-<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ.</td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | <code>PastaDeRetomada</code> | None</td>
+<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ, ou a pasta de <code>retomada</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>id_cnj_list</td>
 <td><code>list</code>[<code>str</code>] | None</td>
-<td>CNJs na mesma ordem de <code>brutos</code>.</td>
+<td>CNJs na mesma ordem de <code>brutos</code>; obrigatório com a lista, dispensado com a pasta.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -435,7 +436,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td><code>brutos</code> ou <code>id_cnj_list</code> ausentes, argumento desconhecido ou item de <code>brutos</code> que não é dicionário nem <code>None</code> (o HTML do portal antigo, por exemplo).</td>
+<td><code>brutos</code> ausente, lista sem <code>id_cnj_list</code>, argumento desconhecido ou item de <code>brutos</code> que não é dicionário nem <code>None</code> (o HTML do portal antigo, por exemplo).</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -510,7 +511,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Nenhum outro argumento é aceito; nome desconhecido levanta <code>TypeError</code>.</td>
+<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada CNJ vai para ela assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro; a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -588,8 +589,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None]</td>
-<td>Lista alinhada à entrada, com o dicionário de envelopes JSON de cada processo ou <code>None</code>.</td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | <code>str</code></td>
+<td>Lista alinhada à entrada, com o dicionário de envelopes JSON de cada processo ou <code>None</code>; com <code>retomada</code>, a pasta.</td>
 </tr>
 </tbody>
 </table>
@@ -597,9 +598,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.trf1.client.TRF1Scraper.cposg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cposg_parse">cposg_parse</h3>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cposg_parse(brutos, id_cnj_list)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cposg_parse(brutos, id_cnj_list<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, uma linha por CNJ.</p>
-<p>Como <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a>, sem a coluna <code>motivo_falha</code>.</p>
+<p>Como <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a>, sem a coluna <code>motivo_falha</code> (que vem com a pasta).</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <table class="caption-top table">
@@ -614,15 +615,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>brutos</td>
-<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None]</td>
-<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ.</td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ, ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>id_cnj_list</td>
-<td><code>list</code>[<code>str</code>]</td>
-<td>CNJs na mesma ordem de <code>brutos</code>.</td>
-<td><em>required</em></td>
+<td><code>list</code>[<code>str</code>] | None</td>
+<td>CNJs na mesma ordem de <code>brutos</code>; obrigatório com a lista, dispensado com a pasta.</td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>
@@ -660,7 +661,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Item de <code>brutos</code> que não é dicionário nem <code>None</code>.</td>
+<td>Item de <code>brutos</code> que não é dicionário nem <code>None</code>, ou lista sem <code>id_cnj_list</code>.</td>
 </tr>
 <tr class="even">
 <td></td>

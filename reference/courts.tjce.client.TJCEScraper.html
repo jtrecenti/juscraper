@@ -353,7 +353,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos">baixar_acordaos</h3>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjce.client.TJCEScraper.baixar_acordaos(cjsg, diretorio<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.tjce.client.TJCEScraper.baixar_acordaos(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    cjsg,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    retomada<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF do acórdão de cada linha do cjsg; ver <a href="../reference/courts.tjce.client.TJCEScraper.html#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao"><code>baixar_acordao</code></a>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
@@ -377,6 +382,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>diretorio</td>
 <td><code>str</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>retomada</td>
+<td><code>str</code> | <code>Path</code> | None</td>
+<td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_pdf</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
