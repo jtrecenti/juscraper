@@ -39,12 +39,7 @@ from tests._ast_do_pacote import Funcao, arvores_do_pacote, nome_chamado, nome_q
 _ERROS_DE_ENTRADA = frozenset({"ValueError", "TypeError"})
 
 #: ``caminho::função if <teste>`` que levanta sobre algo derivado de ``inp`` sem ser regra da entrada.
-PERMITIDOS: dict[str, str] = {
-    "aggregators/falcao/client.py::FalcaoScraper._baixar if checkpoint.divisao is not None and (not dividir)": (
-        "o checkpoint lido do disco guarda uma busca dividida por data, e a retomada pediu outra forma; "
-        "o estado gravado não é a entrada"
-    ),
-}
+PERMITIDOS: dict[str, str] = {}
 
 
 def _le_inp(no: ast.AST, derivados: set[str]) -> bool:

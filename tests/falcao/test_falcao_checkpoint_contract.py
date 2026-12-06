@@ -1,4 +1,10 @@
-"""Contratos (offline) da retomada de coleta do Falcao (``retomada``; ``checkpoint_dir`` e ``resume`` deprecados).
+"""Contratos (offline) da pasta antiga do Falcao (``retomada``; ``checkpoint_dir`` e ``resume`` deprecados).
+
+A pasta gravada até a 0.6.0 (uma página JSON por arquivo) segue lida e
+retomada pelo código antigo (``_checkpoint.py``) até a 0.8.0, com
+``DeprecationWarning``; a fixture ``pasta_antiga`` leva a ele toda pasta,
+também a vazia. A pasta nova vai ao motor comum
+(``test_listar_decisoes_retomada_contract.py``).
 
 O backend bloqueia o IP por cota diária: a retomada não pode gastar requisição
 nas páginas já gravadas, nem misturar buscas diferentes no mesmo diretório.
@@ -14,6 +20,7 @@ import responses
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import query_param_subset_matcher
+from tests.falcao._pasta_antiga import PASTA_ANTIGA
 from tests.falcao.test_falcao_contract import (
     AVISO_DE_ORDEM,
     TAMANHO_PADRAO,
@@ -25,6 +32,8 @@ from tests.falcao.test_falcao_contract import (
 )
 
 _POR_PAGINA = len(_sample("acordaos")["documentos"])
+
+pytestmark = PASTA_ANTIGA
 
 
 def _bloquear_por_cota() -> None:
@@ -358,7 +367,7 @@ def test_checkpoint_em_mais_relevante_avisa_uma_vez_que_ela_varia(falcao, tmp_pa
     with pytest.warns(UserWarning, match=f"{AVISO_DE_ORDEM}.*menos_recente") as avisos:
         getattr(falcao, metodo)("dano moral", retomada=tmp_path / "coleta", ordenacao="mais_relevante")
 
-    assert len(avisos) == 1
+    assert len([a for a in avisos if a.category is UserWarning]) == 1  # o outro é o da pasta antiga
     assert _paginas_pedidas() == [1, 2]
 
 

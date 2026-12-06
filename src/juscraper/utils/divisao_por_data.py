@@ -902,7 +902,7 @@ def hoje() -> date:
     """A data de hoje no fuso da máquina, fim da janela quando a busca não tem data final.
 
     Fonte única da data de hoje da divisão: o raspador que fixa esse fim antes de
-    dividir (o checkpoint do Falcao) também a lê aqui, e os testes a trocam num lugar só.
+    dividir (a pasta antiga do Falcao) também a lê aqui, e os testes a trocam num lugar só.
     """
     return datetime.now().astimezone().date()
 
@@ -912,7 +912,7 @@ def fechar_janela(janela: IntervaloDeDatas, piso: date) -> tuple[date, date]:
 
     A divisão só parte a janela fechada cujo início vem antes do fim; a de
     um dia é baixada como está. O raspador que fixa o fim antes de dividir
-    (o checkpoint do Falcao) fecha a janela por aqui, com a mesma regra.
+    (a pasta antiga do Falcao) fecha a janela por aqui, com a mesma regra.
     """
     fim = janela[1] or hoje()
     # Só o fim pedido, antes do piso: a janela começa nele, em vez de inverter.
