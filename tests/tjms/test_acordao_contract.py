@@ -20,7 +20,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.courts._esaj.parse import _parse_single_page
+from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 
@@ -31,7 +31,8 @@ RECAPTCHA = ("tjac", "acordao/getarquivo_recaptcha.html")
 
 def _cjsg():
     """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``."""
-    return _texto_ausente_como_none(_parse_single_page(str(Path(__file__).parent / "samples/cjsg/single_page.html")))
+    caminho = Path(__file__).parent / "samples/cjsg/single_page.html"
+    return _texto_ausente_como_none(cjsg_parse_single_page(str(caminho)))
 
 
 def _registrar(cd_acordao=CD_ACORDAO, body=PDF_FALSO, content_type="application/pdf;charset=UTF-8"):
