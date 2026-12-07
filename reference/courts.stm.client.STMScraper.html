@@ -168,9 +168,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#juscraper.courts.stm.client.STMScraper.listar_processos" id="toc-juscraper.courts.stm.client.STMScraper.listar_processos" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.listar_processos">listar_processos</a></li>
   <li><a href="#juscraper.courts.stm.client.STMScraper.listar_processos_download" id="toc-juscraper.courts.stm.client.STMScraper.listar_processos_download" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.listar_processos_download">listar_processos_download</a></li>
   <li><a href="#juscraper.courts.stm.client.STMScraper.listar_processos_parse" id="toc-juscraper.courts.stm.client.STMScraper.listar_processos_parse" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.listar_processos_parse">listar_processos_parse</a></li>
+  <li><a href="#juscraper.courts.stm.client.STMScraper.listar_sessoes" id="toc-juscraper.courts.stm.client.STMScraper.listar_sessoes" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.listar_sessoes">listar_sessoes</a></li>
+  <li><a href="#juscraper.courts.stm.client.STMScraper.listar_sessoes_download" id="toc-juscraper.courts.stm.client.STMScraper.listar_sessoes_download" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.listar_sessoes_download">listar_sessoes_download</a></li>
+  <li><a href="#juscraper.courts.stm.client.STMScraper.listar_sessoes_parse" id="toc-juscraper.courts.stm.client.STMScraper.listar_sessoes_parse" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.listar_sessoes_parse">listar_sessoes_parse</a></li>
   <li><a href="#juscraper.courts.stm.client.STMScraper.movimentacoes" id="toc-juscraper.courts.stm.client.STMScraper.movimentacoes" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.movimentacoes">movimentacoes</a></li>
   <li><a href="#juscraper.courts.stm.client.STMScraper.movimentacoes_download" id="toc-juscraper.courts.stm.client.STMScraper.movimentacoes_download" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.movimentacoes_download">movimentacoes_download</a></li>
   <li><a href="#juscraper.courts.stm.client.STMScraper.movimentacoes_parse" id="toc-juscraper.courts.stm.client.STMScraper.movimentacoes_parse" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.movimentacoes_parse">movimentacoes_parse</a></li>
+  <li><a href="#juscraper.courts.stm.client.STMScraper.pautas" id="toc-juscraper.courts.stm.client.STMScraper.pautas" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.pautas">pautas</a></li>
+  <li><a href="#juscraper.courts.stm.client.STMScraper.pautas_download" id="toc-juscraper.courts.stm.client.STMScraper.pautas_download" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.pautas_download">pautas_download</a></li>
+  <li><a href="#juscraper.courts.stm.client.STMScraper.pautas_parse" id="toc-juscraper.courts.stm.client.STMScraper.pautas_parse" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.pautas_parse">pautas_parse</a></li>
   <li><a href="#juscraper.courts.stm.client.STMScraper.set_download_path" id="toc-juscraper.courts.stm.client.STMScraper.set_download_path" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.set_download_path">set_download_path</a></li>
   <li><a href="#juscraper.courts.stm.client.STMScraper.set_verbose" id="toc-juscraper.courts.stm.client.STMScraper.set_verbose" class="nav-link" data-scroll-target="#juscraper.courts.stm.client.STMScraper.set_verbose">set_verbose</a></li>
   </ul></li>
@@ -193,7 +199,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador do Superior Tribunal Militar.</p>
-<p>Usa a Consulta Judicial Unificada da Justiça Militar da União (<code>jurisprudencia.stm.jus.br</code>): a aba de jurisprudência, que reúne os acórdãos do STM (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.cjsg"><code>cjsg</code></a>), com os modais (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_modais"><code>baixar_modais</code></a>) e o PDF do inteiro teor de cada acórdão (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a> e <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores"><code>baixar_inteiros_teores</code></a>), e a aba de processos, que cobre também as Auditorias das Circunscrições Judiciárias Militares (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_processos"><code>listar_processos</code></a>), com as movimentações dos processos em papel (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.movimentacoes"><code>movimentacoes</code></a>).</p>
+<p>Usa a Consulta Judicial Unificada da Justiça Militar da União (<code>jurisprudencia.stm.jus.br</code>): a aba de jurisprudência, que reúne os acórdãos do STM (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.cjsg"><code>cjsg</code></a>), com os modais (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_modais"><code>baixar_modais</code></a>) e o PDF do inteiro teor de cada acórdão (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a> e <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores"><code>baixar_inteiros_teores</code></a>), e a aba de processos, que cobre também as Auditorias das Circunscrições Judiciárias Militares (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_processos"><code>listar_processos</code></a>), com as movimentações dos processos em papel (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.movimentacoes"><code>movimentacoes</code></a>). As sessões de julgamento e as pautas (<a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes"><code>listar_sessoes</code></a> e <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas"><code>pautas</code></a>) vêm do eproc de 2º grau, que não fica atrás do WAF.</p>
 <p>O portal fica atrás de um WAF que recusa pedidos conforme o IP de origem (em 16/11/2026, recusou todos os de um IP de datacenter fora do Brasil); nesse caso a busca levanta <code>BotChallengeBlockedError</code>.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -228,7 +234,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>politica</td>
 <td><code>Mapping</code>[<code>str</code>, <code>Mapping</code>[<code>str</code>, <code>Any</code>]] | None</td>
-<td>Ajustes dos perfis HTTP <code>cjsg</code>, <code>modais</code>, <code>processos</code>, <code>movimentacoes</code> e <code>inteiro_teor</code>, por campo de <code>RequestPolicy</code>.</td>
+<td>Ajustes dos perfis HTTP <code>cjsg</code>, <code>modais</code>, <code>processos</code>, <code>movimentacoes</code>, <code>inteiro_teor</code> e <code>sessoes</code>, por campo de <code>RequestPolicy</code>.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -298,16 +304,40 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Extrai os processos das páginas baixadas por <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_processos_download"><code>listar_processos_download</code></a>.</td>
 </tr>
 <tr class="even">
+<td><a href="#juscraper.courts.stm.client.STMScraper.listar_sessoes">listar_sessoes</a></td>
+<td>Sessões de julgamento do STM no eproc de 2º grau, da mais antiga para a mais recente.</td>
+</tr>
+<tr class="odd">
+<td><a href="#juscraper.courts.stm.client.STMScraper.listar_sessoes_download">listar_sessoes_download</a></td>
+<td>Baixa as páginas da lista de sessões de julgamento do eproc de 2º grau.</td>
+</tr>
+<tr class="even">
+<td><a href="#juscraper.courts.stm.client.STMScraper.listar_sessoes_parse">listar_sessoes_parse</a></td>
+<td>Extrai as sessões das páginas baixadas por <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes_download"><code>listar_sessoes_download</code></a>.</td>
+</tr>
+<tr class="odd">
 <td><a href="#juscraper.courts.stm.client.STMScraper.movimentacoes">movimentacoes</a></td>
 <td>Movimentações dos processos físicos (em papel) do STM e das Auditorias.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#juscraper.courts.stm.client.STMScraper.movimentacoes_download">movimentacoes_download</a></td>
 <td>Baixa o modal de movimentações de cada processo.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#juscraper.courts.stm.client.STMScraper.movimentacoes_parse">movimentacoes_parse</a></td>
 <td>Extrai as movimentações do que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.movimentacoes_download"><code>movimentacoes_download</code></a> baixou.</td>
+</tr>
+<tr class="even">
+<td><a href="#juscraper.courts.stm.client.STMScraper.pautas">pautas</a></td>
+<td>Processos pautados nas sessões de julgamento do STM, no eproc de 2º grau.</td>
+</tr>
+<tr class="odd">
+<td><a href="#juscraper.courts.stm.client.STMScraper.pautas_download">pautas_download</a></td>
+<td>Baixa a pauta de cada sessão de julgamento.</td>
+</tr>
+<tr class="even">
+<td><a href="#juscraper.courts.stm.client.STMScraper.pautas_parse">pautas_parse</a></td>
+<td>Extrai os processos pautados do que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas_download"><code>pautas_download</code></a> baixou.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.stm.client.STMScraper.set_download_path">set_download_path</a></td>
@@ -981,14 +1011,189 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 </section>
 </section>
+<section id="juscraper.courts.stm.client.STMScraper.listar_sessoes" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.listar_sessoes">listar_sessoes</h3>
+<div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.listar_sessoes(paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Sessões de julgamento do STM no eproc de 2º grau, da mais antiga para a mais recente.</p>
+<p>A consulta pública de sessões do eproc começa em agosto de 2022 (a migração do STM para o eproc) e traz também as sessões já marcadas, ainda por acontecer. Os processos pautados em cada sessão vêm de <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas"><code>pautas</code></a>.</p>
+<section id="parameters-8" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-8">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>paginas</td>
+<td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
+<td>Páginas 1-based, de 100 sessões cada; <code>None</code> baixa todas. Default <code>None</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>**kwargs</td>
+<td><code>Any</code></td>
+<td>Filtros aceitos pelo schema <code>InputListarSessoesSTM</code>. * <code>data_julgamento_inicio</code> / <code>data_julgamento_fim</code> (str | date | None): Intervalo da data da sessão, em <code>DD/MM/AAAA</code> ou <code>AAAA-MM-DD</code>. O lado que falta fica aberto, sem aviso: o eproc aceita o intervalo aberto. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada página lida vai para ela, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as páginas que faltam. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><code>{}</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-6" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando um kwarg desconhecido é passado.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValueError</code></td>
+<td>Quando uma data é inválida ou o início vem depois do fim; quando a resposta não é a lista do eproc, ou uma página dentro do total vem vazia ou repete outra (<code>PaginaInesperadaError</code>, subclasse de <code>ValueError</code>).</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-9" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-9">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>Uma linha por sessão, com <code>id_sessao</code> (o id que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas"><code>pautas</code></a> recebe), <code>data_sessao</code>, <code>hora_prevista</code>, <code>hora_inicio</code> (nula na sessão que não começou), <code>orgao</code>, <code>sigla_orgao</code>, <code>tipo</code> (<code>"Ordinária"</code>, <code>"Virtual"</code> etc.), <code>virtual</code>, <code>cod_status</code>, <code>sala</code>, <code>local</code>, <code>presidente</code>, <code>participantes</code> (a lista dos nomes do quórum), <code>url_pauta</code> e <code>url_ata</code> (os relatórios do eproc, nulos quando ele não os publica), <code>id_orgao_julgador</code> e <code>outros_campos</code> (as chaves do eproc sem coluna própria). Busca sem resultados devolve o DataFrame vazio com as mesmas colunas.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="exemplo-5" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-5">Exemplo</h4>
+<div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> stm <span class="op">=</span> jus.scraper(<span class="st">"stm"</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> sessoes <span class="op">=</span> stm.listar_sessoes(data_julgamento_inicio<span class="op">=</span><span class="st">"01/01/2025"</span>, data_julgamento_fim<span class="op">=</span><span class="st">"31/12/2025"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="see-also-2" class="level4 doc-section doc-section-see-also">
+<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-2">See Also</h4>
+<p><code>InputListarSessoesSTM</code> — schema pydantic é a fonte da verdade dos filtros aceitos.</p>
+</section>
+</section>
+<section id="juscraper.courts.stm.client.STMScraper.listar_sessoes_download" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.listar_sessoes_download">listar_sessoes_download</h3>
+<div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.listar_sessoes_download(paginas<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Baixa as páginas da lista de sessões de julgamento do eproc de 2º grau.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes"><code>listar_sessoes</code></a>; veja lá a lista completa.</p>
+<section id="returns-10" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-10">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>]] | <code>str</code></td>
+<td>O JSON de cada página, na ordem pedida; com <code>retomada</code>, a pasta, que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes_parse"><code>listar_sessoes_parse</code></a> lê.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="juscraper.courts.stm.client.STMScraper.listar_sessoes_parse" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.listar_sessoes_parse">listar_sessoes_parse</h3>
+<div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.listar_sessoes_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Extrai as sessões das páginas baixadas por <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes_download"><code>listar_sessoes_download</code></a>.</p>
+<section id="parameters-9" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-9">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>resultados_brutos</td>
+<td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>]] | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes_download"><code>listar_sessoes_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-11" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-11">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>O DataFrame descrito em <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes"><code>listar_sessoes</code></a>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-7" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-7">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Uma página que não é a lista do eproc.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
 <section id="juscraper.courts.stm.client.STMScraper.movimentacoes" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.movimentacoes">movimentacoes</h3>
-<div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.movimentacoes(id_processo, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.movimentacoes(id_processo, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Movimentações dos processos físicos (em papel) do STM e das Auditorias.</p>
 <p>Pede o modal de movimentações de cada processo, um por vez, pelo <code>id_processo</code> que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_processos"><code>listar_processos</code></a> traz nos processos em papel; os eletrônicos tramitam no eproc e não têm esse id.</p>
 <p>O portal responde vazio tanto ao processo sem movimentação quanto a uma falha passageira. Por isso o lote dá duas rodadas: a segunda, depois de uma pausa, pede de novo o que veio vazio ou falhou por motivo passageiro, e o que continua vazio sai com <code>vazio=True</code>, num aviso à parte.</p>
-<section id="parameters-8" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-8">Parameters</h4>
+<section id="parameters-10" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-10">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1014,8 +1219,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-6" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
+<section id="raises-8" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-8">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1038,8 +1243,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="returns-9" class="level4 doc-section doc-section-returns">
-<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-9">Returns</h4>
+<section id="returns-12" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-12">Returns</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1057,25 +1262,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="exemplo-5" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-5">Exemplo</h4>
-<div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> stm <span class="op">=</span> jus.scraper(<span class="st">"stm"</span>)</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> processos <span class="op">=</span> stm.listar_processos(orgao<span class="op">=</span><span class="st">"AUDITORIA DA 10ª CJM"</span>, meio<span class="op">=</span><span class="st">"FÍSICO"</span>)</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> movs <span class="op">=</span> stm.movimentacoes(processos[<span class="st">"id_processo"</span>], retomada<span class="op">=</span><span class="st">"stm_movs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-6" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-6">Exemplo</h4>
+<div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> stm <span class="op">=</span> jus.scraper(<span class="st">"stm"</span>)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> processos <span class="op">=</span> stm.listar_processos(orgao<span class="op">=</span><span class="st">"AUDITORIA DA 10ª CJM"</span>, meio<span class="op">=</span><span class="st">"FÍSICO"</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> movs <span class="op">=</span> stm.movimentacoes(processos[<span class="st">"id_processo"</span>], retomada<span class="op">=</span><span class="st">"stm_movs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
-<section id="see-also-2" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-2">See Also</h4>
+<section id="see-also-3" class="level4 doc-section doc-section-see-also">
+<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-3">See Also</h4>
 <p><code>InputMovimentacoesSTM</code> — schema pydantic é a fonte da verdade dos parâmetros aceitos.</p>
 </section>
 </section>
 <section id="juscraper.courts.stm.client.STMScraper.movimentacoes_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.movimentacoes_download">movimentacoes_download</h3>
-<div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.movimentacoes_download(id_processo, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.movimentacoes_download(id_processo, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o modal de movimentações de cada processo.</p>
 <p>Aceita os mesmos parâmetros de <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.movimentacoes"><code>movimentacoes</code></a>; veja lá a lista completa.</p>
-<section id="returns-10" class="level4 doc-section doc-section-returns">
-<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-10">Returns</h4>
+<section id="returns-13" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-13">Returns</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1096,10 +1301,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="juscraper.courts.stm.client.STMScraper.movimentacoes_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.movimentacoes_parse">movimentacoes_parse</h3>
-<div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.movimentacoes_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.movimentacoes_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Extrai as movimentações do que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.movimentacoes_download"><code>movimentacoes_download</code></a> baixou.</p>
-<section id="parameters-9" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-9">Parameters</h4>
+<section id="parameters-11" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-11">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1119,8 +1324,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="returns-11" class="level4 doc-section doc-section-returns">
-<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-11">Returns</h4>
+<section id="returns-14" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-14">Returns</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1138,8 +1343,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-7" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-7">Raises</h4>
+<section id="raises-9" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-9">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1158,12 +1363,183 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 </section>
 </section>
+<section id="juscraper.courts.stm.client.STMScraper.pautas" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.pautas">pautas</h3>
+<div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.pautas(id_sessao, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Processos pautados nas sessões de julgamento do STM, no eproc de 2º grau.</p>
+<p>Pede a pauta de cada sessão, uma por vez, pelo <code>id_sessao</code> de <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes"><code>listar_sessoes</code></a>, e confere que veio o total de processos que o eproc anuncia, sem repetição. O eproc responde igual à sessão sem processo pautado e ao id que não conhece: as duas saem sem linha, num <code>UserWarning</code> à parte.</p>
+<section id="parameters-12" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-12">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>id_sessao</td>
+<td><code>str</code> | <code>Iterable</code>[<code>str</code> | None]</td>
+<td>Um id ou uma coleção deles, como a coluna <code>id_sessao</code> de <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes"><code>listar_sessoes</code></a>. O id fora da forma do eproc (30 dígitos) sai numa linha <code>entrada_invalida</code>, sem pedido.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>**kwargs</td>
+<td><code>Any</code></td>
+<td>Parâmetros aceitos pelo schema <code>InputPautasSTM</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada sessão vai para ela, e repetir a chamada com os mesmos ids e a mesma pasta pede só as que faltam e as que falharam por motivo passageiro. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td><code>{}</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-10" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-10">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Quando um kwarg desconhecido é passado, ou <code>id_sessao</code> não é um id nem uma coleção.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-15" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-15">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>Uma linha por processo pautado, na ordem da pauta, com <code>id_sessao</code>, <code>ordem</code> (a posição na pauta), <code>processo</code> (CNJ com máscara), <code>assunto</code> (o assunto principal), <code>sigilo</code> (o nível de sigilo no eproc, 0 sem sigilo), <code>sigla_orgao</code> (a do órgão julgador, como em <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.listar_sessoes"><code>listar_sessoes</code></a>), <code>cod_status</code>, <code>url_processo</code> (a consulta pública do processo), <code>url_acompanhar</code>, <code>id_item</code>, <code>id_processo_eproc</code>, <code>outros_campos</code> e <code>motivo_falha</code>. A sessão cuja consulta falhou sai numa linha com <code>motivo_falha</code>; as falhas saem também num <code>UserWarning</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="exemplo-7" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-7">Exemplo</h4>
+<div class="sourceCode" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> stm <span class="op">=</span> jus.scraper(<span class="st">"stm"</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> sessoes <span class="op">=</span> stm.listar_sessoes(data_julgamento_inicio<span class="op">=</span><span class="st">"01/03/2025"</span>, data_julgamento_fim<span class="op">=</span><span class="st">"31/03/2025"</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> pautas <span class="op">=</span> stm.pautas(sessoes[<span class="st">"id_sessao"</span>], retomada<span class="op">=</span><span class="st">"stm_pautas"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="see-also-4" class="level4 doc-section doc-section-see-also">
+<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also-4">See Also</h4>
+<p><code>InputPautasSTM</code> — schema pydantic é a fonte da verdade dos parâmetros aceitos.</p>
+</section>
+</section>
+<section id="juscraper.courts.stm.client.STMScraper.pautas_download" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.pautas_download">pautas_download</h3>
+<div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.pautas_download(id_sessao, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Baixa a pauta de cada sessão de julgamento.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas"><code>pautas</code></a>; veja lá a lista completa.</p>
+<section id="returns-16" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-16">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>list</code>[<code>ConsultaDePauta</code>] | <code>str</code></td>
+<td>Uma consulta por id, na ordem, com as páginas da pauta ou o motivo da falha; com <code>retomada</code>, a pasta, que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas_parse"><code>pautas_parse</code></a> lê.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="juscraper.courts.stm.client.STMScraper.pautas_parse" class="level3">
+<h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.pautas_parse">pautas_parse</h3>
+<div class="sourceCode" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.pautas_parse(resultados_brutos)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Extrai os processos pautados do que <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas_download"><code>pautas_download</code></a> baixou.</p>
+<section id="parameters-13" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-13">Parameters</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>resultados_brutos</td>
+<td><code>list</code>[<code>ConsultaDePauta</code>] | <code>PastaDeRetomada</code></td>
+<td>Lista devolvida por <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas_download"><code>pautas_download</code></a>, ou a pasta de <code>retomada</code>, cujas tabelas são juntadas.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-17" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-17">Returns</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pd</code>.<code>DataFrame</code></td>
+<td>O DataFrame descrito em <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.pautas"><code>pautas</code></a>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-11" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-11">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>PaginaInesperadaError</code></td>
+<td>Uma página que não é a lista do eproc.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
 <section id="juscraper.courts.stm.client.STMScraper.set_download_path" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.set_download_path">set_download_path</h3>
-<div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define a pasta dos downloads.</p>
-<section id="parameters-10" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-10">Parameters</h4>
+<section id="parameters-14" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-14">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1183,19 +1559,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="exemplo-6" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-6">Exemplo</h4>
-<div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_download_path(<span class="st">"dados/tjrs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-8" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-8">Exemplo</h4>
+<div class="sourceCode" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_download_path(<span class="st">"dados/tjrs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 </section>
 <section id="juscraper.courts.stm.client.STMScraper.set_verbose" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.stm.client.STMScraper.set_verbose">set_verbose</h3>
-<div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.set_verbose(verbose)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>courts.stm.client.STMScraper.set_verbose(verbose)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define o nível de detalhe das mensagens do raspador.</p>
-<section id="parameters-11" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-11">Parameters</h4>
+<section id="parameters-15" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-15">Parameters</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1215,11 +1591,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="exemplo-7" class="level4 doc-section doc-section-exemplo">
-<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-7">Exemplo</h4>
-<div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_verbose(<span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<section id="exemplo-9" class="level4 doc-section doc-section-exemplo">
+<h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-9">Exemplo</h4>
+<div class="sourceCode" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_verbose(<span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 
 
 </section>
