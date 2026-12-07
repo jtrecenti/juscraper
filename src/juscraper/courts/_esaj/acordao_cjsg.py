@@ -60,7 +60,9 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
 
     PARAMS_GETARQUIVO: ClassVar[dict[str, str]] = {}
 
-    def baixar_acordao(self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | None = None) -> str:
+    def baixar_acordao(
+        self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | Path | None = None
+    ) -> str:
         """Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.
 
         Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
@@ -100,7 +102,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         return str(gravar_pdf(conteudo, destino))
 
     def baixar_acordaos(
-        self, cjsg: pd.DataFrame, diretorio: str | None = None, *, retomada: str | Path | None = None
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
         """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao`.
 
@@ -115,6 +117,10 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
                 pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
 
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None`` quando
@@ -133,13 +139,12 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             >>> cjsg = tjms.cjsg("dano moral", paginas=1)
             >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """
+        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjsg,
-            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, diretorio),
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
             _LOTE_ACORDAO_CJSG,
             f"{type(self).__name__}.baixar_acordaos",
-            inp=None if retomada is None else InputBaixarAcordaosEsaj(
-                cjsg=cjsg, diretorio=diretorio, retomada=retomada
-            ),
+            inp=inp,
             tribunal=self.tribunal_name,
         )
