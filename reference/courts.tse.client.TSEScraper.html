@@ -298,6 +298,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>courts.tse.client.TSEScraper.baixar_inteiro_teor(codigo_decisao, diretorio<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.</p>
 <p>Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o tribunal o publica; a extração de texto fica com quem usa a biblioteca. O serviço é o mesmo para o TSE e os Três, e o código basta para achar a decisão. Pedidos seguidos guardam <code>sleep_time</code> entre si, também entre instâncias diferentes do raspador no mesmo processo; processos diferentes não se enxergam.</p>
+<p>O PDF que já está no destino (o arquivo começa com <code>%PDF-</code>) volta sem pedido nem espera; o arquivo que não começa assim (vazio, uma página HTML) é baixado outra vez.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -405,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>codigos_decisao</td>
 <td><code>Iterable</code>[<code>int</code> | <code>np</code>.<code>integer</code> | <code>float</code> | <code>str</code>]</td>
-<td>Códigos das decisões, como em <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>; uma lista ou a coluna de um DataFrame. Código repetido é baixado de novo.</td>
+<td>Códigos das decisões, como em <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>; uma lista ou a coluna de um DataFrame. Código repetido, como o que já está em <code>diretorio</code>, sai com o caminho do PDF gravado, sem pedido nem espera.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">

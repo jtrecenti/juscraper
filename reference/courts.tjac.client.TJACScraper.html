@@ -266,7 +266,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.</p>
-<p>Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a extração de texto fica com quem usa a biblioteca.</p>
+<p>Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a extração de texto fica com quem usa a biblioteca. O PDF do acórdão escolhido que já está no destino (o arquivo começa com <code>%PDF-</code>) volta sem pedir a pasta nem o PDF de novo; o processo ainda é consultado, para achar o documento. O arquivo que não começa com <code>%PDF-</code> (vazio, uma página HTML) é baixado outra vez.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -329,7 +329,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td></td>
 <td><code>RespostaNaoPdfError</code></td>
-<td><code>getPDF.do</code> respondeu sem <code>%PDF</code>.</td>
+<td><code>getPDF.do</code> respondeu sem <code>%PDF-</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
