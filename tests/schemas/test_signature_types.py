@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable
 from datetime import date
 
 import numpy as np
+import pandas as pd
 import pytest
 from pydantic.fields import FieldInfo
 
@@ -104,6 +105,16 @@ ESPECIFICAS: dict[tuple[str, str], tuple[object, str]] = {
         "a assinatura anota os códigos válidos (o float de valor inteiro é o código lido de CSV com "
         "célula vazia); o schema guarda a coleção como lista e não confere os "
         "itens, porque o código inválido (célula vazia) vira linha entrada_invalida, sem erro",
+    ),
+    ("stm", "acordaos"): (
+        pd.DataFrame | str | Iterable[str],
+        "o field_validator do schema converte o DataFrame do cjsg, a lista de ids ou um id só na lista de "
+        "AcordaoComModais",
+    ),
+    ("stm", "id_processo"): (
+        str | Iterable[str | None],
+        "um id ou a coluna id_processo de listar_processos; o schema guarda a coleção como lista e não "
+        "confere os itens, porque o id inválido (a célula vazia de um eletrônico) vira linha entrada_invalida",
     ),
     ("stm", "id_sessao"): (
         str | Iterable[str | None],

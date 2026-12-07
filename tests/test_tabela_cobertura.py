@@ -156,7 +156,16 @@ def test_json(capsys):
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.
     metodos_tse = ["baixar_inteiro_teor", "baixar_inteiros_teores"]
     assert saida["tribunais"][1] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
-    metodos_stm = ["cjsg", "listar_sessoes", "pautas"]
+    metodos_stm = [
+        "cjsg",
+        "baixar_inteiro_teor",
+        "baixar_inteiros_teores",
+        "baixar_modais",
+        "listar_processos",
+        "listar_sessoes",
+        "movimentacoes",
+        "pautas",
+    ]
     assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
     assert {"sigla": "trf3", "nome": "TRF3", "metodos": ["cpopg", "cposg", "cjsg"]} in saida["tribunais"]

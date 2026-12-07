@@ -1,4 +1,4 @@
-"""Captura os samples do cjsg do STM e os das sessões e pautas do eproc de 2º grau.
+"""Captura os samples do STM: cjsg, modais, processos, movimentações, sessões e pautas.
 
 Da raiz do repositório, de um IP que o WAF do portal aceite (em 16/11/2026
 ele recusou um IP de datacenter fora do Brasil e aceitou um IP residencial
@@ -7,9 +7,11 @@ brasileiro)::
     python -m tests.fixtures.capture.stm                      # todos os cenários
     python -m tests.fixtures.capture.stm avancada_datas.html  # só os arquivos pedidos
 
-Grava as respostas cruas em ``tests/stm/samples/cjsg/``, ``sessoes/`` e
-``pautas/``. ``waf_rejected.html`` não sai daqui: é a página que o WAF
-devolve a um IP recusado. O eproc de 2º grau não fica atrás do WAF.
+Grava as respostas cruas em ``tests/stm/samples/cjsg/``, ``tests/stm/samples/modais/``,
+``tests/stm/samples/processos/``, ``tests/stm/samples/movimentacoes/``, ``sessoes/`` e ``pautas/``.
+``waf_rejected.html`` não sai daqui: é a página que o WAF devolve a um IP recusado. O eproc de 2º grau não
+fica atrás do WAF, e os cenários dele vão primeiro: de um IP recusado, eles são gravados antes de o WAF
+parar a captura.
 """
 import logging
 import sys
@@ -18,7 +20,12 @@ from typing import Any
 
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, conferir_bloqueio
+from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
+from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
+from juscraper.courts.stm.modais import build_modal_params
+from juscraper.courts.stm.movimentacoes_download import MODAL_URL, build_movimentacoes_params
+from juscraper.courts.stm.movimentacoes_parse import ler_movimentacoes
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, build_pauta_data, build_sessoes_data
 
 from ._util import dump, samples_dir_for
@@ -31,6 +38,8 @@ CENARIOS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("results_normal_page_03.html", '"corrupção ativa"', 3, {}),
     ("single_page.html", "0000088-44.2014.7.07.0007", 1, {"buscar_em": "numero"}),
     ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, {}),
+    # Ementa com os códigos do windows-1252 como controles C1 (U+0093, U+0094, U+0096).
+    ("controles_c1.html", "7000481-16.2021.7.00.0000", 1, {"buscar_em": "numero"}),
     # Pesquisa avançada: intervalo de data de julgamento, sem termo.
     (
         "avancada_datas.html",
@@ -41,6 +50,58 @@ CENARIOS: list[tuple[str, str, int, dict[str, Any]]] = [
             "relator": "CLAUDIO PORTUGAL DE VIVEIROS",
         },
     ),
+    # Acórdão cujo painel só tem o botão de indexação (coleta de 05/12/2026).
+    ("modais_so_indexacao.html", "0000151-51.2015.7.00.0000", 1, {"buscar_em": "numero"}),
+]
+
+# Modais: arquivo de destino, ``id_documento`` e tipo. Os três primeiros são
+# do acórdão de ``single_page.html``; os demais vêm da coleta de 05/12/2026.
+MODAIS: list[tuple[str, str, str]] = [
+    ("modais/referencia_legislativa.html", "fde435a51e657229ddd7f670b2a704e3", "referencia_legislativa"),
+    ("modais/notas.html", "fde435a51e657229ddd7f670b2a704e3", "notas"),
+    ("modais/thesaurus.html", "fde435a51e657229ddd7f670b2a704e3", "thesaurus"),
+    # Botão de notas no painel, modal só com tabulações (7000782-21.2025.7.00.0000).
+    ("modais/notas_vazio.html", "00a29c68e4e2bb49470a658c15b12c02", "notas"),
+    # Acórdão sem o botão de notas: o portal responde sem corpo.
+    ("modais/notas_ausente.html", "0005e6ecf99453537a4916ce814ccadd", "notas"),
+    # Aspas do windows-1252 como controles C1 (7000193-34.2022.7.00.0000).
+    ("modais/referencia_legislativa_c1.html", "0194b2f138c49034dbff62434598e666", "referencia_legislativa"),
+]
+
+# Busca de processos: arquivo em ``processos/``, número pesquisado, página e
+# os filtros de ``build_processos_params``. O órgão e o meio dos dois
+# primeiros somavam 214 processos em 05/12/2026: duas páginas, a primeira cheia.
+_AER_FISICO = {"orgao": "1ª AUDITORIA(AER) DA 1ª CJM", "meio": "FÍSICO"}
+CENARIOS_PROCESSOS: list[tuple[str, str, int, dict[str, Any]]] = [
+    ("processos/results_normal_page_01.html", "", 1, _AER_FISICO),
+    ("processos/results_normal_page_02.html", "", 2, _AER_FISICO),
+    # Eletrônicos de uma Auditoria (8 processos): assuntos, representantes e o link do eproc.
+    ("processos/single_page.html", "", 1, {"orgao": "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM"}),
+    # O mesmo número em três classes.
+    ("processos/por_numero.html", "0000002-80.2014.7.10.0010", 1, {}),
+    # Processo do STM, com relator e revisor.
+    ("processos/stm_relator.html", "7000374-06.2020.7.00.0000", 1, {}),
+    ("processos/no_results.html", "9999999-99.9999.9.99.9999", 1, {}),
+    # Partes com mojibake (UTF-8 gravado como windows-1252): "1Âº SGT", "ROGÃ©RIO".
+    ("processos/mojibake.html", "0000101-87.2014.7.02.0102", 1, {}),
+    # Mojibake cujo segundo byte é um controle C1 cru: "GALVÃ\x83O".
+    ("processos/mojibake_c1.html", "0000054-45.2016.7.02.0102", 1, {}),
+]
+
+# Movimentações de processos físicos: arquivo em ``movimentacoes/`` e o ``id_processo``.
+CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
+    # 47 movimentações, duas com o link do documento e sem complemento.
+    ("movimentacoes/com_documento.html", "a7fc40acdc77117f9b4b94aad657d928"),
+    # Complemento com quebras de linha (<br/>) seguido do link do documento.
+    ("movimentacoes/complemento_e_documento.html", "6311bbae5cc48a9c47d54d1cd860e405"),
+    # Complemento com "<" e ">" soltos ("<<MPM>>"), que um parser de HTML tomaria por tag.
+    ("movimentacoes/sinais_soltos.html", "d8927820fa9da84109420f51ae00df41"),
+    # Processo da segunda página de ``processos/results_normal_page_02.html``.
+    ("movimentacoes/da_busca_de_processos.html", "f4e3311f31de48c957f56553e2899029"),
+    # Resposta vazia nas duas rodadas da coleta de 05/12/2026.
+    ("movimentacoes/vazio.html", "711353f21c4f5720aa2e6e192358e9e8"),
+    # Mojibake em uma e em duas camadas ("OfÃ\xadcio", "DecisÃ\x83Â£o").
+    ("movimentacoes/mojibake.html", "4f10fc44959c2538eb047cd5e78f085a"),
 ]
 
 
@@ -61,25 +122,23 @@ CENARIOS_EPROC: list[tuple[str, str, str, dict[str, Any]]] = [
 ]
 
 
-def _arquivos() -> set[str]:
-    return {cenario[0] for cenario in CENARIOS} | {cenario[1] for cenario in CENARIOS_EPROC}
-
-
 def main() -> None:
-    """Captura os samples do STM com a sessão do raspador."""
+    """Captura os samples do STM com a sessão do raspador, conferindo cada resposta como o raspador."""
+    todos = [
+        (arquivo, BASE_URL, build_cjsg_params(pesquisa, pagina, **filtros))
+        for arquivo, pesquisa, pagina, filtros in CENARIOS
+    ]
+    todos += [
+        (arquivo, BASE_URL, build_processos_params(pesquisa, pagina, **filtros))
+        for arquivo, pesquisa, pagina, filtros in CENARIOS_PROCESSOS
+    ]
+    todos += [(arquivo, MODAL_DO_ACORDAO_URL, build_modal_params(i, tipo)) for arquivo, i, tipo in MODAIS]
+    todos += [(arquivo, MODAL_URL, build_movimentacoes_params(i)) for arquivo, i in CENARIOS_MOVIMENTACOES]
     pedidos = set(sys.argv[1:])
-    if desconhecidos := pedidos - _arquivos():
+    conhecidos = {arquivo for arquivo, _, _ in todos} | {arquivo for _, arquivo, _, _ in CENARIOS_EPROC}
+    if desconhecidos := pedidos - conhecidos:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
-    cenarios = [cenario for cenario in CENARIOS if not pedidos or cenario[0] in pedidos]
-    dest = samples_dir_for("stm", "cjsg")
     session = jus.scraper("stm").session
-    for i, (arquivo, pesquisa, pagina, filtros) in enumerate(cenarios):
-        if i:
-            time.sleep(3)
-        resposta = session.get(BASE_URL, params=build_cjsg_params(pesquisa, pagina, **filtros), timeout=60)
-        resposta.raise_for_status()
-        conferir_bloqueio(resposta)
-        dump(dest / arquivo, resposta.content)
     for pasta, arquivo, acao, dados in CENARIOS_EPROC:
         if pedidos and arquivo not in pedidos:
             continue
@@ -89,6 +148,18 @@ def main() -> None:
         )
         resposta.raise_for_status()
         dump(samples_dir_for("stm", pasta) / arquivo, resposta.content)
+    cenarios = [(arquivo, url, params) for arquivo, url, params in todos if not pedidos or arquivo in pedidos]
+    dest = samples_dir_for("stm", "cjsg")
+    for i, (arquivo, url, params) in enumerate(cenarios):
+        if i:
+            time.sleep(3)
+        resposta = session.get(url, params=params, timeout=90)
+        resposta.raise_for_status()
+        conferir_bloqueio(resposta)
+        if url == MODAL_URL:
+            ler_movimentacoes(resposta.text, id_processo=params["uuid"])
+        # Os de modais, de processos e de movimentações vão para pastas irmãs de ``samples/cjsg/``.
+        dump(dest.parent / arquivo if "/" in arquivo else dest / arquivo, resposta.content)
 
 
 if __name__ == "__main__":
