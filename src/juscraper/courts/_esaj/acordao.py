@@ -297,7 +297,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
     def baixar_acordao_por_processo(
-        self, processo: str, data_julgamento: str | date, diretorio: str | None = None
+        self, processo: str, data_julgamento: str | date, diretorio: str | Path | None = None
     ) -> str:
         """Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.
 
@@ -386,7 +386,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         raise AcordaoNaoEncontradoError(cnj, mensagem)
 
     def baixar_acordaos_por_processo(
-        self, cjsg: pd.DataFrame, diretorio: str | None = None, *, retomada: str | Path | None = None
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
         """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
 
@@ -401,6 +401,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
                 pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
 
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None``
@@ -420,14 +424,13 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> cjsg = tjac.cjsg("dano moral", paginas=1)
             >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
+        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjsg,
-            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, diretorio),
+            inp.cjsg,
+            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, inp.diretorio),
             _LOTE_ACORDAO,
             f"{type(self).__name__}.baixar_acordaos_por_processo",
-            inp=None if retomada is None else InputBaixarAcordaosEsaj(
-                cjsg=cjsg, diretorio=diretorio, retomada=retomada
-            ),
+            inp=inp,
             tribunal=self.tribunal_name,
         )
 
@@ -556,7 +559,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             )
         return texto
 
-    def _gravar_pdf(self, cnj: str, mov: Movimentacao, parametros: str, diretorio: str | None) -> str:
+    def _gravar_pdf(self, cnj: str, mov: Movimentacao, parametros: str, diretorio: str | Path | None) -> str:
         resposta = self._get_espacado(f"{self.BASE_URL}pastadigital/getPDF.do?{parametros}")
         conteudo = conteudo_pdf(
             resposta, f"getPDF.do do documento {mov.cd_documento}", partial(RespostaNaoPdfError, cnj)

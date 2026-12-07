@@ -1003,12 +1003,12 @@ Ficam fora do schema, cada um com o motivo:
 - **Argumento que o método não aceita:** `TypeError` de nome desconhecido com dica de onde o argumento vale, como `incluir_corte_idh` em `TJPRScraper.cjsg_download`, `diretorio` em `FalcaoScraper.listar_decisoes` e `recusar_kwargs_sem_efeito`. Segue a regra do kwarg desconhecido.
 - **Argumento sem schema:** construtor (`timeout`, `max_captcha_*`, `politica`), setter (`TJSPScraper.set_method`), método de parse (`htmls` e `id_cnj_list` do mesmo tamanho, `incluir_corte_idh` em `TJPRScraper.cjsg_parse`, que chama a mesma função do validator do schema), catálogo sem schema (`tribunal` dos catálogos do TSE, `tree_key` das árvores do eSAJ).
 - **Estado do raspador ou do disco:** `diretorio` dentro de `download_path` no `cpopg` do TJSP, checkpoint gravado com a busca dividida no Falcão, `retomada` com `diretorio` no Falcão (o `diretorio` é destino do download, fora do schema, como o `session=`).
+- **Colunas da tabela dos downloads em lote:** `baixar_em_lote` confere a tabela contra `DownloadEmLote.colunas`, a lista que também identifica as linhas na pasta da retomada. O mesmo schema serve rotas que leem colunas diferentes (`InputBaixarAcordaosEsaj`, de `baixar_acordaos` e `baixar_acordaos_por_processo`), e a lista no schema seria uma segunda cópia.
 - **Datas do usuário:** o caminho de `converter_intervalo_usuario` e `validate_intervalo_datas`, inclusive a conferência antes de o auto-chunk do eSAJ dividir a busca (ver **`BACKEND_DATE_FORMAT` é só formato de saída**).
 
 Pendente, ainda fora do estado-alvo:
 
 - **TJSP `cpopg`/`cposg`:** `InputCPOPGTJSP` e `InputCPOSGTJSP` não estão ligados aos métodos, e `download_pecas` sem `baixar_movimentacoes` (`validar_download_pecas`) e sem `diretorio` ficam no client. O wiring precisa manter a falha por linha do CNJ inválido, que o `id_cnj: str | list[str]` do schema recusaria no lote inteiro.
-- **TSE `baixar_inteiros_teores`:** `InputBaixarInteirosTeoresTSE` repete a recusa do código solto no lugar da coleção, mas não está ligado ao método. O wiring passa a recusar `diretorio` que não é `str` (um `Path`, hoje aceito).
 - **STM:** `_clausula_do_termo`, tratado no PR do campo `tudo` (#702).
 
 Pronto, para cada regra de entrada nova ou movida:
