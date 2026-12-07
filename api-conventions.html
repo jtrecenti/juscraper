@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-117947c922f23654773abd6457656913.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-efc08c6c601a6d973bdf878559722301.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -1115,21 +1115,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>base_backoff=</code> per call; <code>max_backoff</code> in <code>politica=</code> (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC)</td>
 </tr>
 <tr class="even">
-<td>Timeout and dropped connection</td>
-<td>Not retried: the first <code>requests.Timeout</code> or <code>requests.ConnectionError</code> is raised</td>
-<td><code>retry_on_timeout</code> and <code>retry_on_connection_error</code> in <code>politica=</code>, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), TJSC and the STM Consulta Judicial Unificada (<code>cjsg</code>, <code>modais</code>, <code>processos</code>, <code>movimentacoes</code>; connection only)</td>
+<td>Keep-alive connection closed by the server</td>
+<td>A <code>GET</code> or <code>HEAD</code> that fails because the server closed the reused connection as the request went out (<code>requests.ConnectionError</code> wrapping <code>RemoteDisconnected</code>, <code>ConnectionResetError</code> or <code>BrokenPipeError</code>) is repeated once, immediately, without backoff and without using an attempt; a second consecutive failure follows the row below. <code>POST</code> is never repeated</td>
+<td>not configurable</td>
 </tr>
 <tr class="odd">
+<td>Timeout and dropped connection</td>
+<td>Not retried: the first <code>requests.Timeout</code> or <code>requests.ConnectionError</code> is raised (apart from the single repeat in the row above)</td>
+<td><code>retry_on_timeout</code> and <code>retry_on_connection_error</code> in <code>politica=</code>, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), and TJSC (connection only)</td>
+</tr>
+<tr class="even">
 <td><code>Retry-After</code> (numeric seconds)</td>
 <td>Honored when present, capped at <code>max_retry_after</code> (300 s); <code>inf</code> and <code>nan</code> fall back to backoff</td>
 <td><code>max_retry_after</code> in <code>politica=</code>, for scrapers with HTTP profiles</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>Retry-After</code> (HTTP-date)</td>
 <td>Ignored — falls back to backoff (#201)</td>
 <td>n/a</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Inter-request pause</td>
 <td><code>sleep_time=1.0</code> from the scraper constructor</td>
 <td><code>jus.scraper("tjsp", sleep_time=5.0)</code></td>
