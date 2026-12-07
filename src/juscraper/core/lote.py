@@ -21,8 +21,6 @@ mesmo jeito, com as linhas já baixadas no retorno.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -44,7 +42,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
 )
 from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.pagination.retomada import baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.pagination.retomada import baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
 
 _Item = TypeVar("_Item")
 
@@ -223,15 +221,6 @@ def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     """
     presentes = [coluna for coluna in colunas if coluna in tabela.columns]
     return impressao_dos_itens(tabela[presentes].astype(str).to_numpy().tolist())
-
-
-def impressao_dos_itens(itens: Iterable[object]) -> str:
-    """O sha256 da lista de itens em JSON, em texto: a lista de itens na busca da pasta, sem guardá-la inteira.
-
-    Outra lista (outro item, outra ordem) é outra busca, e a pasta a recusa.
-    O item que o JSON não representa (uma data) entra pelo texto dele.
-    """
-    return hashlib.sha256(json.dumps(list(itens), ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
 
 
 def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema e a sigla da pasta
