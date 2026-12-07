@@ -111,10 +111,11 @@ def test_importando_extra_separa_o_pacote_das_dependencias():
     erro = ExtraAusenteError("pacote", "extra", uso="o teste")
 
     for nome in ("pacote", "pacote.sub"):
-        with pytest.raises(ExtraAusenteError) as info, importando_extra(erro):
+        with pytest.raises(ExtraAusenteError) as convertido, importando_extra(erro):
             raise ModuleNotFoundError(nome, name=nome)
-        assert info.value is erro
-        assert info.value.__cause__.name == nome
+        assert convertido.value is erro
+        assert isinstance(erro.__cause__, ModuleNotFoundError)
+        assert erro.__cause__.name == nome
 
     originais = [
         *(ModuleNotFoundError("falhou", name=nome) for nome in ("pacotes", "greenlet", None)),
@@ -122,13 +123,16 @@ def test_importando_extra_separa_o_pacote_das_dependencias():
         ImportError("cannot import name 'X' from 'pacote.sub'", name="pacote.sub"),
     ]
     for original in originais:
-        with pytest.raises(ImportError) as info, importando_extra(erro):
+        with pytest.raises(ImportError) as repassado, importando_extra(erro):
             raise original
-        assert info.value is original
+        assert repassado.value is original
 
 
-def _pelo_waf(renovar: Callable[[], object]) -> None:
-    """``renovar`` chamado por :func:`requisitar_com_renovacao`, depois de um desafio do WAF."""
+def _pelo_waf() -> None:
+    """:func:`obter_waf_token` chamado por :func:`requisitar_com_renovacao`, depois de um desafio do WAF."""
+
+    def renovar() -> None:
+        obter_waf_token("https://example.test", 1, tribunal="TJX")
 
     def enviar(_method: str, _url: str, *, on_response: Callable[[requests.Response], None]) -> requests.Response:
         resp = requests.Response()
@@ -146,7 +150,7 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
     ("core/waf.py", "_obtain_waf_token"): (
         "playwright",
         "playwright.sync_api",
-        lambda: _pelo_waf(lambda: obter_waf_token("https://example.test", 1, tribunal="TJX")),
+        _pelo_waf,
     ),
     ("core/tls_navegador.py", "_importar_curl_cffi"): (
         "curl_cffi",

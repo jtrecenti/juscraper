@@ -280,7 +280,8 @@ def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
         erro: O erro a levantar quando o pacote falta.
 
     Raises:
-        ExtraAusenteError: ``erro``, quando o import do pacote falha.
+        ExtraAusenteError: ``erro``, quando o pacote falta.
+        ImportError: O original, quando o pacote está instalado e não carrega.
     """
     try:
         yield
