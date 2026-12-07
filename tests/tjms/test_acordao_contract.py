@@ -6,7 +6,7 @@ usa; validação dos códigos, erros de rede e colunas exigidas estão em
 tribunal e as linhas reais do cjsg dele (``samples/cjsg/single_page.html``).
 
 ``cjsg/getArquivo.do`` devolve o PDF direto no TJMS (sonda de 2026-10-31); o
-corpo é :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF``. A
+corpo é :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A
 resposta que não é PDF é a página real de reCAPTCHA que a mesma rota devolve
 no TJAC (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
 """

@@ -367,6 +367,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         for posicao, mov in enumerate(candidatas):
             destino = self._destino_do_acordao(cnj, mov, diretorio)
             if pdf_ja_baixado(destino):
+                _avisar_com_senha_antes(cnj, restritos, mov, data)
                 return str(destino)
             parametros = self._parametros_do_acordao(cnj, mov)
             if parametros is None:

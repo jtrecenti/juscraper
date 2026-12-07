@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, NamedTuple, TypeVar
 
+import numpy as np
 import pandas as pd
 
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -109,7 +110,7 @@ def rotulo_da_linha(linha: object, *colunas: str) -> str:
         if isinstance(valor, str):
             if valor.strip():
                 return valor
-        elif isinstance(valor, float) and valor.is_integer():
+        elif isinstance(valor, (float, np.floating)) and float(valor).is_integer():
             return str(int(valor))
         elif valor is not None and not (pd.api.types.is_scalar(valor) and pd.isna(valor)):
             return str(valor)

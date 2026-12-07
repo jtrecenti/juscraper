@@ -70,7 +70,10 @@ class RespostaSemPdfError(ErroComMotivo):
     Cada raspador levanta a sua subclasse, com o nome público e a mensagem
     dele (``DocumentoNaoPdfError`` do eSAJ, ``InteiroTeorIndisponivelError``
     do TSE e do STM); ``except RespostaSemPdfError`` pega todas. No lote, a
-    linha sai com o ``motivo`` da classe, :data:`~juscraper.core.failures.MOTIVO_NAO_PDF`.
+    linha sai com o ``motivo`` da classe, :data:`~juscraper.core.failures.MOTIVO_NAO_PDF`,
+    salvo a subclasse com motivo próprio: a recusa passageira do TSE
+    (``LimiteDeRequisicoesError``) sai ``limite_de_requisicoes`` e vale pedir
+    de novo. Para decidir se pede de novo, leia o ``motivo``, e não a classe.
     """
 
     motivo = MOTIVO_NAO_PDF

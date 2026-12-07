@@ -407,3 +407,21 @@ def test_baixar_acordaos_por_processo_aceita_diretorio_path_com_retomada(tjac, t
     assert saida["caminho_acordao"].tolist() == [
         str(tmp_path / "destino" / "acordaos" / f"07000219820188010001_{CD_PROCESSO}_8.pdf")
     ]
+
+
+@responses.activate
+def test_acordao_ja_baixado_ainda_avisa_dos_documentos_com_senha_antes(tjac, tmp_path, caplog):
+    """O acórdão já na pasta pode não ser o da data, se o da data pediu senha: o aviso continua."""
+    registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
+    destino = tmp_path / "acordaos" / f"07000219820188010001_{CD_PROCESSO}_33.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(PDF_FALSO)
+
+    with caplog.at_level(logging.WARNING, logger="juscraper._esaj.acordao"):
+        caminho = tjac.baixar_acordao_por_processo(CNJ, "22/04/2026")
+
+    assert caminho == str(destino)
+    assert not chamadas_para("getPDF.do")
+    avisos = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(avisos) == 1
+    assert "documento(s) com senha pulado(s) antes do documento 33" in avisos[0]
