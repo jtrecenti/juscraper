@@ -32,6 +32,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
+from .avisos import avisar
 from .exceptions import ExtraAusenteError, importando_extra
 
 if TYPE_CHECKING:
@@ -168,10 +169,18 @@ def _importar_curl_cffi(tribunal: str | None = None) -> ModuleType:
 
 
 def tls_navegador_disponivel() -> bool:
-    """Diz se o ``curl_cffi`` (extra ``juscraper[tls]``) pode ser importado."""
+    """Diz se o ``curl_cffi`` (extra ``juscraper[tls]``) pode ser importado.
+
+    O ``curl_cffi`` instalado que não carrega (uma dependência quebrada) também
+    dá ``False``, com um aviso que nomeia o erro: quem pergunta segue com o
+    ``requests``, como sem o extra.
+    """
     try:
         _importar_curl_cffi()
     except ExtraAusenteError:
+        return False
+    except ImportError as exc:
+        avisar(f"O curl_cffi está instalado, mas não carrega ({exc}); a consulta segue sem o TLS de navegador.")
         return False
     return True
 

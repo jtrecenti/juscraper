@@ -28,8 +28,12 @@ from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, si
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})
 
-#: O ``except ImportError`` que decide entre extra ausente e instalação quebrada.
-REGRA = ("core/exceptions.py", "importando_extra")
+#: Os ``except ImportError`` sem import no ``try`` que o gate aceita: a regra entre extra
+#: ausente e instalação quebrada, e a pergunta pelo TLS de navegador, que segue sem ele.
+FORA_DO_GATE = (
+    ("core/exceptions.py", "importando_extra"),
+    ("core/tls_navegador.py", "tls_navegador_disponivel"),
+)
 
 #: O ``auth_firefox`` do JusBR fica fora do gate até o PR #386, que o reescreve.
 PENDENTE_DO_386 = ("aggregators/jusbr/client.py", "auth_firefox")
@@ -103,7 +107,7 @@ def test_extra_ausente_so_por_extra_ausente_error():
         f"{modulo}:{achado}"
         for modulo, arvore in arvores_do_pacote().items()
         for _, no, funcao in nos_com_escopo(arvore)
-        if (modulo, getattr(funcao, "name", None)) not in (PENDENTE_DO_386, REGRA)
+        if (modulo, getattr(funcao, "name", None)) not in (PENDENTE_DO_386, *FORA_DO_GATE)
         for achado in _erros_de_import_a_mao(no)
     ]
     assert achados == []
@@ -118,8 +122,12 @@ def test_importando_extra_separa_o_pacote_das_dependencias():
         assert info.value is erro
         assert info.value.__cause__.name == nome
 
-    for nome in ("pacotes", "greenlet", None):
-        original = ImportError("falhou", name=nome)
+    originais = [
+        *(ModuleNotFoundError("falhou", name=nome) for nome in ("pacotes", "greenlet", None)),
+        # ``cannot import name`` (versão sem o nome) e extensão nativa que não carrega: o pacote existe.
+        ImportError("cannot import name 'X' from 'pacote.sub'", name="pacote.sub"),
+    ]
+    for original in originais:
         with pytest.raises(ImportError) as info, importando_extra(erro):
             raise original
         assert info.value is original

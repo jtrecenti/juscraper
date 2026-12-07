@@ -261,11 +261,12 @@ class ExtraAusenteError(_RecriaSemInit, ImportError):
 def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
     """Envolve o import tardio de um extra opcional: falta do pacote vira ``erro``, e o resto sobe como veio.
 
-    Só vira ``erro`` (com o ``ImportError`` encadeado) o ``ImportError`` cujo
-    ``name`` é ``erro.pacote`` ou um submódulo dele. O pacote instalado com
-    uma dependência dele quebrada (o ``greenlet`` do Playwright) levanta o
-    ``ImportError`` original, que nomeia o que de fato falta; a mensagem de
-    ``erro`` mandaria instalar o que já está instalado.
+    Só vira ``erro`` (com o original encadeado) o ``ModuleNotFoundError``
+    cujo ``name`` é ``erro.pacote`` ou um submódulo dele. Os demais sobem como
+    vieram, porque a mensagem de ``erro`` mandaria instalar o que já está
+    instalado: o pacote com uma dependência quebrada (``ModuleNotFoundError``
+    do ``greenlet`` do Playwright), em versão sem o nome importado (``cannot
+    import name``) ou com a extensão nativa que não carrega.
 
     Args:
         erro: O erro a levantar quando o pacote falta.
@@ -275,7 +276,7 @@ def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
     """
     try:
         yield
-    except ImportError as exc:
+    except ModuleNotFoundError as exc:
         nome = exc.name or ""
         if nome != erro.pacote and not nome.startswith(f"{erro.pacote}."):
             raise
