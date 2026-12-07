@@ -12,11 +12,12 @@ ficam nos parsers que detectam o erro, seguindo a **Regra de generalização** d
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from functools import cached_property, partial
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     import pandas as pd
     import requests
@@ -202,11 +203,13 @@ class CaptchaEsgotadoError(HTTPSemanticError, RuntimeError):
 class ExtraAusenteError(_RecriaSemInit, ImportError):
     """Falta o pacote de um extra opcional do juscraper (``pip install 'juscraper[<extra>]'``).
 
-    Quem importa um extra opcional captura o ``ImportError`` do import e
-    levanta esta exceção com ``from exc``; ``raise ImportError(...)`` escrito
-    à mão não passa no gate de ``tests/core/test_extra_ausente.py``. Não vira
+    O import tardio de um extra opcional passa por :func:`importando_extra`,
+    que só levanta esta exceção quando falta o próprio pacote; ``raise
+    ImportError(...)`` escrito à mão não passa no gate de
+    ``tests/core/test_extra_ausente.py``. Não vira
     falha da linha: nenhuma consulta seguinte passaria, e a mensagem diz o que
-    instalar. Os lotes e o WAF a deixam propagar por ``except ExtraAusenteError``.
+    instalar. Os lotes a deixam propagar por ``except ExtraAusenteError``, e o
+    WAF, por ``except ImportError``.
     Herda de ``ImportError``, o erro levantado antes dela, e ``name`` é o
     pacote que falta.
 
@@ -250,9 +253,33 @@ class ExtraAusenteError(_RecriaSemInit, ImportError):
     def __setstate__(self, state: object) -> None:
         """Restaura também ``name`` e ``msg`` do ``ImportError``, que não ficam no ``__dict__``."""
         super().__setstate__(state)
-        # ``getattr``: um estado sem ``pacote`` (pickle de antes dele) não quebra a leitura.
-        self.name = getattr(self, "pacote", None)
+        self.name = self.pacote
         self.msg = str(self.args[0]) if self.args else ""
+
+
+@contextmanager
+def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
+    """Envolve o import tardio de um extra opcional: falta do pacote vira ``erro``, e o resto sobe como veio.
+
+    Só vira ``erro`` (com o ``ImportError`` encadeado) o ``ImportError`` cujo
+    ``name`` é ``erro.pacote`` ou um submódulo dele. O pacote instalado com
+    uma dependência dele quebrada (o ``greenlet`` do Playwright) levanta o
+    ``ImportError`` original, que nomeia o que de fato falta; a mensagem de
+    ``erro`` mandaria instalar o que já está instalado.
+
+    Args:
+        erro: O erro a levantar quando o pacote falta.
+
+    Raises:
+        ExtraAusenteError: ``erro``, quando o import do pacote falha.
+    """
+    try:
+        yield
+    except ImportError as exc:
+        nome = exc.name or ""
+        if nome != erro.pacote and not nome.startswith(f"{erro.pacote}."):
+            raise
+        raise erro from exc
 
 
 class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):

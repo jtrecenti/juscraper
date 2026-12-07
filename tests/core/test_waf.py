@@ -183,6 +183,21 @@ def test_sem_playwright_o_extra_ausente_sobe_como_esta(probe):
 
 
 @responses.activate
+def test_instalacao_quebrada_sobe_como_esta_sem_virar_bloqueio(probe):
+    """O ``ImportError`` que não é de extra (dependência do Playwright quebrada) não vira ``WafChallengeError``."""
+    responses.add(responses.GET, URL, status=202, headers={"x-amzn-waf-action": "challenge"})
+    erro = ModuleNotFoundError("No module named 'greenlet'", name="greenlet")
+
+    def renovar():
+        raise erro
+
+    with pytest.raises(ImportError) as info:
+        _buscar(probe, renovar=renovar)
+
+    assert info.value is erro
+
+
+@responses.activate
 def test_gancho_do_raspador_roda_depois_da_conferencia_do_desafio(probe):
     """O gancho existente ve as respostas que nao sao desafio, e o desafio nao chega a ele."""
     vistas = []

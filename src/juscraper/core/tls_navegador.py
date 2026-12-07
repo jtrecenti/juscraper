@@ -32,7 +32,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
-from .exceptions import ExtraAusenteError
+from .exceptions import ExtraAusenteError, importando_extra
 
 if TYPE_CHECKING:
     from curl_cffi.requests import HttpMethod, ProxySpec
@@ -157,16 +157,14 @@ def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
 
 def _importar_curl_cffi(tribunal: str | None = None) -> ModuleType:
     """O módulo ``curl_cffi.requests``, ou ``ExtraAusenteError`` com a instrução de instalação."""
-    try:
+    with importando_extra(ExtraAusenteError(
+        "curl_cffi",
+        "tls",
+        uso="esta consulta",
+        tribunal=tribunal,
+        complemento="O anti-bot do portal não responde a clientes sem TLS de navegador.",
+    )):
         return importlib.import_module("curl_cffi.requests")
-    except ImportError as exc:
-        raise ExtraAusenteError(
-            "curl_cffi",
-            "tls",
-            uso="esta consulta",
-            tribunal=tribunal,
-            complemento="O anti-bot do portal não responde a clientes sem TLS de navegador.",
-        ) from exc
 
 
 def tls_navegador_disponivel() -> bool:
