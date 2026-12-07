@@ -574,3 +574,25 @@ def test_limite_de_data_ilegivel_sozinho_levanta_antes_da_rede(campo, valor):
         jus.scraper("comunica_cnj").listar_comunicacoes("liminar", **{campo: valor})
 
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum(mocker):
+    """Com ``paginas=None`` e ``auto_chunk``, a busca que cabe no teto não é dividida e segue a regra do laço comum.
+
+    Antes, a falha da página 2 subia crua e perdia a página 1. A contagem do
+    sample real (10000, o teto) vai a 30 para a busca caber nele.
+    """
+    mocker.patch("time.sleep")
+    pagina_1 = json.loads(load_sample("comunica_cnj", "listar_comunicacoes/results_normal_page_01.json"))
+    pagina_1["count"] = 30
+    filtros = {"pesquisa": "resolucao", "itens_por_pagina": 10}
+    _add_corpo(json.dumps(pagina_1), pagina=1, **filtros)
+    _add_page("listar_comunicacoes/results_normal_page_02.json", status=500, pagina=2, **filtros)
+
+    with pytest.raises(ColetaParcialError, match=r"^ComunicaCNJ: a página 2 falhou") as erro:
+        jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10)
+
+    assert "faltam as páginas [2, 3], que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    assert len(erro.value.resultado) == 10
