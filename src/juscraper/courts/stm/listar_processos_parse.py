@@ -15,8 +15,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...core.parse_utils import desfazer_mojibake, ler_data_hora_br
-from .parse import levantar_se_bloqueio
+from ...core.parse_utils import ler_data_hora_br
+from .parse import desfazer_windows_1252, levantar_se_bloqueio
 
 COLUNAS = [
     "processo",
@@ -169,7 +169,7 @@ def _ler_valor(secao: str, rotulo: str | None, dd: str, linha: dict[str, Any]) -
 
 
 def parse_painel(painel: str) -> dict[str, Any]:
-    """Lê um painel de processo: a capa e as seções que vêm depois dela.
+    r"""Lê um painel de processo: a capa e as seções que vêm depois dela.
 
     O painel é uma lista só (``<dl>``), com as seções separadas por
     ``div.row-title``: "Capa do Processo", "Assuntos", "Partes",
@@ -179,11 +179,13 @@ def parse_painel(painel: str) -> dict[str, Any]:
     ``qualificacao`` de uma parte é o posto e a força do ícone que o portal
     mostra ao lado do nome. ``id_processo`` é o identificador do botão de
     movimentações, que só os processos em papel têm; ``url_processo``, o
-    endereço no eproc, que só os eletrônicos têm, e por ele sai ``meio``.
+    endereço no eproc, que só os eletrônicos têm, e por ele sai ``meio``. As
+    aspas e os travessões do windows-1252, que o portal põe como controles C1
+    (``ALÍNEA \x93D\x94``), saem como caracteres.
     """
     # O mojibake sai do painel inteiro, antes do ``unescape`` e da redução dos espaços, que cortaria o par
     # ``"Ã\xa0"`` (o ``à``): o ``&nbsp;`` do HTML não forma par.
-    painel = desfazer_mojibake(painel)
+    painel = desfazer_windows_1252(painel)
     uuid = _UUID.search(painel)
     link = _LINK_EPROC.search(painel)
     linha: dict[str, Any] = dict.fromkeys(COLUNAS)

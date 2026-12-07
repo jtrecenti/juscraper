@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast
 
+import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
@@ -92,11 +93,14 @@ class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
 class AcordaoComModais(BaseModel):
     """Um acórdão da entrada de ``STMScraper.baixar_modais``.
 
-    ``modais`` é a coluna de mesmo nome do ``cjsg``; ``None`` quando a entrada
-    não a traz (lista de ids), e então todos os tipos pedidos são baixados.
+    ``id_documento`` vem como na entrada, sem os espaços das pontas, e a célula
+    vazia vira ``None``; o id fora da forma do portal vira linha
+    ``entrada_invalida``, sem pedido. ``modais`` é a coluna de mesmo nome do
+    ``cjsg``; ``None`` quando a entrada não a traz (lista de ids), e então
+    todos os tipos pedidos são baixados.
     """
 
-    id_documento: str
+    id_documento: Any
     modais: list[str] | None = None
 
     model_config = ConfigDict(extra="forbid")
@@ -109,16 +113,36 @@ def _modais_da_celula(valor: object) -> list[str] | None:
     return [str(tipo) for tipo in valor]
 
 
-def _id_documento(valor: object) -> str:
-    """O ``id_documento`` sem espaços nas pontas; o vazio ou o que não é texto levanta ``ValueError``."""
-    if not isinstance(valor, str) or not valor.strip():
-        raise ValueError(f"id_documento vazio ou inválido na entrada de baixar_modais: {valor!r}.")
-    return valor.strip()
+def _celula(valor: object) -> object:
+    """O id da entrada como valor do Python: o texto sem os espaços das pontas, a célula vazia como ``None``.
+
+    A célula vazia é ``None``, ``NaN`` ou ``pd.NA``; o escalar do numpy (a
+    célula de uma coluna de números) vira o do Python.
+    """
+    if isinstance(valor, str):
+        return valor.strip()
+    if isinstance(valor, np.generic):
+        valor = valor.item()
+    return None if pd.api.types.is_scalar(valor) and pd.isna(cast(Any, valor)) else valor
+
+
+def _lista_de_ids(valor: object, campo: str, origem: str) -> list[object]:
+    """Um id ou uma coleção deles (a coluna ``campo`` de ``origem``) como lista, com a célula vazia como ``None``.
+
+    Os itens não são conferidos aqui: o id fora da forma vira linha ``entrada_invalida``, sem pedido.
+    """
+    if isinstance(valor, str):
+        return [_celula(valor)]
+    if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
+        return [_celula(item) for item in valor]
+    raise TypeError(f"{campo} deve ser um id ou uma coleção de ids (a coluna {campo} de {origem}).")
 
 
 def _acordao(item: object) -> object:
-    """O item da entrada como :class:`AcordaoComModais`; o que não é texto segue para o pydantic recusar."""
-    return {"id_documento": _id_documento(item), "modais": None} if isinstance(item, str) else item
+    """O item da entrada como :class:`AcordaoComModais`; o dicionário e o próprio modelo seguem para o pydantic."""
+    if isinstance(item, (Mapping, AcordaoComModais)):
+        return item
+    return {"id_documento": _celula(item), "modais": None}
 
 
 class InputBaixarModaisSTM(RetomadaMixin):
@@ -157,7 +181,7 @@ class InputBaixarModaisSTM(RetomadaMixin):
                 raise ValueError("O DataFrame de baixar_modais precisa da coluna id_documento (a do cjsg).")
             modais: Iterable[object] = valor["modais"] if "modais" in valor.columns else [None] * len(valor)
             return [
-                {"id_documento": _id_documento(id_documento), "modais": _modais_da_celula(celula)}
+                {"id_documento": _celula(id_documento), "modais": _modais_da_celula(celula)}
                 for id_documento, celula in zip(valor["id_documento"], modais, strict=True)
             ]
         if isinstance(valor, str):
@@ -174,10 +198,11 @@ class OutputBaixarModaisSTM(BaseModel):
     item por linha; ``html`` é o fragmento bruto. ``vazio`` é ``True`` no modal
     que o portal serve sem texto, também na segunda tentativa, e ``None`` na
     falha, que tem o motivo em ``motivo_falha``. ``tipo`` é um de
-    ``stm.modais.TIPOS_MODAL``.
+    ``stm.modais.TIPOS_MODAL``. ``id_documento`` vem como na entrada: o id fora
+    da forma do portal sai com ``motivo_falha`` ``entrada_invalida``.
     """
 
-    id_documento: str
+    id_documento: Any
     tipo: str
     texto: str | None = None
     html: str | None = None
@@ -263,13 +288,8 @@ class InputMovimentacoesSTM(RetomadaMixin):
 
     @field_validator("id_processo", mode="before")
     @classmethod
-    def _lista(cls, valor: object) -> object:
-        if isinstance(valor, str):
-            return [valor]
-        if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
-            # A célula vazia (``None``, ``NaN``, ``pd.NA``) vira ``None``: ``pd.NA`` não vai para o manifesto.
-            return [None if not isinstance(item, str) and pd.isna(item) else item for item in valor]
-        raise TypeError("id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos).")
+    def _lista(cls, valor: object) -> list[object]:
+        return _lista_de_ids(valor, "id_processo", "listar_processos")
 
 
 class OutputMovimentacoesSTM(BaseModel):
@@ -369,12 +389,8 @@ class InputPautasSTM(RetomadaMixin):
 
     @field_validator("id_sessao", mode="before")
     @classmethod
-    def _lista(cls, valor: object) -> object:
-        if isinstance(valor, str):
-            return [valor]
-        if isinstance(valor, Iterable) and not isinstance(valor, (bytes, Mapping)):
-            return list(valor)
-        raise TypeError("id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes).")
+    def _lista(cls, valor: object) -> list[object]:
+        return _lista_de_ids(valor, "id_sessao", "listar_sessoes")
 
 
 class OutputPautasSTM(BaseModel):

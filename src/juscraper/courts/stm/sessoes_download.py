@@ -10,10 +10,9 @@ pede cookie nem captcha (sondagem de 06/12/2026).
 from __future__ import annotations
 
 import logging
-import re
 import time
-from collections.abc import Callable, Sequence
-from typing import Any, TypeGuard
+from collections.abc import Sequence
+from typing import Any
 
 import pandas as pd
 from tqdm.auto import tqdm
@@ -27,10 +26,11 @@ from ...core.failures import (
     consultar_processo,
     exemplos_do_aviso,
 )
+from ...core.http import RequestFn
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import Paginas, RespostaJson, Retomada, baixar_paginas_pedidas
 from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_manager
-from .movimentacoes_parse import MOTIVO_RESPOSTA_VAZIA
+from .lote import MOTIVO_RESPOSTA_VAZIA, id_sessao_valido
 from .pautas_parse import ConsultaDePauta, pautas_parse_manager
 
 logger = logging.getLogger("juscraper.stm")
@@ -44,8 +44,6 @@ RESULTADOS_POR_PAGINA = 100
 
 _XHR = {"X-Requested-With": "XMLHttpRequest"}
 _RESPOSTA = RespostaJson(("recordsTotal",), ("data",), "IdSessaoJulgamento")
-# O id das sessões do eproc: 30 dígitos.
-_ID_SESSAO = re.compile(r"\d{30}")
 
 
 def build_sessoes_data(pagina: int, data_inicio: str | None, data_fim: str | None) -> dict[str, Any]:
@@ -67,7 +65,7 @@ def build_pauta_data(id_sessao: str, inicio: int) -> dict[str, Any]:
     return {"idSessao": id_sessao, "txtNumProcesso": "", "draw": 1, "start": inicio, "length": RESULTADOS_POR_PAGINA}
 
 
-def pedir_datatables(request_fn: Callable[..., Any], acao: str, dados: dict[str, Any]) -> dict[str, Any]:
+def pedir_datatables(request_fn: RequestFn, acao: str, dados: dict[str, Any]) -> dict[str, Any]:
     """O JSON de um pedido ao DataTables do eproc.
 
     Raises:
@@ -81,7 +79,7 @@ def sessoes_download_manager(
     paginas: Paginas | None,
     *,
     intervalo: tuple[str | None, str | None] = (None, None),
-    request_fn: Callable[..., Any],
+    request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list[dict[str, Any]]:
@@ -111,12 +109,7 @@ def sessoes_download_manager(
     )
 
 
-def id_sessao_valido(id_sessao: object) -> TypeGuard[str]:
-    """Se ``id_sessao`` tem a forma do id do eproc (30 dígitos), como a coluna ``id_sessao`` de ``listar_sessoes``."""
-    return isinstance(id_sessao, str) and _ID_SESSAO.fullmatch(id_sessao) is not None
-
-
-def baixar_pauta(request_fn: Callable[..., Any], id_sessao: str, *, sleep_time: float = 0.0) -> list[dict[str, Any]]:
+def baixar_pauta(request_fn: RequestFn, id_sessao: str, *, sleep_time: float = 0.0) -> list[dict[str, Any]]:
     """As páginas da pauta de uma sessão, conferidas: o total de processos é o ``recordsTotal``, sem repetição.
 
     Raises:
@@ -146,7 +139,7 @@ def baixar_pauta(request_fn: Callable[..., Any], id_sessao: str, *, sleep_time: 
     return paginas
 
 
-def _consultar_pauta(request_fn: Callable[..., Any], id_sessao: object, sleep_time: float) -> ConsultaDePauta:
+def _consultar_pauta(request_fn: RequestFn, id_sessao: object, sleep_time: float) -> ConsultaDePauta:
     """A consulta da pauta de uma sessão, com a falha no motivo; o id fora da forma sai sem pedido."""
     if not id_sessao_valido(id_sessao):
         return ConsultaDePauta(id_sessao, None, MOTIVO_ENTRADA_INVALIDA)
@@ -164,7 +157,7 @@ def _tabela_do_item(_id_sessao: object, consulta: ConsultaDePauta) -> pd.DataFra
 def pautas_download_manager(
     ids: Sequence[Any],
     *,
-    request_fn: Callable[..., Any],
+    request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
     metodo: str = "STMScraper.pautas",
@@ -180,7 +173,7 @@ def pautas_download_manager(
     Com ``retomada`` (unidade ``item``), a pauta de cada sessão vai para a
     pasta como a sua tabela, e o retorno traz só as consultas desta sessão.
     A pauta vazia fica no índice com o motivo interno
-    :data:`~juscraper.courts.stm.movimentacoes_parse.MOTIVO_RESPOSTA_VAZIA`:
+    :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`:
     uma nova chamada com a mesma pasta a pede outra vez, porque a sessão
     marcada pode ganhar processos depois.
     """

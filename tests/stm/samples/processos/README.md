@@ -14,3 +14,4 @@ Cada página traz até 200 processos (`rows=200`; o portal corta em 200 mesmo pe
 | `no_results.html` | `9999999-99.9999.9.99.9999`: o portal mostra "Nenhum documento encontrado" |
 | `mojibake.html` | `0000101-87.2014.7.02.0102` (partes gravadas na origem como windows-1252: `1Âº SGT`, `ROGÃ©RIO`, `FLÃ¡VIA`) |
 | `mojibake_c1.html` | `0000054-45.2016.7.02.0102` (mojibake cujo segundo byte é um controle C1 cru: `GALVÃ\x83O`) |
+| `controles_c1.html` | `0000053-73.2010.7.01.0401` (aspas do windows-1252 como controles C1 soltos, fora de um par de mojibake: `ALÍNEA \x93E\x94` na decisão; gravado em 07/12/2026) |

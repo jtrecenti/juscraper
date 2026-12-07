@@ -848,7 +848,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   items stored without a failure or with a final one (`nao_encontrado`,
   `sem_acordao`, `entrada_invalida`) and asks again for those with a
   transient failure. The folder holds one list: another list, or the same
-  list in another order, raises `PastaRecusadaError`.
+  list in another order, raises `PastaRecusadaError`. In STM `baixar_modais`,
+  `movimentacoes` and `pautas`, the folder keeps a sha256 of the ids instead
+  of the list itself.
 
   ```python
   trf1 = jus.scraper("trf1")

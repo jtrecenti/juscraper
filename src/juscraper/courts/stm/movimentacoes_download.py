@@ -12,10 +12,9 @@ falha observada.
 from __future__ import annotations
 
 import logging
-import re
 import time
 from collections.abc import Callable, Sequence
-from typing import Any, TypeGuard
+from typing import Any
 
 import pandas as pd
 from tqdm.auto import tqdm
@@ -30,14 +29,11 @@ from ...core.failures import (
     consultar_processo,
     exemplos_do_aviso,
 )
+from ...core.http import RequestFn
 from ...utils.pagination import Retomada
-from .download import BASE_URL, conferir_bloqueio
-from .movimentacoes_parse import (
-    MOTIVO_RESPOSTA_VAZIA,
-    ConsultaDeMovimentacoes,
-    ler_movimentacoes,
-    movimentacoes_parse_manager,
-)
+from .download import BASE_URL, baixar_pagina, build_modal_params
+from .lote import MOTIVO_RESPOSTA_VAZIA, id_do_portal_valido
+from .movimentacoes_parse import ConsultaDeMovimentacoes, ler_movimentacoes, movimentacoes_parse_manager
 
 logger = logging.getLogger("juscraper.stm")
 
@@ -46,41 +42,22 @@ MODAL_URL = BASE_URL.replace("consulta.php", "modal_feitos.php")
 #: Pausa, em segundos, antes da segunda rodada, a dos processos que vieram vazios ou falharam.
 PAUSA_ANTES_DA_SEGUNDA_RODADA = 5.0
 
-_ID_PROCESSO = re.compile(r"[0-9a-f]{32}")
 
-
-def build_movimentacoes_params(id_processo: str) -> dict[str, str]:
-    """Parâmetros do modal de movimentações de um processo."""
-    return {"search_filter_option": "feitos", "uuid": id_processo, "doc_type": "movimentacoes"}
-
-
-def id_valido(id_processo: object) -> TypeGuard[str]:
-    """Se ``id_processo`` tem a forma do id do portal (32 dígitos hexadecimais), como o de ``listar_processos``."""
-    return isinstance(id_processo, str) and _ID_PROCESSO.fullmatch(id_processo) is not None
-
-
-def _baixar_um(request_fn: Callable[..., Any], id_processo: str) -> str:
+def _baixar_um(request_fn: RequestFn, id_processo: str) -> str:
     """O fragmento do modal, conferido; ``""`` quando não traz movimentação (vazio, ou só separadores).
 
     Raises:
         PaginaInesperadaError: A resposta não é o fragmento das movimentações.
         BotChallengeBlockedError: A página de bloqueio do WAF.
     """
-    resp = request_fn(
-        "GET",
-        MODAL_URL,
-        perfil="movimentacoes",
-        params=build_movimentacoes_params(id_processo),
-        on_response=conferir_bloqueio,
-    )
-    resp.encoding = "utf-8"  # o modal pode vir sem charset, e o requests leria latin-1
-    fragmento: str = resp.text
+    params = build_modal_params("feitos", id_processo, "movimentacoes")
+    fragmento = baixar_pagina(request_fn, params, "movimentacoes", url=MODAL_URL)
     return fragmento if ler_movimentacoes(fragmento, id_processo=id_processo) else ""
 
 
-def _consultar(request_fn: Callable[..., Any], id_processo: object) -> ConsultaDeMovimentacoes:
+def _consultar(request_fn: RequestFn, id_processo: object) -> ConsultaDeMovimentacoes:
     """A consulta de um processo, com a falha no motivo; o id inválido sai sem pedido."""
-    if not id_valido(id_processo):
+    if not id_do_portal_valido(id_processo):
         return ConsultaDeMovimentacoes(id_processo, None, MOTIVO_ENTRADA_INVALIDA)
     fragmento, motivo = consultar_processo(
         lambda i: _baixar_um(request_fn, i), id_processo, tribunal="STM", logger=logger
@@ -102,7 +79,7 @@ def _repetir(consulta: ConsultaDeMovimentacoes) -> bool:
 def movimentacoes_download_manager(  # noqa: PLR0913 - o lote, o pedido, as pausas, a pasta e o aviso
     ids: Sequence[Any],
     *,
-    request_fn: Callable[..., Any],
+    request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
     pausa: float = PAUSA_ANTES_DA_SEGUNDA_RODADA,

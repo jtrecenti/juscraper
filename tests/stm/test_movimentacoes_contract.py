@@ -19,11 +19,8 @@ from juscraper.core.failures import (
     MOTIVO_RESPOSTA_INESPERADA,
     LoteEncerradoError,
 )
-from juscraper.courts.stm.movimentacoes_download import (
-    MODAL_URL,
-    PAUSA_ANTES_DA_SEGUNDA_RODADA,
-    build_movimentacoes_params,
-)
+from juscraper.courts.stm.download import build_modal_params
+from juscraper.courts.stm.movimentacoes_download import MODAL_URL, PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.movimentacoes_parse import COLUNAS, movimentacoes_parse_manager
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 
@@ -32,6 +29,7 @@ COMPLEMENTO_E_DOCUMENTO = "6311bbae5cc48a9c47d54d1cd860e405"
 SINAIS_SOLTOS = "d8927820fa9da84109420f51ae00df41"
 VAZIO = "711353f21c4f5720aa2e6e192358e9e8"
 MOJIBAKE = "4f10fc44959c2538eb047cd5e78f085a"
+CONTROLES_C1 = "97c7a02d8f659688f60d4955e9b12f8d"
 
 
 def _add(id_processo: str, sample: str | None = None, *, body: str | bytes | None = None, status: int = 200) -> None:
@@ -42,7 +40,7 @@ def _add(id_processo: str, sample: str | None = None, *, body: str | bytes | Non
         body=load_sample("stm", f"movimentacoes/{sample}") if sample is not None else (body or ""),
         status=status,
         content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_movimentacoes_params(id_processo))],
+        match=[query_param_matcher(build_modal_params("feitos", id_processo, "movimentacoes"))],
     )
 
 
@@ -211,7 +209,7 @@ def test_waf_encerra_o_lote_sem_segunda_rodada(mocker):
         MODAL_URL,
         body=load_sample_bytes("stm", "cjsg/waf_rejected.html"),
         content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_movimentacoes_params(VAZIO))],
+        match=[query_param_matcher(build_modal_params("feitos", VAZIO, "movimentacoes"))],
     )
 
     with pytest.warns(UserWarning, match=MOTIVO_BLOQUEIO_ANTI_BOT):
@@ -235,7 +233,7 @@ def test_retomada_pede_so_o_que_falta_e_os_vazios(mocker, tmp_path):
         MODAL_URL,
         body=load_sample_bytes("stm", "cjsg/waf_rejected.html"),
         content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_movimentacoes_params(COM_DOCUMENTO))],
+        match=[query_param_matcher(build_modal_params("feitos", COM_DOCUMENTO, "movimentacoes"))],
     )
     # O bloqueio levanta, sem a segunda rodada; a pasta guarda o vazio com o motivo interno, e a retomada o pede.
     with pytest.raises(ColetaParcialError) as erro:
@@ -278,3 +276,16 @@ def test_mojibake_em_uma_e_em_duas_camadas_e_desfeito(mocker):
     assert "Ofício 1268/2015" in set(textos)
     assert "MPM ciente da Decisão de Arquivamento." in set(textos)
     assert not textos.str.contains("[ÂÃ][\x80-\xbf]").any()
+
+
+@responses.activate
+def test_aspas_do_windows_1252_soltas_saem_como_caracteres(mocker):
+    r"""As aspas que o portal põe como controles C1 fora de um par de mojibake ("alínea \x93e\x94") saem “ ”."""
+    mocker.patch("time.sleep")
+    _add(CONTROLES_C1, "controles_c1.html")
+
+    df = _stm().movimentacoes(CONTROLES_C1)
+
+    textos = pd.concat([df["descricao"], df["complemento"]]).dropna()
+    assert textos.str.endswith("alínea “e”, do CPPM.").any()
+    assert not textos.str.contains("[\x80-\x9f]").any()

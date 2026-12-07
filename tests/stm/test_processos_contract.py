@@ -328,3 +328,15 @@ def test_retomada_devolve_os_assuntos_como_lista(mocker, tmp_path):
 
     assert lida["assunto"].tolist() == sem_retomada["assunto"].tolist()
     assert all(isinstance(assuntos, list) for assuntos in lida["assunto"])
+
+
+@responses.activate
+def test_aspas_do_windows_1252_soltas_saem_como_caracteres(mocker):
+    r"""As aspas que o portal põe como controles C1 fora de um par de mojibake ("ALÍNEA \x93E\x94") saem “ ”."""
+    mocker.patch("time.sleep")
+    _add("controles_c1.html", "0000053-73.2010.7.01.0401")
+
+    df = jus.scraper("stm", sleep_time=0).listar_processos("0000053-73.2010.7.01.0401")
+
+    assert df["decisao"].str.endswith("ALÍNEA “E”, DO CPPM.").any()
+    assert not df["decisao"].str.contains("[\x80-\x9f]").any()

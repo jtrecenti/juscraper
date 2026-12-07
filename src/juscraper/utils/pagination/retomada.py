@@ -84,10 +84,12 @@ def identidade_da_busca(
     ``extra`` acrescenta à busca o que não está no schema (as chaves dos itens
     de uma tabela de entrada, por exemplo), em JSON. O campo que guarda uma
     tabela (``DataFrame``) não entra: quem a recebe põe em ``extra`` as
-    colunas que identificam os itens dela.
+    colunas que identificam os itens dela. O campo com o nome de uma chave de
+    ``extra`` também não: o valor de ``extra`` toma o lugar dele (a impressão
+    de uma lista de ids, no lugar da lista).
     """
     tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
-    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas})
+    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas, *(extra or {})})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
     busca.update(extra or {})
     return {"tribunal": tribunal, "metodo": metodo, "busca": busca}

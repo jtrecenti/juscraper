@@ -190,8 +190,16 @@ def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     pasta a recusa; as demais colunas da tabela não entram.
     """
     presentes = [coluna for coluna in colunas if coluna in tabela.columns]
-    valores = tabela[presentes].astype(str).to_numpy().tolist()
-    return hashlib.sha256(json.dumps(valores, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return impressao_dos_itens(tabela[presentes].astype(str).to_numpy().tolist())
+
+
+def impressao_dos_itens(itens: Iterable[object]) -> str:
+    """O sha256 da lista de itens em JSON, em texto: a lista de itens na busca da pasta, sem guardá-la inteira.
+
+    Outra lista (outro item, outra ordem) é outra busca, e a pasta a recusa.
+    O item que o JSON não representa (uma data) entra pelo texto dele.
+    """
+    return hashlib.sha256(json.dumps(list(itens), ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
 
 
 def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema e a sigla da pasta

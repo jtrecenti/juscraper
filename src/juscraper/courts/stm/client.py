@@ -15,7 +15,7 @@ from juscraper.core.base import rotulo_do_metodo_chamado
 from juscraper.core.download import gravar_arquivo
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, impressao_dos_itens
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import (
     DATE_CANONICAL,
@@ -426,7 +426,9 @@ class STMScraper(HTTPScraper):
 
         Args:
             acordaos: O DataFrame do :meth:`cjsg` (colunas ``id_documento`` e
-                ``modais``), uma lista de ``id_documento`` ou um só.
+                ``modais``), uma lista de ``id_documento`` ou um só. O id fora
+                da forma do portal (32 dígitos hexadecimais), como a célula
+                vazia, sai numa linha ``entrada_invalida``, sem pedido.
             tipos: Os modais pedidos, entre ``"referencia_legislativa"``,
                 ``"notas"`` e ``"thesaurus"`` (a indexação), em qualquer
                 ordem. ``None``, o default, pede os três.
@@ -437,8 +439,9 @@ class STMScraper(HTTPScraper):
                 "Resumable collection".
 
         Raises:
-            ValidationError: Quando ``acordaos`` não tem ``id_documento``, traz
-                um vazio, ou ``tipos`` é vazio ou tem um modal desconhecido.
+            ValidationError: Quando o DataFrame não tem a coluna
+                ``id_documento``, ou ``tipos`` é vazio ou tem um modal
+                desconhecido.
             PastaRecusadaError: Quando a pasta de ``retomada`` é de outra
                 coleta.
             ColetaParcialError: Com ``retomada``, quando o bloqueio do WAF
@@ -451,8 +454,9 @@ class STMScraper(HTTPScraper):
                 ``id_documento``, ``tipo``, ``texto`` (o modal sem HTML, um
                 item por linha; ``None`` no vazio e na falha), ``html`` (o
                 fragmento bruto), ``vazio`` e ``motivo_falha`` (``None`` no
-                sucesso, ``nao_encontrado``, ``resposta_inesperada``,
-                ``bloqueio_anti_bot`` ou um motivo de rede de
+                sucesso, ``nao_encontrado``, ``entrada_invalida``,
+                ``resposta_inesperada``, ``bloqueio_anti_bot`` ou um motivo
+                de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`). As falhas
                 saem também num único ``UserWarning`` ao fim.
 
@@ -470,6 +474,7 @@ class STMScraper(HTTPScraper):
             tribunal="STM",
             metodo="baixar_modais",
             unidade="item",
+            identidade={"acordaos": impressao_dos_itens([a.id_documento, a.modais] for a in inp.acordaos)},
             baixar=lambda pasta: modais.baixar_modais(
                 pedidos, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=pasta
             ),
@@ -706,18 +711,15 @@ class STMScraper(HTTPScraper):
                 motivo da falha; com ``retomada``, a pasta, que
                 :meth:`movimentacoes_parse` lê.
         """
-        try:
-            inp = InputMovimentacoesSTM.model_validate({"id_processo": id_processo, **kwargs})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc, "STMScraper.movimentacoes_download()", schema_cls=InputMovimentacoesSTM
-            )
-            raise
+        inp = _validar(
+            InputMovimentacoesSTM, "STMScraper.movimentacoes_download()", {"id_processo": id_processo, **kwargs}
+        )
         return baixar_com_retomada(
             inp,
             tribunal="STM",
             metodo="movimentacoes",
             unidade="item",
+            identidade={"id_processo": impressao_dos_itens(inp.id_processo)},
             baixar=lambda retomada: movimentacoes_download_manager(
                 inp.id_processo,
                 request_fn=self._request_with_retry,
@@ -919,6 +921,7 @@ class STMScraper(HTTPScraper):
             tribunal="STM",
             metodo="pautas",
             unidade="item",
+            identidade={"id_sessao": impressao_dos_itens(inp.id_sessao)},
             baixar=lambda retomada: pautas_download_manager(
                 inp.id_sessao,
                 request_fn=self._request_with_retry,
