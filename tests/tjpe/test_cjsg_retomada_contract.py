@@ -9,6 +9,7 @@ consome cada um ao responder): o pedido a mais, ou o que sobrar, reprova o teste
 """
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -19,6 +20,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
+from tests._helpers import load_sample
 from tests.tjpe.test_cjsg_contract import (
     BOTAO_ACORDAOS,
     BOTAO_MONOCRATICAS,
@@ -201,3 +203,42 @@ def test_busca_que_passa_do_teto_na_retomada_levanta_sem_dividir(tmp_path):
         with pytest.raises(ValueError, match="passou do teto"):
             _cjsg(retomada=tmp_path)
         assert len(rsps.calls) == 2
+
+
+def test_retomada_da_divisao_com_a_escolha_vazia_nao_avisa_de_busca_vazia(tmp_path):
+    """A busca dividida segue dividida na retomada, e o que está na pasta não é "Nenhum documento encontrado".
+
+    Na retomada, a escolha da busca original volta sem documento (a pesquisa
+    fora do ar); o caminho é o da primeira sessão, e os avisos o seguem.
+    """
+    with _sessao():
+        _teto(_janela_12)
+        sem_retomada = _cjsg(retomada=tmp_path)
+
+    with _sessao() as rsps:
+        _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/no_results_todos.html")
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            df = _cjsg(retomada=tmp_path)
+        assert len(rsps.calls) == 2
+
+    pd.testing.assert_frame_equal(df, sem_retomada)
+    assert not any("Nenhum documento encontrado" in str(aviso.message) for aviso in avisos)
+
+
+def test_todos_no_teto_sem_divisao_com_retomada_avisa_do_teto_uma_vez(tmp_path):
+    """Com ``retomada``, cada lista grava na sua parte da pasta, e o aviso do teto continua saindo uma vez."""
+    escolha = load_sample("tjpe", "cjsg/escolha_janela.html").replace(
+        "4 documentos encontrados", "999 documentos encontrados"
+    )
+    with _sessao():
+        _add_get_consulta()
+        responses.add(responses.POST, CONSULTA_URL, body=escolha)
+        _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+        _add_lista(BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html")
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            df = _cjsg("todos", auto_chunk=False, retomada=tmp_path)
+
+    assert len(df) == 5
+    assert sum("parou no teto" in str(aviso.message) for aviso in avisos) == 1

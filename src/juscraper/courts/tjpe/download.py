@@ -264,11 +264,11 @@ def extract_pagination_ids(html: str) -> tuple[str, str]:
 
 
 def extract_submit_id(search_html: str) -> str:
-    """Extract the form submit button ID from the consulta.xhtml HTML.
+    """O id do botão "Pesquisar" na página de consulta (``consulta.xhtml``).
 
-    The ID comes from the ``onclick`` of the ``<a>Pesquisar</a>`` link:
+    O id vem do ``onclick`` do link ``<a>Pesquisar</a>``:
     ``jsfcljs(document.getElementById('<form>'),{'<form>:<id>':'...'},'')``.
-    Falls back to :data:`DEFAULT_SUBMIT_ID` quando o regex nao casa.
+    Sem ele, vale :data:`DEFAULT_SUBMIT_ID`.
     """
     match = re.search(
         r"jsfcljs\(document\.getElementById\('formPesquisaJurisprudencia'\),"
@@ -632,8 +632,11 @@ def cjsg_download(
     escolha = _abrir_busca(request_fn, inp, sleep_time)
     no_teto = busca.contagem_parou(escolha.soma)  # a lista de cada tipo pode estar cortada
     com_documentos = [rotulo for rotulo in rotulos if escolha.contagens.get(rotulo)]
-    # Só para os avisos: quem decide entre dividir e paginar é baixar_com_teto, pela mesma regra.
+    # Só para os avisos: quem decide entre dividir e paginar é baixar_com_teto, pela mesma regra; com retomada,
+    # o caminho é o da sessão que começou a pasta, o mesmo que baixar_com_teto lê de novo.
     dividida = no_teto and paginas is None and inp.auto_chunk
+    if retomada is not None:
+        dividida = retomada.manter_divisao(dividir=dividida)
     if no_teto and not dividida:
         _avisar_tipo_zerado_no_teto(rotulos, com_documentos)
     baixadas = [
@@ -647,7 +650,7 @@ def cjsg_download(
             retomada=retomada,
         )
     ]
-    if (not com_documentos and not no_teto) or (dividida and not _achou(baixadas, retomada)):
+    if not _achou(baixadas, retomada) and (dividida or (not com_documentos and not no_teto)):
         ao_vazio(inp.pesquisa)
     return baixadas
 
