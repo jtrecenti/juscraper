@@ -3,10 +3,8 @@
 Antes, cada import de extra opcional (Playwright no WAF e no login gov.br,
 ``curl_cffi`` no TRF3, ``txtcaptcha``) escrevia a própria mensagem num
 ``ImportError`` sem tipo próprio, e os lotes deixavam propagar qualquer
-``ImportError``. Depois, qualquer ``ImportError`` desses imports virava
-``ExtraAusenteError``, também com o pacote instalado e uma dependência dele
-quebrada, e o WAF transformava em bloqueio o ``ImportError`` que não era de
-extra. Regra em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta
+``ImportError``. O pacote instalado e quebrado não é extra ausente nem, no
+WAF, bloqueio. Regra em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta
 parcial** > **Extra opcional ausente**.
 """
 from __future__ import annotations
@@ -28,12 +26,8 @@ from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, si
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})
 
-#: Os ``except ImportError`` sem import no ``try`` que o gate aceita: a regra entre extra
-#: ausente e instalação quebrada, e a pergunta pelo TLS de navegador, que segue sem ele.
-FORA_DO_GATE = (
-    ("core/exceptions.py", "importando_extra"),
-    ("core/tls_navegador.py", "tls_navegador_disponivel"),
-)
+#: O ``except ImportError`` que decide entre extra ausente e instalação quebrada.
+REGRA = ("core/exceptions.py", "importando_extra")
 
 #: O ``auth_firefox`` do JusBR fica fora do gate até o PR #386, que o reescreve.
 PENDENTE_DO_386 = ("aggregators/jusbr/client.py", "auth_firefox")
@@ -107,7 +101,7 @@ def test_extra_ausente_so_por_extra_ausente_error():
         f"{modulo}:{achado}"
         for modulo, arvore in arvores_do_pacote().items()
         for _, no, funcao in nos_com_escopo(arvore)
-        if (modulo, getattr(funcao, "name", None)) not in (PENDENTE_DO_386, *FORA_DO_GATE)
+        if (modulo, getattr(funcao, "name", None)) not in (PENDENTE_DO_386, REGRA)
         for achado in _erros_de_import_a_mao(no)
     ]
     assert achados == []

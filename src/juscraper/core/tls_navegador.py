@@ -33,7 +33,7 @@ from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
 from .avisos import avisar
-from .exceptions import ExtraAusenteError, importando_extra
+from .exceptions import ExtraAusenteError, falta_o_pacote, importando_extra
 
 if TYPE_CHECKING:
     from curl_cffi.requests import HttpMethod, ProxySpec
@@ -176,11 +176,10 @@ def tls_navegador_disponivel() -> bool:
     ``requests``, como sem o extra.
     """
     try:
-        _importar_curl_cffi()
-    except ExtraAusenteError:
-        return False
+        importlib.import_module("curl_cffi.requests")
     except ImportError as exc:
-        avisar(f"O curl_cffi está instalado, mas não carrega ({exc}); a consulta segue sem o TLS de navegador.")
+        if not falta_o_pacote(exc, "curl_cffi"):
+            avisar(f"O curl_cffi está instalado, mas não carrega ({exc}); a consulta segue sem o TLS de navegador.")
         return False
     return True
 

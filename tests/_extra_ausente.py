@@ -42,9 +42,6 @@ class _PacoteQuebrado(importlib.abc.MetaPathFinder, importlib.abc.Loader):
             return importlib.util.spec_from_loader(fullname, self)
         return None
 
-    def create_module(self, _spec: importlib.machinery.ModuleSpec) -> None:
-        return None
-
     def exec_module(self, _module: types.ModuleType) -> None:
         raise ModuleNotFoundError(f"No module named '{DEPENDENCIA_QUEBRADA}'", name=DEPENDENCIA_QUEBRADA)
 

@@ -257,16 +257,24 @@ class ExtraAusenteError(_RecriaSemInit, ImportError):
         self.msg = str(self.args[0]) if self.args else ""
 
 
+def falta_o_pacote(exc: ImportError, pacote: str) -> bool:
+    """Diz se ``exc`` é a falta de ``pacote`` (``ModuleNotFoundError`` dele ou de um submódulo).
+
+    Os demais ``ImportError`` são do pacote instalado e quebrado: uma
+    dependência dele ausente (o ``greenlet`` do Playwright), versão sem o nome
+    importado (``cannot import name``) ou extensão nativa que não carrega.
+    """
+    nome = exc.name or ""
+    return isinstance(exc, ModuleNotFoundError) and (nome == pacote or nome.startswith(f"{pacote}."))
+
+
 @contextmanager
 def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
     """Envolve o import tardio de um extra opcional: falta do pacote vira ``erro``, e o resto sobe como veio.
 
-    Só vira ``erro`` (com o original encadeado) o ``ModuleNotFoundError``
-    cujo ``name`` é ``erro.pacote`` ou um submódulo dele. Os demais sobem como
-    vieram, porque a mensagem de ``erro`` mandaria instalar o que já está
-    instalado: o pacote com uma dependência quebrada (``ModuleNotFoundError``
-    do ``greenlet`` do Playwright), em versão sem o nome importado (``cannot
-    import name``) ou com a extensão nativa que não carrega.
+    Só vira ``erro`` (com o original encadeado) o ``ImportError`` de
+    :func:`falta_o_pacote`. Os demais sobem como vieram, porque a mensagem de
+    ``erro`` mandaria instalar o que já está instalado.
 
     Args:
         erro: O erro a levantar quando o pacote falta.
@@ -276,9 +284,8 @@ def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
     """
     try:
         yield
-    except ModuleNotFoundError as exc:
-        nome = exc.name or ""
-        if nome != erro.pacote and not nome.startswith(f"{erro.pacote}."):
+    except ImportError as exc:
+        if not falta_o_pacote(exc, erro.pacote):
             raise
         raise erro from exc
 
