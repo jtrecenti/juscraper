@@ -51,7 +51,7 @@ from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 from ...core.avisos import avisar, listar_com_resto
 from ...core.download import gravar_arquivo, temporario
-from ...core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
+from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro
 from ..texto import para_ascii
 from .selecao import identificar_selecao
@@ -209,7 +209,8 @@ def _parquet() -> ModuleType:
 
 
 #: As falhas que repetir a chamada não resolve: não viram coleta parcial nem ganham a nota da pasta.
-_NAO_RESOLVE_REPETINDO = (ColetaParcialError, PastaRecusadaError, ExtraAusenteError)
+#: ``ImportError`` cobre o extra ausente (``ExtraAusenteError``) e a instalação quebrada.
+_NAO_RESOLVE_REPETINDO = (ColetaParcialError, PastaRecusadaError, ImportError)
 
 
 def arquivos_alheios(pasta: Path) -> list[str]:

@@ -32,7 +32,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
-from .exceptions import ExtraAusenteError
+from .avisos import avisar
+from .exceptions import ExtraAusenteError, falta_o_pacote, importando_extra
 
 if TYPE_CHECKING:
     from curl_cffi.requests import HttpMethod, ProxySpec
@@ -157,23 +158,28 @@ def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
 
 def _importar_curl_cffi(tribunal: str | None = None) -> ModuleType:
     """O módulo ``curl_cffi.requests``, ou ``ExtraAusenteError`` com a instrução de instalação."""
-    try:
+    with importando_extra(ExtraAusenteError(
+        "curl_cffi",
+        "tls",
+        uso="esta consulta",
+        tribunal=tribunal,
+        complemento="O anti-bot do portal não responde a clientes sem TLS de navegador.",
+    )):
         return importlib.import_module("curl_cffi.requests")
-    except ImportError as exc:
-        raise ExtraAusenteError(
-            "curl_cffi",
-            "tls",
-            uso="esta consulta",
-            tribunal=tribunal,
-            complemento="O anti-bot do portal não responde a clientes sem TLS de navegador.",
-        ) from exc
 
 
 def tls_navegador_disponivel() -> bool:
-    """Diz se o ``curl_cffi`` (extra ``juscraper[tls]``) pode ser importado."""
+    """Diz se o ``curl_cffi`` (extra ``juscraper[tls]``) pode ser importado.
+
+    O ``curl_cffi`` instalado que não carrega (uma dependência quebrada) também
+    dá ``False``, com um aviso que nomeia o erro: quem pergunta segue com o
+    ``requests``, como sem o extra.
+    """
     try:
-        _importar_curl_cffi()
-    except ExtraAusenteError:
+        importlib.import_module("curl_cffi.requests")
+    except ImportError as exc:
+        if not falta_o_pacote(exc, "curl_cffi"):
+            avisar(f"O curl_cffi está instalado, mas não carrega ({exc}); a consulta segue sem o TLS de navegador.")
         return False
     return True
 
