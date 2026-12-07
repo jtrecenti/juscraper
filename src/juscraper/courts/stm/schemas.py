@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, ClassVar, Literal, cast
+from typing import Annotated, Any, ClassVar, Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -19,6 +19,7 @@ from ...schemas.mixins import (
     PaginasMixin,
     RetomadaMixin,
 )
+from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
 from .modais import TIPOS_MODAL, TipoModal
 
@@ -282,7 +283,7 @@ class InputMovimentacoesSTM(RetomadaMixin):
     um processo eletrônico, vira linha ``entrada_invalida``, sem pedido.
     """
 
-    id_processo: list[Any]
+    id_processo: Annotated[list[Any], ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(extra="forbid")
 
@@ -383,7 +384,7 @@ class InputPautasSTM(RetomadaMixin):
     dígitos) vira linha ``entrada_invalida``, sem pedido.
     """
 
-    id_sessao: list[Any]
+    id_sessao: Annotated[list[Any], ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(extra="forbid")
 

@@ -9,13 +9,21 @@ scrapers iteram quando recebem lista.
 """
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict
+
+from ..utils.pagination import ImpressaoNaIdentidade
 
 
 class CnjInputBase(BaseModel):
-    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``)."""
+    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``).
 
-    id_cnj: str | list[str]
+    Na pasta de ``retomada``, ``id_cnj`` entra pela impressao da lista
+    (:class:`~juscraper.utils.pagination.ImpressaoNaIdentidade`).
+    """
+
+    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(
         extra="forbid",

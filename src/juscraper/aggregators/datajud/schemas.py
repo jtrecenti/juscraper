@@ -8,11 +8,12 @@ campos bate byte-a-byte com a assinatura publica do metodo.
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
 
@@ -79,7 +80,8 @@ class _InputFiltrosDataJud(BaseModel):
     # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    numero_processo: str | list[str] | None = None
+    # Na pasta de ``retomada``, a lista de CNJs entra pela impressão (``ImpressaoNaIdentidade``).
+    numero_processo: Annotated[str | list[str] | None, ImpressaoNaIdentidade()] = None
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
     classe: str | None = None

@@ -8,10 +8,13 @@ querystring em :mod:`.params`).
 """
 from __future__ import annotations
 
+from typing import Annotated
+
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...utils.pagination import ImpressaoNaIdentidade
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -41,10 +44,11 @@ class InputCnjPdpj(RetomadaMixin):
     Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
     :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
     :meth:`PdpjScraper.partes`. ``id_cnj`` aceita ``str`` ou ``list[str]``
-    — o client itera quando recebe lista. ``retomada`` só vale com a lista.
+    — o client itera quando recebe lista. ``retomada`` só vale com a lista,
+    que entra na pasta pela impressão (``ImpressaoNaIdentidade``).
     """
 
-    id_cnj: str | list[str]
+    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
 
     model_config = ConfigDict(
         extra="forbid",

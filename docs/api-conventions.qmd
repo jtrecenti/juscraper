@@ -792,6 +792,18 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   so does a folder holding other files, listing them. Nothing in the folder is deleted or overwritten. A
   collection already complete returns what is in the folder without any
   request.
+- A list of ids is stored in `manifest.json` as the sha256 of the list, not
+  the list itself, which can run to tens of thousands of ids: `id_cnj` in
+  `cpopg` and `cposg` and in the PDPJ queries, DataJud `numero_processo`, and
+  STM `id_processo` and `id_sessao`. Another list, or the same list in
+  another order, is another search. A single id is stored as the fingerprint
+  of a one-item list. In the input schema, such a field is annotated with
+  `ImpressaoNaIdentidade` (`Annotated[list[str], ImpressaoNaIdentidade()]`,
+  from `juscraper.utils.pagination`), which `identidade_da_busca` reads; a
+  list field of a schema with `retomada` that has neither the marker nor
+  `exclude` fails `tests/schemas/test_retomada_identidade.py`, unless it is a
+  search filter with few values (`classe`, `relator`, `assunto`), listed
+  there.
 - What is stored is the table each page yields, the same rows and columns the
   method returns, not the raw page: a page already stored is not requested
   again, and the result of a resumed collection is the same as an
