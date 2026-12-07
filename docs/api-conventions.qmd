@@ -751,7 +751,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
 - It works in every method whose pages go through the shared page loop or
   the split by date: the `cjsg` and `listar_processos` of STM, the `cjsg` of TJBA, TJDFT, TJES, TJGO, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO and
-  TRF3, the `cjpg` of TJES and TJTO, and ComunicaCNJ `listar_comunicacoes`.
+  TRF3, the `cjpg` of TJES and TJTO, STM `listar_sessoes`, and ComunicaCNJ
+  `listar_comunicacoes`.
   It also works in the eSAJ family (`cjsg` of TJSP, TJAC, TJAL, TJAM, TJCE
   and TJMS; `cjpg` of TJSP and TJMS) and in TJAP `cjsg`. In the eSAJ, the
   pages go to the folder as Parquet tables instead of HTML files, and with
@@ -841,8 +842,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
   `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
   (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
-  `baixar_inteiros_teores`; and the `download_documents` of JusBR and PDPJ.
-  Each case number or code (in `download_documents`, each case of the input
+  `baixar_inteiros_teores`; STM `pautas`; and the `download_documents` of
+  JusBR and PDPJ. Each case number, session id or code (in `download_documents`, each case of the input
   table) is stored as the rows the method returns for it. A resume skips the
   items stored without a failure or with a final one (`nao_encontrado`,
   `sem_acordao`, `entrada_invalida`) and asks again for those with a

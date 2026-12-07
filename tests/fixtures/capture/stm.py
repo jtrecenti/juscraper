@@ -1,4 +1,4 @@
-"""Captura os samples do cjsg, dos modais, da busca de processos e das movimentações do STM.
+"""Captura os samples do STM: cjsg, modais, processos, movimentações, sessões e pautas.
 
 Da raiz do repositório, de um IP que o WAF do portal aceite (em 16/11/2026
 ele recusou um IP de datacenter fora do Brasil e aceitou um IP residencial
@@ -8,8 +8,10 @@ brasileiro)::
     python -m tests.fixtures.capture.stm avancada_datas.html  # só os arquivos pedidos
 
 Grava as respostas cruas em ``tests/stm/samples/cjsg/``, ``tests/stm/samples/modais/``,
-``tests/stm/samples/processos/`` e ``tests/stm/samples/movimentacoes/``. ``waf_rejected.html`` não sai daqui: é a
-página que o WAF devolve a um IP recusado.
+``tests/stm/samples/processos/``, ``tests/stm/samples/movimentacoes/``, ``sessoes/`` e ``pautas/``.
+``waf_rejected.html`` não sai daqui: é a página que o WAF devolve a um IP recusado. O eproc de 2º grau não
+fica atrás do WAF, e os cenários dele vão primeiro: de um IP recusado, eles são gravados antes de o WAF
+parar a captura.
 """
 import logging
 import sys
@@ -19,10 +21,12 @@ from typing import Any
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, conferir_bloqueio
 from juscraper.courts.stm.listar_processos_download import build_processos_params
+from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
 from juscraper.courts.stm.modais import build_modal_params
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL, build_movimentacoes_params
 from juscraper.courts.stm.movimentacoes_parse import ler_movimentacoes
+from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, build_pauta_data, build_sessoes_data
 
 from ._util import dump, samples_dir_for
 
@@ -101,6 +105,23 @@ CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
 ]
 
 
+# Sessão de julgamento com 38 processos pautados, a maior da coleta de 05/12/2026.
+_SESSAO_GRANDE = "721758561837668016358601900343"
+
+# Cenários do eproc de 2º grau: pasta e arquivo de destino, ação e formulário.
+CENARIOS_EPROC: list[tuple[str, str, str, dict[str, Any]]] = [
+    # Sem filtro de data: as 304 sessões de 06/12/2026, em 4 páginas de 100.
+    ("sessoes", "todas_pagina_01.json", ACAO_SESSOES, build_sessoes_data(1, None, None)),
+    ("sessoes", "todas_pagina_04.json", ACAO_SESSOES, build_sessoes_data(4, None, None)),
+    ("sessoes", "primeiro_trimestre_2024.json", ACAO_SESSOES, build_sessoes_data(1, "01/01/2024", "31/03/2024")),
+    ("sessoes", "sem_sessoes.json", ACAO_SESSOES, build_sessoes_data(1, "01/01/2010", "31/12/2010")),
+    # O erro do eproc: HTTP 200 com XML no lugar do JSON.
+    ("sessoes", "erro_data.xml", ACAO_SESSOES, build_sessoes_data(1, "99/99/2024", None)),
+    ("pautas", "pauta_38_processos.json", ACAO_PAUTA, build_pauta_data(_SESSAO_GRANDE, 0)),
+    ("pautas", "sessao_desconhecida.json", ACAO_PAUTA, build_pauta_data("9" * 30, 0)),
+]
+
+
 def main() -> None:
     """Captura os samples do STM com a sessão do raspador, conferindo cada resposta como o raspador."""
     todos = [
@@ -114,11 +135,21 @@ def main() -> None:
     todos += [(arquivo, MODAL_DO_ACORDAO_URL, build_modal_params(i, tipo)) for arquivo, i, tipo in MODAIS]
     todos += [(arquivo, MODAL_URL, build_movimentacoes_params(i)) for arquivo, i in CENARIOS_MOVIMENTACOES]
     pedidos = set(sys.argv[1:])
-    if desconhecidos := pedidos - {arquivo for arquivo, _, _ in todos}:
+    conhecidos = {arquivo for arquivo, _, _ in todos} | {arquivo for _, arquivo, _, _ in CENARIOS_EPROC}
+    if desconhecidos := pedidos - conhecidos:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
+    session = jus.scraper("stm").session
+    for pasta, arquivo, acao, dados in CENARIOS_EPROC:
+        if pedidos and arquivo not in pedidos:
+            continue
+        time.sleep(1)
+        resposta = session.post(
+            EPROC_URL, params={"acao": acao}, data=dados, headers={"X-Requested-With": "XMLHttpRequest"}, timeout=60
+        )
+        resposta.raise_for_status()
+        dump(samples_dir_for("stm", pasta) / arquivo, resposta.content)
     cenarios = [(arquivo, url, params) for arquivo, url, params in todos if not pedidos or arquivo in pedidos]
     dest = samples_dir_for("stm", "cjsg")
-    session = jus.scraper("stm").session
     for i, (arquivo, url, params) in enumerate(cenarios):
         if i:
             time.sleep(3)

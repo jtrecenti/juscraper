@@ -162,7 +162,9 @@ def test_json(capsys):
         "baixar_inteiros_teores",
         "baixar_modais",
         "listar_processos",
+        "listar_sessoes",
         "movimentacoes",
+        "pautas",
     ]
     assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
