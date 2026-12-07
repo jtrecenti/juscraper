@@ -6,13 +6,15 @@ só essa pasta ao terminar (:func:`juscraper.courts._esaj.download.pasta_da_cham
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 
 def pasta_da_chamada_fixa(raiz: Path, mocker, metodo: str) -> Path:
     """A pasta que o composto cria para a chamada, já existente, para o teste pôr arquivos nela."""
     pasta = raiz / f"{metodo}_composto" / "fixa"
     pasta.mkdir(parents=True)
-    mocker.patch("juscraper.courts._esaj.download.tempfile.mkdtemp", return_value=str(pasta))
+    # Só o ``tempfile`` de ``download.py``: o ``mkdtemp`` do resto do processo fica intacto.
+    mocker.patch("juscraper.courts._esaj.download.tempfile", SimpleNamespace(mkdtemp=lambda **_: str(pasta)))
     return pasta
 
 
@@ -30,3 +32,8 @@ def arquivos_alheios(raiz: Path, metodo: str) -> dict[Path, str]:
     proprio = raiz / "planilha.csv"
     proprio.write_text("a,b\n", encoding="utf-8")
     return {anterior: "download anterior", proprio: "a,b\n"}
+
+
+def intactos(alheios: dict[Path, str]) -> bool:
+    """Os arquivos de :func:`arquivos_alheios` continuam com o conteúdo que tinham."""
+    return {caminho: caminho.read_text(encoding="utf-8") for caminho in alheios} == alheios

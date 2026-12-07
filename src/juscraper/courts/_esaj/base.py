@@ -19,7 +19,7 @@ from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
-from typing import Any, ClassVar, Literal, TypeVar, cast, overload
+from typing import Any, ClassVar, Literal, cast, overload
 
 import numpy as np
 import pandas as pd
@@ -316,10 +316,7 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     )
 
 
-_Lido = TypeVar("_Lido")
-
-
-def _ler_e_apagar_pasta(parse: Callable[[str], _Lido], path: str) -> _Lido:
+def _ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.DataFrame:
     """Lê a pasta baixada e a apaga, menos quando a leitura levanta ``Exception``.
 
     A pasta fica para abrir ou reler a página perdida. O erro de

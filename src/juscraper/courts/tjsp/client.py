@@ -1,7 +1,6 @@
 """Main scraper for Tribunal de Justiça de São Paulo (TJSP)."""
 from __future__ import annotations
 
-import logging
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
@@ -12,7 +11,6 @@ import pandas as pd
 
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
-from .._esaj.base import _ler_e_apagar_pasta
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.download import pasta_da_chamada
 from .._esaj.schemas import InputCJSGEsajBase
@@ -24,8 +22,6 @@ from .cposg_parse import cposg_parse_manager
 from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import InputCJPGTJSP, InputCJSGTJSP
-
-logger = logging.getLogger("juscraper.tjsp")
 
 
 def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str) -> pd.DataFrame:
@@ -399,19 +395,20 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         if not ids:
             return tabelas_vazias()
 
-        def ler(pasta: str) -> dict[str, pd.DataFrame]:
-            tabelas = cpopg_parse_manager(pasta, metodo="TJSPScraper.cpopg", pedidos=ids)
-            if diretorio is not None:
-                tabelas["movimentacoes"] = _mover_documentos(tabelas["movimentacoes"], pasta, diretorio)
-            return tabelas
-
+        # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
+        # ``with``: o erro ou a interrupção mantém a pasta, com os PDFs ainda
+        # não movidos, e o caminho dela vai numa nota.
         with pasta_da_chamada(self.download_path, "cpopg_composto") as pasta:
             # Sem o aviso do download: o parse lê as falhas que ele gravou na
             # pasta e avisa uma vez só, junto com as de leitura.
             self._baixar_cpopg(
                 ids, str(pasta), baixar_movimentacoes=baixar_movimentacoes, download_pecas=download_pecas,
             )
-        return _ler_e_apagar_pasta(ler, str(pasta))
+            result = cpopg_parse_manager(str(pasta), metodo="TJSPScraper.cpopg", pedidos=ids)
+            if diretorio is not None:
+                result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), diretorio)
+        shutil.rmtree(pasta)
+        return result
 
     def cpopg_download(
         self,
@@ -536,9 +533,9 @@ class TJSPScraper(EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper): 
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
-        return _ler_e_apagar_pasta(
-            lambda caminho: cposg_parse_manager(caminho, metodo="TJSPScraper.cposg", pedidos=ids), str(pasta)
-        )
+            result = cposg_parse_manager(str(pasta), metodo="TJSPScraper.cposg", pedidos=ids)
+        shutil.rmtree(pasta)
+        return result
 
     def cposg_download(
         self,

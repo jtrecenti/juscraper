@@ -26,7 +26,7 @@ from tests._helpers import (
     timeout_enviado,
     url_enviada,
 )
-from tests.tjsp._pasta_do_composto import arquivos_alheios, pastas_da_chamada
+from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pastas_da_chamada
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -687,5 +687,5 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
 
     esperado: list[str | None] = ["resposta_inesperada"] if falha else [None]
     assert df["motivo_falha"].tolist() == esperado
-    assert {caminho: caminho.read_text(encoding="utf-8") for caminho in alheios} == alheios
+    assert intactos(alheios)
     assert pastas_da_chamada(tmp_path, "cposg") == []

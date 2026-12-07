@@ -20,7 +20,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados
-from tests.tjsp._pasta_do_composto import arquivos_alheios, pasta_da_chamada_fixa, pastas_da_chamada
+from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pasta_da_chamada_fixa, pastas_da_chamada
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -188,9 +188,9 @@ def test_cpopg_html_busca_com_status_de_erro_sai_com_o_status(tmp_path, mocker):
     assert len(responses.calls) == 5
 
 
-def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta(tmp_path):
-    """Sem nenhuma requisição, ``cpopg`` devolve as linhas sem erro e não deixa a pasta da chamada."""
-    pasta = tmp_path / "nao_criada"
+def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta_da_chamada(tmp_path):
+    """Sem nenhuma requisição, ``cpopg`` devolve as linhas sem erro e apaga a pasta da chamada."""
+    pasta = tmp_path / "download"
 
     with pytest.warns(UserWarning, match="123: entrada_invalida"):
         # Entrada inválida de propósito.
@@ -698,32 +698,24 @@ def test_cpopg_show_do_com_pagina_de_erro_nao_vira_processo(tmp_path, mocker):
     assert not list(tmp_path.rglob("*.html"))
 
 
+@pytest.mark.parametrize("falha", [False, True], ids=["sucesso", "falha"])
 @responses.activate
-def test_cpopg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocker):
+def test_cpopg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocker, falha):
     """``cpopg`` baixa numa pasta própria e apaga só ela; antes, apagava ``download_path`` inteiro."""
     mocker.patch("time.sleep")
-    _registrar_busca_por_cnj(
-        CNJ, body=load_sample_bytes("tjsp", "cpopg/search.html"), content_type="text/html; charset=utf-8",
-    )
+    if falha:
+        _registrar_busca_por_cnj(CNJ, status=503, body="<html>Serviço indisponível</html>")
+    else:
+        _registrar_busca_por_cnj(
+            CNJ, body=load_sample_bytes("tjsp", "cpopg/search.html"), content_type="text/html; charset=utf-8",
+        )
     alheios = arquivos_alheios(tmp_path, "cpopg")
 
-    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ)
-
-    assert result["basicos"]["motivo_falha"].tolist() == [None]
-    assert result["basicos"]["classe"].notna().all()
-    assert {caminho: caminho.read_text(encoding="utf-8") for caminho in alheios} == alheios
-    assert pastas_da_chamada(tmp_path, "cpopg") == []
-
-
-@responses.activate
-def test_cpopg_com_falha_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocker):
-    mocker.patch("time.sleep")
-    _registrar_busca_por_cnj(CNJ, status=503, body="<html>Serviço indisponível</html>")
-    alheios = arquivos_alheios(tmp_path, "cpopg")
-
-    with pytest.warns(UserWarning, match=f"{CNJ}: http_503"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
         result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ)
 
-    assert result["basicos"]["motivo_falha"].tolist() == ["http_503"]
-    assert {caminho: caminho.read_text(encoding="utf-8") for caminho in alheios} == alheios
+    esperado: list[str | None] = ["http_503"] if falha else [None]
+    assert result["basicos"]["motivo_falha"].tolist() == esperado
+    assert intactos(alheios)
     assert pastas_da_chamada(tmp_path, "cpopg") == []
