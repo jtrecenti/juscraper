@@ -9,6 +9,7 @@ from bs4.element import PreformattedString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
+from ...core.download import pdf_ja_baixado
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
@@ -354,7 +355,8 @@ def _movement_document(row: Tag, path: str) -> dict:
     """Document linked to the movement: code, whether it opens without password, and the PDF if downloaded.
 
     Rows without a document get ``None`` in the three columns. The PDF is the
-    one ``cpopg_download(..., download_pecas=True)`` saves next to the HTML.
+    one ``cpopg_download(..., download_pecas=True)`` saves next to the HTML; an
+    empty file, or one that does not start with ``%PDF-``, counts as missing.
     """
     link = row.find('a', class_='linkMovVincProc')
     documento = documento_vinculado(link) if isinstance(link, Tag) else None
@@ -364,7 +366,7 @@ def _movement_document(row: Tag, path: str) -> dict:
     return {
         'cd_documento': documento.cd_documento,
         'documento_publico': documento.publico,
-        'caminho_documento': str(pdf) if pdf.is_file() else None,
+        'caminho_documento': str(pdf) if pdf_ja_baixado(pdf) else None,
     }
 
 
