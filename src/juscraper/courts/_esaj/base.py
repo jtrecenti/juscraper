@@ -9,8 +9,6 @@ Hooks a subclass may override:
 * ``_configure_session`` — mount custom HTTPAdapter (TJCE TLS).
 * ``INPUT_CJSG`` — swap ``InputCJSGEsajPuro`` for a tribunal-specific
   schema (TJSP uses ``InputCJSGTJSP``).
-* ``_validate_pesquisa``: reject the resolved search term before any
-  request (TJSP enforces its 120-char limit here).
 """
 from __future__ import annotations
 
@@ -148,10 +146,6 @@ def _propagate_auto_chunk_noop_dates(kwargs: dict, sniff: dict[str, Any]) -> Non
             kwargs[key] = sniff[key]
 
 
-def _skip_pesquisa_validation(pesquisa: str | None) -> None:
-    """Default de ``validate_pesquisa`` em :func:`run_auto_chunk`: aceita qualquer termo."""
-
-
 def somar_contagens_por_janela(probe: Callable[[str | None, str | None], int], di: str, df_: str) -> int:
     """Soma ``probe`` nas janelas do eSAJ e diz, no erro, qual janela falhou.
 
@@ -214,7 +208,6 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     pesquisa: str,
     paginas: object,
     kwargs: dict,
-    validate_pesquisa: Callable[[str | None], None] = _skip_pesquisa_validation,
     janelas_na_retomada: JanelasNaRetomada | None = None,
 ) -> pd.DataFrame | None:
     """Orquestra a busca auto-chunked pelo limite de janela do eSAJ (#130).
@@ -226,17 +219,16 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
     2. Normaliza as datas canonicas.
     3. Se a janela cabe em :data:`ESAJ_JANELA_ANOS`, retorna ``None`` (caller cai no
        caminho noop).
-    4. Passa o termo a ``validate_pesquisa`` (default: aceita qualquer termo)
-       antes de qualquer janela: um erro levantado dentro de uma janela seria engolido por
-       :func:`run_chunked_search` como falha de janela, e o usuario
-       receberia ``ColetaParcialError`` "N de N janelas" em vez do erro.
-    5. Pop das datas canonicas, monta ``extras`` (dates
-       nao-julgamento sniffadas), valida o schema upfront para converter
-       ``extra_forbidden`` em ``TypeError`` cedo.
-    6. Constroi ``_fetch`` que delega de volta para ``method`` com
+    4. Pop das datas canonicas, monta ``extras`` (dates
+       nao-julgamento sniffadas) e valida o schema antes de qualquer janela:
+       ``extra_forbidden`` vira ``TypeError`` cedo, e a recusa do schema (o
+       limite de ``pesquisa`` do TJSP) chega ao usuario. Levantada dentro de
+       uma janela, seria engolida por :func:`run_chunked_search` como falha de
+       janela, e o usuario receberia ``ColetaParcialError`` "N de N janelas".
+    5. Constroi ``_fetch`` que delega de volta para ``method`` com
        ``auto_chunk=False`` e os ``extras`` re-injetados em cada janela
        (probe TJAC 2026-04: backend AND'a julgamento + publicacao).
-    7. Com ``retomada``, as janelas vão para as partes da pasta por
+    6. Com ``retomada``, as janelas vão para as partes da pasta por
        ``janelas_na_retomada`` (:class:`JanelasNaRetomada`), no lugar de
        :func:`run_chunked_search`. O fim aberto (busca só com início) é o da
        primeira sessão da pasta, e não hoje, e vai para o manifesto dela.
@@ -272,8 +264,6 @@ def run_auto_chunk(  # noqa: PLR0913 - recebe a chamada antes do schema, sem inp
         )
     dj_i = sniff["data_julgamento_inicio"]
     dj_f = sniff["data_julgamento_fim"]
-
-    validate_pesquisa(pesquisa)
 
     pop_datas_canonicas(kwargs)
     extras = {
@@ -493,7 +483,6 @@ class EsajSearchScraper(HTTPScraper):
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
-            validate_pesquisa=functools.partial(self._validate_pesquisa, endpoint=endpoint),
             janelas_na_retomada=JanelasNaRetomada(
                 self.tribunal_name, endpoint, getattr(self, f"_{endpoint}_baixar"), parse, dedup_key
             ),
@@ -507,19 +496,6 @@ class EsajSearchScraper(HTTPScraper):
         if coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, coluna_data, *intervalo, self.tribunal_name)
         return resultado
-
-    def _validate_pesquisa(self, pesquisa: str | None, *, endpoint: Literal["cjsg", "cjpg"]) -> None:
-        """Hook para rejeitar o termo de busca antes de qualquer requisicao.
-
-        Default: no-op. :func:`run_auto_chunk` o chama antes de dividir
-        a busca em janelas, para que o erro chegue ao usuario em vez de
-        virar falha por janela. O hook cobre so o caminho multi-janela: os
-        caminhos de janela unica e ``count_only`` passam por
-        ``<endpoint>_download`` e ``_<endpoint>_count_only``, que o
-        tribunal com restricao valida por conta propria (o ``cjpg`` de
-        :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper` chama este hook nos dois).
-        TJSP sobrepoe para o limite de 120 caracteres.
-        """
 
     # --- cjsg -----------------------------------------------------------
 

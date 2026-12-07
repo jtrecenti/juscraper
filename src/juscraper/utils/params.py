@@ -729,7 +729,6 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
 
     The caller is still responsible for:
 
-    - Running tribunal-specific validators before pydantic (e.g. ``validate_pesquisa_length`` in TJSP).
     - Passing the window cap and ``origem_mensagem`` when the backend has a documented limit
       (eSAJ: ``max_anos=1, origem_mensagem="O eSAJ"``). The defaults disable it (audited under #128).
 
