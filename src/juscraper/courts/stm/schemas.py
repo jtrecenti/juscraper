@@ -56,6 +56,31 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
     """Tipos dos modais que o painel do acórdão oferece, na ordem do portal; ver ``baixar_modais``."""
 
 
+class InputBaixarInteirosTeoresSTM(RetomadaMixin):
+    """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
+
+    O schema documenta a assinatura pública; o client o valida só com
+    ``retomada``, para a busca da pasta.
+    """
+
+    cjsg: pd.DataFrame
+    diretorio: str | None = None
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
+    """Colunas de ``STMScraper.baixar_inteiros_teores``: as do :class:`OutputCJSGSTM`, o caminho do PDF e o motivo.
+
+    Descreve o retorno quando a entrada é o DataFrame do ``cjsg``; com outra
+    tabela, as colunas dela seguem por ``extra='allow'``, e as obrigatórias do
+    ``cjsg`` podem faltar.
+    """
+
+    caminho_inteiro_teor: str | None = None
+    motivo_falha: str | None = None
+
+
 class AcordaoComModais(BaseModel):
     """Um acórdão da entrada de ``STMScraper.baixar_modais``.
 

@@ -840,7 +840,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   TRF6, JusBR and PDPJ; the `cposg` of TJMG, TRF1 and TRF3; PDPJ
   `documentos`, `movimentos`, `partes` and `existe`; the eSAJ
   `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo`
-  (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE
+  (TJSP, TJAC) and `baixar_sentencas` (TJSP, TJMS); TSE and STM
   `baixar_inteiros_teores`; and the `download_documents` of JusBR and PDPJ.
   Each case number or code (in `download_documents`, each case of the input
   table) is stored as the rows the method returns for it. A resume skips the
@@ -1143,14 +1143,14 @@ partial Elasticsearch response.
 | `bloqueio_anti_bot` | A bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5) challenged or blocked the request. |
 | `captcha_esgotado` | The portal refused the solved captcha in every attempt. |
 | `limite_de_requisicoes` | The service refused the request for too many requests, in a response that is not a retryable status (the TSE full-text service answers HTTP 200 with a text; the TJSP eSAJ, in `cpopg` and `cposg`, answers "multiplas consultas simultâneas" in every attempt). Wait and ask again for the failed rows. |
-| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
+| `erro_de_gravacao` | The file arrived, but writing it to disk failed with `OSError` (disk full, no permission on the folder). Used by `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, TSE and STM `baixar_inteiros_teores`, TJSP `cpopg`/`cposg` and the documents of `download_pecas=True` in TRF1, TRF3, TRF5 and TJPE. |
 
 An anti-bot block holds for the whole session. In the PJe `cpopg`/`cposg`
 (TRF1, TRF3, TRF5, TRF6 and TJPE) and in the eSAJ `baixar_acordaos`,
 `baixar_acordaos_por_processo` and `baixar_sentencas`, the first `bloqueio_anti_bot` ends the batch: the
 following rows get the same reason without a request, and the rows already
 read stay in the result. In `baixar_acordaos`, `baixar_acordaos_por_processo`,
-`baixar_sentencas` and TSE
+`baixar_sentencas` and TSE and STM
 `baixar_inteiros_teores`, an `erro_de_gravacao` ends the batch the same way,
 because a disk error tends to repeat on the next file: fix the folder and ask
 again only for the failed rows. The JusBR and PDPJ batch methods go on with the next

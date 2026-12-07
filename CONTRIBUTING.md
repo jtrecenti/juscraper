@@ -848,7 +848,7 @@ O estado de cada método público que faz mais de uma requisição (refeito por 
 - [x] Item, lista de documentos: STM `baixar_modais`, um item por par acórdão × modal, pelo `consultar_em_lote(..., retomada=, tabela_do_item=)`.
 - [x] Item, lista de processos: `cpopg` de TJPE, TRF1, TRF3, TRF5, TRF6, JusBR e PDPJ; `cposg` de TJMG, TRF1 e TRF3; PDPJ `documentos`, `movimentos`, `partes` e `existe`. Cada CNJ vai para a pasta como as linhas que o método público devolve para ele; o `*_download` devolve a pasta, e o `*_parse(pasta)` a lê.
 - [ ] Item, lista de processos do TJSP: `cpopg` e `cposg`, que ficam para um PR próprio (o `cpopg` devolve quatro tabelas por CNJ, e os dois baixam num laço em disco com registro próprio de falhas).
-- [x] Item, documentos: eSAJ `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo` (TJSP, TJAC), `baixar_sentencas` (TJSP, TJMS); TSE `baixar_inteiros_teores`; JusBR e PDPJ `download_documents` (um item por processo da tabela de entrada, com os documentos dele).
+- [x] Item, documentos: eSAJ `baixar_acordaos` (TJSP, TJMS, TJCE), `baixar_acordaos_por_processo` (TJSP, TJAC), `baixar_sentencas` (TJSP, TJMS); TSE e STM `baixar_inteiros_teores`; JusBR e PDPJ `download_documents` (um item por processo da tabela de entrada, com os documentos dele).
 - [x] Cursor: DataJud `listar_processos` (cada alias numa parte da pasta) e PDPJ `pesquisa`. Confere: `tests/datajud/test_listar_processos_retomada_contract.py` e `tests/pdpj/test_pesquisa_retomada_contract.py`.
 - [ ] Pasta própria a migrar para o motor comum, com leitura da pasta antiga até a 0.8.0: STF `listar_decisoes`, Falcão `listar_decisoes`.
 
