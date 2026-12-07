@@ -102,12 +102,15 @@ class STMScraper(HTTPScraper):
             :class:`~juscraper.core.http.RequestPolicy`.
     """
 
+    # A Consulta Judicial Unificada fecha a conexão ociosa perto de 5 s, e o pedido que sai nesse instante pela
+    # conexão reaproveitada cai com ``ConnectionError`` (a 4,9 s, em 07/12/2026), como pode acontecer com um
+    # ``sleep_time`` perto disso. Os quatro perfis são GET de leitura, que repetir não altera.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=60),
-        "modais": RequestPolicy(timeout=60),
+        "cjsg": RequestPolicy(timeout=60, retry_on_connection_error=True),
+        "modais": RequestPolicy(timeout=60, retry_on_connection_error=True),
         # A página de processos passa de 2 MB (200 processos) e o portal leva até 30 s para servi-la.
-        "processos": RequestPolicy(timeout=90),
-        "movimentacoes": RequestPolicy(timeout=60),
+        "processos": RequestPolicy(timeout=90, retry_on_connection_error=True),
+        "movimentacoes": RequestPolicy(timeout=60, retry_on_connection_error=True),
         # Os PDFs digitalizados de ``www2`` passam de 10 MB, e o servidor leva de 1 a 3 s para começar a servi-los.
         # A conexão tem prazo curto: o host que não responde falha em 30 s, e não em 180 s por linha.
         "inteiro_teor": RequestPolicy(timeout=(30, 180)),
@@ -414,11 +417,13 @@ class STMScraper(HTTPScraper):
         ``id_documento``, são pedidos todos os ``tipos`` de cada acórdão, e os
         que ele não tem saem ``nao_encontrado``.
 
-        A resposta sem texto é pedida mais uma vez. O modal que continua sem
-        texto (só espaços ou tags) sai com ``vazio=True`` e ``texto`` ``None``:
-        o portal oferece o botão e serve o modal vazio (na coleta de
-        05/12/2026, 0,5% dos 71.597 modais, quase todos de notas). O que veio
-        sem corpo nas duas vezes sai ``nao_encontrado``. A falha de um modal
+        A resposta sem texto é pedida de novo numa segunda rodada, depois de
+        uma pausa, como em :meth:`movimentacoes` e :meth:`pautas`. O modal
+        que continua sem texto (só espaços ou tags) sai com ``vazio=True``,
+        ``texto`` ``None`` e sem ``motivo_falha``, num aviso à parte: o
+        portal oferece o botão e serve o modal vazio (na coleta de
+        05/12/2026, 0,5% dos 71.597 modais, quase todos de notas). O que vem
+        sem corpo também na segunda rodada sai ``nao_encontrado``. A falha de um modal
         não interrompe o lote; o bloqueio do WAF, sim, e os modais seguintes
         saem ``bloqueio_anti_bot``, sem pedido (com ``retomada``, o bloqueio
         levanta ``ColetaParcialError``).
@@ -559,7 +564,8 @@ class STMScraper(HTTPScraper):
                 ``nome`` e ``partes``, os nomes de quem ele representa),
                 ``feitos_relacionados`` (lista de dicionários com
                 ``descricao`` e ``processo``, nos processos em papel),
-                ``outros_campos`` (rótulo novo da capa, que não tem coluna),
+                ``outros_campos`` (rótulo novo da capa, que não tem coluna:
+                o rótulo e a lista dos valores; ``{}`` sem rótulo novo),
                 ``id_processo`` (identificador das movimentações dos
                 processos em papel) e ``url_processo`` (endereço dos
                 eletrônicos no eproc). O mesmo número aparece em classes e
@@ -789,8 +795,8 @@ class STMScraper(HTTPScraper):
                 ``participantes`` (a lista dos nomes do quórum),
                 ``url_pauta`` e ``url_ata`` (os relatórios do eproc, nulos
                 quando ele não os publica), ``id_orgao_julgador`` e
-                ``outros_campos`` (as chaves do eproc sem coluna própria).
-                Busca sem resultados devolve o DataFrame vazio com as mesmas
+                ``outros_campos`` (as chaves do eproc sem coluna própria;
+                ``{}`` sem chave nova). Busca sem resultados devolve o DataFrame vazio com as mesmas
                 colunas.
 
         Examples: Exemplo
@@ -870,9 +876,10 @@ class STMScraper(HTTPScraper):
 
                 * ``retomada`` (str | Path | None): Pasta da coleta
                   retomável. Cada sessão vai para ela, e repetir a chamada
-                  com os mesmos ids e a mesma pasta pede só as que faltam e as
-                  que falharam por motivo passageiro. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+                  com os mesmos ids e a mesma pasta pede só as que faltam, as
+                  que falharam por motivo passageiro e as que vieram sem
+                  pauta. Detalhes em ``docs/api-conventions.qmd``,
+                  "Resumable collection".
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado, ou
@@ -886,9 +893,13 @@ class STMScraper(HTTPScraper):
                 ``sigla_orgao`` (a do órgão julgador, como em
                 :meth:`listar_sessoes`), ``cod_status``, ``url_processo`` (a consulta
                 pública do processo), ``url_acompanhar``, ``id_item``,
-                ``id_processo_eproc``, ``outros_campos`` e ``motivo_falha``.
-                A sessão cuja consulta falhou sai numa linha com
-                ``motivo_falha``; as falhas saem também num ``UserWarning``.
+                ``id_processo_eproc``, ``outros_campos`` (as chaves do eproc
+                sem coluna própria; ``{}`` sem chave nova) e
+                ``motivo_falha``. A sessão cuja consulta falhou sai numa
+                linha com ``motivo_falha``; as falhas saem também num
+                ``UserWarning``. A sessão sem processo pautado é pedida de
+                novo numa segunda rodada, depois de uma pausa, e,
+                continuando assim, não sai linha e sai num aviso à parte.
 
         Examples: Exemplo
             >>> import juscraper as jus

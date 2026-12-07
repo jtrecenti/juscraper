@@ -267,7 +267,7 @@ class OutputListarProcessosSTM(BaseModel):
     partes: list[dict[str, Any]] = []
     representantes: list[dict[str, Any]] = []
     feitos_relacionados: list[dict[str, Any]] = []
-    outros_campos: dict[str, Any] | None = None
+    outros_campos: dict[str, list[str]] = {}
     id_processo: str | None = None
     url_processo: str | None = None
 
@@ -415,7 +415,7 @@ class OutputPautasSTM(BaseModel):
     url_acompanhar: str | None = None
     id_item: str | None = None
     id_processo_eproc: str | None = None
-    outros_campos: dict[str, Any] | None = None
+    outros_campos: dict[str, Any] = {}
     motivo_falha: str | None = None
 
     model_config = ConfigDict(extra="allow")

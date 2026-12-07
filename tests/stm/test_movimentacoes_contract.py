@@ -20,7 +20,8 @@ from juscraper.core.failures import (
     LoteEncerradoError,
 )
 from juscraper.courts.stm.download import build_modal_params
-from juscraper.courts.stm.movimentacoes_download import MODAL_URL, PAUSA_ANTES_DA_SEGUNDA_RODADA
+from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
+from juscraper.courts.stm.movimentacoes_download import MODAL_URL
 from juscraper.courts.stm.movimentacoes_parse import COLUNAS, movimentacoes_parse_manager
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 

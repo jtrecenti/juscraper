@@ -11,7 +11,8 @@ Examples
 """
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+import warnings
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
 from importlib import import_module
 from pathlib import Path
@@ -547,3 +548,8 @@ def falhar_leitura_em(
         return ler(caminho)
 
     monkeypatch.setattr(modulo, nome, ler_ou_falhar)
+
+
+def avisos_de_falha(avisos: Iterable[warnings.WarningMessage]) -> list[str]:
+    """Os avisos agregados de falha de um lote: ``core.failures.avisar_falhas`` lista cada uma depois de "Falhas:"."""
+    return [str(a.message) for a in avisos if "Falhas:" in str(a.message)]

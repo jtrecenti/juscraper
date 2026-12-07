@@ -164,8 +164,13 @@ def _ler_valor(secao: str, rotulo: str | None, dd: str, linha: dict[str, Any]) -
     elif secao == "Capa do Processo" and rotulo in _COLUNA_DO_ROTULO:
         linha[_COLUNA_DO_ROTULO[rotulo]] = _texto(dd)
     else:
-        nome = (rotulo or secao) if secao == "Capa do Processo" else f"{secao}: {rotulo or ''}".rstrip(": ")
-        linha["outros_campos"].setdefault(nome, []).append(_texto(dd))
+        _outro_campo(secao, rotulo, dd, linha["outros_campos"])
+
+
+def _outro_campo(secao: str, rotulo: str | None, dd: str, outros: dict[str, list[str]]) -> None:
+    """Acrescenta o valor ao rótulo sem coluna; o rótulo repetido fica com todos os valores, na ordem."""
+    nome = (rotulo or secao) if secao == "Capa do Processo" else f"{secao}: {rotulo or ''}".rstrip(": ")
+    outros.setdefault(nome, []).append(_texto(dd) or "")
 
 
 def parse_painel(painel: str) -> dict[str, Any]:
@@ -197,9 +202,6 @@ def parse_painel(painel: str) -> dict[str, Any]:
     if linha["processo"] is None:
         rotulo = _ROTULO_DO_PAINEL.search(painel)
         linha["processo"] = _texto(rotulo.group(1)) if rotulo else None
-    # Campo repetido na capa (nenhum nos 159.701 processos de 05/12/2026) fica com todos os valores.
-    linha["outros_campos"] = {nome: valores[0] if len(valores) == 1 else valores
-                              for nome, valores in linha["outros_campos"].items()} or None
     return linha
 
 

@@ -15,22 +15,21 @@ from collections.abc import Sequence
 from typing import Any
 
 import pandas as pd
-from tqdm.auto import tqdm
 
 from ...core.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import (
-    MOTIVO_ENTRADA_INVALIDA,
-    avisar_falhas,
-    consultar_em_lote,
-    consultar_processo,
-    exemplos_do_aviso,
-)
+from ...core.failures import MOTIVO_ENTRADA_INVALIDA, avisar_falhas, consultar_processo, exemplos_do_aviso
 from ...core.http import RequestFn
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import Paginas, RespostaJson, Retomada, baixar_paginas_pedidas
 from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_manager
-from .lote import MOTIVO_RESPOSTA_VAZIA, id_sessao_valido
+from .lote import (
+    MOTIVO_RESPOSTA_VAZIA,
+    SEGUNDA_RODADA_JA_PEDIU,
+    consultar_em_duas_rodadas,
+    id_sessao_valido,
+    separar_falhas_e_vazios,
+)
 from .pautas_parse import ConsultaDePauta, pautas_parse_manager
 
 logger = logging.getLogger("juscraper.stm")
@@ -162,39 +161,43 @@ def pautas_download_manager(
     retomada: Retomada | None = None,
     metodo: str = "STMScraper.pautas",
 ) -> list[ConsultaDePauta]:
-    """A pauta de cada sessão, na ordem de ``ids``.
+    """A pauta de cada sessão, na ordem de ``ids``, em duas rodadas.
 
-    A falha de uma sessão vai para o ``motivo`` da consulta dela, sem parar o
-    lote, e as falhas saem num ``UserWarning`` ao fim. A pauta vazia sai em
-    outro aviso: na coleta de 05/12/2026, todas as 304 sessões tinham
-    processo pautado, e o eproc responde do mesmo jeito (``recordsTotal`` 0)
-    ao id que não conhece.
+    As rodadas são as de
+    :func:`~juscraper.courts.stm.lote.consultar_em_duas_rodadas`: a segunda,
+    depois de uma pausa, pede de novo as sessões cuja pauta veio
+    vazia ou falhou por motivo passageiro. A falha de uma sessão vai para o
+    ``motivo`` da consulta dela, sem parar o lote, e as falhas saem num
+    ``UserWarning`` ao fim. A pauta que continuou vazia sai em outro aviso:
+    na coleta de 05/12/2026, todas as 304 sessões tinham processo pautado, e
+    o eproc responde do mesmo jeito (``recordsTotal`` 0) ao id que não
+    conhece.
 
     Com ``retomada`` (unidade ``item``), a pauta de cada sessão vai para a
-    pasta como a sua tabela, e o retorno traz só as consultas desta sessão.
-    A pauta vazia fica no índice com o motivo interno
-    :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`:
-    uma nova chamada com a mesma pasta a pede outra vez, porque a sessão
-    marcada pode ganhar processos depois.
+    pasta como a sua tabela, e o retorno traz só as consultas da primeira
+    rodada desta chamada. A pauta vazia fica no índice com o motivo interno
+    :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`: uma nova
+    chamada com a mesma pasta a pede outra vez, porque a sessão marcada pode
+    ganhar processos depois.
     """
-    consultas = consultar_em_lote(
-        tqdm(ids, desc="STM pautas"),
-        lambda id_sessao: _consultar_pauta(request_fn, id_sessao, sleep_time),
+    consultas, motivos = consultar_em_duas_rodadas(
+        ids,
+        lambda id_sessao, _anterior: _consultar_pauta(request_fn, id_sessao, sleep_time),
         lambda motivo: ConsultaDePauta(None, None, motivo),
         sleep_time=sleep_time,
         retomada=retomada,
-        tabela_do_item=_tabela_do_item if retomada is not None else None,
+        tabela_do_item=_tabela_do_item,
+        descricao="STM pautas",
     )
-    if retomada is None:
-        # A sessão que o lote encerrado não pediu sai com o id da entrada, e não com ``None``.
-        consultas = [c._replace(id_sessao=i) for c, i in zip(consultas, ids, strict=True)]
-    falhas = [f"sessão {c.id_sessao}: {c.motivo}" for c in consultas if c.motivo and c.paginas != []]
+    falhas, vazias = separar_falhas_e_vazios(ids, motivos, "sessão")
     avisar_falhas(falhas, metodo, "consulta(s) de pauta", "Essas sessões saem numa linha com o motivo_falha.")
-    vazias = [str(c.id_sessao) for c in consultas if c.paginas == []]
     if vazias:
         avisar(
             f"{metodo}: o eproc não trouxe processo pautado em {len(vazias)} sessão(ões) "
-            f"({', '.join(exemplos_do_aviso(vazias))}). Ele responde igual à sessão sem pauta "
-            "e ao id que não conhece; confira os ids na coluna id_sessao de listar_sessoes()."
+            f"({', '.join(exemplos_do_aviso(vazias))}): {SEGUNDA_RODADA_JA_PEDIU}. Ele responde igual à sessão "
+            "sem pauta e ao id que não conhece; confira os ids na coluna id_sessao de listar_sessoes()."
         )
-    return consultas
+    if retomada is not None:
+        return consultas
+    # A sessão que o lote encerrado não pediu sai com o id da entrada, e não com ``None``.
+    return [c._replace(id_sessao=i) for c, i in zip(consultas, ids, strict=True)]

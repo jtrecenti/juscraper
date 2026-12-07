@@ -775,7 +775,12 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...goes on from there
   STM `baixar_modais` stores one item per modal (a decision × modal pair, by
   its position in the input) instead of a page: a modal already stored is not
   requested again, unless it failed for a passing reason (network, status,
-  blocking, unexpected answer); `nao_encontrado` is kept.
+  blocking, unexpected answer) or came back empty; `nao_encontrado` is kept.
+  In STM `baixar_modais`, `movimentacoes` and `pautas`, an empty answer (an
+  empty modal, a case with no docket entries, a session with no agenda) is
+  asked again in a second round within the same call and, if still empty, in
+  the next call with the same folder: the portal answers an empty item and a
+  passing failure alike.
 - The cursor searches, DataJud `listar_processos` and PDPJ `pesquisa`, store
   each search with the cursor of the next one (DataJud: each alias apart), and
   a resume goes on from the cursor of the last stored search; an alias or a
@@ -1339,7 +1344,7 @@ share the same retry loop via `_request_with_retry`. Defaults:
 | Retried statuses | `403`, `429`, `500`, `502`, `503`, `504` | constant `RETRYABLE_STATUSES` |
 | Max attempts | `3` (including the first) | `max_retries=` per call |
 | Backoff | `base_backoff ** attempt` → `2s` then `4s` (sleeps run between attempts 1→2 and 2→3; the 3rd failure raises `RetryExhaustedError` without sleeping, so the default `8s` from `2 ** 3` only kicks in with `max_retries >= 4`); each wait is capped at `max_backoff` (300 s) | `base_backoff=` per call; `max_backoff` in `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
-| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only) and TJSC (connection only) |
+| Timeout and dropped connection | Not retried: the first `requests.Timeout` or `requests.ConnectionError` is raised | `retry_on_timeout` and `retry_on_connection_error` in `politica=`, for scrapers with HTTP profiles; already on in the profiles of TJMG, TJRS and TRF3 (both), JusBR and PDPJ (timeout only), TJSC and the STM Consulta Judicial Unificada (`cjsg`, `modais`, `processos`, `movimentacoes`; connection only) |
 | `Retry-After` (numeric seconds) | Honored when present, capped at `max_retry_after` (300 s); `inf` and `nan` fall back to backoff | `max_retry_after` in `politica=`, for scrapers with HTTP profiles |
 | `Retry-After` (HTTP-date) | Ignored — falls back to backoff (#201) | n/a |
 | Inter-request pause | `sleep_time=1.0` from the scraper constructor | `jus.scraper("tjsp", sleep_time=5.0)` |
