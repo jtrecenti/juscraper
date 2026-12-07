@@ -16,7 +16,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
-import requests
 import responses
 
 import juscraper as jus
@@ -26,7 +25,7 @@ from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL as MODAL_DAS_MOVIMENTACOES_URL
 from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo, nos_da_arvore
-from tests._helpers import avisos_de_falha
+from tests._helpers import avisos_de_falha, queda_do_keep_alive
 from tests.schemas.test_output_columns import LEITURAS, resultados_lidos
 
 _PACOTE_STM = "courts/stm/"
@@ -173,7 +172,7 @@ _VAZIO_NA_TABELA = {
 }
 
 
-_DERRUBADA = requests.ConnectionError("Remote end closed connection without response")
+_DERRUBADA = queda_do_keep_alive()
 
 # Um modal por acórdão, para contar os pedidos como nos outros lotes.
 _UM_ITEM = {"baixar_modais": {"tipos": ["notas"]}}
@@ -231,8 +230,8 @@ def test_resposta_vazia_fica_na_pasta_para_a_retomada_pedir_de_novo(metodo, tmp_
 def test_conexao_derrubada_pelo_portal_e_pedida_de_novo(metodo, mocker):
     """O portal fecha a conexão ociosa perto de 5 s, a pausa da segunda rodada: o pedido que cai é repetido.
 
-    Os perfis da Consulta Judicial Unificada ligam ``retry_on_connection_error``
-    (GET de leitura); sem ele, o vazio da primeira rodada virava ``conexao``.
+    O ``HTTPScraper`` repete uma vez o GET que cai com a conexão fechada pelo
+    servidor; sem isso, o vazio da primeira rodada virava ``conexao``.
     """
     mocker.patch("time.sleep")
     with responses.RequestsMock() as rsps:
