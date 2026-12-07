@@ -11,15 +11,12 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Callable, Iterator
-from http.client import RemoteDisconnected
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
-import requests
 import responses
-from urllib3.exceptions import ProtocolError
 
 import juscraper as jus
 from juscraper.core.parse_utils import traduzir_c1_cp1252
@@ -28,7 +25,7 @@ from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL as MODAL_DAS_MOVIMENTACOES_URL
 from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo, nos_da_arvore
-from tests._helpers import avisos_de_falha
+from tests._helpers import avisos_de_falha, queda_do_keep_alive
 from tests.schemas.test_output_columns import LEITURAS, resultados_lidos
 
 _PACOTE_STM = "courts/stm/"
@@ -175,10 +172,7 @@ _VAZIO_NA_TABELA = {
 }
 
 
-# Como o ``requests`` entrega a conexão que o portal fechou (ver ``tests/core/test_http.py``).
-_DERRUBADA = requests.ConnectionError(
-    ProtocolError("Connection aborted.", RemoteDisconnected("Remote end closed connection without response"))
-)
+_DERRUBADA = queda_do_keep_alive()
 
 # Um modal por acórdão, para contar os pedidos como nos outros lotes.
 _UM_ITEM = {"baixar_modais": {"tipos": ["notas"]}}

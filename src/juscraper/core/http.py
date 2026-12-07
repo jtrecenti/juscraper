@@ -115,9 +115,6 @@ _ERROS_DE_CONEXAO: tuple[type[requests.RequestException], ...] = (
 ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO, requests.Timeout)
 """Falhas de rede que ``HTTPScraper._send_once`` submete à política; o eSAJ as repete nos laços próprios."""
 
-_METODOS_REPETIDOS_NA_CONEXAO_FECHADA: frozenset[str] = frozenset({"GET", "HEAD"})
-"""Métodos que ``HTTPScraper._send_once`` repete quando o servidor fechou a conexão; POST fica de fora (#440)."""
-
 
 def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
     """Diz se ``exc`` é a conexão que o servidor fechou antes de responder ao pedido.
@@ -147,13 +144,13 @@ def _pedir_de_novo_se_a_conexao_caiu(
     """``sess.request``, repetido uma vez, na hora, se o GET ou HEAD caiu com a conexão fechada pelo servidor.
 
     O urllib3 descarta a conexão que caiu, e a repetição sai por um socket
-    novo. Não gasta tentativa da política: a segunda queda seguida sobe ao
-    ``_send_once``, que a submete a ``retry_on_connection_error``.
+    novo. POST fica de fora (#440). Não gasta tentativa da política: a segunda
+    queda seguida sobe ao ``_send_once``, que a submete a ``retry_on_connection_error``.
     """
     try:
         return sess.request(method, url, **kwargs)
     except requests.ConnectionError as exc:
-        if method.upper() not in _METODOS_REPETIDOS_NA_CONEXAO_FECHADA or not conexao_fechada_pelo_servidor(exc):
+        if method.upper() not in {"GET", "HEAD"} or not conexao_fechada_pelo_servidor(exc):
             raise
         logger.info("Conexão fechada pelo servidor em %s %s (%s). Repetindo o pedido.", method, url, exc)
     return sess.request(method, url, **kwargs)
