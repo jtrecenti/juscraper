@@ -6,7 +6,7 @@ TSE (o PDF puro, o envelope ``multipart`` e as recusas em texto) e o STM (o
 visualizador do eproc). As peças do TRF1 e do TRF3 entram como PDF real de
 outro gerador.
 """
-import re
+import ast
 from pathlib import Path
 
 import pytest
@@ -24,9 +24,8 @@ from juscraper.courts._esaj import acordao as esaj_acordao
 from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts.stm import inteiro_teor as stm
 from juscraper.courts.tse import download as tse
+from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests._helpers import PDF_FALSO, load_sample_bytes
-
-_SRC = Path(__file__).resolve().parents[2] / "src" / "juscraper"
 
 PDFS_REAIS = [
     ("tjms", "sentenca/getpdf.pdf"),
@@ -173,17 +172,15 @@ def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf(mocker):
 
 
 def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
-    """O cabeçalho do PDF só é lido por ``tem_cabecalho_pdf``; um ``b"%PDF"`` em outro módulo é checagem própria.
+    """Só ``tem_cabecalho_pdf`` lê o cabeçalho do PDF; uma constante ``b"%PDF..."`` em outro módulo é checagem própria.
 
     Ver ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial** > **Download de PDF**.
     """
-    proprio = _SRC / "core" / "download.py"
-    literal = re.compile(r"""b["']%PDF""")
     achados = [
-        f"{arquivo.relative_to(_SRC)}:{numero}"
-        for arquivo in sorted(_SRC.rglob("*.py"))
-        if arquivo != proprio
-        for numero, linha in enumerate(arquivo.read_text(encoding="utf-8").splitlines(), start=1)
-        if literal.search(linha)
+        f"{rel}:{no.lineno}"
+        for rel, arvore in arvores_do_pacote().items()
+        if rel != "core/download.py"
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Constant) and isinstance(no.value, bytes) and no.value.startswith(b"%PDF")
     ]
     assert achados == [], "use juscraper.core.download.tem_cabecalho_pdf / baixar_pdf"

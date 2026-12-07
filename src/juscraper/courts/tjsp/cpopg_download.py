@@ -4,13 +4,14 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
 
-from ...core.download import erro_de_gravacao, gravar_arquivo, gravar_textos, pdf_ja_baixado
+from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, avisar_falhas, motivo_falha_ou_inesperada
 from ...utils import safe_path_component
@@ -117,16 +118,16 @@ class _PecasPublicas:
 
         for documento in documentos_vinculados(html):
             destino = caminho_do_documento(pasta_processo, documento.cd_documento)
-            if not documento.publico or pdf_ja_baixado(destino):
+            if not documento.publico:
                 continue
             chave = f"{id_limpo}/{documento.cd_documento}"
+            pedir = partial(pdf_pela_pasta, get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
             try:
-                conteudo = pdf_pela_pasta(get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
+                baixar_pdf(destino, pedir)
             except _FALHAS_DE_DOCUMENTO as erro:
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)
                 self.falhas[chave] = motivo_falha_ou_inesperada(erro)
                 continue
-            gravar_arquivo(conteudo, destino)
             self.falhas.pop(chave, None)
 
 

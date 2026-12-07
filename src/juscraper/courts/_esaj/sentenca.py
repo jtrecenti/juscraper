@@ -120,15 +120,12 @@ class EsajSentencaScraper(EsajSearchScraper):
             / "sentencas"
             / f"{codigos['cd_processo']}_{codigos['cd_documento']}.pdf"
         )
-        return baixar_pdf(
-            destino,
-            lambda: pdf_pela_pasta(
-                self._get_espacado,
-                f"{self.BASE_URL}cjpg/obterArquivo.do?{consulta}",
-                self.BASE_URL,
-                codigos["cd_documento"],
-            ),
-        )
+
+        def pedir() -> bytes:
+            url = f"{self.BASE_URL}cjpg/obterArquivo.do?{consulta}"
+            return pdf_pela_pasta(self._get_espacado, url, self.BASE_URL, codigos["cd_documento"])
+
+        return baixar_pdf(destino, pedir)
 
     def baixar_sentencas(
         self, cjpg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from juscraper.aggregators.jusbr.client import JusbrScraper
+from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.utils.cnj import clean_cnj
 
 from ._util import dump, samples_dir_for
@@ -239,7 +240,7 @@ def _redact_pii_terms(text: str, pii_terms: set[str]) -> str:
 
 def _looks_binary(raw: bytes) -> bool:
     """Heuristica: PDF/imagem/zip (nao-sanitizavel como texto) tem assinatura ou NUL."""
-    return raw[:5] == b"%PDF-" or b"\x00" in raw[:2048]
+    return tem_cabecalho_pdf(raw) or b"\x00" in raw[:2048]
 
 
 def _build_replacements(real_cnj: str, neutral_digits: str) -> dict[str, str]:

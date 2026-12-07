@@ -49,7 +49,6 @@ import pandas as pd
 import requests
 from bs4 import Tag
 
-from ...core import failures
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
@@ -59,6 +58,7 @@ from ...core.failures import (
     MOTIVO_SEM_ACORDAO,
     ErroComMotivo,
 )
+from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
@@ -118,7 +118,7 @@ class RespostaInesperadaError(AcordaoIndisponivelError):
     motivo = MOTIVO_RESPOSTA_INESPERADA
 
 
-class EntradaInvalidaError(failures.EntradaInvalidaError):
+class EntradaInvalidaError(_EntradaInvalida):
     """``processo`` ou ``data_julgamento`` da linha não servem para a consulta.
 
     Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`;

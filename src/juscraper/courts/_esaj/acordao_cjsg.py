@@ -98,12 +98,13 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         acordao = codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
         foro = codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
         params = {"cdAcordao": acordao, "cdForo": foro, **self.PARAMS_GETARQUIVO}
+        destino = Path(diretorio or self.download_path) / "acordaos" / f"{acordao}.pdf"
 
         def pedir() -> bytes:
             resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
             return conteudo_pdf(resposta, "getArquivo.do", partial(DocumentoNaoPdfError, acordao))
 
-        return baixar_pdf(Path(diretorio or self.download_path) / "acordaos" / f"{acordao}.pdf", pedir)
+        return baixar_pdf(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

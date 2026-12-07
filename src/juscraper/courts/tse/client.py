@@ -232,13 +232,14 @@ class TSEScraper(HTTPScraper):
             >>> caminho = tse.baixar_inteiro_teor(3522031)
         """
         codigo = normalizar_codigo_decisao(codigo_decisao)
+        destino = Path(diretorio or self.download_path) / "inteiro_teor" / f"{codigo}.pdf"
 
         def pedir() -> bytes:
             with self._intervalo_inteiro_teor.pedido(self.sleep_time):
                 resposta = self._request_with_retry("GET", inteiro_teor_url(codigo), perfil="inteiro_teor")
             return pdf_da_resposta(resposta, codigo)
 
-        return baixar_pdf(Path(diretorio or self.download_path) / "inteiro_teor" / f"{codigo}.pdf", pedir)
+        return baixar_pdf(destino, pedir)
 
     def baixar_inteiros_teores(
         self,

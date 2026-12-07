@@ -648,7 +648,7 @@ Regra: **todo download de PDF passa pelos helpers de `core/download.py` e `core/
 - **Rótulo da linha.** O `DownloadEmLote.rotulo` usa `rotulo_da_linha(linha, *colunas)` (`core/lote.py`), que pula a célula `None`, `NaN` ou vazia e escreve o `float` inteiro sem `.0`, em vez de `str(linha.coluna)`.
 - **`diretorio`** é `str | Path | None` no método e no schema `Input*` (a `retomada=` valida o schema).
 - **Samples.** O PDF real e a resposta real sem PDF de cada raspador entram em `PDFS_REAIS` e `RESPOSTAS_SEM_PDF` de `tests/core/test_download.py`, gravados pelo script de captura do tribunal (escolher um PDF pequeno).
-- Confere: `tests/core/test_download.py::test_nenhum_raspador_confere_o_pdf_por_conta_propria`, que reprova `b"%PDF` em outro módulo de `src/`. Ficam de fora as peças do `cpopg`/`cposg` do `_pje_api` e do `_trf` (`core/pecas.py`), que conferem o `Content-Type` e gravam sem conferir o destino.
+- Confere: `tests/core/test_download.py::test_nenhum_raspador_confere_o_pdf_por_conta_propria`, gate de AST que reprova a constante `b"%PDF..."` em outro módulo de `src/`; os scripts de captura também usam `tem_cabecalho_pdf`. Ficam de fora as peças do `cpopg`/`cposg` do `_pje_api` e do `_trf` (`core/pecas.py`), que conferem o `Content-Type` e gravam sem conferir o destino.
 
 ### Download cpopg e cposg do TJSP
 
