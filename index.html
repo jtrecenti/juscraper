@@ -530,7 +530,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>STM</td>
-<td>cjsg, baixar_modais, listar_processos, movimentacoes</td>
+<td>cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, movimentacoes</td>
 </tr>
 <tr class="even">
 <td>TJAC</td>
@@ -698,7 +698,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>⚠️ <strong>TSE — no jurisprudence search:</strong> the search of the <a href="https://jurisprudencia.tse.jus.br/">TSE jurisprudence portal</a> requires a CAPTCHA token validated server-side, which the scraper, issuing plain HTTP requests (no browser), cannot produce; without it the API replies <code>"Falha na verificação antirrobô."</code> (probed on 16 November 2026). The scraper covers what the portal serves without a CAPTCHA: <code>baixar_inteiro_teor(codigo_decisao)</code>, which downloads the PDF of a decision given its code, <code>baixar_inteiros_teores(codigos_decisao)</code>, which does the same for several codes, and the catalogs of the search form (<code>listar_classes</code>, <code>listar_relatores</code>, <code>listar_eleicoes</code> and <code>listar_normas</code>). The portal of the TREs runs on the same services, with the same CAPTCHA on the search: the full text of a TRE decision downloads by its code, and the catalogs take <code>tribunal="tre-sp"</code> (or <code>"tres"</code>, the 27 together). <code>cjsg</code> raises <code>NotImplementedError</code> with this explanation. See <a href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
 </blockquote>
 <blockquote class="blockquote">
-<p>⚠️ <strong>STM — IP-based blocking:</strong> the <a href="https://jurisprudencia.stm.jus.br/">STM jurisprudence portal</a> sits behind a WAF that rejected every request from a datacenter IP address outside Brazil, with a “Request Rejected” page served as HTTP 200 (probe on 2026-11-16). In that case <code>cjsg</code> and <code>listar_processos</code> raise <code>BotChallengeBlockedError</code>, and <code>baixar_modais</code> and <code>movimentacoes</code> stop the batch with <code>motivo_falha="bloqueio_anti_bot"</code> (with <code>retomada=</code>, it raises <code>ColetaParcialError</code>); try another connection, such as a residential one in Brazil.</p>
+<p>⚠️ <strong>STM — IP-based blocking:</strong> the <a href="https://jurisprudencia.stm.jus.br/">STM jurisprudence portal</a> sits behind a WAF that rejected every request from a datacenter IP address outside Brazil, with a “Request Rejected” page served as HTTP 200 (probe on 2026-11-16). In that case <code>cjsg</code>, <code>listar_processos</code> and <code>baixar_inteiro_teor</code> raise <code>BotChallengeBlockedError</code>, and <code>baixar_modais</code>, <code>movimentacoes</code> and <code>baixar_inteiros_teores</code> stop the batch with <code>motivo_falha="bloqueio_anti_bot"</code> (with <code>retomada=</code>, it raises <code>ColetaParcialError</code>); try another connection, such as a residential one in Brazil.</p>
 </blockquote>
 <p>Falcao covers national labor jurisprudence (TST and TRTs).</p>
 <section id="jusbr-and-pdpj-authentication" class="level4">
