@@ -121,3 +121,17 @@ def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
     assert 0 < len(erro.value.resultado) < 20
     assert {"processo", "ementa", "data_publicacao"} <= set(erro.value.resultado.columns)
     assert erro.value.resultado["data_publicacao"].min() > fim_da_janela_que_falhou
+
+
+def test_falha_na_busca_que_cabe_no_teto_levanta_coleta_parcial_com_as_paginas_baixadas(portal, mocker):
+    """A busca que cabe no teto não é dividida e segue a regra do laço comum; antes, a falha subia crua."""
+    mocker.patch.object(download, "MAX_RESULTS", 100)
+    portal.falhar = lambda params: params["indicePagina"] == "1"
+
+    with pytest.raises(ColetaParcialError, match=r"^TJMT: a página 2 falhou") as erro:
+        jus.scraper("tjmt").cjsg_download("dano moral", tamanho_pagina=5)
+
+    assert "faltam as páginas range(2, 5), que podem ser pedidas de novo com paginas=." in str(erro.value)
+    assert erro.value.falhas == [(None, None, erro.value.__cause__)]
+    assert len(erro.value.resultado) == 5
+    assert {"processo", "ementa", "data_publicacao"} <= set(erro.value.resultado.columns)

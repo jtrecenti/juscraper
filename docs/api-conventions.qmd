@@ -707,10 +707,13 @@ What to expect from a split search:
   number of requests. Narrow the search by date when you do not need everything: a
   TJBA decision takes about 35 KB of memory with its full text (measured on
   1,299 decisions), so a search with a million results does not fit in RAM.
-- If a request fails after the split, the collection stops and raises
-  `ColetaParcialError`. `.resultado` holds the DataFrame of what was
-  downloaded (also in `cjsg_download`), and the message gives the interval
-  still missing, to resume with `data_*_inicio` and `data_*_fim`. In
+- If a request fails after a page was downloaded, the collection stops and
+  raises `ColetaParcialError`, whether the search was split or not.
+  `.resultado` holds the DataFrame of what was downloaded (also in
+  `cjsg_download`). After a split, the message gives the interval still
+  missing, to resume with `data_*_inicio` and `data_*_fim`; without one (a
+  search under the cap, or a single day at it), it gives the missing pages,
+  to request with `paginas=`, as with explicit `paginas`. In
   Falcão, the downloaded pages also stay on disk, as in any failed
   collection.
 - Falcão also splits with `retomada`. The first session stores in
