@@ -1,8 +1,9 @@
 """Integração do ``listar_processos`` e do ``contar_processos`` contra a API pública do DataJud.
 
-Três requisições, no índice pequeno do TJRR: a primeira página (10 processos)
-dos ajuizados em 2020, a contagem do mesmo filtro e a busca pelo número do
-primeiro processo, com o índice inferido do CNJ. Rodar com
+No índice pequeno do TJRR: a primeira página (10 processos) dos ajuizados em
+2020, a contagem do mesmo filtro, a busca pelo número do primeiro processo,
+com o índice inferido do CNJ, e três páginas coletadas com ``retomada``,
+interrompidas na segunda e retomadas (oito requisições). Rodar com
 ``uv run pytest tests/datajud -m integration``.
 
 O cluster do DataJud recusa buscas quando a fila enche (HTTP 429 com
@@ -12,11 +13,16 @@ aparece como falha, e a execução completa do workflow ``Integração`` a regis
 na issue ``tribunal-quebrado`` (ver ``CONTRIBUTING.md`` > **Estado-alvo da integração e
 definição de pronto**).
 """
+from typing import Any
+from unittest import mock
+
 import pandas as pd
 import pytest
+import requests
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.core.exceptions import ColetaParcialError
 
 pytestmark = pytest.mark.integration
 
@@ -58,3 +64,28 @@ def test_busca_pelo_numero_infere_o_indice(scraper: DatajudScraper, processos: p
 
     assert numero in df["numeroProcesso"].tolist()
     assert (df["tribunal"] == "TJRR").all()
+
+
+def test_retomada_interrompida_continua_do_cursor_e_da_a_coleta_sem_retomada(scraper: DatajudScraper, tmp_path):
+    """Três páginas: a sessão cai na segunda, a seguinte pede só a segunda e a terceira."""
+    sem_retomada = scraper.listar_processos(paginas=range(1, 4), tamanho_pagina=10, **FILTRO)
+
+    buscar = vars(DatajudScraper)["_buscar"]
+
+    def cai_na_segunda(self: DatajudScraper, alias: str, payload: dict[str, Any]) -> Any:
+        if queda.call_count == 2:
+            raise requests.ConnectionError("queda simulada na segunda página")
+        return buscar(self, alias, payload)
+
+    with (
+        mock.patch.object(DatajudScraper, "_buscar", side_effect=cai_na_segunda, autospec=True) as queda,
+        pytest.raises(ColetaParcialError) as erro,
+    ):
+        scraper.listar_processos(paginas=range(1, 4), tamanho_pagina=10, retomada=tmp_path, **FILTRO)
+    assert len(erro.value.resultado) == 10
+
+    with mock.patch.object(DatajudScraper, "_buscar", side_effect=buscar, autospec=True) as retomada:
+        df = scraper.listar_processos(paginas=range(1, 4), tamanho_pagina=10, retomada=tmp_path, **FILTRO)
+
+    assert retomada.call_count == 2  # a página 1 veio da pasta
+    pd.testing.assert_frame_equal(df, sem_retomada)

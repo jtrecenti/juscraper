@@ -107,10 +107,8 @@ def test_auto_chunk_false_para_no_teto_com_aviso(portal):
 
 
 def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
-    """As janelas mais recentes são baixadas; a mais antiga cai, e o erro leva as primeiras."""
-    portal.falhar = lambda params: (
-        params.get("periodoDataDe") == "2025-03-01" and params["periodoDataAte"] < "2025-03-31"
-    )
+    """As janelas mais recentes são baixadas; a que termina em 13/03 cai, e o erro leva as primeiras."""
+    portal.falhar = lambda params: params.get("periodoDataAte", "")[:10] == "2025-03-13"
 
     with pytest.raises(ColetaParcialError, match="dividida por data_publicacao") as erro:
         jus.scraper("tjmt").cjsg_download(

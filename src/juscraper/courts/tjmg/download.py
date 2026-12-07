@@ -5,6 +5,7 @@ import functools
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import requests
@@ -17,6 +18,9 @@ from juscraper.utils.pagination import (
     exigir_pagina,
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
+
+if TYPE_CHECKING:
+    from juscraper.utils.pagination import Retomada
 
 from .captcha import PortalCaptcha, exigir_captcha, repetir_revalidando
 from .parse import (
@@ -220,6 +224,7 @@ def cjsg_download(
     sleep_time: float,
     request_fn: RequestFn,
     session: requests.Session,
+    retomada: Retomada | None = None,
 ) -> list:
     """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
@@ -241,6 +246,9 @@ def cjsg_download(
         session: Compartilhada com ``request_fn`` (mesma session do
             :class:`HTTPScraper`). Precisamos do handle direto para ler o
             ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
+        retomada: A pasta da coleta retomável, repassada a
+            :func:`~juscraper.utils.divisao_por_data.baixar_com_teto`; com
+            ela, as páginas vão para a pasta, e o retorno é vazio.
 
     Returns:
         HTML bruto de cada página baixada.
@@ -251,7 +259,8 @@ def cjsg_download(
         return _fetch_page_revalidating(request_fn, session, {**_build_params(inp, pagina, total), **extra})
 
     base = _build_params(inp, 1, 1)
-    return _baixar(inp, _fetch_page(request_fn, base), pedir, base, sleep_time=sleep_time)
+    consulta = _Consulta(pedir, base)
+    return _baixar(inp, _fetch_page(request_fn, base), consulta, sleep_time=sleep_time, retomada=retomada)
 
 
 def _listas(first_html: str, base: dict) -> list[tuple[str | None, dict[str, str]]]:
@@ -392,10 +401,10 @@ class _Consulta:
 def _baixar(
     inp: InputCJSGTJMG,
     primeira: str,
-    pedir: Callable[[int, int, dict[str, str]], str],
-    base: dict,
+    consulta: _Consulta,
     *,
     sleep_time: float,
+    retomada: Retomada | None = None,
 ) -> list[str]:
     """Baixa a busca pelo ponto de entrada comum (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`).
 
@@ -411,14 +420,13 @@ def _baixar(
             (``DD/MM/AAAA``, ou ``None``), as páginas e os resultados por
             página (``tamanho_pagina``).
         primeira: A página 1 da busca, já baixada, que não é pedida de novo.
-        pedir: ``pedir(pagina, total, extra)``, como em :class:`_Consulta`.
-        base: Os parâmetros da página 1 da busca.
+        consulta: Os pedidos da busca (:class:`_Consulta`).
         sleep_time: Pausa, em segundos, entre as requisições.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
 
     Returns:
         O HTML de cada página baixada, sem os acórdãos repetidos entre janelas.
     """
-    consulta = _Consulta(pedir, base)
     inicio, fim = data_usuario_iso(inp.data_julgamento_inicio), data_usuario_iso(inp.data_julgamento_fim)
     busca: BuscaComTeto[_Pagina] = BuscaComTeto(
         tribunal="TJMG",
@@ -445,5 +453,6 @@ def _baixar(
         fim,
         auto_chunk=inp.auto_chunk,
         primeira=consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
+        retomada=retomada,
     )
     return [pagina.texto() for pagina in paginas]

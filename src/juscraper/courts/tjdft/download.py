@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.pagination import Contagem, RespostaJson, baixar_paginas_pedidas
+from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from .parse import cjsg_tabela
 
@@ -80,6 +80,7 @@ def cjsg_download(
     request_fn: RequestFn,
     sleep_time: float,
     base_url: str = BASE_URL,
+    retomada: Retomada | None = None,
 ) -> list[dict]:
     """Baixa os registros brutos da pesquisa de jurisprudência do TJDFT.
 
@@ -96,6 +97,8 @@ def cjsg_download(
         sleep_time: Pausa, em segundos, antes de cada página depois da
             primeira; o client passa ``self.sleep_time``.
         base_url: URL do endpoint de pesquisa.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Returns:
         Os registros do JSON da API, na ordem das páginas.
@@ -124,6 +127,7 @@ def cjsg_download(
         sleep_time=sleep_time,
         itens_da_pagina=_RESPOSTA.itens_da_pagina,
         itens="registros",
+        retomada=retomada,
     )
     return _registros(pages)
 

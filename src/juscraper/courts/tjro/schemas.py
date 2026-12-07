@@ -9,11 +9,12 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
 )
 
 
-class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin):
+class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Accepted input for TJRO ``cjsg`` / ``cjsg_download``.
 
     Wired em :meth:`juscraper.courts.tjro.client.TJROScraper.cjsg_download`

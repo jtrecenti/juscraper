@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download_manager
@@ -124,6 +125,11 @@ class TJROScraper(HTTPScraper):
                 * ``data_julgamento_inicio`` / ``data_julgamento_fim``
                   (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
                   ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             BotChallengeBlockedError: Quando o WAF do portal serve a página
@@ -188,14 +194,15 @@ class TJROScraper(HTTPScraper):
         termo_exato: bool = False,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa as respostas JSON brutas da CJSG do TJRO.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista das respostas JSON brutas, uma por página.
+            Lista das respostas JSON brutas, uma por página; com ``retomada``,
+                a pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJRO,
@@ -214,15 +221,23 @@ class TJROScraper(HTTPScraper):
             termo_exato=termo_exato,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download_manager(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        return baixar_com_retomada(
+            inp,
+            tribunal="TJRO",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download_manager(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+            ),
+        )
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte as respostas JSON baixadas da CJSG em DataFrame.
 
         Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download`.
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download`, ou a
+                pasta de ``retomada``, cujas tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse_manager(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager)

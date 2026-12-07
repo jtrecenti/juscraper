@@ -8,6 +8,7 @@ from juscraper.core.failures import FALHAS_DE_TRANSPORTE
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import coerce_br_date_columns
 from juscraper.utils.pagination import exigir_pagina
+from juscraper.utils.texto import chave_de_comparacao
 
 from .download import _RESULTADOS, TJPREmentaIndisponivelError, get_ementa_completa
 
@@ -15,11 +16,12 @@ _FALHAS_DA_EMENTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, TJPREme
 
 #: Texto que o portal mostra no lugar da ementa ainda não liberada ao público.
 EMENTA_PENDENTE = "Conteúdo pendente de análise e liberação para consulta pública."
+_CHAVE_EMENTA_PENDENTE = chave_de_comparacao(EMENTA_PENDENTE)
 
 
 def _ementa_pendente(texto: str) -> bool:
     """Diz se ``texto`` é o aviso do portal de ementa não liberada, e não uma ementa."""
-    return " ".join(texto.split()).casefold() == EMENTA_PENDENTE.casefold()
+    return chave_de_comparacao(texto) == _CHAVE_EMENTA_PENDENTE
 
 
 def _extract_processo(dados_td: Tag) -> str:
@@ -166,6 +168,29 @@ def _linha_com_ementa_pendente(row: Tag) -> bool:
 # com ``incluir_corte_idh``, toda linha (do TJ e da Corte IDH) traz ``fonte`` e ``caso``.
 _COLUNAS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
 _COLUNAS_CORTE_IDH = ["fonte", "caso"]
+
+
+def ajustar_tabela_gravada(tabela: pd.DataFrame, *, incluir_corte_idh: bool) -> pd.DataFrame:
+    """A tabela de uma pasta de ``retomada`` como :func:`cjsg_parse` a daria com ``incluir_corte_idh``.
+
+    A pasta guarda as páginas lidas como a coleta as leu: com as linhas da
+    Corte IDH e as colunas ``fonte`` e ``caso`` só quando a coleta foi feita
+    com ``incluir_corte_idh=True``. Dessa tabela sai também a sem a Corte IDH;
+    o contrário não tem como.
+
+    Raises:
+        ValueError: Com ``incluir_corte_idh=True`` e a pasta coletada sem a
+            Corte IDH.
+    """
+    gravada_com_corte_idh = "fonte" in tabela.columns
+    if incluir_corte_idh == gravada_com_corte_idh:
+        return tabela
+    if incluir_corte_idh:
+        raise ValueError(
+            "TJPR: a pasta de retomada foi coletada sem as linhas da Corte IDH. Para tê-las, colete em outra "
+            "pasta com cjsg(..., incluir_corte_idh=True)."
+        )
+    return tabela.loc[tabela["fonte"] != "Corte IDH", _COLUNAS].reset_index(drop=True)
 
 
 def cjsg_parse(

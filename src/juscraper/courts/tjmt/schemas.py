@@ -16,6 +16,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    RetomadaMixin,
     SearchBase,
     TamanhoPagina,
 )
@@ -51,7 +52,7 @@ def _recusar_identificador(valor: str, nome: str) -> None:
         raise ValueError(f"{nome} não aceita identificadores numéricos.")
 
 
-class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin):
+class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Entradas aceitas por ``cjsg`` e ``cjsg_download`` do TJMT.
 
     Endpoint REST JSON de produção.

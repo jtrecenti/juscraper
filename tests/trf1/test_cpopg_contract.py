@@ -149,7 +149,7 @@ def test_cpopg_parse_recusa_kwarg_desconhecido_alias_com_canonico_e_entrada_ause
         scraper.cpopg_parse([None], [CNJ_NORMAL], outro=1)
     with pytest.raises(ValueError, match="'brutos' e 'htmls'"):
         scraper.cpopg_parse([None], [CNJ_NORMAL], htmls=[None])
-    with pytest.raises(TypeError, match="exige brutos e id_cnj_list"):
+    with pytest.raises(TypeError, match="exige id_cnj_list"):
         scraper.cpopg_parse([None])
 
 
@@ -234,16 +234,16 @@ def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(t
 
     mocker.patch.object(Path, "write_bytes", autospec=True, side_effect=disco_cheio_na_segunda)
 
-    with pytest.warns(UserWarning, match="resposta_inesperada"):
+    with pytest.warns(UserWarning, match="erro_de_gravacao"):
         df = jus.scraper("trf1", sleep_time=0).cpopg(
             [CNJ_PAGINADO, CNJ_NORMAL], download_pecas=True, diretorio=str(tmp_path)
         )
 
     paginado, normal = df.iloc[0], df.iloc[1]
     assert paginado["processo"] == "1003063-27.2023.4.01.3304"
-    assert paginado["motivo_falha"] == "resposta_inesperada"
+    assert paginado["motivo_falha"] == "erro_de_gravacao"
     assert paginado["pecas"] == [str(tmp_path / CNJ_PAGINADO / f"{ids[0]}.pdf")]
-    assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "resposta_inesperada"} for i in ids[1:]]
+    assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[1:]]
     assert anterior.read_bytes() == b"coleta anterior"
     assert not list((tmp_path / CNJ_PAGINADO).glob("*.tmp"))
     assert normal["motivo_falha"] is None
@@ -266,7 +266,7 @@ def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lo
     # Um arquivo com o nome da pasta do 1º processo: criar a pasta levanta ``FileExistsError``.
     (tmp_path / CNJ_PAGINADO).write_bytes(b"")
 
-    with pytest.warns(UserWarning, match="resposta_inesperada") as avisos:
+    with pytest.warns(UserWarning, match="erro_de_gravacao") as avisos:
         df = jus.scraper("trf1", sleep_time=0).cpopg(
             [CNJ_PAGINADO, CNJ_NORMAL], download_pecas=True, diretorio=str(tmp_path)
         )
@@ -276,8 +276,8 @@ def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lo
 
     paginado, normal = df.iloc[0], df.iloc[1]
     assert paginado["processo"] == "1003063-27.2023.4.01.3304"
-    assert paginado["motivo_falha"] == "resposta_inesperada"
+    assert paginado["motivo_falha"] == "erro_de_gravacao"
     assert paginado["pecas"] == []
-    assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "resposta_inesperada"} for i in ids]
+    assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids]
     assert normal["motivo_falha"] is None
     assert len(normal["pecas"]) == len(ids_normal)

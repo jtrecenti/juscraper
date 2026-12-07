@@ -34,11 +34,12 @@ CASOS = sorted(
 )
 
 
-def test_casos_cobrem_os_lotes_do_esaj():
+def test_casos_cobrem_os_lotes_sobre_cjsg_e_cjpg():
     assert {(sigla, endpoint) for sigla, endpoint, _ in CASOS} == {
         *((sigla, "baixar_acordaos") for sigla in _COM_BAIXAR_ACORDAOS),
         *((sigla, "baixar_acordaos_por_processo") for sigla in _COM_BAIXAR_ACORDAOS_POR_PROCESSO),
         *((sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS),
+        ("stm", "baixar_inteiros_teores"),
     }
 
 

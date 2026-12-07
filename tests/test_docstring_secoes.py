@@ -18,7 +18,7 @@ import griffe
 import pytest
 
 from juscraper.utils.texto import para_ascii
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests.test_docstring_examples import _NOS_COM_DOCSTRING, _linhas_sem_margem, _recuo
 
 # Nome em português, sem acento e em minúsculas, -> cabeçalho que o griffe reconhece.
@@ -69,7 +69,7 @@ def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
 def _violacoes_do_pacote() -> list[str]:
     violacoes = []
     for relativo, arvore in arvores_do_pacote().items():
-        for no in ast.walk(arvore):
+        for no in nos_da_arvore(arvore):
             if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
                 continue
             primeiro = no.body[0]

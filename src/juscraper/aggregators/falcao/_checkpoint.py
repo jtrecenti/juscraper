@@ -9,10 +9,12 @@ que faltam.
 
 A busca dividida por data de juntada (``auto_chunk``) guarda as páginas de
 cada janela em :data:`JANELAS` (``janelas/{inicio}_{fim}/{colecao}_{pagina:04d}.json``),
-e o manifesto registra, em ``divisao``, o fim fixado na primeira sessão: a
-retomada refaz a mesma divisão lendo do disco as páginas já recebidas, e só
-requisita as que faltam. Ao fim, as páginas, sem os documentos repetidos entre
-janelas, vão para a raiz do checkpoint, e :data:`JANELAS` é removido.
+e o manifesto registra, em ``divisao``, o fim fixado na primeira sessão e a
+regra de corte das janelas: a retomada refaz a mesma divisão lendo do disco as
+páginas já recebidas, e só requisita as que faltam. A pasta dividida antes do
+corte proporcional não grava a regra e segue partindo as janelas ao meio. Ao
+fim, as páginas, sem os documentos repetidos entre janelas, vão para a raiz do
+checkpoint, e :data:`JANELAS` é removido.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from typing import cast
 
 from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
+from ...utils.pagination.retomada import CORTE_PROPORCIONAL, corte_proporcional_gravado
 from .parse import RESPOSTA
 
 MANIFESTO = "manifest.json"
@@ -56,17 +59,17 @@ def _divisao_valida(divisao: object) -> bool:
     )
 
 
-def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> tuple[int | None, dict | None]:
-    """Cria o checkpoint ou valida o existente; devolve o total e a divisão da sessão anterior."""
-    if not resume:
+def _abrir(diretorio: Path, identidade: dict) -> tuple[int | None, dict | None]:
+    """Cria o checkpoint na pasta vazia ou ausente, ou valida o existente; devolve o total e a divisão anterior."""
+    if not (diretorio / MANIFESTO).exists():
         if diretorio.exists() and (not diretorio.is_dir() or any(diretorio.iterdir())):
             raise ValueError(
-                f"checkpoint_dir ocupado ({diretorio}); use resume=True para continuar a coleta "
-                "ou outro diretório para uma coleta nova."
+                f"A pasta de retomada {diretorio} tem arquivos que não são de uma coleta do Falcao; "
+                "use uma pasta vazia ou nova."
             )
         _gravar_manifesto(diretorio, identidade, None)
         return None, None
-    corrompido = f"Checkpoint inexistente ou corrompido em {diretorio}"
+    corrompido = f"O manifesto da pasta de retomada {diretorio} está corrompido"
     try:
         manifesto = json.loads((diretorio / MANIFESTO).read_text(encoding="utf-8"))
         versao, anterior, total = manifesto["version"], manifesto["identity"], manifesto["total"]
@@ -83,10 +86,11 @@ def _abrir(diretorio: Path, identidade: dict, *, resume: bool) -> tuple[int | No
     if anterior != identidade:
         diferentes = sorted(k for k in anterior.keys() | identidade.keys() if anterior.get(k) != identidade.get(k))
         raise ValueError(
-            f"Checkpoint incompatível com a busca: {diretorio} guarda outra busca "
+            f"A pasta de retomada {diretorio} guarda outra busca "
             f"(parâmetros do backend que diferem: {', '.join(diferentes)}). "
-            "Repita os mesmos filtros ou use outro diretório."
+            "Repita os mesmos filtros ou use outra pasta."
         )
+    corte_proporcional_gravado(divisao, diretorio)  # levanta na regra de corte desconhecida
     return total, divisao
 
 
@@ -132,19 +136,20 @@ class Checkpoint:
         diretorio: Pasta do checkpoint.
         identidade: Parâmetros da busca enviados ao backend, sem página nem
             sessão. ``colecao`` entra no nome dos arquivos de página.
-        resume: ``False`` exige pasta ausente ou vazia; ``True`` exige o
-            manifesto de uma busca com a mesma ``identidade``.
+
+    A pasta com :data:`MANIFESTO` é retomada e precisa guardar a mesma
+    ``identidade``; a vazia ou ausente começa uma coleta nova.
 
     Raises:
-        ValueError: Pasta ocupada sem ``resume``; checkpoint inexistente,
-            corrompido ou de outra busca com ``resume``.
+        ValueError: Pasta com outros arquivos e sem manifesto; manifesto
+            corrompido ou de outra busca.
     """
 
-    def __init__(self, diretorio: Path, identidade: dict, *, resume: bool) -> None:
+    def __init__(self, diretorio: Path, identidade: dict) -> None:
         self.diretorio = diretorio
         self.identidade = identidade
         self.colecao: str = identidade["colecao"]
-        self.total, self.divisao = _abrir(diretorio, identidade, resume=resume)
+        self.total, self.divisao = _abrir(diretorio, identidade)
         # As páginas da raiz de uma busca dividida não seguem a numeração da busca: não há o que pular.
         self.gravadas = set() if self.divisao is not None else _paginas_gravadas(diretorio, self.colecao)
 
@@ -152,6 +157,11 @@ class Checkpoint:
     def fim_da_divisao(self) -> str | None:
         """O fim (``AAAA-MM-DD``) fixado quando a busca foi dividida; ``None`` se ela não foi."""
         return None if self.divisao is None else self.divisao["fim"]
+
+    @property
+    def corte_proporcional(self) -> bool:
+        """Se as janelas da divisão se cortam na proporção do total (:func:`corte_proporcional_gravado`)."""
+        return corte_proporcional_gravado(self.divisao, self.diretorio)
 
     @property
     def divisao_concluida(self) -> bool:
@@ -172,7 +182,7 @@ class Checkpoint:
         teto, parte a janela antes de baixá-la. Sem ele (janela de um dia só,
         que não é partida), a página é pedida de novo com o fim.
         """
-        self.divisao = {"fim": fim, "concluida": False}
+        self.divisao = {"fim": fim, "concluida": False, "corte": CORTE_PROPORCIONAL}
         self._gravar()
         primeira = self.diretorio / f"{self.colecao}_0001.json"
         if inicio_da_busca is not None and primeira.exists():

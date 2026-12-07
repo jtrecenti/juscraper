@@ -18,17 +18,15 @@ from pathlib import Path
 import pandas as pd
 from tqdm import tqdm
 
-from ...core.avisos import avisar
-from ...core.exceptions import BloqueioAntiBotWarning
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
+    avisar_falhas,
     motivo_falha_ou_inesperada,
-    resumir_falhas,
 )
 from ...utils.cnj import clean_cnj, format_cnj
+from .._esaj.processo import SINAL_NAO_ENCONTRADO
 from ._tentativas import TentativasEsgotadasError
 
 FALHAS_DO_PROCESSO: tuple[type[Exception], ...] = (OSError, ValueError, TentativasEsgotadasError)
@@ -111,8 +109,9 @@ def _baixar_um(id_cnj: object, baixar: Callable[[str], bool], logger: logging.Lo
 def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str) -> None:
     """Um único ``UserWarning`` com os processos sem arquivo e os arquivos ilegíveis, se houver.
 
-    Sai como :class:`BloqueioAntiBotWarning` quando algum motivo é
-    ``bloqueio_anti_bot``, como em :func:`juscraper.core.failures.avisar_falhas`.
+    É o :func:`juscraper.core.failures.avisar_falhas`, com a descrição das
+    duas fontes de falha e o sinal do ``nao_encontrado`` do eSAJ
+    (:data:`~juscraper.courts._esaj.processo.SINAL_NAO_ENCONTRADO`).
 
     Args:
         sem_arquivo: ``{CNJ formatado: motivo}``, como devolvem os downloads.
@@ -121,20 +120,17 @@ def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: s
         onde: Onde as falhas saem com ``motivo_falha``, como
             ``"Eles saem na tabela basicos"``.
     """
-    entradas = [f"{cnj}: {motivo}" for cnj, motivo in sem_arquivo.items()] + ilegiveis
-    if not entradas:
-        return
     descricao = " ou ".join(
         nome for nome, itens in (("consulta(s) de processo", sem_arquivo), ("leitura(s) de arquivo", ilegiveis))
         if itens
     )
-    mensagem = f"{metodo}: {resumir_falhas(entradas, descricao)} {onde}, com o motivo em motivo_falha."
-    if MOTIVO_NAO_ENCONTRADO in sem_arquivo.values():
-        mensagem += (
-            f" {MOTIVO_NAO_ENCONTRADO}: a consulta pública não mostra o número, que pode não existir "
-            "ou estar em segredo de justiça."
-        )
-    avisar(mensagem, BloqueioAntiBotWarning if MOTIVO_BLOQUEIO_ANTI_BOT in sem_arquivo.values() else UserWarning)
+    avisar_falhas(
+        [f"{cnj}: {motivo}" for cnj, motivo in sem_arquivo.items()] + ilegiveis,
+        metodo,
+        descricao,
+        f"{onde}, com o motivo em {COLUNA_MOTIVO_FALHA}.",
+        sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
+    )
 
 
 ARQUIVO_FALHAS = "falhas_download.json"

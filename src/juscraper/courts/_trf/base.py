@@ -12,11 +12,13 @@ diverges, the classe form-field shape). Mirrors ``courts/_esaj/base.py``:
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, NamedTuple, TypeVar
+from typing import Any, ClassVar, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -24,26 +26,23 @@ import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
+from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import exigir_inteiro_positivo, recusar_kwargs_sem_efeito
-from ...core.download import gravar_arquivo
-from ...core.exceptions import BotChallengeBlockedError, ExtraAusenteError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
-    avisar_falhas,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    linha_com_colunas,
     linhas_de_processos,
-    motivo_falha_ou_inesperada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...schemas import CnjInputBase
+from ...core.pecas import ConsultaComPecas, avisar_falhas_da_tabela, baixar_pecas
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
-    BROWSER_HEADERS,
     DETALHE,
     DOCUMENTOS,
     MOVIMENTACOES,
@@ -69,27 +68,12 @@ _T = TypeVar("_T")
 
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
-
-    A linha não lida traz só ``id_cnj`` (e ``motivo_falha``); sem o preenchimento,
-    um lote sem nenhuma linha lida sairia sem as colunas do detalhe (#442).
-    """
-    return pd.DataFrame([{**dict.fromkeys(COLUNAS_DETALHE), **row} for row in rows])
+    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
+    return pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
 
 
-class _Consulta(NamedTuple):
-    """Resultado da consulta de um CNJ (peças só com ``download_pecas``).
-
-    ``encerradas`` conta as peças do fim de ``pecas_falhas`` que entraram lá
-    porque o download das peças parou (bloqueio ou erro de gravação), com o
-    ``motivo`` do processo.
-    """
-
-    html: str | None
-    motivo: str | None
-    pecas: list[str]
-    pecas_falhas: list[dict[str, str]]
-    encerradas: int = 0
+_Consulta = ConsultaComPecas[str]
+"""Consulta de um CNJ, com o HTML do detalhe em ``bruto``."""
 
 
 @dataclass
@@ -105,14 +89,6 @@ class _SessaoDasPecas:
     sem_ca: bool = False
 
 
-def _encerrar_pecas(
-    html: str, motivo: str, paths: list[str], falhas: list[dict[str, str]], restantes: list[tuple[str, str]]
-) -> _Consulta:
-    """A consulta cujas peças pararam: a peça da vez e as seguintes, que não são pedidas, também faltam."""
-    falhas = [*falhas, *({"id": d, COLUNA_MOTIVO_FALHA: motivo} for _, d in restantes)]
-    return _Consulta(html, motivo, paths, falhas, encerradas=len(restantes))
-
-
 class TRFConsultaScraper(HTTPScraper):
     """Base scraper for a TRF PJe ConsultaPública (1º grau) deployment.
 
@@ -124,7 +100,7 @@ class TRFConsultaScraper(HTTPScraper):
     #: Short name (``"TRF1"``) — drives logging, tqdm, error messages, bot check.
     TRIBUNAL_NAME: str = ""
     #: Pydantic schema validating ``cpopg`` kwargs (``extra="forbid"``).
-    INPUT_CPOPG: type[CnjInputBase] = InputCpopgTRF
+    INPUT_CPOPG: type[InputCpopgTRF] = InputCpopgTRF
     #: PJe classe form field. Every current deployment uses the ``classeJudicial``
     #: autocomplete; a deployment with another component overrides it.
     CLASSE_FIELD_NAME: str = "classeJudicial"
@@ -254,8 +230,8 @@ class TRFConsultaScraper(HTTPScraper):
         )
         return True
 
-    def _coerce_id_cnj(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> list[str]:
-        """Valida via pydantic e devolve os CNJs limpos, com 20 dígitos.
+    def _validar(self, id_cnj: str | list[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF, list[str]]:
+        """Valida via pydantic e devolve a entrada validada e os CNJs limpos, com 20 dígitos.
 
         ``metodo`` é o método público chamado, citado no ``TypeError`` de kwarg
         desconhecido.
@@ -266,7 +242,7 @@ class TRFConsultaScraper(HTTPScraper):
             raise_on_extra_kwargs(exc, self._rotulo(metodo), schema_cls=self.INPUT_CPOPG)
             raise
         raw = inp.id_cnj if isinstance(inp.id_cnj, list) else [inp.id_cnj]
-        return [clean_cnj(c) for c in raw]
+        return inp, [clean_cnj(c) for c in raw]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """Run the search/detail flow for a single CNJ.
@@ -313,7 +289,9 @@ class TRFConsultaScraper(HTTPScraper):
             detail = com_paginas_extras(self, detail, tabela, ca)
         return detail
 
-    def _baixar(self, cnjs: list[str], pecas_dir: str | None = None) -> list[_Consulta]:
+    def _baixar(
+        self, cnjs: list[str], pecas_dir: str | None = None, retomada: Retomada | None = None
+    ) -> list[_Consulta]:
         """A consulta de cada CNJ, na ordem da entrada.
 
         Com ``pecas_dir``, as peças de cada processo são baixadas logo depois
@@ -326,7 +304,8 @@ class TRFConsultaScraper(HTTPScraper):
         bloqueio vai para a lista de peças que falharam, com o motivo, e as
         demais seguem. ``ExtraAusenteError`` (extra ``juscraper[waf]`` ausente)
         propaga. O lote também é encerrado pelo teto de renovações da sessão
-        (:meth:`_sessao_recusada_sempre`).
+        (:meth:`_sessao_recusada_sempre`). Com ``retomada``, cada CNJ vai para
+        a pasta como a linha que :meth:`_tabela` dá a ele (unidade ``item``).
         """
         self._renovacoes_falhas = 0
         return consultar_em_lote(
@@ -336,7 +315,30 @@ class TRFConsultaScraper(HTTPScraper):
             lambda motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
             sleep_time=self.sleep_time,
             encerrar=self._sessao_recusada_sempre,
+            retomada=retomada,
+            tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
         )
+
+    def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
+        """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
+        return str(baixar_com_retomada(
+            inp,
+            tribunal=self.TRIBUNAL_NAME,
+            metodo="cpopg",
+            unidade="item",
+            baixar=lambda retomada: self._baixar(cnjs, pecas_dir, retomada),
+        ))
+
+    def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
+        """As linhas das ``consultas``, como no :meth:`cpopg`; com ``pecas``, as colunas das peças."""
+        htmls = [c.bruto for c in consultas]
+        rows = linhas_de_processos(cnjs, htmls, [c.motivo for c in consultas], parse=parse_detail, logger=logger)
+        df = _detalhe_em_dataframe(rows)
+        if pecas:
+            df["pecas"] = [c.pecas for c in consultas]
+            # Os stubs do pandas não aceitam coluna de listas.
+            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
+        return df
 
     def _consultar(self, cnj: str, pecas_dir: str | None) -> _Consulta:
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""
@@ -363,7 +365,7 @@ class TRFConsultaScraper(HTTPScraper):
         self,
         id_cnj: str | list[str],
         **kwargs: Any,
-    ) -> list[str | None]:
+    ) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj``.
 
         Falhas individuais não interrompem o lote; um bloqueio anti-bot
@@ -375,14 +377,16 @@ class TRFConsultaScraper(HTTPScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Nenhum outro parâmetro é aceito; ``download_pecas=True``
-                e um ``diretorio``, que só valem no :meth:`cpopg`, levantam
-                ``TypeError``.
+            **kwargs: Só ``retomada``, como em :meth:`cpopg`;
+                ``download_pecas=True`` e um ``diretorio``, que só valem no
+                :meth:`cpopg`, levantam ``TypeError``.
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
                 ``None`` indica processo que a consulta pública não devolveu:
-                sigilo, CNJ inexistente ou falha da requisição.
+                sigilo, CNJ inexistente ou falha da requisição. Com
+                ``retomada``, a pasta, com a linha de :meth:`cpopg` de cada CNJ,
+                que :meth:`cpopg_parse` lê.
 
         Raises:
             TypeError: Kwarg desconhecido, ``download_pecas=True`` ou um
@@ -392,15 +396,19 @@ class TRFConsultaScraper(HTTPScraper):
             kwargs, self.INPUT_CPOPG, ("download_pecas", "diretorio"), self._rotulo("cpopg_download"),
             "para baixar as peças, use cpopg(..., download_pecas=True)",
         )
-        cnjs = self._coerce_id_cnj(id_cnj, "cpopg_download", **kwargs)
+        inp, cnjs = self._validar(id_cnj, "cpopg_download", **kwargs)
+        if inp.retomada is not None:
+            pasta = self._baixar_na_pasta(inp, cnjs, None)
+            avisar_falhas_da_tabela(self.cpopg_parse(pasta), self._rotulo("cpopg_download"))
+            return pasta
         consultas = self._baixar(cnjs)
         self._avisar(cnjs, [c.motivo for c in consultas], "cpopg_download")
-        return [c.html for c in consultas]
+        return [c.bruto for c in consultas]
 
     def cpopg_parse(
         self,
-        htmls: list[str | None],
-        id_cnj_list: list[str],
+        htmls: list[str | None] | PastaDeRetomada,
+        id_cnj_list: list[str] | None = None,
     ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
@@ -416,17 +424,23 @@ class TRFConsultaScraper(HTTPScraper):
 
         Args:
             htmls: Lista devolvida por :meth:`cpopg_download`, com o HTML ou
-                ``None`` de cada CNJ.
-            id_cnj_list: CNJs na mesma ordem de ``htmls``.
+                ``None`` de cada CNJ, ou a pasta de ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``htmls``; obrigatório com a
+                lista, dispensado com a pasta.
 
         Returns:
             Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
-                ``motivo_falha``.
+                ``motivo_falha`` (que vem com a pasta).
 
         Raises:
+            TypeError: Lista sem ``id_cnj_list``.
             ValueError: Quando ``htmls`` e ``id_cnj_list`` têm tamanhos
                 diferentes.
         """
+        if isinstance(htmls, (str, os.PathLike)):
+            return tabela_da_retomada(htmls, lambda _: self._tabela([], [], pecas=False))
+        if id_cnj_list is None:
+            raise TypeError(f"{self._rotulo('cpopg_parse')} exige id_cnj_list com a lista de htmls")
         if len(htmls) != len(id_cnj_list):
             raise ValueError(
                 "htmls and id_cnj_list must have the same length "
@@ -472,8 +486,15 @@ class TRFConsultaScraper(HTTPScraper):
                 para esta chamada. Quando omitido, usa ``download_path`` (que
                 vira um ``tempfile.mkdtemp()`` se nada for passado ao construtor).
                 Só tem efeito com ``download_pecas=True``.
-            **kwargs: Nenhum outro parâmetro é aceito; nome desconhecido
-                levanta ``TypeError``.
+            **kwargs: Só o argumento abaixo; nome desconhecido levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada CNJ vai para ela assim que consultado, e
+                  repetir a chamada com os mesmos CNJs e a mesma pasta
+                  consulta só os que faltam ou que falharam por motivo
+                  passageiro; a tabela devolvida é a da pasta. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Returns:
             DataFrame com uma linha por CNJ. Colunas: ``id_cnj``, ``processo``,
@@ -492,7 +513,7 @@ class TRFConsultaScraper(HTTPScraper):
                 no aviso dos processos, pelo ``motivo_falha`` da linha. Um erro
                 ao gravar uma peça (disco cheio, sem permissão) encerra as peças
                 daquele processo: a peça e as seguintes, que não são pedidas,
-                entram em ``pecas_falhas`` com ``resposta_inesperada``, a linha
+                entram em ``pecas_falhas`` com ``erro_de_gravacao``, a linha
                 sai com o detalhe e esse ``motivo_falha``, que, como o bloqueio,
                 sai só no aviso dos processos, e o lote segue. A sessão do PJe
                 que expira no meio das peças é renovada uma vez por processo, e
@@ -538,7 +559,7 @@ class TRFConsultaScraper(HTTPScraper):
             >>> trf1 = jus.scraper("trf1")  # ou "trf5"
             >>> df = trf1.cpopg("0000000-00.0000.0.00.0000")
         """
-        cnjs = self._coerce_id_cnj(
+        inp, cnjs = self._validar(
             id_cnj,
             "cpopg",
             download_pecas=download_pecas,
@@ -546,42 +567,23 @@ class TRFConsultaScraper(HTTPScraper):
             **kwargs,
         )
         pecas_dir = self._pasta_das_pecas(self._rotulo("cpopg"), diretorio=diretorio, download_pecas=download_pecas)
-        consultas = self._baixar(cnjs, pecas_dir)
-        htmls = [c.html for c in consultas]
-        motivos = [c.motivo for c in consultas]
-        rows = linhas_de_processos(cnjs, htmls, motivos, parse=parse_detail, logger=logger)
-        self._avisar(cnjs, [r[COLUNA_MOTIVO_FALHA] for r in rows], "cpopg")
-        df = _detalhe_em_dataframe(rows)
-        if download_pecas:
-            df["pecas"] = [c.pecas for c in consultas]
-            # Os stubs do pandas não aceitam coluna de listas.
-            df["pecas_falhas"] = [c.pecas_falhas for c in consultas]  # type: ignore[assignment]
-            self._avisar_pecas(cnjs, consultas)
+        if inp.retomada is None:
+            df = self._tabela(self._baixar(cnjs, pecas_dir), cnjs, pecas=download_pecas)
+        else:
+            pasta = self._baixar_na_pasta(inp, cnjs, pecas_dir)
+            df = tabela_da_retomada(pasta, lambda _: self._tabela([], [], pecas=download_pecas))
+        avisar_falhas_da_tabela(df, self._rotulo("cpopg"))
         return df
-
-    def _avisar_pecas(self, cnjs: list[str], consultas: list[_Consulta]) -> None:
-        """Um ``UserWarning`` com as peças que falharam sem encerrar as peças do processo."""
-        # O bloqueio e o erro de gravação, que encerram as peças, já estão no
-        # aviso dos processos, pelo motivo_falha da linha.
-        falhas = [
-            f"processo {cnj}, peça {f['id']}: {f[COLUNA_MOTIVO_FALHA]}"
-            for cnj, c in zip(cnjs, consultas, strict=True)
-            for f in c.pecas_falhas[: len(c.pecas_falhas) - c.encerradas]
-        ]
-        avisar_falhas(
-            falhas,
-            self._rotulo("cpopg"),
-            "download(s) de peça",
-            "As peças que faltam estão na coluna pecas_falhas.",
-        )
 
     def _pecas_do_processo(
         self, cnj: str, html: str, base_dir: str
     ) -> _Consulta:
         """A consulta de um processo com as peças.
 
-        O motivo é ``bloqueio_anti_bot`` quando o download parou num bloqueio, e
-        ``resposta_inesperada`` quando parou num erro ao gravar uma peça.
+        O bloqueio anti-bot e o erro ao gravar uma peça param as peças do
+        processo (:func:`~juscraper.core.pecas.baixar_pecas`), e a consulta
+        sai com ``bloqueio_anti_bot`` ou ``erro_de_gravacao``; o lote segue no
+        erro de gravação.
 
         A sessão que expira no meio das peças é renovada uma vez por processo
         (:meth:`_peca`). A peça sem ``ca`` na sessão nova vai para as falhas
@@ -589,41 +591,16 @@ class TRFConsultaScraper(HTTPScraper):
         ``sleep_time``.
         """
         proc_dir = Path(base_dir) / cnj
-        paths: list[str] = []
-        falhas: list[dict[str, str]] = []
-        documentos = extract_documento_urls(html)
         sessao = _SessaoDasPecas()
-        for i, (ca, doc_id) in enumerate(documentos):
-            try:
-                content = self._peca(cnj, ca, doc_id, sessao)
-            except BotChallengeBlockedError as exc:
-                logger.warning(
-                    "%s: bloqueio anti-bot na peça %s do %s; as peças param aqui: %s",
-                    self.TRIBUNAL_NAME, doc_id, cnj, exc,
-                )
-                return _encerrar_pecas(html, MOTIVO_BLOQUEIO_ANTI_BOT, paths, falhas, documentos[i:])
-            except ExtraAusenteError:
-                raise
-            except Exception as exc:  # noqa: BLE001 — resiliência por peça
-                logger.warning("Erro ao baixar peça %s do %s: %s", doc_id, cnj, exc)
-                falhas.append({"id": doc_id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)})
-                continue
+
+        def pedir(ca: str, doc_id: str) -> tuple[Path, bytes] | dict[str, Any]:
+            content = self._peca(cnj, ca, doc_id, sessao)
             if content is None:
-                falhas.append({"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
-                continue
-            path = proc_dir / f"{doc_id}.html"
-            try:
-                gravar_arquivo(content, path)
-            except OSError as exc:
-                # Erro de disco (cheio, sem permissão) tende a se repetir nas
-                # peças seguintes, então elas param; o lote segue.
-                logger.warning(
-                    "%s: erro ao gravar a peça %s do %s; as peças do processo param aqui: %s",
-                    self.TRIBUNAL_NAME, doc_id, cnj, exc,
-                )
-                return _encerrar_pecas(html, MOTIVO_RESPOSTA_INESPERADA, paths, falhas, documentos[i:])
-            paths.append(str(path))
-        return _Consulta(html, None, paths, falhas)
+                return {"id": doc_id, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
+            return proc_dir / f"{doc_id}.html", content
+
+        pecas = [(doc_id, partial(pedir, ca, doc_id)) for ca, doc_id in extract_documento_urls(html)]
+        return baixar_pecas(html, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=logger)
 
     def _peca(self, cnj: str, ca: str, doc_id: str, sessao: _SessaoDasPecas) -> bytes | None:
         """O conteúdo da peça ``doc_id``, renovando a sessão uma vez por processo se ela expirou.

@@ -24,6 +24,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
@@ -206,13 +207,13 @@ def test_listar_comunicacoes_no_results(mocker):
 )
 @responses.activate
 def test_listar_comunicacoes_exige_pesquisa_ou_numero_processo(kwargs):
-    """Sem termo nem número com dígitos, o client levanta antes do schema e da rede.
+    """Sem termo nem número com dígitos, o schema recusa antes da rede.
 
     Um número sem dígitos iria à API como ``numeroProcesso=""``, e o termo só com
     espaços como ``texto=   ``: a API responde às duas como à consulta sem filtro
     (01/12/2026, ``count`` 10.000).
     """
-    with pytest.raises(ValueError, match="informe pesquisa, numero_processo ou os dois"):
+    with pytest.raises(ValidationError, match="informe pesquisa, numero_processo ou os dois"):
         jus.scraper("comunica_cnj").listar_comunicacoes(**kwargs)
 
     assert len(responses.calls) == 0

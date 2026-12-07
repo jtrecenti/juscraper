@@ -34,13 +34,16 @@ from juscraper.core.failures import (
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
+    descrever_erro,
     e_status,
     e_token_invalido,
+    linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
     status_http,
+    texto_do_erro,
 )
 
 
@@ -141,6 +144,26 @@ def test_avisar_falhas_fecha_com_a_consequencia_pedida():
         avisar_falhas(["peça 1: http_404"], "Scraper.metodo", "download(s) de peça", "Veja a coluna x.")
 
 
+def test_avisar_falhas_explica_o_nao_encontrado_com_o_sinal_do_chamador():
+    """Com ``nao_encontrado`` na lista, o aviso acaba com o sinal que o scraper passou."""
+    falhas = ["processo 1: timeout", "processo 2: nao_encontrado"]
+    with pytest.warns(UserWarning, match=r"nao_encontrado\. nao_encontrado: a fonte diz 404\. Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado="a fonte diz 404")
+
+
+@pytest.mark.parametrize(
+    ("falhas", "sinal"),
+    [
+        (["processo 1: timeout"], "a fonte diz 404"),
+        (["processo 2: nao_encontrado"], None),
+    ],
+    ids=["sem_nao_encontrado", "sem_sinal"],
+)
+def test_avisar_falhas_sem_nao_encontrado_ou_sem_sinal_nao_acrescenta_frase(falhas, sinal):
+    with pytest.warns(UserWarning, match=r"Veja a coluna x\.$"):
+        avisar_falhas(falhas, "X.cpopg", "consulta(s)", "Veja a coluna x.", sinal_nao_encontrado=sinal)
+
+
 class _ComMotivo(RuntimeError, failures.ErroComMotivo):
     motivo = "limite_de_requisicoes"
 
@@ -182,6 +205,25 @@ def test_pagina_inesperada_tem_motivo_resposta_inesperada():
 def test_avisar_falhas_sem_falha_nao_avisa(recwarn):
     avisar_falhas([], "Scraper.metodo", "download(s) de documento")
     assert len(recwarn) == 0
+
+
+def test_descrever_erro_traz_o_repr_e_as_notas():
+    erro = ValueError("x")
+    assert descrever_erro(erro) == "ValueError('x')"
+    erro.add_note("Primeira.")
+    erro.add_note("Segunda.")
+    # Sem o ponto final, que a frase de quem chama fecha.
+    assert descrever_erro(erro) == "ValueError('x') Primeira. Segunda"
+    assert texto_do_erro(erro) == "x Primeira. Segunda."
+
+
+def test_descrever_erro_aceita_nota_que_nao_e_texto():
+    """A nota fora de ``str`` (que o traceback aceita) sai pelo ``str`` dela, sem derrubar a mensagem."""
+    erro = ValueError("x")
+    vars(erro)["__notes__"] = [42]
+    assert descrever_erro(erro) == "ValueError('x') 42"
+    vars(erro)["__notes__"] = "não é lista"
+    assert descrever_erro(erro) == "ValueError('x')"
 
 
 def test_anotar_falhas_anteriores_so_com_falhas():
@@ -358,6 +400,11 @@ def test_linhas_de_processos():
         {"id_cnj": "3", COLUNA_MOTIVO_FALHA: "resposta_inesperada"},
         {"id_cnj": "4", COLUNA_MOTIVO_FALHA: "bloqueio_anti_bot"},
     ]
+
+
+def test_linha_com_colunas_mantem_os_valores_e_as_chaves_de_fora():
+    assert linha_com_colunas({"extra": 1, "b": 2}, ("a", "b")) == {"a": None, "b": 2, "extra": 1}
+    assert list(linha_com_colunas({"extra": 1, "b": 2}, ("a", "b"))) == ["a", "b", "extra"]
 
 
 def test_avisar_falhas_de_processos():

@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import cjsg_download
@@ -71,14 +72,15 @@ class TJBAScraper(HTTPScraper):
         tamanho_pagina: int = 10,
         auto_chunk: bool = True,
         **kwargs: Any,
-    ) -> list:
+    ) -> list | str:
         """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA.
 
         Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a
         lista completa.
 
         Returns:
-            Lista dos dicionários brutos da resposta GraphQL, um por página.
+            Lista dos dicionários brutos da resposta GraphQL, um por página;
+                com ``retomada``, a pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
             InputCJSGTJBA,
@@ -101,23 +103,30 @@ class TJBAScraper(HTTPScraper):
             tamanho_pagina=tamanho_pagina,
             auto_chunk=auto_chunk,
         )
-        return cjsg_download(
+        return baixar_com_retomada(
             inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
+            tribunal="TJBA",
+            metodo="cjsg",
+            baixar=lambda retomada: cjsg_download(
+                inp,
+                request_fn=self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+            ),
         )
 
-    def cjsg_parse(self, resultados_brutos: list) -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados brutos do TJBA em DataFrame.
 
         Args:
             resultados_brutos: Dicionários da resposta, como devolvidos por
-                :meth:`cjsg_download`.
+                :meth:`cjsg_download`, ou a pasta de ``retomada``, cujas
+                tabelas são juntadas.
 
         Returns:
             Uma linha por decisão.
         """
-        return cjsg_parse(resultados_brutos)
+        return tabela_da_retomada(resultados_brutos, cjsg_parse)
 
     def cjsg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -189,7 +198,14 @@ class TJBAScraper(HTTPScraper):
                 páginas que faltam. Com ``False``, ``None`` baixa as páginas até
                 o teto e emite ``UserWarning``. Sem efeito com ``paginas``
                 explícito.
-            **kwargs: Nenhum nome extra é aceito; qualquer outro levanta ``TypeError``.
+            **kwargs: Filtro aceito só por nome; qualquer outro nome levanta
+                ``TypeError``.
+
+                * ``retomada`` (str | Path | None): Pasta da coleta
+                  retomável. Cada página lida vai para ela, e repetir a
+                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
+                  páginas que faltam. Detalhes em
+                  ``docs/api-conventions.qmd``, "Resumable collection".
 
         Raises:
             InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo

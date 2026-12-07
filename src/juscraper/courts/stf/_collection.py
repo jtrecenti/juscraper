@@ -92,7 +92,7 @@ class Collection:
             "payload": build_payload(entrada, tamanho_pagina=0),
             "contract": "exact-counts-disjoint-days-id-order-v2",
         }
-        self.store = Checkpoint(entrada.checkpoint_dir, resume=entrada.resume, identity=identidade)
+        self.store = Checkpoint(entrada.retomada, identity=identidade)
         self.requested = False
 
     def payload(self, window: Window, page: int = 1, size: int = 0) -> dict:

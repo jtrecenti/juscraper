@@ -31,7 +31,9 @@ def pagina_1(tjgo: TJGOScraper) -> pd.DataFrame:
 
 @pytest.fixture(scope="module")
 def brutos_1_e_2(tjgo: TJGOScraper) -> list:
-    return tjgo.cjsg_download(pesquisa="dano moral", paginas=range(1, 3))
+    brutos = tjgo.cjsg_download(pesquisa="dano moral", paginas=range(1, 3))
+    assert isinstance(brutos, list)
+    return brutos
 
 
 @pytest.mark.integration
