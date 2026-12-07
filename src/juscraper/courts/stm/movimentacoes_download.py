@@ -2,45 +2,44 @@
 
 O modal ``movimentacoes`` responde HTTP 200 vazio tanto ao processo sem
 movimentação quanto a uma falha passageira do portal, sem nada que as
-distinga. Por isso o lote dá duas rodadas: a segunda pede de novo, depois de
-uma pausa, o que veio vazio ou falhou por motivo passageiro, e o que continua
-vazio sai com ``vazio`` ``True``. Na coleta dos 124.707 processos físicos de
-05/12/2026, 744 vieram vazios e continuaram vazios no segundo pedido: a
-segunda rodada é a guarda contra a falha passageira, não a correção de uma
-falha observada.
+distinga. Por isso o lote dá duas rodadas
+(:func:`~juscraper.courts.stm.lote.consultar_em_duas_rodadas`): a segunda
+pede de novo, depois de uma pausa, o que veio vazio ou falhou por motivo
+passageiro, e o que continua vazio sai com ``vazio`` ``True``. Na coleta dos
+124.707 processos físicos de 05/12/2026, 744 vieram vazios e continuaram
+vazios no segundo pedido: a segunda rodada é a guarda contra a falha
+passageira, não a correção de uma falha observada.
 """
 from __future__ import annotations
 
 import logging
-import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 import pandas as pd
-from tqdm.auto import tqdm
 
 from ...core.avisos import avisar
 from ...core.failures import (
-    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_ENTRADA_INVALIDA,
-    MOTIVOS_DEFINITIVOS,
     avisar_falhas,
-    consultar_em_lote,
     consultar_processo,
     exemplos_do_aviso,
 )
 from ...core.http import RequestFn
 from ...utils.pagination import Retomada
 from .download import BASE_URL, baixar_pagina, build_modal_params
-from .lote import MOTIVO_RESPOSTA_VAZIA, id_do_portal_valido
+from .lote import (
+    MOTIVO_RESPOSTA_VAZIA,
+    SEGUNDA_RODADA_JA_PEDIU,
+    consultar_em_duas_rodadas,
+    id_do_portal_valido,
+    separar_falhas_e_vazios,
+)
 from .movimentacoes_parse import ConsultaDeMovimentacoes, ler_movimentacoes, movimentacoes_parse_manager
 
 logger = logging.getLogger("juscraper.stm")
 
 MODAL_URL = BASE_URL.replace("consulta.php", "modal_feitos.php")
-
-#: Pausa, em segundos, antes da segunda rodada, a dos processos que vieram vazios ou falharam.
-PAUSA_ANTES_DA_SEGUNDA_RODADA = 5.0
 
 
 def _baixar_um(request_fn: RequestFn, id_processo: str) -> str:
@@ -71,28 +70,23 @@ def _tabela_do_item(_id_processo: object, consulta: ConsultaDeMovimentacoes) -> 
     return movimentacoes_parse_manager([consulta])
 
 
-def _repetir(consulta: ConsultaDeMovimentacoes) -> bool:
-    """Se a segunda rodada pede o processo de novo: veio vazio ou falhou por motivo passageiro."""
-    return consulta.motivo is not None and consulta.motivo not in MOTIVOS_DEFINITIVOS
-
-
-def movimentacoes_download_manager(  # noqa: PLR0913 - o lote, o pedido, as pausas, a pasta e o aviso
+def movimentacoes_download_manager(
     ids: Sequence[Any],
     *,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
-    pausa: float = PAUSA_ANTES_DA_SEGUNDA_RODADA,
     metodo: str = "STMScraper.movimentacoes",
 ) -> list[ConsultaDeMovimentacoes]:
     """A consulta de cada processo, na ordem de ``ids``, em duas rodadas.
 
-    A primeira pede cada processo. A segunda, depois de ``pausa`` segundos,
-    pede de novo os que vieram vazios ou falharam por motivo passageiro, e a
-    consulta nova substitui a da primeira. O bloqueio do WAF encerra o lote
-    (os processos seguintes saem ``bloqueio_anti_bot``, sem pedido) e
-    dispensa a segunda rodada. Ao fim, as falhas saem num ``UserWarning``, e
-    as respostas que continuaram vazias, em outro.
+    As rodadas são as de
+    :func:`~juscraper.courts.stm.lote.consultar_em_duas_rodadas`: a segunda,
+    depois de uma pausa, pede de novo os processos que vieram vazios
+    ou falharam por motivo passageiro. O bloqueio do WAF encerra o lote (os
+    processos seguintes saem ``bloqueio_anti_bot``, sem pedido) e dispensa a
+    segunda rodada. Ao fim, as falhas saem num ``UserWarning``, e as
+    respostas que continuaram vazias, em outro.
 
     Com ``retomada`` (unidade ``item``), cada processo vai para a pasta como
     a tabela das suas movimentações. A resposta vazia fica no índice com o
@@ -109,74 +103,33 @@ def movimentacoes_download_manager(  # noqa: PLR0913 - o lote, o pedido, as paus
     Returns:
         Sem ``retomada``, uma consulta por item de ``ids``, na ordem.
     """
-    def lote(itens: Sequence[Any], descricao: str) -> list[ConsultaDeMovimentacoes]:
-        return consultar_em_lote(
-            tqdm(itens, desc=descricao),
-            lambda id_processo: _consultar(request_fn, id_processo),
-            lambda motivo: ConsultaDeMovimentacoes(None, None, motivo),
-            sleep_time=sleep_time,
-            retomada=retomada,
-            tabela_do_item=_tabela_do_item,
-        )
-
-    consultas = lote(ids, "STM movimentações")
-    if retomada is not None:
-        motivos = _segunda_rodada_na_pasta(consultas, ids, retomada, lote, pausa)
-    else:
-        consultas = _segunda_rodada(consultas, ids, lote, pausa)
-        motivos = [c.motivo for c in consultas]
+    consultas, motivos = consultar_em_duas_rodadas(
+        ids,
+        lambda id_processo, _anterior: _consultar(request_fn, id_processo),
+        lambda motivo: ConsultaDeMovimentacoes(None, None, motivo),
+        sleep_time=sleep_time,
+        retomada=retomada,
+        tabela_do_item=_tabela_do_item,
+        descricao="STM movimentações",
+    )
     _avisar(ids, motivos, metodo)
-    return consultas
-
-
-_Lote = Callable[[Sequence[Any], str], list[ConsultaDeMovimentacoes]]
-_SEGUNDA_RODADA = "STM movimentações (2ª rodada)"
-
-
-def _bloqueado(consultas: list[ConsultaDeMovimentacoes]) -> bool:
-    return any(c.motivo == MOTIVO_BLOQUEIO_ANTI_BOT for c in consultas)
-
-
-def _segunda_rodada(
-    consultas: list[ConsultaDeMovimentacoes], ids: Sequence[Any], lote: _Lote, pausa: float
-) -> list[ConsultaDeMovimentacoes]:
-    """As consultas, com a nova no lugar das que vieram vazias ou falharam por motivo passageiro, e o id da entrada."""
-    repetir = [] if _bloqueado(consultas) else [i for i, consulta in enumerate(consultas) if _repetir(consulta)]
-    if repetir:
-        time.sleep(pausa)
-        for i, consulta in zip(repetir, lote([ids[i] for i in repetir], _SEGUNDA_RODADA), strict=True):
-            consultas[i] = consulta
+    if retomada is not None:
+        return consultas
     # O item que o encerramento deixou sem pedido sai da ``falha`` sem o id.
     return [c._replace(id_processo=i) for c, i in zip(consultas, ids, strict=True)]
 
 
-def _segunda_rodada_na_pasta(
-    consultas: list[ConsultaDeMovimentacoes], ids: Sequence[Any], retomada: Retomada, lote: _Lote, pausa: float
-) -> list[str | None]:
-    """A segunda rodada com a pasta, que pede de novo o que não está concluído; devolve o motivo final de cada id.
-
-    O bloqueio, em qualquer rodada, levanta ``ColetaParcialError`` dentro de
-    ``lote``: chegando aqui, todo id está na pasta.
-    """
-    if any(map(_repetir, consultas)):
-        time.sleep(pausa)
-        lote(ids, _SEGUNDA_RODADA)
-    gravadas = retomada.gravadas()
-    return [gravadas[posicao].motivo for posicao in range(1, len(ids) + 1)]
-
-
 def _avisar(ids: Sequence[Any], motivos: Sequence[str | None], metodo: str) -> None:
     """Um aviso com as falhas e outro com as respostas que continuaram vazias depois da segunda rodada."""
-    falhas = [f"processo {i}: {m}" for i, m in zip(ids, motivos, strict=True) if m and m != MOTIVO_RESPOSTA_VAZIA]
+    falhas, vazios = separar_falhas_e_vazios(ids, motivos, "processo")
     avisar_falhas(
         falhas, metodo, "consulta(s) de movimentações", "Esses processos saem numa linha com o motivo_falha."
     )
-    vazios = [str(i) for i, m in zip(ids, motivos, strict=True) if m == MOTIVO_RESPOSTA_VAZIA]
     if vazios:
         avisar(
             f"{metodo}: o portal respondeu vazio a {len(vazios)} processo(s) "
             f"({', '.join(exemplos_do_aviso(vazios))}), que saem numa linha com vazio=True. O portal responde "
-            "vazio tanto ao processo sem movimentação quanto a uma falha passageira, e a segunda rodada já os "
-            "pediu de novo, salvo se um bloqueio encerrou o lote; com retomada=, repetir a chamada com a mesma "
-            "pasta pede só esses e os que falharam."
+            f"vazio tanto ao processo sem movimentação quanto a uma falha passageira, e {SEGUNDA_RODADA_JA_PEDIU}; "
+            "com retomada=, repetir a chamada com a mesma pasta pede só esses e os que falharam por motivo "
+            "passageiro."
         )

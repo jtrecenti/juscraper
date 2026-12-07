@@ -74,7 +74,8 @@ def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:
 
 def _linhas(consulta: ConsultaDePauta) -> list[dict[str, Any]]:
     if consulta.paginas is None:
-        return [linha_com_colunas({"id_sessao": consulta.id_sessao, COLUNA_MOTIVO_FALHA: consulta.motivo}, COLUNAS)]
+        falha = {"id_sessao": consulta.id_sessao, "outros_campos": {}, COLUNA_MOTIVO_FALHA: consulta.motivo}
+        return [linha_com_colunas(falha, COLUNAS)]
     return [
         {**_linha(registro), "id_sessao": consulta.id_sessao}
         for pagina in consulta.paginas
