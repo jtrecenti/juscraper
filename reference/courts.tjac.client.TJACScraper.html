@@ -293,7 +293,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>. O PDF vai para <code>&lt;diretorio&gt;/acordaos/&lt;cnj&gt;_&lt;cdProcesso&gt;_&lt;cdDocumento&gt;.pdf</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -394,7 +394,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -403,6 +403,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_encontrado</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td><code>cjsg</code> que não é <code>DataFrame</code>, ou <code>diretorio</code> ou <code>retomada</code> de tipo errado; nada é pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -473,8 +492,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-1" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -585,8 +604,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-2" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<section id="raises-3" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -673,8 +692,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-3" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
+<section id="raises-4" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-4">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -729,8 +748,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-4" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-4">Raises</h4>
+<section id="raises-5" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -805,8 +824,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-5" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
+<section id="raises-6" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -882,8 +901,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-6" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
+<section id="raises-7" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-7">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">

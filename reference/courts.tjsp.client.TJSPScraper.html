@@ -368,7 +368,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>. O PDF vai para <code>&lt;diretorio&gt;/acordaos/&lt;cd_acordao&gt;.pdf</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -461,7 +461,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>. O PDF vai para <code>&lt;diretorio&gt;/acordaos/&lt;cnj&gt;_&lt;cdProcesso&gt;_&lt;cdDocumento&gt;.pdf</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -562,7 +562,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -571,6 +571,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_pdf</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-2" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td><code>cjsg</code> que não é <code>DataFrame</code>, ou <code>diretorio</code> ou <code>retomada</code> de tipo errado; nada é pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -631,7 +650,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -640,6 +659,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_encontrado</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-3" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td><code>cjsg</code> que não é <code>DataFrame</code>, ou <code>diretorio</code> ou <code>retomada</code> de tipo errado; nada é pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -720,15 +758,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>. O PDF vai para <code>&lt;diretorio&gt;/sentencas/&lt;cd_processo&gt;_&lt;cd_documento&gt;.pdf</code>.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
 </table>
 </section>
-<section id="raises-2" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-2">Raises</h4>
+<section id="raises-4" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-4">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -813,7 +851,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -822,6 +860,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta da coleta retomável. Com ela, cada linha vai para a pasta assim que baixada, e repetir a chamada com a mesma tabela e a mesma pasta baixa só as que faltam ou que falharam por motivo passageiro (a de falha definitiva, como <code>nao_pdf</code>, fica); a tabela devolvida é a da pasta, com índice novo. A pasta com outra tabela levanta <code>PastaRecusadaError</code> antes de qualquer pedido. Ver <code>docs/api-conventions.qmd</code> &gt; “Resumable collection”.</td>
 <td><code>None</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-5" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td><code>cjpg</code> que não é <code>DataFrame</code>, ou <code>diretorio</code> ou <code>retomada</code> de tipo errado; nada é pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -891,8 +948,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-3" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
+<section id="raises-6" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -978,7 +1035,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJPG (sem parsear).</p>
-<p>Delega a normalização de <code>pesquisa</code> ao pipeline (via <code>conferir_pesquisa=True</code> + <code>nullable_pesquisa=True</code> — CJPG admite busca aberta com <code>pesquisa=""</code>). Roda o hook <code>_validate_pesquisa</code> sobre o valor validado, para que o <code>QueryTooLongError</code> do TJSP propague. Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. Se o download falha depois de gravar alguma página, o diretório fica, e o erro leva o caminho dele numa nota.</p>
+<p>Delega a normalização de <code>pesquisa</code> ao pipeline (via <code>conferir_pesquisa=True</code> + <code>nullable_pesquisa=True</code> — CJPG admite busca aberta com <code>pesquisa=""</code>). Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code>cjpg</code></a>; veja lá a lista completa. Se o download falha depois de gravar alguma página, o diretório fica, e o erro leva o caminho dele numa nota.</p>
 <section id="parameters-7" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-7">Parameters</h4>
 <table class="caption-top table">
@@ -1018,8 +1075,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-4" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-4">Raises</h4>
+<section id="raises-7" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-7">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1117,8 +1174,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-5" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-5">Raises</h4>
+<section id="raises-8" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-8">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1176,8 +1233,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-6" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-6">Raises</h4>
+<section id="raises-9" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-9">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1248,7 +1305,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa as páginas HTML brutas do CJSG TJSP (sem parsear).</p>
-<p>Roda <code>validate_pesquisa_length</code> antes do pydantic para que <code>QueryTooLongError</code> propague limpo (em vez de virar <code>ValidationError</code>). Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
+<p>Aceita os mesmos parâmetros de <a href="../reference/courts.tjsp.client.TJSPScraper.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code>cjsg</code></a>; veja lá a lista completa.</p>
 <section id="parameters-10" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-10">Parameters</h4>
 <table class="caption-top table">
@@ -1288,8 +1345,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-7" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-7">Raises</h4>
+<section id="raises-10" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-10">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1381,8 +1438,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-8" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-8">Raises</h4>
+<section id="raises-11" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-11">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1467,8 +1524,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-9" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-9">Raises</h4>
+<section id="raises-12" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-12">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1634,8 +1691,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-10" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-10">Raises</h4>
+<section id="raises-13" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1705,8 +1762,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-11" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-11">Raises</h4>
+<section id="raises-14" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1864,8 +1921,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-12" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-12">Raises</h4>
+<section id="raises-15" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-15">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1940,8 +1997,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-13" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-13">Raises</h4>
+<section id="raises-16" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-16">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2017,8 +2074,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-14" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-14">Raises</h4>
+<section id="raises-17" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-17">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2093,8 +2150,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-15" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-15">Raises</h4>
+<section id="raises-18" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-18">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2195,8 +2252,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="raises-16" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-16">Raises</h4>
+<section id="raises-19" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-19">Raises</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">

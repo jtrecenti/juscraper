@@ -318,7 +318,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino. Default <code>download_path</code>. O PDF vai para <code>&lt;diretorio&gt;/inteiro_teor/&lt;codigo_decisao&gt;.pdf</code>.</td>
 <td><code>None</code></td>
 </tr>
@@ -410,7 +410,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>diretorio</td>
-<td><code>str</code> | None</td>
+<td><code>str</code> | <code>Path</code> | None</td>
 <td>Pasta de destino, como em <a href="../reference/courts.tse.client.TSEScraper.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code>baixar_inteiro_teor</code></a>.</td>
 <td><code>None</code></td>
 </tr>
@@ -437,7 +437,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td><code>codigos_decisao</code> é um código só (texto ou inteiro), e não uma coleção deles.</td>
+<td><code>codigos_decisao</code> é um código só (texto ou inteiro), ou outro valor que não é coleção deles.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>pydantic</code>.<code>ValidationError</code></td>
+<td><code>diretorio</code> ou <code>retomada</code> de tipo errado; nada é pedido.</td>
 </tr>
 </tbody>
 </table>

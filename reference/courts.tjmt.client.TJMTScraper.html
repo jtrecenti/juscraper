@@ -302,7 +302,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>tipo_processo</td>
-<td><code>str</code> | None</td>
+<td><code>TipoProcesso</code> | None</td>
 <td><code>"Civel"</code>, <code>"Cível"</code> ou <code>"Criminal"</code>; outro valor levanta <code>ValidationError</code>. <code>None</code> não filtra.</td>
 <td><code>None</code></td>
 </tr>
@@ -395,7 +395,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma requisição falha depois de a busca ter sido dividida por data. <code>.resultado</code> traz o DataFrame do que foi baixado, também em <code>cjsg_download</code>, e a mensagem diz o intervalo que falta.</td>
+<td>Quando uma requisição falha depois de outra página baixada, com a busca dividida por data ou não. <code>.resultado</code> traz o DataFrame do que foi baixado, também em <code>cjsg_download</code>, e a mensagem diz o intervalo de datas ou as páginas que faltam.</td>
 </tr>
 </tbody>
 </table>
