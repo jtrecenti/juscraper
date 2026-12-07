@@ -639,6 +639,18 @@ Regra: **o extra opcional ausente sai `ExtraAusenteError` (`core/exceptions.py`)
 - Nos testes, o extra ausente se simula com a fixture `extra_ausente("playwright.sync_api")` (`tests/_extra_ausente.py`), e não com `None` posto à mão em `sys.modules`; no `txtcaptcha`, com `txtcaptcha_falso.ausente()`, que usa o mesmo helper.
 - Confere: `tests/core/test_extra_ausente.py`, com o gate de AST que reprova em `src/` o `raise ImportError` (ou `ModuleNotFoundError`) escrito à mão e o `except ImportError` cujo `try` não importa nada. O `auth_firefox` do JusBR fica fora do gate até o PR #386, que o reescreve.
 
+### Download de PDF
+
+Regra: **todo download de PDF passa pelos helpers de `core/download.py` e `core/lote.py`, sem checagem própria.** Sem ela, cada raspador tinha o seu prefixo (`%PDF` no eSAJ e no TSE, `%PDF-` no STM), os seus erros sem base comum e o seu rótulo de linha, que escrevia "nan" no aviso do lote do eSAJ.
+
+- **Pedido e gravação.** `baixar_pdf(destino, pedir)`: o PDF que já está no destino (`pdf_ja_baixado`, o arquivo começa com `%PDF-`) volta sem chamar `pedir`, sem pedido nem espera; o vazio ou o que não começa com `%PDF-` (uma página HTML) é baixado de novo e gravado por `gravar_arquivo`. A espera entre pedidos (`IntervaloEntrePedidos`, `sleep_time`) fica dentro de `pedir`. Quando o destino só se conhece no meio do fluxo (o acórdão pela movimentação do eSAJ, cujo nome traz o documento escolhido), conferir `pdf_ja_baixado` antes dos pedidos da pasta e do PDF.
+- **Conferência do corpo.** Só `tem_cabecalho_pdf(conteudo, inicio=0)` lê o cabeçalho (`INICIO_DO_PDF = b"%PDF-"`); o envelope do TSE passa a posição do PDF em `inicio`. A mensagem de erro (título da página, início do corpo) continua com o raspador.
+- **Erros.** A resposta sem PDF é subclasse de `RespostaSemPdfError` (`core/download.py`, motivo `nao_pdf`) e o valor de entrada que não serve, de `EntradaInvalidaError` (`core/failures.py`, `ValueError`, motivo `entrada_invalida`). O raspador mantém o nome público dele como subclasse (`DocumentoNaoPdfError`, `InteiroTeorIndisponivelError`, `CodigoInvalidoError`), e `except` com o nome antigo continua valendo. A subclasse pode ter motivo próprio (a recusa passageira do TSE, `LimiteDeRequisicoesError`, sai `limite_de_requisicoes`): quem decide se pede de novo lê o `motivo`, e não a classe.
+- **Rótulo da linha.** O `DownloadEmLote.rotulo` usa `rotulo_da_linha(linha, *colunas)` (`core/lote.py`), que pula a célula `None`, `NaN` ou vazia e escreve o `float` inteiro sem `.0`, em vez de `str(linha.coluna)`.
+- **`diretorio`** é `str | Path | None` no método e no schema `Input*` (a `retomada=` valida o schema).
+- **Samples.** O PDF real e a resposta real sem PDF de cada raspador entram em `PDFS_REAIS` e `RESPOSTAS_SEM_PDF` de `tests/core/test_download.py`, gravados pelo script de captura do tribunal (escolher um PDF pequeno).
+- Confere: `tests/core/test_download.py::test_nenhum_raspador_confere_o_pdf_por_conta_propria`, gate de AST que reprova a constante `b"%PDF..."` em outro módulo de `src/`; os scripts de captura também usam `tem_cabecalho_pdf`. Ficam de fora as peças do `cpopg`/`cposg` do `_pje_api` e do `_trf` (`core/pecas.py`), que conferem o `Content-Type` e gravam sem conferir o destino.
+
 ### Download cpopg e cposg do TJSP
 
 Área fechada em 30/11/2026, depois de #835, #846, #849, #870, #880 e #883. Mudança nela confere a lista abaixo, e cada item diz o que o confere. O que não está na lista nem em **Limites conhecidos do download cpopg e cposg** não é pendência da área, e a revisão não abre sessão nova por item que já está lá.

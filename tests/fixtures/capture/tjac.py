@@ -7,6 +7,7 @@ Run from repo root::
 import logging
 
 import juscraper as jus
+from juscraper.core.download import tem_cabecalho_pdf
 
 from ._util import capture_acordao_samples, capture_cjsg_samples, dump, samples_dir_for
 
@@ -51,7 +52,7 @@ def capture_getarquivo_recaptcha() -> None:
     resposta = scraper.session.get(
         f"{scraper.BASE_URL}cjsg/getArquivo.do", params={"cdAcordao": "1978313", "cdForo": "0"}, timeout=60
     )
-    if resposta.status_code == 200 and resposta.content.startswith(b"%PDF"):
+    if resposta.status_code == 200 and tem_cabecalho_pdf(resposta.content):
         logger.warning("[tjac] getArquivo.do serviu o PDF, sem reCAPTCHA; getarquivo_recaptcha.html fica como está")
         return
     if resposta.status_code != 200 or RECAPTCHA not in resposta.content:

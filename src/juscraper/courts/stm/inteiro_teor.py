@@ -11,13 +11,13 @@ a barra antes do pedido.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import requests
 
+from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
 from ...core.exceptions import _RecriaSemInit
-from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_PDF, ErroComMotivo
+from ...core.failures import EntradaInvalidaError
 
 _HOST_EPROC = "eproc2g.stm.jus.br"
 _HOST_WWW2 = "www2.stm.jus.br"
@@ -27,10 +27,9 @@ _UUID = re.compile(r"[0-9a-fA-F]+")
 _PDF_DO_WWW2 = re.compile(r"/pesquisa/acordao/(\d{4})/(\d+)/(?:\w[\w.\-]*/)?(\w[\w.\-]*\.pdf)")
 # A pasta colada ao arquivo de mesmo nome: ``/01.0000145`` + ``01.0000145.pdf``.
 _SEM_BARRA = re.compile(r"/(\d{2}\.\d{7})(\1\.pdf)$")
-_INICIO_DO_PDF = b"%PDF-"
 
 
-class InteiroTeorIndisponivelError(_RecriaSemInit, ErroComMotivo):
+class InteiroTeorIndisponivelError(_RecriaSemInit, RespostaSemPdfError):
     """O portal respondeu, mas não entregou o PDF do inteiro teor; nada é gravado.
 
     No lote, a linha sai com ``motivo_falha`` ``nao_pdf``.
@@ -39,21 +38,17 @@ class InteiroTeorIndisponivelError(_RecriaSemInit, ErroComMotivo):
         url: Endereço pedido.
     """
 
-    motivo = MOTIVO_NAO_PDF
-
     def __init__(self, url: str, mensagem: str) -> None:
         """Guarda o endereço e prefixa a mensagem com ele."""
         self.url = url
         super().__init__(f"Inteiro teor {url}: {mensagem}")
 
 
-class EnderecoInvalidoError(ValueError, ErroComMotivo):
+class EnderecoInvalidoError(EntradaInvalidaError):
     """``url_inteiro_teor`` fora dos dois formatos que o ``cjsg`` devolve; nada é pedido.
 
     É ``ValueError``; no lote, a linha sai com ``motivo_falha`` ``entrada_invalida``.
     """
-
-    motivo = MOTIVO_ENTRADA_INVALIDA
 
 
 def url_corrigida(url: str) -> str:
@@ -96,27 +91,13 @@ def endereco_e_nome(url_inteiro_teor: object) -> tuple[str, str]:
     )
 
 
-def pdf_ja_baixado(destino: Path) -> bool:
-    """Se ``destino`` já é um PDF: existe e começa com ``%PDF-``.
-
-    O arquivo vazio, truncado antes do cabeçalho ou ilegível conta como não
-    baixado, e o download é refeito. O PDF cortado no meio passaria, mas
-    :func:`~juscraper.core.download.gravar_arquivo` não o deixa no destino.
-    """
-    try:
-        with destino.open("rb") as arquivo:
-            return arquivo.read(len(_INICIO_DO_PDF)) == _INICIO_DO_PDF
-    except OSError:
-        return False
-
-
 def pdf_da_resposta(resposta: requests.Response, url: str) -> bytes:
     """O PDF do inteiro teor em ``resposta``: o corpo tem de começar com ``%PDF-``.
 
     Raises:
         InteiroTeorIndisponivelError: Quando a resposta não é um PDF.
     """
-    if resposta.content.startswith(_INICIO_DO_PDF):
+    if tem_cabecalho_pdf(resposta.content):
         return resposta.content
     inicio = resposta.content[:200].decode("utf-8", "replace").strip()
     raise InteiroTeorIndisponivelError(

@@ -162,6 +162,43 @@ def test_reexecucao_pede_so_o_pdf_que_falta(tmp_path, mocker):
     assert pdfs[PUBLICOS[1]].read_bytes() == PDF_FALSO
 
 
+@pytest.mark.parametrize("quebrado", [b"", b"<html>erro</html>"], ids=["vazio", "html"])
+@responses.activate
+def test_reexecucao_pede_de_novo_o_pdf_vazio_ou_html(tmp_path, mocker, quebrado):
+    """O arquivo que não começa com ``%PDF-`` conta como PDF faltando: o processo é refeito, e só ele é pedido."""
+    mocker.patch("time.sleep")
+    _registrar_processo()
+    for cd in PUBLICOS:
+        _registrar_documento(cd)
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True)
+    quebrado_no_destino = next(p for p in tmp_path.rglob("*.pdf") if p.stem == PUBLICOS[1])
+    quebrado_no_destino.write_bytes(quebrado)
+    responses.calls.reset()
+
+    scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True)
+
+    assert _documentos_pedidos() == [PUBLICOS[1]]
+    assert quebrado_no_destino.read_bytes() == PDF_FALSO
+
+
+@responses.activate
+def test_parse_nao_aponta_para_pdf_vazio(tmp_path, mocker):
+    """O parser segue a regra do download: o arquivo que não começa com ``%PDF-`` não é o PDF do documento."""
+    mocker.patch("time.sleep")
+    _registrar_processo()
+    for cd in PUBLICOS:
+        _registrar_documento(cd)
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    scraper.cpopg_download(CNJ_INCIDENTE, download_pecas=True)
+    next(p for p in tmp_path.rglob("*.pdf") if p.stem == PUBLICOS[1]).write_bytes(b"")
+
+    movimentacoes = scraper.cpopg_parse(str(tmp_path))["movimentacoes"].set_index("cd_documento")
+
+    assert movimentacoes.loc[PUBLICOS[0], "caminho_documento"] is not None
+    assert movimentacoes.loc[PUBLICOS[1], "caminho_documento"] is None
+
+
 @responses.activate
 def test_download_sem_pecas_e_reexecucao_com_pecas_completa_os_pdfs(tmp_path, mocker):
     """Um download anterior sem ``download_pecas`` não impede o pedido dos PDFs depois."""
