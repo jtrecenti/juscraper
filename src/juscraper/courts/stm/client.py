@@ -15,8 +15,8 @@ from juscraper.core.base import rotulo_do_metodo_chamado
 from juscraper.core.download import baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, impressao_dos_itens, rotulo_da_linha
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
 from juscraper.utils.params import (
     DATE_CANONICAL,
     apply_input_pipeline_search,
@@ -718,7 +718,6 @@ class STMScraper(HTTPScraper):
             tribunal="STM",
             metodo="movimentacoes",
             unidade="item",
-            identidade={"id_processo": impressao_dos_itens(inp.id_processo)},
             baixar=lambda retomada: movimentacoes_download_manager(
                 inp.id_processo,
                 request_fn=self._request_with_retry,
@@ -920,7 +919,6 @@ class STMScraper(HTTPScraper):
             tribunal="STM",
             metodo="pautas",
             unidade="item",
-            identidade={"id_sessao": impressao_dos_itens(inp.id_sessao)},
             baixar=lambda retomada: pautas_download_manager(
                 inp.id_sessao,
                 request_fn=self._request_with_retry,
