@@ -9,6 +9,7 @@ consome cada um ao responder): o pedido a mais, ou o que sobrar, reprova o teste
 """
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -19,7 +20,15 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from tests.tjpe.test_cjsg_contract import BOTAO_ACORDAOS, BOTAO_MONOCRATICAS, CONSULTA_URL, RESULTADO_URL
+from tests._helpers import load_sample
+from tests.tjpe.test_cjsg_contract import (
+    BOTAO_ACORDAOS,
+    BOTAO_MONOCRATICAS,
+    CONSULTA_URL,
+    RESULTADO_URL,
+    _add_get_consulta,
+    _add_post_consulta,
+)
 from tests.tjpe.test_cjsg_meios_contract import _add_busca
 from tests.tjpe.test_cjsg_teto_contract import _add_busca_com_datas, _add_lista, _cjsg
 
@@ -62,12 +71,14 @@ def test_meios_interrompidos_no_segundo_retomam_sem_pedir_as_paginas_do_primeiro
             _meios(tmp_path)
     assert list(erro.value.resultado["meio_tramitacao"]) == ["FISICO"] * 10 + ["ELETRONICO"] * 5
 
-    # Os físicos, completos, só abrem a busca (o total de agora); dos eletrônicos, só falta a página 2.
+    # Os físicos, completos, só abrem a busca (o total de agora), sem escolher a lista; dos eletrônicos, só falta
+    # a página 2.
     with _sessao() as rsps:
-        _add_busca("FISICO", "simples_resultado.html")
+        _add_get_consulta()
+        _add_post_consulta("cjsg/escolha_janela.html")
         _add_busca("ELETRONICO", "eletronico_resultado.html", "eletronico_pagina_02.xml")
         df = _meios(tmp_path)
-        assert len(rsps.calls) == 7
+        assert len(rsps.calls) == 6
 
     pd.testing.assert_frame_equal(df, sem_retomada)
 
@@ -133,37 +144,35 @@ def _inventario(retomada=None) -> pd.DataFrame:
     )
 
 
-def _divisao_de_inventario(botao: str | None, janela_14=None) -> None:
-    """Uma divisão do cenário de ``test_todos_no_teto_sem_acordao_nas_janelas_refaz_com_as_monocraticas``."""
+def _divisao_de_inventario(janela_14=None) -> None:
+    """A busca "todos" no teto de 14 a 15/01/2025: o dia 15 só com uma monocrática, o 14 sem documento."""
     _add_busca_com_datas("14/01/2025", "15/01/2025", "cjsg/escolha_teto.html", meio="ELETRONICO")
     _add_busca_com_datas("15/01/2025", "15/01/2025", "cjsg/um_documento_escolha.html", meio="ELETRONICO")
-    if botao:
-        _add_lista(botao, "cjsg/um_documento_resultado.html")
+    _add_lista(BOTAO_MONOCRATICAS, "cjsg/um_documento_resultado.html")
     if janela_14 is None:
         _add_busca_com_datas("14/01/2025", "14/01/2025", "cjsg/no_results_todos.html", meio="ELETRONICO")
     else:
         janela_14()
 
 
-def test_todos_sem_acordao_retoma_cada_divisao_na_sua_parte(tmp_path):
-    """Em ``"todos"``, a divisão dos acórdãos e a das monocráticas visitam as mesmas janelas, cada uma na sua parte.
+def test_todos_dividido_retoma_sem_abrir_a_janela_completa(tmp_path):
+    """Em ``"todos"``, cada janela baixa as listas dos dois tipos, cada uma na sua parte da pasta.
 
-    A retomada não refaz a dos acórdãos, já completa e vazia, e continua a das
-    monocráticas na janela que faltou.
+    O dia 15 não tem acórdão: só a lista das monocráticas é pedida. A
+    retomada não abre de novo a janela do dia 15, completa, e continua na
+    janela que faltou.
     """
     with _sessao():
-        _divisao_de_inventario(None)
-        _divisao_de_inventario(BOTAO_MONOCRATICAS)
+        _divisao_de_inventario()
         sem_retomada = _inventario()
     assert len(sem_retomada) == 1
 
     with _sessao() as rsps:
-        _divisao_de_inventario(None)
-        _divisao_de_inventario(BOTAO_MONOCRATICAS, lambda: rsps.add(responses.GET, CONSULTA_URL, status=404))
+        _divisao_de_inventario(lambda: rsps.add(responses.GET, CONSULTA_URL, status=404))
         with pytest.raises(ColetaParcialError, match="Parou na janela de data_julgamento de 2025-01-14"):
             _inventario(tmp_path)
 
-    # A busca original, para ler o total de agora, e a janela do dia 14 das monocráticas; mais nada.
+    # A busca original, para ler o total de agora, e a janela do dia 14; mais nada.
     with _sessao() as rsps:
         _add_busca_com_datas("14/01/2025", "15/01/2025", "cjsg/escolha_teto.html", meio="ELETRONICO")
         _add_busca_com_datas("14/01/2025", "14/01/2025", "cjsg/no_results_todos.html", meio="ELETRONICO")
@@ -194,3 +203,42 @@ def test_busca_que_passa_do_teto_na_retomada_levanta_sem_dividir(tmp_path):
         with pytest.raises(ValueError, match="passou do teto"):
             _cjsg(retomada=tmp_path)
         assert len(rsps.calls) == 2
+
+
+def test_retomada_da_divisao_com_a_escolha_vazia_nao_avisa_de_busca_vazia(tmp_path):
+    """A busca dividida segue dividida na retomada, e o que está na pasta não é "Nenhum documento encontrado".
+
+    Na retomada, a escolha da busca original volta sem documento (a pesquisa
+    fora do ar); o caminho é o da primeira sessão, e os avisos o seguem.
+    """
+    with _sessao():
+        _teto(_janela_12)
+        sem_retomada = _cjsg(retomada=tmp_path)
+
+    with _sessao() as rsps:
+        _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/no_results_todos.html")
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            df = _cjsg(retomada=tmp_path)
+        assert len(rsps.calls) == 2
+
+    pd.testing.assert_frame_equal(df, sem_retomada)
+    assert not any("Nenhum documento encontrado" in str(aviso.message) for aviso in avisos)
+
+
+def test_todos_no_teto_sem_divisao_com_retomada_avisa_do_teto_uma_vez(tmp_path):
+    """Com ``retomada``, cada lista grava na sua parte da pasta, e o aviso do teto continua saindo uma vez."""
+    escolha = load_sample("tjpe", "cjsg/escolha_janela.html").replace(
+        "4 documentos encontrados", "999 documentos encontrados"
+    )
+    with _sessao():
+        _add_get_consulta()
+        responses.add(responses.POST, CONSULTA_URL, body=escolha)
+        _add_lista(BOTAO_ACORDAOS, "cjsg/janela_resultado.html")
+        _add_lista(BOTAO_MONOCRATICAS, "cjsg/janela_monocraticas.html")
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            df = _cjsg("todos", auto_chunk=False, retomada=tmp_path)
+
+    assert len(df) == 5
+    assert sum("parou no teto" in str(aviso.message) for aviso in avisos) == 1

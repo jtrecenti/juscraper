@@ -25,11 +25,12 @@ from tests.schemas.test_output_columns import LEITURAS, resultados_lidos
 _PACOTE_STM = "courts/stm/"
 
 # Funções que fazem o pedido HTTP, uma por destino: a Consulta Judicial Unificada (atrás do WAF), o eproc de
-# 2º grau (JSON do DataTables) e o PDF do inteiro teor (binário, fora de ``baixar_pagina``).
+# 2º grau (JSON do DataTables) e o PDF do inteiro teor (binário, fora de ``baixar_pagina``; o ``pedir`` que
+# ``core.download.baixar_pdf`` chama).
 _QUEM_PEDE = {
     ("download.py", "baixar_pagina"),
     ("sessoes_download.py", "pedir_datatables"),
-    ("client.py", "STMScraper.baixar_inteiro_teor"),
+    ("client.py", "STMScraper.baixar_inteiro_teor.pedir"),
 }
 
 

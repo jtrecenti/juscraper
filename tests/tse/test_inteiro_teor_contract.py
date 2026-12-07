@@ -302,3 +302,47 @@ def test_lote_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_p
     _registrar("2972172", PDF_PURO)
     sem_pasta = tse.baixar_inteiros_teores(codigos, diretorio=str(tmp_path))
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
+
+
+def test_aviso_do_codigo_vazio_nao_diz_nan(tmp_path):
+    with pytest.warns(UserWarning, match=r"Falhas: \(sem codigo_decisao\): entrada_invalida") as avisos:
+        jus.scraper("tse").baixar_inteiros_teores([float("nan")], diretorio=tmp_path)
+
+    assert "nan" not in str(avisos[0].message)
+
+
+@responses.activate
+def test_pdf_ja_baixado_volta_sem_pedido_nem_espera(tmp_path, mocker):
+    espera = mocker.patch("time.sleep")
+    destino = tmp_path / "inteiro_teor" / "2972172.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(PDF_PURO)
+
+    df = jus.scraper("tse").baixar_inteiros_teores([2972172, "2972172"], diretorio=tmp_path)
+
+    assert df["caminho_inteiro_teor"].tolist() == [str(destino)] * 2
+    assert not responses.calls
+    espera.assert_not_called()
+
+
+@pytest.mark.parametrize("quebrado", [b"", b"<html>erro</html>"], ids=["vazio", "html"])
+@responses.activate
+def test_arquivo_vazio_ou_html_no_destino_e_baixado_de_novo(tmp_path, quebrado):
+    _registrar("2972172", PDF_PURO)
+    destino = tmp_path / "inteiro_teor" / "2972172.pdf"
+    destino.parent.mkdir()
+    destino.write_bytes(quebrado)
+
+    jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=tmp_path)
+
+    assert len(responses.calls) == 1
+    assert destino.read_bytes() == PDF_PURO
+
+
+@responses.activate
+def test_lote_aceita_diretorio_path_com_retomada(tmp_path):
+    _registrar("2972172", PDF_PURO)
+
+    df = jus.scraper("tse").baixar_inteiros_teores([2972172], tmp_path / "destino", retomada=tmp_path / "pasta")
+
+    assert df["caminho_inteiro_teor"].tolist() == [str(tmp_path / "destino" / "inteiro_teor" / "2972172.pdf")]

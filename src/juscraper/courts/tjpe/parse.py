@@ -6,7 +6,7 @@ import warnings
 import pandas as pd
 from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
 
-from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.parse_utils import coerce_br_date_columns
 
 from .schemas import TipoDecisao
@@ -70,40 +70,63 @@ def recusa_da_busca(html: str, soup: Tag | None = None) -> str | None:
     return mensagens_de_validacao(html if soup is None else soup)
 
 
-def _extract_inteiro_teor_urls(soup: BeautifulSoup) -> dict[int, str]:
-    """Extract 'Íntegra do Acórdão' URLs indexed by result position."""
-    urls = {}
-    base = "https://www.tjpe.jus.br"
-    for i, link in enumerate(soup.find_all("a", href=re.compile(r"downloadInteiroTeor"))):
-        href = str(link["href"])
-        if href.startswith("/"):
-            href = base + href
-        urls[i] = href
+# Cada célula de um documento da lista leva no id o índice dele na tabela
+# (``j_id81:resultadoDataTable:6:j_id130``): a dos campos, a do título e a dos
+# botões, com o link "Íntegra do Acórdão" (``...:6:inteiroTeor``).
+CELULA_DO_DOCUMENTO = re.compile(r":resultadoDataTable:(\d+):")
+_URL_DO_PORTAL = "https://www.tjpe.jus.br"
+
+
+def _indice_na_tabela(elemento: Tag) -> str | None:
+    """O índice do documento na tabela da lista, pela célula que contém ``elemento``; ``None`` fora dela."""
+    celula = elemento.find_parent("td", id=CELULA_DO_DOCUMENTO)
+    achado = CELULA_DO_DOCUMENTO.search(str(celula["id"])) if celula else None
+    return achado.group(1) if achado else None
+
+
+def _urls_do_inteiro_teor(soup: Tag) -> dict[str, str]:
+    """O link "Íntegra do Acórdão" de cada documento, pelo índice dele na tabela."""
+    urls: dict[str, str] = {}
+    for link in soup.find_all("a", href=re.compile(r"downloadInteiroTeor")):
+        if (indice := _indice_na_tabela(link)) is not None:
+            href = str(link["href"])
+            urls.setdefault(indice, _URL_DO_PORTAL + href if href.startswith("/") else href)
     return urls
 
 
-def _find_result_tables(soup: BeautifulSoup) -> list:
-    """Find all result data tables by locating 'Processo' labels."""
-    tables = []
+def _tabelas_dos_documentos(soup: Tag) -> list[Tag]:
+    """A tabela de campos de cada documento, achada pelo rótulo ``Processo``."""
+    tabelas: list[Tag] = []
     for label in soup.find_all("label", string=lambda t: t and t.strip() == "Processo"):
-        table = label.find_parent("table")
-        if table and table not in tables:
-            tables.append(table)
-    return tables
+        tabela = label.find_parent("table")
+        if tabela and tabela not in tabelas:
+            tabelas.append(tabela)
+    return tabelas
 
 
-def _valor_da_linha(row: Tag) -> str:
-    """Texto da célula de valor, com os espaços colapsados (``""`` sem célula)."""
+# O portal escreve "-" na célula do campo sem valor (nos samples, ``assunto``,
+# ``relator``, ``ementa`` e a ``data_publicacao`` das monocráticas
+# eletrônicas), e deixa outras em branco (a ``data_publicacao`` dos acórdãos
+# eletrônicos). Em qualquer campo, os dois contam como valor ausente.
+_SEM_VALOR = "-"
+
+
+def _valor_da_linha(row: Tag) -> str | None:
+    """Texto da célula de valor, com os espaços colapsados; ``None`` sem célula, em branco ou com o "-" do portal."""
     value_td = row.find("td")
     if not value_td:
-        return ""
-    return " ".join(value_td.get_text(separator=" ", strip=True).split())
+        return None
+    valor = " ".join(value_td.get_text(separator=" ", strip=True).split())
+    return valor if valor and valor != _SEM_VALOR else None
 
 
 def _parse_result_table(table: Tag) -> dict:
     """Parse a single result table with alternating label/value rows.
 
-    Célula vazia conta como rótulo ausente: o campo fica de fora e sai ``None``.
+    Célula vazia, ou com o "-" do portal, sai ``None``. O campo do rótulo
+    fica no dicionário mesmo assim: a coluna existe sempre que o bloco traz o
+    rótulo, como a ``data_publicacao`` dos acórdãos eletrônicos, que vem
+    sempre em branco.
     """
     result = {}
     rows = table.find_all("tr")
@@ -112,9 +135,9 @@ def _parse_result_table(table: Tag) -> dict:
         label_el = rows[i].find("label")
         field_name = FIELD_MAP.get(label_el.get_text(strip=True)) if label_el else None
         if field_name and i + 1 < len(rows):
-            value = _valor_da_linha(rows[i + 1])
-            if value:
-                result[field_name] = value
+            valor = _valor_da_linha(rows[i + 1])
+            if valor is not None or field_name not in result:  # o rótulo repetido em branco não apaga o valor
+                result[field_name] = valor
             i += 2
             continue
         i += 1
@@ -147,21 +170,44 @@ def arvore_da_pagina(html: str) -> BeautifulSoup:
         return BeautifulSoup(html, "html.parser")
 
 
-def linhas_da_pagina(html: str) -> list[dict]:
-    """As decisões de uma página de resultados (HTML ou XML da paginação)."""
-    soup = arvore_da_pagina(html)
+def documentos_da_pagina(html: str, soup: Tag | None = None) -> list[tuple[str, dict]]:
+    """As decisões de uma página de resultados (HTML ou XML da paginação), com o índice de cada uma na tabela.
+
+    A página é lida uma vez. Os campos e o link do inteiro teor de cada decisão
+    saem das células com o índice dela no id (:data:`CELULA_DO_DOCUMENTO`),
+    sem parear por posição: o documento sem o link não passa o seguinte para ele.
+
+    Args:
+        html: A página.
+        soup: A página já lida (:func:`arvore_da_pagina`), para não lê-la de novo.
+
+    Raises:
+        BuscaRecusadaError: A página é o formulário com a mensagem de
+            validação do portal (:func:`mensagens_de_validacao`).
+        PaginaInesperadaError: Um bloco de campos fica fora das células da
+            tabela da lista, como no formulário de busca, que traz o rótulo
+            ``Processo``.
+    """
+    soup = arvore_da_pagina(html) if soup is None else soup
     if mensagem := recusa_da_busca(html, soup):
         raise BuscaRecusadaError(mensagem, tribunal="TJPE", etapa="cjsg")
 
-    inteiro_teor_urls = _extract_inteiro_teor_urls(soup)
-    linhas = []
-    for idx, table in enumerate(_find_result_tables(soup)):
-        result = _parse_result_table(table)
-        if result:
-            if idx in inteiro_teor_urls:
-                result["url_inteiro_teor"] = inteiro_teor_urls[idx]
-            linhas.append(result)
-    return linhas
+    urls = _urls_do_inteiro_teor(soup)
+    documentos: list[tuple[str, dict]] = []
+    for tabela in _tabelas_dos_documentos(soup):
+        if (indice := _indice_na_tabela(tabela)) is None:
+            raise PaginaInesperadaError(
+                "TJPE cjsg: a página traz um bloco com o rótulo 'Processo' fora da tabela de resultados "
+                "(resultadoDataTable); não é uma página de resultados.",
+                tribunal="TJPE",
+                etapa="cjsg",
+            )
+        documento = _parse_result_table(tabela)
+        if any(valor is not None for valor in documento.values()):  # o bloco todo em branco não é decisão
+            if indice in urls:
+                documento["url_inteiro_teor"] = urls[indice]
+            documentos.append((indice, documento))
+    return documentos
 
 
 def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
@@ -175,7 +221,12 @@ def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> 
     linha da busca tem ementa. O texto delas (rótulo ``Decisão``) sai em
     ``decisao``, que só existe quando alguma linha é monocrática e fica
     ausente nos acórdãos; o rótulo ``Data da Publicação`` (sem "/Fonte") sai
-    em ``data_publicacao``. Célula vazia conta como rótulo ausente.
+    em ``data_publicacao``. Célula vazia, ou com o "-" que o portal escreve no
+    campo sem valor, sai ``None``, e a coluna existe quando algum bloco traz o
+    rótulo. O portal não publica a data de
+    publicação dos processos eletrônicos (célula em branco nos acórdãos, "-"
+    nas monocráticas): ``data_publicacao`` sai ``NaT`` neles, e as
+    monocráticas eletrônicas ficam sem data nenhuma.
 
     A página sem resultado não diz o tipo de decisão pedido: a busca vazia
     traz as colunas da busca com resultados do ``tipo_decisao`` (as dos dois
@@ -185,11 +236,22 @@ def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> 
         BuscaRecusadaError: Uma página é o formulário com a mensagem de
             validação do portal (:func:`mensagens_de_validacao`), como no
             download.
+        PaginaInesperadaError: Uma página traz um bloco de campos fora da
+            tabela de resultados, como o formulário de busca
+            (:func:`documentos_da_pagina`).
     """
-    all_results = [linha for html in raw_pages for linha in linhas_da_pagina(html)]
-    if not all_results:
+    documentos = [documento for html in raw_pages for _, documento in documentos_da_pagina(html)]
+    return tabela_dos_documentos(documentos, tipo_decisao)
+
+
+def tabela_dos_documentos(documentos: list[dict], tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
+    """A tabela de :func:`cjsg_parse` a partir das decisões já lidas (:func:`documentos_da_pagina`).
+
+    Para quem já leu as páginas, como o download, que não as lê de novo.
+    """
+    if not documentos:
         return pd.DataFrame(columns=_COLUNAS_BUSCA_VAZIA[tipo_decisao])
-    df = pd.DataFrame(all_results)
+    df = pd.DataFrame(documentos)
     # O texto ausente vira ``None`` no embrulho dos métodos públicos
     # (``core.base``); aqui basta a coluna ``ementa`` existir sempre.
     if "ementa" not in df.columns:

@@ -12,10 +12,10 @@ import pandas as pd
 from pydantic import BaseModel, ValidationError
 
 from juscraper.core.base import rotulo_do_metodo_chamado
-from juscraper.core.download import gravar_arquivo
+from juscraper.core.download import baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, impressao_dos_itens
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, impressao_dos_itens, rotulo_da_linha
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import (
     DATE_CANONICAL,
@@ -26,7 +26,7 @@ from juscraper.utils.params import (
 
 from . import modais
 from .download import avisar_expressao_exata, cjsg_download_manager, conferir_bloqueio
-from .inteiro_teor import endereco_e_nome, pdf_da_resposta, pdf_ja_baixado
+from .inteiro_teor import endereco_e_nome, pdf_da_resposta
 from .listar_processos_download import processos_download_manager
 from .listar_processos_parse import processos_parse_manager
 from .listar_sessoes_parse import sessoes_parse_manager
@@ -51,19 +51,13 @@ COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 """Coluna do caminho do PDF em :meth:`STMScraper.baixar_inteiros_teores`."""
 
 
-def _rotulo(linha: tuple[object, ...]) -> str:
-    """O processo da linha (de ``itertuples``), ou o endereço quando a célula do processo está vazia ou ``NaN``."""
-    processo = getattr(linha, "processo", None)
-    return str(processo if isinstance(processo, str) and processo else getattr(linha, "url_inteiro_teor", None))
-
-
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
     origem="cjsg",
     colunas=("url_inteiro_teor",),
     coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
     descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=_rotulo,
+    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "url_inteiro_teor"),
 )
 
 
@@ -344,11 +338,13 @@ class STMScraper(HTTPScraper):
         """
         url, nome = endereco_e_nome(url_inteiro_teor)
         destino = Path(diretorio or self.download_path) / "inteiro_teor" / nome
-        if pdf_ja_baixado(destino):
-            return str(destino)
-        with self._intervalo_inteiro_teor.pedido(self.sleep_time):
-            resposta = self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
-        return str(gravar_arquivo(pdf_da_resposta(resposta, url), destino))
+
+        def pedir() -> bytes:
+            with self._intervalo_inteiro_teor.pedido(self.sleep_time):
+                resposta = self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
+            return pdf_da_resposta(resposta, url)
+
+        return baixar_pdf(destino, pedir)
 
     def baixar_inteiros_teores(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

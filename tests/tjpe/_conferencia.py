@@ -35,7 +35,7 @@ CASOS = (
     CasoDeConferencia(
         'página 1 sem documentos depois da escolha de "1 documento encontrado"',
         texto_do_sample("tjpe", "cjsg/um_documento_resultado.html"),
-        trocar('class="resultadoIndexHid"', 'class="outro"'),
+        trocar("Processo</label>", "Outro</label>"),
         lambda pagina_1: _baixar(
             pagina_1,
             paginas=[1],
@@ -48,7 +48,7 @@ CASOS = (
     CasoDeConferencia(
         "página 2 sem documentos",
         texto_do_sample("tjpe", "cjsg/simples_pagina_02.xml"),
-        trocar('class="resultadoIndexHid"', 'class="outro"'),
+        trocar("Processo</label>", "Outro</label>"),
         lambda pagina_2: _baixar(_PAGINA_1(), pagina_2, paginas=[1, 2]),
     ),
     # A resposta AJAX sem a tabela da lista, como a de sessão JSF expirada.
@@ -61,7 +61,7 @@ CASOS = (
     CasoDeConferencia(
         "página 1 com um documento a menos que os 5 da página",
         _PAGINA_1,
-        trocar_o_ultimo('class="resultadoIndexHid"', 'class="outro"'),
+        trocar_o_ultimo("Processo</label>", "Outro</label>"),
         lambda pagina_1: _baixar(pagina_1, paginas=[1]),
         pagina_cheia=True,
     ),

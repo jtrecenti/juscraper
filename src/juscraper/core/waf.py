@@ -23,7 +23,7 @@ from typing import Any
 
 import requests
 
-from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
+from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError, importando_extra
 
 WAF_COOKIE = "aws-waf-token"
 USER_AGENT = (
@@ -93,6 +93,8 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
             ou quando ``renovar`` falha (navegador ausente, cookie nao emitido).
         ExtraAusenteError: Quando o Playwright nao esta instalado (extra
             ``juscraper[waf]``); a mensagem ja ensina a instalar.
+        ImportError: Outro ``ImportError`` de ``renovar`` (o Playwright instalado
+            com uma dependencia quebrada) sobe como veio, sem virar bloqueio.
     """
 
     def gancho(resp: requests.Response) -> None:
@@ -107,7 +109,8 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
         pass
     try:
         renovar()
-    except ExtraAusenteError:
+    except ImportError:
+        # O extra ausente e a instalacao quebrada nao sao bloqueio do portal.
         raise
     except Exception as exc:
         # Navegador ausente ou cookie nao emitido valem para a sessao inteira;
@@ -148,13 +151,11 @@ def obter_waf_token(
 
 
 def _obtain_waf_token(pagina: str, timeout: float, tribunal: str, alternativa: str) -> str:
-    try:
+    complemento = f"Depois, rode `playwright install chromium`. {alternativa}".rstrip()
+    with importando_extra(ExtraAusenteError(
+        "playwright", "waf", uso=f"a obtenção do cookie {WAF_COOKIE}", tribunal=tribunal, complemento=complemento
+    )):
         from playwright.sync_api import sync_playwright  # noqa: PLC0415 - extra [waf]
-    except ImportError as exc:
-        complemento = f"Depois, rode `playwright install chromium`. {alternativa}".rstrip()
-        raise ExtraAusenteError(
-            "playwright", "waf", uso=f"a obtenção do cookie {WAF_COOKIE}", tribunal=tribunal, complemento=complemento
-        ) from exc
 
     with sync_playwright() as pw:
         # channel="chromium" usa o headless novo do Chromium, que resolve o desafio;

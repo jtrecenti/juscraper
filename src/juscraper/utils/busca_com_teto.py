@@ -177,7 +177,7 @@ class BuscaComTeto(Generic[_Pagina]):
         """A última página que o portal entrega de uma busca (200 no TJPE, com 5 por página)."""
         return self.paginas_ao_alcance(self.teto)
 
-    def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> None:
+    def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> bool:
         """``UserWarning`` quando a contagem parou no teto e a coleta pode parar antes do fim da busca.
 
         Só no portal cuja contagem para no próprio teto (:attr:`contagem_para_no_teto`).
@@ -190,20 +190,24 @@ class BuscaComTeto(Generic[_Pagina]):
         de ``n_pags`` não avisa, porque tudo o que ela pediu está ao alcance.
         É o aviso do laço comum de
         :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` e do laço
-        próprio do raspador que monta esta busca (ComunicaCNJ, TJPE).
+        próprio do raspador que monta esta busca (ComunicaCNJ).
+
+        Returns:
+            Se o aviso saiu.
 
         Avisos:
             ``UserWarning``: com ``n_resultados`` no teto, nos casos acima.
         """
         if not (self.contagem_para_no_teto and self.contagem_parou(n_resultados)):
-            return
+            return False
         if paginas is not None and maior_pagina(paginas) <= n_pags:
-            return
+            return False
         avisar(
             f"{self.tribunal}: a contagem parou no teto de {self.teto} resultados, e o portal não informa o "
             f"total real; a coleta para na página {n_pags}, e o resultado pode estar incompleto. Divida a busca em "
             f"janelas de {self.rotulo}_inicio/{self.rotulo}_fim."
         )
+        return True
 
     def partes_do_corte(self, total: int) -> int:
         """Em quantas partes o corte proporcional divide a janela de ``total`` resultados acima do alcance.
