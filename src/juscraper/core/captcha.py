@@ -16,7 +16,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 
-from .exceptions import TxtcaptchaAusenteError
+from .exceptions import TxtcaptchaAusenteError, importando_extra
 
 
 def exigir_txtcaptcha(tribunal: str) -> ModuleType:
@@ -32,10 +32,8 @@ def exigir_txtcaptcha(tribunal: str) -> ModuleType:
         TxtcaptchaAusenteError: O ``txtcaptcha`` não está instalado (com o
             ``ImportError`` original encadeado).
     """
-    try:
+    with importando_extra(TxtcaptchaAusenteError(tribunal)):
         import txtcaptcha  # noqa: PLC0415 - extra opcional
-    except ImportError as exc:
-        raise TxtcaptchaAusenteError(tribunal) from exc
     return cast(ModuleType, txtcaptcha)  # o pacote não tem tipos (override do mypy)
 
 

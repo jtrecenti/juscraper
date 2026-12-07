@@ -31,7 +31,7 @@ from urllib.parse import urlparse
 
 import jwt
 
-from ...core.exceptions import ExtraAusenteError
+from ...core.exceptions import ExtraAusenteError, importando_extra
 from .credencial import CredencialPdpj, ler_exp
 
 if TYPE_CHECKING:  # pragma: no cover - so o verificador de tipos le este bloco
@@ -259,17 +259,15 @@ def _encerrar(processo: subprocess.Popen[bytes]) -> None:
 
 def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogin) -> CredencialPdpj:
     # Import tardio: o Playwright e dependencia opcional, do extra ``govbr``.
-    try:
+    with importando_extra(ExtraAusenteError(
+        "playwright",
+        "govbr",
+        uso="o login pelo gov.br",
+        complemento="Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT.",
+    )):
         from playwright.sync_api import Error as ErroPlaywright  # noqa: PLC0415
         from playwright.sync_api import TimeoutError as TimeoutPlaywright  # noqa: PLC0415
         from playwright.sync_api import sync_playwright  # noqa: PLC0415
-    except ImportError as exc:
-        raise ExtraAusenteError(
-            "playwright",
-            "govbr",
-            uso="o login pelo gov.br",
-            complemento="Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT.",
-        ) from exc
 
     executavel = localizar_navegador(navegador)
     # ``ignore_cleanup_errors``: no Windows, processos filhos do navegador podem
