@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any, ClassVar, Literal
 
 import pandas as pd
@@ -72,7 +73,7 @@ class InputBaixarInteirosTeoresSTM(RetomadaMixin):
     """
 
     cjsg: pd.DataFrame
-    diretorio: str | None = None
+    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

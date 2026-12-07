@@ -11,11 +11,11 @@ from typing import Any, ClassVar, NoReturn
 import numpy as np
 import pandas as pd
 
-from juscraper.core.download import gravar_arquivo
+from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.core.parse_utils import exigir_json
 
 from .download import (
@@ -46,7 +46,7 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
     coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
     descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=lambda linha: str(linha.codigo_decisao),
+    rotulo=lambda linha: rotulo_da_linha(linha, COLUNA_CODIGO_DECISAO),
     encerrar=lambda motivos: motivos[-RECUSAS_SEGUIDAS:] == [MOTIVO_LIMITE_DE_REQUISICOES] * RECUSAS_SEGUIDAS,
 )
 
@@ -189,7 +189,9 @@ class TSEScraper(HTTPScraper):
         """
         return parse_registros(self._catalogo("normas", tribunal), "normas", COLUNAS_NORMAS)
 
-    def baixar_inteiro_teor(self, codigo_decisao: int | np.integer | float | str, diretorio: str | None = None) -> str:
+    def baixar_inteiro_teor(
+        self, codigo_decisao: int | np.integer | float | str, diretorio: str | Path | None = None
+    ) -> str:
         """Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.
 
         Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o
@@ -198,6 +200,10 @@ class TSEScraper(HTTPScraper):
         basta para achar a decisão. Pedidos seguidos guardam ``sleep_time``
         entre si, também entre instâncias diferentes do raspador no mesmo
         processo; processos diferentes não se enxergam.
+
+        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
+        sem pedido nem espera; o arquivo que não começa assim (vazio, uma
+        página HTML) é baixado outra vez.
 
         Args:
             codigo_decisao: Código da decisão no portal (o
@@ -226,15 +232,18 @@ class TSEScraper(HTTPScraper):
             >>> caminho = tse.baixar_inteiro_teor(3522031)
         """
         codigo = normalizar_codigo_decisao(codigo_decisao)
-        with self._intervalo_inteiro_teor.pedido(self.sleep_time):
-            resposta = self._request_with_retry("GET", inteiro_teor_url(codigo), perfil="inteiro_teor")
-        destino = Path(diretorio or self.download_path) / "inteiro_teor" / f"{codigo}.pdf"
-        return str(gravar_arquivo(pdf_da_resposta(resposta, codigo), destino))
+
+        def pedir() -> bytes:
+            with self._intervalo_inteiro_teor.pedido(self.sleep_time):
+                resposta = self._request_with_retry("GET", inteiro_teor_url(codigo), perfil="inteiro_teor")
+            return pdf_da_resposta(resposta, codigo)
+
+        return baixar_pdf(Path(diretorio or self.download_path) / "inteiro_teor" / f"{codigo}.pdf", pedir)
 
     def baixar_inteiros_teores(
         self,
         codigos_decisao: Iterable[int | np.integer | float | str],
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
         *,
         retomada: str | Path | None = None,
     ) -> pd.DataFrame:
@@ -250,7 +259,8 @@ class TSEScraper(HTTPScraper):
         Args:
             codigos_decisao: Códigos das decisões, como
                 em :meth:`baixar_inteiro_teor`; uma lista ou a coluna de um
-                DataFrame. Código repetido é baixado de novo.
+                DataFrame. Código repetido, como o que já está em ``diretorio``, sai com o caminho do
+                PDF gravado, sem pedido nem espera.
             diretorio: Pasta de destino, como em
                 :meth:`baixar_inteiro_teor`.
             retomada: Pasta da coleta retomável. Com ela, cada linha vai para a

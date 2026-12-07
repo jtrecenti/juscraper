@@ -49,23 +49,23 @@ import pandas as pd
 import requests
 from bs4 import Tag
 
+from ...core import failures
+from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
     EXCECOES_DE_FALHA_POR_LINHA,
-    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
-    MOTIVO_NAO_PDF,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVO_SEM_ACORDAO,
     ErroComMotivo,
 )
-from ...core.lote import DownloadEmLote, baixar_em_lote
+from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
 from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
-from .pasta import conteudo_pdf, gravar_pdf, parse_parametros_pasta, tipo_documento
+from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
 from .processo import SINAL_NAO_ENCONTRADO, linhas_movimentacao, paginas_movimentacoes, processos_da_busca
 from .schemas import InputBaixarAcordaosEsaj
 
@@ -103,10 +103,8 @@ class AcordaoNaoEncontradoError(AcordaoIndisponivelError):
     motivo = MOTIVO_SEM_ACORDAO
 
 
-class RespostaNaoPdfError(AcordaoIndisponivelError):
-    """``getPDF.do`` respondeu com algo que não começa por ``%PDF``; nada é gravado."""
-
-    motivo = MOTIVO_NAO_PDF
+class RespostaNaoPdfError(AcordaoIndisponivelError, RespostaSemPdfError):
+    """``getPDF.do`` respondeu com algo que não começa por ``%PDF-``; nada é gravado."""
 
 
 class RespostaInesperadaError(AcordaoIndisponivelError):
@@ -120,7 +118,7 @@ class RespostaInesperadaError(AcordaoIndisponivelError):
     motivo = MOTIVO_RESPOSTA_INESPERADA
 
 
-class EntradaInvalidaError(ValueError, ErroComMotivo):
+class EntradaInvalidaError(failures.EntradaInvalidaError):
     """``processo`` ou ``data_julgamento`` da linha não servem para a consulta.
 
     Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`;
@@ -129,7 +127,18 @@ class EntradaInvalidaError(ValueError, ErroComMotivo):
     motivo de linha.
     """
 
-    motivo = MOTIVO_ENTRADA_INVALIDA
+
+def _avisar_com_senha_antes(cnj: str, restritos: int, escolhido: Movimentacao, data: date) -> None:
+    """Avisa quando ``restritos`` documentos com senha vieram antes do acórdão escolhido: pode ser um deles."""
+    if restritos:
+        logger.warning(
+            "%s: %d documento(s) com senha pulado(s) antes do documento %s; o acórdão devolvido "
+            "pode não ser o da data %s, se o da data estava entre eles.",
+            cnj,
+            restritos,
+            escolhido.cd_documento,
+            f"{data:%d/%m/%Y}",
+        )
 
 
 class _DocumentoRestritoError(Exception):
@@ -274,7 +283,7 @@ _LOTE_ACORDAO = DownloadEmLote(
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logger,
-    rotulo=lambda linha: str(linha.processo),
+    rotulo=lambda linha: rotulo_da_linha(linha, "processo"),
     sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
 )
 
@@ -297,12 +306,16 @@ class EsajAcordaoScraper(EsajSearchScraper):
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
     def baixar_acordao_por_processo(
-        self, processo: str, data_julgamento: str | date, diretorio: str | None = None
+        self, processo: str, data_julgamento: str | date, diretorio: str | Path | None = None
     ) -> str:
         """Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.
 
         Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
-        extração de texto fica com quem usa a biblioteca.
+        extração de texto fica com quem usa a biblioteca. O PDF do acórdão
+        escolhido que já está no destino (o arquivo começa com ``%PDF-``)
+        volta sem pedir a pasta nem o PDF de novo; o processo ainda é
+        consultado, para achar o documento. O arquivo que não começa com
+        ``%PDF-`` (vazio, uma página HTML) é baixado outra vez.
 
         Args:
             processo: Número CNJ, como na coluna ``processo`` do cjsg.
@@ -324,7 +337,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 segredo de justiça (o eSAJ não distingue os dois).
             AcordaoNaoEncontradoError: Nenhum documento de acórdão acessível a
                 partir de ``data_julgamento``.
-            RespostaNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF``.
+            RespostaNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF-``.
             RespostaInesperadaError: Página do cposg ou da pasta fora do formato
                 conhecido; a busca para em vez de cair no acórdão seguinte.
 
@@ -352,22 +365,17 @@ class EsajAcordaoScraper(EsajSearchScraper):
         )
         restritos = 0
         for posicao, mov in enumerate(candidatas):
+            destino = self._destino_do_acordao(cnj, mov, diretorio)
+            if pdf_ja_baixado(destino):
+                return str(destino)
             parametros = self._parametros_do_acordao(cnj, mov)
             if parametros is None:
                 restritos += 1
                 continue
             if not parametros:
                 continue
-            if restritos:
-                logger.warning(
-                    "%s: %d documento(s) com senha pulado(s) antes do documento %s; o acórdão devolvido "
-                    "pode não ser o da data %s, se o da data estava entre eles.",
-                    cnj,
-                    restritos,
-                    mov.cd_documento,
-                    f"{data:%d/%m/%Y}",
-                )
-            caminho = self._gravar_pdf(cnj, mov, parametros, diretorio)
+            _avisar_com_senha_antes(cnj, restritos, mov, data)
+            caminho = self._gravar_pdf(cnj, mov, parametros, destino)
             # Depois de gravar: os pedidos do aviso não podem custar o acórdão já escolhido.
             try:
                 self._avisar_empate_entre_incidentes(cnj, mov, candidatas[posicao + 1 :])
@@ -386,7 +394,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         raise AcordaoNaoEncontradoError(cnj, mensagem)
 
     def baixar_acordaos_por_processo(
-        self, cjsg: pd.DataFrame, diretorio: str | None = None, *, retomada: str | Path | None = None
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
         """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
 
@@ -556,14 +564,17 @@ class EsajAcordaoScraper(EsajSearchScraper):
             )
         return texto
 
-    def _gravar_pdf(self, cnj: str, mov: Movimentacao, parametros: str, diretorio: str | None) -> str:
-        resposta = self._get_espacado(f"{self.BASE_URL}pastadigital/getPDF.do?{parametros}")
-        conteudo = conteudo_pdf(
-            resposta, f"getPDF.do do documento {mov.cd_documento}", partial(RespostaNaoPdfError, cnj)
-        )
-        destino = (
+    def _destino_do_acordao(self, cnj: str, mov: Movimentacao, diretorio: str | Path | None) -> Path:
+        """``<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, que só se conhece com o documento."""
+        return (
             Path(diretorio or self.download_path)
             / "acordaos"
             / f"{clean_cnj(cnj)}_{mov.cd_processo}_{mov.cd_documento}.pdf"
         )
-        return str(gravar_pdf(conteudo, destino))
+
+    def _gravar_pdf(self, cnj: str, mov: Movimentacao, parametros: str, destino: Path) -> str:
+        resposta = self._get_espacado(f"{self.BASE_URL}pastadigital/getPDF.do?{parametros}")
+        conteudo = conteudo_pdf(
+            resposta, f"getPDF.do do documento {mov.cd_documento}", partial(RespostaNaoPdfError, cnj)
+        )
+        return str(gravar_arquivo(conteudo, destino))

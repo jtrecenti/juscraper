@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numbers
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -26,7 +27,7 @@ class InputBaixarInteirosTeoresTSE(RetomadaMixin):
     """
 
     codigos_decisao: list[Any]
-    diretorio: str | None = None
+    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid")
 

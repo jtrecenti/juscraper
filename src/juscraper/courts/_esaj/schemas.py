@@ -10,6 +10,7 @@ e :mod:`~juscraper.courts._esaj.sentenca`.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 import pandas as pd
@@ -183,7 +184,7 @@ class InputBaixarAcordaosEsaj(RetomadaMixin):
     """
 
     cjsg: pd.DataFrame
-    diretorio: str | None = None
+    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
@@ -217,7 +218,7 @@ class InputBaixarSentencasEsaj(RetomadaMixin):
     """
 
     cjpg: pd.DataFrame
-    diretorio: str | None = None
+    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

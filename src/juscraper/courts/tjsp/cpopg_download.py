@@ -10,13 +10,13 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from ...core.download import erro_de_gravacao, gravar_textos
+from ...core.download import erro_de_gravacao, gravar_arquivo, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import EXCECOES_DE_FALHA_POR_LINHA, avisar_falhas, motivo_falha_ou_inesperada
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
-from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, gravar_pdf, pdf_pela_pasta
+from .._esaj.pasta import DocumentoIndisponivelError, documentos_vinculados, pdf_pela_pasta
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import (
     MarcacaoInesperadaError,
@@ -117,7 +117,7 @@ class _PecasPublicas:
 
         for documento in documentos_vinculados(html):
             destino = caminho_do_documento(pasta_processo, documento.cd_documento)
-            if not documento.publico or destino.is_file():
+            if not documento.publico or pdf_ja_baixado(destino):
                 continue
             chave = f"{id_limpo}/{documento.cd_documento}"
             try:
@@ -126,7 +126,7 @@ class _PecasPublicas:
                 logger.warning("Processo %s, documento %s: %s", id_limpo, documento.cd_documento, erro)
                 self.falhas[chave] = motivo_falha_ou_inesperada(erro)
                 continue
-            gravar_pdf(conteudo, destino)
+            gravar_arquivo(conteudo, destino)
             self.falhas.pop(chave, None)
 
 
@@ -434,7 +434,7 @@ def _incompleto(salvos: list[Path], *, baixar_movimentacoes: bool, download_peca
 def _falta_documento(arquivo: Path) -> bool:
     """HTML salvo com documento público cujo PDF não está na pasta do processo."""
     return any(
-        documento.publico and not caminho_do_documento(arquivo.parent, documento.cd_documento).is_file()
+        documento.publico and not pdf_ja_baixado(caminho_do_documento(arquivo.parent, documento.cd_documento))
         for documento in documentos_vinculados(arquivo.read_text(encoding='utf-8'))
     )
 

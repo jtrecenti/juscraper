@@ -1,7 +1,8 @@
 """Laço comum dos downloads em lote.
 
 Usado por ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` do eSAJ e por
-``baixar_inteiros_teores`` do TSE.
+``baixar_inteiros_teores`` do TSE e do STM. O rótulo de cada linha no log e no aviso sai de
+:func:`rotulo_da_linha`.
 
 Uma linha de entrada vira uma linha de saída, com o caminho do arquivo ou o
 motivo da falha. O bloqueio anti-bot vale para a sessão inteira: a primeira
@@ -83,6 +84,36 @@ class DownloadEmLote:
     rotulo: Callable[[Any], str]
     encerrar: Callable[[list[str | None]], bool] | None = None
     sinal_nao_encontrado: str | None = None
+
+
+def rotulo_da_linha(linha: object, *colunas: str) -> str:
+    """O primeiro valor preenchido das ``colunas`` da linha (de ``itertuples``), em texto.
+
+    É o :attr:`DownloadEmLote.rotulo` dos lotes, no log e no aviso agregado.
+
+    Pula a coluna ausente e a célula ``None``, ``NaN`` ou de texto em branco,
+    que ``str`` escreveria ``"None"`` ou ``"nan"``. O ``float`` inteiro (o
+    código de uma coluna lida de CSV com célula vazia) sai sem o ``.0``. Sem
+    nenhuma preenchida, sai ``"(sem <colunas>)"``.
+
+    Examples: Exemplo
+        >>> from collections import namedtuple
+        >>> Linha = namedtuple("Linha", ["processo", "cd_acordao"])
+        >>> rotulo_da_linha(Linha(float("nan"), 123.0), "processo", "cd_acordao")
+        '123'
+        >>> rotulo_da_linha(Linha(None, None), "processo", "cd_acordao")
+        '(sem processo nem cd_acordao)'
+    """
+    for coluna in colunas:
+        valor = getattr(linha, coluna, None)
+        if isinstance(valor, str):
+            if valor.strip():
+                return valor
+        elif isinstance(valor, float) and valor.is_integer():
+            return str(int(valor))
+        elif valor is not None and not (pd.api.types.is_scalar(valor) and pd.isna(valor)):
+            return str(valor)
+    return f"(sem {' nem '.join(colunas)})"
 
 
 class _Download(NamedTuple):

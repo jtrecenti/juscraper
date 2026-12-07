@@ -7,9 +7,13 @@ answer datacenter IPs)::
 """
 import json
 import logging
+import tempfile
 import time
+from pathlib import Path
 
 from bs4 import BeautifulSoup
+
+import juscraper as jus
 
 from ._util import (
     build_session,
@@ -100,6 +104,22 @@ def capture_cjpg_single_page() -> None:
     dump(samples_dir_for("tjms", "cjpg") / "single_page.html", conteudo)
 
 
+# Sentença do cjpg de "alimentos" (07/12/2026) cujo PDF tem 27 KB: cd_processo, cd_foro, nm_alias e cd_documento.
+SENTENCA_PDF = ("1400011G00000", "40", "PG5MS", "158861040")
+
+
+def capture_sentenca_pdf() -> None:
+    """Save the PDF that ``getPDF.do`` serves for :data:`SENTENCA_PDF` as ``sentenca/getpdf.pdf``.
+
+    A real eSAJ PDF for the tests of the PDF header check
+    (``juscraper.core.download.tem_cabecalho_pdf``); chosen small on purpose.
+    """
+    cd_processo, cd_foro, nm_alias, cd_documento = SENTENCA_PDF
+    with tempfile.TemporaryDirectory() as pasta:
+        caminho = jus.scraper("tjms").baixar_sentenca(cd_processo, cd_foro, cd_documento, nm_alias, diretorio=pasta)
+        dump(samples_dir_for("tjms", "sentenca") / "getpdf.pdf", Path(caminho).read_bytes())
+
+
 def main() -> None:
     """Capture cjsg and cjpg samples for TJMS."""
     capture_cjsg_samples(
@@ -113,6 +133,7 @@ def main() -> None:
     capture_cjpg_single_page()
     capture_cjpg_sentenca_sem_bens()
     capture_cjpg_sem_campo("tjms", build_session(), ESAJ_BASE)
+    capture_sentenca_pdf()
 
 
 if __name__ == "__main__":
