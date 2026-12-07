@@ -461,6 +461,13 @@ class ColetaParcialError(_RecriaSemInit, RuntimeError):
     tem um item ``(None, None, excecao)``; as páginas que faltam estão na
     mensagem.
 
+    A busca de ``auto_chunk`` dos portais sem índice de listas (TJBA, TJMT,
+    TJPA, TJPB, TJRO, ComunicaCNJ e Falcão), pela
+    :func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`, segue
+    a mesma regra, com a busca dividida por data ou não: dividida, a mensagem
+    diz o intervalo de datas que falta e ``falhas`` traz a janela que falhou;
+    não dividida, a mensagem diz as páginas que faltam, como no laço comum.
+
     Em todos esses casos, ``resultado`` é um ``DataFrame``: o parse do que
     foi baixado, também quando o erro sobe de um ``*_download``, que no
     retorno completo devolve as páginas brutas. Quem levanta o erro lê antes

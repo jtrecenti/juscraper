@@ -416,9 +416,9 @@ class TJPEScraper(HTTPScraper):
                 22/10/1979). Cada janela abre uma busca nova, com duas
                 requisições a mais que a paginação. O dia que sozinho chega
                 ao teto vem até 1000 documentos, com ``UserWarning``. Se uma
-                requisição falha depois da divisão, levanta
-                ``ColetaParcialError``: ``.resultado`` traz o DataFrame do
-                que foi baixado, e a mensagem diz o intervalo que falta. Com
+                requisição falha depois de outra página baixada, também no
+                dia único, levanta ``ColetaParcialError``: ``.resultado`` traz
+                o que foi baixado, e a mensagem, o intervalo ou as páginas. Com
                 ``False``, ``None`` baixa a lista como o portal a entrega e
                 emite ``UserWarning`` quando a busca chega ao teto. Sem
                 efeito com ``paginas`` explícito. Sem ``meio_tramitacao``,
