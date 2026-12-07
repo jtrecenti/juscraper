@@ -68,8 +68,7 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
 class InputBaixarInteirosTeoresSTM(RetomadaMixin):
     """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
 
-    O schema documenta a assinatura pública; o client o valida só com
-    ``retomada``, para a busca da pasta.
+    O método valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjsg: pd.DataFrame

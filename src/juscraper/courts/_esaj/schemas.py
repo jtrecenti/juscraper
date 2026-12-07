@@ -178,9 +178,8 @@ class InputBaixarAcordaosEsaj(RetomadaMixin):
     (:class:`~juscraper.courts._esaj.acordao_cjsg.EsajAcordaoCjsgScraper`);
     ``baixar_acordaos_por_processo`` (TJAC e TJSP) segue a movimentação do
     processo (:class:`~juscraper.courts._esaj.acordao.EsajAcordaoScraper`). A
-    assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O schema
-    documenta a assinatura pública; o client o valida só com ``retomada``, para a
-    busca da pasta.
+    assinatura é a mesma; muda só a coluna do ``cjsg`` que cada um lê. O método
+    valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjsg: pd.DataFrame
@@ -213,8 +212,7 @@ class InputBaixarSentencasEsaj(RetomadaMixin):
     """Assinatura pública de ``baixar_sentencas`` (TJSP e TJMS).
 
     Base :class:`~juscraper.courts._esaj.sentenca.EsajSentencaScraper`. O
-    schema documenta a assinatura pública; o client o valida só com
-    ``retomada``, para a busca da pasta.
+    método valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjpg: pd.DataFrame

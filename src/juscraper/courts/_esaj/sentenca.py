@@ -145,6 +145,10 @@ class EsajSentencaScraper(EsajSearchScraper):
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
                 pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
 
+        Raises:
+            pydantic.ValidationError: ``cjpg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+
         Returns:
             As linhas de entrada com ``caminho_sentenca`` (``None``
                 quando falhou) e ``motivo_falha``. O motivo é ``entrada_invalida``,
@@ -162,15 +166,14 @@ class EsajSentencaScraper(EsajSearchScraper):
             >>> cjpg = tjsp.cjpg("dano moral", paginas=1)
             >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """
+        inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjpg,
+            inp.cjpg,
             lambda linha: self.baixar_sentenca(
-                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio
+                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
             ),
             _LOTE_SENTENCA,
             f"{type(self).__name__}.baixar_sentencas",
-            inp=None if retomada is None else InputBaixarSentencasEsaj(
-                cjpg=cjpg, diretorio=diretorio, retomada=retomada
-            ),
+            inp=inp,
             tribunal=self.tribunal_name,
         )

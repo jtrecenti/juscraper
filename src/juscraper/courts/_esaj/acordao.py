@@ -411,6 +411,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
                 pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
 
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None``
                 quando falhou) e ``motivo_falha``. O motivo é ``entrada_invalida``,
@@ -429,14 +433,13 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> cjsg = tjac.cjsg("dano moral", paginas=1)
             >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
+        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjsg,
-            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, diretorio),
+            inp.cjsg,
+            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, inp.diretorio),
             _LOTE_ACORDAO,
             f"{type(self).__name__}.baixar_acordaos_por_processo",
-            inp=None if retomada is None else InputBaixarAcordaosEsaj(
-                cjsg=cjsg, diretorio=diretorio, retomada=retomada
-            ),
+            inp=inp,
             tribunal=self.tribunal_name,
         )
 

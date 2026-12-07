@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import numbers
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NoReturn
@@ -274,7 +273,9 @@ class TSEScraper(HTTPScraper):
 
         Raises:
             TypeError: ``codigos_decisao`` é um código só (texto ou inteiro),
-                e não uma coleção deles.
+                ou outro valor que não é coleção deles.
+            pydantic.ValidationError: ``diretorio`` ou ``retomada`` de tipo
+                errado; nada é pedido.
 
         Returns:
             Colunas ``codigo_decisao`` (como veio na entrada),
@@ -295,18 +296,14 @@ class TSEScraper(HTTPScraper):
             >>> tse = jus.scraper("tse")
             >>> baixados = tse.baixar_inteiros_teores([2972172, 3522031])
         """
-        if isinstance(codigos_decisao, (str, bytes, numbers.Real)):
-            raise TypeError(
-                "codigos_decisao deve ser uma coleção de códigos; para um código só, use baixar_inteiro_teor()."
-            )
-        tabela = pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(list(codigos_decisao), dtype=object)})
-        # Os códigos entram na busca da pasta pela impressão das linhas, que lê o numpy; a lista em texto basta aqui.
-        inp = None if retomada is None else InputBaixarInteirosTeoresTSE(
-            codigos_decisao=tabela[COLUNA_CODIGO_DECISAO].astype(str).tolist(), diretorio=diretorio, retomada=retomada
+        # O validador do schema transforma a coleção em lista: o construtor tipado não aceita o ``Iterable``.
+        inp = InputBaixarInteirosTeoresTSE.model_validate(
+            {"codigos_decisao": codigos_decisao, "diretorio": diretorio, "retomada": retomada}
         )
+        tabela = pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(inp.codigos_decisao, dtype=object)})
         return baixar_em_lote(
             tabela,
-            lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, diretorio),
+            lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
             "TSEScraper.baixar_inteiros_teores",
             inp=inp,

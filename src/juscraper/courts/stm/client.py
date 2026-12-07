@@ -367,6 +367,10 @@ class STMScraper(HTTPScraper):
                 qualquer pedido. Ver ``docs/api-conventions.qmd`` > "Resumable
                 collection".
 
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+
         Returns:
             As linhas de entrada com ``caminho_inteiro_teor`` (``None`` quando
                 falhou) e ``motivo_falha``. O motivo é ``entrada_invalida``
@@ -386,14 +390,13 @@ class STMScraper(HTTPScraper):
             >>> df = stm.cjsg("deserção", paginas=1)
             >>> df = stm.baixar_inteiros_teores(df, diretorio="stm", retomada="stm_inteiro_teor")
         """
+        inp = InputBaixarInteirosTeoresSTM(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjsg,
-            lambda linha: self.baixar_inteiro_teor(linha.url_inteiro_teor, diretorio),
+            inp.cjsg,
+            lambda linha: self.baixar_inteiro_teor(linha.url_inteiro_teor, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
             "STMScraper.baixar_inteiros_teores",
-            inp=None if retomada is None else InputBaixarInteirosTeoresSTM(
-                cjsg=cjsg, diretorio=diretorio, retomada=retomada
-            ),
+            inp=inp,
             tribunal="STM",
         )
 
