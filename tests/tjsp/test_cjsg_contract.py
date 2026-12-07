@@ -261,14 +261,12 @@ def test_cjsg_count_only_ignora_paginas_com_warning(tmp_path, mocker):
 
 
 def test_cjsg_count_only_query_too_long_raises(tmp_path):
-    """TJSP cjsg + count_only=True mantem o guard de 120 chars (issue #92).
+    """TJSP cjsg + count_only=True mantem o limite de 120 chars (issue #92).
 
-    O ramo ``count_only`` desvia em :meth:`EsajSearchScraper.cjsg` antes
-    de chegar a :meth:`cjsg_download` (onde o caminho normal corre
-    :func:`validate_pesquisa_length`). O override TJSP de
-    ``_cjsg_count_only`` precisa preservar o check para que
-    ``QueryTooLongError`` continue propagando limpo em vez de virar
-    backend-reject opaco.
+    O ramo ``count_only`` desvia em :meth:`EsajSearchScraper.cjsg` antes de
+    chegar a :meth:`cjsg_download`; o probe de contagem monta o mesmo
+    :class:`InputCJSGTJSP`, e ``QueryTooLongError`` sai dele em vez de virar
+    recusa opaca do backend.
     """
     pesquisa = "a" * 121
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
