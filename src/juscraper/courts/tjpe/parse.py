@@ -240,10 +240,18 @@ def cjsg_parse(raw_pages: list[str], tipo_decisao: TipoDecisao = "acordaos") -> 
             tabela de resultados, como o formulário de busca
             (:func:`documentos_da_pagina`).
     """
-    all_results = [documento for html in raw_pages for _, documento in documentos_da_pagina(html)]
-    if not all_results:
+    documentos = [documento for html in raw_pages for _, documento in documentos_da_pagina(html)]
+    return tabela_dos_documentos(documentos, tipo_decisao)
+
+
+def tabela_dos_documentos(documentos: list[dict], tipo_decisao: TipoDecisao = "acordaos") -> pd.DataFrame:
+    """A tabela de :func:`cjsg_parse` a partir das decisões já lidas (:func:`documentos_da_pagina`).
+
+    Para quem já leu as páginas, como o download, que não as lê de novo.
+    """
+    if not documentos:
         return pd.DataFrame(columns=_COLUNAS_BUSCA_VAZIA[tipo_decisao])
-    df = pd.DataFrame(all_results)
+    df = pd.DataFrame(documentos)
     # O texto ausente vira ``None`` no embrulho dos métodos públicos
     # (``core.base``); aqui basta a coluna ``ementa`` existir sempre.
     if "ementa" not in df.columns:

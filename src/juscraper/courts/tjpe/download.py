@@ -42,6 +42,7 @@ from .parse import (
     documentos_da_pagina,
     is_results_page,
     recusa_da_busca,
+    tabela_dos_documentos,
 )
 from .schemas import InputCJSGTJPE, TipoDecisao
 
@@ -526,6 +527,10 @@ class _Escolha:
         """Acórdãos e monocráticas somados, o número que o teto corta."""
         return sum(self.contagens.values())
 
+    def com_documentos(self, rotulos: tuple[str, ...]) -> list[str]:
+        """Os tipos de ``rotulos`` com documento nesta escolha, na ordem pedida: os que viram lista."""
+        return [rotulo for rotulo in rotulos if self.contagens.get(rotulo)]
+
 
 def _abrir_busca(request_fn: RequestFn, inp: InputCJSGTJPE, sleep_time: float) -> _Escolha:
     """Faz os passos 1 e 2 com os dois tipos marcados e lê a escolha.
@@ -631,10 +636,10 @@ def cjsg_download(
     recusar_alem_do_teto(paginas, busca.ultima_pagina, tribunal="TJPE")
     escolha = _abrir_busca(request_fn, inp, sleep_time)
     no_teto = busca.contagem_parou(escolha.soma)  # a lista de cada tipo pode estar cortada
-    com_documentos = [rotulo for rotulo in rotulos if escolha.contagens.get(rotulo)]
+    com_documentos = escolha.com_documentos(rotulos)
     # Só para os avisos: quem decide entre dividir e paginar é baixar_com_teto, pela mesma regra; com retomada,
     # o caminho é o da sessão que começou a pasta, o mesmo que baixar_com_teto lê de novo.
-    dividida = no_teto and paginas is None and inp.auto_chunk
+    dividida = busca.passa_do_alcance(escolha.soma) and paginas is None and inp.auto_chunk
     if retomada is not None:
         dividida = retomada.manter_divisao(dividir=dividida)
     if no_teto and not dividida:
@@ -674,11 +679,6 @@ def _avisar_tipo_zerado_no_teto(rotulos: tuple[str, ...], com_documentos: list[s
 def _achou(baixadas: list[str], retomada: "Retomada | None") -> bool:
     """Se a coleta trouxe documento: nas páginas devolvidas ou, com ``retomada``, nas gravadas na pasta."""
     return bool(baixadas) or (retomada is not None and retomada.tem_itens())
-
-
-def _parte(retomada: "Retomada | None", nome: str) -> "Retomada | None":
-    """A parte ``nome`` da pasta (``Retomada.parte``); ``None`` sem retomada."""
-    return None if retomada is None else retomada.parte(nome)
 
 
 @dataclass(eq=False)
@@ -792,8 +792,7 @@ def _busca_com_teto(
                 tribunal="TJPE",
                 etapa="divisão",
             )
-        sessao = pagina.escolha
-        return [lista(sessao, rotulo) for rotulo in rotulos if sessao.contagens.get(rotulo)]
+        return [lista(pagina.escolha, rotulo) for rotulo in pagina.escolha.com_documentos(rotulos)]
 
     def buscar(janela_inicio: str | None, janela_fim: str | None, pagina: int) -> _Pagina:
         if pagina > 1:  # a janela é a escolha, e as páginas saem das listas (``listas_da_janela``)
@@ -813,7 +812,9 @@ def _busca_com_teto(
         contar_resultados=_contagem_da_pagina,
         itens=_documentos_da_pagina,
         chave=_chave_do_documento,
-        parse=lambda paginas: cjsg_parse([p.texto() for p in paginas], tipo_decisao=inp.tipo_decisao),
+        parse=lambda paginas: tabela_dos_documentos(
+            [documento for p in paginas for documento in p.documentos or []], tipo_decisao=inp.tipo_decisao
+        ),
         sleep_time=sleep_time,
         teto_da_contagem=MAX_RESULTS,
         data_do_item=_data_do_documento,
@@ -873,7 +874,7 @@ def cjsg_download_dos_meios(
                 request_fn=request_fn,
                 sleep_time=sleep_time,
                 ao_vazio=vazios.append,
-                retomada=_parte(retomada, meio),
+                retomada=None if retomada is None else retomada.parte(meio),
             )
         except Exception as exc:  # vai para ColetaParcialError, se houver o que guardar
             seguinte = MEIOS_DE_TRAMITACAO[posicao + 1] if posicao + 1 < len(MEIOS_DE_TRAMITACAO) else None
