@@ -104,13 +104,13 @@ class STMScraper(HTTPScraper):
 
     # A Consulta Judicial Unificada fecha a conexão ociosa perto de 5 s, e o pedido que sai nesse instante pela
     # conexão reaproveitada cai com ``ConnectionError`` (a 4,9 s, em 07/12/2026), como pode acontecer com um
-    # ``sleep_time`` perto disso. Os quatro perfis são GET de leitura, que repetir não altera.
+    # ``sleep_time`` perto disso. Os quatro perfis dela são GET, que o ``HTTPScraper`` repete uma vez nessa queda.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=60, retry_on_connection_error=True),
-        "modais": RequestPolicy(timeout=60, retry_on_connection_error=True),
+        "cjsg": RequestPolicy(timeout=60),
+        "modais": RequestPolicy(timeout=60),
         # A página de processos passa de 2 MB (200 processos) e o portal leva até 30 s para servi-la.
-        "processos": RequestPolicy(timeout=90, retry_on_connection_error=True),
-        "movimentacoes": RequestPolicy(timeout=60, retry_on_connection_error=True),
+        "processos": RequestPolicy(timeout=90),
+        "movimentacoes": RequestPolicy(timeout=60),
         # Os PDFs digitalizados de ``www2`` passam de 10 MB, e o servidor leva de 1 a 3 s para começar a servi-los.
         # A conexão tem prazo curto: o host que não responde falha em 30 s, e não em 180 s por linha.
         "inteiro_teor": RequestPolicy(timeout=(30, 180)),

@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Callable, Iterator
+from http.client import RemoteDisconnected
 from typing import Any
 
 import numpy as np
@@ -18,6 +19,7 @@ import pandas as pd
 import pytest
 import requests
 import responses
+from urllib3.exceptions import ProtocolError
 
 import juscraper as jus
 from juscraper.core.parse_utils import traduzir_c1_cp1252
@@ -173,7 +175,10 @@ _VAZIO_NA_TABELA = {
 }
 
 
-_DERRUBADA = requests.ConnectionError("Remote end closed connection without response")
+# Como o ``requests`` entrega a conexão que o portal fechou (ver ``tests/core/test_http.py``).
+_DERRUBADA = requests.ConnectionError(
+    ProtocolError("Connection aborted.", RemoteDisconnected("Remote end closed connection without response"))
+)
 
 # Um modal por acórdão, para contar os pedidos como nos outros lotes.
 _UM_ITEM = {"baixar_modais": {"tipos": ["notas"]}}
@@ -231,8 +236,8 @@ def test_resposta_vazia_fica_na_pasta_para_a_retomada_pedir_de_novo(metodo, tmp_
 def test_conexao_derrubada_pelo_portal_e_pedida_de_novo(metodo, mocker):
     """O portal fecha a conexão ociosa perto de 5 s, a pausa da segunda rodada: o pedido que cai é repetido.
 
-    Os perfis da Consulta Judicial Unificada ligam ``retry_on_connection_error``
-    (GET de leitura); sem ele, o vazio da primeira rodada virava ``conexao``.
+    O ``HTTPScraper`` repete uma vez o GET que cai com a conexão fechada pelo
+    servidor; sem isso, o vazio da primeira rodada virava ``conexao``.
     """
     mocker.patch("time.sleep")
     with responses.RequestsMock() as rsps:

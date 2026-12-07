@@ -28,6 +28,7 @@ from typing import Any, ClassVar, TypeAlias, TypeVar
 
 import numpy as np
 import requests
+from urllib3.exceptions import ProtocolError
 
 from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
@@ -113,6 +114,47 @@ _ERROS_DE_CONEXAO: tuple[type[requests.RequestException], ...] = (
 
 ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO, requests.Timeout)
 """Falhas de rede que ``HTTPScraper._send_once`` submete à política; o eSAJ as repete nos laços próprios."""
+
+_METODOS_REPETIDOS_NA_CONEXAO_FECHADA: frozenset[str] = frozenset({"GET", "HEAD"})
+"""Métodos que ``HTTPScraper._send_once`` repete quando o servidor fechou a conexão; POST fica de fora (#440)."""
+
+
+def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
+    """Diz se ``exc`` é a conexão que o servidor fechou antes de responder ao pedido.
+
+    É a corrida do keep-alive: o servidor fecha a conexão ociosa no instante em
+    que o pedido sai por ela, reaproveitada do pool. O urllib3 a entrega como
+    ``ProtocolError("Connection aborted.", RemoteDisconnected(...))`` (ou com
+    ``ConnectionResetError``/``BrokenPipeError``), e o ``requests``, como
+    ``requests.ConnectionError``. Host fora do ar, conexão recusada e prazo de
+    conexão chegam como ``MaxRetryError`` e ficam de fora, assim como a queda
+    no meio do corpo (``ChunkedEncodingError``).
+    """
+    if not isinstance(exc, requests.ConnectionError) or not exc.args:
+        return False
+    causa = exc.args[0]
+    if isinstance(causa, ProtocolError) and len(causa.args) > 1:
+        causa = causa.args[1]
+    # ``RemoteDisconnected`` herda de ``ConnectionResetError``.
+    return isinstance(causa, (ConnectionResetError, BrokenPipeError))
+
+
+def _pedir_de_novo_se_a_conexao_caiu(
+    sess: requests.Session, method: str, url: str, kwargs: dict[str, Any],
+) -> requests.Response:
+    """``sess.request``, repetido uma vez, na hora, se o GET ou HEAD caiu com a conexão fechada pelo servidor.
+
+    O urllib3 descarta a conexão que caiu, e a repetição sai por um socket
+    novo. Não gasta tentativa da política: a segunda queda seguida sobe ao
+    ``_send_once``, que a submete a ``retry_on_connection_error``.
+    """
+    try:
+        return sess.request(method, url, **kwargs)
+    except requests.ConnectionError as exc:
+        if method.upper() not in _METODOS_REPETIDOS_NA_CONEXAO_FECHADA or not conexao_fechada_pelo_servidor(exc):
+            raise
+        logger.info("Conexão fechada pelo servidor em %s %s (%s). Repetindo o pedido.", method, url, exc)
+    return sess.request(method, url, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -393,11 +435,15 @@ class HTTPScraper(BaseScraper):
         ``max_retries`` dos status. Na última tentativa a exceção original é
         relançada, e não trocada por ``RetryExhaustedError``: o motivo de falha
         continua sendo ``timeout`` ou ``conexao``, que não têm status HTTP.
+
+        Antes da política, o GET ou HEAD que cai com a conexão fechada pelo
+        servidor (ver :func:`conexao_fechada_pelo_servidor`) é repetido uma
+        vez, na hora, em todo perfil, sem gastar tentativa.
         """
         if policy.timeout is not None and "timeout" not in kwargs:
             kwargs = {**kwargs, "timeout": policy.timeout}
         try:
-            return sess.request(method, url, **kwargs)
+            return _pedir_de_novo_se_a_conexao_caiu(sess, method, url, kwargs)
         except ERROS_DE_REDE as exc:
             if not policy.retries_network_error(exc) or attempt == policy.max_retries:
                 raise
