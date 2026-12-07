@@ -996,7 +996,7 @@ Usar `juscraper.utils.params.apply_input_pipeline_search` como referência para 
 
 ### A validação de entrada fica no schema
 
-O client, o download e os builders de payload recebem o `inp` já validado pelo método público e não conferem a entrada de novo: validação de entrada fica só no schema. Tipo, faixa (`Field(ge=..., le=...)`), domínio (`Literal` ou `field_validator`) e regra entre campos (`model_validator`) vão no modelo, e a recusa sai como `ValidationError`, subclasse de `ValueError`. A recusa que já era `TypeError` continua `TypeError`: o validator `mode="before"` a levanta, e o pydantic não a converte em `ValidationError` (`incluir_corte_idh` do TJPR, `codigos_decisao` do TSE). A mensagem que orienta (o `cjpg` para quem pede `core="pje1g"` no TJES) vai no próprio validator, com `mode="before"` quando precisa vir antes do erro de tipo; entre validadores do mesmo modelo, o que diz o que falta num caso específico vem antes do genérico (no DataJud, `query` sem `tribunal` antes de "informe `tribunal` ou `numero_processo`"). O client só lê os kwargs, monta o `inp` e despacha; o download só leva o valor validado à forma do portal (maiúsculas, código da API, data no formato do backend).
+O client, o download e os builders de payload recebem o `inp` já validado pelo método público e não conferem a entrada de novo: validação de entrada fica só no schema. Tipo, faixa (`Field(ge=..., le=...)`), domínio (`Literal` ou `field_validator`) e regra entre campos (`model_validator`) vão no modelo, e a recusa sai como `ValidationError`, subclasse de `ValueError`. A recusa que já era `TypeError` continua `TypeError`: o validator `mode="before"` a levanta, e o pydantic não a converte em `ValidationError` (`incluir_corte_idh` do TJPR, `codigos_decisao` do TSE). A exceção pública própria, subclasse de `ValueError`, também fica com o tipo: o validator a levanta, e o `__init__` do modelo a tira do `ValidationError` (`_PesquisaAte120` em `courts/tjsp/schemas.py`, com o `QueryTooLongError` dos 120 caracteres de `pesquisa` do TJSP). O `model_validate` não passa pelo `__init__` e devolve o `ValidationError`, com a exceção em `ctx["error"]`. A mensagem que orienta (o `cjpg` para quem pede `core="pje1g"` no TJES) vai no próprio validator, com `mode="before"` quando precisa vir antes do erro de tipo; entre validadores do mesmo modelo, o que diz o que falta num caso específico vem antes do genérico (no DataJud, `query` sem `tribunal` antes de "informe `tribunal` ou `numero_processo`"). O client só lê os kwargs, monta o `inp` e despacha; o download só leva o valor validado à forma do portal (maiúsculas, código da API, data no formato do backend).
 
 Ficam fora do schema, cada um com o motivo:
 
@@ -1004,13 +1004,12 @@ Ficam fora do schema, cada um com o motivo:
 - **Argumento que o método não aceita:** `TypeError` de nome desconhecido com dica de onde o argumento vale, como `incluir_corte_idh` em `TJPRScraper.cjsg_download`, `diretorio` em `FalcaoScraper.listar_decisoes` e `recusar_kwargs_sem_efeito`. Segue a regra do kwarg desconhecido.
 - **Argumento sem schema:** construtor (`timeout`, `max_captcha_*`, `politica`), setter (`TJSPScraper.set_method`), método de parse (`htmls` e `id_cnj_list` do mesmo tamanho, `incluir_corte_idh` em `TJPRScraper.cjsg_parse`, que chama a mesma função do validator do schema), catálogo sem schema (`tribunal` dos catálogos do TSE, `tree_key` das árvores do eSAJ).
 - **Estado do raspador ou do disco:** `diretorio` dentro de `download_path` no `cpopg` do TJSP, checkpoint gravado com a busca dividida no Falcão, `retomada` com `diretorio` no Falcão (o `diretorio` é destino do download, fora do schema, como o `session=`).
+- **Colunas da tabela dos downloads em lote:** `baixar_em_lote` confere a tabela contra `DownloadEmLote.colunas`, a lista que também identifica as linhas na pasta da retomada. O mesmo schema serve rotas que leem colunas diferentes (`InputBaixarAcordaosEsaj`, de `baixar_acordaos` e `baixar_acordaos_por_processo`), e a lista no schema seria uma segunda cópia.
 - **Datas do usuário:** o caminho de `converter_intervalo_usuario` e `validate_intervalo_datas`, inclusive a conferência antes de o auto-chunk do eSAJ dividir a busca (ver **`BACKEND_DATE_FORMAT` é só formato de saída**).
 
 Pendente, ainda fora do estado-alvo:
 
 - **TJSP `cpopg`/`cposg`:** `InputCPOPGTJSP` e `InputCPOSGTJSP` não estão ligados aos métodos, e `download_pecas` sem `baixar_movimentacoes` (`validar_download_pecas`) e sem `diretorio` ficam no client. O wiring precisa manter a falha por linha do CNJ inválido, que o `id_cnj: str | list[str]` do schema recusaria no lote inteiro.
-- **TSE `baixar_inteiros_teores`:** `InputBaixarInteirosTeoresTSE` repete a recusa do código solto no lugar da coleção, mas não está ligado ao método. O wiring passa a recusar `diretorio` que não é `str` (um `Path`, hoje aceito).
-- **TJSP, limite de 120 caracteres de `pesquisa`:** fica em `validate_pesquisa_length`, que levanta `QueryTooLongError`, exceção pública. No schema, o erro sairia como `ValidationError`, e mudar o tipo é decisão de API.
 - **STM:** `_clausula_do_termo`, tratado no PR do campo `tudo` (#702).
 
 Pronto, para cada regra de entrada nova ou movida:
@@ -1234,7 +1233,7 @@ class TJXXScraper(EsajSearchScraper):
 - `_configure_session(session)` — montar adapters HTTP customizados (TLS, cookies, etc.)
 - Atributo de classe `CJSG_CHROME_UA` (default `False`)
 - `_build_cjsg_body(inp)` — trocar o builder do form body quando diverge do default `build_cjsg_form_body`
-- `_validate_pesquisa(pesquisa, *, endpoint)`: rejeitar o termo de busca já resolvido antes de o auto-chunk dividir a busca em janelas (TJSP aplica o limite de 120 chars). Os caminhos de janela única e `count_only` não passam por ele: o tribunal valida também no próprio `<endpoint>_download` e no probe de contagem
+- Atributos de classe `INPUT_CJSG` e `INPUT_CJPG`: o schema do tribunal, onde fica a regra de entrada dele (TJSP: limite de 120 caracteres de `pesquisa`). O auto-chunk monta o schema antes de dividir a busca em janelas, e a recusa chega ao usuário em vez de virar falha de janela
 
 **Não adicionar `if tribunal == "X"` no código compartilhado.** Se a particularidade não encaixar via hook/atributo, prefira um scraper próprio fora da família em vez de vazar a diferença na base.
 

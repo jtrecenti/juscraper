@@ -3,8 +3,7 @@
 Os dois portais usam as mesmas rotas e parâmetros de busca e paginação. O
 download fica em :mod:`.cjpg_download`, o parse em :mod:`.cjpg_parse` e os
 schemas em :mod:`.schemas` (``InputCJPGEsaj``/``OutputCJPGEsaj``). O limite de
-tamanho de ``pesquisa`` fica no hook :meth:`EsajSearchScraper._validate_pesquisa`
-de cada tribunal: o de 120 caracteres é do TJSP.
+120 caracteres de ``pesquisa`` é do TJSP e fica no schema dele (``INPUT_CJPG``).
 """
 from __future__ import annotations
 
@@ -277,8 +276,6 @@ class EsajCjpgScraper(EsajSentencaScraper):
             max_dias=None,
             origem_mensagem="O eSAJ",
         )
-        self._validate_pesquisa(inp.pesquisa, endpoint="cjpg")
-
         auto_chunk = inp.auto_chunk
         di = inp.data_julgamento_inicio
         df_ = inp.data_julgamento_fim
@@ -318,9 +315,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Delega a normalização de ``pesquisa`` ao pipeline (via
         ``conferir_pesquisa=True`` + ``nullable_pesquisa=True`` —
-        CJPG admite busca aberta com ``pesquisa=""``). Roda o hook
-        ``_validate_pesquisa`` sobre o valor validado, para que o
-        ``QueryTooLongError`` do TJSP propague. Aceita os mesmos parâmetros de
+        CJPG admite busca aberta com ``pesquisa=""``). Aceita os mesmos parâmetros de
         :meth:`cjpg`; veja lá a lista completa. Se o download falha depois de
         gravar alguma página, o diretório fica, e o erro leva o caminho dele
         numa nota.
@@ -357,9 +352,6 @@ class EsajCjpgScraper(EsajSentencaScraper):
             max_anos=ESAJ_JANELA_ANOS,
             origem_mensagem="O eSAJ",
         )
-        # InputCJPGEsaj nao tem ``max_length`` em ``pesquisa``, entao ordem
-        # antes/depois do pydantic e funcionalmente equivalente.
-        self._validate_pesquisa(inp.pesquisa, endpoint="cjpg")
 
         return baixar_no_esaj(
             inp,
