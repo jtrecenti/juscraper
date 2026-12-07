@@ -150,9 +150,10 @@ class TJPBScraper(HTTPScraper):
                 traz JSON que não é objeto. Subclasse de ``ValueError``.
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ColetaParcialError: Quando uma página falha depois de outra pedida
-                já baixada, ou uma requisição falha depois de a busca ter sido
-                dividida por data; ``resultado`` traz o que foi baixado, com o
+            ColetaParcialError: Quando uma requisição falha depois de outra
+                página baixada, com ``paginas`` explícito ou na busca de
+                ``auto_chunk``, dividida por data ou não; ``resultado`` traz o
+                que foi baixado, com o
                 mesmo pós-filtro de ``data_julgamento``, e a mensagem diz as
                 páginas ou o intervalo que falta.
 
