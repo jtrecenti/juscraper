@@ -337,7 +337,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>tipo_decisao</td>
 <td><code>TipoDecisao</code></td>
-<td><code>"acordaos"</code> (default), <code>"monocraticas"</code> ou <code>"todos"</code>. A busca marca sempre os dois tipos e passa pela página de escolha (<code>escolhaResultado.xhtml</code>), que traz a contagem de cada um, e o tipo pedido é escolhido nela. A busca de um tipo só perdia documentos: em janeiro de 2010, “dano moral” nos físicos dava 38 acórdãos, e pela escolha 39, os mesmos e mais um (01/12/2026). Com <code>"todos"</code>, vêm os acórdãos; se a busca não tiver acórdão, as decisões monocráticas. Sem <code>meio_tramitacao</code>, essa escolha vale para cada meio: os físicos podem vir como monocráticas e os eletrônicos como acórdãos.</td>
+<td><code>"acordaos"</code> (default), <code>"monocraticas"</code> ou <code>"todos"</code>. A busca marca sempre os dois tipos e passa pela página de escolha (<code>escolhaResultado.xhtml</code>), que traz a contagem de cada um, e o tipo pedido é escolhido nela. A busca de um tipo só perdia documentos: em janeiro de 2010, “dano moral” nos físicos dava 38 acórdãos, e pela escolha 39, os mesmos e mais um (01/12/2026). Com <code>"todos"</code>, vêm os acórdãos e depois as monocráticas de cada busca (de cada meio e de cada janela da divisão por data), baixados na mesma sessão; <code>paginas</code> vale para cada tipo (<code>paginas=1</code> traz até 5 acórdãos e 5 monocráticas por meio). As linhas de acórdão têm <code>acordao</code>, e as de monocrática, <code>decisao</code>.</td>
 <td><code>'acordaos'</code></td>
 </tr>
 <tr class="even">
@@ -389,19 +389,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando uma etapa do fluxo devolve outra página: o formulário de busca, a resposta da busca (nem resultados, nem escolha do tipo, nem “Nenhum documento encontrado”, nem a recusa), a escolha do tipo ou uma página da paginação sem a lista de resultados (sessão JSF expirada); quando a página de resultados vem sem o cabeçalho “Documentos encontrados: N” ou com mais documentos que ele; quando a primeira página de uma busca de várias não vem cheia; ou quando uma página dentro do total vem sem documentos ou repete outra. Subclasse de <code>ValueError</code>; com outra página pedida já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
+<td>Quando uma etapa do fluxo devolve outra página: o formulário de busca, a resposta da busca (nem resultados, nem escolha do tipo, nem “Nenhum documento encontrado”, nem a recusa), a escolha do tipo ou uma página da paginação sem a lista de resultados (sessão JSF expirada); quando a página de resultados vem sem o cabeçalho “Documentos encontrados: N” ou com mais documentos que ele; quando a primeira página de uma busca de várias não vem cheia; quando uma página dentro do total vem sem documentos ou repete outra; ou quando a lista de um tipo de decisão vem com blocos do outro tipo. Subclasse de <code>ValueError</code>; com outra página pedida já baixada, vem dentro do <code>ColetaParcialError</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma página falha depois de outra já baixada, inclusive quando a busca dos eletrônicos falha depois da dos físicos, ou quando uma requisição falha depois da divisão por data de <code>auto_chunk</code>. <code>resultado</code> traz as linhas já lidas dos dois meios, e a mensagem diz o <code>meio_tramitacao</code> e as páginas a pedir de novo.</td>
+<td>Quando uma página falha depois de outra já baixada, inclusive quando a busca dos eletrônicos falha depois da dos físicos, ou quando uma requisição falha depois da divisão por data de <code>auto_chunk</code>, ou quando, com <code>"todos"</code>, a lista das monocráticas falha depois da dos acórdãos. <code>resultado</code> traz as linhas já lidas, e a mensagem diz o <code>meio_tramitacao</code> ou a lista do tipo que falhou e as páginas a pedir de novo.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: Quando a busca chega ao teto de 1000 documentos: na primeira divisão por data, ou, com <code>auto_chunk=False</code>, porque a coleta para no teto. <code>UserWarning</code>: Quando o portal responde “Nenhum documento encontrado” (sem <code>meio_tramitacao</code>, nos dois meios); o resultado sai vazio. Com a pesquisa fora do ar, o portal responde assim mesmo a buscas com documentos, às vezes só num tipo de decisão (as monocráticas, com os acórdãos respondendo) ou só nas buscas com data de julgamento (com a busca só por termo respondendo); nos dois casos, de madrugada.</p>
+<p><code>UserWarning</code>: Quando a busca chega ao teto de 1000 documentos: na primeira divisão por data, ou, com <code>auto_chunk=False</code>, porque a coleta para no teto; e, sem divisão, quando o tipo pedido vem zerado na escolha no teto e fica fora do resultado. <code>UserWarning</code>: Quando o portal responde “Nenhum documento encontrado” (sem <code>meio_tramitacao</code>, nos dois meios); o resultado sai vazio. Com a pesquisa fora do ar, o portal responde assim mesmo a buscas com documentos, às vezes só num tipo de decisão (as monocráticas, com os acórdãos respondendo) ou só nas buscas com data de julgamento (com a busca só por termo respondendo); nos dois casos, de madrugada.</p>
 </section>
 <section id="returns" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h4>
@@ -417,7 +417,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por decisão. Colunas canônicas: <code>processo</code>, <code>classe</code>, <code>assunto</code>, <code>relator</code>, <code>orgao_julgador</code>, <code>data_julgamento</code>, <code>data_publicacao</code>, <code>ementa</code>, <code>acordao</code>, <code>decisao</code>, <code>meio_tramitacao</code>, <code>url_inteiro_teor</code>. As decisões monocráticas não têm ementa no portal e saem com <code>ementa</code> <code>None</code>; o texto delas sai em <code>decisao</code>, coluna que só existe quando a busca traz monocráticas (nos acórdãos, o texto sai em <code>acordao</code>). O portal não publica <code>orgao_julgador</code> nem <code>data_julgamento</code> das monocráticas.</td>
+<td>Uma linha por decisão. Colunas canônicas: <code>processo</code>, <code>classe</code>, <code>assunto</code>, <code>relator</code>, <code>orgao_julgador</code>, <code>data_julgamento</code>, <code>data_publicacao</code>, <code>ementa</code>, <code>acordao</code>, <code>decisao</code>, <code>meio_tramitacao</code>, <code>url_inteiro_teor</code>. As decisões monocráticas não têm ementa no portal e saem com <code>ementa</code> <code>None</code>; o texto delas sai em <code>decisao</code>, coluna que só existe quando a busca traz monocráticas (nos acórdãos, o texto sai em <code>acordao</code>). O portal não publica <code>orgao_julgador</code> nem <code>data_julgamento</code> das monocráticas, nem a <code>data_publicacao</code> dos processos eletrônicos, que sai <code>NaT</code>: as monocráticas eletrônicas ficam sem data. O campo que o portal mostra como “-” sai <code>None</code>. <code>processo</code> vem como o portal o mostra, com a classe junto do número.</td>
 </tr>
 </tbody>
 </table>

@@ -561,7 +561,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>acordaos</td>
 <td><code>pd</code>.<code>DataFrame</code> | <code>str</code> | <code>Iterable</code>[<code>str</code>]</td>
-<td>O DataFrame do <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.cjsg"><code>cjsg</code></a> (colunas <code>id_documento</code> e <code>modais</code>), uma lista de <code>id_documento</code> ou um só.</td>
+<td>O DataFrame do <a href="../reference/courts.stm.client.STMScraper.html#juscraper.courts.stm.client.STMScraper.cjsg"><code>cjsg</code></a> (colunas <code>id_documento</code> e <code>modais</code>), uma lista de <code>id_documento</code> ou um só. O id fora da forma do portal (32 dígitos hexadecimais), como a célula vazia, sai numa linha <code>entrada_invalida</code>, sem pedido.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -593,7 +593,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando <code>acordaos</code> não tem <code>id_documento</code>, traz um vazio, ou <code>tipos</code> é vazio ou tem um modal desconhecido.</td>
+<td>Quando o DataFrame não tem a coluna <code>id_documento</code>, ou <code>tipos</code> é vazio ou tem um modal desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
@@ -622,7 +622,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por acórdão e modal, na ordem da entrada e, em cada acórdão, na de referência legislativa, notas e indexação, com <code>id_documento</code>, <code>tipo</code>, <code>texto</code> (o modal sem HTML, um item por linha; <code>None</code> no vazio e na falha), <code>html</code> (o fragmento bruto), <code>vazio</code> e <code>motivo_falha</code> (<code>None</code> no sucesso, <code>nao_encontrado</code>, <code>resposta_inesperada</code>, <code>bloqueio_anti_bot</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>). As falhas saem também num único <code>UserWarning</code> ao fim.</td>
+<td>Uma linha por acórdão e modal, na ordem da entrada e, em cada acórdão, na de referência legislativa, notas e indexação, com <code>id_documento</code>, <code>tipo</code>, <code>texto</code> (o modal sem HTML, um item por linha; <code>None</code> no vazio e na falha), <code>html</code> (o fragmento bruto), <code>vazio</code> e <code>motivo_falha</code> (<code>None</code> no sucesso, <code>nao_encontrado</code>, <code>entrada_invalida</code>, <code>resposta_inesperada</code>, <code>bloqueio_anti_bot</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>). As falhas saem também num único <code>UserWarning</code> ao fim.</td>
 </tr>
 </tbody>
 </table>
