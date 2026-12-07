@@ -1,10 +1,82 @@
-"""Funções auxiliares de download (gravação em disco, etc.)."""
+"""Funções auxiliares de download: o cabeçalho do PDF e a gravação em disco.
+
+Todo download de PDF passa por :func:`baixar_pdf` (o PDF que já está no
+destino não é pedido de novo), confere o corpo por :func:`tem_cabecalho_pdf`,
+levanta uma subclasse de :class:`RespostaSemPdfError` quando o corpo não é PDF
+e grava por :func:`gravar_arquivo`. Ver ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por
+linha e coleta parcial** > **Download de PDF**.
+"""
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Callable
 from pathlib import Path
 
-from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, ErroComMotivo
+from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, MOTIVO_NAO_PDF, ErroComMotivo
+
+INICIO_DO_PDF = b"%PDF-"
+"""O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""
+
+
+def tem_cabecalho_pdf(conteudo: bytes, inicio: int = 0) -> bool:
+    """Se ``conteudo`` traz o cabeçalho do PDF (:data:`INICIO_DO_PDF`) na posição ``inicio``.
+
+    É a única checagem de "a resposta é PDF" dos downloads; o resto do
+    arquivo não é lido.
+
+    Examples: Exemplo
+        >>> tem_cabecalho_pdf(b"%PDF-1.7 ...")
+        True
+        >>> tem_cabecalho_pdf(b"<html>Arquivo nao localizado</html>")
+        False
+    """
+    return conteudo.startswith(INICIO_DO_PDF, inicio)
+
+
+def pdf_ja_baixado(destino: Path) -> bool:
+    """Se ``destino`` já é um PDF: existe e começa com :data:`INICIO_DO_PDF`.
+
+    O arquivo vazio, truncado antes do cabeçalho ou ilegível conta como não
+    baixado, e o download é refeito. O PDF cortado no meio passaria, mas
+    :func:`gravar_arquivo` não o deixa no destino.
+    """
+    try:
+        with destino.open("rb") as arquivo:
+            return tem_cabecalho_pdf(arquivo.read(len(INICIO_DO_PDF)))
+    except OSError:
+        return False
+
+
+def baixar_pdf(destino: Path, pedir: Callable[[], bytes]) -> str:
+    """O caminho de ``destino``, com o PDF que ``pedir`` devolve gravado nele, se ainda não estiver lá.
+
+    O PDF que já está no destino (:func:`pdf_ja_baixado`) volta sem chamar
+    ``pedir``, sem pedido nem espera; o arquivo vazio ou que não começa com
+    :data:`INICIO_DO_PDF` (uma página HTML) é baixado de novo. ``pedir`` faz
+    o pedido e confere a resposta, levantando a :class:`RespostaSemPdfError`
+    do raspador quando ela não é PDF.
+
+    Raises:
+        ErroDeGravacaoError: O ``OSError`` da gravação (:func:`gravar_arquivo`).
+    """
+    if not pdf_ja_baixado(destino):
+        gravar_arquivo(pedir(), destino)
+    return str(destino)
+
+
+class RespostaSemPdfError(ErroComMotivo):
+    """Base de "o servidor respondeu ao pedido de PDF com outra coisa"; nada é gravado.
+
+    Cada raspador levanta a sua subclasse, com o nome público e a mensagem
+    dele (``DocumentoNaoPdfError`` do eSAJ, ``InteiroTeorIndisponivelError``
+    do TSE e do STM); ``except RespostaSemPdfError`` pega todas. No lote, a
+    linha sai com o ``motivo`` da classe, :data:`~juscraper.core.failures.MOTIVO_NAO_PDF`,
+    salvo a subclasse com motivo próprio: a recusa passageira do TSE
+    (``LimiteDeRequisicoesError``) sai ``limite_de_requisicoes`` e vale pedir
+    de novo. Para decidir se pede de novo, leia o ``motivo``, e não a classe.
+    """
+
+    motivo = MOTIVO_NAO_PDF
 
 
 class ErroDeGravacaoError(OSError, ErroComMotivo):

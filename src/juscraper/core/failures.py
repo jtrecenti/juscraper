@@ -219,6 +219,19 @@ class ErroComMotivo(Exception):
     motivo: ClassVar[str] = MOTIVO_RESPOSTA_INESPERADA
 
 
+class EntradaInvalidaError(ValueError, ErroComMotivo):
+    """Base de "o valor da linha de entrada não serve para o pedido"; nada é pedido à fonte.
+
+    É ``ValueError`` porque é erro de argumento no método de um item; o lote o
+    converte em linha com :data:`MOTIVO_ENTRADA_INVALIDA`. Cada raspador
+    levanta a sua subclasse, com o nome público dele (``CodigoInvalidoError``
+    do TSE, ``EnderecoInvalidoError`` do STM, ``EntradaInvalidaError`` do
+    eSAJ); ``except`` com esta base pega todas.
+    """
+
+    motivo = MOTIVO_ENTRADA_INVALIDA
+
+
 _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
     ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
     # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
