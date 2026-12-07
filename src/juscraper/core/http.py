@@ -128,7 +128,9 @@ def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
     ``ConnectionResetError``/``BrokenPipeError``), e o ``requests``, como
     ``requests.ConnectionError``. Host fora do ar, conexão recusada e prazo de
     conexão chegam como ``MaxRetryError`` e ficam de fora, assim como a queda
-    no meio do corpo (``ChunkedEncodingError``).
+    no meio do corpo (``ChunkedEncodingError``). A exceção não diz se a
+    conexão veio do pool: o reset numa conexão nova também conta, e ganha a
+    mesma repetição única.
     """
     if not isinstance(exc, requests.ConnectionError) or not exc.args:
         return False
