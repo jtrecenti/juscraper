@@ -24,6 +24,7 @@ from ...utils.texto import sem_acento
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJMTScraper``.
 TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
+TipoProcesso = Literal["Criminal", "Civel", "Cível"]
 
 # A API devolve no máximo os 10.000 primeiros resultados de uma consulta.
 # Medido em 04/11/2026: quando indicePagina * quantidadePagina +
@@ -33,7 +34,7 @@ TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
 MAX_RESULTS = 10_000
 
 #: Código da API de cada ``tipo_processo`` aceito.
-CODIGOS_TIPO_PROCESSO = {"Criminal": "1", "Civel": "2", "Cível": "2"}
+CODIGOS_TIPO_PROCESSO: dict[TipoProcesso, str] = {"Criminal": "1", "Civel": "2", "Cível": "2"}
 
 
 def normalizar_nome(valor: str) -> str:
@@ -84,7 +85,7 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     tipo_consulta: TipoConsulta = "Acordao"
     relator: str | None = None
     orgao_julgador: str | None = None
-    tipo_processo: str | None = None
+    tipo_processo: TipoProcesso | None = None
     classe: str | list[str] | None = None
     thesaurus: bool = False
     tamanho_pagina: Annotated[TamanhoPagina, Field(le=MAX_RESULTS)] = 10
@@ -135,13 +136,11 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
                 raise ValueError("classe recebeu uma lista sem nomes; use None para não filtrar.")
         return valor
 
-    @field_validator("tipo_processo")
+    @field_validator("tipo_processo", mode="before")
     @classmethod
-    def _tipo_processo_conhecido(cls, valor: str | None) -> str | None:
-        """Recusa ``tipo_processo`` fora de :data:`CODIGOS_TIPO_PROCESSO`; ``""`` não filtra."""
-        if valor and valor not in CODIGOS_TIPO_PROCESSO:
-            raise ValueError(f"tipo_processo desconhecido: {valor}.")
-        return valor
+    def _tipo_processo_vazio(cls, valor: object) -> object:
+        """``""`` não filtra, como ``None``; os demais valores vão ao ``Literal``."""
+        return None if valor == "" else valor
 
 
 class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

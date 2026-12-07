@@ -34,8 +34,9 @@ def test_tamanho_pagina_acima_do_teto_da_api_e_recusado():
         ("classe", "Apelação Cível, Agravo de Instrumento", "classe em texto não aceita vírgula"),
         ("classe", [], "lista sem nomes"),
         ("classe", ["", " "], "lista sem nomes"),
-        ("tipo_processo", "942", "tipo_processo desconhecido"),
-        ("tipo_processo", "Cível Criminal", "tipo_processo desconhecido"),
+        ("tipo_processo", "942", "Input should be 'Criminal', 'Civel' or 'Cível'"),
+        ("tipo_processo", "Cível Criminal", "Input should be 'Criminal', 'Civel' or 'Cível'"),
+        ("tipo_processo", "civel", "Input should be 'Criminal', 'Civel' or 'Cível'"),
     ],
 )
 def test_filtros_de_nome_invalidos_sao_recusados(campo, valor, mensagem):
@@ -50,7 +51,6 @@ def test_filtros_de_nome_invalidos_sao_recusados(campo, valor, mensagem):
         ("relator", "2ª Câmara"),
         ("classe", ["Exceção de Incompetência, Suspeição e Impedimento"]),
         ("classe", ["Apelação Cível", ""]),
-        ("tipo_processo", ""),
         ("tipo_processo", "Criminal"),
         ("tipo_processo", "Civel"),
         ("tipo_processo", "Cível"),
@@ -59,3 +59,8 @@ def test_filtros_de_nome_invalidos_sao_recusados(campo, valor, mensagem):
 def test_filtros_validos_passam_como_vieram(campo, valor):
     """O schema só confere; a forma da API (maiúsculas, sem acento) é do download."""
     assert getattr(InputCJSGTJMT(pesquisa="x", **{campo: valor}), campo) == valor
+
+
+def test_tipo_processo_vazio_nao_filtra():
+    """``""`` continua aceito e vira ``None``, como antes do ``Literal``."""
+    assert InputCJSGTJMT.model_validate({"pesquisa": "x", "tipo_processo": ""}).tipo_processo is None
