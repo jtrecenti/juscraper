@@ -14,7 +14,7 @@ from juscraper.utils.params import apply_input_pipeline_search
 
 from .download import PRODUCTION_API_URL, _get_api_config, baixar_cjsg, montar_busca
 from .parse import cjsg_tabela
-from .schemas import InputCJSGTJMT, TipoConsulta
+from .schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
 
 class TJMTScraper(HTTPScraper):
@@ -74,7 +74,7 @@ class TJMTScraper(HTTPScraper):
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
-        tipo_processo: str | None = None,
+        tipo_processo: TipoProcesso | None = None,
         *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,
@@ -150,7 +150,7 @@ class TJMTScraper(HTTPScraper):
         tipo_consulta: TipoConsulta = "Acordao",
         relator: str | None = None,
         orgao_julgador: str | None = None,
-        tipo_processo: str | None = None,
+        tipo_processo: TipoProcesso | None = None,
         *,
         thesaurus: bool = False,
         tamanho_pagina: int = 10,

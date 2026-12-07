@@ -228,8 +228,8 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
 
     Internal helper — the public scraper entry point
     (:meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`) runs the
-    ``_validate_pesquisa`` hook and pydantic validation before calling this function. Direct callers
-    must validate ``pesquisa`` upstream.
+    pydantic validation (``INPUT_CJPG``, with TJSP's 120-char limit) before calling this function.
+    Direct callers must validate ``pesquisa`` upstream.
 
     ``classe``/``assunto``/``vara`` chegam ja como CSV (ou ``None``); a coercao
     de ``int``/``list`` -> CSV acontece no schema (:class:`InputCJPGEsaj`) via
