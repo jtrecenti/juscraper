@@ -213,13 +213,15 @@ def test_todos_no_teto_baixa_os_dois_tipos_de_cada_janela(mocker):
     """Em ``"todos"``, cada janela baixa os acórdãos e depois as monocráticas, na sessão da escolha da janela.
 
     O dia 13 tem 4 acórdãos e 1 monocrática; a escolha das monocráticas vai
-    com o ViewState da escolha do dia (``j_id2``). As janelas somam 5, as
-    linhas baixadas.
+    com o ViewState da escolha do dia (``j_id2``). A lista delas é a que o
+    portal devolveu à segunda escolha na mesma sessão (cenário ``todos`` da
+    captura, 07/12/2026). As janelas somam 5, as linhas baixadas.
     """
     mocker.patch("time.sleep")
     _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
     _add_busca_com_datas("13/01/2010", "13/01/2010", "cjsg/escolha_janela.html")
-    for botao, lista in ((BOTAO_ACORDAOS, "cjsg/janela_resultado.html"), MONOCRATICAS[1:3]):
+    segunda = (BOTAO_MONOCRATICAS, "cjsg/todos_monocraticas_mesma_sessao.html")
+    for botao, lista in ((BOTAO_ACORDAOS, "cjsg/janela_resultado.html"), segunda):
         corpo = {botao: botao, "javax.faces.ViewState": "j_id2"}
         _add_post_escolha(lista, match=[urlencoded_body_subset_matcher(corpo)])
     _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
