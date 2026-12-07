@@ -16,7 +16,7 @@ from juscraper.courts.tjmt.download import (
     _get_api_config,
     _to_end_of_day,
 )
-from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
 from ._util import dump, samples_dir_for
 
@@ -61,7 +61,7 @@ def _capture(
     data_publicacao_fim: str | None = None,
     relator: str | None = None,
     orgao_julgador: str | None = None,
-    tipo_processo: str | None = None,
+    tipo_processo: TipoProcesso | None = None,
     classe: str | list[str] | None = None,
     thesaurus: bool = False,
     truncar: bool = False,

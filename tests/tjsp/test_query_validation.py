@@ -6,9 +6,11 @@ validate early and raise QueryTooLongError.
 """
 import pytest
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError, validate_pesquisa_length
+from juscraper.courts.tjsp.schemas import InputCJPGTJSP, InputCJSGTJSP
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
@@ -21,6 +23,43 @@ class TestCJPGQueryValidation:
         scraper = jus.scraper("tjsp", download_path=str(tmp_path))
         with pytest.raises(QueryTooLongError):
             scraper.cjpg_download(pesquisa="a" * 121, paginas=1)
+
+
+_SCHEMAS = pytest.mark.parametrize("schema", [InputCJSGTJSP, InputCJPGTJSP], ids=["cjsg", "cjpg"])
+
+
+class TestLimiteNoSchema:
+    """O limite fica no schema; montar o modelo levanta a exceção pública, sem o embrulho do pydantic."""
+
+    @pytest.mark.parametrize(
+        ("schema", "endpoint"), [(InputCJSGTJSP, "CJSG"), (InputCJPGTJSP, "CJPG")], ids=["cjsg", "cjpg"]
+    )
+    def test_schema_recusa_acima_de_120(self, schema, endpoint):
+        with pytest.raises(QueryTooLongError, match=rf"do {endpoint} do TJSP.*recebido: 121 caracteres") as erro:
+            schema(pesquisa="a" * 121)
+        assert isinstance(erro.value.__cause__, ValidationError)
+
+    @_SCHEMAS
+    def test_schema_aceita_120(self, schema):
+        assert schema(pesquisa="a" * 120).pesquisa == "a" * 120
+
+    @_SCHEMAS
+    def test_limite_vem_antes_do_kwarg_desconhecido(self, schema):
+        with pytest.raises(QueryTooLongError):
+            schema(pesquisa="a" * 121, filtro_inexistente=1)
+
+    @_SCHEMAS
+    def test_model_validate_traz_o_erro_dentro_do_validation_error(self, schema):
+        with pytest.raises(ValidationError) as erro:
+            schema.model_validate({"pesquisa": "a" * 121})
+        assert isinstance(erro.value.errors()[0]["ctx"]["error"], QueryTooLongError)
+
+    def test_cjsg_download_recusa_sem_requisicao(self, tmp_path):
+        scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+        with responses.RequestsMock(assert_all_requests_are_fired=False) as mock_http:
+            with pytest.raises(QueryTooLongError, match="do CJSG do TJSP"):
+                scraper.cjsg_download(pesquisa="a" * 121, paginas=1)
+            assert len(mock_http.calls) == 0
 
 
 class TestCJSGQueryValidation:

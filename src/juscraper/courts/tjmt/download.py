@@ -314,7 +314,7 @@ def _filtros_da_api(inp: InputCJSGTJMT) -> dict[str, str]:
     filtros = {
         "fqRelator": _nome_da_api(inp.relator),
         "fqOrgaoJulgador": _nome_da_api(inp.orgao_julgador),
-        "tipoProcesso": CODIGOS_TIPO_PROCESSO.get(inp.tipo_processo or ""),
+        "tipoProcesso": CODIGOS_TIPO_PROCESSO[inp.tipo_processo] if inp.tipo_processo else None,
         # O nome engana: no portal, ``fqTipoProcesso`` é a faceta de classe
         # (``facetTipoProcesso``) e filtra por ``nomeClasse``. ``fqClasse``
         # pertence a outro endpoint do bundle e é ignorado em ``/consulta``.
