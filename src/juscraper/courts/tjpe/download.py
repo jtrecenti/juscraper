@@ -577,7 +577,7 @@ def cjsg_download(
             total vem sem documentos ou repete outra. Herda de
             ``ValueError``, o erro levantado antes dela.
         ColetaParcialError: Uma página falha depois de outra pedida já
-            baixada, ou uma requisição falha depois da divisão por data.
+            baixada, com a busca dividida por data ou não.
     """
     paginas = inp.paginas_normalizadas
     # Montar a busca não faz requisição: a página além do teto levanta antes da primeira. O teto e o aviso dela
@@ -765,8 +765,8 @@ def _baixar_dividindo(  # noqa: PLR0913 - a busca, a escolha já aberta, o tipo 
     para a pasta, e o retorno é vazio.
 
     Raises:
-        ColetaParcialError: Uma requisição falha depois da divisão, com o
-            que foi baixado em ``resultado``.
+        ColetaParcialError: Uma requisição falha depois de outra página
+            baixada, com o que foi baixado em ``resultado``.
     """
     busca = _busca_com_teto(inp, escolha, rotulo, request_fn=request_fn, sleep_time=sleep_time)
     inicio, fim = _intervalo(inp)

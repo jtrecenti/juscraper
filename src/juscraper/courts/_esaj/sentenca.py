@@ -59,7 +59,7 @@ class EsajSentencaScraper(EsajSearchScraper):
         cd_foro: str | float,
         cd_documento: str | float,
         nm_alias: str | float | None = None,
-        diretorio: str | None = None,
+        diretorio: str | Path | None = None,
     ) -> str:
         """Baixa o PDF da sentença de uma linha do cjpg.
 
@@ -124,7 +124,7 @@ class EsajSentencaScraper(EsajSearchScraper):
         return str(gravar_pdf(conteudo, destino))
 
     def baixar_sentencas(
-        self, cjpg: pd.DataFrame, diretorio: str | None = None, *, retomada: str | Path | None = None
+        self, cjpg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
         """Baixa o PDF da sentença de cada linha do cjpg; ver :meth:`baixar_sentenca`.
 
@@ -140,6 +140,10 @@ class EsajSentencaScraper(EsajSearchScraper):
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
                 pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+
+        Raises:
+            pydantic.ValidationError: ``cjpg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
 
         Returns:
             As linhas de entrada com ``caminho_sentenca`` (``None``
@@ -158,15 +162,14 @@ class EsajSentencaScraper(EsajSearchScraper):
             >>> cjpg = tjsp.cjpg("dano moral", paginas=1)
             >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """
+        inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            cjpg,
+            inp.cjpg,
             lambda linha: self.baixar_sentenca(
-                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio
+                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
             ),
             _LOTE_SENTENCA,
             f"{type(self).__name__}.baixar_sentencas",
-            inp=None if retomada is None else InputBaixarSentencasEsaj(
-                cjpg=cjpg, diretorio=diretorio, retomada=retomada
-            ),
+            inp=inp,
             tribunal=self.tribunal_name,
         )

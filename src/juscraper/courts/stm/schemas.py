@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any, ClassVar, Literal, cast
 
 import numpy as np
@@ -68,12 +69,11 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
 class InputBaixarInteirosTeoresSTM(RetomadaMixin):
     """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
 
-    O schema documenta a assinatura pública; o client o valida só com
-    ``retomada``, para a busca da pasta.
+    O método valida a entrada por este schema antes do primeiro pedido.
     """
 
     cjsg: pd.DataFrame
-    diretorio: str | None = None
+    diretorio: str | Path | None = None
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
