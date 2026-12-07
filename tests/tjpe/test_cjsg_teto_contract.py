@@ -14,6 +14,7 @@ monocrática), ``janela_resultado.html`` e ``janela_monocraticas.html``.
 """
 from __future__ import annotations
 
+import re
 import warnings
 from datetime import date
 from typing import Any
@@ -117,6 +118,35 @@ def test_busca_no_teto_e_dividida_por_data(mocker, tipo_decisao: TipoDecisao, bo
     if tipo_decisao == "acordaos":
         assert set(df["data_julgamento"]) == {date(2010, 1, 13)}
     assert len(responses.calls) == 7
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_janela_sem_documento_do_tipo_nao_pausa_nem_pede_a_lista(mocker):
+    """A janela cuja escolha zera o tipo pedido não pede a lista dele nem pausa antes dela.
+
+    O dia 13 tem 4 acórdãos e nenhuma monocrática. Cada requisição depois da
+    primeira tem uma pausa antes dela, e nenhuma pausa sobra: antes, a lista
+    inexistente das monocráticas ganhava a sua.
+    """
+    pausa = mocker.patch("time.sleep")
+    _add_busca_com_datas("12/01/2010", "13/01/2010", "cjsg/escolha_teto.html")
+    _add_get_consulta()
+    sem_monocraticas = re.sub(
+        r"<a [^>]*>1 documento encontrado</a>",
+        "Nenhum documento encontrado",
+        load_sample("tjpe", "cjsg/escolha_janela.html"),
+    )
+    responses.add(responses.POST, CONSULTA_URL, body=sem_monocraticas)
+    _add_busca_com_datas("12/01/2010", "12/01/2010", "cjsg/no_results_todos.html")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # a divisão, as janelas abaixo do teto e a busca vazia avisam
+        df = _cjsg("monocraticas")
+
+    assert df.empty
+    assert len(responses.calls) == 6
+    pausas = [chamada for chamada in pausa.call_args_list if chamada.args and chamada.args[0] > 0]
+    assert len(pausas) == len(responses.calls) - 1
 
 
 @responses.activate(registry=OrderedRegistry)
